@@ -682,9 +682,10 @@ test("finalin dayandığı ipucu eşyası olayda yazıyorsa karede de görünür
   assert.equal(ipucuGecKalan("Kapıdaki halat izi", ["Adam koşar.", "Adam durur."], ""), "");
   assert.equal(ipucuGecKalan("Kapıdaki kopuk halat", ["Adam koşar.", "Adam durur."], ""), "the rope");
   const film = (olay, prompt = SAHNELER[0], ek = {}) => { const p = paket([prompt, ...SAHNELER.slice(1)], ek); p.kurgu = { ...p.kurgu, ipucu: "Demircinin boynundaki eski madalya" }; p.sahneler[0].olay = olay; return p; };
-  const OLAY = "Demirci boynundaki madalyayı sıkıp ocağa koşar.", eksik = olc(film(OLAY)), [KUSUR] = Object.entries(eksik.nerede).find(([, n]) => n[0].soz === "the medal") || [];
+  const OLAY = "Demirci madalyasını sıkıp ocağa koşar.", eksik = olc(film(OLAY)), [KUSUR] = Object.entries(eksik.nerede).find(([, n]) => n[0].soz === "the medal") || [];
   assert.match(KUSUR || "", /ipucu eşyası/);
   assert.deepEqual(eksik.nerede[KUSUR], [{ no: 1, soz: "the medal" }]);
+  assert.ok(!olc(film("Demirci boynundaki madalyayı sıkıp ocağa koşar.")).kusurlar.includes(KUSUR)); // boynunda olduğu belli olanı kod kendisi yazar (olayinEsyasi)
   for (const p of [film("Demirci ocağa koşar."), film(OLAY, `${SAHNELER[0]} A tarnished silver medal swings on his chest.`), film(OLAY, undefined, { karakter: DEMIRCI.replace(/\.?$/, "; a tarnished silver medal around his neck.") })]) assert.ok(!olc(p).kusurlar.includes(KUSUR), JSON.stringify(olc(p).kusurlar));
   const gec = olc(film("Demirci ocağa koşar."));
   assert.deepEqual(gec.nerede["hikâyenin ipucu finalden önce hiçbir prompt'ta görünmüyor"], [{ no: 1, soz: "the medal" }]);

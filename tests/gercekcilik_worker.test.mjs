@@ -547,7 +547,7 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   };
   const KAZAR = "He kneels on the frozen slope, digging into the thick snow from right to left toward the deep drifts. His breath forms thick clouds in the cold air";
   assert.match(yaz(KAZAR).metin, /showing the whole face, gentle push-in, crisp detail\./);
-  assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in\./);
+  assert.match(yaz("He pulls the grandson and the dog close on the bench, one arm around each of them", { kamera: "Medium wide shot, 35mm, tracking shot moving back in front of him at running speed" }).metin, /35mm, tracking shot, gentle push-in, him and the dog both whole in the frame\./);
   assert.match(yaz("He kneels and claws at the ice, digging down into the snow").metin, /gentle push-in/);
   assert.match(yaz("He braces his trembling legs against the rock, straining to hold the rope").metin, /gentle push-in/); // fıçıyı tutan hamal koşu kamerasıyla çekilecekti
   // Elinin altındaki işi yapan yerindedir; aynı fiiller yolda geçiyorsa (yön, bacak, adım) kamera kalır (denetim, #831).
