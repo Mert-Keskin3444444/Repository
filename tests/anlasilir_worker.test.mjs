@@ -2392,3 +2392,22 @@ test("dönen merceğin dünyadaki hâli duruyor ve kırık yazılmaz; merceği �
   assert.equal(p("The lighthouse lens stands in the center, motionless."), "The lighthouse lens stands in the center.");
   for (const d of ["A lantern room. The pier stands on the left, motionless.", "The lighthouse lens lies on the pedestal, broken.", "The lens rests on a stationary pedestal."]) assert.equal(p(d), d);
 });
+
+test("35. paketin yanlış okudukları: kaçan anne oturmaz, gece pazarı pazar kalır, özel ad çevrilmez, dumandaki ıslak bez ağızdadır, tutulan ip iptir (denetim, #991)", async () => {
+  const A = await import("../video/telegram/anlasilir.js");
+  const tek = (f, olay, prompt) => f({ karakter: "An elderly woman", dunya: "Interior of a cottage. The wooden rocking chair stands on the left.", sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  for (const [o, m] of [["Kadın kucağında bebekle yanan evden kaçar.", "She runs out of the burning house holding the baby."], ["Kadın kucağında bebekle yürür.", "She walks along the road with the baby."], ["Ebe kucağındaki bebeği annesine verir.", "She hands the baby to the mother."], ["Ebe bebeği annesinin kucağına koyar.", "She places the newborn onto the mother's chest."], ["Adam örgü kazağıyla iskelede bekler.", "He waits on the pier in a thick yarn sweater."], ["Adam üşür.", "He wears a knit hat."]]) assert.equal(tek(A.orerkenOturur, o, m), m);
+  const gece = (dunya) => A.gecedenSabaha({ dunya, sahneler: [{ olay: "Adam çalışır.", prompt: "x" }, { olay: "Sabah olunca çıkar.", prompt: "y" }] }).dunya;
+  assert.equal(gece("A night market with food stalls. At night, cold air."), "A night market with food stalls. Just before sunrise, cold air.");
+  assert.equal(gece("A room with a night lamp on the table, late at night."), "A room with a night lamp on the table, just before sunrise.");
+  assert.equal(gece("The night is cold. A hut."), "The night is cold. A hut.");
+  const ad = (x) => A.turkceAdli({ ikinci: { ad: x, tarif: "a woman" }, sahneler: [{ prompt: `She sees ${x}.` }] }).ikinci.ad;
+  for (const x of ["the Baba Yaga", "the Ali Baba", "Dede Korkut"]) assert.equal(ad(x), x);
+  assert.equal(ad("komsu kadin"), "the neighbor woman"); assert.equal(ad("kız kardeşi"), "the sister");
+  for (const [o, m] of [["Adam dumanda koşar.", "He runs through the smoke with a wet cloth tied over his mouth."], ["Adam ağzını bezle kapatır.", "He walks. A cloth covers his mouth."]]) assert.equal(tek(A.ortuluYuz, o, m), m);
+  assert.equal(tek(A.ortuluYuz, "Adam yürür.", "He walks through the desert with a cloth tied over his mouth."), "He walks through the desert with a cloth pulled up to his chin.");
+  for (const m of ["He grips the frayed end of the camel rope.", "He ties pieces of horse harness together."]) assert.equal(tek(A.hayvaninEsyasi, "x", m), m);
+  const q = A.halDegisen({ nesne: { ad: "the wooden chair", tarif: "an old wooden chair with a broken leg, dark varnish" }, sahneler: [{ olay: "Usta kırık sandalyeye bakar.", prompt: "He looks at the wooden chair." }, { olay: "Usta sandalyenin kırık ayağını yapıştırıp onarır.", prompt: "He glues the leg of the wooden chair." }, { olay: "Nine sandalyeye oturur.", prompt: "The old woman sits on the wooden chair." }] });
+  assert.equal(q.nesne.tarif, "an old wooden chair, dark varnish");
+  assert.equal(tek(A.yerindeYon, "Kadın çöker.", "She sinks to the floor from right to left."), "She sinks to the floor.");
+});
