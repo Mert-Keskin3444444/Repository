@@ -1695,6 +1695,14 @@ def test_palanga_ve_isiyle_anilan_cocuk_baskasi_sanilmaz():
     assert not d._baskasi(ulak, "The messenger points at the smoke.") and d._baskasi(ulak, "The messenger points at the soldier.")
 
 
+def test_duyulan_cocuklar_karede_degildir():
+    """85. tur (1 Ocak): "Children's voices ring up from the street" diyen sahnede kişi ve el hiç sorulmuyordu; "A carpenter's daughter of about nine" filminde "the girl" da başkası sanılıyordu."""
+    assert not d._baskasi(f"{ADAM}. {DUNYA}.", "Children's voices ring up from the street.") and d._baskasi(f"{ADAM}. {DUNYA}.", "The children run past him.")
+    kiz = "A shipyard carpenter's daughter of about nine, two brown braids, wearing a grey linen dress. A harbor."
+    assert d._cinsi(kiz) == "girl" and not d._baskasi(kiz, "The girl hammers a peg into the hull.")
+    assert d._cinsi("A carpenter's son aged thirty, tall. A harbor.") != "boy"
+
+
 @pytest.mark.parametrize("olay, baskasi", [
     ("He grabs his messenger bag.", False), ("He picks up the soldier helmet.", False), ("He greets the messenger.", True), ("A soldier walks behind him.", True)])
 def test_sahnede_adinda_meslek_gecen_esya_baskasi_degildir(olay, baskasi):
