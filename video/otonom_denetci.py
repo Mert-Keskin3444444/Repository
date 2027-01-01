@@ -524,6 +524,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    # "The widow pours tea with a steady hand" (samurayın dul eşi, 1 Ocak): el, işi yapanındır; kişi ve el soruları düşüyordu
+    ozel = re.sub(r"\b(with\s+)(?:an?|one)(?=\s+(?!(?:severed|cut-off|wooden|metal|robotic|plastic|stone|mannequin|strange|stranger)\b)(?:[\w-]+\s+){0,2}?(?:hand|arm|palm|fist|finger|thumb|knuckle|foot|knee|elbow|"
+                  r"shoulder)\b(?!\s+(?:on|around|over)\s+(?:his|her|their)\b))", r"\1the", ozel, flags=re.I)
     if ikinci and _insan(ikinci) == 1:          # "A yellow boot appears below the edge, then a hand in a grey glove" (dağcı ve arkadaşı, 1 Ocak): çekilen arkadaşınındır
         ozel = re.sub(r"\b(?:an?)\s+(?:[\w-]+\s+)?(?:boot|shoe|glove|hand|arm|foot|head)(?=\s+(?:in\s+an?\s+(?:[\w-]+\s+)?(?:glove|mitten|sleeve)\b|(?:\w+ly\s+)?(?:appears|emerges|(?:reaches|creeps|shoots|slips|"
                       r"gropes|stretches|darts|sneaks|pokes)\s+(?:in|out|up|through|from|over|around|under|across)\b)\b))", "it", ozel, flags=re.I)
