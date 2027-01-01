@@ -1473,10 +1473,18 @@ test("canlı sınavda zayıf kalan yanıtlar: durum sorusu, ekrandaki yanlış, 
   const ekran = await sor("kuyrukta süre yanlış yazıyo", yap({ is: "sorun_bildir", metin: "süre yanlış" }));
   assert.doesNotMatch(ekran.metinler(), /NE BOZUK/);
   assert.match((await sor("son videoda bi tuhaflık var", yap({ is: "sorun_bildir" }))).metinler(), /NE BOZUK/);
-  // "Niye" sorusuna önce neden, sonra düğme
-  const niye = await sor("bi video yüklenememiş niye", yap({ is: "yukle_tekrar", id: "g1" }));
+  // "Niye" sorusuna önce neden, sonra düğme; neden kayıttadır, yapay zekâya tahmin ettirilmez
+  const niye = await sor("bi video yüklenememiş niye");
+  assert.ok(niye.kayit.ai.length === 0 && niye.zararsiz() && niye.dugmeler().some((x) => x.includes("/yukle_tekrar g1")));
   assert.match(niye.metinler(), /Video hazır ama YouTube'a yüklenemedi\. Nedenini o an yazmıştım[^]*Pod açılacak/);
   assert.doesNotMatch((await sor("yüklenemeyeni tekrar yükle", yap({ is: "yukle_tekrar", id: "g1" }))).metinler(), /Video hazır ama/);
+  const nedenli = kur({ kv: { uretim_gecmis: [{ ...gecmis[0], neden: "günlük yükleme hakkı doldu" }, gecmis[1]] } });
+  await nedenli.yaz("video niye yüklenmedi");
+  assert.match(nedenli.metinler(), /YouTube'a yüklenemedi: günlük yükleme hakkı doldu\./);
+  const olmayan = kur({ kv: { uretim_gecmis: [gecmis[1]] } });
+  await olmayan.yaz("video niye yüklenmedi");
+  assert.match(olmayan.metinler(), /yüklenemeyen video görünmüyor\. Son biten video "Kedi"/);
+  assert.deepEqual([nedenli.kayit.ai.length, olmayan.kayit.ai.length, olmayan.dugmeler().length], [0, 0, 0]);
   // Dert anlatana ekran açılmaz
   const dert = await sor("canım sıkkın bugün hiç izlenmiyo videolar", yap({ is: "ekran", deger: "istatistik" }), "Haklısın, can sıkıcı. Yarın denizci videosunu öne alalım.");
   assert.match(dert.kayit.ai[0].messages[1].content, /MORALİ BOZUK/);
@@ -1521,7 +1529,7 @@ test("kimlerin izlediği sorusuna YouTube raporundaki sayıyla yanıt verilir, y
   // Yanında fikir de isterse sayılar yapay zekâya verilir; yorum ve sahne sözü rapora gitmez
   const fikir = await sor("hangi ülkeden izliyolar ona göre ne çeksem", { satirlar: ulke, yanitlar: ["Türkiye önde, köy hikâyesi çek."] });
   assert.match(JSON.stringify(fikir.b.kayit.ai[0].messages), /Türkiye %80/);
-  for (const soz of ["nerden bakıyolar videolara", "türkiyeden mi izliyolar", "kitlemiz kim", "yaş kaç izleyenlerin", "izleyenler erkekmi kadınmı", "abonelerim nereli"]) assert.ok(izleyiciSorusu(soz), soz);
-  for (const soz of ["yabancı biri evi izliyor", "bi uzaylı hangi ülkeye ineceğini izliyor", "telefondan mı izliyolar", "kim izlicek bunu", "kaç kişi izledi", "kız mı oynasın"]) assert.equal(izleyiciSorusu(soz), null, soz);
+  for (const soz of ["nerden bakıyolar videolara", "türkiyeden mi izliyolar", "kitlemiz kim", "yaş kaç izleyenlerin", "izleyenler erkekmi kadınmı", "abonelerim nereli", "abonelerim kimler"]) assert.ok(izleyiciSorusu(soz), soz);
+  for (const soz of ["yabancı biri evi izliyor", "bi uzaylı hangi ülkeye ineceğini izliyor", "telefondan mı izliyolar", "kim izlicek bunu", "kaç kişi izledi", "kız mı oynasın", "bir kadın televizyon izliyor hangi ülkede geçsin", "izleyen çocuk mu adam mı belli değil videoda"]) assert.equal(izleyiciSorusu(soz), null, soz);
   for (const soz of ["izleyenler ne yazmış", "kadın denizi izliyor gemi yaklaşıyor", "videoyu nereden izlicem"]) assert.deepEqual((await sor(soz, { yanitlar: ["Tamam."] })).istenen, [], soz);
 });
