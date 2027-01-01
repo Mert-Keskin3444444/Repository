@@ -3942,11 +3942,31 @@ test("kurallar değişince hazır senaryo atılmaz, yeni kurallardan geçirilir;
   assert.ok(!("ham" in b.kuyruk()[0]));
   // Boş ayrıntı listesi tek kusur olsa da havuzda kalmaz.
   const l = await kur2((x) => { x.paket.ham.sahneler[1].prompt = `It pushes the gate, ${["edge wet", "crack wide", "weight low", "face dark"].map((y) => `the gate's ${y}`).join(", ")}. ${x.paket.ham.sahneler[1].prompt}`; });
-  await l.b.dokun("/uret_rastgele");
+  const yazarla = async (b) => { b.env.YAZAR = nesneTaklit(SenaryoYazari, b.env); await b.dokun("/uret_rastgele"); await b.env.YAZAR.calistir(); }; // canlıda düğmenin işini yazar yapar
+  await yazarla(l.b);
   assert.ok(l.b.kayit.groq.slice(l.once).some(kararIstegi));
   const c = await kur2((x) => { x.paket.ham.baslik = ""; });
-  await c.b.dokun("/uret_rastgele");
+  await yazarla(c.b);
   assert.ok(c.b.kayit.groq.slice(c.once).some(kararIstegi));
+});
+
+test("sağlık yoklaması ve yazarsız istek hazır senaryoları yeniden ölçmez: kodu eski üç senaryonun sayısı ve puanı aynen görünür (62. paketin geri alınan yayını)", async () => {
+  const b = hazirKur();
+  await zaman(b);
+  const h = havuz(b), [ilk] = h.liste;
+  // Kodu eski üç senaryonun ham hâli bozuk: kurallardan geçirilse üçü de düşerdi.
+  const liste = [0, 1, 2].map((i) => ({ ...structuredClone(ilk), ts: ilk.ts - i * 1000, kod: "eski", puan: 70 + i, paket: { ...structuredClone(ilk.paket), ham: { baslik: "", sahneler: [] } } }));
+  b.store.set("hazir_rastgele", JSON.stringify({ ...h, liste }));
+  const s = await saglik(b);
+  assert.deepEqual([s.hazir_senaryo, s.hazir_puan], [3, [70, 71, 72]]);
+  assert.ok(havuz(b).liste.every((x) => x.kod === "eski"), "yoklama havuza yazmaz");
+  // Yazara ulaşılamayan istekte senaryo olduğu gibi verilir, kalanlar eski koduyla bekler; onları yazar yeni kurallardan geçirir.
+  const once = b.kayit.groq.length;
+  await b.dokun("/uret_rastgele");
+  assert.equal(b.kayit.groq.length, once);
+  assert.deepEqual(b.kuyruk()[0].sahne_promptlari, ilk.paket.sahneler.map((x) => x.prompt));
+  assert.deepEqual(havuz(b).liste.map((x) => [x.kod, x.puan]), [["eski", 70], ["eski", 71]]);
+  assert.equal((await saglik(b)).hazir_senaryo, 2);
 });
 
 test("ayarı ya da biçimi değişen, eskiyen hazır senaryo olduğu gibi kullanılmaz", async () => {
