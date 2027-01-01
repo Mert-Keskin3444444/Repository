@@ -1486,14 +1486,16 @@ _CIKARIR = re.compile("|".join((
     rf"\b(?:remov(?:es?|ing)|los(?:es?|ing)|(?:shrugs?|slips?|climbs?|wriggles?)\s+out\s+of)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g3>{_BASLIK_ADI}|{_MONT_ADI})\b",
     rf"\b(?:throw(?:s|ing)?|toss(?:es|ing)?|fling(?:s|ing)?|hurl(?:s|ing)?|wav(?:es?|ing)|drop(?:s|ping)?)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g4>{_BASLIK_ADI})\b(?!\s+(?:back\s+)?on\s+(?:his|her|its)\s+(?:own\s+)?head)",
     rf"\b(?:hold(?:s|ing)?|clutch(?:es|ing)?|press(?:es|ing)?|twist(?:s|ing)?|grip(?:s|ping)?|crush(?:es|ing)?)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g5>{_BASLIK_ADI})\s+(?:in|between|against|over|to)\s+(?!place\b|(?:his|her|its|the|a|an)\s+(?:[\w-]+\s+){{0,2}}?(?:head|hair|ears?|wind|winds|gale|gust|storm|breeze|rain|snow|blizzard|spray)\b)",
-    rf"\b(?:wrap(?:s|ping)?|drap(?:es?|ing)|put(?:s|ting)?|plac(?:es?|ing)|lay(?:s|ing)?|throw(?:s|ing)?|slip(?:s|ping)?|hang(?:s|ing)?|set(?:s|ting)?)\s+(?P<onun>his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g6>{_BASLIK_ADI}|{_MONT_ADI})\s+"
+    rf"\b(?:wrap(?:s|ping)?|drap(?:es?|ing)|put(?:s|ting)?|plac(?:es?|ing)|lay(?:s|ing)?|throw(?:s|ing)?|slip(?:s|ping)?|hang(?:s|ing)?|set(?:s|ting)?|t(?:ies?|ying)|spread(?:s|ing)?)\s+(?P<onun>his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g6>{_BASLIK_ADI}|{_MONT_ADI})\s+"
     r"(?:around|over|on|onto|about|across)\s+(?!(?P=onun)\s+(?:own\s+)?(?:head|shoulders?|neck|back|body|hair|arms?)\b)",
     rf"\b(?:hand(?:s|ing)?|giv(?:es?|ing)|offer(?:s|ing)?|lend(?:s|ing)?|pass(?:es|ing)?)\s+(?:(?:him|her|them|the\s+(?:[\w-]+\s+){{0,3}}?[\w-]+)\s+)?(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g7>{_BASLIK_ADI}|{_MONT_ADI})\b",
     rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g8>{_BASLIK_ADI})\s+(?:falls|flies|blows|tumbles|sails|spins|lands|rolls|drops)\s+"
     r"(?:off|away|from|to|into|onto|through|across|over|down)\b(?!\s+(?:(?:his|her|its|the|one)\s+)?(?:eyes?|forehead|brows?|ears?|face|nose)\b)",
     # "The cat sleeps ... with the cap beside her paws": kasket başında kaldı (29 Aralık)
     rf"(?:\bwith|,)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g9>{_BASLIK_ADI})\s+(?:(?:lying|resting|placed|set|laid|left|still)\s+)?{_YANINDAKI}",
-    rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g10>{_BASLIK_ADI})\s+(?:lies|rests|sits|hangs|waits)\s+(?:\w+ly\s+)?{_YANINDAKI}")), re.I)
+    rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g10>{_BASLIK_ADI})\s+(?:lies|rests|sits|hangs|waits)\s+(?:\w+ly\s+)?{_YANINDAKI}",
+    # "He covers the sleeping girl with his coat", "wraps her in his cloak"; "covers his face with his scarf" kendi üstünde kalır
+    rf"\b(?:cover|wrap|bundl|swaddl|shelter|shield)(?:e?s|p?ing)?\s+(?:him|her|them|the\s+(?:[\w-]+\s+){{0,3}}?[\w-]+)\s+(?:up\s+)?(?:with|in|under)\s+(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g11>{_MONT_ADI})\b")), re.I)
 ALTTAKI = "The {} is in {}."
 # Önceki sahnede çıkardığı ya da verdiği giysi (otonom_ayni.giysi_hafizasi yazar): "The guard is without the coat."
 ONSUZ = re.compile(rf"^The (?P<kim>[\w'-]+) is without the (?P<ad>{_BASLIK_ADI}|{_MONT_ADI})\.$", re.I)
@@ -1604,17 +1606,18 @@ def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
                 ortak = [c if c in dunya else montsuz_tarif(c, ad, " ".join(c for c in ortak if c not in dunya)) for c in ortak]
             else:
                 ikinci = montsuz_tarif(ikinci, ad)
+            if " ".join([*ortak, "|", ikinci]) != onceki:
+                # Tarifinden düşünce rengi de düşüyordu: "takes off her raincoat" yazan çocuğun elindeki sarı yağmurluk siyah çizildi (30 Aralık); atkı ve şapka da öyle (1 Ocak)
+                soz = giysi_sozu(kim, ad)
+                olaylari = [c if ONSUZ.match(c) or re.search(rf"\b{ad}\b", oteki, re.I) else re.sub(rf"\b(his|her|the)\s+{ad}\b(?!\s+(?:rack|hook|stand|hanger|peg|check|tree|room|rail|pocket|button|sleeve|collar)s?\b)", rf"\1 {soz}", c, flags=re.I) for c in olaylari]
             if re.fullmatch(_BASLIK_ADI, ad, re.I):
                 ek.append(f"The head of the {_ad(kim)} is bare.")
             elif " ".join([*ortak, "|", ikinci]) != onceki and _ALTINDA_GIYSI.search(ad):
-                # Tarifinden düşünce rengi de düşüyordu: "takes off her raincoat" yazan çocuğun elindeki sarı yağmurluk siyah çizildi (30 Aralık)
-                soz = giysi_sozu(kim, ad)
-                olaylari = [c if ONSUZ.match(c) or re.search(rf"\b{ad}\b", oteki, re.I) else re.sub(rf"\b(his|her|the)\s+{ad}\b(?!\s+(?:rack|hook|stand|hanger|peg|check|tree|room|rail|pocket|button|sleeve|collar)s?\b)", rf"\1 {soz}", c, flags=re.I) for c in olaylari]
                 altta = _giydikleri(" ".join(c for c in ortak if c not in dunya) if kim is kendi else ikinci, False)
                 ek += [ALTTAKI.format(_ad(kim), _sirala(altta))] if altta else []
     sira = next((i for i, c in enumerate(olaylari) if _CIKARIR.search(c)), len(olaylari) - 1)
     if not ek and not any(map(ONSUZ.match, olaylari)):
-        return " ".join(ortak) if " ".join(ortak) != " ".join(_cumleler(bas)) else bas, ozel, ikinci
+        return " ".join(ortak) if " ".join(ortak) != " ".join(_cumleler(bas)) else bas, ozel if olaylari == _cumleler(ozel) else " ".join(olaylari), ikinci
     return " ".join(ortak), " ".join(c for c in [*olaylari[:sira + 1], *ek, *olaylari[sira + 1:]] if not ONSUZ.match(c)), ikinci
 
 

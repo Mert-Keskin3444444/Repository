@@ -2606,9 +2606,19 @@ CIFTCI = "An old farmer in his seventies, with a bushy white mustache, wearing a
     ("He puts his straw hat on the boy's head.", ["hat"]), ("His hat flies off.", ["hat"]), ("He takes off his coat and wraps it around the boy.", ["coat"]), ("He drapes his coat over her shoulders.", ["coat"]),
     ("He hands the boy his coat.", ["coat"]), ("He holds his hat to his head in the wind.", []), ("He puts his hat on his head.", []), ("He pulls his coat over his shoulders.", []),
     ("His hat falls over his eyes.", []), ("His coat trails behind him.", []), ("He lifts his hat.", []), ("He throws the hat back on his head.", []), ("He looks at the hat on the table.", []), ("He holds his hat in the strong wind.", []),
-    ("He grips his hat against the wind and runs.", []), ("He holds his hat in place with one hand.", []), ("He twists his hat between his fingers.", ["hat"]), ("He holds his hat in both hands.", ["hat"])])
+    ("He grips his hat against the wind and runs.", []), ("He holds his hat in place with one hand.", []), ("He twists his hat between his fingers.", ["hat"]), ("He holds his hat in both hands.", ["hat"]),
+    ("He covers the sleeping boy with his coat.", ["coat"]), ("He wraps him up in his warm coat.", ["coat"]), ("He covers his face with his coat.", []), ("He ties his coat around the boy's waist.", ["coat"])])
 def test_ustunden_cikan_giysi_taninir(olay, cikan):
     assert k.cikardigi(CIFTCI, "", olay) == cikan and k.cikardigi(CIFTCI, "the boy, a boy of seven in a hat and a coat.", olay) == []
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    ("The snowman wraps his scarf around the cat.", "The snowman wraps his red wool scarf around the cat."), ("He puts his hat on the cat.", "He puts his black top hat on the cat.")])
+def test_verilen_atki_ve_sapka_rengiyle_yazilir(olay, yeni):
+    """Tarifinden düşen atkının rengi de düşüyordu: kedinin boynundaki kırmızı atkı başka renkte çizilebilirdi (1 Ocak)."""
+    bas = "A small snowman with a carrot nose, wearing a red wool scarf and a black top hat. A street."
+    kim, olan, _ = k.cikani_yaz(bas, olay, "the cat, a small grey kitten.")
+    assert olan.startswith(yeni) and len(kim) < len(bas)
 
 
 @pytest.mark.parametrize("tarif, ad, kalan", [
@@ -2627,7 +2637,7 @@ def test_sapkasini_atanin_basi_acik_cizilir():
     yurur = k.sahne_promptu(bas, "He walks to the well. Full-body shot, 35mm lens.", "Film look.")
     assert "wearing a straw hat" in yurur and "is bare" not in yurur
     ikili = k.sahne_promptu(bas, "The boy waves his cap. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a red cap and a grey sweater.")
-    assert "The head of the boy is bare." in ikili and "red cap" not in ikili and "a straw hat" in ikili
+    assert "The head of the boy is bare." in ikili and "waves his red cap." in ikili and ikili.count("red cap") == 1 and "a straw hat" in ikili
     veren = k.sahne_promptu(bas, "He puts his straw hat on the boy's head. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a grey sweater and brown trousers.")
     assert "The head of the farmer is bare." in veren and "own clothes" not in veren
 
