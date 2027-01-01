@@ -466,3 +466,8 @@ test("tahta ata binen çocuk gerçek ata binmez; kolu takma olan bacağı takma 
   assert.match(yontemBilgisi("Protez bacaklı koşucu"), /^Protez bacak/);
   assert.match(yontemBilgisi("Yağmurda ıslanan kız"), /saç alna yapışır/);
 });
+
+test("benzer söz yanlış satır uyandırmaz: hız sınırı, dost olan aslan, izlenen film, aşçı düellosu (977 denetimi, ikinci tur)", () => {
+  for (const konu of ["Hız sınırını geçen kadın", "Aslan ile ceylan dost oluyor", "Dünyanın doğuşunu izleyen astronot", "Muz kabuğu soyan maymun", "Teleferik kabininde mahsur kalan çift", "Aşçıların düellosu", "Yabancı dil konuşamayan turist", "Buz çağı filmi izleyen çocuk", "Deprem belgeseli izleyen aile"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
+  for (const [konu, iz] of [["Yemek yeme yarışması", /^Uzun masada yarışmacılar/], ["Kedi ile selfie çeken kız", /^Telefonu tutan kol/], ["Selfie çeken maymun", /^Hayvan telefonu/], ["Buz çağı", /^Düzlük bembeyaz/], ["Dünyanın doğuşu", /^Başta Dünya/], ["Pasta yarışması", /^Yarışma mutfağında/], ["Muz kabuğuna basan adam", /^Muz kabuğu yerde/], ["Konuşamayan küçük kız", /^Konuşmayan kişinin/]]) assert.match(yontemBilgisi(konu), iz, konu);
+});
