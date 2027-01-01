@@ -1402,3 +1402,14 @@ test("61. paket: aile, sağlık, masal ve sokak konuları kendi satırını bulu
   assert.doesNotMatch(konununIsi("adam intihar notu bırakıyor"), /^Bırakan/);
   for (const konu of ["ağlayan kız tablo önünde", "Köprüde bekleyen kadın"]) assert.equal(konununIsi(konu), "", konu);
 });
+
+test("61. paket: yemek ve el işi sorularında işin gerçek sırası satırdan gelir", () => {
+  for (const [konu, soz] of [["pilav nasıl yapılır", /tel süzgeçte/], ["yumurta nasıl haşlanır", /buzlu suya/], ["patates kızartması nasıl yapılır", /parmak kalınlığında çubuk/], ["yaprak sarma nasıl sarılır", /^Asma yaprağı/], ["hamburger nasıl yapılır", /avuçta yuvarlanır/], ["limonata nasıl yapılır", /^Limonlar tahtada/], ["sucuk nasıl yapılır", /ince kılıfa/],
+    ["mercimek çorbası nasıl yapılır", /^Kırmızı mercimek/], ["omlet nasıl yapılır", /^Üç yumurta/], ["krep nasıl yapılır", /havada döner/], ["köfte nasıl yapılır", /ceviz kadar/], ["salata nasıl yapılır", /zeytinyağı/], ["karnıyarık nasıl yapılır", /^Patlıcan/], ["sütlaç nasıl yapılır", /toprak kâselere/], ["origami nasıl yapılır", /^Kare kâğıt/], ["slime nasıl yapılır", /kollar sıvalıdır/], ["kitap nasıl yapılır", /mumlu iple/]]) {
+    assert.match(konununIsi(konu), soz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu);
+  }
+  assert.match(konununIsi("çiğ köfte nasıl yapılır"), /bakır tepsinin/);
+  assert.match(konununIsi("kitap okuyan kız"), /^Okuyan/);
+  for (const konu of ["pilavcı", "haşlanmış yumurta", "saç sarma", "mercimek tarlası", "defter tutan esnaf", "turna kuşu"]) assert.equal(konununIsi(konu), "", konu);
+  assert.doesNotMatch(konununIsi("yara saran doktor"), /^Asma/);
+});
