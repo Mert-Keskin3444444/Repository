@@ -245,7 +245,9 @@ _POST_CANLI = rf"\b(?:{'|'.join(_POST_TURLERI)})"
 _POST = re.compile(rf"({_POST_CANLI}\b(?!\s+\w+(?:er|or|man|woman|boy|girl)\b)(?:,?\s+(?!(?:the|an?|his|her|its|their|at|to|by|for|from|in|on|and|or|as|while|with|has|beside|behind|near)\b)[\w'’-]+){{0,4}},?\s+(?:with|has|have)\s+(?:[^.;]*?(?:\band|,)\s+)?)"
                    rf"an?\s+((?:{_POST_SIFATI}(?:,\s*|\s+(?:and|or)\s+|\s+))+)coat\b{_POST_DEGIL}", re.I)
 _POSTU = re.compile(rf"\b(its)\s+((?:{_POST_SIFATI}(?:,\s*|\s+(?:and|or)\s+|\s+))*)coat\b{_POST_DEGIL}", re.I)
-_PALTOLU = re.compile(r"\b(?:wear\w*|dressed\s+in|in|puts?\s+on|takes?\s+off)\s+(?:an?|its|his|her|the)\s+(?:(?!(?:with|on|as|while|its)\b)[\w-]+,?\s+){0,5}?coat\b", re.I)
+_PALTOLU = re.compile(r"\b(?:wear\w*|dressed\s+in|in|puts?\s+on|takes?\s+off)\s+(?:an?|its|his|her|the)\s+(?:(?!(?:with|on|as|while|its)\b)[\w-]+,?\s+){0,5}?coat\b|"
+                       r"\bcoat\s+(?:is\s+|hangs\s+)?(?:torn|ripped|unbuttoned|buttoned)\b|\bcoat\b[^.!?]{0,40}\b(?:hem|buttons?|sleeves?|pockets?|lapels?|lining|seams?)\b|"          # "its coat torn from collar to hem": fare paltolu (127. tur)
+                       r"\b(?:flap|hem|collar|pocket|sleeve|button|lining)s?\s+of\s+(?:the|its|his|her|a)\s+(?:\w+\s+)?coat\b", re.I)
 
 
 # "A brown mongrel dog with ... a white collar of fur": köpeğin boynuna beyaz bir tasma takıldı (29 Aralık)
@@ -732,6 +734,12 @@ def tek_kollu(metin: str) -> str:
     return "".join(cumleler)
 
 
+_KISI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!\bseem)(?<!\bseems)(?<!\bdressed)(?<!\bdisguised)(?<!\bshaped)(?<!\bsomething)(?<!\bcarved)(?<!\bpainted)(?<!\bbuilt)(?<!\bsounds)(?<!\bsound),?\s+(?:just\s+|almost\s+)?like\s+"
+                        r"(?:(?:an?\s+)?(?:(?:small|little|happy|excited|naughty|old|young|proud|tired|sleepy|lost|frightened|scared|real|five-year-old|drunken|drunk|newborn)\s+){0,2}(?:"
+                        r"boy|girl|child|kid|baby|toddler|schoolboy|schoolgirl|teenager|man|woman|king|queen|prince|princess|soldier|dancer|ballerina|ghost|clown|statue|general|captain|gentleman|lady|hero|father|mother|grandmother|grandfather|"
+                        r"children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats))\b(?=\s*[,.;!?]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
+
+
 def benzetmesiz(metin: str, cizim: bool = False) -> str:
     """Modelin sözcüğü sözcüğüne çizdiği sözü siler. "the size of a large house cat" -> "small", "bigger than a cat" -> "large",
     "frost-nipped cheeks" -> "flushed cheeks", "spiderweb crack" -> "branching crack", "stands darker behind" -> "stands behind". cizim: çizim tarzındaki filmde
@@ -749,7 +757,8 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
     # "covered in dust, laughing like children" (kurtarılan mağaracı, 2 Ocak): benzetmedeki çocuklar kareye çiziliyor, kişi sorusu da düşüyordu
-    metin = re.sub(r",?\s+like\s+(?:(?:small|little|happy|excited|naughty|old)\s+)?(?:children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats)\b(?=\s*[,.;!?])", "", metin, flags=re.I)
+    # "He throws his head back and laughs like a little boy": altmışlık kel hademe saçlı, bıyıksız, çocuk boyunda çizildi; "like a sword", "like a cat" ise kareyi bozmadı (6 prova çizimi, 2 Ocak)
+    metin = _KISI_GIBI.sub("", metin)
     if not cizim:
         metin = damari_dogal(gozyasini_sil(gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(yanigi_dogal(kiragiyi_dogal(metin))))))))
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))
@@ -1274,7 +1283,8 @@ _DEV_YAPAR = (r"['’]s\b|[.,;!?]|\s+(?:\w+ly\s+)?(?:and|who|rises|stands|sits|l
               r"nudges|moves|stomps|lumbers|trumpets|bellows|snorts|yawns|lunges|charges|runs|jumps|leaps|climbs|falls|stumbles|swings|throws|catches|drops|follows|waits|watches|eats|drinks|rubs|picks|sinks|drags|blocks|guards|salutes|hugs)\b")
 _ERGEN_YAS = re.compile(r"\b(?:1[6-9]|sixteen|seventeen|eighteen|nineteen)\b", re.I)
 _GENC_YAS = re.compile(r"\b(?:young|twent(?:y|ies)|2\d(?:s|[- ]years?[- ]old)?|(?:1[89]|eighteen|nineteen)[- ]years?[- ]old)\b", re.I)
-_YASI_YAZAR = re.compile(r"\b(?:(?:of|aged)\s+(?:about\s+|around\s+|only\s+|just\s+|almost\s+)?(\d{1,2}|[a-z]+)(?=\s*[,.]|\s+(?:with|wearing|and|in)\b|$)|(\d{1,2}|[a-z]+)[- ]years?[- ]old\b)", re.I)
+_YASI_YAZAR = re.compile(r"\b(?:(?:of|aged)\s+(?:about\s+|around\s+|only\s+|just\s+|almost\s+)?(\d{1,2}|[a-z]+)(?=\s*[,.]|\s+(?:with|wearing|and|in)\b|$)|(\d{1,2}|[a-z]+)[- ]years?[- ]old\b)|"
+                         r",\s+(?:about|around|only|just|almost|barely|nearly)\s+(\d{1,2}|[a-z]+)(?=\s*[,.]|\s+(?:with|wearing|and|in)\b|$)", re.I)          # "A lighthouse keeper's daughter named Maren, about ten, freckles"
 _SAYI_ADI = {y: n for n, y in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen".split(), 1)}
 
 
