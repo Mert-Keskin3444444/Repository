@@ -701,7 +701,7 @@ export function yanindaOlan(olay, yanlar) {
 // ───────── Olayda anılan ipucu karede görünür ─────────
 // "İki avcı, ellerindeki boş tüfeklerle tilkiyi takip eder", ipucu "Avcıların elindeki boş ve paslı av tüfekleri", oysa ilk sahnenin prompt'unda tüfek yok
 // (31 Aralık): final, izleyicinin hiç görmediği bir eşyaya dayanır. Yalnız İngilizcesi belli eşyalara bakılır; ipucu da o sahnenin olayı da adını söylemelidir.
-const IPUCU_ESYASI = [
+export const IPUCU_ESYASI = [
   ["tüfe[kğ]", "rifle", "guns?|shotguns?|muskets?"], ["atkı|fular", "scarf", "scarves|shawl|cloth"], ["şapka|kasket", "hat", "caps?|beret|beanie"], ["oyunca[kğ]|bez bebe[kğ]", "toy", "dolls?|teddy|puppet|figurine|model"],
   ["fotoğraf", "photograph", "photos?|pictures?|portraits?|camera"], ["tasma", "leather collar", "(?:dog|cat|its|old|worn|frayed|red|blue|brass|metal|studded|'s)\\s+collar|collar\\s+(?:around|on)\\s+(?:its|the\\s+(?:dog|cat|wolf|horse))|leash|harness"], ["mektu[pb]", "letter", "envelopes?|papers?|notes?"], ["kolye|madalyon", "necklace", "pendants?|lockets?|medallions?|amulets?|chain"],
   ["yüzü[kğ](?!oyun|\\p{L}*\\s+parma[kğ])", "ring", "band"], ["pusula", "compass", "compasses"], ["harita", "map", "parchment|scroll"], ["defter", "notebook", "books?|diary|journal"], ["kita[pb](?!e|lı[kğ])", "book", "notebook|volume|tome"], ["madalya(?!on)", "medal", "medals"],
@@ -713,7 +713,7 @@ const IPUCU_ESYASI = [
   ["halat", "rope", "cords?|lines?"], ["heykel(?!t[ıi]ra)", "statue", "sculpture|figure|bust|figurine"], ["ayna", "mirror", "mirrored|reflection"], ["maske", "mask", "masked"], ["boncu[kğ]", "bead", "beaded"], ["tohum", "seed", "seedling"],
 ].map(([tr, ad, benzeri]) => [new RegExp(`(?<!\\p{L})(?:${tr})(?![cç][ıiuü])(?!l[ıiuü](?!\\p{L}))(?!\\p{L}*\\s+ses)`, "u"), new RegExp(`\\b(?:${ad}s?|${benzeri})\\b`, "i"), ad]);
 // Aranan, bulunamayan, çalınan, özlenen, hatırlanan eşya o sahnede yoktur ("Zili çalar" oradadır); çan sesi de görünmez. "Gözlüklü adam" eşyayı değil kişiyi söyler.
-const ORADA_YOK = /(?<!\p{L})(?:kayb|kayıp|yitir|yitik|ara(?:r|y(?:an|ıp|ış|acak)|ma(?:ya|k)|dı|n(?:an|ıyor|ır|dı))|arıyor|bulam[aı]|bulun(?:amaz|am[ıa]y|mu?yor)|çalın|olma(?:dı[kğ]|ya[nc]|z)|özl[eü]|unut|yok(?!uş|sul)|hatırla|anımsa|hayal|düşün|rüya|yerinde değil)/u;
+export const ORADA_YOK = /(?<!\p{L})(?:kayb|kayıp|yitir|yitik|ara(?:r|y(?:an|ıp|ış|acak)|ma(?:ya|k)|dı|n(?:an|ıyor|ır|dı))|arıyor|bulam[aı]|bulun(?:amaz|am[ıa]y|mu?yor)|çalın|olma(?:dı[kğ]|ya[nc]|z)|özl[eü]|unut|yok(?!uş|sul)|hatırla|anımsa|hayal|düşün|rüya|yerinde değil)/u;
 // İpucunun kendisi son sözüdür: "Halat izi" halat değildir.
 const ipucuBasi = (ipucu) => kucuk(ipucu).match(/\p{L}+/gu)?.at(-1) || "";
 const IZ = /^(?:iz(?:i|ler|leri)?|gölge(?:si|ler|leri)?|yansıma(?:sı|ları)?)$/u;
