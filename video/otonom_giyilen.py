@@ -92,6 +92,8 @@ _YER_ICER = re.compile(r"\b(?:eats?|eating|drinks?|drinking|sips?|sipping|bites?
 _EVDE = re.compile(r"\b(?:kitchen|bedroom|living\s+room|dining\s+room|bathroom|caf[eé]|restaurant|classroom|office)\b", re.I)
 _YUZU_ORTER = re.compile(r"(?:helmet|mask|goggles|visor|respirator|veil|blindfold)s?$", re.I)
 _HIZLI = re.compile(rf"{_cekimler('run', 'sprint', 'climb', 'swim', 'jump', 'leap', 'ride', 'fight', 'dance', 'skip')}\b", re.I)
+# "The son wears the soft blue blanket." kundaktaki bebeğe pelerin çizdirir: battaniye giyilmez, sarılır. Bebeğe sarılan palto ve şal da öyledir
+_BEBEK = re.compile(r"\b(?:baby|newborn|infant)\b", re.I)
 _PARMAK = re.compile(r"\b(?:fingers?|fingertips?|fingernails?|palms?|needle|thread|skips\s+rope)\b", re.I)
 _ZAMIR = {"he": "he|his|him", "she": "she|hers?"}
 _CIFT = {"goggle", "glasse", "sunglasse", "spectacle"}
@@ -304,8 +306,8 @@ def giyilen_hafizasi(prompt: str) -> str:
             ustunde.clear()
         for c in _cumleler(o):
             if m := _SOYUNUK.search(c):
-                for ad in _ozne(c[:m.start()], kisiler):
-                    ustunde.pop(ad, None)
+                for ad in _ozne(c[:m.start()], kisiler):                # uyuyan bebek battaniyesinde kalır
+                    ustunde[ad] = {x: y for x, y in ustunde.get(ad, {}).items() if x == "blanket" and not re.search(r"bath|shower", m[0], re.I)}
             if m := _YER_ICER.search(c):
                 for ad in _ozne(c[:m.start()], kisiler):
                     ustunde[ad] = {x: y for x, y in ustunde.get(ad, {}).items() if not _YUZU_ORTER.search(x)}
@@ -322,8 +324,11 @@ def giyilen_hafizasi(prompt: str) -> str:
             sozler = [_sozu(y[1], sifatlar.get(x, []), nesneler) for x, y in yaz]
             onun = {"he": "his", "she": "her"}.get(_cinsi(tarif), "its")
             giydikleri = [f"the {soz}{' up' if x == 'hood' else f' on {onun} {y[3]} hand' if y[3] else ''}" for (x, y), (soz, _) in zip(yaz, sozler)]
-            liste = " and ".join([", ".join(giydikleri[:-1]), giydikleri[-1]] if len(giydikleri) > 1 else giydikleri)
-            metin = _ekle(yeni[i], son, f"The {ad} {'wear' if cogul(tarif) else 'wears'} {liste}.")
+            sarili = [x == "blanket" or y[0] in ("ust", "boyun") and bool(_BEBEK.search(tarif)) for x, y in yaz]
+            metin = yeni[i]
+            for fiil, liste in ((("wear", "wears"), [g for g, s in zip(giydikleri, sarili) if not s]), (("are wrapped in", "is wrapped in"), [g for g, s in zip(giydikleri, sarili) if s])):
+                if liste:
+                    metin = _ekle(metin, son, f"The {ad} {fiil[not cogul(tarif)]} {' and '.join(filter(None, [', '.join(liste[:-1]), liste[-1]]))}.")
             # Ana eşyanın cümlesi girince kare eşyanın görseline bakar, denetçi "Can you see the helmet in this image?" diye sorar. İki kişide de varsa "iki kask" sorusu yanılır.
             esya = next((cumle for (x, _), (_, cumle) in zip(yaz, sozler) if cumle and not any(x in ustunde.get(k, {}) or _tarifte(x, t) for k, t in kisiler.items() if k != ad)), "")
             if esya and not NESNE.search(metin) and len(esya) + len(metin) < EN_UZUN:

@@ -253,6 +253,31 @@ def test_uretimin_cagirdigi_giysi_hafizasi_bu_kurallari_da_uygular():
     assert a.giysi_hafizasi(f) == f
 
 
+UCAR = "A gust of wind blows and his red cap flies away."
+KEPSIZ = "The guard is without the cap."
+
+
+@pytest.mark.parametrize("anar", ["The lost boy tugs at the brim of his cap.", "Snow settles on his red cap.", "The lost boy pats the guard's cap."])
+def test_basinda_anlatilan_kep_geri_gelmis_sayilir(anar):
+    f = a.giysi_hafizasi(film(UCAR, "He looks at the clock.", anar, "He smiles at the lost boy."))
+    assert ekler(f) == [[], [KEPSIZ], [], []] and a.giysi_hafizasi(f) == f
+
+
+@pytest.mark.parametrize("anar", ["The lost boy picks up his cap.", "The lost boy pats his cap on the ground.", "The lost boy chases his cap down the platform.", "The cap lands on the rails."])
+def test_baskasinin_elindeki_ya_da_yerdeki_kep_basa_donmez(anar):
+    assert ekler(a.giysi_hafizasi(film(UCAR, "He looks at the clock.", anar, "He smiles at the lost boy."))) == [[], [KEPSIZ], [KEPSIZ], [KEPSIZ]]
+
+
+@pytest.mark.parametrize("uzatir", ["The lost boy hands him his cap.", "The lost boy finds the cap and gives it to the guard.", "The boy brings the red cap back to him."])
+def test_sahibine_uzatilan_kep_cocugun_basinda_kalmaz(uzatir):
+    f = ekler(a.giysi_hafizasi(film(UCAR, "He looks at the clock.", uzatir, "He smiles at the lost boy.")))
+    assert f == [[], [KEPSIZ], [], []]
+
+
+def test_cocuga_sarilan_paltoya_dokunmak_onu_sahibine_dondurmez():
+    assert ekler(a.giysi_hafizasi(film(VERIR, "The lost boy tugs at his coat.", "He smiles at the lost boy."))) == [[], [MONTSUZ, SARILI], [MONTSUZ, SARILI]]
+
+
 @pytest.mark.parametrize("is_, alan", [
     ("He wraps his coat around the shivering boy.", "boy"), ("He wraps his coat around the boy's thin shoulders.", "boy"), ("He drapes his coat over the shoulders of the boy.", "boy"),
     ("He sets his coat on top of the little boy's back.", "boy"), ("He wraps his coat around both of the boy's shoulders.", "boy"), ("He gives the small boy his coat.", "boy"),
