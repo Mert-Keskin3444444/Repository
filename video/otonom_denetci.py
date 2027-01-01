@@ -1087,9 +1087,20 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     return s + _uzuv_sorusu(bas) + _bacak_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
 
 
+_KAP = r"(?:pouch|bag|satchel|backpack|rucksack|sack|purse|wallet|box|case|tin|chest|crate|basket|bottle|jar|vial|flask|phial|tube|envelope|package|packet|parcel|bundle|casket|canister|pendant|locket)"
+
+
+def _esya_gorunen(nesne: str) -> str:
+    """Ana eşyanın görselde tanınacak adı. "the medicine, a small dark brown leather pouch": doğru çizilmiş keseye "the medicine" sorulunca 0,01-0,10,
+    "a small dark brown leather pouch" sorulunca 0,76-0,96 çıkıyordu (1 Ocak, 223. prova); kare boşuna yeniden çizilirdi."""
+    ad = re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")
+    kap = re.match(rf"((?:an?|one)\s+(?:(?!(?:in|on|of|with|and|or|from|for|inside|holding|under|to|at|by)\b)[\w'-]+\s+){{0,7}}?{_KAP})\b(?!\s+(?:of|full|filled|for|shaped)\b)", k._virgulsuz(nesne.partition(",")[2].strip()), re.I)
+    return kap[1] if kap and not re.search(rf"\b{_KAP}\b", ad, re.I) else ad
+
+
 def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
     """Ana eşyanın kendi görselinin sorusu."""
-    return [("nesne", NESNE.format(re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")), True)]
+    return [("nesne", NESNE.format(_esya_gorunen(nesne)), True)]
 
 
 _ISIK_ESYA = re.compile(r"\b(?:lamp|lantern|candle|torch|match|lighter|firework|sparkler|incense|cigar)", re.I)
@@ -1124,7 +1135,7 @@ def boy_plani(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[l
             return None
         soz = f"{k.IKI_KISI}." if insan else f"a {k._ad(kim)}."
         kimler[soz] = kimler.get(soz, 0) + 1
-    return list(kimler.items()), [re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")] if nesne and k._gecer(nesne, ozel) else []
+    return list(kimler.items()), [_esya_gorunen(nesne)] if nesne and k._gecer(nesne, ozel) else []
 
 
 def yakin_plan(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[str, list[str]] | None:
@@ -1137,14 +1148,14 @@ def yakin_plan(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[
             or yaninda and not (ikinci_insan and insan or k.gercek_beden(yaninda))      # ikincinin ne olduğu bilinmiyor
             or k.minik_olcek(bas, "")):                         # parmak boyundaki kahramanın boyunu çevresindeki eşya gösterir
         return None
-    esya = [re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")] if nesne and k._gecer(nesne, ozel) else []
+    esya = [_esya_gorunen(nesne)] if nesne and k._gecer(nesne, ozel) else []
     return (k.INSAN_YUZU if insan else f"the head of a {k._ad(bas)}.",
             esya + ([k.IKI_KISI] if ikinci_insan else [f"a {k._ad(yaninda)}"] if yaninda else []))
 
 
 def cift_sorulari(bas: str, ozel: str, nesne: str) -> list[tuple[str, str | int, bool]]:
     """Ana eşya karede iki tane mi çizilmiş? Metinde aynı eşyadan başkası, aynası ya da resmi varsa sorulmaz."""
-    adi = re.sub(r"^(?:the|an?|his|her|its|their)\s+", "", re.split(r",|\b(?:is|with|made|on|has|of)\b", nesne)[0].strip().rstrip("."), flags=re.I)
+    adi = re.sub(r"^(?:the|an?|his|her|its|their)\s+", "", re.split(r"\b(?:is|with|made|on|has|of)\b", _esya_gorunen(nesne))[0].strip(), flags=re.I)
     son = (re.findall(r"[\w-]+", adi) or [""])[-1].lower()
     if len(son) < 3 or _BOLUNEN.search(son) or k._gecer(nesne, " ".join(k._cumleler(bas)[1:])) or _YANSIMA.search(f"{bas} {ozel}"):
         return []

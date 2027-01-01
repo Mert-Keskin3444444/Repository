@@ -2381,3 +2381,13 @@ def test_kisi_adina_benzeyen_esya_baska_kisi_degildir(cumle, sayilir):
     """197. deneme (31 Aralık): kedinin "deep amber pupils"i öğrenci sanıldı, kadının sahnesinde kişi sayısı hiç sorulmadı."""
     turler = {t for t, *_ in d.sahne_sorulari(f"A man in his thirties with short dark hair, wearing a grey coat. {DUNYA}.", f"He walks slowly. {cumle} Medium wide shot.")}
     assert ({"kisi", "el"} <= turler) is sayilir
+
+
+def test_kabin_adi_verilen_esyada_gorunen_kap_sorulur():
+    """"the medicine, a small dark brown leather pouch": doğru çizilmiş keseye "the medicine" sorulunca 0,01-0,10 çıkıyor, kare boşuna yeniden çiziliyordu (1 Ocak)."""
+    ilac = "the medicine, a small rectangular dark brown leather pouch, worn at the edges"
+    assert d.portre_sorulari(ilac) == [("nesne", "Can you see a small rectangular dark brown leather pouch in this image?", True)]
+    assert d.cift_sorulari("A man in a coat.", "He holds the medicine.", ilac) == [("cift", "Are there two small rectangular dark brown leather pouches in this image?", False)]
+    for nesne, ad in (("the mail bag, a worn brown leather mail bag with a brass buckle", "the mail bag"), ("the plant, a tiny green seedling in a glass jar", "the plant"),
+                      ("the seeds, a small, round, dented tin of seeds", "the seeds"), ("the heavy steel axe, a large, arm-long tool", "the heavy steel axe"), ("the brass bell", "the brass bell")):
+        assert d.portre_sorulari(nesne) == [("nesne", f"Can you see {ad} in this image?", True)]
