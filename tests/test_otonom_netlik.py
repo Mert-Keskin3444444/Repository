@@ -906,9 +906,11 @@ def test_masasiz_yerde_tezgah_uydurulmaz():
 
 @pytest.mark.parametrize("giysi,ayak", [
     ("a grey tracksuit", "plain white sneakers"), ("a green hoodie and grey sweatpants", "plain white sneakers"), ("a red basketball jersey and white shorts", "plain white sneakers"),
-    ("a blue boxing robe and red boxing gloves", "plain black boxing boots"), ("a brown suit and a striped tie", "plain brown leather shoes"), ("a green hoodie and white running shoes", ""),
+    ("a blue boxing robe and red boxing gloves", "plain black boxing boots"), ("a brown suit and a striped tie", "plain brown leather shoes"),
+    ("a white wedding dress with a lace coat", "plain white shoes"), ("a black top hat and a black frock coat", "plain black leather shoes"), ("a black suit jacket and trousers", "plain black leather shoes"),
+    ("a green hoodie and white running shoes", ""),
     ("a yellow raincoat over a grey hoodie and black trousers", "plain brown leather boots")])
-def test_spor_giysisinin_altina_deri_ayakkabi_yazilmaz(giysi, ayak):
+def test_ayakkabi_giysinin_turune_uyar(giysi, ayak):
     film = f"A man in his 30s, short beard, wearing {giysi}. A brick hall. He raises one hand."
     yeni = ayakkabili(film)
     assert (f"wearing {ayak}, {giysi}." in yeni) if ayak else yeni == film
