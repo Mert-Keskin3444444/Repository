@@ -37,7 +37,7 @@ const ONCE = "(?:(?:peki|ya|abi|kanka|knk|acaba|simdi|su an|bugun|bizim|benim|to
 const NEKADAR = "(?:kac(?: para)?|ne kadar|kac (?:LIRA)|(?:LIRA) olarak (?:kac|ne kadar))".replaceAll("LIRA", LIRA), KACLIRA = `(?:kac (?:${LIRA})|(?:${LIRA}) olarak (?:kac|ne kadar))`;
 const kalip = (x) => new RegExp(`^${ONCE}${x}${EDER}$`, "u");
 /** Kalıplar ilk para sözünde kurulur: bot açılırken iş yapılmaz (soz_defteri.js, açılış sınırı). */
-const PARA_SOZU = /dolar|euro|avro|l[iİ]ra|usd|eur|(?<!\p{L})(?:tl|try)|[$€₺]/iu;
+const PARA_SOZU = /dolar|euro|avro|l[iİ]ra|usd|eur|(?<![a-zA-ZÀ-ɏ])(?:tl|try)|[$€₺]/iu;
 let kalipKaydi;
 const kaliplar = () => (kalipKaydi ??= (() => {
   const KURU = kalip(`(?:bir )?(${DOLAR}|${EURO})(?: kuru| fiyati)? (?:${NEKADAR}|ne|ne durumda|ne oldu|nerede)`);

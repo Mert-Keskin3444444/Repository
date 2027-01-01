@@ -38,11 +38,11 @@ const cozIstegi = (metin, baglam) =>
   '"ozet": bütün bunların özü, 15-45 kelime: kim, nerede, ne istiyor, ne oluyor ve söylediyse nasıl bitiyor.';
 
 // Süre, yön, kalite, altyazı ve müzik işin kendi ayarıdır; hikâyeye karışırsa görüntüye "4k" diye yazılıyordu.
-const AYAR_SOZU = /altyaz[ıi]|müzik|kalite|çözünürlük|saniye|(?<!\p{L})(?:yatay|dikey)(?!\p{L})/iu;
+const AYAR_SOZU = /altyaz[ıi]|müzik|kalite|çözünürlük|saniye|(?<![a-zA-ZÀ-ɏ])(?:yatay|dikey)(?![a-zA-ZÀ-ɏ])/iu;
 const AYAR_INGILIZCE = /\b(?:horizontal|vertical|widescreen|subtitles?|captions?|music|(?:high|best) quality|short video|^shorts?$|[248]k|\d{3,4}p\d*|\d+ ?fps|16:9|9:16)\b/i;
 // Olayı anlatırken geçen konuşma ("diyor ki saat çalışsın") seslendirmeye harfi harfine zorlanmasın.
-const AYNEN = /aynen|harfi harfine|kelimesi kelimesine|(?<!\p{L})(?:bu|şu) (?:laf|söz|cümle)|(?<!\p{L})(?:desin|söylesin|bağırsın|fısıldasın)/iu;
-const tirnaklilar = (metin) => [...metin.matchAll(/["“”«]([^"“”»]{3,})["”»]|(?<!\p{L})['‘]([^'‘’]{3,})['’](?!\p{L})/gu)].map((m) => (m[1] || m[2]).trim());
+const AYNEN = /aynen|harfi harfine|kelimesi kelimesine|(?<![a-zA-ZÀ-ɏ])(?:bu|şu) (?:laf|söz|cümle)|(?<![a-zA-ZÀ-ɏ])(?:desin|söylesin|bağırsın|fısıldasın)/iu;
+const tirnaklilar = (metin) => [...metin.matchAll(/["“”«]([^"“”»]{3,})["”»]|(?<![a-zA-ZÀ-ɏ])['‘]([^'‘’]{3,})['’](?![a-zA-ZÀ-ɏ])/gu)].map((m) => (m[1] || m[2]).trim());
 const istenenSoz = (metin) => {
   const tirnakli = tirnaklilar(metin).map(yalin);
   return (soz) => AYNEN.test(metin) || tirnakli.some((x) => x.includes(yalin(soz)));
@@ -248,7 +248,7 @@ export function sahneleriAyir({ karakter, dunya, sahne_promptlari, ara_cekimler,
   return { gorsel: gorsel.replace(/\.$/, ""), ikinci, ucuncu: kisiler.find((k) => k.cumle !== ikinci.cumle) || null, nesne, sahneler };
 }
 
-const SOZ_ISTEGI = /(?<!\p{L})(?:söz|cümle|laf|replik|seslendir|anlat|konuş|desin|söyle|diyor|diye)/iu;
+const SOZ_ISTEGI = /(?<![a-zA-ZÀ-ɏ])(?:söz|cümle|laf|replik|seslendir|anlat|konuş|desin|söyle|diyor|diye)/iu;
 /** Tek sahne isteğinde tırnak içinde verilen söz; tek sözcük ya da görüntüdeki bir şeyin adıysa "". */
 export const istenenTekSoz = (istek) =>
   SOZ_ISTEGI.test(istek) ? tirnaklilar(istek).filter((x) => /\S\s+\S/.test(x)).join(" ") : "";

@@ -9,7 +9,7 @@ const SORULAR = {
   harcama: ["bugün ne kadar harcadım", "bu ay kaç para gitti", "bugün kaç dolar harcadık", "dün ne kadar gitti", "bu hafta videolara ne kadar harcadık", "bugün vds'ye ne kadar gitti", "bu ay masrafımız ne kadar", "bugün kaç lira harcadık", "bu ay kaç tl gitti"],
   deneme: ["bugünkü deneme ne zaman", "sıradaki deneme kaçta", "bugün deneme var mı", "bugün kaç deneme kaldı", "sonraki deneme videosu saat kaçta"],
   kanal: ["kaç abonem var", "abone arttı mı", "kaç abone olduk", "bugün kaç abone geldi", "toplam kaç izlenme var", "kanalın abone sayısı kaç"],
-  izlenen: ["son video kaç izlendi", "en son video ne kadar izlendi", "son yüklenen video kaç kez izlendi"],
+  izlenen: ["son video kaç izlendi", "en son video ne kadar izlendi", "son yüklenen video kaç kez izlendi", "son video kaç beğeni aldı"],
   son: ["son video yüklendi mi", "son video yayınlandımı", "son video ne oldu", "en son ne üretildi"],
   bitti: ["üretim bitti mi", "video hazır mı", "video bittimi"],
   link: ["son videonun linkini at", "son videonun linki ne", "son videonun youtube linkini yollasana"],
@@ -86,7 +86,7 @@ test("abone değişimi sorulan dönemin ölçümünden hesaplanır, ölçüm yok
     assert.equal(await sorulan("kaç abonem var"), "Kanalın 120 abonesi ve toplam 9.000 izlenmesi var. Bugün +3 abone ve +200 izlenme geldi. Son 7 günde +20 abone ve +4.000 izlenme geldi.");
     assert.match(await sorulan("dün kaç abone geldi"), /var\. Dün \+7 abone ve \+800 izlenme geldi\.$/);
     assert.match(await sorulan("bu ay kaç abone geldi"), /kayıtta yok/);
-    assert.equal(await sorulan("son video kaç izlendi"), 'Yayındaki son video "V1": 1.500 izlenme, 30 beğeni.');
+    assert.equal(await sorulan("son video kaç izlendi"), 'Yayındaki son video "V1": 1.500 izlenme, 30 beğeni, 0 yorum.');
   } finally {
     globalThis.fetch = ag;
   }
