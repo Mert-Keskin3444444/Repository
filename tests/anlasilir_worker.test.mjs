@@ -2145,3 +2145,12 @@ test("belindeki kılıç tarife girer, ötekinin zırhı malzeme değiştirmez, 
   assert.match(kimlerKadrajda(`The neighbor boy runs toward the cake. He looks up. ${k}`, "her", [{ ad: "the neighbor boy", insan: true }]), /, the neighbor boy whole in the frame\.$/);
   assert.match(kimlerKadrajda(`The grandson wraps the turban. The boy's face rests against it. ${k}`, "him", [{ ad: "the grandson", insan: true }]), /, the grandson whole in the frame\.$/);
 });
+
+test("çarkın içinde yürüyen yerinde sayar: kamera yandan ve durur, çark bütün görünür (112. deneme)", async () => {
+  const { carktaYuruyen } = await import("../video/telegram/anlasilir.js");
+  const f = (prompt, dunya = "Interior of a stone mill. The dry waterwheel stands on the left, the door is on the right.") => ({ dunya, sahneler: [{ olay: "", prompt }] });
+  const y = carktaYuruyen(f("He walks heavily inside the giant wooden wheel, his boots thudding. Light hits his shoulder. Three-quarter front tracking shot showing the whole face, moving back in front of him at walking speed, eye-level."));
+  assert.equal(y.sahneler[0].prompt, "He walks heavily inside the giant wooden wheel, his boots thudding. Light hits his shoulder. Medium wide shot from the side, eye-level, the camera stays still, the giant wooden wheel and his body whole in the frame.");
+  assert.match(y.dunya, /The dry waterwheel fills the middle of the room, the door is on the right/);
+  for (const x of ["She walks past the old wheel. Medium shot, eye-level.", "He sits inside the Ferris wheel. Medium shot.", "He keeps both hands on the steering wheel. Medium shot."]) { const p = f(x); assert.equal(carktaYuruyen(p), p); }
+});
