@@ -3098,3 +3098,18 @@ test("kucaklanan çocuk aynı karede bir de yanda durmaz (268. deneme)", async (
   assert.equal(yaz("He hugs the little girl. The little girl is standing next to him. Medium shot."), "He hugs the little girl. Medium shot.");
   for (const m of ["The little girl stands beside him, holding the photograph. He smiles. Medium shot.", "The little girl stands beside him. He hugs the little girl. Medium shot.", "He hugs the old dog. The little girl stands beside him. Medium shot."]) assert.equal(yaz(m), m);
 });
+
+test("bakılan fotoğraf kabın içinde, cepten çekilen cüzdan parmakların arasında görünür (275. deneme)", async () => {
+  const { olayinEsyasi } = await import("../video/telegram/anlasilir.js"), K = "Waist-up medium shot, eye-level, slow push-in.";
+  const y = (olay, prompt) => olayinEsyasi({ karakter: "A man in his 30s", sahneler: [{ olay, prompt: `${prompt} ${K}` }] }).sahneler[0].prompt;
+  assert.match(y("Yankesici cüzdanı yerine bırakır ve içindeki siyah beyaz çocukluk fotoğrafına bakar.", "He places the wallet back onto the seat."), /A black-and-white childhood photograph of a small boy is in plain sight inside the open wallet\./);
+  assert.match(y("Kadın sandığı açar ve içindeki eski mektuba bakar.", "She lifts the lid of the wooden chest."), /An old letter is in plain sight inside the open chest\./);
+  assert.match(y("Yankesici eliyle öndeki adamın cebinden cüzdanı çeker.", "He reaches toward the passenger's pocket."), /A wallet slides out of the pocket between his fingers\./);
+  assert.match(y("Kadın çatlağa tutkal sürerken yanındaki eski fotoğrafa bakar.", "She brushes glue into the crack."), /An old photograph lies in plain sight right beside her\./);
+  for (const [olay, prompt] of [
+    ["Adam cebinden mektubu çeker.", "He pulls the letter from his pocket."], // zaten karede
+    ["Adam kaybolan fotoğrafa bakar.", "He stares at the empty shelf."], // orada yok
+    ["Adam içindeki sıkıntıyla camdan bakar.", "He looks out of the window beside a box."], // eşya yok
+    ["Adam cebinden çıkardığı parayı sayar.", "He counts the coins from his pocket."],
+  ]) assert.equal(y(olay, prompt), `${prompt} ${K}`, olay);
+});
