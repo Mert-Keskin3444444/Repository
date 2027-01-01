@@ -4296,3 +4296,25 @@ def test_esyanin_ve_ikinci_kisinin_gorselinde_filmin_manzarasi_yok():
     assert k.mekansiz_stil(gece) == "Real live-action film frame, glowing magenta and cyan reflections, film grain"
     for ayni in ("Animated shadow puppet theatre look, black paper silhouettes with cut-out details, city skyline, amber light", "Real live-action film frame, soft snow white and mist grey colors, film grain"):
         assert k.mekansiz_stil(ayni) == ayni
+
+
+@pytest.mark.parametrize("nesne, olay", [
+    ("the cane, a dark walnut walking cane with a curved handle", "He brushes glue onto the broken end of the cane and presses the two halves together."),
+    ("the cane, a dark walnut walking cane with a curved handle", "He wraps a strip of white cloth around the middle of the cane."),
+    ("the kite, a red paper kite with a long tail", "He ties the string to the wooden frame of the kite."),
+    ("the doll, an old rag doll with yarn hair", "He sits down and stuffs white cotton into the torn side of the doll."),
+    ("the radio, an old wooden radio", "He unscrews the back of the old radio."),
+    ("the letter, a small folded yellow letter", "He hides the letter inside the dough."),
+])
+def test_ustunde_calisilan_esya_ana_kareye_konmaz(nesne, olay):  # 1 Ocak: el işi yapılan hamur gibi, ana karedeki ikincisi sahneye kopyalanmasın
+    assert k.elde_tasinir("An old man in his late 60s, short white beard, wearing a brown wool sweater. A small village workshop with stone walls.", [olay, "He smiles."], nesne)
+
+
+@pytest.mark.parametrize("nesne, olay", [
+    ("the clock, a round wooden wall clock", "He winds the key of the clock."), ("the lamp, a tall street lamp", "He paints the post of the lamp."),
+    ("the mirror, a tall silver mirror", "He pulls the boy away from the mirror."), ("the box, a large wooden box", "He pushes the box across the floor."),
+    ("the carpet, a red wool carpet", "He knots new red wool into the burned hole of the carpet."), ("the cane, a dark walnut cane", "He leans on the cane."),
+    ("the lantern, a small brass lantern", "He wipes his hands and walks past the lantern."),
+])
+def test_yerinde_duran_esya_ana_karede_kalir(nesne, olay):
+    assert not k.elde_tasinir("An old man in his late 60s, short white beard, wearing a brown wool sweater. A small village workshop with stone walls.", [olay, "He smiles."], nesne)

@@ -3035,8 +3035,8 @@ _ITER = (r"(?:(?:push|press|touch|pull|turn|tuck|pocket)(?:es|s|ing)?|(?:strok|w
 _ELINDE = r"(?:in|between|from|inside)\s+(?:(?:his|her|its|both|one|the)\s+)+(?:[\w-]+\s+){0,2}(?:hands?|arms?|fists?|palms?|fingers|jaws|mouth|beak|teeth|paws?|claws|talons|grip|grasp)\b"
 _ACAR = r"(?:open|unfold|unroll)(?:s|ing)?"  # sandık, kutu açılınca yerinde kalır
 # "She kneads the bread dough on the wooden table" (201. deneme, 1 Ocak): yoğrulan hamur ana karede arkadaki masada da durdu, ilk sahnede iki hamur çizildi. İki elle işlenen eşya elde tutulan gibidir.
-_ELDE_ISLER = (r"(?:(?:knead|mend|knit|braid|mold|mould|sew|stitch|embroider|fold|peel|whittle|weave|knot|untie|tie|polish|darn|crochet|carve|shape|shake|wrap|haul|hug|spread|play)(?:e?s)?|"
-               r"(?:knead|mend|knitt|braid|mold|mould|sew|stitch|embroider|fold|peel|whittl|weav|knott|unty|ty|polish|darn|crochet|carv|shap|shak|wrapp|haul|hugg|spread|play)ing)")
+_ELDE_ISLER = (r"(?:(?:knead|mend|knit|braid|mold|mould|sew|stitch|embroider|fold|peel|whittle|weave|knot|untie|tie|polish|darn|crochet|carve|shape|shake|wrap|haul|hug|spread|play|hide|tuck|slip|drop|seal)(?:e?s)?|"
+               r"(?:knead|mend|knitt|braid|mold|mould|sew|stitch|embroider|fold|peel|whittl|weav|knott|unty|ty|polish|darn|crochet|carv|shap|shak|wrapp|haul|hugg|spread|play|hid|tuck|slipp|dropp|seal)ing)")
 # "He plays a gentle lullaby, the violin tucked under his chin" (221. deneme): fiil eşyanın önünde değil, keman yine eldedir
 _ELINDE_DURUR = (r"(?:is\s+)?(?:tucked|held|cradled|clutched|gripped|clasped|pressed|balanced|nestled|squeezed)\s+(?:\w+ly\s+)?(?:under|in|against|between|on|at|to)\s+(?:his|her|their|both|one)\s+"
                  r"(?:\w+\s+)?(?:chin|arms?|hands?|palms?|fingers?|fingertips|lap|chest|fists?|knees|teeth|lips|cheek|ear)\b")
@@ -3069,6 +3069,27 @@ def _ele_alinir(nesne: str, ozel: list[str], alir: str) -> bool:
                for o in ozel for c in olaylar(o))
 
 
+# "He brushes glue onto the broken end of the cane", "stuffs cotton into the torn side of the doll": fiilin nesnesi tutkaldır ama iş eşyanın üstünde, ellerin arasında yapılır. Ekmek hamurunda olduğu gibi
+# ana karede duran ikincisi sahneye kopyalanmasın diye o da elde sayılır. Yalnız kucağa ya da tezgâha sığan eşya; halı, yelken, duvar saati yerinde kalır.
+_USTUNDE_ISLER = (r"(?:(?:glue|brush|dab|smear|spread|rub|stuff|thread|stitch|sew|sand|oil|trim|wipe|unscrew|screw|wind|pinch|push|pull|wrap|tie|knot|poke|punch|insert|slide|fasten|attach|tape|patch|solder|file|scrape|"
+           r"scrub|varnish|paint|appl|fit|nail|hammer|press|work|mend|repair|fix)(?:e?s|ies)?|(?:glu|brush|dabb|smear|spread|rubb|stuff|thread|stitch|sew|sand|oil|trimm|wip|unscrew|screw|wind|pinch|push|pull|wrapp|ty|"
+           r"knott|pok|punch|insert|slid|fasten|attach|tap|patch|solder|fil|scrap|scrubb|varnish|paint|apply|fitt|nail|hammer|press|work|mend|repair|fix)ing)")
+_TEZGAH_ESYASI = re.compile(r"\b(?:cane|walking stick|crutch|umbrella|parasol|kite|doll|toy|teddy bear|puppet|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|samovar|teapot|kettle|jug|vase|bowl|cup|plate|"
+                            r"lantern|lamp|flashlight|torch|clock|watch|music box|radio|camera|shoe|sandal|boot|slipper|sword|dagger|knife|axe|hatchet|hammer|shovel|bow|fishing rod|bucket|pail|box|frame|photograph|"
+                            r"picture|mirror|mask|hat|glove|coat|dress|scarf|sweater|bag|satchel|purse|book|necklace|bracelet|locket|figurine|ornament|birdhouse|slingshot|broom|comb|model|helmet|shield)s?$", re.I)
+_ASILI_ESYA = re.compile(r"\b(?:wall|grandfather|longcase|tower|station|hanging|street|ceiling|floor|mounted|phone|sand|window|post|mail|letter)\b", re.I)
+
+
+def _elinde_islenir(nesne: str, ozel: list[str]) -> bool:
+    """Kahraman eşyanın bir yerini elleriyle işliyor mu: tutkal sürer, ip bağlar, vida söker."""
+    if not _TEZGAH_ESYASI.search(_ad_obegi(nesne)) or _ASILI_ESYA.search(re.split(r"\b(?:with|in|on|from)\b", nesne)[0]):
+        return False
+    ad = re.escape(_adi(nesne))
+    isler = re.compile(rf"^(?:He|She)\b(?:[^.,;]*?\b(?:and|then))?\s+(?:[\w-]+ly\s+)?{_USTUNDE_ISLER}\s+(?!(?:the|his|her|an?)\s+(?:[\w-]+\s+)?(?:man|woman|boy|girl|child|baby|dog|cat|horse)\b)"
+                       rf"(?P<ara>(?:(?!(?:and|while|as|near|beside|towards?|past|under|behind|before|after|until|when|then)\b)[\w'’-]+\s+){{0,10}}?)(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{ad}\b(?!-)", re.I)
+    return any((m := isler.search(c)) and (m["ara"] or not re.search(r"\b(?:push|pull|press|slid)\w*\s+(?:the|his|her)\s", m[0], re.I)) for o in ozel for c in olaylar(o))
+
+
 _GIYSI_ESYA = re.compile(r"\b(?:gloves?|mittens?|gauntlets?|shoes?|boots?|slippers?|sandals?|skates?|socks?|rings?|bracelets?|necklaces?|hats?|caps?|helmets?|masks?|crowns?|tiaras?|scar(?:f|ves)|"
                          r"cloaks?|capes?|coats?|jackets?|glasses|goggles|wristwatch|medals?|sash|wig|veil)$", re.I)
 
@@ -3087,6 +3108,8 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     kendi = re.sub(rf"\b{re.escape(_adi(nesne) or '-')}[\s-]+(?={re.escape(_ad(bas) or '-')}\b)", "", " ".join(c for c in ortak if c not in dunya), flags=re.I)
     if not nesne or not bas or _gecer(nesne, kendi) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
+    if _elinde_islenir(nesne, ozel):
+        return True
     return any(re.search(rf"\b{re.escape(_adi(nesne))}\s+{_ELINDE_DURUR}", o, re.I) for o in ozel) or _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
 
 
