@@ -2766,7 +2766,7 @@ export const gozuBagli = (p) => {
 // "Sırtındaki devasa ve şişkin erzak çantasını dengede tutmaya çalışarak ilerler": "both arms wrapped tightly around the heavy sack" (231. deneme). Asma köprüde iki kolu çuvala dolanan kız tutunamaz,
 // ikinci sahnede iki eliyle halata sarılınca çuval hiç yazılmamıştı. Sırttaki yük indirilene kadar sırttadır, eller boştur.
 const YUKLER = [["çanta", "bag|backpack|rucksack|satchel|sack|pack"], ["çuval", "sack|bag"], ["sepet|küfe", "basket|pannier"], ["heybe|torba", "bag|sack|saddlebag"], ["odun", "firewood|wood|logs|bundle|branches"], ["bohça", "bundle"], ["sandı[kğ]", "chest|crate|box|trunk"], ["kutu", "box|crate"], ["buzdolab", "refrigerator|fridge"], ["dola[pb]", "wardrobe|cabinet|cupboard"], ["piyano", "piano"], ["erzak|yük", "bag|backpack|sack|pack|bundle|basket|load|supplies|crate|box"]];
-const SIRTINDA = /(?<!\p{L}[ıiuü]n\s+)(?<!\p{L})(?:sırtında(?:ki)?(?!\p{L})|sırtına\s+(?:al|yükle|vur|bağla|as)\p{L}*|sırtla(?:yıp|yarak|r|mış|yan|dığı)(?!\p{L}))/u, YUKU_INER = /(?<!\p{L})(?:indir|bırak|koya?r|koyup|aç(?:ar|ıp|ınca|ıyor|tı)|çıkar(?!ken)|boşalt|fırlat|düş(?:er|ür|ü)|uzat|teslim|dağıt)\p{L}*/u;
+const SIRTINDA = /(?<!\p{L}[ıiuü]n\s+)(?<!\p{L})(?:sırtında(?:ki)?(?!\p{L})|sırtına\s+(?:al|yükle|vur|bağla|as)\p{L}*|sırtla(?:yıp|yarak|r|mış|yan|dığı)(?!\p{L}))/u, YUKU_INER = /(?<!\p{L})(?:indir|bırak|koya?r|koyup|aç(?:ar|ıp|ınca|ıyor|tı)|çıkar[ıt]|boşalt|fırlat|düş(?:er|ür|ü)|uzat|teslim|dağıt)\p{L}*/u;
 const KUCAKLAR = "(?:clutch|hug|hold|grip|cradl|press|balanc|support|steady|brac|carry|haul|lugg|lift)(?:ing|ying)", KUCAKLADI = "(?:clutches|hugs|holds|grips|cradles|presses|balances|supports|carries|hauls|lugs)";
 export const sirttaTasinan = (p, konu = "") => {
   if (!dolu(p) || !p.nesne?.ad) return p;

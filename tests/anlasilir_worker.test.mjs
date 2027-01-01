@@ -2411,3 +2411,14 @@ test("35. paketin yanlış okudukları: kaçan anne oturmaz, gece pazarı pazar 
   assert.equal(q.nesne.tarif, "an old wooden chair, dark varnish");
   assert.equal(tek(A.yerindeYon, "Kadın çöker.", "She sinks to the floor from right to left."), "She sinks to the floor.");
 });
+
+test("sırttaki yük indirilene kadar sırttadır, asma köprüde eller korkuluktadır, aynı köprü aynı yerdedir (231. deneme)", async () => {
+  const { sirttaTasinan, ayniKopru } = await import("../video/telegram/anlasilir.js");
+  const f = (ad, sahneler, konu = "") => sirttaTasinan({ karakter: "A woman", nesne: { ad, tarif: "x" }, sahneler: sahneler.map(([olay, prompt]) => ({ olay, prompt })) }, konu).sahneler.map((x) => x.prompt);
+  assert.deepEqual(f("the heavy sack", [["Genç kız sallanan ip köprünün üzerinde sırtındaki devasa erzak çantasını dengede tutarak ilerler.", "She walks across the swaying rope bridge, both arms wrapped tightly around the heavy sack."], ["Kız son hamlesini yapar.", "She lunges forward, gripping the fraying rope."], ["Kız çantasını açar ve mama çıkarır.", "She collapses onto the snow while clutching the heavy sack to her chest."]]),
+    ["She walks across the swaying rope bridge, the heavy sack strapped to her back. Both her hands grip the rope railings.", "She lunges forward, gripping the fraying rope. The heavy sack is strapped to her back.", "She collapses onto the snow, the heavy sack on the ground in front of her."]);
+  assert.deepEqual(f("the firewood bundle", [["Nine sırtındaki odunlarla yokuşu çıkar.", "She climbs the steep hill, clutching the firewood bundle to her chest."]]), ["She climbs the steep hill, the firewood bundle tied to her back."]);
+  for (const [ad, olay, m] of [["the heavy sack", "Köylü eşeğin sırtındaki çuvalı düzeltir.", "He adjusts the heavy sack on the donkey."], ["the bag", "Arkeolog sırtındaki çantayı yere bırakıp kapıyı iter.", "He pushes the door."], ["the lantern", "Kadın sırtındaki çantayla yürür.", "She walks with a lantern."], ["the small box", "Çocuk kardeşini sırtında taşır.", "He walks with his brother on his back."], ["the refrigerator", "Hamal sırtında buzdolabıyla tırmanır.", "He climbs the hill, the refrigerator on his back."]]) assert.deepEqual(f(ad, [[olay, m]]), [m]);
+  const k = ayniKopru({ dunya: "A snowy valley with a village.", sahneler: [{ prompt: "She walks across the swaying rope bridge." }, { yer: "the rope bridge suspended over the canyon", prompt: "She lunges forward. The dark canyon abyss looms behind her." }, { prompt: "She reaches the solid ground." }] }).sahneler;
+  assert.equal(k[0].yer, "the rope bridge suspended over the canyon"); assert.equal(k[1].prompt, "She lunges forward. The dark canyon abyss drops away far below her."); assert.equal(k[2].yer, undefined);
+});
