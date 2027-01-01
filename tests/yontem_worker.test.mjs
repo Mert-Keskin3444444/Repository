@@ -1215,3 +1215,21 @@ test("trol teknesi canavar değildir, orka balığın değil orkanın satırın�
   assert.ok(konununYontemi("Trol teknesi ağını çeker").startsWith("Ağ suyun içinden")); assert.ok(konununYontemi("trol köprünün altında yaşar").startsWith("Canavarın tek"));
   assert.ok(konununYontemi("Orka yavrusunu kurtarır").startsWith("Orkanın sırtı")); assert.ok(konununYontemi("orkestra şefi sahneye çıkar").startsWith("Şef orkestraya"));
 });
+
+test("gündelik, masal ve eski çağ konuları: satırı olmayan konu kalmasın, eski satır yanlış konuyu almasın (53. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const [konu, bas] of [
+    ["mahalleli kediye ev yapıyo", "Kedi evi yere"], ["karakolda sabahlayan genç", "Karakolda sabahlayan"], ["otobüsün arka koltuğunda uyuyan çocuk", "Otobüste uyuyanın"], ["köpeğiyle kampa giden adam", "Çadır düz ve"], ["kapalı gişe konser", "Dolu konserde ışık"],
+    ["trende yer veren çocuk", "Yerini veren kişi"], ["fırında uyuyakalan çırak", "Fırında uyuyan çırak"], ["kuşları besleyen adam", "Kuş besleyen kişi"], ["su kuyusu açan gönüllüler", "Kuyudan önce çamurlu"], ["gece yarısı buzdolabını açan adam", "Kapak açılınca tek"],
+    ["son köylü", "Köyde tek baca"], ["suyun altındaki minare", "Gölün ortasında yalnız"], ["ormanı tek başına diken adam", "Ormanı tek kişi"], ["trafiği durduran ördek ailesi", "Anne ördek önde"], ["arabasını satan baba", "Satan kişi aracını"],
+    ["çöl gezegeni", "Çöl gezegeninde ufuk"], ["uzay gemisinde tek başına", "Gemide tek kişi"], ["iki başlı ejderha", "Ejderhanın başları ayrı"], ["kaplumbağayı yoldan kaldıran adam", "Kaplumbağa kabuğunun iki"], ["denize plastik atan adam", "Denize atılan şişe"], ["kurtla köpek dost oluyo", "Kurt iri başlı"],
+    ["tulumbacılar yangına koşuyo", "Tulumbacılar tek sıra"], ["eski istanbul tramvayı", "Eski tramvay tek"], ["sultanın kızı", "Sultanın kızı kafesli"], ["vezir ve çobanın oğlu", "Vezir padişahın bir"], ["kadı hırsızı yargılıyo", "Kadı alçak sedirde"], ["köy meydanında cellat", "İnfaz gösterilmez"],
+    ["iki ordu savaşıyo", "İki ordu geniş"], ["esir düşen asker", "Esir asker tahta"], ["derviş ve çırağı", "Derviş uzun keçe"], ["surlara tırmanan asker", "Kuşatma merdiveni iki"], ["inka çocuğu", "İnka çocuğu dik"], ["define avcısı dede", "Defineci elindeki"],
+    ["kurt ile köpek savaşıyo", "Kangal kurttan"], ["osmanlı parası bulan çocuk", "Eski para toprakta"], ["firavun mezarını bulan çocuk", "Mezar odası dar"], 
+  ]) assert.ok(konununYontemi(konu).startsWith(bas), `${konu}: ${konununYontemi(konu).slice(0, 60)}`);
+  for (const [konu, olmaz] of [
+    ["arabasını satan baba", "Satılan yer"], ["dükkanını satan adam", "Satan kişi aracını"], ["amatör boksör ilk maçına çıkıyo", "İki takımın"], ["padişahın kızı çobana aşık oluyo", "Hükümdar ağır"], ["siperde mektup yazan asker", "Asker alçak bir yatağın"],
+    ["minareden düşen adam", "Gölün ortasında"], ["ordu kuran çocuk", "İki ordu"], ["tulumba tatlısı", "Tulumbacılar"], ["inkar eden adam", "İnka"], ["ormanda tek başına ev kuran adam", "Ormanı tek kişi"], ["kadıköyde yağmur", "Kadı"], ["vezirini kaybeden satranççı", "Vezir"],
+    ["istanbulda tramvay", "Eski tramvay"], ["ev yanıyor kedi kaçıyor", "Kedi evi"],
+  ]) assert.ok(!konununYontemi(konu).startsWith(olmaz), `${konu}: ${olmaz}`);
+});
