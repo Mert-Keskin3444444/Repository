@@ -1272,11 +1272,11 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
                   and (y not in _YAVRU_ADI or x[0] in _YAVRU_ADI or not re.search(rf"\b{x[0]}\b", metin, re.I))]           # "the pup wags its tail" filmin tek köpeğidir, "the cub hides behind the bear" ayrı bir yavrudur
         sozler += ["baby", "newborn", "infant", "little one"] * bool(yavru and not bebek(oteki) and not cocuk) + ["animal", "creature"] * (not canli_hayvan(oteki))
     elif _insan(ikinci) != 1:
-        sozler = ["machine"]
+        sozler = ["machine"] + [r"(?:mechanical|metal|robot|robotic|little)\s+dog"] * bool(re.search(r"\b(?:robot|mechanical)\s+dog\b", tarif, re.I) and not re.search(r"\bdogs?\b", oteki.replace(tarif.rstrip(". "), " "), re.I))
     elif bebek(tarif):
         sozler = ["infant", "newborn", "baby"] * (not bebek(oteki)) + ["child", "little one"] * (not cocuk)
     elif _COCUK_SOZU.search(tarif):
-        sozler = ["child", "kid", "youngster", "teenager", "teen", "little one"] * (not cocuk) + ["baby"] * bool(re.search(r"\btoddler\b", ikinci.split(",")[0], re.I) and not bebek(oteki))
+        sozler = ["child", "kid", "youngster", "teenager", "teen", "little one", "pupil", "student"] * (not cocuk) + ["baby"] * bool(re.search(r"\btoddler\b", ikinci.split(",")[0], re.I) and not bebek(oteki))
         # "The young man waves. She puts an arm around his shoulders" (on yedisindeki tayfa, 1 Ocak)
         genc = "woman" if _DISIL.search(tarif) else "man"
         if _ERGEN_YAS.search(tarif) and not re.search(rf"\byoung\s+(?:[\w-]+\s+)?{genc}\b", oteki, re.I) and not re.search(rf"\b(?:an?|another|two|other)\s+young\s+{genc}\b", metin, re.I) and not any(

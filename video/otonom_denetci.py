@@ -506,6 +506,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    if ikinci and _insan(ikinci) == 1:          # "A yellow boot appears below the edge, then a hand in a grey glove" (dağcı ve arkadaşı, 1 Ocak): çekilen arkadaşınındır
+        ozel = re.sub(r"\b(?:an?)\s+(?:[\w-]+\s+)?(?:boot|shoe|glove|hand|arm|foot|head)(?=\s+(?:in\s+an?\s+(?:[\w-]+\s+)?(?:glove|mitten|sleeve)\b|(?:\w+ly\s+)?(?:appears|emerges)\b))", "it", ozel, flags=re.I)
     if ikinci and _insan(ikinci) == 1:          # "The two climbers plant the flag": kahramanla arkadaşıdır
         ozel = _IKISI_DE.sub(lambda m: f"{m[1]}both" if m[2].lower() in _IKILININ_ADI or re.search(rf"\b{m[2]}\b", f"{(k._cumleler(bas) or [''])[0]} {ikinci}", re.I) else m[0], ozel)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))

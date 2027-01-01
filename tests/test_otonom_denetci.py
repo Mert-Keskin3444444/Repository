@@ -2677,3 +2677,12 @@ def test_sarisin_adam_ve_kirmizi_yelekli_rakiptir():
 
 def test_sarilan_battaniye_de_sorulur():
     assert d._GIYDIRILEN_CUMLE.match("The son is wrapped in the soft blue blanket.")["liste"] == "soft blue blanket"
+
+
+def test_ucurumdan_cikan_el_arkadasinindir():
+    """ "A yellow boot appears below the edge, then a hand in a grey glove" (80-7, 1 Ocak): yabancı sayılınca kişi ve el soruları düşüyordu."""
+    bas = "A mountaineer in his mid-forties, wearing a red down jacket, black snow pants and orange climbing boots. A steep icy ridge."
+    yan = "the partner, a woman in her thirties with a long black braid, wearing a green down jacket, grey snow pants and yellow climbing boots."
+    ozel = "A yellow boot appears below the edge, then a hand in a grey glove. He grabs her wrist."
+    assert not d._baskasi(bas, ozel, yan)
+    assert d._baskasi(bas, "A hand lands on his shoulder.", "")
