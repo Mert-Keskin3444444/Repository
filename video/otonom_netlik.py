@@ -175,7 +175,7 @@ _AYAKTA_VAR = re.compile(r"\b(?:\w*shoes?|boots?|booties|sandals?|slippers?|snea
                          r"skates?|flippers|fins|feet|foot|barefoot\w*|socks|stockings|tights|waders|galoshes|wellingtons|wellies|legs?|(?:space|wet|dry|diving|hazmat|pressure|rabbit|bunny|bear)[- ]?suit|"
                          r"spacesuit|costume|mascot|kilt|kimono|toga|loincloth)\b", re.I)
 _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toes|swim\w*|dives?|diving|beach|surf(?:s|ers?|ing|board\w*)?|sauna|hammam|bath(?:tub|room|house|es|ing)?|shower|bed|mattress|asleep|sleeps?|sleeping|yoga|"
-                         r"judo|karate|sumo|wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal|wheelchair)\b", re.I)
+                         r"judo|karate|sumo|(?<!arm-)(?<!arm )wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal)\b", re.I)
 # "The metal surface ripples" (204. prova, 1 Ocak) sörf, "a shower of sparks" duş, "the cat sleeps" uyuyan kahraman sanılıyordu: filmin bütününde ayakkabı yazılmadı, çocuk babasının
 # makosenleriyle çizildi. Yatak olmayan yatak, kıvılcım yağmuru ve hayvanın ya da bebeğin uykusu, dalışı, yüzüşü kahramanın ayağını açmaz.
 _HAYVANIN_HALI = (r"(?:cats?|kittens?|dogs?|pupp(?:y|ies)|bab(?:y|ies)|infants?|newborns?|birds?|eagles?|falcons?|hawks?|owls?|ducks?|ducklings?|swans?|geese|goose|seagulls?|gulls?|penguins?|kingfishers?|pelicans?|"
@@ -1210,6 +1210,9 @@ def tekerlekli(metin: str) -> str:
     """Bir sahnede "her racing wheelchair" diye oturduğu sandalye öbür sahnelerde anılmayınca kahraman ayakta çiziliyordu: kişi cümlesine yazılır, ana karede de oturur."""
     if not re.search(r"\bwheelchair\b", metin, re.I):
         return metin
+    # "He pushes his father's wheelchair along the path": babanın içinde oturduğu yazmıyordu
+    metin = re.sub(r"\b(push(?:es|ing)?)\s+((?:his|her|the)\s+(?:[\w-]+\s+)?[\w-]+)['’]s\s+((?:(?!(?:empty|folded|broken)\b)[\w-]+\s+){0,2}?)wheelchair\b(?![^.!?]*\b(?:sits?|sitting|empty|into)\b)", r"\1 the \3wheelchair, \2 sitting in it,", metin, flags=re.I)
+    metin = re.sub(r"(sitting in it),(?=\s*[.,;])", r"\1", metin)
     ilk = metin.split(".")[0].strip()
     zamir = "her" if re.search(r"\b(?:woman|girl)\b", ilk, re.I) else "his" if re.search(r"\b(?:man|boy)\b", ilk, re.I) else ""
     sahneler = metin.split("|||")

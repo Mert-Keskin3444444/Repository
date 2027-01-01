@@ -1034,7 +1034,7 @@ _YARISCI = "A racer, a woman in her 20s, short blonde hair{}, wearing a yellow t
 
 @pytest.mark.parametrize("bir, iki, sandalye", [
     ("She sits in her racing wheelchair.", "She throws her arms up.", ", sitting in a racing wheelchair"), ("She sits in her wheelchair.", "She stands up and walks.", ""),
-    ("She pushes her father's wheelchair.", "She smiles.", ""), ("She sits on the grass.", "She smiles.", "")])
+    ("She pushes her father's empty wheelchair.", "She smiles.", ""), ("She sits on the grass.", "She smiles.", "")])
 def test_tekerlekli_sandalye_her_sahnede_yazilir(bir, iki, sandalye):
     yeni = tekerlekli(_YARISCI.format("", bir, "", iki))
     assert yeni == _YARISCI.format(sandalye, bir, sandalye, iki) and tekerlekli(yeni) == yeni
@@ -1062,3 +1062,12 @@ def test_uzun_palto_ve_kurk_etol_ayakkabiyi_bozmaz(kisi, ayak):
     """Uzun paltolu dedektife ayakkabı yazılmıyor, kürk etollü gece elbisesine çizme yazılıyordu (1 Ocak)."""
     film = kisi + ". A street. The child sleeps curled up on the last seat."
     assert ayakkabili(film.format("")) == film.format(ayak)
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("He pushes his father's wheelchair along the path.", "He pushes the wheelchair, his father sitting in it, along the path."), ("She pushes the old man's black wheelchair.", "She pushes the black wheelchair, the old man sitting in it."),
+    ("He pushes his father's empty wheelchair.", "He pushes his father's empty wheelchair."), ("He pushes his father's car.", "He pushes his father's car.")])
+def test_itilen_tekerlekli_sandalyede_oturan_yazilir(once, sonra):
+    film = "A man in his 40s, wearing plain brown leather shoes, a blue shirt and brown trousers. A park. {}"
+    assert tekerlekli(film.format(once)) == film.format(sonra) and "leather shoes" in ayakkabili(film.format(once).replace("plain brown leather shoes, ", ""))
+    assert "leather shoes" in ayakkabili("A man in his 40s, wearing a blue shirt and jeans. A bar. They arm-wrestle on a table.")
