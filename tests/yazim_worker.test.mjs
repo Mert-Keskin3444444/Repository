@@ -138,3 +138,19 @@ test("kapağın metinde geçmeyen, içinde tek harf eksik sözcüğü düzelir; 
   for (const k of ["OYUNCAKTA NE VAR?", "ANNEYE BAK!", "KAPIYA BAK!", "KARAKOLDA NE VAR?", "ALDATAN KİM?"]) assert.equal(kapakImlasi(k, O), k);
 });
 
+
+test("harfi yarım basılan konu tamamlanır: köpek kop-ek değildir, evine donuyor dönüyordur, su ise donar (59. paket)", () => {
+  for (const [a, b] of [
+    ["güzel bir kopek", "güzel bir köpek"],
+    ["kopek yavrusunu sırtında tasıyor", "köpek yavrusunu sırtında taşıyor"],
+    ["kadın koprude karsı kıyıya bakıyor", "kadın köprüde karşı kıyıya bakıyor"],
+    ["adam evine donuyor kapı acık", "adam evine dönüyor kapı açık"],
+    ["dagcı cıga yakalanıyor", "dağcı çığa yakalanıyor"],
+    ["cocuk denizde sise buluyor", "çocuk denizde şişe buluyor"],
+    ["ressam kor oluyor", "ressam kör oluyor"],
+    ["yaslı kadın kapıda bekliyor", "yaşlı kadın kapıda bekliyor"],
+    ["gol donuyor", "göl donuyor"],
+    ["su donuyor", "su donuyor"],
+  ]) assert.equal(duzgunYaz(a), b);
+  for (const x of ["yaslı kadın mezarlıkta ağlıyor", "gemi sise giriyor", "çocuk çöpleri topluyor", "su çarkı dönüyor", "asker sırtını duvara yaslıyor", "fırında kor ateş yanıyor"]) assert.equal(duzgunYaz(x), x);
+});
