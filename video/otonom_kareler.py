@@ -2211,11 +2211,14 @@ def _kendi_isleri(bas: str, ozel: str, ikinci: str = "", yanda: bool = False) ->
 _KAC_KEZ = re.compile(r"(\b(?:knock|tap|ring)(?:s|p?ing)\b[^,.;]*?)\s+(?:once|twice|again|(?:two|three|four|five|several|many|a\s+few)\s+times)(?=\s+(?:on|at|and)\b|\s*(?:[,.;]|$))", re.I)
 
 
-def _kendi_sozu(c: str) -> tuple[str, str]:
-    """Cümlenin hayvana ait yarısı ile kalanı: "The owl watches the boy" + " holding a key"."""
+def _kendi_sozu(c: str, insan: str = "") -> tuple[str, str]:
+    """Cümlenin hayvana ait yarısı ile kalanı: "The owl watches the boy" + " holding a key". insan: sahnedeki öteki karakterin tarifi."""
     from otonom_denetci import _insan
 
     sinir = m.start() if (m := _BASKA_OZNE.search(c)) else len(c)
+    # "The lion leaps at him, he holds it off with his round shield": virgülden sonraki özne insandır, adam dört ayak üstüne inip kalkanı ağzıyla tutuyordu (1 Ocak)
+    if _insan(insan) and (m := re.search(rf",\s+(?:he|she|they|the\s+(?:[\w-]+\s+){{0,2}}?(?:{'|'.join(re.escape(x) for x in {_ad(insan), *adlari(insan)} if x)}|man|woman|boy|girl|child))\s+[a-z]", c[:sinir], re.I)):
+        sinir = m.start()
     baska = next((m.end() for m in _BASKASININ.finditer(c, 0, sinir) if m["gorur"] or not re.match(r"(?:the|an?|his|her|their|one|two|three|another)\s", m["kim"], re.I) or _insan(m["kim"])), 0)
     kalan = c[baska or sinir:]          # "knocks three times on the door": karede sayı olmaz, gagası kapıdadır
     return (_BASLAR.sub(lambda m: (m["nasil"] or m["nasil2"] or "") + _CEKIM[(m["f"] or m["f2"]).lower()], _KAC_KEZ.sub(r"\1", c[:baska or sinir])),
@@ -2235,7 +2238,7 @@ def kusun_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: bool 
     for cumle, on, c in _kendi_isleri(bas, ozel, ikinci, yanda):
         if _UZVUYLA.search(c):
             continue
-        sade, kalan = _kendi_sozu(c)
+        sade, kalan = _kendi_sozu(c, ikinci)
         ilk = _KENDI_KANADI.sub(f"keeps {kapali}", sade, count=1)
         kendi = ilk != sade
         if m := _OMZUNA.search(ilk):                                        # "taps him on the shoulder"
@@ -2293,7 +2296,7 @@ def agzinin_isi(bas: str, ozel: str, son: str = "", ikinci: str = "", yanda: boo
     for cumle, on, c in _kendi_isleri(bas, ozel, ikinci, yanda):
         if _DISIYLE.search(c) or _UCUYOR.search(c):
             continue
-        (sade, sonra), ayakta = _kendi_sozu(c), "all four paws on the ground"
+        (sade, sonra), ayakta = _kendi_sozu(c, ikinci), "all four paws on the ground"
         ilk = _kapiyi_iter(sade)
         if m := _BURNUYLA.search(ilk):
             uc, once, kapi = _obek_sonu(ilk, m.end()), ilk[:m.start()], m["ne"].partition(" of ")[0].split()[-1]
@@ -3148,6 +3151,9 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     if _ALET_ESYA.search(_ad_obegi(nesne)) and any(re.search(rf"^(?:He|She)\b[^.;]*?\bwith\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_adi(nesne))}\b(?!-)", c, re.I) for o in ozel for c in olaylar(o)):
         return True
     if _EL_KABI.search(_ad_obegi(nesne)) and any(re.search(_KAPTAN_DOKER + rf"{re.escape(_adi(nesne))}\b", c, re.I) for o in ozel for c in olaylar(o)):
+        return True
+    if (_TEZGAH_ESYASI.search(_ad_obegi(nesne)) or _ALET_ESYA.search(_ad_obegi(nesne))) and any(
+            re.search(rf"\b(?:pull|tak|draw|fish|dig)(?:s|es|ing)\s+(?:the|his|her|its)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_adi(nesne))}\s+(?:out|from|free|up)\b", c, re.I) for o in ozel for c in olaylar(o)):
         return True
     if _KINDAN.search(_ad_obegi(nesne)) and _ele_alinir(nesne, ozel, r"(?:draw|unsheath?e?|sheathe?)(?:s|ing)"):
         return True
