@@ -516,7 +516,10 @@ export function sinirla(dosyalar, yeni, tur = "hata", { adDegisir = false } = {}
   const mesajsiz = (d) => d.map((s) => s.replace(/tgCall\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\s*,\s*"(?:sendMessage|editMessageText|answerCallbackQuery)"|tgRender\(\s*(?:o\.)?env\.TELEGRAM_BOT_TOKEN\b/g, ""));
   const kapali = new RegExp(`["'\`]${kapaliKomut(dosyalar)}`);
   const [girenler, gidenler] = adDegisir ? [eksiltYazisiz(eklenen, cikan), eksiltYazisiz(cikan, eklenen)] : [eklenen, cikan];
-  const korunan = [...mesajsiz(girenler), ...mesajsiz(gidenler)].map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) || kapali.test(s) ? "pod, yayın ya da silme düğmesi" : "")).find(Boolean);
+  // Hangi satır olduğu da yazılır: yalnız "silme düğmesi" denince yapay zekâ aynı gerekçeyle yeniden geri dönüyordu.
+  const dugmeli = (s, giden) => `pod, yayın ya da silme düğmesi (${s.trim().slice(0, 120)}). ${giden ? "Bu satır olduğu gibi kalır, yeni düğme altına ayrı satır olarak yazılır" : 'Yeni düğme yalnız ekran açar ve komutu tam yazılır: "/kuyruk"'}`;
+  const korunanSoz = (satirlar, giden) => mesajsiz(satirlar).map((s) => s.match(KORUNAN)?.[0] || (KOMUT.test(s) || kapali.test(s) ? dugmeli(s, giden) : "")).find(Boolean);
+  const korunan = korunanSoz(gidenler, true) || korunanSoz(girenler, false);
   if (korunan) return { hata: `Korunan yere dokunuyor: ${korunan}` };
   const { hepsi, kotu } = tehlikeliIslevler(dosyalar);
   const cagri = eksilt(asil.flatMap((f) => anilanlar(f.eklenen, kotu, gorunenAdlar(yeni[f.ad]))), asil.flatMap((f) => anilanlar(f.cikan, kotu, gorunenAdlar(dosyalar[f.ad]))));
