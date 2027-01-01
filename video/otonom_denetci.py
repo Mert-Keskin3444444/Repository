@@ -272,7 +272,7 @@ _KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|
              r"bab(?:y|ies)|toddlers?|ghosts?|(?:his|her|its) double|clones?|saints?|angels?|superhero\w*|someone|somebody|others|two of them|"
              r"famil(?:y|ies)|couples?|teams?|gangs?|squads?|choirs?|orchestras?|infantry|police|audience|elderly|homeless|"
              r"zombies?|vampires?|mumm(?:y|ies)|wer(?:ewolf|ewolves)|genies?|mermaids?|el(?:f|ves)|dwar(?:f|ves)|fair(?:y|ies)|ogres?|trolls?|"
-             r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo(?!real)\w*|paintings?|(?<!a )(?<!his )(?<!her )painted faces?|"
+             r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo(?!real)\w*|paintings?|(?<!a )(?<!his )(?<!her )(?<!white )(?<!green )(?<!blue )(?<!gold )(?<!red )painted faces?|"
              r"posters?)")
 # "A grey messenger bag", "a cowboy hat": sözcük kişiyi değil eşyayı anlatır. Kurye bu yüzden insan sayılmıyor, elleri hiç sorulmuyordu.
 _ESYASI = (r"(?!\s+(?:style\s+)?(?:bags?|satchels?|backpacks?|hats?|caps?|berets?|helmets?|boots?|shoes?|sandals?|gloves?|gauntlets?|coats?|jackets?|sweaters?|jumpers?|shirts?|"
@@ -502,6 +502,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
                   r"walks|runs|sits|stands|comes)\b)",
                   r"\1 that", ozel, flags=re.I)          # "It cries like a child" (fok yavrusu, 1 Ocak): benzetmedeki çocuk karede değildir
     bas = re.sub(r"\b(?:Viking|Samurai|Roman|Aztec|Spartan)(?=\s+(?:age|era|times|ship|longship|village|hall|camp|settlement|empire|city|temple|boat|harbou?r)\b)", "old", bas, flags=re.I)          # "a beach in the Viking age" (1 Ocak)
+    # "a statue of a cat on the right" (tapınak avlusu, 1 Ocak): hayvanın heykeli insana benzemez, kâtiple çırağının bütün kişi soruları düşüyordu
+    heykel = re.compile(r"\b(?:statue|sculpture|carving|relief|mural|painting|picture|drawing|photo|portrait)s?\s+of\s+(?:an?\s+|the\s+)?([\w-]+(?:\s+[a-z]+)?)\b", re.I)
+    bas, ozel = (heykel.sub(lambda m: "stone" if any(re.sub(r"s$", "", y) in _TUM_HAYVAN for y in m[1].lower().split()) else m[0], x) for x in (bas, ozel))
     if re.search(r"\bchess", f"{bas} {ozel}", re.I):          # "He moves the knight": satranç taşıdır, kişi ve el soruları düşmesin
         ozel = re.sub(r"\b((?:the|his|her|an?|their|one|two|last) (?:\w+ )?)(?:king|queen|knight|bishop|rook|pawn)(s?)\b", r"\1piece\2", ozel, flags=re.I)
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
@@ -518,7 +521,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
     if ikinci and _insan(ikinci) == 1:          # "A yellow boot appears below the edge, then a hand in a grey glove" (dağcı ve arkadaşı, 1 Ocak): çekilen arkadaşınındır
-        ozel = re.sub(r"\b(?:an?)\s+(?:[\w-]+\s+)?(?:boot|shoe|glove|hand|arm|foot|head)(?=\s+(?:in\s+an?\s+(?:[\w-]+\s+)?(?:glove|mitten|sleeve)\b|(?:\w+ly\s+)?(?:appears|emerges)\b))", "it", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:an?)\s+(?:[\w-]+\s+)?(?:boot|shoe|glove|hand|arm|foot|head)(?=\s+(?:in\s+an?\s+(?:[\w-]+\s+)?(?:glove|mitten|sleeve)\b|(?:\w+ly\s+)?(?:appears|emerges|(?:reaches|creeps|shoots|slips|"
+                      r"gropes|stretches|darts|sneaks|pokes)\s+(?:in|out|up|through|from|over|around|under|across)\b)\b))", "it", ozel, flags=re.I)
     if ikinci and _insan(ikinci) == 1:          # "The two climbers plant the flag": kahramanla arkadaşıdır
         ozel = _IKISI_DE.sub(lambda m: f"{m[1]}both" if m[2].lower() in _IKILININ_ADI or re.search(rf"\b{m[2]}\b", f"{(k._cumleler(bas) or [''])[0]} {ikinci}", re.I) else m[0], ozel)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
@@ -538,7 +542,10 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
     if ikinci and _insan(ikinci) == 1:          # "seeking comfort from the stranger" (215. prova): asansördeki yaşlı adamın kendisidir; "a stranger" yine başkasıdır
         adlar.add("stranger")
-    if _insan(bas) == 1 and k._COCUK_SOZU.search(ilk) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
+    yas = k._kac_yasinda(ilk)
+    if _insan(bas) == 1 and 0 < yas <= 17 and adindan_cinsi(bas):          # "An Inca runner's sister of eleven ... The girl runs out onto the swaying bridge" (1 Ocak)
+        adlar.add(adindan_cinsi(bas))
+    if _insan(bas) == 1 and (k._COCUK_SOZU.search(ilk) or 0 < yas <= 13) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
         adlar.update(("child", "kid", "youngster", "teenager", "teen", "lad", "lass"))
     # "A Hittite messenger boy of about twelve": "the messenger" kahramanın kendisidir (84. tur, 1 Ocak); başkası sanılınca kişi, el ve ayak hiç sorulmadı
     adlar.update(re.findall(r"[a-z]{4,}", re.split(r"[,.]|\b(?:of|in|with|who|about|aged|and|from|at|on|for|to|near|beside|behind)\b", ilk, maxsplit=1)[0].lower()))
@@ -1482,8 +1489,16 @@ def _oteki_isler(bas: str, ozel: str, *yanlar: str) -> list[tuple[str, str | int
     return sorular
 
 
+def _giysisinin_adi(ozel: str, tarifler: str) -> str:
+    """"The pickpocket in the boy's cap" (tarifinde "a boy's cap", 1 Ocak): giysinin adıdır, sahnede bir oğlan yoktur."""
+    for m in re.finditer(r"\ban?\s+((?:boy|man|girl|woman|child|soldier|sailor|father|mother|grandfather|grandmother)['’]s\s+(?:[\w-]+\s+)?[a-z]+)\b", tarifler, re.I):
+        ozel = re.sub(rf"\b(the|his|her|an?)\s+{re.escape(m[1])}\b", lambda x, son=m[1].split()[-1]: f"{x[1]} {son}", ozel, flags=re.I)
+    return ozel
+
+
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "", ucuncu: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
+    ozel = _giysisinin_adi(ozel, f"{bas} {ikinci} {ucuncu}")
     if ucuncu and ikinci and bas:
         s = _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))
         s = [x for i, x in enumerate(s) if x[0] not in ("eylem", "itis") or not i and '"' in x[1]] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu) + _disinda_sorusu(bas, ozel)
