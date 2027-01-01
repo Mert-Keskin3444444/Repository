@@ -224,7 +224,7 @@ export const DEFTER = [
   ["bana sormadan yayınlama | önce bana göster | ben onaylamadan çıkmasın | yayınlamadan önce sor bana", [ayar("yayin_modu", "manuel")]],
   // Bot
   ["şunu da yapabilsen | bota şu özelliği ekle | sana yeni özellik lazım | keşke şöyle bir şey olsa sende | bunu öğrenmen lazım | sana bir şey öğretcem | bot şunu da yapsın | şöyle bir düğme olsa", [is("bota_ozellik", { metin: "istediği özellik" })]],
-  ["ekranda sayı yanlış | saat yanlış yazıyo | bu ekran hatalı | düğme çalışmıyo | buton basmıyo | panel bozuk | menü açılmıyo | link çalışmıyo | tarih yanlış görünüyo | basıyom olmuyo | sayılar tutmuyo ekranda | yazı bozuk çıkıyo", [is("sorun_bildir", { metin: "yanlış olan" })]],
+  ["ekranda sayı yanlış | saat yanlış yazıyo | bu ekran hatalı | düğme çalışmıyo | buton basmıyo | panel bozuk | menü açılmıyo | link çalışmıyo | tarih yanlış görünüyo | basıyom olmuyo | sayılar tutmuyo ekranda | yazı bozuk çıkıyo", [is("sorun_bildir", { deger: "ekran", metin: "yanlış olan" })]],
 ];
 /** Örneklerdeki yer tutucu sözler ("ne değişecek", "fikrin tamamı"): küçük model bunları da aynen kopyalayabiliyor. */
 export const ORNEK_SOZLER = new Set(DEFTER.flatMap(([, k]) => (typeof k === "string" ? [] : k.flatMap((x) => [x.metin, x.konu]))).filter(Boolean));

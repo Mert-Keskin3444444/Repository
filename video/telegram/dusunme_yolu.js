@@ -5,11 +5,26 @@
  *   koşul: "param yeterse başlat yoksa söyle" → koşul DURUM'dan çözülür, tutan kol yapılır
  *   çok iş: "ilkini sil, ikinciyi dikey yap, kaç param var" → hiçbiri atlanmaz, aradaki soru da yanıtlanır
  *   kanal: "ne yapsam büyür", "hangisi kötü gitmiş" → videoların gerçek sayıları okunup sıralanmış hâlde önüne konur; yoksa genel öğüt veriyordu
+ *   durum: "pod açık mı", "sırada ne var" → yanıtı kayıttadır, cümlesini kod yazar
+ *   duygu: "canım sıkkın, izlenmiyo" → konuşulur, ekran açılmaz
  *   kod, anlatım: dört cümle sınırı kalkar
  */
 const kucuk = (x) => String(x).toLocaleLowerCase("tr");
 const HESAP = /(?<!\p{L})ka[cç]\s+(?:g[uü]n|video|tane|adet|para(?!\p{L})|dolar|dakika|saat|lira)|ka[cç]ta\s+bit|ne kadar(?:a| s[uü]r| tut| gider| yet)|ka[cç]a\s+(?:mal|gel|patl)|yeter\s+mi|(?:en ge[cç]|ne zaman)\s+(?:\p{L}+\s+){0,2}ba[sş]la|ne zaman bit|(?<!\p{L})hesapla(?!r)/u;
 const SAYMA = /ka[cç]\s+\p{L}+\s+(?:\p{L}+\s+)?(?:var|kald|gitti|harca|sonra kapan)/u; // "kuyrukta kaç video var" hesap istemez
+// Mert poda "vds" de der, soru ekini de bitişik yazar ("pod açıkmı", "para yiyomu"). "Çamaşır makinesi çalışıyor mu" pod sorusu değildir.
+const SORU_EKI = String.raw`\s*m[ıiuü](?:y[dm]\p{L}*)?(?!\p{L})`, PODLAR = String.raw`(?<!\p{L})(?:pod|vds|sunucu|h100)\p{L}*|(?<!\p{L})makine(?!\p{L})`;
+// Söz iki sırayla da gelir: "pod açık mı", "açık mı pod". Kapalı deseninde "açık mı (yoksa) kapalı mı" da geçer.
+const podDeseni = (hal, arada = "") => new RegExp(String.raw`(?:${PODLAR}|^makine\p{L}*)\s+(?:\p{L}+\s+){0,2}?${arada}(?:${hal})${SORU_EKI}|(?<!\p{L})(?:${hal})${SORU_EKI}\s+(?:\p{L}+\s+)?(?:${PODLAR})$`, "u");
+const ACIK_HAL = String.raw`a[cç][ıi]k|a[cç][ıi]ld[ıi]|[cç]al[ıi][sş][ıi]yo\p{L}*?|duruyo\p{L}*?`;
+const POD_ACIK = podDeseni(ACIK_HAL), POD_KAPALI = podDeseni("kapal[ıi]|kapand[ıi]|kapanm[ıi][sş]|kapat[ıi]ld[ıi]|kapatt[ıi]n|durdu", String.raw`(?:(?:${ACIK_HAL})${SORU_EKI}\s+(?:yoksa\s+)?)?`);
+const PARA_YIYOR = new RegExp(String.raw`(?<!\p{L})para\s+(?:yiyo|gidiyo|yaz[ıi]yo|harc[ıi]yo)\p{L}*?${SORU_EKI}`, "u");
+const SIRA_SORU = new RegExp(String.raw`(?<!\p{L})(?:s[ıi]rada|kuyrukta)\s+(?:(?:ne(?:ler)?|hangi\p{L}*)\s*(?:\p{L}+\s+)?(?:var|bekliyo\p{L}*|kald[ıi])(?!\p{L})|(?:bi[r]?\s*)?[sş]ey\s+(?:\p{L}+\s+)?var${SORU_EKI})|(?<!\p{L})kuyruk\s+bo[sş]${SORU_EKI}`, "u");
+const podSorusu = (x) => POD_ACIK.test(x) || POD_KAPALI.test(x) || PARA_YIYOR.test(x);
+const DUYGU = /(?<!\p{L})(?:can[ıi]m\s+(?:[cç]ok\s+)?s[ıi]k\p{L}*|moral\p{L}*\s+(?:[cç]ok\s+)?(?:bozuk|bozul|s[ıi]f[ıi]r)\p{L}*|b[ıi]kt[ıi]m|heves\p{L}*\s+(?:kalmad|ka[cç]t)\p{L}*|[uü]zg[uü]n[uü]m|pes\s+edi?yo\p{L}*)(?!\p{L})/u;
+// "Bıktım eller hep bozuk" dert değil video şikâyetidir, kusur kaydı açılır. "Moralim bozuk"taki "bozuk" sayılmasın diye duygu sözü önce çıkarılır.
+const SIKAYET = /(?<!\p{L})(?:el(?:i|in|ler\p{L}*)?|kol(?:u|lar\p{L}*)?|parma[kğ]\p{L}*|y[uü]z(?:[uü]|[uü]n|ler\p{L}*)?|g[oö]z(?:[uü]|ler\p{L}*)|sa[cç](?:[ıi]|lar\p{L}*)|ses(?:i|ler\p{L}*)?|bozu[kl]\p{L}*|kusur\p{L}*|hata\p{L}*)(?!\p{L})/u;
+const BASKASININ = /(?<!\p{L})(?:diyen|dedi|diyor|diye)(?!\p{L})/u; // anlatılan birinin sözü: "canım sıkkın diyen bir çocuk"
 const KOSUL = /(?<!\p{L})(?<!ne )(?:yoksa|de[gğ]ilse|yeterse|yetmezse|yetiyorsa|varsa|fazlaysa|azsa|olmazsa|bittiyse|bitmediyse|a[cç][ıi]ksa|kapal[ıi]ysa)(?!\p{L})/u;
 const EMIR = /(?<!\p{L})(?:sil|yap|de[gğ]i[sş]tir|al|ekle|yay[ıi]nla|gizle|ba[sş]lat|durdur|kapat|a[cç]|koy|ta[sş][ıi]|s[oö]yle|g[oö]ster|yaz|haz[ıi]rla|[cç][ıi]ks[ıi]n|olsun|ertele|iptal et|[uü]ret|ba[gğ]la|d[uü]zelt)(?!\p{L})/gu;
 const COK_VIDEO = /\d{1,2}[:.]\d{2}(?!\d).*\d{1,2}[:.]\d{2}(?!\d).*video|(?<!\p{L})(?:ikisi|[uü][cç][uü]|d[oö]rd[uü]|hepsi)\s+de\s+(?:\p{L}|\d)/u; // "20:00 de kedi, 21:00 de köpek videosu, ikisi de 20 saniye"
@@ -22,7 +37,7 @@ const ITIRAZ = /(?<!\p{L})(?:[oö]yle de[gğ]il|onu demedim|yanl[ıi][sş] anlad
 
 // Kanal sorusu: tek başına yeten söz ("ne çeksem", "hangisi tuttu") ya da genel soru ("ne yapsam", "kötü gitmiş") ile yanında kanal sözü.
 // "Hata var ne yapsam", "video iyi gidiyor mu şu an", "Venedik kanalında" kanal sorusu değildir; iş emri veren söz de değildir.
-const KANAL_KESIN = /(?<!\p{L})(?:(?:ne|nas[ıi]l bir video)\s+[cç]eks(?:em|ek)|hangi(?:si)?\s+(?:video\p{L}*\s+)?tut(?:tu|mu[sş]|mad[ıi]|mam[ıi][sş])|(?:niye|neden)\s+(?:\p{L}+\s+){0,3}(?:izlenm|tutmu|tutmad)\p{L}*|video\p{L}*\s+(?:\p{L}+\s+){0,2}(?:izlenm[iı]yo|tutm[uı]yo)\p{L}*|en\s+(?:iyi|k[oö]t[uü]|[cç]ok|az)\s+(?:giden|izlenen|tutan)\s+video\p{L}*|kanal(?:[ıi]m[ıi]?z?)?\s+(?:nas[ıi]l|ne durumda))(?!\p{L})/u;
+const KANAL_KESIN = /(?<!\p{L})(?:(?:ne|nas[ıi]l bir video)\s+[cç]eks(?:em|ek)|hangi(?:si)?\s+(?:video\p{L}*\s+)?tut(?:tu|mu[sş]|mad[ıi]|mam[ıi][sş])|(?:niye|neden)\s+(?:\p{L}+\s+){0,3}(?:izlenm|tutmu|tutmad)\p{L}*|video\p{L}*\s+(?:\p{L}+\s+){0,2}(?:izlenm[iı]yo|tutm[uı]yo)\p{L}*|(?:izlenm[iı]yo|tutm[uı]yo)\p{L}*\s+(?:\p{L}+\s+)?(?:video|kanal)\p{L}*|en\s+(?:iyi|k[oö]t[uü]|[cç]ok|az)\s+(?:giden|izlenen|tutan)\s+video\p{L}*|kanal(?:[ıi]m[ıi]?z?)?\s+(?:nas[ıi]l|ne durumda))(?!\p{L})/u;
 const KANAL_SORU = /(?<!\p{L})(?:ne\s+yaps(?:am|ak)|nas[ıi]l\s+(?:gid|b[uü]y)\p{L}*|(?:iyi|k[oö]t[uü])\s+(?:gid|git)\p{L}*|en\s+(?:iyi|k[oö]t[uü]|[cç]ok|az)|hangi(?:si)?)(?!\p{L})/u;
 const KANAL_SOZU = /(?<!\p{L})(?:kanal(?:[ıi]m\p{L}*)?(?=\s+(?:nas|b[uü]y|gid|iyi|k[oö]t|ne|daha))|kanal[ıi]m\p{L}*|izlen(?:m|en|di)\p{L}*|abone\p{L}*|be[gğ]eni\p{L}*|youtube\p{L}*|shorts?\p{L}*|hangi\s+video\p{L}*|video(?:lar|dan|lar[ıi]m)\p{L}*)(?!\p{L})/u;
 const KANAL_DISI = /(?<!\p{L})(?:pod|kart(?!\p{L})|h100|a40|[uü]retim|kuyruk|hata|bakiye|para|ucuz|pahal[ıi]|ses(?!\p{L}|s)|sesi|model|a[cç][ıi]lm[ıi]yo|[sş]u an)/u;
@@ -33,10 +48,11 @@ export function turleri(metin) {
   const x = kucuk(metin).trim();
   if (x.split(/\s+/).length > 45) return {};
   const kod = (KOD_ISTEGI.test(x) || (KOD_DILI.test(x) && /[oö]rnek|yaz|nas[ıi]l|ne i[sş]e|nedir|ne demek|[oö][gğ]ret/u.test(x))) && !BOTUN_KODU.test(x);
-  const emir = new Set(x.match(EMIR) || []).size;
+  const emirler = new Set(x.match(EMIR) || []), emir = emirler.size, isYok = ![...emirler].some((e) => !/s[oö]yle|g[oö]ster/u.test(e));
   return {
     hesap: HESAP.test(x) && !SAYMA.test(x), kosul: KOSUL.test(x) && emir > 0, cok: COK_VIDEO.test(x) || (emir > 1 && /[,;\n]|(?<!\p{L})(?:ve|sonra|bi(?:r)? ?de|ayr[ıi]ca|de|da)(?!\p{L})/u.test(x)),
     kod, anlatim: ANLATIM.test(x) && !kod, oneri: ONERI.test(x), itiraz: ITIRAZ.test(x), kanal: kanalMi(x),
+    durum: isYok && !BASKASININ.test(x) && (podSorusu(x) ? "pod" : SIRA_SORU.test(x) && "sira"), duygu: isYok && DUYGU.test(x) && !BASKASININ.test(x) && !SIKAYET.test(x.replace(DUYGU, " ")),
   };
 }
 
@@ -47,6 +63,26 @@ const sureYaz = (dk) => (dk < 60 ? `${Math.round(dk)} dakika` : `${Math.floor(dk
 const para = (n) => `$${n.toFixed(2)}`;
 const saatYaz = (ts) => new Date(ts).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", hour: "2-digit", minute: "2-digit" });
 const sayi = (x, desen) => ((m) => m && Number(m[1].replace(",", ".")))(x.match(desen));
+/**
+ * "Pod açık mı", "sırada ne var": yanıtın cümleleri, kayıttan. d: hesaplar'ınki ve acik: açık podların saatlik ücretleri (RunPod okunamadıysa null),
+ * sirada: kuyruktaki başlıklar, uretilen: şu an üretilenin { ad, yuzde } bilgisi. Küçük model "para yiyor da yok" diye anlatıyordu.
+ */
+export function durumlar(metin, d) {
+  const x = kucuk(metin), l = [], uretilen = d.uretilen && `Şu an "${d.uretilen.ad}" üretiliyor, %${d.uretilen.yuzde} bitti.`;
+  if (podSorusu(x)) {
+    // Söz sorulduğu yöne göre başlar: "kapalı mı"ya pod açıkken "Evet" denmez. İkisi birden sorulduysa evet hayır yazılmaz.
+    const kapali = POD_KAPALI.test(x), ikisi = kapali && POD_ACIK.test(x), sozu = (acik) => (ikisi ? "Pod" : acik === kapali ? "Hayır, pod" : "Evet, pod");
+    if (!d.acik) l.push("RunPod şu an yanıt vermiyor, pod açık mı göremiyorum.");
+    else if (!d.acik.length) l.push(`${sozu(false)} kapalı, kart parası yazmıyor.`, ...(d.kira ? [`Yalnız disk kirası işliyor, günde ${para(d.kira)}.`] : []));
+    else l.push(`${sozu(true)} açık${d.acik.length > 1 ? ` (${d.acik.length} tane)` : ""}, saatte ${para(d.acik.reduce((t, n) => t + n, 0))} yazıyor.`, uretilen || "Şu an video üretmiyor.");
+  }
+  if (SIRA_SORU.test(x)) {
+    if (uretilen && !l.includes(uretilen)) l.push(uretilen);
+    const s = d.sirada || [], fazla = s.length - 5;
+    l.push(s.length ? `Sırada ${s.length} video var: ${s.slice(0, 5).map((ad) => `"${ad}"`).join(", ")}${fazla > 0 ? ` ve ${fazla} video daha` : ""}.` : "Sırada video yok.");
+  }
+  return l;
+}
 const POD_PAYI_DK = 5; // açılış ve kapanış: ilk H100 denemesinde 28 dakikanın 26,4'ü çizimdi
 
 /**
@@ -62,11 +98,12 @@ export function hesaplar(metin, d, simdi = Date.now()) {
     // Tek satır: yanında başka sayı görünce küçük model payı atlayıp kendisi çıkarıyordu.
     return [`${saat[1]}:${saat[2] || "00"} için bir video en geç ${String(Math.floor(y / 60)).padStart(2, "0")}:${String(y % 60).padStart(2, "0")}'de başlamalı (15 dakika pay dahil; boş kart beklenirse daha erken).`];
   }
-  l.push(`Video başına: ${sureYaz(d.dk)}, ${para(d.usd)}.`);
-  if (butce) l.push(`${para(butce)} ile en çok ${Math.floor(butce / d.usd)} video çıkar${d.kira ? ` (disk kirası günde ${para(d.kira)}, ayrıca düşer)` : ""}.`);
+  const yalnizBitis = /ka[cç]ta\s+bit|ne zaman bit/u.test(x) && !adet && !gunde && !/para|dolar|\$|ka[cç]\s+(?:video|tane)|tut/u.test(x); // sormadığı bakiyeyi dinlemesin
+  if (!yalnizBitis) l.push(`Video başına: ${sureYaz(d.dk)}, ${para(d.usd)}.`);
+  if (butce && !yalnizBitis) l.push(`${para(butce)} ile en çok ${Math.floor(butce / d.usd)} video çıkar${d.kira ? ` (disk kirası günde ${para(d.kira)}, ayrıca düşer)` : ""}.`);
   if (butce && gunde) l.push(`Günde ${gunde} video: günde ${para(gunde * d.usd)} video${d.kira ? ` + ${para(d.kira)} disk = ${para(gunde * d.usd + d.kira)}` : ""}; ${para(butce)} yaklaşık ${(butce / (gunde * d.usd + (d.kira || 0))).toFixed(1).replace(".", ",").replace(",0", "")} gün yeter.`);
   if (adet && adet !== gunde) l.push(`${adet} video: ${sureYaz(adet * d.dk)}, ${para(adet * d.usd)}.`);
-  if (d.kuyruk?.adet) l.push(`Kuyruktaki ${d.kuyruk.adet} işin hepsi: ${sureYaz(d.kuyruk.dk + POD_PAYI_DK)}, ${para(d.kuyruk.usd)}; ${d.uretiyor ? "şu an üretilen bitince sıradakiler başlar" : `şimdi başlarsa ${saatYaz(simdi + (d.kuyruk.dk + POD_PAYI_DK) * 60000)} gibi biter`}.`);
+  if (d.kuyruk?.adet) l.push(`Kuyruktaki ${d.kuyruk.adet} ${d.kuyruk.adet > 1 ? "işin hepsi" : "iş"} ${sureYaz(d.kuyruk.dk + POD_PAYI_DK)} sürer, ${para(d.kuyruk.usd)} tutar; ${d.uretiyor ? "şu an üretilen bitince sıradakiler başlar" : `şimdi başlarsa ${saatYaz(simdi + (d.kuyruk.dk + POD_PAYI_DK) * 60000)} gibi biter`}.`);
   return l;
 }
 
@@ -127,7 +164,7 @@ export function sayilarTutar(cevap, kaynak) {
   return oku(cevap).every((x) => (x.includes(":") ? saatler.has(x) : n.some((y) => y === sayi(x) || Math.round(y) === sayi(x))));
 }
 /** Kısa ve botun işi üzerine hesap sorusu mu? Hikâyedeki "kaç gün kaldığını bilmiyor" değildir. */
-export const hesapSorusuMu = (metin) => metin.split(/\s+/).length <= 16 && /video|dolar|\$|(?<!\p{L})para(?!\p{L}{3})|kuyruk|s[ıi]rada|ba[sş]la|(?<!\p{L})bite|yeter|[uü]ret|bakiye|(?<!\p{L})tutar/iu.test(metin);
+export const hesapSorusuMu = (metin) => metin.split(/\s+/).length <= 16 && /video|dolar|\$|(?<!\p{L})(?:pod|makine|vds|sunucu|h100)|(?<!\p{L})para(?!\p{L}{3})|kuyruk|s[ıi]rada|ba[sş]la|(?<!\p{L})bite|yeter|[uü]ret|bakiye|(?<!\p{L})tutar/iu.test(metin);
 
 /** Üretim yetişsin diye en az iki saat sonraki yayın saati (İstanbul): "bugün 18:00" ya da "yarın 12:00". */
 export function yayinSaati(simdi = Date.now()) {
@@ -148,6 +185,7 @@ export function yolMetni(t, metin, d, simdi) {
     !d.kanal && t.oneri && "ÖNERİ İSTEDİ: genel öğüt sıralama. DURUM'daki ya da `bak` ile okuduğun gerçek sayıya dayanan TEK öneri ver, nedenini ve nasıl yapılacağını söyle.",
     t.kod && "KOD İSTEDİ: bu bir sohbet sorusudur, video ya da bota özellik değildir. Tek cümle açıklama yaz, sonra tam çalışan kodu ``` satırları arasına koy (en çok 40 satır). Dört cümle sınırı burada geçmez.",
     t.anlatim && "ANLATMANI İSTEDİ: ekran açma, kendin anlat. Dört cümle sınırı burada geçmez: sırayla, en çok 8 kısa cümle.",
+    t.duygu && `MORALİ BOZUK, iş istemiyor: ekran açma, iş başlatma. İlk cümlede onu anladığını kendi sözünle söyle, klişe kurma. Sonra ${d.kanal ? "yukarıdaki sayılardan" : "DURUM'dan"} gerçekten iyi giden bir şeyi göster ve bugün yapılabilecek TEK küçük adımı öner.`,
     t.itiraz && "SENİ YANLIŞ BULDU: önceki yanıtını yineleme. Önceki mesajını kelime kelime yeniden oku, ne istediğini tek cümleyle söyle ve doğrusunu yap.",
   ].filter(Boolean);
   return l.length ? `\n\nBU MESAJ İÇİN\n${l.map((s) => `- ${s}`).join("\n")}` : "";
