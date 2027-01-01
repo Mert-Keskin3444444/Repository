@@ -494,6 +494,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
                   r"hero|sailor|clown|puppet|monk|wizard|beggar|general|warrior|student|conductor|champion|ballerina|pirate|knight)\b(?!['’])(?!\s+(?:who|"
                   r"walks|runs|sits|stands|comes)\b)",
                   r"\1 that", ozel, flags=re.I)          # "It cries like a child" (fok yavrusu, 1 Ocak): benzetmedeki çocuk karede değildir
+    bas = re.sub(r"\b(?:Viking|Samurai|Roman|Aztec|Spartan)(?=\s+(?:age|era|times|ship|longship|village|hall|camp|settlement|empire|city|temple|boat|harbou?r)\b)", "old", bas, flags=re.I)          # "a beach in the Viking age" (1 Ocak)
     if re.search(r"\bchess", f"{bas} {ozel}", re.I):          # "He moves the knight": satranç taşıdır, kişi ve el soruları düşmesin
         ozel = re.sub(r"\b((?:the|his|her|an?|their|one|two|last) (?:\w+ )?)(?:king|queen|knight|bishop|rook|pawn)(s?)\b", r"\1piece\2", ozel, flags=re.I)
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
@@ -1520,7 +1521,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
 
 
 # otonom_giyilen'in yazdığı cümle: "The courier wears the glossy red motorcycle helmet." (1 Ocak). Ana eşya olmayan giysi, hele yan kişinin şapkası, hiç sorulmuyordu.
-_GIYDIRILEN_CUMLE = re.compile(r"^The (?P<kim>[\w'-]+) wears the (?P<liste>[^.]+)\.$")
+_GIYDIRILEN_CUMLE = re.compile(r"^The (?P<kim>[\w'-]+) (?:wears|is wrapped in) the (?P<liste>[^.]+)\.$")
 
 
 def _giyilen_sorulari(bas: str, ozel: str, ikinci: str, nesne: str) -> list[tuple[str, str | int, bool]]:

@@ -2448,3 +2448,53 @@ def test_ciplak_yumrukla_vurana_eldiven_giydirilmez():
     eldiven = "Key object: the gloves, a pair of cracked red leather boxing gloves. "
     film = " ||| ".join(f"{bas} {eldiven if i else ''}{'She looks at the gloves.' if i else 'She hits the bag with bare fists, her knuckles red.'} Wide shot, eye-level, static shot." for i in range(3))
     assert "bare fists, her knuckles" in cizilir(film)
+
+
+_TAVSAN, _BAYKUS = "the hare, a white snow hare with black ear tips.", "the owl, a large grey owl with yellow eyes."
+
+
+@pytest.mark.parametrize("bas, yanlar, olay, olan", [
+    ("A red fox with a thick white-tipped tail and amber eyes.", [_TAVSAN, _BAYKUS], "The hunter creeps closer, belly in the snow.", "The fox creeps closer, belly in the snow."),
+    ("A red fox with a thick white-tipped tail and amber eyes.", [_TAVSAN, _BAYKUS], "The great bird dives with open claws.", "The owl dives with open claws."),
+    ("A red fox with a thick white-tipped tail and amber eyes.", [_TAVSAN], "The white one thumps its hind leg.", "The hare thumps its hind leg."),
+])
+def test_avci_buyuk_kus_ve_beyaz_olan(bas, yanlar, olay, olan):
+    """Yalnız hayvanlı film (79-4, 1 Ocak): "The hunter" kareye bir insan avcı koyardı."""
+    tarif = " ".join(f"{s} character: {y}" for s, y in zip(("Second", "Third"), yanlar))
+    film = " ||| ".join(f"{bas} {tarif} {olay if i == 1 else 'The fox looks at the hare.'} Wide shot, eye-level, static shot." for i in range(3))
+    assert olan in cizilir(film).split(" ||| ")[1]
+
+
+def test_avci_insan_olan_filmde_kalir():
+    film = " ||| ".join("A red fox with a thick tail. Second character: the man, an old man in his sixties, wearing a green coat and brown boots. The hunter creeps closer. Wide shot, eye-level, static shot." for _ in range(3))
+    assert "The hunter creeps closer" in cizilir(film)
+
+
+def test_yenisi_alinan_kopan_teldir():
+    """ "turns the peg. It snaps ... He takes a new one" (79-7, 1 Ocak): yeni burgu değil yeni tel."""
+    bas = _ADAM.format("violin maker")
+    film = " ||| ".join(f"{bas} {'He stretches the first string over the bridge and turns the peg. It snaps and whips across his hand. He takes a new one from the drawer.' if i == 1 else 'He smiles.'} Medium shot." for i in range(3))
+    assert "takes a new string from the drawer" in cizilir(film)
+
+
+def test_vikingin_kizinin_filminde_viking_babasidir():
+    kiz = "A Viking girl of twelve, strong, freckled fair skin, two thick red braids, wearing a brown leather tunic, woolen trousers and fur boots. A stormy beach under black cliffs in the Viking age."
+    baba = "Second character: the father, a huge man in his forties with a braided red beard, wearing a chainmail shirt, brown trousers and leather boots."
+    film = " ||| ".join(f"{kiz} {'' if i == 1 else baba} {'The Viking lifts the girl onto his shoulders.' if i == 1 else 'The father looks at his daughter.'} Wide shot, eye-level, static shot." for i in range(3))
+    yeni = cizilir(film).split(" ||| ")[1]
+    assert "The father lifts the girl onto his shoulders." in yeni and "the father, a huge man" in yeni
+    assert "A Viking steps out" in cizilir(film.replace("The Viking lifts the girl onto his shoulders.", "A Viking steps out of the ship. The Viking laughs."))
+
+
+@pytest.mark.parametrize("esya, olay, olan", [
+    ("the flashlight, a heavy black metal flashlight.", "The torch flickers and dies.", "The flashlight flickers and dies."),
+    ("the flashlight, a heavy black metal flashlight.", "The beam flares up again.", "The beam of the flashlight flares up again."),
+    ("the tomato, a single ripe red tomato on a green vine.", "Her nose almost touches the red fruit.", "Her nose almost touches the tomato."),
+    ("the wok, a large blackened iron wok.", "The pan tilts toward the flames.", "The wok tilts toward the flames."),
+    ("the axe, a short iron axe with a carved handle.", "She rams the weapon into the sand.", "She rams the axe into the sand."),
+])
+def test_yetmis_dokuzuncu_tur_esya_es_adlari(esya, olay, olan):
+    bas, ad = _KADIN.format("watchman"), esya.split(",")[0]
+    film = " ||| ".join(f"{bas} {'' if i == 1 else f'Key object: {esya} '}{olay if i == 1 else f'She looks at {ad}.'} Wide shot, eye-level, static shot." for i in range(3))
+    yeni = cizilir(film).split(" ||| ")[1]
+    assert olan in yeni and f"Key object: {esya}" in yeni, yeni
