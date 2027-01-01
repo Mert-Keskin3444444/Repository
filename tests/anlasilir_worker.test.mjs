@@ -2585,3 +2585,21 @@ test("son unuyla hamur yoğuran kadın: karede hamur vardır, şöminenin yerind
   for (const x of ["the stone hearth stands on the right, ", "She gathers flour from the jar ", "golden light "]) { gomuluTandir({ dunya: `${D} ${x.repeat(3000)}`, sahneler: [{ prompt: `tandoor ${x.repeat(3000)}` }] }, K); h("hamur yoğurur", x.repeat(3000)); }
   assert.ok(Date.now() - b < 3000);
 });
+
+test("dikilen çitse çizme ayakta kalır, atı yedekleyen eyerde değildir, yakanın kumaşında artikel kalmaz (1002 denetimi)", () => {
+  const a = (m) => ayagindakiniDiken({ karakter: "A man in his late 70s, wearing worn brown leather boots", sahneler: [{ prompt: m }] }).sahneler[0].prompt;
+  for (const x of ["He stands in the field, mending the fence, mud on his boots.", "He stands by the net, sewing the torn mesh, his rubber boots in the water.", "He crouches and patches the tire, his boots muddy.", "She kneels on a patch of grass, her shoes wet with dew.", "He sits sewing his coat beside her boots.", "He kneels, pulling the thread through the net over his boots."]) assert.equal(a(x), x);
+  for (const x of ["He kneels on the stones, pulling a thick needle through the leather of his boot.", "She sits by the wall, stitching the torn sole of her shoe.", "He crouches, sewing the sole back onto his old boot.", "He sits on the step, mending his torn leather boots."]) assert.match(a(x), /is off (?:his|her) foot and lies across/, x);
+  const su = (m) => sudaSuren({ dunya: "A river.", sahneler: [{ prompt: m }] }).sahneler[0].prompt;
+  for (const x of ["Knee-deep in the river, she guides the horse across.", "Waist-deep in the water, he drives the ox forward.", "Knee-deep in the water, he guides the cart toward the bank."]) assert.equal(su(x), x);
+  assert.equal(su("Knee-deep in the river, she rides the horse across."), "She rides the horse across. The water reaches the horse's belly and leaves her dry in the saddle.");
+  assert.match(su("Waist-deep in the water, he guides the tractor through the current."), /^He guides the tractor .* halfway up the tractor's wheels/);
+  const k = (karakter, m) => kolKumasi({ karakter, sahneler: [{ prompt: m }] }).sahneler[0].prompt;
+  assert.equal(k("A man in his 40s, wearing a leather jacket over a grey wool sweater", "The cotton of his collar is wet."), "The leather of his collar is wet.");
+  const h = (olay) => hamurElde({ dunya: "A kitchen table.", sahneler: [{ olay, prompt: "She takes the bag of flour from the shelf." }] }).sahneler[0].prompt;
+  for (const x of ["Kadın un alır, hamur yoğuracak.", "Kadın hamur yoğurmak için un alır.", "Kadın hamuru yoğurmadan bekler."]) assert.equal(h(x), "She takes the bag of flour from the shelf.");
+  assert.match(h("Kadın hamuru yoğurmaya başlar."), /^She kneads/);
+  const b = Date.now();
+  for (const x of ["sewing the torn the torn ", "mending his old ", "needle through the sole of the sole of "]) a(`He kneels ${x.repeat(4000)}`);
+  assert.ok(Date.now() - b < 3000);
+});
