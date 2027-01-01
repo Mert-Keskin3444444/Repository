@@ -11,6 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
+from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen  # noqa: E402
 from otonom_netlik import (agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -758,3 +759,48 @@ def test_giysi_listesi_bag_sozunde_kesilmez(eski, yeni):
 def test_hayvanin_sargisi_yazilir(metin, sonuc):
     assert sargili_hayvan(metin) == (sonuc or metin)
     assert cizilir(f"A girl of ten in a yellow tunic. {metin} Medium shot.").count("bandage") == metin.count("bandage")
+
+
+def test_aletle_isleyen_egilir_ve_aleti_esyaya_degdirir():
+    """221. deneme: usta tutkal fırçasını kemandan uzakta, havada tutuyordu; keman "on the left" durunca ona hiç dokunmadı."""
+    m = aletle_isler("He carefully applies thin, clear glue to the broken violin using a small brush, hands trembling slightly. The broken violin lies on the wooden workbench on the left.")
+    assert "He bends close over the broken violin, the tip of the small brush touching it, his other hand resting on it." in m
+    assert m.endswith("The broken violin lies on the wooden workbench right under his hands.")
+    assert "over the ship model, the tip of the small chisel" in aletle_isler("He carves the hull of the ship model with a small chisel while Yusuf holds the lantern beside him.")
+    assert "the soft cloth touching it, her other" in aletle_isler("She polishes the brass lamp with a soft cloth.")
+    assert "over the small red coat, the tip of the thin needle" in aletle_isler("She sews a round black button onto the small red coat with a thin needle, the coat spread on the table.")
+    assert cizilir(m) == m
+
+
+@pytest.mark.parametrize("ayni", ["He brushes the horse with a stiff brush.", "She cleans the wound with a cloth.", "He cleans the dog with a sponge.", "He paints the wall with a brush.", "He cleans the old man with a cloth.",
+                                  "She wipes the frost off the mirror with her sleeve.", "She sews the torn sail with a thick needle. She leans closer.",
+                                  "He carries the milk bucket with one hand.", "He scrubs the deck with a brush.", "She sews a patch onto the boy's sleeve with a needle."])
+def test_insan_hayvan_duvar_ve_zaten_egilen_oldugu_gibi_kalir(ayni):
+    assert aletle_isler(ayni) == ayni
+
+
+def test_ikiye_bolunen_ekmek_iki_elde_iki_yarim():
+    """201. deneme: "breaks the bread in half" bir elde bütün, öbüründe yarım ekmek çizdirdi."""
+    assert ikiye_bolen("She breaks the warm golden bread in half with both hands, steam rising between the two pieces.") == (
+        "The warm golden loaf is already broken in two: she holds one half of the loaf in each hand, golden crust outside, soft white crumb inside, steam rising between the two halves.")
+    m = ikiye_bolen("He crouches beside the stacks of newspapers and breaks a bread roll in half for the grey cat.")
+    assert m.startswith("He crouches beside the stacks of newspapers. The bread roll is already broken in two: he holds one half of the roll in each hand,") and m.endswith("One half is for the grey cat.")
+    assert "in one hand and holds the other half out to the boy," in ikiye_bolen("He tears the flatbread in two and hands a piece to the boy.")
+
+
+@pytest.mark.parametrize("ayni", ["She breaks a piece of bread for the bird.", "She tears the letter in half.", "He pulls the rolls of cloth apart.", "He breaks the silence in the bread shop.", "The loaf breaks in half."])
+def test_bolunmeyen_ekmek_oldugu_gibi_kalir(ayni):
+    assert ikiye_bolen(ayni) == ayni
+
+
+def test_dusen_kucuk_esya_havadadir():
+    """222. deneme: "falls from the mesh onto the sandy floor" bir düğmeyi havada, bir düğmeyi yerde çizdirdi."""
+    assert dusen_esya("He stops as the father's button, a small round polished brass button, falls from the mesh onto the sandy floor.") == (
+        "He stops as the father's button, a small round polished brass button, is in mid-air, falling from the mesh toward the sandy floor.")
+    assert dusen_esya("The coin slips out of his fingers onto the wet cobblestones.") == "The coin is in mid-air, falling out of his fingers toward the wet cobblestones."
+
+
+@pytest.mark.parametrize("ayni", ["Dust falls from the wood onto her sleeve.", "Snow falls from the roof to the ground.", "The boy falls from the tree onto the ground.", "The cup drops from her hand to the floor and breaks.",
+                                  "The stone falls."])
+def test_toz_kar_kisi_ve_kirilan_oldugu_gibi_duser(ayni):
+    assert dusen_esya(ayni) == ayni
