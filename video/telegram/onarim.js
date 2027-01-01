@@ -8,6 +8,8 @@
  * ele alır, kodu buradaki yapay zekâ ucuna yazdırır, dener ve sonucu bildirir. Canlı botta depo anahtarı yoktur: kodunu kendisi değiştiremez,
  * defteri tutar ve Mert'e haber verir. Pod gerekmez.
  */
+import { yedekArama } from "./arama.js";
+import { canliCevap, DEPREM_YOK, HAVA_YOK } from "./canli_bilgi.js";
 import { ANA, baglanti, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
 import { DEFTER, DEFTER_BOYU, GIZLI_KAYIT, KASET_SN, kasetAdi, kasetYazisi, kaydet, onariciCalisiyor, ozet } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
@@ -165,16 +167,19 @@ const ARAMA_OLCUMU = "arama_olcumu";
 /** Botun internet araması sonuç veriyor mu: günde bir kez denenir. Arama sitesi robot sanıp boş sayfa verirse bot "bulamadım" der, nedeni başka yerde görünmez. */
 async function aramaOlc(o) {
   const kv = o.env.CHAT_MEMORY;
-  if (!o.a?.webSearch || (await kv.get(ARAMA_OLCUMU, "json"))?.gun === bugun()) return;
-  const n = String((await o.a.webSearch("İstanbul nüfusu")) || "").split("\n").filter(Boolean).length;
-  await kv.put(ARAMA_OLCUMU, JSON.stringify({ gun: bugun(), n }));
+  const eski = o.a?.webSearch ? await kv.get(ARAMA_OLCUMU, "json") : null;
+  if (!o.a?.webSearch || (eski?.gun === bugun() && eski.hava !== undefined)) return;
+  const say = (x) => String(x || "").split("\n").filter((l) => l.startsWith("- ")).length, soru = "İstanbul nüfusu";
+  const [n, yedek, hava, deprem] = await Promise.all([o.a.webSearch(soru).then(say, () => 0), yedekArama(soru).then(say), canliCevap({ ne: "hava", yer: [], gun: 0 }), canliCevap({ ne: "deprem", il: "" })]);
+  await kv.put(ARAMA_OLCUMU, JSON.stringify({ gun: bugun(), n, yedek, hava: Number(hava !== HAVA_YOK), deprem: Number(deprem !== DEPREM_YOK) }));
 }
+const yanitladi = (x) => (x === undefined ? "ölçülmedi" : x ? "yanıtladı" : "yanıtlamadı");
 /** Onarıcının sorusu: bakıldığı da yazılır. */
 async function durumUcu(env) {
   const durum = await durumOku(env);
   if (Date.now() - durum.nabiz > 20 * 60000) await env.CHAT_MEMORY.put("onarim_nabiz", String(Date.now()));
   const [rapor, arama] = await Promise.all([kendiRaporu(env).catch(() => null), env.CHAT_MEMORY.get(ARAMA_OLCUMU, "json").catch(() => null)]);
-  const aramaYazisi = arama?.gun ? [`🔎 İnternet araması (${arama.gun}): ${arama.n ? `${arama.n} sonuç geldi` : "sonuç gelmedi"}.`] : [];
+  const aramaYazisi = arama?.gun ? [`🔎 İnternet araması (${arama.gun}): DuckDuckGo ${arama.n || 0}, Vikipedi ve haberler ${arama.yedek ?? "ölçülmedi"} sonuç. Hava kaynağı ${yanitladi(arama.hava)}, deprem kaynağı ${yanitladi(arama.deprem)}.`] : [];
   return { ...durum, ...(rapor && { rapor, raporYazisi: [...raporSatirlari(rapor), ...aramaYazisi] }) }; // yalnız sayılar: onarıcının günlüğü herkese açık
 }
 

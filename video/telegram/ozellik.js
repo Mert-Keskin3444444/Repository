@@ -4,6 +4,7 @@
  * b'nin eli kısadır: kuyruğu ve videoları okur ama değiştiremez, yalnız kendi kaydını yazar, yalnız Mert'e yazar, düğmesi yalnız kendi komutunu ya da
  * okuyan bir ekranı açar. Anahtar, pod, para ve yayın buradan görünmez.
  */
+import { internette } from "./arama.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, ist, izlemeAdresi, kisa, para, say, tarih, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 import { OZELLIKLER } from "./ozellik_liste.js";
 import { gundemOku } from "./trend.js";
@@ -119,7 +120,7 @@ function elVer(ad, x, o, durum, altta = false) {
       return String(d?.metin || "").trim().slice(0, 1500);
     },
     gundem: async () => ((await hak(" ortak", "arama", GUNLUK_ARAMA)) ? (await gundemOku().catch(() => ({ liste: [] }))).liste.slice(0, 10).map(({ ad, haberler }) => ({ ad, haber: haberler[0] || "" })) : []),
-    ara: async (soru) => ((await hak(" ortak", "arama", GUNLUK_ARAMA)) ? String((await o.a.webSearch(kisa(soru, 120))) || "").slice(0, 2500) : ""),
+    ara: async (soru) => ((await hak(" ortak", "arama", GUNLUK_ARAMA)) ? (await internette(o.a, kisa(soru, 120))).slice(0, 2500) : ""),
   };
 }
 
