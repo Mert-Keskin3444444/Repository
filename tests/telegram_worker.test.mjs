@@ -1730,7 +1730,7 @@ test("kapak yazısı videonun kendi sözcüğünü taşımıyorsa kullanılmaz; 
   assert.equal((await uret((p) => { p.kapak = "BÜYÜK DİLEK"; })).is.kapak, "");
   assert.equal((await uret((p) => { p.kapak = "KAPIYI AÇMA!"; })).is.kapak, "KAPIYI AÇMA!");
   // 86 kapağın 27'si "... SIRRI" diyordu: yeri söyleyen soruya çevrilir, sıfatı atılır, ötekiler yeniden istenir. Adı benzeyen söz serbesttir.
-  for (const [ham, son] of [["KAPININ ALTINDAKİ SIR", "KAPININ ALTINDA NE VAR?"], ["Kapının Altındaki Büyük Sır", "Kapının Altında Ne Var?"], ["GİZEMLİ PASLI KAPI", "PASLI KAPI"], ["KAPININ SIRRI", ""], ["KAPIDAKİ BÜYÜK MÜCADELE", ""], ["KAPIYI AÇAN UMUT", ""], ["SIRTINDA PASLI KAPI", "SIRTINDA PASLI KAPI"]])
+  for (const [ham, son] of [["KAPININ ALTINDAKİ SIR", "KAPININ ALTINDA NE VAR?"], ["KAPININ İÇİNDEKİ로", "KAPININ İÇİNDE NE VAR?"], ["KAPININ ARDINDAKİ", "KAPININ ARDINDA NE VAR?"], ["Kapının Altındaki Büyük Sır", "Kapının Altında Ne Var?"], ["GİZEMLİ PASLI KAPI", "PASLI KAPI"], ["KAPININ SIRRI", ""], ["KAPIDAKİ BÜYÜK MÜCADELE", ""], ["KAPIYI AÇAN UMUT", ""], ["SIRTINDA PASLI KAPI", "SIRTINDA PASLI KAPI"]])
     assert.equal((await uret((p) => { p.kapak = ham; })).is.kapak, son, ham);
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
   assert.match((await soz("Adam ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);

@@ -168,3 +168,9 @@ test("307. deneme: neresi olduğu söylenmeyen son söz Burası ile başlar", ()
   assert.equal(S("Annesinin her akşam oturduğu o banktı!"), "Burası annesinin her akşam oturduğu banktı!");
   for (const x of ["Burası babasının beklediği o duraktı.", "Babasının beklediği kişi o adamdı.", "Aradığı yer o duraktı.", "Babasının onardığı o saatti."]) assert.equal(S(x), x);
 });
+
+test("314. deneme: 'Peki' ile açılan soru her zaman soru işareti alır; bilinmeyeni haber veren söz değişmez", () => {
+  const S = (seslendirme) => soruIsareti({ sahneler: [{ seslendirme }] }).sahneler[0].seslendirme;
+  for (const [x, y] of [["Peki, bu büyük kavga neden bir anda bitti!", "Peki, bu büyük kavga neden bir anda bitti?"], ["Peki neden bir daha dönmedi!", "Peki neden bir daha dönmedi?"], ["Peki, kapının ardında ne vardı!", "Peki, kapının ardında ne vardı?"], ["Peki, o kutu nerede!", "Peki, o kutu nerede?"]]) assert.equal(S(x), y);
+  for (const x of ["Peki, nasıl kaçacağını bilmiyordu!", "Peki, dedi ve kapıyı açtı!", "Bir neden bir anda ortaya çıktı!", "Peki, bu kavga neden bitti?"]) assert.equal(S(x), x);
+});
