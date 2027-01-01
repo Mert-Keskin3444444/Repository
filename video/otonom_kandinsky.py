@@ -179,6 +179,10 @@ def kamerayi_kilitle(metin: str) -> str:
 
 
 _IZLER = re.compile(r"\b(?:tracking|follow(?:s|ing)?|keeps pace|moves alongside|tracks)\b", re.I)
+# "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame": bot yerinde iş yapan kişiye bunu yazar. Model hafif
+# yaklaşmayı bilmiyor: 1,2 saniyede boydan bele indi, başın üstü kesildi, ufukta beyaz bir direk belirdi (1 Ocak, clbi6f7x, ilk sahne)
+_YAKLASIR = re.compile(r"\b(?:push|dolly|zoom)(?:es|ing|s)?[- ]in\b(?=.*\bwhole\b.*\bin the frame\b)", re.I)
+_ONE_EGILIR = re.compile(r"\blean(s|ing) forward(?=,)", re.I)                     # elleri işin başında öne eğilen yürümez
 _YERINE_KOYAR = re.compile(r"\b(?:push|slid|lower|eas|press|fit|set|guid)(?:es|s|ts) (it|them|(?:the|his|her|its|their|an?) (?:[\w-]+ ){1,4}?)(?: ?(?:in|down) ?)?(?:to|into|in) (?:place|position)\b", re.I)
 
 
@@ -186,7 +190,7 @@ def duran_yakin(sahneler: list[str]) -> set[str]:
     """Kişinin yakından göründüğü ve yerinde durduğu sahneler: kamera kilitlenir. Koşan, yürüyen kişiyi kamera izler; geniş planda kalır.
     Yerinde durup aletle vuran kişide geniş planda da kilitlenir: izleyen kamera onu baltanın ardından bacaklarına kadar yaklaştırmıştı (31 Aralık).
     Yerinde duranı izleyen kamera da kilitlenir: izlenecek yürüyüş olmayınca model yürüyüş uyduruyor. Kalası yerine iten adam "tracking shot" ile
-    ayağını çukurun üstüne attı (31 Aralık, bipddbg3)."""
+    ayağını çukurun üstüne attı (31 Aralık, bipddbg3). Yüzün ve iki elin kadrajda kalması istenmişse yaklaşan kamera da kilitlenir."""
     import otonom_denetci as denetci
     import otonom_hareket as h
     import otonom_kareler as k
@@ -196,8 +200,8 @@ def duran_yakin(sahneler: list[str]) -> set[str]:
     sonuc = set()
     for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1]):
         vurur = bool(h.vurulan((h._cumleler(o[len(y):]) or [""])[0]))
-        o = _YERINE_KOYAR.sub(r"holds \1", o)
-        if vurur or any(_IZLER.search(c) for c in h._cumleler(f"{o} {son}") if h._KAMERA.search(c)) or "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas):
+        o = _ONE_EGILIR.sub(r"lean\1", h._HAMLE.sub(r"lean\1", _YERINE_KOYAR.sub(r"holds \1", o)))         # klip metni de eğildiğini yazar
+        if vurur or any(_IZLER.search(c) or _YAKLASIR.search(c) for c in h._cumleler(f"{o} {son}") if h._KAMERA.search(c)) or "outside the frame" in k.kadraj(k.tek_olcek(f"{o} {son}", bas), bas):
             o = h.VURMA_FIILI.sub("holds", o) if vurur else o               # baltayı savurmak yer değiştirmek değildir
             if denetci.yerinde_duruyor(kahraman if y else bas, o, ikinci):
                 sonuc.add(s)
@@ -226,6 +230,19 @@ def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
                  "the face and both working hands" if olcek in k.ELLER_KADRAJDA and k._IKI_ELIN_ISI.search(k.iki_elle(ortak, o)) else
                  "the face and the shoulders" if olcek == k.YAKIN_YUZ else "the face and the chest")
         sonuc[s] = KADRAJDA.format(kalan) if kalan else ""
+    return sonuc
+
+
+def genis_kalan(sahneler: list[str], kilitli: set[str]) -> dict[str, str]:
+    """{kamerası yaklaşmasın diye kilitlenen geniş sahne: kadrajda neyin kaldığı}. Kilit, botun "the whole face and both hands in the frame" sözünü de siler."""
+    import otonom_hareket as h
+
+    sonuc = {}
+    for s in kilitli:
+        eylem = " ".join(c for c in h._cumleler(s) if not h._KAMERA.search(c))
+        m = next((m for c in h._cumleler(s) if _YAKLASIR.search(c) and (m := re.search(r"\bthe whole ((?:face|head) and (?:both hands|body)) in the frame\b", c, re.I))), None)
+        if m and not _AYRILIR.search(eylem) and not _DONER.search(eylem):
+            sonuc[s] = KADRAJDA.format(f"the {m[1]}")
     return sonuc
 
 
@@ -327,6 +344,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     donuk = {p for p, s in zip(promptlar, sahne) if donuk[s]}
     duran = duran_yakin(promptlar)
     yakin = yakin_kalan(promptlar, duran)
+    kadrajda = {**genis_kalan(promptlar, duran), **yakin}
     kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan, donuk=donuk, konusan={p for p, k in zip(promptlar, konusan) if k}, yakin=yakin, kilitli=duran)
                  for t in (False, True))
     ilk = [cizim["kareler"][s] for s in sahne]
@@ -335,7 +353,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
     yandaki = otonom_hareket.yandakilerin_yuzu(promptlar)
-    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(yakin.get(p, ""), "" if k else m.split(MEKAN)[0]) + ("" if k else yandaki.get(p, ""))
+    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(kadrajda.get(p, ""), "" if k else m.split(MEKAN)[0]) + ("" if k else yandaki.get(p, ""))
                        + kati(m.split(MEKAN)[0])) + MEKAN, 1)
              for m, p, k in zip(metin, promptlar, konusan)]       # konuşanın bakışını konuşma metni yazar
     olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]

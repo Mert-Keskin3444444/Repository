@@ -367,7 +367,8 @@ def _adsiz(tarif: str) -> str:
 def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
-    isli = re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", _adsiz(tarif), re.I)
+    isli = re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", _adsiz(tarif), re.I) or re.search(          # "the model, a young athlete, wearing ..." (heykeltıraş, uydurma film, 1 Ocak)
+        rf",\s+an?\s+(?:[\w-]+\s+)?(?:young|old|elderly|middle-aged|teenage|tall|retired)\s+(?:[\w-]+\s+){{0,2}}?(?:{_MESLEK})(?=\s*[,.]|\s+(?:in|with|wearing)\b)", ilk, re.I)
     if (k._ad(ilk) in _TUM_HAYVAN or _isi_olan_hayvan(ilk)) and not re.search(r"\b(?:humanoid|half[- ]human)\b", ilk, re.I):
         return 0
     if not (_INSAN.search(ilk) or k.bebek(ilk) or _YASI_BELLI.search(ilk) or isli) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
@@ -1223,7 +1224,7 @@ def boy_plani(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[l
         return None
     for kim in filter(None, (bas, ikinci)):
         insan = _insan(kim)
-        if insan != 1 and (k.cogul(kim) or not k.gercek_beden(kim)):
+        if insan != 1 and (k.cogul(kim) or not k.canli_hayvan(kim)):
             return None
         soz = f"{k.IKI_KISI}." if insan else f"a {k._ad(kim)}."
         kimler[soz] = kimler.get(soz, 0) + 1
@@ -1233,11 +1234,11 @@ def boy_plani(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[l
 def yakin_plan(bas: str, ozel: str, ikinci: str = "", nesne: str = "") -> tuple[str, list[str]] | None:
     """Kare yüze doğru kesilebilir mi (otonom_kareler.yaklastir)? Yakın planda (yüzün bulucudaki adı, kesilmemesi gerekenlerin adları), başka
     sahnede None. İki kişilik sahnede ikisinin de gövdesinin üstü kalır."""
-    ozel, insan, hayvan = k.tek_olcek(ozel, bas), _insan(bas), bool(k.gercek_beden(bas)) and not k.COGUL.match(bas)
+    ozel, insan, hayvan = k.tek_olcek(ozel, bas), _insan(bas), k.canli_hayvan(bas) and not k.COGUL.match(bas)
     yaninda = "" if _yalniz_yonu(bas, ozel, ikinci) else ikinci         # "She turns her face toward the old caretaker": kadrajda yalnız o var
     ikinci_insan = bool(yaninda) and _insan(yaninda) == 1
     if (insan != 1 and not hayvan or k._kadraj_no(ozel, bas) not in k.YUZ_PAYI or k._kalabalik(ozel, bas, ikinci)[0] or _baskasi(bas, ozel, ikinci)
-            or yaninda and not (ikinci_insan and insan or k.gercek_beden(yaninda))      # ikincinin ne olduğu bilinmiyor
+            or yaninda and not (ikinci_insan and insan or k.canli_hayvan(yaninda))      # ikincinin ne olduğu bilinmiyor
             or k.minik_olcek(bas, "")):                         # parmak boyundaki kahramanın boyunu çevresindeki eşya gösterir
         return None
     esya = [_esya_gorunen(nesne)] if nesne and k._gecer(nesne, ozel) else []
@@ -1382,7 +1383,7 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     uc = (bas, ikinci, ucuncu)
     # İki kişi ve bir hayvan: insanlar iki kişilik sahnedeki gibi eksiksiz sorulur. Hayvan sayılınca saç ve giysi soruları düşüyor, ikinci köpek hiç sorulmuyordu:
     # kızın sarı örgüsü oğlanın omzuna da çizildi, sorulmadığı için geçti.
-    if _insan(bas) == 1 and sorted(map(_insan, uc[1:])) == [0, 1] and k.gercek_beden(hayvan := min(uc[1:], key=_insan)):
+    if _insan(bas) == 1 and sorted(map(_insan, uc[1:])) == [0, 1] and k.canli_hayvan(hayvan := min(uc[1:], key=_insan)):
         kisi, sorular = (ikinci, ikili) if hayvan == ucuncu else (ucuncu, oteki)
         # Patisi el ve ayak sayılabilir; eşyayı taşıyan kahraman değil hayvan olabilir
         return list(dict.fromkeys([x for x in sorular if x[0] not in ("el", "ayak")] + _ikiz_sorulari(hayvan, ozel, f"{bas} {kisi}") + _hayvan_var(bas, ozel, hayvan)))
@@ -1394,7 +1395,7 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     # Üçüncünün adı ve "all three" kahramanla yanındakilerdir, sahneye giren başkası değil
     adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+\s+)?{re.escape(k._ad(ucuncu))}\b"
                    r"|\b(?:the (?:whole )?family|(?:all|the) three(?: of (?:them|the))?)(?: (?:people|men|women|friends|children|boys|girls|figures))?\b", "it", _kendileri(ozel, *uc), flags=re.I)
-    sayi = [("kisi", UC_KISI if n == 3 else KAC_KISI[n], True)] if n and all(_insan(x) == 1 or k.gercek_beden(x) for x in uc) and not _baskasi(bas, adsiz, ikinci) else []
+    sayi = [("kisi", UC_KISI if n == 3 else KAC_KISI[n], True)] if n and all(_insan(x) == 1 or k.canli_hayvan(x) for x in uc) and not _baskasi(bas, adsiz, ikinci) else []
     sayi += [("el", 6, True)] if sayi and n == 3 else []
     sayi += [("ayak", 6, True)] if sayi and n == 3 and any(x[0] == "ayak" for x in ikili + oteki) else []
     sayi += _bassiz_sorusu(ozel) if sayi else []          # üçüncünün adı ikili soruda "başkası" sayılıyor, bu soru düşüyordu
@@ -1473,9 +1474,9 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     sayi, ek = _insan(bas), _insan(ikinci) if ikinci and not (k.cogul(ikinci) and _BIRI.search(ozel)) else 0
     if uzakta := _yalniz_yonu(bas, ozel, ikinci):
         sayi = 0
-    belli = sayi and (not ikinci or ek or k.gercek_beden(ikinci) or k._ad(ikinci) in k._GERCEK_YARATIK or k.makine_mi(ikinci) and not _INSANSI.search(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
+    belli = sayi and (not ikinci or ek or k.canli_hayvan(ikinci) or k.makine_mi(ikinci) and not _INSANSI.search(ikinci))       # ikinci karakterin insan mı hayvan mı olduğu bilinmiyorsa sorulmaz
     sade = _biblosuz(ozel, nesne)
-    patili = bool((ikinci and not ek and k.gercek_beden(ikinci) or _PATILI.search(sade)) and not _ELLI_HAYVAN.search(f"{ikinci} {ozel}"))
+    patili = bool((ikinci and not ek and k.canli_hayvan(ikinci) or _PATILI.search(sade)) and not _ELLI_HAYVAN.search(f"{ikinci} {ozel}"))
     if belli and sayi + ek <= 3 and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, sade), _pati_var(bas, sade), patili))
         s += _bassiz_sorusu(ozel)
@@ -1484,7 +1485,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     elif belli and sayi + ek <= 3 and _yalniz_yer(bas, ozel, ikinci):
         s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, sade), _pati_var(bas, sade), patili) if x[0] != "kisi"]
     # Kahraman hayvanken avcı hiç sayılmıyordu: ikinci bir avcı ya da avcısız kare geçiyordu. Yakın planda kişi kadrajın dışında kalabilir
-    if ek == 1 and not sayi and (k.gercek_beden(bas) or k._ad(bas) in k._GERCEK_YARATIK) and k._kadraj_no(ozel, bas) not in (2, k.YAKIN_YUZ) and (_isi_var(ozel, ikinci) or _yaninda_biri(ozel, ikinci)) and not _baskasi(bas, ozel, ikinci):
+    if ek == 1 and not sayi and k.canli_hayvan(bas) and k._kadraj_no(ozel, bas) not in (2, k.YAKIN_YUZ) and (_isi_var(ozel, ikinci) or _yaninda_biri(ozel, ikinci)) and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(1, True, False)) + _bassiz_sorusu(ozel) + _herkesin_cinsi(ozel, ikinci)
     if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
         s.append(("goz", IKI_GOZ.format(k._ad(bas)), False))
@@ -1580,7 +1581,7 @@ _YERINDE_IS = [(re.compile(p, re.I), y) for p, y in (
 _AYAK_ISI = re.compile(r"\s*(?:(?:his|her|its|their|the|both) )?(?:\w+ )?(?:legs?|foot|feet|boots|shoes|knees|hooves|paws|body|wings)\b"
                        r"(?! (?:is|are|\w+ed|dangl|trembl|shak|shiver|tuck|stiff|tens|curl)\w*)", re.I)
 _TASIT = re.compile(r"\b(?:boat|ship|raft|canoe|kayak|train|tram|bus|car|truck|van|taxi|cart|wagon|carriage|sled|sleigh|bike|bicycle|motorcycle|scooter|horse|camel|"
-                    r"elevator|lift|escalator|plane|helicopter|balloon|carousel|swing|rocket|spaceship|submarine)\b", re.I)
+                    r"elevator|lift|escalator|plane|helicopter|balloon|carousel|swing|rocket|spaceship|submarine)\b(?!['’]s\b)", re.I)          # "presses the cloth into the crack of the boat's hull": kayık özne değildir
 _BAGLAC = re.compile(r"(\b(?:as|while|until|before|after|when)\b)|[,;:]|\b(?:and|but|then)\b", re.I)
 _YARDIMCI = set("is are was keeps keep continues continue starts start begins begin tries try to can cannot finally still now both all just only then".split())
 _BAKIS_ISI = re.compile(r"(?:heads|shoulders|hands|faces|eyes|noses|tears) (?:for|to|towards?|through|into|past|along|off|out|up|down|home|the|an?|him|her|it|his|at)\b")

@@ -4,6 +4,7 @@
  * akışında haberin özeti var, Google Haberler'in sıralaması daha isabetli: ikisinden dörder haber alınır.
  * Anahtar istemez, para yazmaz. Dönen metin dışarıdan gelen veridir: model onu okur, içindeki hiçbir söz komut sayılmaz (asistan.js disVeri).
  */
+import { macHaberi, macSorusu, macSozu, sonMaci, sonucSatirlari, sonucSec, sporSorusu, takimAdiyla, takimlari } from "./mac_sonucu.js";
 import { tamZaman } from "./zaman_yaz.js";
 
 const VIKI = "https://tr.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exsentences=3&exlimit=4&gsrsearch=";
@@ -36,21 +37,32 @@ async function akis(adres, sorgu) {
 const BIRIM = "TL|lira|dolar|euro|derece|milyon|milyar|metre|ki[sş]i|ya[sş]";
 const DEGER = new RegExp(`\\d[\\d.,]*(?: bin)?(?: \\d[\\d.,]*)?['’]? ?(?:${BIRIM})|(?<![\\d-])\\d{1,3}-\\d{1,3}(?![\\d-])|(?:%|y[uü]zde )\\d`, "iu"), SAYI_SORAR = /ka[cç]|ne kadar|fiyat|[uü]cret|sonu[cç]|skor|oran|b[uü]y[uü]kl[uü]k/iu;
 const TAZE_MS = 120 * 86400000, SAYFA_HARF = 300000;
+/** Haber sayfasının satırları: betik, üst ve alt kısım atılır. */
+const sayfada = async (link) => (await al(link)).slice(0, SAYFA_HARF).replace(/<(script|style|nav|header|footer|aside)\b[^]*?<\/\1>/gi, " ").replace(/\s+/g, " ").replace(/<\/(?:p|li|tr|h\d|div)>|<br ?\/?>/gi, "\n").split("\n");
 /** Haberin içinden sorulanla ilgili en çok beş satır. Başlık "fiyatı belli oldu" der, sayı haberin içindedir. */
 async function haberinIci(h, sozler, sayili) {
-  const sayfa = (await al(h.link)).slice(0, SAYFA_HARF);
-  const satirlar = sayfa.replace(/<(script|style|nav|header|footer|aside)\b[^]*?<\/\1>/gi, " ").replace(/\s+/g, " ").replace(/<\/(?:p|li|tr|h\d|div)>|<br ?\/?>/gi, "\n").split("\n").filter((x) => !sayili || /\d/.test(x)).map(duz);
+  const satirlar = (await sayfada(h.link)).filter((x) => !sayili || /\d/.test(x)).map(duz);
   const kucuk = (x) => ` ${x.toLocaleLowerCase("tr")} `, puan = (x) => sozler.filter((s) => kucuk(x).includes(` ${s}`)).length, rakam = sozler.filter((s) => /\d/.test(s));
   const ilgili = [...new Set(satirlar)].filter((x) => x.length > 12 && x.length < 600 && !x.includes("\ufffd") && (!sayili || DEGER.test(x))).map((x, n) => ({ x, n, p: puan(x) })).filter((y) => y.p);
   const tam = rakam.length ? ilgili.filter((y) => rakam.every((r) => kucuk(y.x).includes(` ${r} `))) : []; // "iPhone 17" sorulduysa 17e ile 17 Pro'dan önce 17'nin kendisi
   const l = (tam.length ? tam : ilgili).sort((a, b) => b.p - a.p || a.n - b.n).slice(0, 5);
   return l.length ? `- ${gunYaz(h.ts)}${h.baslik}: ${l.sort((a, b) => a.n - b.n).map((y) => y.x.slice(0, 260)).join(" / ")}` : "";
 }
+/** Oynanmış maçın sonucu: başlıklar ve en yeni üç haberin içi okunur, en yeni maçın skoru seçilir (mac_sonucu.js). Bulunamazsa null. */
+async function macta(sorgu, takim) {
+  const arananlar = [[0, "maç sonucu"], [0, "maçı kaç kaç bitti"], [1, "maçı kaç kaç bitti"]]; // haberciler başlığı böyle atıyor
+  const l = (await Promise.all(arananlar.map(([n, ek]) => akis(HABERLER[n], `${takim.join(" ")} ${ek}`).catch(() => [])))).flat().filter((h) => macHaberi(h, takim, sorgu)).sort((a, b) => b.ts - a.ts);
+  const acilan = [...new Map(l.filter((h) => h.link).map((h) => [h.link, h])).values()].slice(0, 3);
+  const ici = await Promise.all(acilan.map(async (h) => sonucSatirlari((await sayfada(h.link).catch(() => [])).filter((x) => /\d/.test(x)).map(duz), takim, sorgu).map((metin) => ({ ts: h.ts, haber: h.baslik, metin, sayfa: 1 }))));
+  return sonucSec([...l.map((h) => ({ ts: h.ts, haber: h.baslik, metin: `${h.baslik}${h.ozet ? ` | ${h.ozet}` : ""}`, sayfa: 0 })), ...ici.flat()], sorgu);
+}
 const gunYaz = (ts) => (ts ? `${tamZaman(ts).split(" ").slice(0, 3).join(" ")}: ` : "");
 /** İki akıştan dörder haber, yenisi başta. Sayı soruluyorsa içinde değer geçen haber öne alınır ve en ilgili iki haberin içi okunur. */
 async function haberde(sorgu) {
   const konu = sorgu.replace(SORU_SOZU, " ").toLocaleLowerCase("tr").match(/[\p{L}\d]+/gu) || [];
   if (!konu.length) return { manset: (await akis(MANSET, "")).slice(0, 6).map((h) => `• ${h.baslik.replace(/ - ([^-]{2,30})$/, " ($1)")}`) }; // "gündemde ne var": aranacak söz yok, günün manşetleri
+  const takim = macSorusu(sorgu) ? takimlari(konu) : [], sonuc = takim.length ? await macta(sorgu, takim) : null;
+  if (sonuc) return { ici: [`- ${gunYaz(sonuc.ts)}${sonuc.satirlar.join(" / ")}`, "Bulunan en yeni sonuç budur. Başka bir günün maçı sorulduysa onu bulamadığını söyle."], liste: [] };
   const sayili = SAYI_SORAR.test(sorgu), degeri = (h) => Number(sayili && DEGER.test(`${h.baslik} | ${h.ozet}`));
   const akislar = await Promise.all(HABERLER.map((adres) => akis(adres, sorgu).catch(() => []))), secilen = akislar.flatMap((l) => l.map((h) => ({ ...h, d: degeri(h) })).sort((a, b) => b.d - a.d).slice(0, 4));
   const sozler = konu.filter((x) => x.length > 2 || /\d/.test(x)).map((x) => x.slice(0, 6)), enYeni = Math.max(0, ...akislar.flat().map((h) => h.ts));
@@ -61,9 +73,9 @@ async function haberde(sorgu) {
 
 /** Vikipedi ve haberler; ikisi de boşsa "". */
 export async function yedekArama(sorgu) {
-  const q = String(sorgu || "").slice(0, 150).trim();
+  const q = takimAdiyla(String(sorgu || "").slice(0, 150).trim());
   if (!q) return "";
-  const [viki, haber] = await Promise.all([vikide(q).catch(() => []), haberde(q).catch(() => ({ ici: [], liste: [] }))]);
+  const [viki, haber] = await Promise.all([macSozu(q) && !/nedir|kimdir/iu.test(q) ? [] : vikide(q).catch(() => []), haberde(q).catch(() => ({ ici: [], liste: [] }))]);
   if (haber.manset) return haber.manset.length ? `${MANSET_BASI}${haber.manset.join("\n")}` : "";
   return [haber.ici.length && `Haberlerin içinden:\n${haber.ici.join("\n")}`, viki.length && `Vikipedi:\n${viki.join("\n")}`, haber.liste.length && `Haberler, yeniden eskiye:\n${haber.liste.join("\n")}`, (viki.length || haber.liste.length) && "Sorulan bilgi bu satırlarda yoksa uydurma, neyi bulduğunu ve neyi bulamadığını söyle."].filter(Boolean).join("\n");
 }
@@ -74,11 +86,11 @@ export const internette = async (a, sorgu) => (await yedekArama(sorgu).catch(() 
 // Küçük model "iPhone kaç para" sorusunda aramadan bir fiyat yazdı. Bu sorularda aramayı kod yapar, model yalnız bulunanı anlatır.
 const H = "[a-zA-ZÀ-ɏ]", soz = (x) => new RegExp(`(?<!${H})(?:${x})(?!${H})`, "u");
 const BIZIM = soz(`vid(?:e|y)o${H}*|pod${H}*|vds${H}*|kanal${H}*|abone${H}*|izlenme${H}*|sahne${H}*|kuyru${H}*|bot(?:un|u|a|ta)?|hik[aâ]ye${H}*|senaryo${H}*|bakiye${H}*|film${H}*|karakter${H}*|otopilot|sen|seni|senin|sana|sende|sence|ben|benim|bana|bizim|bize|biz|bu|[sş]u|o|onun|bunun|izl${H}*|seyre${H}*`);
-const ISTEK = soz(`(?:internet(?:ten|te|e)?|google(?:dan|da|a)?)(?: bir?)? (?:bak|ara)${H}*|ara[sş]t[ıi]r(?:sana|[ıi]p)?`), IS_SOZU = soz(`(?:ayarla|de[gğ]i[sş]tir|ekle|indir|kur|kapat|ba[sş]lat|[uü]ret|haz[ıi]rla|y[uü]kle|g[oö]nder|haber ver|haber et)${H}*|yap|kendi${H}*|konu(?:su|lar)?|fikir${H}*|m[uü]zi[kğ]${H}*|ne haber|[a-zçğıöşü]*[ıiuü]yorum`);
+const ISTEK = soz(`(?:internet(?:ten|te|e)?|google(?:dan|da|a)?)(?: bir?)? (?:bak|ara)${H}*|ara[sş]t[ıi]r(?:sana|[ıi]p)?`), IS_SOZU = soz(`(?:ayarla|de[gğ]i[sş]tir|ekle|indir|kur|kapat|ba[sş]lat|yaps[ıi]n|yapal[ıi]m|g[oö]relim|[uü]ret|haz[ıi]rla|y[uü]kle|g[oö]nder|haber ver|haber et)${H}*|yap|kendi${H}*|konu(?:su|lar)?|fikir${H}*|m[uü]zi[kğ]${H}*|ne haber|[a-zçğıöşü]*[ıiuü]yorum`);
 const SORAR = new RegExp(`[?]|(?<!${H})(?:ka[cç]${H}*|ne${H}{0,4}|kim${H}{0,3}|hangi${H}{0,3}|nas[ıi]l|nere${H}*|m[ıiuü])(?!${H})`, "u");
 const DUNYA = [
-  "kimdir", "ne zaman (?:do[gğ]du|[oö]ld[uü]|kuruldu|bulundu|icat edildi)", `n[uü]fus${H}*`, `ba[sş]kent${H}*`, `y[uü]z[oö]l[cç][uü]m${H}*`, "nobel", "olimpiyat", "d[uü]nya kupas[ıi](?:n[ıi])?", "ka[cç] ka[cç]",
-  `ma[cç](?:[ıi]|[ıi]n|ta|lar)?`, "derbi", "puan durumu", "lig(?:i|in|de|deki|ler)?", `[sş]ampiyon${H}*`, "hava (?:durumu|nas[ıi]l|ka[cç] derece)", "(?:ya[gğ]mur|kar) ya[gğ]acak", "son dakika", `g[uü]ndem${H}*`, "haberler(?:de)?", "d[uü]nyada ne (?:oldu|oluyor|var)", `deprem${H}*`,
+  "kimdir", "ne zaman (?:do[gğ]du|[oö]ld[uü]|kuruldu|bulundu|icat edildi)", `n[uü]fus${H}*`, `ba[sş]kent${H}*`, `y[uü]z[oö]l[cç][uü]m${H}*`, "nobel", "olimpiyat", "d[uü]nya kupas[ıi](?:n[ıi])?",
+  `(?:se[cç]im|[oö]d[uü]l)${H}* kim (?:kazand[ıi]|ald[ıi])`, "hava (?:durumu|nas[ıi]l|ka[cç] derece)", "(?:ya[gğ]mur|kar) ya[gğ]acak", "son dakika", `g[uü]ndem${H}*`, "haberler(?:de)?", "d[uü]nyada ne (?:oldu|oluyor|var)", `deprem${H}*`,
   `asgari [uü]cret${H}*`, `enflasyon${H}*`, `faiz${H}*`, "alt[ıi]n(?:[ıi]n)? (?:gram[ıi] |fiyat[ıi] )?(?:ka[cç]|ne kadar|ne oldu|fiyat[ıi])", "benzin", "mazot", "motorin", "bitcoin", "borsa", `se[cç]im(?:ler)?(?= ne zaman)`, "(?:ramazan|kurban|[sş]eker) bayram[ıi]", "ramazan", "okullar",
   `en (?:y[uü]ksek|uzun|b[uü]y[uü]k|k[uü][cç][uü]k|kalabal[ıi]k|derin|h[ıi]zl[ıi]|zengin|eski) (?:da[gğ]|[sş]eh[ıi]?r|[uü]lke|neh[ıi]?r|g[oö]l|bina|hayvan|insan|adam|okyanus|k[ıi]ta|deniz|k[oö]pr[uü])${H}*`, `(?:hangi|ka[cç]) (?:[uü]lke|[sş]ehir|k[ıi]ta)${H}*`,
 ].map(soz);
@@ -88,7 +100,7 @@ export const botunIsi = (x) => BIZIM.test(x);
 export function disSoru(metin, disFiyat = false) {
   const x = String(metin).toLocaleLowerCase("tr").replace(/['’]/g, "").replace(/hangi kanal(?:da|dan)?/g, "hangisi").replace(/\s+/g, " ").trim();
   if (x.split(" ").length > 12 || BIZIM.test(x) || IS_SOZU.test(x)) return false;
-  return disFiyat || ISTEK.test(x) || (SORAR.test(x) && (DUNYA.some((d) => d.test(x)) || /^\S+(?: \S+){0,2} ka[cç] ya[sş][ıi]nda[?]?$/u.test(x)));
+  return disFiyat || ISTEK.test(x) || sonMaci(x) || (SORAR.test(x) && (sporSorusu(x) || DUNYA.some((d) => d.test(x)) || /^\S+(?: \S+){0,2} ka[cç] ya[sş][ıi]nda[?]?$/u.test(x)));
 }
 const DOLGU = new RegExp(`(?<!${H})(?:kanka|knk|abi|ya|yaa|hocam|peki|acaba|l[uü]tfen|bi|bir|s[oö]yle(?:sene)?|bak(?:sana|ar m[ıi]s[ıi]n)?|internet(?:ten|te)|google${H}*|ara[sş]t[ıi]r${H}*|ara(?:sana)?)(?!${H})`, "giu");
 export const aramaSozu = (metin) => String(metin).replace(/(\S)['’](\S)/g, "$1'$2").replace(DOLGU, " ").replace(/[?!]/g, " ").replace(/\s+/g, " ").trim() || String(metin);
