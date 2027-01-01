@@ -99,3 +99,8 @@ test("harfsiz konuda ölümsüz kral, sıra dışı, çiğ köfte, Çin Seddi, a
   for (const [k, y] of [["olumsuz kral", "ölümsüz kral"], ["olumsuz dusunceler", "olumsuz düşünceler"], ["sira disi bir ogretmen", "sıra dışı bir öğretmen"], ["yasa disi yaris", "yasa dışı yarış"], ["disi kurt yavrusunu ariyor", "dişi kurt yavrusunu arıyor"], ["cig kofte yiyen adam", "çiğ köfte yiyen adam"], ["cig altinda kalan kopek", "çığ altında kalan köpek"],
     ["cin seddinde kosan cocuk", "Çin seddinde koşan çocuk"], ["cin lambadan cikti", "cin lambadan çıktı"], ["kirk haramiler", "kırk haramiler"], ["acikan ayi", "acıkan ayı"], ["sislerin icinden gelen gemi", "sislerin içinden gelen gemi"]]) assert.equal(duzgunYaz(k), y);
 });
+
+test("uzun ve tekrarlı söz yazım kuralını kilitlemez; harfsiz yasa, maliye, buyurun bozulmaz (977 denetimi, üçüncü tur)", () => {
+  const bas = process.hrtime.bigint(); for (const x of ["İ", "a", "ılı", "ıc"]) duzgunYaz(x.repeat(6000)); assert.ok(Number(process.hrtime.bigint() - bas) / 1e6 < 400);
+  for (const [k, y] of [["yasalar cok degisti", "yasalar çok değişti"], ["maliye mufettisi", "maliye müfettişi"], ["buyurun kucuk hanim", "buyurun küçük hanım"], ["yasayan olu", "yaşayan ölü"], ["baslicaklar", "başlayacaklar"], ["okuyucaz", "okuyacağız"], ["cocuk yavrucak", "çocuk yavrucak"]]) assert.equal(duzgunYaz(k), y);
+});
