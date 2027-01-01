@@ -1576,3 +1576,12 @@ test("1 Ocak videoları: her videoya uyan ikinci söz, inen tehlike ve sulanan m
   assert.match(k(ILK, "Kardeşi donmadan bu buzlu kapı açılabilir mi?", "Çocuk, ıslak ipiyle susuz kalmış köpeği serinletiyor!"), /anlamı olmayan iş/);
   for (const x of ["Tehlike her adımda biraz daha büyüyor, yol ise bitmiyordu!", "Korku içine işlemişti, yine de merdivenden aşağı indi!"]) assert.doesNotMatch(k(x, "Kardeşi donmadan bu buzlu kapı açılabilir mi?", SON), /anlamı olmayan iş/, x);
 });
+
+test("308. deneme: işin kendi tehlikesi işin sebebi değildir; 'tek sebebi neydi' her videoya uyan sorudur", () => {
+  const k = (...soz) => JSON.stringify(sesKusurlari(soz, "sinematik", undefined, "buz pateni yapan kız")), ILK = "Buzdaki derin çatlağa rağmen kız durmadan kayıyordu!", NEDEN = "Kız neden çatlağın üstünden geçmek zorunda?";
+  for (const x of ["Düşerse, babasının ona aldığı o gümüş madalyayı kaybedecekti.", "Çünkü kayarsa bacağı bir daha kırılacaktı.", "Dengesini kaybederse elindeki vazo kırılacaktı."]) assert.match(k(ILK, NEDEN, x), /işin kendi tehlikesini söylüyor/, x);
+  // bedel başkasına düşüyorsa sebeptir; neden sorulmayan filmde tehlike söylenebilir
+  for (const x of ["Batarsa, karşı köye ilaç hiç ulaşmayacaktı.", "Karşı kıyıdaki küçük kardeşi onu bekliyordu.", "Sütun çökerse, köpeğin saklandığı tünel kapanacaktı!"]) assert.doesNotMatch(k(ILK, NEDEN, x), /işin kendi tehlikesini/, x);
+  assert.doesNotMatch(k(ILK, "Çatlak her saniye biraz daha açılıyordu.", "Düşerse, gümüş madalyasını kaybedecekti."), /işin kendi tehlikesini/);
+  assert.match(k(ILK, "Peki, bu tehlikeli dansın tek sebebi neydi?", "Karşı kıyıdaki küçük kardeşi onu bekliyordu."), /her videoya uyan soru/);
+});
