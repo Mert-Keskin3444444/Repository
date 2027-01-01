@@ -86,3 +86,11 @@ def test_kahraman_resmi_ana_gorselin_kucugudur_denetciden_gecmeyen_verilmez(tmp_
     assert resim.format == "JPEG" and resim.size == (900, 1588) and resim.getpixel((400, 800))[0] > 180
     kayit.write_text(json.dumps({"ana": ana, "ana_gecmeyen": "kisi"}))
     assert u.kahraman_resmi(str(tmp_path)) == b"" and u.kahraman_resmi(str(tmp_path / "yok")) == b""
+
+
+def test_botun_tanidigi_notlar_bota_gider():
+    """inceleme.js NOTLAR'da okuduğu söz buradaki elekten geçmezse kusur hiç görünmez: silinemeyen yazı böyle kayboluyordu."""
+    for n in ("karelerde 1 uydurma yazı silindi, 2 silinemedi", "DİKKAT: parça 2/3 kusurlu kaldı (renkler patlıyor), ikinci çizim de düzeltmedi",
+              "denetçinin geçiremediği: 2. sahne el", "DİKKAT: klip denetimi eksik kaldı: 3 klibin 3 tanesinde bakış çalışmadı"):
+        assert i.NOT.search(n), n
+    assert not i.NOT.search("karelerde 3 uydurma yazı silindi")

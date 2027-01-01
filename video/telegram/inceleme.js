@@ -44,7 +44,7 @@ export const KUSURLAR = {
   },
   soz_uyusmuyor: {
     ad: "görüntü anlatılanı göstermiyor",
-    en: "the scene does not show the person, object or event its narration names",
+    en: "the scene does not show the person, object or event its narration names, or shows it the wrong way round: what should lie underneath is on top",
     care: ["Sahnenin sözünde adı geçen kişi ya da şey, 1. cümlede kısa adıyla görünsün.", "Sözdeki olay o anda oluyormuş gibi gösterilsin; geçmiş, sonuç ve duygu tek görünen harekete çevrilsin."],
   },
   donuk: {

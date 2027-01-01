@@ -18,10 +18,10 @@ import otonom_basta
 
 EN_COK_SAHNE = 6
 KAPI_SAHNE = 4                      # iki resim
-ANLAR = (.15, .5, .85)              # sahnenin başı, ortası, sonu
+ANLAR = (.15, .5, .95)              # sahnenin başı, ortası, sonu. Klip en çok sonunda bozulur: 1 Ocak filminde (clbi6f7x) kameraya bakış .84'te başladı, .85'teki karede görünmedi
 HUCRE = {True: (360, 640), False: (512, 288)}
 KALITE = "7"                        # göze 4 ile aynı, üçte bir küçük (~0,4 MB): botun 10 ms işlemci hakkı okumaya yetsin
-NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi|^bot kapattı|bot tarifi sadeleştirdi|^klonladığın ses kullanılamadı")
+NOT = re.compile(r"UYARI|DİKKAT|geçiremediği|yeniden çizildi|silinemedi|^bot kapattı|bot tarifi sadeleştirdi|^klonladığın ses kullanılamadı")
 
 
 def sure_olc(video: str) -> float:

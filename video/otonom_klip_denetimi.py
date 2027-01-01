@@ -142,7 +142,7 @@ def _yuz_sor(c: np.ndarray, soru: str = "sirt") -> bool:
     return r.stdout.strip().endswith("DÖNDÜ")
 
 
-def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = False, metin: str = "") -> list[str]:
+def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = False, metin: str = "", son: bool = False) -> list[str]:
     """Denetimin kendi hatası klibi bozuk saymaz ve üretimi durdurmaz; hatalar'a eklenir."""
     def gozle() -> list[str]:
         import otonom_klip_goz
@@ -150,7 +150,7 @@ def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = Fals
 
     kusur = []
     for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else ["kadraj"] if bas and not sirttan and _yuz_sor(c, "bas") else [],
-                *([gozle] if metin else [])):
+                *([gozle] if metin else []), *([lambda: ["bakis"] if "bakis" not in kusur and _sonu_bakiyor(c) else []] if metin and son else [])):
         try:
             kusur += bak()
         except Exception as exc:
@@ -163,6 +163,19 @@ def _bakis() -> float:
     """Az önce bakılan klipte kameraya bakışın toplamı."""
     import otonom_klip_goz
     return otonom_klip_goz.son_bakis()
+
+
+# Filmin son anı ekranda kalan andır: 1 Ocak'ta (clbi6f7x) adam yalnız son 0,8 saniye kameraya baktı, klip gözünün toplamı 0,95'te kaldı (kusur 1,5)
+# ve film o bakışla bitti. Son klipte toplam bu kadarsa sonu sık karelerle bir daha sorulur; hepsinde bakıyorsa kusurdur.
+SON_BAKIS, SON_ANLAR = .6, (.9, .95, 1.0)
+
+
+def _sonu_bakiyor(c: np.ndarray) -> bool:
+    """Klip, kişi kameraya bakarken mi bitiyor? Klip gözü bu klibe az önce bakmış olmalı."""
+    import otonom_klip_goz as goz
+    if goz._GOZ.kapali or _bakis() < SON_BAKIS:
+        return False
+    return min(goz._GOZ.sor(np.stack([c[int(a * (len(c) - 1))] for a in SON_ANLAR]), [goz.BAKIYOR])[0]) >= SON_BAKIS
 
 
 def _agirlik(kusur: list[str]) -> int:
@@ -178,9 +191,9 @@ class Denetim:
         self.kalan, self.notlar, self.bildir = self.hak, [], bildir
         self.klip, self.eksik, self.sure, self.hatalar = 0, 0, 0.0, []
 
-    def _bak(self, c: np.ndarray, sirttan: bool, bas: bool, metin: str) -> list[str]:
+    def _bak(self, c: np.ndarray, sirttan: bool, bas: bool, metin: str, son: bool) -> list[str]:
         t0 = time.time()
-        kusur = _kusurlar(c, sirttan, self.hatalar, bas, metin)
+        kusur = _kusurlar(c, sirttan, self.hatalar, bas, metin, son)
         self.sure += time.time() - t0
         return kusur
 
@@ -194,25 +207,26 @@ class Denetim:
             return f"klip denetimi: {self.klip} klibe bakıldı, {is_}"
         return f"DİKKAT: klip denetimi eksik kaldı: {self.klip} klibin {self.eksik} tanesinde bakış çalışmadı, {is_} ({'; '.join(h[:120] for h in dict.fromkeys(self.hatalar))})"[:400]
 
-    def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False, metin: str = ""):
-        """ciz(tohum) -> (kareler, ses). metin: klibin kendi metni. Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
+    def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False, metin: str = "", son: bool | None = None):
+        """ciz(tohum) -> (kareler, ses). metin: klibin kendi metni. son: filmin bittiği klip mi;
+        verilmezse addan ("parça 3/3") anlaşılır. Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
         ilk = ciz(tohum)
         if os.environ.get("MERT_KLIP_DENETIMI", "1") == "0":        # aynı tohumla kıyas koşularında kapatılır
             return ilk
         self.klip += 1
         once = len(self.hatalar)
         try:
-            return self._sec(ilk, ciz, tohum, ad, sirttan, metin)
+            return self._sec(ilk, ciz, tohum, ad, sirttan, metin, bool(re.search(r"\b(\d+)/\1$", ad)) if son is None else son)
         finally:
             self.eksik += len(self.hatalar) > once
 
-    def _sec(self, ilk, ciz, tohum: int, ad: str, sirttan: bool, metin: str):
+    def _sec(self, ilk, ciz, tohum: int, ad: str, sirttan: bool, metin: str, son: bool):
         try:
             bas = bool(metin) and basi_kalmali(metin)
         except Exception as exc:
             bas = False
             self.hatalar.append(f"{type(exc).__name__}: {exc}")
-        kusur = self._bak(ilk[0], sirttan, bas, metin)
+        kusur = self._bak(ilk[0], sirttan, bas, metin, son)
         if not kusur:
             return ilk
         neden = ", ".join(ADLAR[k] for k in kusur)
@@ -225,7 +239,7 @@ class Denetim:
         self.bildir(f"{ad} yeniden çiziliyor, {neden}")
         try:
             yeni = ciz(tohum + TOHUM_KAY)
-            yeni_kusur = self._bak(yeni[0], sirttan, bas, metin)
+            yeni_kusur = self._bak(yeni[0], sirttan, bas, metin, son)
             # Aynı kusurlar kaldı ama kişi kameraya belirgin daha az bakıyor: bvjcs0b9'un son klibinde ilk çizim 3,09, ikinci 1,64
             azaldi = "bakis" in kusur and _agirlik(yeni_kusur) == _agirlik(kusur) and _bakis() < ilk_bakis - BAKIS_FARK
         except Exception as exc:
