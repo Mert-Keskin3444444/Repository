@@ -2020,10 +2020,10 @@ test("halatla geçen kişi üst üste gerili iki yatay halattadır, iki eli üst
     sahneler: [{ olay: "Postacı tek bir halata bacaklarını dolayarak ve elleriyle kavrayarak boşlukta ilerler.", prompt: "He hauls the broken bridge rope hand over hand, legs wrapped tightly around the thick fibers, moving from right to left toward the canyon edge. His face is strained." },
       { olay: "Halat ağırlıkla ortada çökerken postacı çantasını bastırır.", prompt: "He clutches the medicine against his chest. Microscopic salt spray clings to the pouch." }, { olay: "Eller onu güvenli yere çeker, postacı ilacı uzatır.", prompt: "The hands pull him onto the solid ground. He hands over the medicine." }] };
   const q = halattaAsili(p);
-  assert.equal(q.sahneler[0].prompt, "He crosses the canyon along the two ropes from left to right, both feet on the lower rope, both hands gripping the upper rope. His face is strained. Medium wide shot from the side, eye-level, both level ropes and his body whole in the frame.");
-  assert.match(q.sahneler[1].prompt, /^He stops in the middle of the crossing, both feet on the lower rope, both hands gripping the upper rope\. The medicine is strapped flat across his chest\. Micro/); assert.equal(q.sahneler[2].prompt, p.sahneler[2].prompt); assert.match(q.dunya, /Two thick hemp ropes are stretched level across the canyon, one above the other\./); assert.doesNotMatch(q.dunya, /single/);
+  assert.equal(q.sahneler[0].prompt, "He stops halfway across the canyon, both feet on the lower rope, both hands gripping the upper rope. Two thick hemp ropes are stretched level across the canyon, one above the other. The medicine hangs from a strap around his neck. His face is strained. Medium wide shot from the side, eye-level, both level ropes and his body whole in the frame.");
+  assert.match(q.sahneler[1].prompt, /^He stops in the middle of the crossing, both feet on the lower rope, both hands gripping the upper rope\. Two thick hemp ropes [^.]+\. The medicine hangs from a strap around his neck\. Micro/); assert.equal(q.sahneler[2].prompt, p.sahneler[2].prompt); assert.doesNotMatch(q.dunya, /rope/); assert.match(q.dunya, /distant village stands on the right/);
   const b = bagliEsya(q);
-  assert.match(b.sahneler[0].prompt, /upper rope\. The medicine is strapped tightly to his chest\. His face/); assert.equal(b.sahneler[2].prompt, p.sahneler[2].prompt); assert.equal(b.nesne.tarif, "a small dark brown leather pouch, worn at the edges.");
+  assert.match(b.sahneler[0].prompt, /hangs from a strap around his neck\. His face/); assert.equal(b.sahneler[2].prompt, p.sahneler[2].prompt); assert.equal(b.nesne.tarif, "a small dark brown leather pouch, worn at the edges.");
   assert.match(gozleGorulen(b).sahneler[1].prompt, /Fine water spray clings/);
   assert.equal(gozleGorulen({ dunya: "A frozen lake at dawn.", sahneler: [{ prompt: "The dog clings to the edge of the black hole." }] }).sahneler[0].prompt, "The dog clings to the edge of the hole of dark water.");
   assert.match(gozleGorulen({ dunya: "Deep space near a distant galaxy.", sahneler: [{ prompt: "The ship drifts toward the black hole." }] }).sahneler[0].prompt, /black hole/);
@@ -2087,14 +2087,14 @@ test("kalabalığın uzanan eli yazılmaz: kapanışta veren ile alan kalır (22
   for (const x of [{ ...p, ikinci: undefined }, { ...p, ucuncu: { ad: "the girl", tarif: "a girl" } }, { ...p, sahneler: [{ prompt: "He grips the hands of the villagers beside the sick child." }] }]) assert.deepEqual(kalabalikEli(x), x);
 });
 
-test("ağ iğnesi avuç kadardır, ağ sonraki sahnede de dizdedir; eşyanın adı tek fener olmaz (222 ve 225. çizim)", () => {
+test("ağ iğnesiz, iki elle düğümlenir, ağ sonraki sahnede de dizdedir; eşyanın adı tek fener olmaz (222 ve 225. çizim)", () => {
   const p = { dunya: "A fishing shack.", sahneler: [{ prompt: "He sits on a low stool, the torn net spread across his knees. He threads a wooden shuttle through the loops. The shuttle glides." }, { olay: "Düğme ağdan düşer.", prompt: "He stops knotting as the button falls from the mesh." }, { olay: "Ayağa kalkar.", prompt: "He holds the net and smiles." }] };
   const q = dizindeKalir(agIgnesi(p));
-  assert.match(q.sahneler[0].prompt, /He threads a small flat wooden netting needle, no longer than his palm, through the loops\. The wooden netting needle glides\./);
+  assert.match(q.sahneler[0].prompt, /knees\. He knots the loose twine of the torn net with both hands\.$/);
   assert.equal(q.sahneler[1].prompt, "He sits on the low stool with the torn net across his knees. He stops knotting as the button falls from the mesh."); assert.equal(q.sahneler[2].prompt, p.sahneler[2].prompt);
   const t = { dunya: "A weaving room.", sahneler: [{ prompt: "She throws the wooden shuttle across the loom, a net curtain behind her." }] };
   assert.equal(agIgnesi(t), t);
-  assert.equal(agIgnesi({ ...p, nesne: { ad: "the wooden shuttle", tarif: "a dark oak shuttle" } }).nesne.ad, "the wooden netting needle");
+  assert.equal(agIgnesi({ ...p, nesne: { ad: "the wooden shuttle", tarif: "a dark oak shuttle" } }).nesne.ad, "the fishing net");
   const f = tekEsya({ nesne: { ad: "single lantern", tarif: "a heavy brass single lantern with an amber flame" }, dunya: "A desert.", sahneler: [{ prompt: "He lifts the single lantern." }] });
   assert.deepEqual([f.nesne.ad, f.nesne.tarif, f.sahneler[0].prompt], ["brass lantern", "a heavy brass lantern with an amber flame", "He lifts the brass lantern."]);
   const e = { nesne: { ad: "the lantern", tarif: "a single brass lantern" }, sahneler: [{ prompt: "He lifts the lantern." }] };
@@ -2306,4 +2306,54 @@ test("alet, kolye ve hayvan yanlış okunmaz: iki ayrı iş, eylem ve deyim, boy
   assert.match(boyun("Kadın boynundaki kolyeye dokunur."), /necklace hangs around her neck/);
   for (const m of ["He holds a hot dog in his hand.", "He holds the cup with the bird on it.", "The dog is gone.", "The cat leaves the room."]) assert.deepEqual(dokunulanHayvan(m), [], m);
   for (const m of ["The dog sits beside him.", "He strokes the old brown dog."]) assert.equal(dokunulanHayvan(m)[0].ad, "dog");
+});
+
+test("onarılan oyuncak ve davul sonra sağlamdır, kırığı dünyada yatmaz; iş sürerken kırık kalır (227, 140, 41. denemeler)", async () => {
+  const { halDegisen } = await import("../video/telegram/anlasilir.js");
+  const p = { karakter: "An elderly man", nesne: { ad: "the broken wooden horse", tarif: "a child-sized wooden horse with two curved rockers, a rope mane, and painted eyes, currently in pieces" }, dunya: "Interior of a rustic wooden workshop, heavy timber beams. The broken wooden horse lies on the left, the workbench stands on the right. Dim light.", sahneler: [
+    { olay: "Dede, kırık tahta atın bacaklarını geçme ile birleştirip parçaları sıkıca sabitler.", prompt: "He leans over the workbench, hands pressing a wooden leg into a slot. The wood creaks." }, { olay: "Dede tahta atın gövdesini fırçayla boyar.", prompt: "He brushes paint onto the smooth belly of the broken wooden horse." }, { olay: "Torun atın üzerine oturur.", prompt: "He smiles, the grandson sitting on the broken wooden horse." }] };
+  const q = halDegisen(p);
+  assert.equal(q.nesne.ad, "the wooden horse"); assert.equal(q.nesne.tarif, "a child-sized wooden horse with two curved rockers, a rope mane, and painted eyes");
+  assert.equal(q.dunya, "Interior of a rustic wooden workshop, heavy timber beams. The workbench stands on the right. Dim light.");
+  assert.equal(q.sahneler[0].prompt, "He leans over the workbench, hands pressing a wooden leg into a slot. The broken wooden horse lies on the workbench right in front of him. The wood creaks.");
+  assert.equal(q.sahneler[1].prompt, "He brushes paint onto the smooth belly of the wooden horse."); assert.match(q.sahneler[2].prompt, /sitting on the wooden horse/);
+  // Onarılmayan, yeniden kırılan eşya kırık kalır.
+  for (const olay of ["Dede kırık tahta ata bakar.", "Dede iki kardeşi birleştirir."]) assert.equal(halDegisen({ ...p, sahneler: [{ ...p.sahneler[0], olay }, ...p.sahneler.slice(1)] }).nesne.ad, "the broken wooden horse", olay);
+  assert.equal(halDegisen({ ...p, sahneler: [...p.sahneler.slice(0, 2), { olay: "Atın bacağı yeniden kırılır.", prompt: "The broken wooden horse falls." }] }).nesne.ad, "the broken wooden horse");
+  const y = { karakter: "A tailor", nesne: { ad: "the torn sail cloth", tarif: "a large piece of heavy cream canvas" }, dunya: "A dim seaside workshop.", sahneler: [{ olay: "Terzi yırtık yelkeni diker.", prompt: "He sews the torn sail cloth." }, { olay: "İplik kopar, terzi düğüm atmaya çalışır.", prompt: "He knots the thread over the torn sail cloth." }, { olay: "Terzi kumaşı rüzgâra tutar.", prompt: "He holds the torn sail cloth up." }] };
+  assert.match(halDegisen(y).sahneler[1].prompt, /torn sail cloth/); assert.equal(halDegisen(y).sahneler[2].prompt, "He holds the sail cloth up.");
+});
+
+test("gece başlayıp sabah biten film gün doğmadan önceki mavi ışıktadır; yıldızlı ve bütünü gece film kalır (227, 34. denemeler)", async () => {
+  const { gecedenSabaha } = await import("../video/telegram/anlasilir.js");
+  const film = (dunya, ...olay) => ({ dunya, sahneler: olay.map((x) => ({ olay: x, prompt: "He works." })) }), G = "A workshop. Nighttime, pitch black outside the windows, dim warm amber light.";
+  assert.equal(gecedenSabaha(film(G, "Dede atı onarır.", "Sabahın ilk ışıklarıyla torun ata biner.")).dunya, "A workshop. Just before sunrise, deep blue light outside the windows, dim warm amber light.");
+  assert.equal(gecedenSabaha(film("A garage at night, pitch black sky visible through a window, cool blue moonlight.", "Baba çalışır.", "Sabah güneşi doğarken kız biner.")).dunya, "A garage just before sunrise, deep blue sky visible through a window, cool blue light.");
+  for (const f of [film(G, "Dede atı onarır.", "Torun ata biner."), film(G, "Sabah güneşi doğarken uyanır.", "Sabah olunca çıkar."), film(G, "Çocuk yıldızlara bakar.", "Sabah olunca uyur."), film("A workshop. Afternoon light.", "Dede çalışır.", "Sabah olunca çıkar."), film("A hill under a starry night sky.", "Çoban bekler.", "Sabah olunca iner.")]) assert.equal(gecedenSabaha(f), f);
+});
+
+test("yüz bezle örtülmez, devenin ipi ve tulumu devededir, yatak kedi boyundadır, tek gelen kedinin tarifi vardır (225 ve 213. çizim)", async () => {
+  const { ortuluYuz, hayvaninEsyasi, hayvanYatagi, hayvaniTarifle } = await import("../video/telegram/anlasilir.js");
+  const tek = (f, karakter, prompt) => f({ karakter, dunya: "A desert.", sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(tek(ortuluYuz, "An old man, an indigo wool scarf around his neck", "He walks. His face is partially covered by a dusty cloth, eyes squinting."), "He walks. His scarf is pulled up to his chin, eyes squinting.");
+  assert.equal(tek(ortuluYuz, "An old man in a linen tunic", "He walks. A dusty cloth covers his mouth and nose."), "He walks. A cloth is pulled up to his chin.");
+  for (const [k, m] of [["A ninja in black", "His face is covered by a black cloth."], ["A man", "His face is covered in mud."], ["A man", "His face is a mask of determination."], ["A man", "He pulls the cloth over the table."]]) assert.equal(tek(ortuluYuz, k, m), m);
+  assert.equal(tek(hayvaninEsyasi, "A man", "The light shows only patches of sand and the frayed ends of camel ropes. A heavy leather water bag hangs near the light's reach."), "The light shows only patches of sand and a camel standing in a rope halter. A heavy leather water bag hangs from the camel's saddle.");
+  for (const m of ["A leather bag hangs in the dim light of the shop.", "He holds the end of the rope.", "The bag hangs from his shoulder."]) assert.equal(tek(hayvaninEsyasi, "A man", m), m);
+  assert.equal(hayvanYatagi({ nesne: { ad: "the small cat bed", tarif: "a palm-sized, soft cream-colored fleece cushion" } }).nesne.tarif, "a soft cream-colored fleece cushion, wide enough for a sleeping cat");
+  const masa = { nesne: { ad: "the small box", tarif: "a palm-sized wooden box" } }; assert.equal(hayvanYatagi(masa), masa);
+  const f = (olay, prompt) => hayvaniTarifle({ karakter: "An elderly man", sahneler: [{ olay: "Terzi kumaş diker.", prompt: "He sews a small piece of fabric." }, { olay, prompt }] }, "Yalnızlık").ikinci;
+  assert.equal(f("Terzi yatağı yere koyunca minik bir kedi içine kıvrılıyor.", "He places the bed on the floor, and the cat curls into the soft fleece.")?.ad, "the cat");
+  assert.equal(f("Terzi pencereden uzaktaki kediye bakar.", "He looks at the window. The cat sits in the distance."), undefined);
+});
+
+test("örgü oturarak örülür, kucaktaki bebek kucaktadır, Türkçe ad İngilizceye çevrilir; fidana iplik saran oturmaz (228, 132. denemeler)", async () => {
+  const { orerkenOturur, turkceAdli } = await import("../video/telegram/anlasilir.js");
+  const D = "Interior of a cottage. The fireplace stands on the right, the wooden rocking chair stands on the left.", tek = (olay, prompt, dunya = D) => orerkenOturur({ karakter: "An elderly woman", dunya, sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.equal(tek("Nine iplikleri şişlerle örer.", "She weaves the yarn through silver knitting needles. The wooden rocking chair stands in the background. Medium wide tracking shot from the side, moving beside her at walking speed."), "She weaves the yarn through silver knitting needles. She sits in the wooden rocking chair, the yarn in her lap. Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.");
+  assert.equal(tek("Nine battaniyeyi kucağındaki torununa örter.", "She drapes the blanket over the sleeping baby on the rocking chair."), "She drapes the blanket over the sleeping baby in her lap. She sits in the wooden rocking chair.");
+  for (const [o, m] of [["Kadın yün ipliği fidana sarar.", "She wraps the wool yarn around the sapling."], ["Nine örgü örer.", "She sits by the fire, her knitting needles clicking."], ["Usta duvar örer.", "He lays the bricks."], ["Kadın bebeği kucağına alır.", "She holds the baby in her arms."]]) assert.equal(tek(o, m), m, o);
+  const q = turkceAdli({ ucuncu: { ad: "torun", tarif: "A newborn infant, tiny hands" }, sahneler: [{ prompt: "She covers the sleeping torun." }] });
+  assert.equal(q.ucuncu.ad, "the baby"); assert.equal(q.sahneler[0].prompt, "She covers the sleeping baby.");
+  for (const ad of ["the neighbor", "Anne", "the grandson"]) { const p = { ikinci: { ad, tarif: "a woman in her 40s" }, sahneler: [{ prompt: "She waves." }] }; assert.equal(turkceAdli(p).ikinci.ad, ad); }
 });
