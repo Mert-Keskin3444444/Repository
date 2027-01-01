@@ -2324,14 +2324,14 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "abbot churchman clergyman", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan craftswoman artist",
                                    "singer vocalist performer", "fisherman angler sailor seaman", "shepherd herdsman",
                                    "teacher professor", "boxer fighter champ champion veteran pugilist",
-                                   "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer caver", "postman mailman courier", "firefighter fireman rescuer", "sailor seaman",
+                                   "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer caver", "postman mailman courier", "firefighter fireman firewoman rescuer", "sailor seaman",
                                    "captain sailor seaman skipper commander officer seafarer mariner",
                                    "bishop clergyman cleric priest prelate churchman", "calligrapher scribe", "biologist scientist researcher", "bookbinder binder", "angler fisherman",
                                    # 85. tur (1 Ocak): kule bekçisi "The veteran", komutan "The commander", başrahibe "The nun", nehir kılavuzu "The boatman", dağ kurtarıcısı "The climber"
                                    "watchman guard sentry lookout soldier veteran",
                                    "general commander warlord soldier warrior officer fighter", "abbess nun sister", "abbot monk priest", "guide boatman ferryman climber mountaineer", "rescuer climber mountaineer",
                                    "founder bellmaker metalworker craftsman", "restorer watchmaker clockmaker craftswoman", "photographer cameraman camerawoman reporter",
-                                   "baker cook", "jester fool clown", "stonemason mason carver sculptor stonecutter",
+                                   "baker cook", "jester fool clown", "stonemason mason carver sculptor stonecutter builder",
                                    "violinist musician busker fiddler", "pianist musician", "guitarist musician busker", "musician busker", "accordionist musician busker",
                                    "jarl chieftain warlord chief nobleman", "chieftain chief warlord jarl", "chief chieftain warlord", "farmer villager", "clown performer entertainer", "acrobat performer",
                                    "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
@@ -2356,7 +2356,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "archeologist scientist researcher",
                                    "weightlifter lifter athlete strongman", "wrestler fighter grappler athlete", "swordsmith bladesmith smith blacksmith craftsman", "luthier craftsman", "watchmaker clockmaker "
                                    "craftsman", "clockmaker watchmaker craftsman", "goldsmith jeweler craftsman", "jeweler goldsmith craftsman", "cobbler shoemaker craftsman", "shoemaker cobbler craftsman", "glassblower craftsman "
-                                   "artisan", "weaver artisan craftswoman", "mason stonemason", "builder craftsman", "archer bowman marksman", "waiter server", "waitress server", "bartender barman", "astronomer stargazer scientist",
+                                   "artisan", "weaver artisan craftswoman", "mason stonemason builder", "builder craftsman", "archer bowman marksman", "waiter server", "waitress server", "bartender barman", "astronomer stargazer scientist",
                                    "alchemist scholar", "inventor tinkerer birdman flyer aviator",
                                    "engineer technician", "cowboy wrangler", "sheriff lawman", "viking norseman warrior", "juggler performer entertainer", "puppeteer performer", "photographer "
                                    "cameraman", "journalist reporter", "reporter journalist", "writer author novelist", "author writer novelist", "composer musician maestro", "drummer musician", "trumpeter musician", "saxophonist "
@@ -4547,9 +4547,15 @@ def _dunya(ortak: list[str]) -> list[str]:
 # havada belirdi (15:00 videosu, 31 Aralık). Kahramanın elindeki eşyanın yerini söyleyen mekân cümlesi o sahnede yazılmaz.
 _ELDEKI_ESYA = (r"(?:plank|board|beam|log|ladder|basket|bucket|pail|lantern|crate|box|chest|rope|sack|suitcase|barrel|broom|shovel|spade|axe|hammer|net|umbrella|chair|stool|book|map|candle|"
             r"torch|kettle|pot|jug|jar|tray|cart|wheelbarrow|bicycle|sled|kite|drum|guitar|violin|oar|anchor|flag|sword|shield|spear|bow|letter|key|toolbox|trunk|bench|table|door|gate)")
-_MEKANDA_DURAN = re.compile(rf"\s*The\s+(?:[\w-]+,?\s+){{0,3}}?({_ELDEKI_ESYA})\s+(?:lies|rests|stands|sits|leans|waits|spans|stretches|is\s+(?:lying|resting|standing|leaning|set|placed|propped))\b([^.!?]*)[.!?]", re.I)
+_MEKANDA_DURAN = re.compile(rf"The\s+(?:(?!(?:the|an?)\b)[\w-]+\s+|(?!(?:the|an?)\b)[\w-]+,\s+(?!(?:the|an?|and)\b)){{0,3}}?({_ELDEKI_ESYA})\s+(lies|rests|stands|sits|leans|waits|spans|stretches|hangs|"
+                            r"is\s+(?:lying|resting|standing|leaning|set|placed|propped|hanging))\b(.*)", re.I | re.S)
+# Asılı duran kapı, bayrak ya da ip yerinde tutulur: "He pulls the rope", "The rope hangs from the beam" aynı iptir
+_ASILI_KALIR = {"door", "gate", "flag", "rope", "net", "table", "bench", "map"}
+# "The wooden bucket hangs from a rope at the mouth, the rope lies coiled on the left, the stone steps lead up on the right.": her virgülden sonrası ayrı bir cümledir
+_YENI_YER = re.compile(r",\s+(?:and\s+)?(?=(?:the|an?)\s+(?:[\w-]+\s+){1,4}?(?:lies?|leads?|stands?|rests?|sits?|hangs?|leans?|rises?|waits?|glows?|burns?|stretch(?:es)?|spans?|is|are)\b)", re.I)
 _ELINDE_IS = (r"\b(?:steadi|steady|hold|grip|grasp|clutch|carr[iy]|lift|rais|push|pull|drag|shov|set|plac|lay|lower|heav|turn|swing|slid|adjust|position|balanc|roll|hoist|haul|shift|mov|grab|"
-          r"pick|catch|clasp|cradl|hug|tak|bring|wield|lean|prop)[a-z]{0,4}\s+(?:(?:up|down|on|onto|at|against|out)\s+)?(?:the|his|her|its|their|a|an)\s+(?:(?!(?:and|with|of|to|from|on|in|at|over|by|near|beside|under|across)\b)"
+          r"pick|catch|clasp|cradl|hug|tak|bring|wield|lean|prop|guid|tip|tilt|pour|empt)[a-z]{0,4}\s+"
+          r"(?:(?:up|down|on|onto|at|against|out)\s+)?(?:the|his|her|its|their|a|an)\s+(?:(?!(?:and|with|of|to|from|on|in|at|over|by|near|beside|under|across)\b)"
           r"[\w-]+,?\s+){0,3}?%s\b(?!['’-])")
 _BOSLUK = r"\b(?:gap|ravine|chasm|gorge|canyon|crevasse|crevice|abyss|ditch|trench|pit|stream|river|creek|brook)\b"
 
@@ -4558,17 +4564,28 @@ def elindeki_esya(bas: str, ozel: str, ana: bool = False) -> str:
     """"The wooden plank lies across the gap, its rough surface gleaming." -> "" ("He steadies the rough brown plank across the dark ravine."). Olay uçurumu anmıyorsa o kalır:
     "A deep gap splits the ground under the plank.". ana: ana görselde yalnız uçurumun üstündeki kalas düşer, uçurum kalır; avluyu boydan boya kaplayan bir tahta yol
     çizilmiş, boş yerin karesine ve sonraki sahnelere geçmişti (31 Aralık, 15:00 filminin yerel çizimi)."""
-    def yaz(m: re.Match) -> str:
-        ad = m[1].lower()
-        if not re.search(_ELINDE_IS % ad, ozel, re.I) or re.search(rf"\b(?:another|second|other)\s+(?:[\w-]+\s+){{0,2}}?{ad}\b", ozel, re.I):
-            return m[0]
-        bosluk = re.search(rf"\b(?:across|over|above)\s+(?:the|an?)\s+(?:[\w-]+\s+){{0,2}}?({_BOSLUK})", m[2], re.I)
+    def yeni(x: str) -> str | None:
+        """Yerini söyleyen parçanın yeni hâli; değişmiyorsa None."""
+        m = _MEKANDA_DURAN.match(x)
+        ad = m[1].lower() if m else ""
+        if (not m or "hang" in m[2].lower() and ad in _ASILI_KALIR or not re.search(_ELINDE_IS % ad, ozel, re.I)
+                or re.search(rf"\b(?:another|second|other)\s+(?:[\w-]+\s+){{0,2}}?{ad}\b", ozel, re.I)):
+            return None
+        bosluk = re.search(rf"\b(?:across|over|above)\s+(?:the|an?)\s+(?:[\w-]+\s+){{0,2}}?({_BOSLUK})", m[3], re.I)
         if not bosluk or not ana and re.search(_BOSLUK, ozel, re.I):
-            return m[0] if ana else ""
+            return None if ana else ""
         ne = bosluk[1].lower()
-        return f" A deep {ne} {'flows' if re.match('stream|river|creek|brook', ne) else 'splits the ground'}{' across the place' if ana else f' under the {ad}'}."
+        return f"A deep {ne} {'flows' if re.match('stream|river|creek|brook', ne) else 'splits the ground'}{' across the place' if ana else f' under the {ad}'}"
+
+    def yaz(m: re.Match) -> str:
+        parcalar = _YENI_YER.split(m[2])
+        olan = [(x, yeni(x)) for x in parcalar]
+        if all(y is None for _, y in olan):
+            return m[0]
+        duran, acilan = ", ".join(x for x, y in olan if y is None), [y for _, y in olan if y]
+        return "".join(f"{m[1]}{x[:1].upper()}{x[1:]}{m[3]}" for x in ([duran] if duran else []) + acilan)
     ilk, *kalan = re.split(r"(?<=[.!?])(?=\s)", bas, maxsplit=1)
-    return ilk + _MEKANDA_DURAN.sub(yaz, kalan[0]) if kalan else bas
+    return ilk + re.sub(r"(\s*)([^.!?]+)([.!?])", yaz, kalan[0]) if kalan else bas
 
 
 def _dusecek(ortak: list[str], ozel: str, yerin_basi: str = "") -> tuple[int, bool]:
@@ -4663,7 +4680,7 @@ _SIFATLA_BITER = re.compile(
 # Aynı tohumda ikisi yazılınca doğru giyindi, kadraj değişmedi (29 Aralık). Suya eğilen de öyle: çömelince ayağı kadraja girdi, çizmesi yoktu (30 Aralık).
 _YURUR = re.compile(r"(?:^|\b(?:and|then|he|she|they)\s+|,\s+)(?:(?:\w+ly|then)\s+)?(?:walks?|follows?(?![^.;]*\b(?:eyes|gaze|finger)\b)|trudges?|strides?|marches|hurr(?:y|ies)|jogs?|sprints?|"
                     r"strolls?|wanders?|limps?|hikes?|staggers?|plods?|treks?|dash(?:es)?|rush(?:es)?|runs?(?!\s+(?:his|her|their|an?|the|one|two)\b)|"
-                    r"kneels?|crouch(?:es)?|squats?|stoops?|bends?(?!\s+(?:his|her|their|its|an?|the|over)\b))\b", re.I)
+                    r"kneels?|crouch(?:es)?|squats?|stoops?|bends?(?:\s+(?:his|her|both|their)\s+knees|(?!\s+(?:his|her|their|its|an?|the|over)\b)))\b", re.I)
 
 
 def _yurur(bas: str, ozel: str) -> bool:
@@ -5514,6 +5531,13 @@ def kabul(puan: float, sinir: tuple[float, float] = KABUL) -> bool:
     return sinir[0] <= puan < sinir[1]
 
 
+def giren_hayvan(bas: str, ozel: str) -> bool:
+    """Ana karede olmayan, sahnede adı geçen hayvan var mı?"""
+    def sozler(x: str) -> set[str]:
+        return {s.removesuffix("s") for s in re.findall(r"\w+", x.lower())} & {*_HAYVAN_ADI, "pup"}
+    return bool(sozler(" ".join(olaylar(ozel))) - sozler(bas))
+
+
 def en_iyi(puanlar: list[float], ust: float = KABUL[1]) -> int:
     """Hiçbir aday kabul sınırına girmediyse: kopya olmayanların en benzeri, hepsi kopyaysa ana görselden en farklısı."""
     kopya_degil = [i for i, p in enumerate(puanlar) if p < ust]
@@ -6215,6 +6239,12 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         fark, kim = max(((kimlik.KABUL - y[1], x) for x, y in zip(kimler, eslesen) if y), default=(0.0, ""))
         return (kim, fark) if fark > 0 else ("", 0.0)
 
+    def taninan(kare, kimler) -> bool:
+        """Kahramanın yüzü okunuyor ve portresine benziyor mu? Yandan ya da eğik yüz okunmaz, tanınmış sayılmaz."""
+        gorunen = [y for y in gorunen_yuzler(kare, kimlik.EN_KUCUK) if y["donuk"] <= kimlik.DONUK]
+        eslesen = kimlik.eslestir(gorunen, [yuzler[x]["yuz"] for x in kimler])
+        return bool(eslesen and eslesen[0] and eslesen[0][1] >= kimlik.KABUL)
+
     def oyuncak_ten(kare, kimler) -> bool:
         """Büyük görünen yüzlerden birinin teni oyuncak gibi parlak ve pürüzsüz mü? Kişilerden birinin tarifi öylesini istiyorsa ya da
         portresi hiçbir denemede düzelmediyse bakılmaz: aynı portreye bakan yeni deneme de öyle çıkar."""
@@ -6380,8 +6410,8 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
         referanslar = [bakilan] + [kucult(kisi_gorsel[t], o) if o < 1 and OLCEK_ACIK and not ayrinti[i] else kisi_gorsel[t] for t, o in oranlar]
         # Yer değişince, ikinci kişi ya da kalabalık kadraja girince tam kadraj benzerliği kahraman aynıyken de düşer (0,14-0,21 ve
         # 0,10-0,27): alt sınır aranmaz. Aranınca kucağında köpek olan doğru kare dört kez çizildi ve köpeğin en az göründüğü aday öne
-        # geçiyordu.
-        sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] or portreler[i] or kalabalik[i] else KABUL
+        # geçiyordu. Tarifi olmayan hayvanın portresi de yoktur: köpeğe su döken çocuğun dört doğru karesi 0,13-0,24 ile elendi (dazzpn08, 1 Ocak).
+        sinir = AYRINTI_KABUL if ayrinti[i] else (0.0, KABUL[1]) if yeni_yer[i] or portreler[i] or kalabalik[i] or giren_hayvan(bas, ozel[i]) else KABUL
         benzer = [bakilan] + [kisi_gorsel[t] for t in (ikinciler[i], ucunculer[i]) if t and not ayrinti[i]]
         gecti = False
         # Portrelerden biri eksikse hiçbiri verilmez: metin hepsini sırasıyla anar
@@ -6431,7 +6461,9 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             artis = renk_orani(adaylar[-1], kaynak) if kaynak else 0.0
             iz = (f"[otonom_kareler] Sahne {i + 1}, {j + 1}. deneme{f' (düzeltme, renk {artis:.2f} kat)' if kaynak else ''}: benzerlik {p[-1]:.2f}, "
                   f"ana kareye göre renk {renk:.2f}")
-            if not kabul(p[-1], sinir) or artis > RENK_ONARIM:
+            # Benzerliği düşük kare de sorulur: elenince hepsi denetlenmeden kalıyor, videoya "metne uyum -1.0" ile biri giriyordu (1 Ocak)
+            dusuk = p[-1] < sinir[0]
+            if not dusuk and not kabul(p[-1], sinir) or artis > RENK_ONARIM:
                 n.append(-9.0)
                 kusurlar.append("benzerlik")
                 print(f"{iz}, elendi", flush=True)
@@ -6444,6 +6476,10 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             puan = max(0.0, puan - (0.3 if oyuncak else fark))
             if kusurlu is None and (benzemeyen or oyuncak):
                 kusurlu = ("yuz", benzemeyen) if benzemeyen else "ten"          # oyuncak gibi yüz düzeltilmez, başka tohumla çizilir
+            if dusuk and (kusurlu is not None or renk > RENK_KABUL or not (portreli and taninan(adaylar[-1], kisiler[i]))):
+                kusurlar[-1] = kusurlar[-1] or "benzerlik"
+                n.append(puan - 2.02)           # benzerliği tutan her kareden sonra gelir; aralarından metne en çok uyan seçilir
+                continue
             if renk > RENK_KABUL:
                 # Havai fişek ya da neon rengi gerçekten yayabilir: hiçbir deneme sınırı tutmazsa yine de metne en çok uyan seçilsin, benzerliğe
                 # kalmasın. Düzeltmeye kaynak olmaz.

@@ -4050,7 +4050,7 @@ def test_boydan_portrede_giysinin_hepsi_yazilir(giyer, giysiler):
 @pytest.mark.parametrize(("olay", "yurur"), [
     ("He rises, dust clinging to his raincoat, and follows the damp camel hoofprints.", True), ("Soaked, he trudges up the stone steps.", True), ("The nomad quickly walks along the wall.", True),
     ("The old caretaker sweeps wet leaves while she runs toward him.", False), ("He runs his hand along the wall.", False), ("He follows the bird with his eyes.", False), ("Water runs down his face.", False),
-    ("He kneels beside the box.", True), ("He bends, cupping the clear water in his hands.", True), ("Slowly, he crouches at the water's edge.", True), ("He bends his head over the letter.", False),
+    ("He kneels beside the box.", True), ("He bends, cupping the clear water in his hands.", True), ("He bends his knees and reaches down to the puppy.", True), ("Slowly, he crouches at the water's edge.", True), ("He bends his head over the letter.", False),
     ("He bends over the workbench.", False), ("He stands waist-deep in the river and bends down.", False)])
 def test_yakin_planda_yuruyenin_pantolonu_yazilir(monkeypatch, olay, yurur):
     """"Close-up" istenen sahnede yürüyen göçebe boydan çizildi; pantolonu ve çizmesi metinden çıkınca çıplak bacakla, yalın ayak yürüdü (29 Aralık).
@@ -4110,6 +4110,27 @@ def test_elindeki_esya_mekanda_bir_daha_cizilmez(olay, kalan):
     cumle = " The wooden plank lies across the gap, its rough brown surface gleaming in the light."
     assert k.elindeki_esya(_KALAS_YERI, olay) == (_KALAS_YERI if kalan is None else _KALAS_YERI.replace(cumle, kalan))
     assert ("lies across the gap" in k.sahne_promptu(_KALAS_YERI, f"{olay} Medium wide shot, eye level.", "Real film frame.")) is (kalan is None)
+
+
+_KUYU_YERI = ("A boy of ten. Interior of a stone well chamber, damp earthen floor. The wooden bucket hangs from a rope at the mouth, the rope lies coiled on the left, the stone steps lead up on the right. "
+              "A faint sky filters through.")
+
+
+@pytest.mark.parametrize("olay, kalan", [
+    ("He lifts the wooden bucket with both arms, pulling the hemp rope upward.", "The stone steps lead up on the right."), ("He climbs the steps.", None), ("He looks at the bucket.", None),
+    ("He pulls the rope.", "The wooden bucket hangs from a rope at the mouth, the stone steps lead up on the right."),
+    ("He tips the bucket over the puppy.", "The rope lies coiled on the left, the stone steps lead up on the right.")])
+def test_elindeki_esyanin_yeri_cumlenin_ortasindan_kesilmez(olay, kalan):
+    """Kuyudaki çocuk (1 Ocak, 21:00): kalıp "at the mouth, the rope lies" sözünün ortasından tutmuş, metinde "The wooden bucket hangs from a rope at A faint, dull gray sky" kalmıştı."""
+    cumle = "The wooden bucket hangs from a rope at the mouth, the rope lies coiled on the left, the stone steps lead up on the right."
+    assert k.elindeki_esya(_KUYU_YERI, olay) == (_KUYU_YERI.replace(cumle, kalan) if kalan else _KUYU_YERI)
+    assert k.elindeki_esya(_KUYU_YERI, olay, True) == _KUYU_YERI
+
+
+def test_asili_duran_kapi_ve_ip_yerinde_kalir():
+    yer = "A man. The heavy rope hangs from the beam. The old lantern hangs from a hook by the door. The gate hangs on its hinges."
+    assert k.elindeki_esya(yer, "He pulls the rope and pushes the gate.") == yer
+    assert k.elindeki_esya(yer, "He raises the lantern.") == yer.replace(" The old lantern hangs from a hook by the door.", "")
 
 
 @pytest.mark.parametrize("ikinci, ucuncu, olay, gorunur", [

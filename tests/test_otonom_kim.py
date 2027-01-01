@@ -644,3 +644,77 @@ def test_buyuk_kedi_aslandir():
     palyaco, aslan = "the clown, a small sad man with a red nose and a green wig, wearing a yellow coat, baggy trousers and big red shoes.", "the lion, an old lion with a grey mane and only one tooth."
     son = cizilir(f"{bas} Second character: {palyaco} The big cat walks straight to the clown. ||| {bas} Second character: {palyaco} Third character: {aslan} The lion yawns. The funny man laughs.").split(" ||| ")
     assert aslan in son[0] and "The lion walks straight to the clown." in son[0] and "The clown laughs." in son[1]
+
+
+def _botta(bas: str, yanlar: list[str], *olaylar: str) -> list[str]:
+    """Yan kişinin tarifi yalnız adının geçtiği sahnede, bütün film kurallarından geçmiş."""
+    def tarifi(x: str) -> str:
+        return "".join(f"{s} character: {y} " for s, y in zip(("Second", "Third"), (y for y in yanlar if y.split(",")[0].removeprefix("the ") in x)))
+    return cizilir(" ||| ".join(f"{bas} {tarifi(x)}{x}" for x in olaylar)).split(" ||| ")
+
+
+UCURTMACI = "An Ottoman kite maker's grandson of eight, a small boy with a shaved head, wearing a blue cotton shirt, baggy brown trousers and yellow slippers. A flat rooftop in Istanbul in the eighteen forties."
+UCURTMACI_DEDE = "the grandfather, a stooped man of seventy-five with a white turban and a long beard, wearing a green caftan and yellow slippers."
+UCURTMACI_NOBET = "the guard, a tall man with a huge mustache, wearing a red jacket, a white headdress and black boots."
+
+
+def test_ucu_birden_bakinca_adi_gecmeyen_de_karededir():
+    """Uçurtmacının torunu (1 Ocak): "All three hold their hands over their eyes" sahnesinde dedenin adı yok, karede iki kişi kalıyordu. Kaftanın arkasına saklanan çocuk dedesinin arkasındadır."""
+    son = _botta(UCURTMACI, [UCURTMACI_DEDE, UCURTMACI_NOBET], "The boy ties the tail. The grandfather blows on the glue.", "The guard steps through the door. The grandson hides behind the green caftan.",
+                 "The guard pulls a ball of string from his sleeve. All three hold their hands over their eyes and look up.")
+    dede, nobet = UCURTMACI_DEDE.split(", wearing")[0], UCURTMACI_NOBET.split(", wearing")[0]
+    assert dede in son[1] and "hides behind the grandfather." in son[1]
+    assert dede in son[2] and nobet in son[2] and "All three hold their hands" in son[2]
+    # Üç kişinin üçü de zaten yazılıysa ya da üçüncüsü yeni gelen biriyse dokunulmaz
+    from otonom_kim import ucu_birden
+    for x in ("A nurse comes in. The guard bows. All three look up.", "All three kites rise. The guard bows."):
+        film = f"{UCURTMACI} Second character: {UCURTMACI_DEDE} The grandfather blows on the glue. ||| {UCURTMACI} Second character: {UCURTMACI_NOBET} {x}"
+        assert ucu_birden(film) == film
+
+
+def test_kahramanin_babasi_disaridan_gelen_elci_degildir():
+    bas = "A Hittite tablet keeper's daughter of ten, a slim girl with two black braids, wearing a cream wool dress and leather sandals. A palace archive in Hattusa in the thirteenth century BC."
+    arsivci, elci = "the archivist, a bent old man with a shaved head and a white beard, wearing a long brown robe and leather sandals.", "the envoy, a proud Egyptian man in his thirties, wearing a white linen robe and sandals."
+    son = _botta(bas, [arsivci, elci], "The archivist picks up the pieces. The girl crawls under the shelf.", "She presses the corner into place. The father holds the lamp close.", "The envoy takes the tablet. The girl bows.")
+    assert arsivci.split(", wearing")[0] in son[1] and "The archivist holds the lamp close." in son[1] and "the envoy" not in son[1]
+
+
+def test_dev_tarifinde_iri_yazan_kisidir():
+    bas = "A Seljuk stonemason of sixty-three, a huge man with a grey beard and one cloudy eye, wearing a brown wool tunic, a leather apron and worn brown leather boots. The unfinished portal of a madrasa in Konya."
+    cirak, vezir = "the apprentice, a nervous boy of twelve with a chipped tooth, wearing a beige shirt, brown trousers and brown sandals.", "the vizier, a thin elegant man with a black beard, wearing a green silk caftan and red boots."
+    son = _botta(bas, [cirak, vezir], "The mason lowers the star. The apprentice holds the rope.", "The apprentice stares at the star. The giant raises his hand.", "The vizier nods. The builder pushes the youngster forward.")
+    assert vezir not in son[1] and "The giant" not in son[1] and cirak in son[2] and "The apprentice" not in son[1].split("raises his hand")[0].split("star.")[-1]
+    # Gerçek bir dev varsa o kalır
+    son = _botta(bas, [cirak], "A stone giant stands by the gate. The apprentice looks up.", "The giant raises his hand. The apprentice ducks.")
+    assert "The giant raises his hand." in son[1]
+
+
+def test_beyaz_tuy_ve_guzel_kedidir():
+    bas = "A firefighter of twenty-nine, a strong woman with a blonde braid, wearing a dark blue jacket with yellow stripes, a yellow helmet and black boots. A burning apartment block at night."
+    dede, kedi = "the grandfather, a frail man of eighty with a grey cardigan and striped pajamas, wearing brown slippers.", "the cat, a white Angora cat with one blue eye and one yellow eye."
+    son = _botta(bas, [dede, kedi], "The firefighter climbs the ladder. The grandfather holds the cat.", "The rescuer crawls under the smoke. She grabs the white fur.",
+                 "The grandfather sits on the bumper. The firewoman opens the cage. The white beauty leaps into his lap.")
+    assert kedi in son[1] and "She grabs the cat" in son[1] and kedi in son[2] and "The cat leaps into his lap." in son[2]
+    son = _botta(bas.replace("a yellow helmet", "a fur hat"), [dede, kedi], "The firefighter holds the cat.", "She grabs the white fur.")
+    assert "She grabs the white fur." in son[1]
+
+
+def test_tay_ve_kucuk_at():
+    bas = "A veterinarian of thirty-nine, a tall man with a ginger beard, wearing a green rain jacket, brown trousers and brown rubber boots. A flooded meadow after heavy rain."
+    ciftci, tay = "the farmer, a stocky old man with a flat cap, wearing a brown coat, blue overalls and black rubber boots.", "the foal, a newborn black foal with a white star on its forehead."
+    son = _botta(bas, [ciftci, tay], "The farmer points at the willow. The foal shivers.", "The vet wades through the brown water. The colt slips and goes under.")
+    assert tay in son[1] and "The foal slips and goes under." in son[1]
+
+
+PASTA = "Key object: the cake, a tall white wedding cake with a sugar rose on top."
+
+
+@pytest.mark.parametrize("sonu, takilir", [("She sets the sugar rose on top with tweezers and steps back.", True), ("The sugar rose falls. She sets the sugar rose on top again.", False),
+                                            ("She cuts a slice and smiles.", False)])
+def test_sonda_takilan_parca_bastan_yerinde_durmaz(sonu, takilir):
+    """Pastacının düğün pastası (1 Ocak): gül daha yapılmadan pastanın üstünde duruyordu, krema da masanın kenarına sürülüyordu."""
+    bas = "A pastry chef of forty-six, a round woman with black hair under a white cap, wearing a white jacket, checked trousers and white clogs. A tiled bakery kitchen at dawn."
+    son = cizilir(" ||| ".join((f"{bas} {PASTA} The chef slides the last layer onto the cake.", f"{bas} She draws a fine white line around the edge.", f"{bas} She rolls red sugar paste into petals.", f"{bas} {sonu}"))).split(" ||| ")
+    assert ("wedding cake with a sugar rose on top" in son[0]) is not takilir
+    assert "around the edge of the cake" in son[1] or "the cake" in son[1].split("fine white line")[1]
+    assert ("She sets the sugar rose on top of the cake with tweezers" in son[3] and "Key object: the cake" in son[3]) is takilir
