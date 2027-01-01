@@ -313,5 +313,5 @@ test("ortaçağ kralının kolunda saat olmaz; bir saat sonra, kum saati ve sonr
   for (const m of ["Kral bir saat bekler.", "Masadaki kum saati akar.", "Kralın bileğinde altın bilezik parlar, bir saat sonra döner.", "Kolundaki ağrı bir saatte geçer.", "Kolunu saatlerce tutar."]) assert.equal(cagDisiSoz(K, [m]), "", m);
   assert.equal(cagDisiSoz("1950'lerde terzi", ["Bileğindeki saate bakar"]), ""); assert.equal(cagDisiSoz("sultanın kızı", ["Cebinden altın saatini çıkarır"]), "");
   const q = cagaUygun({ karakter: "A young king in a patched coat", dunya: "", sahneler: [{ prompt: "A gold watch gleams. He hides the wristwatch." }] }, K);
-  assert.equal(q.sahneler[0].prompt, "A gold medallion gleams. He hides the round medallion.");
+  assert.equal(q.sahneler[0].prompt, "A gold bracelet gleams. He hides the bracelet.");
 });

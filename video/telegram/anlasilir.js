@@ -3874,14 +3874,14 @@ export const sokakPencerede = (m, dunya) => {
   const yan = new RegExp(`(?:,\\s+(?:and\\s+|while\\s+)?|\\s+and\\s+)the\\s+(?:[\\w-]+\\s+){0,2}?${ne}\\s+(?:is|lies|stands|stretches)\\s+on\\s+the\\s+(?:left|right)(?=[,.;])|(?:^|(?<=[.!?]\\s))The\\s+(?:[\\w-]+\\s+){0,2}?${ne}\\s+(?:is|lies|stands|stretches)\\s+on\\s+the\\s+(?:left|right)[.]\\s*`, "g");
   return m.replace(yan, "").trim();
 };
-// "The workbench lies on the left, the heavy wooden workbench stands on the right" (293. deneme): atölyede iki tezgâh çiziliyordu. Sıfatları çelişmeyen aynı eşya tektir, tarifi uzun olan kalır.
+// "The workbench lies on the left, the heavy wooden workbench stands on the right" (293. deneme): atölyede iki tezgâh çiziliyordu. Sıfatları çelişmeyen aynı eşya tektir, tarifi uzun olan kalır; "eski ocak" ile "ocak" iki ayrı eşyadır.
 const MOBILYA = "workbench|counter|stove|fireplace|forge|oven|anvil|loom|piano|altar|cauldron", MOBILYA_YERI = "(?:stands?|sits?|is|lies|rests?)\\s+on\\s+the\\s+(?:left|right)";
 const CIFT_TEZGAH = tembel(() => new RegExp(`\\b([Tt]he)\\s+((?:[\\w-]+,?\\s+){0,3}?)(${MOBILYA})\\s+(${MOBILYA_YERI}),\\s+(?:and\\s+|while\\s+)?the\\s+((?:[\\w-]+,?\\s+){0,3}?)\\3\\s+(${MOBILYA_YERI})(?=[.,;])`));
 export const tekTezgah = (p) => {
   const d = dolu(p) && String(p.dunya || ""), y = d && d.match(CIFT_TEZGAH);
   if (!y) return p;
   const [tam, bas, a, ad, yerA, b, yerB] = y, kume = (x) => x.toLowerCase().split(/[\s,]+/).filter(Boolean), kisa = kume(a).length <= kume(b).length ? a : b, uzun = kisa === a ? b : a;
-  if (!kume(kisa).every((x) => kume(uzun).includes(x))) return p;
+  if (!kume(kisa).every((x) => kume(uzun).includes(x)) || kume(uzun).some((x) => /^(?:old|new|second|other|another|smaller|larger|broken|abandoned)$/.test(x) && !kume(kisa).includes(x))) return p;
   return { ...p, dunya: d.replace(tam, `${bas} ${uzun}${ad} ${kisa === a ? yerB : yerA}`) };
 };
 // "Gözündeki büyüteçle dişlileri yerinden oynatır" (293. deneme): saatçinin gözlüğü karede yoktu.

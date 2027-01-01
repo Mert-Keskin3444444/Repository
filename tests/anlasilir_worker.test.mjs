@@ -3418,8 +3418,8 @@ test("sokak pencereden görünüyorsa sahnede odanın öbür yanında durmaz (29
 test("atölyede aynı tezgâh iki yanda çizilmez; gözdeki büyüteç karede görünür (293. deneme)", () => {
   const D = (dunya) => tekTezgah({ dunya, sahneler: [{ olay: "", prompt: "He saws." }] }).dunya;
   assert.equal(D("Interior of a workshop. The workbench lies on the left, the heavy wooden workbench stands on the right. Dim light."), "Interior of a workshop. The heavy wooden workbench stands on the right. Dim light.");
-  assert.equal(D("The old stone stove stands on the left, and the stove sits on the right."), "The old stone stove stands on the left.");
-  for (const d of ["The iron stove stands on the left, the stone stove stands on the right.", "The workbench stands on the left, the tall shelf stands on the right.", "The bed stands on the left, the small bed stands on the right."]) assert.equal(D(d), d);
+  assert.equal(D("The black stone stove stands on the left, and the stove sits on the right."), "The black stone stove stands on the left.");
+  for (const d of ["The iron stove stands on the left, the stone stove stands on the right.", "The workbench stands on the left, the tall shelf stands on the right.", "The bed stands on the left, the small bed stands on the right.", "The old forge lies on the left, the forge stands on the right."]) assert.equal(D(d), d);
   const B = (olay, prompt) => gozundekiBuyutec({ dunya: "", sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
   assert.equal(B("Çırak gözündeki büyüteçle dişliyi yerinden oynatır.", "The boy leans forward. The tweezers nudge a gear."), "The boy leans forward. A small black eye loupe is held in front of his right eye. The tweezers nudge a gear.");
   assert.match(B("Usta gözüne siyah büyüteç takar.", "She bends over the ring. The lamp glows."), /in front of her right eye/);
