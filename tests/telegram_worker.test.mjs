@@ -1730,7 +1730,7 @@ test("kapak yazısı videonun kendi sözcüğünü taşımıyorsa kullanılmaz; 
   assert.equal((await uret((p) => { p.kapak = "BÜYÜK DİLEK"; })).is.kapak, "");
   assert.equal((await uret((p) => { p.kapak = "KAPIYI AÇMA!"; })).is.kapak, "KAPIYI AÇMA!");
   // 86 kapağın 27'si "... SIRRI" diyordu: yeri söyleyen soruya çevrilir, sıfatı atılır, ötekiler yeniden istenir. Adı benzeyen söz serbesttir.
-  for (const [ham, son] of [["KAPININ ALTINDAKİ SIR", "KAPININ ALTINDA NE VAR?"], ["Kapının Altındaki Büyük Sır", "Kapının Altında Ne Var?"], ["GİZEMLİ PASLI KAPI", "PASLI KAPI"], ["KAPININ SIRRI", ""], ["KAPIDAKİ BÜYÜK MÜCADELE", ""], ["KAPIYI AÇAN UMUT", ""], ["SIRTINDA PASLI KAPI", "SIRTINDA PASLI KAPI"]])
+  for (const [ham, son] of [["KAPININ ALTINDAKİ SIR", "KAPININ ALTINDA NE VAR?"], ["KAPININ İÇİNDEKİ로", "KAPININ İÇİNDE NE VAR?"], ["KAPININ ARDINDAKİ", "KAPININ ARDINDA NE VAR?"], ["Kapının Altındaki Büyük Sır", "Kapının Altında Ne Var?"], ["GİZEMLİ PASLI KAPI", "PASLI KAPI"], ["KAPININ SIRRI", ""], ["KAPIDAKİ BÜYÜK MÜCADELE", ""], ["KAPIYI AÇAN UMUT", ""], ["SIRTINDA PASLI KAPI", "SIRTINDA PASLI KAPI"]])
     assert.equal((await uret((p) => { p.kapak = ham; })).is.kapak, son, ham);
   const soz = (metin) => uret((p) => { p.sahneler[1].seslendirme = metin; });
   assert.match((await soz("Adam ofisten çıkarken yeni planını hayata geçirecek diye bağırdı.")).son, /bozuk aktarma/);
@@ -2492,6 +2492,17 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   const hep = await uret(["", ODA, ODA]);
   assert.deepEqual(hep.yer, [hep.dunya, oda, hep.dunya]);
   assert.match(hep.metin, /ana mekâna hiç dönmüyor/);
+  // 312. deneme: duvardaki çatlak ikinci karede koridorda, üçüncüde hava kilidindeydi. Yarığı gösteren iki sahne birlikte ana mekâna döner; yarık yoksa ortadaki sahne kendi yerinde kalır.
+  const US = "Interior of a circular lunar base corridor, metallic silver walls, polished dark grey flooring", KILIT = "Inside the small round airlock, metallic silver walls";
+  const catlak = async (...sozler) => {
+    const p = { ...paket(3), dunya: US };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, yer: i ? KILIT : "", prompt: `${x.prompt} ${i ? sozler[i - 1] : ""}`.trim() }));
+    const b = kur({ kv: { wiz_sure: "15" }, groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].sahne_promptlari.map((x) => x.split(". ")[1]);
+  };
+  assert.deepEqual(await catlak("Dust is sucked toward the thin crack in the wall.", "He presses a patch over the crack in the silver wall."), [US, US, US]);
+  assert.equal((await catlak("Dust drifts past the wall.", "He presses a patch over the crack in the silver wall.")).filter((x) => x.startsWith(KILIT)).length, 1);
   // 259. deneme: dışarıda geçen filmde "illuminating the entire shelter" diyen final sığınaktan fırtınanın ortasına taşınmaz (45. paket).
   const SIGINAK = "Inside the dark metal shelter, made of corrugated iron and rusted beams", COL = "The desolate industrial wasteland features rusted steel structures and crumbling concrete ruins. The dark metal shelter stands on the right";
   const sonSahne = async (soz) => {
