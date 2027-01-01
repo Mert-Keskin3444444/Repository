@@ -45,6 +45,8 @@ _OYNAR = re.compile(rf"(?<![\w’'-])(?<!storm )(?<!dust )(?<!sand )(?<!fire )(?
                     r"rise|tilt|topple|part|snap|break|splinter|close|slam|shake|tremble|vibrate|rattle|cave)s?|gives? way)(?: (?:open|aside|apart|away|inward|outward|shut|loose|down|upward|slightly|slowly))?)(?![\w’'-])", re.I)
 _OYNATIR = re.compile(rf"\b(?:(?:opens?|closes|shuts|slams|unlatches|unbars) (?:the|an?|his|her|their) (?:[\w’'-]+ ){{0,4}}?({_KAPI})(?![\w’'-]| (?:handle|knob|frame|lock|latch|lever))|"
                       rf"(?:push|pull|shove|heave|force|prie|pry|drag|roll|swing|slide|kick|lift|haul|wrench|lever|throw|crank|winch)(?:s|es)? (?:the|an?|his|her|their) (?:[\w’'-]+ ){{0,4}}({_YAPI}) (?:of the \w+ )?(?:\w+ly |wide |halfway )?(?:open|shut|aside|apart|away|back|over|up|upward|upright|down|loose|closed)\b)", re.I)
+_ISIK = re.compile(r"\b(?:lights?|lamps?|lanterns?|flames?|candles?|bulbs?|torch(?:es)?|sunlight|moonlight) (?:\w+ly |then |now |finally )?(?:(?:begins?|starts?) to )?(?:go(?:es)? (?:out|on)|turns? o(?:n|ff)|comes? on|flickers? (?:on|out|off)(?! (?:the|his|her|an?)\b)|dies?|fades?|dims?|"
+                   r"brightens?|flares?|spreads?|floods?|fills?)\b", re.I)
 # Her klip net başlayıp hareket edince kenarlarının yarısını yitiriyordu (Çakıl: 83'ten 34'e, 26 Aralık). Beden parçası adı geçmez: olmayan
 # eli çizdirmesin.
 NET = " Every movement stays crisp and finely detailed from frame to frame."
@@ -257,7 +259,7 @@ def genis_kalan(sahneler: list[str], kilitli: set[str]) -> dict[str, str]:
 
 
 def oynayan(eylem: str) -> str:
-    """Olayda yerinden oynayan kapı, taş, köprü: "gate gives way", "shutters swing open", "door moves"; yoksa "". Kişinin elinde taşıdığı eşya yerin parçası değildir."""
+    """Olayda yerinden oynayan kapı, taş, köprü: "gate gives way", "shutters swing open", "door moves", sönen ya da yayılan ışık; yoksa "". Kişinin elinde taşıdığı eşya yerin parçası değildir."""
     import otonom_hareket as h
 
     for c in h._cumleler(eylem):
@@ -274,6 +276,8 @@ def oynayan(eylem: str) -> str:
         if m := _OYNATIR.search(c):
             ad = (m[1] or m[2]).lower()
             return f"{ad} move{'' if ad.endswith('s') else 's'}"
+        if _ISIK.search(c):
+            return "light changes"
     return ""
 
 

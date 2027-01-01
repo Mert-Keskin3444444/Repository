@@ -475,6 +475,7 @@ _ALI = "Second character: Ali, a boy of nine wearing a cap."
     ("Second character: Hasan, a man in his seventies with a white beard. He gives Hasan the letter.", " Hasan's face stays turned toward the man from start to end."),
     (f"{_ALI} He repairs the wheel. Ali picks up the fallen nails.", " Ali's face stays turned toward the work from start to end."),
     (f"{_ALI} He slides the loaf into the oven beside Ali.", " Ali's face stays turned toward the man's hands from start to end."),
+    (f"{_ALI} He hugs Ali. They gaze at a small wooden box containing an old collar.", " They keep their faces turned toward a small wooden box from start to end."),
     (f"{_ALI} He repairs the wheel. Ali looks at the road.", None),
     (f"{_ALI} He walks beside Ali through the market.", None),
     (f"{_ALI} He holds the gate. Ali runs across the yard.", None),
