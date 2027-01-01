@@ -485,6 +485,12 @@ test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final
   // Birleşik ad bölünmez, malzemesi belli tekneye ahşap yazılmaz.
   const cift = (ad, oteki = ad) => yaz([`She steers the ${ad} hard to the side, leaning low`, `She pushes the ${oteki} off the rocks, back bending`, CIK]).slice(0, 2).map((x) => x.match(/(?:steers|pushes) the [\w -]*?(?= hard| off)/)[0]);
   assert.deepEqual(cift("delivery van"), ["steers the dark blue delivery van", "pushes the dark blue delivery van"]);
+  // Yük arabası yük treni değildir; tekerin altına konan taş avuç kadar değildir (43. paket, 253. deneme).
+  assert.deepEqual(cift("cargo cart"), ["steers the brown wooden cargo cart", "pushes the brown wooden cargo cart"]);
+  assert.deepEqual(cift("cargo boat"), ["steers the cargo boat", "pushes the cargo boat"]);
+  const tas = (son) => yaz(["She grips the grey stone with both hands", son, CIK], { nesne: { ad: "the grey stone", tarif: "a large, smooth grey granite stone with rounded edges, palm-sized" } }).slice(0, 2).join(" ");
+  assert.doesNotMatch(tas("She thrusts the grey stone under the spinning wheel"), /palm-sized/);
+  assert.match(tas("She lays the grey stone on the wall"), /palm-sized/);
   assert.deepEqual(cift("old fishing boat", "boat"), ["steers the old brown wooden fishing boat", "pushes the brown wooden boat"]);
   for (const x of ["rescue boat", "speed boat", "inflatable boat"]) assert.deepEqual(cift(x), [`steers the ${x}`, `pushes the ${x}`]);
   // Renk yalnız taşıtın öbeğine girer; özneye, ele, dalgaya yazılmaz.
@@ -1376,4 +1382,20 @@ test("finalde işi yapan hayvan sahneyi açar, kahraman ona bakar; yalnız yüz�
   const son = (prompt) => { const p = paket({ karakter: "A man in his mid 20s, lean build, hazel eyes, short dark hair, wearing a moss green canvas jacket, dark trousers and brown boots", ikinci: { ad: "the donkey", tarif: "a small donkey with a grey coat, long ears and a white muzzle" } }, { prompt }); return olc(p).metin; };
   assert.match(son("The donkey steps onto the wooden planks, lifting its hooves from the mud. His face relaxes into a relieved smile. Medium wide shot, eye-level."), /He watches as the donkey steps onto the wooden planks, lifting its hooves from the mud\. His face relaxes/);
   assert.match(son("The donkey stands in the yard. He strokes its neck with one hand. Medium wide shot, eye-level."), /He strokes its neck with one hand\. The donkey stands in the yard/);
+});
+
+test("kişinin baktığı, masada duran küçük eşya yüz çekiminde kadraja girer; anılmayan ya da bakılmayan eşya yüz çekimini bozmaz (255. deneme, 43. paket)", () => {
+  const orta = (prompt) => olc(paket({ sahneler: ["He closes the door.", prompt, "He opens the window."].map((x) => ({ yer: "", ara: "", seslendirme: "Kimi bekliyor?", prompt: /Close/.test(x) ? x : `${x} Medium wide shot, eye-level.` })) })).metin;
+  assert.match(orta("He looks toward the glass, his expression heavy. A single empty tea glass sits on the dark wooden table. Close-up of the face, handheld shot, eye-level."), /Waist-up medium shot, the whole face and the tea glass in the frame/);
+  assert.match(orta("He looks toward the door, his expression heavy. A single empty tea glass sits on the dark wooden table. Close-up of the face, eye-level."), /Close-up of the face/);
+  assert.match(orta("He looks down, a tear on his cheek. Close-up of the face, eye-level."), /Close-up of the face/);
+});
+
+test("kilitli kapıyı dışarıdan kıran kişi içeriye konmaz, içeride masaya ekmek koyan dışarı taşınmaz; yarım cümle kalmaz (256. deneme, 43. paket)", () => {
+  const D = "Exterior of a rustic stone cottage lane. The cobblestone path lies on the left, the weathered wooden door stands on the right. A pale grey overcast sky hangs above.";
+  const film = (ikinciSahne) => olc(paket({ dunya: D, sahneler: [["", "He runs toward the wooden door, eyes fixed on the locked door ahead. Medium wide shot, eye-level."], ["Inside the small stone entryway", ikinciSahne], ["Inside the small stone entryway", "He places the warm bread onto a wooden table. Soft light from a side window illuminates the bread. Medium wide shot, eye-level."]].map(([yer, prompt]) => ({ yer, ara: "", seslendirme: "Kapıya koştu!", prompt })) })).metin.split("\n");
+  const m = film("He swings the heavy iron lever with all his strength against the rusty lock. A dull, heavy metallic clatter echoes through the space. Medium wide shot, eye-level.");
+  assert.equal(m.length, 3); assert.ok(!/Inside the small stone entryway/.test(m[1]), m[1]); assert.match(m[2], /Inside the small stone entryway/);
+  assert.ok(!/A dull\./.test(m[1]), m[1]);
+  assert.match(film("He kneels beside the stove, strikes the lock of the cage and frees the trapped cat. Medium wide shot, eye-level.")[1], /Inside the small stone entryway/);
 });
