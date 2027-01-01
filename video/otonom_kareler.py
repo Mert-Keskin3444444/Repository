@@ -1486,7 +1486,8 @@ _CIKARIR = re.compile("|".join((
     rf"\b(?:remov(?:es?|ing)|los(?:es?|ing)|(?:shrugs?|slips?|climbs?|wriggles?)\s+out\s+of)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g3>{_BASLIK_ADI}|{_MONT_ADI})\b",
     rf"\b(?:throw(?:s|ing)?|toss(?:es|ing)?|fling(?:s|ing)?|hurl(?:s|ing)?|wav(?:es?|ing)|drop(?:s|ping)?)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g4>{_BASLIK_ADI})\b(?!\s+(?:back\s+)?on\s+(?:his|her|its)\s+(?:own\s+)?head)",
     rf"\b(?:hold(?:s|ing)?|clutch(?:es|ing)?|press(?:es|ing)?|twist(?:s|ing)?|grip(?:s|ping)?|crush(?:es|ing)?)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g5>{_BASLIK_ADI})\s+(?:in|between|against|over|to)\s+(?!place\b|(?:his|her|its|the|a|an)\s+(?:[\w-]+\s+){{0,2}}?(?:head|hair|ears?|wind|winds|gale|gust|storm|breeze|rain|snow|blizzard|spray)\b)",
-    rf"\b(?:wrap(?:s|ping)?|drap(?:es?|ing)|put(?:s|ting)?|plac(?:es?|ing)|lay(?:s|ing)?|throw(?:s|ing)?|slip(?:s|ping)?|hang(?:s|ing)?|set(?:s|ting)?|t(?:ies?|ying)|spread(?:s|ing)?)\s+(?P<onun>his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g6>{_BASLIK_ADI}|{_MONT_ADI})\s+"
+    rf"\b(?:wrap(?:s|ping)?|drap(?:es?|ing)|put(?:s|ting)?|plac(?:es?|ing)|lay(?:s|ing)?|throw(?:s|ing)?|slip(?:s|ping)?|"
+    rf"hang(?:s|ing)?|set(?:s|ting)?|t(?:ies?|ying)|spread(?:s|ing)?)\s+(?P<onun>his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g6>{_BASLIK_ADI}|{_MONT_ADI})\s+"
     r"(?:around|over|on|onto|about|across)\s+(?!(?P=onun)\s+(?:own\s+)?(?:head|shoulders?|neck|back|body|hair|arms?)\b)",
     rf"\b(?:hand(?:s|ing)?|giv(?:es?|ing)|offer(?:s|ing)?|lend(?:s|ing)?|pass(?:es|ing)?)\s+(?:(?:him|her|them|the\s+(?:[\w-]+\s+){{0,3}}?[\w-]+)\s+)?(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g7>{_BASLIK_ADI}|{_MONT_ADI})\b",
     rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g8>{_BASLIK_ADI})\s+(?:falls|flies|blows|tumbles|sails|spins|lands|rolls|drops)\s+"
@@ -1609,7 +1610,9 @@ def cikani_yaz(bas: str, ozel: str, ikinci: str = "") -> tuple[str, str, str]:
             if " ".join([*ortak, "|", ikinci]) != onceki:
                 # Tarifinden düşünce rengi de düşüyordu: "takes off her raincoat" yazan çocuğun elindeki sarı yağmurluk siyah çizildi (30 Aralık); atkı ve şapka da öyle (1 Ocak)
                 soz = giysi_sozu(kim, ad)
-                olaylari = [c if ONSUZ.match(c) or re.search(rf"\b{ad}\b", oteki, re.I) else re.sub(rf"\b(his|her|the)\s+{ad}\b(?!\s+(?:rack|hook|stand|hanger|peg|check|tree|room|rail|pocket|button|sleeve|collar)s?\b)", rf"\1 {soz}", c, flags=re.I) for c in olaylari]
+                anilan = rf"\b(his|her|the)\s+{ad}\b(?!\s+(?:rack|hook|stand|hanger|peg|check|tree|room|rail|pocket|button|sleeve|collar)s?\b)"
+                olaylari = [c if ONSUZ.match(c) or re.search(rf"\b{ad}\b", oteki, re.I) else re.sub(anilan, rf"\1 {soz}", c, flags=re.I)
+                            for c in olaylari]
             if re.fullmatch(_BASLIK_ADI, ad, re.I):
                 ek.append(f"The head of the {_ad(kim)} is bare.")
             elif " ".join([*ortak, "|", ikinci]) != onceki and _ALTINDA_GIYSI.search(ad):

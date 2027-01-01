@@ -203,7 +203,9 @@ _GIYSIYE_GORE = (
     (re.compile(r"\b(?:pa?yjamas|pajamas|nightgown|nightshirt|nightdress|bathrobe|dressing gown)\b", re.I), "plain grey slippers"),
     (re.compile(r"\b(?:scrubs|nurse['’]?s?\s+uniform)\b", re.I), "plain white sneakers"), (re.compile(r"\b(?:overalls|dungarees|coveralls)\b", re.I), "plain dark brown leather boots"),
     (re.compile(r"\b(?:wedding|bridal|bride['’]?s?)\s+(?:dress|gown)\b", re.I), "plain white shoes"),
-    (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|(?:evening|ball|cocktail|black)\s+(?:[\w-]+\s+)?(?:dress|gown)|(?:business|three-piece|two-piece|black|charcoal|formal|dark|navy|gr[ae]y|tailored|pinstripe\w*)\s+(?:(?!(?:track|wet|dry|space|diving|flight|racing|boiler|snow|work|hazmat)\b)[\w-]+\s+)?suit)\b", re.I), "plain black leather shoes"))
+    (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|(?:evening|ball|cocktail|black)\s+(?:[\w-]+\s+)?(?:dress|gown)|"
+                r"(?:business|three-piece|two-piece|black|charcoal|formal|dark|navy|gr[ae]y|tailored|pinstripe\w*)\s+"
+                r"(?:(?!(?:track|wet|dry|space|diving|flight|racing|boiler|snow|work|hazmat)\b)[\w-]+\s+)?suit)\b", re.I), "plain black leather shoes"))
 
 # "His heavy sandals clicking" (Diyojen provası, 31 Aralık): İskender'in ayağı tarifte yoktu, Diyojen'in çıplak ayağı da kuralı bütün filmde susturuyordu; bir sahnede sandalet,
 # ötekinde çizme çizildi. Tarifteki çıplak ayak yalnız o kişinindir; olayda adı geçen ayakkabı tarife yazılır, İlk Çağ'da sandalet giyilir.
@@ -1211,7 +1213,8 @@ def tekerlekli(metin: str) -> str:
     if not re.search(r"\bwheelchair\b", metin, re.I):
         return metin
     # "He pushes his father's wheelchair along the path": babanın içinde oturduğu yazmıyordu
-    metin = re.sub(r"\b(push(?:es|ing)?)\s+((?:his|her|the)\s+(?:[\w-]+\s+)?[\w-]+)['’]s\s+((?:(?!(?:empty|folded|broken)\b)[\w-]+\s+){0,2}?)wheelchair\b(?![^.!?]*\b(?:sits?|sitting|empty|into)\b)", r"\1 the \3wheelchair, \2 sitting in it,", metin, flags=re.I)
+    metin = re.sub(r"\b(push(?:es|ing)?)\s+((?:his|her|the)\s+(?:[\w-]+\s+)?[\w-]+)['’]s\s+((?:(?!(?:empty|folded|broken)\b)[\w-]+\s+){0,2}?)"
+                   r"wheelchair\b(?![^.!?]*\b(?:sits?|sitting|empty|into)\b)", r"\1 the \3wheelchair, \2 sitting in it,", metin, flags=re.I)
     metin = re.sub(r"(sitting in it),(?=\s*[.,;])", r"\1", metin)
     ilk = metin.split(".")[0].strip()
     zamir = "her" if re.search(r"\b(?:woman|girl)\b", ilk, re.I) else "his" if re.search(r"\b(?:man|boy)\b", ilk, re.I) else ""
