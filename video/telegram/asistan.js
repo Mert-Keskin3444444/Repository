@@ -34,6 +34,8 @@ import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
 import { gunCevabi, gunSorusu } from "./gun_sorusu.js";
+import { hatirlatmaKomutu, hatirlatmaParcasi } from "./hatirlat_sozu.js";
+import { hesapCevabi } from "./hesap_sozu.js";
 import { konuIstegi, konuOner, konuOnerKomutu, onerilenler, oneriMi, oneriNotu } from "./konu_oner.js";
 import { onundekiMetni } from "./onundeki.js";
 import { bilgileri, bilgiMetni, KESIN, konuIstemi, konuOku, konuSorulur, soruNotu } from "./bilgi_defteri.js";
@@ -944,6 +946,10 @@ const ISLER = {
       const tekIs = Object.hasOwn(VIDEO_AYAR, String(v.id)) && sozdekiIs(d, v), birIsin = tekIs && kuyrukSesi(d, { ...v, id: tekIs.id, ...(v.id === "altyazi" ? { altyazi: v.deger } : v.id === "anlatici" ? { ses: v.deger } : {}) });
       if (birIsin) return birIsin; // "birincinin sesi kadın olsun" bütün videoların ayarı değildir
       if (!Object.hasOwn(AYARLAR, v.id)) v.id = yakinAyar(`${v.id} ${v.yazi || ""}`);
+      // Küçük model "yarın 9 da ara diye hatırlat" sözünü her günkü üretim hatırlatması, "gece 12 den 8 e" sözünü 23:00-08:00 sanıyor: saat Mert'in kendi sözünden okunur.
+      const birKez = v.id === "hatirlatma" && hatirlatmaKomutu(hatirlatmaParcasi(v.yazi || "")), sessiz = v.id === "sessiz_saatler" && araOku(v.yazi || "");
+      if (birKez) return { metin: `⏰ Hatırlatmanı yazdım: ${birKez.slice(17)}`, komut: birKez };
+      if (sessiz) v.deger = sessizAdi(sessiz);
       const a = v.id && AYARLAR[v.id];
       if (!a) return { hata: `Böyle bir ayar yok. Ayarlar: ${Object.keys(AYARLAR).join(", ")}` };
       const deger = (!a.degerler.includes(String(v.deger)) && (a.coz?.(v.deger) || (AC_KAPAT.includes(v.id) && acKapat(v.deger)))) || String(v.deger);
@@ -1341,10 +1347,16 @@ export async function asistanYanitla(o, yazi) {
     const guncel = await oku(o, anahtar, [...gecmis, soz]);
     await yaz(o, anahtar, [...guncel, { role: "model", parts: [{ text: not }], yanit: basla }].slice(-10)).catch(() => {});
   };
-  const kestirme = await kisaYol(o, metin, gecmis);
+  const hatirlat = env.YETKI ? "" : hatirlatmaKomutu(metin, gecmis.findLast((m) => m.role === "user")?.parts?.[0]?.text), kestirme = hatirlat || (await kisaYol(o, metin, gecmis));
   if (kestirme) {
     await a.runCommand(kestirme, env, o.chatId, null);
-    await sohbeteYaz(`(ekran açıldı: ${kestirme})`);
+    await sohbeteYaz(hatirlat.includes(" kur ") ? `(hatırlatma yazıldı: ${kestirme.slice(17)})` : `(ekran açıldı: ${kestirme})`);
+    return true;
+  }
+  const hesabi = hesapCevabi(metin);
+  if (hesabi) {
+    await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: hesabi });
+    await sohbeteYaz(hesabi);
     return true;
   }
   const gorsel = await gorselSozu(o, metin, gecmis).catch(() => "");
