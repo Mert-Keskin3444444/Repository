@@ -261,3 +261,56 @@ def test_colde_cuppeliye_sandalet_ve_deve_surucusu_insandir():
     film = "A camel driver's daughter, a girl of seven, wearing an orange dress and a white headscarf. Sand dunes at noon. She waves."
     assert "wearing plain brown leather sandals, an orange dress" in netlik.cizilir(film) and not d._pati_var("A camel driver's daughter, a girl of seven.", "She waves.") and d._pati_var("A camel driver, a man.", "He feeds the camel.")
     assert "sandals" not in netlik.cizilir("A pilot, a man of 30, wearing a leather jacket and khaki trousers. Sand dunes at noon. He waves.")
+
+
+@pytest.mark.parametrize("ham, temiz", [
+    ("He exhales a long, heavy breath while checking the broken neck.", "He lowers his shoulders while checking the broken neck."),
+    ("She exhales slowly and closes her eyes.", "She lowers her shoulders and closes her eyes."),
+    ("He lets out a long breath of relief, smiling.", "He lowers his shoulders, smiling."),
+    ("He stands still, exhaling deeply, his eyes wet.", "He stands still, lowering his shoulders, his eyes wet."),
+    ("His breathing is heavy and visible in the cool air, eyes darting toward the far shore.", "His breathing is heavy, eyes darting toward the far shore."),
+    ("His heavy breathing is visible in the freezing air, eyes fixed on the dog.", "His eyes fixed on the dog."),
+    *((x, x) for x in ("He exhales onto his cold hands.", "He exhales a cloud of smoke.", "The dragon exhales fire.", "The horse exhales loudly.", "She exhales warm breath on the frosted window.",
+                       "He lowers his pipe and exhales slowly.", "He lets out a loud laugh.", "He blows out the candle.", "His breathing is heavy, eyes fixed on the shadows ahead."))])
+def test_verilen_nefes_duman_cizdirmez(ham, temiz):
+    """Ilık atölyede "exhales a long, heavy breath" ağızdan sigara dumanı çizdirdi (240. prova, 1 Ocak)."""
+    assert k.dumansiz(ham) == temiz
+
+
+def test_ortusu_duzeltilen_hasta_sahnededir():
+    """"She hums and adjusts his blanket" (uydurma film, 1 Ocak): yatan asker çizilmiyor, denetçi hiçbir şey sormuyordu."""
+    bas, yan = "A nurse, a woman in her 40s, wearing light blue scrubs. A hospital room.", "the soldier, a young man with a shaved head, wearing a white hospital gown."
+    assert k.onunla(bas, yan, "She hums and adjusts his blanket.") and not k.onunla(bas, yan, "She adjusts her blanket.")
+
+
+@pytest.mark.parametrize("tarif, sahne, yeni", [
+    ("the coat, a small red wool child's coat with one missing button.", "She holds the finished red coat up in front of her.", "the coat, a small red wool child's coat, now mended, whole and complete."),
+    ("the fishing net, a wide green fishing net with small cork floats, torn in the middle.", "He lifts the net. The mesh is whole again.",
+     "the fishing net, a wide green fishing net with small cork floats, now mended, whole and complete."),
+    ("the fishing net, a torn green fishing net.", "He casts the mended net and it opens.", "the fishing net, a green fishing net, now mended, whole and complete."),
+    ("the kite, a red paper kite with a broken wooden frame and a long tail.", "The repaired kite climbs.", "the kite, a red paper kite with a long tail, now mended, whole and complete."),
+    ("the vase, a blue porcelain vase with a long crack down one side.", "The mended vase stands on the table.", "the vase, a blue porcelain vase, now mended, whole and complete."),
+    *((x, y, x) for x, y in (("the coat, a small red wool child's coat with one missing button.", "She sews a button onto the coat."), ("the lamp, a brass lamp.", "The repaired lamp glows."),
+                             ("the pocket watch, a silver pocket watch with a cracked glass.", "He repairs the pocket watch."), ("", "The repaired lamp glows.")))])
+def test_onarilan_esya_hasarsiz_yazilir(tarif, sahne, yeni):
+    """Düğmesi dikilen mont final karesinde yine eksik düğmeliydi, onarılan ağın ortası delikti (200. ve d2 provası, 1 Ocak)."""
+    assert k.onarilmis(tarif, sahne) == yeni
+
+
+def test_omzuna_vurulan_damat_sahnededir():
+    """"He straightens his bow tie and pats his shoulder" (uydurma film, 1 Ocak): terzinin okşadığı omuz damadındır."""
+    bas, yan = "A tailor, a man in his 60s, wearing a grey vest. A tailor shop.", "the bridegroom, a nervous young man, wearing a black tuxedo."
+    assert k.onunla(bas, yan, "He straightens his bow tie and pats his shoulder.") and not k.onunla(bas, yan, "He straightens his bow tie and wipes his forehead.")
+
+
+@pytest.mark.parametrize("olay, var", [
+    ("He leans over the workbench, applying warm glue to the broken neck of the long-necked lute with a thin brush.", True),
+    ("He bends over the workbench, the tip of the brush touching the crack in the long-necked lute, his other hand resting on the long-necked lute.", False),
+    ("He sits at the table and plays the long-necked lute.", False), ("He leans over the workbench, reading a letter.", False),
+    ("He carries the long-necked lute to the workbench.", False)])
+def test_tezgahta_onarilan_saz_boylu_boyunca_yatar(olay, var):
+    """Masanın üstündeki saz kepçe kadar çizildi, "lies full length" yazılınca gerçek boyunda geldi (240 ve 242. prova, 1 Ocak)."""
+    film = f"A luthier, a man in his 60s, wearing a grey coat and brown trousers. A stone workshop. Key object: the long-necked lute, a wooden lute. {olay} Medium wide shot, eye-level."
+    yeni = netlik.masada_calgi(film)
+    assert ("The long-necked lute lies full length on the workbench in front of him, its body and its long neck both in the frame." in yeni) == var and netlik.masada_calgi(yeni) == yeni
+    assert var or yeni == film
