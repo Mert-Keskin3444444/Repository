@@ -949,6 +949,40 @@ def aletle_isler(metin: str) -> str:
     return " ||| ".join(map(sahne, metin.split(" ||| ")))
 
 
+# "He brushes glue onto the broken end of the cane and presses the two halves together" (baston provası, 1 Ocak): usta ana karedeki gibi atölyenin ortasında ayakta durdu, bastonu yürürken tutar
+# gibi tuttu, yapıştırma hiç görünmedi. Dünyada tezgâh ya da masa varsa ve duruş yazmıyorsa kucağa sığan eşya onun üstünde onarılır. Kişi oturmuş, kalkmış, diz çökmüş yazıyorsa dokunulmaz.
+_MASA = re.compile(r"\b(?:a|an|the)\s+((?:(?!(?:and|of|on|in|with|near|beside|under|behind)\b)[\w-]+\s+){0,3}?(?:workbench|worktable|work\s+table|table|desk))\b(?!\s+(?:lamp|clock|legs?|edge|cloth|top))", re.I)
+_MASADA_YAPAR = re.compile(r"^(?P<o>He|She)\s+(?:(?:[\w-]+ly|then)\s+){0,2}(?:glues|brushes|dabs|smears|spreads|applies|sews|stitches|threads|stuffs|sands|oils|trims|polishes|unscrews|screws|winds|wraps|ties|knots|patches|"
+                           r"solders|files|scrapes|varnishes|paints|fits|attaches|fastens|inserts|carves|whittles|engraves|mends|repairs|fixes|darns|tapes|presses|pinches|pokes|punches|snips|cuts|restores|assembles)\b", re.I)
+_DURUSU_VAR = re.compile(r"\b(?:sits?|sitting|seated|stands?|standing|kneel\w*|crouch\w*|squat\w*|lies|lying|walk\w*|runs?|climb\w*|lap|knees?|floor|ground|grass|stool|chair|bed|sofa|ladder|workbench|worktable|table|desk|counter|"
+                         r"wall|window|door|outside|horse|deck|street|garden|field|(?:his|her|its|their|[\w-]+['’]s)\s+(?:[\w-]+\s+)?(?:neck|arm|leg|foot|feet|shoulders?|waist|wrist|head|back))\b", re.I)
+_MASAYA_SIGAR = re.compile(r"\b(?:cane|walking\s+stick|crutch|umbrella|parasol|kite|doll|toy|bear|puppet|marionette|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|teapot|kettle|jug|vase|bowl|cup|plate|pot|lantern|lamp|"
+                           r"clock|watch|music\s+box|radio|camera|shoes?|sandals?|boots?|slippers?|sword|dagger|knife|razor|axe|hammer|bow|box|frame|photograph|picture|mirror|mask|hat|gloves?|coat|dress|scarf|sweater|shirt|jacket|bag|"
+                           r"satchel|purse|backpack|book|album|necklace|bracelet|locket|ring|figurine|ornament|birdhouse|slingshot|model|helmet|shield|saddle|flag|cushion|pillow|typewriter|"
+                           r"compass|glasses|binoculars|(?:toy|model)\s+[\w-]+)$", re.I)
+
+
+def tezgahta(metin: str) -> str:
+    """"He brushes glue onto the broken end of the cane ..." -> "... He sits at the wooden workbench, the cane lying on it right under his hands."."""
+    def sahne(x: str) -> str:
+        c = re.split(r"(?<=[.!?])\s+", x.strip())
+        i = next((j for j, y in enumerate(c) if j and re.match(r"(?:He|She|They|It|His|Her|The\s+[\w-]+\s+(?:walks|runs|enters))\b", y)), None)
+        esya = re.search(r"\bKey object:\s+the\s+([^,.;|]+)", x, re.I)
+        m = _MASADA_YAPAR.match(c[i]) if i is not None else None
+        if not m or not esya or not _MASAYA_SIGAR.search(esya[1].strip()) \
+                or re.search(r"\b(?:wall|grandfather|longcase|street|hanging|tower|floor|huge|giant|life-size\w*|(?:man|person|waist|chest|knee)-high)\b", x[esya.start():x.find(".", esya.end())], re.I):
+            return x
+        ad, olay = esya[1].strip(), " ".join(y for y in c[i:] if not re.search(r"\b(?:shot|close-?up|lens)\b", y, re.I))
+        masa = next((y for z in c[1:i] if not re.match(r"(?:Key object|(?:Second|Third) character)\b", z) for y in _MASA.findall(z)), "")
+        if not masa or not re.search(rf"\b{re.escape(ad.split()[-1])}\b", c[i], re.I) or _DURUSU_VAR.search(olay) or re.search(r"\bwearing\b", c[i]):
+            return x
+        onun = ("his", "her")[m["o"].lower() == "she"]
+        c.insert(i + 1, f"{m['o']} sits at the {masa}, the {ad} lying on it right under {onun} hands.")
+        return " ".join(c)
+
+    return " ||| ".join(map(sahne, metin.split(" ||| ")))
+
+
 # "He splices the frayed end of the rope, twisting the three strands together with his fingers" (d1 provası, 1 Ocak): iki el halatın yanında, boşlukta birbirine değdi. Halat iki elin üstünde, parmaklar çevresinde yazılınca eller işi tuttu.
 # Bir yere bağlanan, dolanan, geçirilen ip ("ties the rope around the post") zaten doğru çiziliyor, ona dokunulmaz.
 _INCE_UZUN = r"(?:rope|cord|string|twine|thread|yarn|ribbon|strap|rein|wire|cable|chain|wick|vine|reed|straw|wool|strand|knot|line|hose|whip)s?"
@@ -1047,6 +1081,6 @@ def cizilir(metin: str) -> str:
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, elde_isleyen, ikiye_bolen, dusen_esya, yatik_merdiven):
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya, yatik_merdiven):
         metin = kural(metin)
     return metin

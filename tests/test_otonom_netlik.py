@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
-from otonom_netlik import (agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
+from otonom_netlik import (tezgahta, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
@@ -877,3 +877,28 @@ def test_ipi_isleyen_elin_parmaklari_ipin_cevresindedir(olay, ek):  # d1 provas�
 def test_baglanan_ip_ve_zaten_tutulan_esya_oldugu_gibi_kalir(metin):
     from otonom_netlik import elde_isleyen
     assert elde_isleyen(metin) == metin
+
+
+_USTA = ("An old man in his late 60s, wearing a brown wool sweater and dark grey trousers. A small village workshop with stone walls, "
+         "the wooden workbench stands on the right, a small window on the left. Key object: {}. {} Medium wide shot, eye-level.")
+
+
+@pytest.mark.parametrize("esya,olay,cumle", [
+    ("the cane, a dark walnut walking cane with a curved handle", "He brushes glue onto the broken end of the cane and presses the two halves together.", "He sits at the wooden workbench, the cane lying on it right under his hands."),
+    ("the shoes, a pair of worn brown leather children's shoes", "He hammers a nail. He waits.", ""),
+    ("the watch, a gold pocket watch", "He carefully screws the lid of the watch shut.", "He sits at the wooden workbench, the watch lying on it right under his hands."),
+    # Duruşu yazan, eşyayı giydiren, başka yerde ya da elde yapılan iş olduğu gibi kalır
+    ("the cane, a dark walnut walking cane", "He wraps a cloth around the cane, sitting on a low stool.", ""), ("the cane, a dark walnut walking cane", "He stands up and leans on the cane.", ""),
+    ("the scarf, a red wool scarf", "He wraps the scarf around the boy's neck.", ""), ("the boat, a long wooden fishing boat", "He paints the hull of the boat.", ""),
+    ("the clock, a tall grandfather clock", "He winds the clock.", ""), ("the kite, a red paper kite", "He ties the string of the kite and walks to the window.", ""), ("the cane, a walnut cane", "He lifts the cane up to the light.", "")])
+def test_tezgahi_olan_usta_esyayi_onunde_onarir(esya, olay, cumle):
+    """Baston provası (1 Ocak): usta atölyenin ortasında ayakta durdu, yapıştırma hiç görünmedi."""
+    film = _USTA.format(esya, olay)
+    yeni = tezgahta(film)
+    assert (yeni == film) if not cumle else (cumle in yeni and yeni.index(cumle) < yeni.index("Medium wide"))
+    assert tezgahta(yeni) == yeni
+
+
+def test_masasiz_yerde_tezgah_uydurulmaz():
+    film = _USTA.format("the cane, a dark walnut walking cane", "He brushes glue onto the cane.").replace("the wooden workbench stands on the right", "an old boat lies on the right")
+    assert tezgahta(film) == film
