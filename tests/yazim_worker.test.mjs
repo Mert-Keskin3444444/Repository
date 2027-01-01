@@ -121,3 +121,9 @@ test("soru soran söz ünlemle bitmez; haber, ünleme ve 'bir neden' değişmez 
   for (const [x, y] of [["Marangoz, kırık bir sandalye için neden ıslak deri kullanıyordu!", "Marangoz, kırık bir sandalye için neden ıslak deri kullanıyordu?"], ["Rüzgâr fidanı kıracakken, o neden yün ipi seçti!", "Rüzgâr fidanı kıracakken, o neden yün ipi seçti?"], ["Köy uyudu. Adam neden koşuyordu! Kapı açıldı!", "Köy uyudu. Adam neden koşuyordu? Kapı açıldı!"], ["Kayanın dar boşluğundan bu kadar nasıl geçiyor!", "Kayanın dar boşluğundan nasıl geçiyor?"]]) assert.equal(S(x), y);
   for (const x of ["Nasıl da güzel parlıyor!", "Nasıl bir fırtınaydı bu!", "Nasıl bittiyse öyle başladı!", "Neden gittiğini söylemedi!", "Nasıl kaçacağını bilmiyordu!", "Bir neden arıyordu!", "Bu kadar nasıl yedi?", "Kimse bu eski deri parçasının neden kullanıldığını anlayamadı!", "Kapı açıldı!"]) assert.equal(S(x), x);
 });
+
+test("saklanan, gömülen eşya belirtme ekini alır; işi yapan kişi ve kendi kendine olan iş değişmez (51. paket)", () => {
+  const S = (seslendirme) => soruIsareti({ sahneler: [{ seslendirme }] }).sahneler[0].seslendirme;
+  for (const [x, y] of [["Peki bu ağır testi neden toprağın altına sakladı?", "Peki bu ağır testiyi neden toprağın altına sakladı?"], ["Bu eski mektup neden yıllarca sakladı?", "Bu eski mektubu neden yıllarca sakladı?"], ["Bu kutu nasıl buldu?", "Bu kutuyu nasıl buldu?"], ["Bu paslı anahtar neden denize attı?", "Bu paslı anahtarı neden denize attı?"], ["Şu yüzük neden gömdü?", "Şu yüzüğü neden gömdü?"]]) assert.equal(S(x), y);
+  for (const x of ["Bu ağır testiyi neden sakladı?", "Bu anahtar neden kapıyı kırdı?", "Bu taş neden yol aldı?", "Bu adam neden sakladı?", "Bu fener neden söndü?", "Bu harita neden onu buldu?", "Bu kutu neden bu kadar değerliydi?", "Bu küçük kuş neden yuvasını attı?"]) assert.equal(S(x), x);
+});

@@ -1167,3 +1167,18 @@ test("gündelik konular konuşma diliyle yazılınca da kendi satırını alır,
     ["ayı karda yolunu kaybediyor", /^Her yer aynı/], ["çocuk odasında kaybolan oyuncağını arıyor", /yosunludur/], ["boş kasaba mezarlığı", /^Sokakta kimse/], ["osmanlı askeri savaşta", /^Dar taş sokakta/],
     ["kuşlar göç ediyor", /^Kamyonun/], ["balkon korkuluğundan düşen saksı", /^Korkuluk samandan/], ["tırtıl kelebeğe dönüşüyor", /^Dönüşüm bir anda/], ["çocuk topu duvara sektiriyor", /^Eşyalar/], ["karınca yük taşıyor", /^Dönüşüm/], ["astronot uzay yürüyüşünde", /^Uyuyan|^İçeride/], ["asker köprüde nöbet tutuyor", /^Kişi köprünün/]]) assert.doesNotMatch(konununYontemi(konu) || "", soz, konu);
 });
+
+test("uçan kişi, göç, uzay istasyonu, ofis ve masal konuları: satırı olmayan konu kalmasın, eski satır yanlış konuyu almasın (51. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const [konu, soz] of [
+    ["uçabilen kız bunu saklıyor", /pencereden ve yüksekten atlanmaz/], ["çocuk pencereden uçup gidiyor", /açık çimenden yükselir/], ["uçan kız bunu kimseye söylemez", /cebinde çakıl taşıyla/], ["kanatları çıkan çocuk", /kürek kemiklerinden/], ["cinden üç dilek isteyen balıkçı", /mavi dumandır/],
+    ["pinokyo gibi burnu uzayan çocuk", /bir parmak boyu uzar/], ["denizkızı heykeli", /hiç kıpırdamaz/], ["motokurye yağmurda sipariş götürüyor", /kapalı kask/], ["kaptan tayfasını kurtarıyor", /en son terk edendir/], ["barmen müşterisini dinliyor", /aynı bardağı kurular/],
+    ["don kişot yel değirmenine saldırıyor", /Mızrak kanada takılır/], ["sınırda babasından ayrılan kız", /alçak tel çit/], ["ofiste gece tek kalan kadın", /yalnız bir masanın lambası/], ["rehin alınan müdür", /kimse yaralanmaz/iu], ["mektubunu hiç göndermeyen aşık", /posta kutusunun ağzına/],
+    ["hastanede yan yatakta tanışan iki yaşlı", /portakal dilimi/], ["organ nakliyle yaşayan adamın kalbini dinleyen anne", /gömleğin üstüne/], ["telefona gelen mesajlar ölü adamdan geliyor", /Hayalet ve korkunç yüz görünmez/], ["köyde kimse gece dışarı çıkmıyor", /kepenkler aynı anda/], ["yaşlı kadının evindeki yüzlerce saat", /Sarkaçlar aynı anda/],
+    ["kızın çizdiği resimler gerçek oluyor", /Sayfada onun yeri boş kalır/], ["cephede bayram namazı", /omuz omuza saf/], ["annesinin yemeğini özleyen asker", /kokudan başlar/], ["balıkçı ekmek arası satıyor", /yarım ekmeğin içine/], ["aslan dişindeki dikeni çıkaran çocuk", /kan görünmez/],
+    ["dev ağacın içindeki okul", /kabuğun içinden/], ["camdan yapılmış orman", /renkli ışık lekeleri/], ["astronot saçını yıkıyor uzayda", /kimsede başlık yoktur/], ["astronot kızıyla görüntülü konuşuyor", /kalem havada döner/], ["mülteci botunda doğan bebek", /can yele/],
+    ["kız kelebeğe dönüşüyor", /Yarı insan yarı böcek gösterilmez/], ["boşanan çift son kez yemek yiyor", /yalnız soluk bir iz/], ["hastanede bebek doğuyor", /Doğumun kendisi gösterilmez/],
+  ]) assert.match(konununYontemi(konu), soz, konu);
+  for (const [konu, soz] of [["tırtıl kelebeğe dönüşüyor", /Koza dalın altında/], ["dede torunuyla görüntülü konuşuyor", /Telefon|telefonu/], ["göçmen aile yola çıkar", /tek sıra yürür/], ["makarna yiyen adam", /Lokma küçüktür/], ["uzayda doğum günü kutlayan ekip", /Kabin dar/], ["boşanan çift", /yarısı boş gardırop/]]) assert.match(konununYontemi(konu), soz, konu);
+  for (const konu of ["Uçan adam", "Her şeyini satan balıkçı bir tek küreğini sakladı!", "sınırda", "çatıdan uçan kiremit", "uçan kuş bunu saklıyor", "burnu kanayan çocuk", "Köprüde bekleyen kadın"]) assert.ok(!/çimenden yükselir|cebinde çakıl|geniş sac ızgara|tel çit|parmak boyu uzar/.test(konununYontemi(konu)), konu);
+});
