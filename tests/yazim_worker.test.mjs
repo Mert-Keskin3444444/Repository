@@ -161,3 +161,10 @@ test("306. deneme: mi ile biten söz ünlemle değil soru işaretiyle biter", ()
   assert.equal(S("Gördüğü gerçek miydi!"), "Gördüğü gerçek miydi?");
   for (const x of ["Kim bilebilirdi ki!", "Kutudan bir mızıka çıktı!", "Olur mu hiç!"]) assert.equal(S(x), x);
 });
+
+test("307. deneme: neresi olduğu söylenmeyen son söz Burası ile başlar", () => {
+  const S = (x) => soruIsareti({ sahneler: [{ seslendirme: x }] }).sahneler[0].seslendirme;
+  assert.equal(S("Babasının işten dönmesini beklediği o duraktı."), "Burası babasının işten dönmesini beklediği duraktı.");
+  assert.equal(S("Annesinin her akşam oturduğu o banktı!"), "Burası annesinin her akşam oturduğu banktı!");
+  for (const x of ["Burası babasının beklediği o duraktı.", "Babasının beklediği kişi o adamdı.", "Aradığı yer o duraktı.", "Babasının onardığı o saatti."]) assert.equal(S(x), x);
+});
