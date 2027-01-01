@@ -9,6 +9,7 @@
  *   duygu: "canım sıkkın, izlenmiyo" → konuşulur, ekran açılmaz
  *   kod, anlatım: dört cümle sınırı kalkar
  */
+import { kodTuru } from "./kod_sozu.js";
 import { gunSaat as saatYaz } from "./zaman_yaz.js";
 
 // Söz arayan desenlerde harf [a-zA-ZÀ-ɏ] diye yazılır: \p{L} bütün dünya yazılarını kapsar ve ilk kullanımda desen başına 1-10 ms derlenir, mesajın
@@ -45,31 +46,24 @@ const BASKASININ = /(?<![a-zA-ZÀ-ɏ])(?:diyen|dedi|diyor|diye)(?![a-zA-ZÀ-ɏ])
 const KOSUL = /(?<![a-zA-ZÀ-ɏ])(?<!ne )(?:yoksa|de[gğ]ilse|yeterse|yetmezse|yetiyorsa|varsa|fazlaysa|azsa|olmazsa|bittiyse|bitmediyse|a[cç][ıi]ksa|kapal[ıi]ysa)(?![a-zA-ZÀ-ɏ])/u;
 const EMIR = /(?<![a-zA-ZÀ-ɏ])(?:sil|yap|de[gğ]i[sş]tir|al|ekle|yay[ıi]nla|gizle|ba[sş]lat|durdur|kapat|a[cç]|koy|ta[sş][ıi]|s[oö]yle|g[oö]ster|yaz|haz[ıi]rla|[cç][ıi]ks[ıi]n|olsun|ertele|iptal et|[uü]ret|ba[gğ]la|d[uü]zelt)(?![a-zA-ZÀ-ɏ])/gu;
 const COK_VIDEO = /\d{1,2}[:.]\d{2}(?!\d).*\d{1,2}[:.]\d{2}(?!\d).*video|(?<![a-zA-ZÀ-ɏ])(?:ikisi|[uü][cç][uü]|d[oö]rd[uü]|hepsi)\s+de\s+(?:[a-zA-ZÀ-ɏ]|\d)/u; // "20:00 de kedi, 21:00 de köpek videosu, ikisi de 20 saniye"
-const KOD_DILI = /(?<![a-zA-ZÀ-ɏ])(?:html|css|javascript|js|python|sql|regex|json|bash|c\+\+|java|php|excel form[uü]l[a-zA-ZÀ-ɏ]*)(?![a-zA-ZÀ-ɏ])/u;
-const KOD_ISTEGI = /(?<![a-zA-ZÀ-ɏ])(?:kod(?:u|unu|lar[ıi])?\s+(?:yaz|ver|at|haz[ıi]rla)|kod\s+[oö]rne[gğ]i|script\s+yaz|program\s+yaz|sayfa\s+(?:kodu\s+)?yaz|fonksiyon\s+yaz)/u;
-// "Şu hatayı çözsene TypeError ..." yabancı bir kodun hatasıdır; video kusuru kaydı açılıyordu.
-const KOD_HATASI = /(?:type|reference|syntax|name|key|value|[iı]ndex|[iı]mport|attribute|modulenotfound|range|runt[iı]me)\s?error|traceback|cannot read propert|(?<![a-zA-ZÀ-ɏ])(?:null\s?pointer|npm err|unexpected token|segmentation fault)|[iı]s not (?:defined|a function)/u;
-// Aynı yazı botun kendi ekranında, podda ya da üretimde çıktıysa bizim hatamızdır, kaydı açılır.
-const BIZDE_CIKTI = /ekran|(?<![a-zA-ZÀ-ɏ])(?:bot|pod|vds|video|[uü]retim|kuyruk|d[uü][gğ]me|sahne|altyaz|telegram)|❌|⚠|\[otonom|daemon/u;
-const kodHatasi = (x) => KOD_HATASI.test(x) && /[cç][oö]z|d[uü]zelt|neden|niye|nedir|ne demek|nas[ıi]l|hata|al[ıi]yo|veriyo|yard[ıi]m/u.test(x) && !BIZDE_CIKTI.test(x);
-const BOTUN_KODU = /(?<![a-zA-ZÀ-ɏ])(?:senin|kendi|kendin[a-zA-ZÀ-ɏ]*|botun|koduna|kodundaki|kodunda)(?![a-zA-ZÀ-ɏ])/u;
 const ANLATIM = /(?<![a-zA-ZÀ-ɏ])(?:anlat(?:sana|[ıi]r m[ıi]s[ıi]n)?|a[cç][ıi]kla(?:sana|r m[ıi]s[ıi]n)?|[oö][gğ]ret(?:sene|ir misin)?|ad[ıi]m ad[ıi]m|detayl[ıi]|uzun uzun|ba[sş]tan sona)(?![a-zA-ZÀ-ɏ])/u;
 const ONERI = /(?<![a-zA-ZÀ-ɏ])(?:sence|[oö]nerir misin|[oö]nerin|tavsiye|ne yapsam|ne yapal[ıi]m|ne yapmal[ıi][a-zA-ZÀ-ɏ]*|hangisi(?:ni)?|k[iı]yasla|kar[sş][ıi]la[sş]t[ıi]r|neden sence|mant[ıi]kl[ıi] m[ıi])(?![a-zA-ZÀ-ɏ])/u;
 const ITIRAZ = /(?<![a-zA-ZÀ-ɏ])(?:[oö]yle de[gğ]il|onu demedim|yanl[ıi][sş] anlad[ıi]n|anlamad[ıi]n|onu sormad[ıi]m|ne alaka|dikkatli oku|iyi d[uü][sş][uü]n)(?![a-zA-ZÀ-ɏ])/u;
 
 // Kanal sorusu: tek başına yeten söz ("ne çeksem", "hangisi tuttu") ya da genel soru ("ne yapsam", "kötü gitmiş") ile yanında kanal sözü.
 // "Hata var ne yapsam", "video iyi gidiyor mu şu an", "Venedik kanalında" kanal sorusu değildir; iş emri veren söz de değildir.
-const KANAL_KESIN = /(?<![a-zA-ZÀ-ɏ])(?:(?:ne|nas[ıi]l bir video)\s+[cç]eks(?:em|ek)|hangi(?:si)?\s+(?:video[a-zA-ZÀ-ɏ]*\s+)?tut(?:tu|mu[sş]|mad[ıi]|mam[ıi][sş])|(?:niye|neden)\s+(?:[a-zA-ZÀ-ɏ]+\s+){0,3}(?:izlenm|tutmu|tutmad)[a-zA-ZÀ-ɏ]*|video[a-zA-ZÀ-ɏ]*\s+(?:[a-zA-ZÀ-ɏ]+\s+){0,2}(?:izlenm[iı]yo|tutm[uı]yo)[a-zA-ZÀ-ɏ]*|(?:izlenm[iı]yo|tutm[uı]yo)[a-zA-ZÀ-ɏ]*\s+(?:[a-zA-ZÀ-ɏ]+\s+)?(?:video|kanal)[a-zA-ZÀ-ɏ]*|en\s+(?:iyi|k[oö]t[uü]|[cç]ok|az)\s+(?:giden|izlenen|tutan)\s+video[a-zA-ZÀ-ɏ]*|(?:izlenme|abone|be[gğ]eni)(?:ler|ler[iı]m|lar|m|miz)?\s+(?:hi[cç]\s+|hep\s+|[cç]ok\s+)?(?:gelm[iı]yo|artm[ıi]yo|y[uü]kselm[iı]yo|d[uü][sş](?:t[uü]|[uü]yo|[uü]k)|durdu|yok(?!\s+olan)|az(?:ald[ıi]|al[ıi]yo)?)[a-zA-ZÀ-ɏ]*|kanal(?:[ıi]m[ıi]?z?)?\s+(?:nas[ıi]l|ne durumda|b[uü]y[uü]m[uü]yo[a-zA-ZÀ-ɏ]*))(?![a-zA-ZÀ-ɏ])/u;
+const KANAL_KESIN = /(?<![a-zA-ZÀ-ɏ])(?:(?:ne|nas[ıi]l bir video)\s+[cç]eks(?:em|ek)|hangi(?:si)?\s+(?:video[a-zA-ZÀ-ɏ]*\s+)?tut(?:tu|mu[sş]|mad[ıi]|mam[ıi][sş])|(?:niye|neden)\s+(?:[a-zA-ZÀ-ɏ]+\s+){0,3}(?:izlenm|tutmu|tutmad)[a-zA-ZÀ-ɏ]*|(?:niye|neden)\s+(?:[a-zA-ZÀ-ɏ]+\s+){0,2}(?:az|d[uü][sş][uü]k|k[oö]t[uü]|[cç]ok|iyi)\s+(?:izlen|tut)(?:di|iyo|mi[sş]|tu|uyo|mu[sş])[a-zA-ZÀ-ɏ]*|(?:az|[cç]ok|k[oö]t[uü])\s+izlen(?:di|iyo|mi[sş])[a-zA-ZÀ-ɏ]*\s+(?:niye|neden)|video[a-zA-ZÀ-ɏ]*\s+(?:[a-zA-ZÀ-ɏ]+\s+){0,2}(?:izlenm[iı]yo|tutm[uı]yo)[a-zA-ZÀ-ɏ]*|(?:izlenm[iı]yo|tutm[uı]yo)[a-zA-ZÀ-ɏ]*\s+(?:[a-zA-ZÀ-ɏ]+\s+)?(?:video|kanal)[a-zA-ZÀ-ɏ]*|en\s+(?:iyi|k[oö]t[uü]|[cç]ok|az)\s+(?:giden|izlenen|tutan)\s+video[a-zA-ZÀ-ɏ]*|(?:izlenme|abone|be[gğ]eni)(?:ler|ler[iı]m|lar|m|miz)?\s+(?:hi[cç]\s+|hep\s+|[cç]ok\s+)?(?:gelm[iı]yo|artm[ıi]yo|y[uü]kselm[iı]yo|d[uü][sş](?:t[uü]|[uü]yo|[uü]k)|durdu|yok(?!\s+olan)|az(?:ald[ıi]|al[ıi]yo)?)[a-zA-ZÀ-ɏ]*|kanal(?:[ıi]m[ıi]?z?)?\s+(?:nas[ıi]l|ne durumda|b[uü]y[uü]m[uü]yo[a-zA-ZÀ-ɏ]*))(?![a-zA-ZÀ-ɏ])/u;
 const KANAL_SORU = /(?<![a-zA-ZÀ-ɏ])(?:ne\s+yaps(?:am|ak)|nas[ıi]l\s+(?:gid|b[uü]y)[a-zA-ZÀ-ɏ]*|(?:iyi|k[oö]t[uü])\s+(?:gid|git)[a-zA-ZÀ-ɏ]*|en\s+(?:iyi|k[oö]t[uü]|[cç]ok|az)|hangi(?:si)?)(?![a-zA-ZÀ-ɏ])/u;
 const KANAL_SOZU = /(?<![a-zA-ZÀ-ɏ])(?:kanal(?:[ıi]m[a-zA-ZÀ-ɏ]*)?(?=\s+(?:nas|b[uü]y|gid|iyi|k[oö]t|ne|daha))|kanal[ıi]m[a-zA-ZÀ-ɏ]*|izlen(?:m|en|di)[a-zA-ZÀ-ɏ]*|abone[a-zA-ZÀ-ɏ]*|be[gğ]eni[a-zA-ZÀ-ɏ]*|youtube[a-zA-ZÀ-ɏ]*|shorts?[a-zA-ZÀ-ɏ]*|hangi\s+video[a-zA-ZÀ-ɏ]*|video(?:lar|dan|lar[ıi]m)[a-zA-ZÀ-ɏ]*)(?![a-zA-ZÀ-ɏ])/u;
 const KANAL_DISI = /(?<![a-zA-ZÀ-ɏ])(?:pod|kart(?![a-zA-ZÀ-ɏ])|h100|a40|[uü]retim|kuyruk|hata|bakiye|para|ucuz|pahal[ıi]|ses(?![a-zA-ZÀ-ɏ]|s)|sesi|model|a[cç][ıi]lm[ıi]yo|[sş]u an)/u;
 const kanalMi = (x) => !KANAL_DISI.test(x) && ![...x.matchAll(EMIR)].some(([e]) => !/s[oö]yle|g[oö]ster/u.test(e)) && (KANAL_KESIN.test(x) || (KANAL_SORU.test(x) && KANAL_SOZU.test(x)));
 
+const NEDEN = /(?<![a-zA-ZÀ-ɏ])(?:neden|niye|ni[cç]in)(?![a-zA-ZÀ-ɏ])/iu;
 /** Mesajın türleri. Hikâye anlatan uzun yazıda hiçbiri aranmaz: oradaki "yoksa", "anlat" kahramanın sözüdür. */
 export function turleri(metin) {
   const x = kucuk(metin).trim();
-  if (x.split(/\s+/).length > 45) return {};
-  const kod = (KOD_ISTEGI.test(x) || kodHatasi(x) || (KOD_DILI.test(x) && /[oö]rnek|yaz|nas[ıi]l|ne i[sş]e|nedir|ne demek|[oö][gğ]ret/u.test(x))) && !BOTUN_KODU.test(x);
+  if (x.split(/\s+/).length > 45) return kodTuru(metin) ? { kod: true } : {};
+  const kod = Boolean(kodTuru(metin));
   const emirler = new Set(x.match(EMIR) || []), emir = emirler.size, isYok = ![...emirler].some((e) => !/s[oö]yle|g[oö]ster/u.test(e));
   return {
     hesap: HESAP.test(x) && !SAYMA.test(x) && !baskaFiyat(x), kosul: KOSUL.test(x) && emir > 0, cok: COK_VIDEO.test(x) || (emir > 1 && /[,;\n]|(?<![a-zA-ZÀ-ɏ])(?:ve|sonra|bi(?:r)? ?de|ayr[ıi]ca|de|da)(?![a-zA-ZÀ-ɏ])/u.test(x)),
@@ -146,6 +140,7 @@ export function kanalOzeti({ kanal, videolar, olcu = () => "", ders = "" }, simd
   return [
     `Kanal: ${sayi(kanal.abone)} abone, toplam ${sayi(kanal.izlenme)} izlenme. Son yayın ${once(l[0].gun)}.`,
     ...(oturan.length > 2 ? [`Oturmuş ${oturan.length} videonun ortalaması ${sayi(Math.round(ort))} izlenme.`, `En iyi giden: ${yaz(oturan[0])}.`, `İkinci: ${yaz(oturan[1])}.`, `En zayıf: ${yaz(oturan.at(-1))}.`] : []),
+    `Son video: ${yaz(l[0])}. ${l[0].gun < OTURMA_GUN ? `Daha yeni, izlenmesi en erken ${OTURMA_GUN} günde oturur` : oturan.length > 2 && ort ? `Ortalamanın yüzde ${Math.round((l[0].n / ort) * 100)}'i kadar izlendi` : "Karşılaştıracak kadar eski video yok"}.`,
     `Son beş yayın: ${l.slice(0, 5).map((v) => `${v.ad} ${sayi(v.n)}, ${once(v.gun)}`).join("; ")}.`,
     ders && `Ölçülen ders: ${ders}.`,
   ].filter(Boolean).join("\n");
@@ -153,24 +148,43 @@ export function kanalOzeti({ kanal, videolar, olcu = () => "", ders = "" }, simd
 
 const GUN_MS = 86400000;
 const CIKIS = /(?<![a-zA-ZÀ-ɏ])(?:[cç][ıi]ks[ıi]n|yay[ıi]nla(?!n?d|n?m)|yay[ıi]na\s+(?:gir|al|ver)|payla[sş](?!t|[ıi]ld|[ıi]yo))/u;
-const SAATLER = /(?:(?<![a-zA-ZÀ-ɏ])(?<gun>bug[uü]n|yar[ıi]n|(?:[oö]b[uü]r|ertesi) g[uü]n|pazartesi|sal[ıi]|[cç]ar[sş]amba|per[sş]embe|cumartesi|cuma|pazar)\s+)?(?:(?<vakit>sabah|[oö][gğ]leden sonra|[oö][gğ]len?|ak[sş]am|gece)[a-zA-ZÀ-ɏ]*\s+)?(?:saat\s+)?(?<![\d.,:])(?<sa>[01]?\d|2[0-4])(?:[:.](?<dk>[0-5]\d))?(?:\s*['’]?\s?(?:de|da|te|ta)(?![a-zA-ZÀ-ɏ])|(?<=[:.]\d\d)(?=\s*(?:ve|ile|,)\s*\d{1,2}[:.]\d\d))/gu;
+const SAATLER = /(?:(?<![a-zA-ZÀ-ɏ])(?<gun>bug[uü]n|yar[ıi]n|(?:[oö]b[uü]r|ertesi) g[uü]n|pazartesi|sal[ıi]|[cç]ar[sş]amba|per[sş]embe|cumartesi|cuma|pazar)\s+)?(?:(?<vakit>sabah|[oö][gğ]leden sonra|[oö][gğ]len?|ak[sş]am|gece)[a-zA-ZÀ-ɏ]*\s+)?(?:saat\s+)?(?<![\d.,:])(?<sa>[01]?\d|2[0-4])(?:[:.](?<dk>[0-5]\d))?(?:\s*['’]?\s?(?:de|da|te|ta)(?![a-zA-ZÀ-ɏ])|(?<=[:.]\d\d)(?=\s*(?:ve|ile|,)?\s*\d{1,2}[:.]\d\d)|(?=(?:\s*(?:ve|ile|,)\s*\d{1,2}(?:[:.]\d\d)?){1,5}\s*['’]?\s?(?:de|da|te|ta)(?![a-zA-ZÀ-ɏ])))/gu;
+// Arka arkaya sayılan saatsiz vakitler: "sabah öğlen akşam" → "sabah 9:00 de, öğlen 12:00 de, akşam 20:00 de". Hikâyede geçen tek "sabah" bu değildir.
+const VAKIT_ADI = "(?:sabah(?:leyin)?|[oö][gğ]len?(?:leyin)?|ak[sş]am(?:leyin)?|gece)", ARDARDA = new RegExp(`(?<![a-zA-ZÀ-ɏ])${VAKIT_ADI}(?:(?:\\s*,\\s*|\\s+)(?:ve\\s+|bir?\\s+de\\s+)?${VAKIT_ADI})+(?![a-zA-ZÀ-ɏ])(?!\\s*(?:saat\\s*\\d|\\d{1,2}(?:[:.]\\d\\d|\\s*['’]?\\s?(?:de|da|te|ta|bu[cç]uk)(?![a-zA-ZÀ-ɏ])|\\s*(?:,|ve|$))))`, "u"), VAKIT_SAATI = { s: "sabah 9:00", "ö": "öğlen 12:00", o: "öğlen 12:00", a: "akşam 8:00", g: "gece 11:00" };
+const vakitliYaz = (x) => x.replace(ARDARDA, (b) => b.match(new RegExp(VAKIT_ADI, "gu")).map((v) => `${VAKIT_SAATI[v[0]]} de`).join(", "));
+const GUN_ADI = "(?:pazartesi|sal[ıi]|[cç]ar[sş]amba|per[sş]embe|cumartesi|cuma|pazar)(?: g[uü]n[uü])?";
+// Saatten uzakta söylenen gün. "Pazar yerinde kedi" gün değildir: gün adı cümlenin başında, sonunda ya da sayının, vaktin, yayın sözünün önünde aranır.
+const UZAK_GUN = new RegExp(`(?<![a-zA-ZÀ-ɏ])(?:bug[uü]n|yar[ıi]n|(?:[oö]b[uü]r|ertesi) g[uü]n|(?:haftaya )?${GUN_ADI}(?=\\s*$|,|\\s+(?:\\d|saat|sabah|[oö][gğ]le|ak[sş]am|gece|i[cç]in|ve|bir?|iki|[uü][cç]|d[oö]rt|be[sş]|video|[cç][ıi]ks[ıi]n|yay[ıi]n|payla[sş]))|(?<=^${GUN_ADI}))(?![a-zA-ZÀ-ɏ])`, "gu");
+// Bir güne sığmayan istek: her gün çıkan yayın otopilotun işidir, "haftaya" ile "üç gün sonra" hangi gün olduğunu söylemez.
+const COK_GUN = new RegExp(`(?<![a-zA-ZÀ-ɏ])(?:her ?g[uü]n|her (?:sabah|[oö][gğ]le|ak[sş]am|gece|hafta|ay|${GUN_ADI})|g[uü]nl[uü]k (?:\\d|iki|[uü][cç]|sabah|video)|g[uü]nde (?:\\d|bir|iki|[uü][cç])|haftaya(?! ${GUN_ADI})|(?:gelecek|[oö]n[uü]m[uü]zdeki|bu) hafta|hafta ?(?:sonu|i[cç]i)|(?:\\d+|bir|iki|[uü][cç]|d[oö]rt|be[sş]) (?:g[uü]n|hafta|ay) (?:sonra|boyunca))(?![a-zA-ZÀ-ɏ])`, "u");
+const SAYILAR_ADI = { bir: 1, bi: 1, iki: 2, "üç": 3, uc: 3, "dört": 4, dort: 4, "beş": 5, bes: 5 };
+const KONUSUZ = /(?<![a-zA-ZÀ-ɏ])(?:bug[uü]n|yar[ıi]n|[oö]b[uü]r g[uü]n|(?:pazartesi|sal[ıi]|[cç]ar[sş]amba|per[sş]embe|cumartesi|cuma|pazar)(?: g[uü]n[uü])?|haftaya|i[cç]in|bana|kanala|youtube[ae]?|toplam|tane|adet|ayr[ıi]|video(?:yu|lar[ıi]?)?|[cç][ıi]ks[ıi]n(?:lar)?|yay[ıi]nla(?:n?s[ıi]n)?|yay[ıi]na (?:al|girsin)|payla[sş](?:[ıi]ls[ıi]n)?|ve|bi(?:r)? ?de|saat|de|da|te|ta|olsun|kanka|abi|hadi|sabah(?:leyin)?|[oö][gğ]len?(?:leyin)?|ak[sş]am(?:leyin)?|gece|(?:\d+|bir?|iki|[uü][cç]|d[oö]rt|be[sş])(?![:.\d]))(?![a-zA-ZÀ-ɏ])|\d{1,2}[:.]\d{2}|[,.!]/gu;
+/** "Yarın 3 video çıksın sabah öğlen akşam": konu yazılmamış, sayısı ve saatleri belli videolar. Kaç video olduğu; söz bu değilse 0. */
+export function konusuzVideolar(metin, oku, simdi = Date.now()) {
+  const x = kucuk(metin), n = yayinlariOku(metin, oku, simdi).length, adet = x.match(/(?<![a-zA-ZÀ-ɏ\d])(\d|bir?|iki|[uü][cç]|d[oö]rt|be[sş])\s+(?:tane\s+|ayr[ıi]\s+)?video/u)?.[1];
+  return n > 1 && /video/u.test(x) && (!adet || (Number(adet) || SAYILAR_ADI[adet]) === n) && !x.replace(KONUSUZ, " ").trim() ? n : 0;
+}
 /**
  * "Yarın 20:00 de kedi, 21:00 de köpek videosu çıksın" → iki yayın anı, yazılış sırasıyla; söylenmeyen gün ve vakit öncekinden sürer.
  * Tek saat ya da yayın sözü yoksa [], o zaman takvim.js yayinOku geçerlidir. oku: yayinOku.
  */
 export function yayinlariOku(metin, oku, simdi = Date.now()) {
-  const x = kucuk(metin);
-  if (!CIKIS.test(x) || x.split(/\s+/).length > 60) return [];
-  let gun = "", vakit = "", onceki = 0;
+  const x = vakitliYaz(kucuk(metin));
+  if (!CIKIS.test(x) || x.split(/\s+/).length > 60 || COK_GUN.test(x)) return [];
+  const gunler = [...new Set(x.match(UZAK_GUN) || [])];
+  if (gunler.length > 1 && gunler.length > new Set([...x.matchAll(SAATLER)].map((m) => m.groups.gun).filter(Boolean)).size) return []; // "yarın ve öbür gün sabah akşam": dört yayın demektir
+  let gun = gunler.length === 1 ? gunler[0] : "", vakit = "", onceki = 0; // "yarın 3 video çıksın sabah öğlen akşam": gün saatten uzakta söylenmiş
   const l = [...x.matchAll(SAATLER)].map(({ groups: g }) => {
     if (g.gun) [gun, vakit] = [g.gun, ""];
     vakit = g.vakit || vakit;
     const v = /^0/.test(g.sa) && !g.vakit && (!vakit || Number(g.sa) < 6) ? "sabah" : vakit, soz = `${v} ${g.sa}:${g.dk || "00"} de yayınla`; // "01:00" gece birdir, öğleden sonra bir değil
     let an = oku(`${gun} ${soz}`.trim(), simdi) || (g.gun ? 0 : oku(soz.trim(), simdi));
     if (an && !g.gun && an <= onceki && (Number(g.sa) % 24) < 6) an += GUN_MS; // 23:00'ten sonra söylenen 01:00 ertesi gündür
-    return (onceki = an);
+    return (onceki = an), { an, gun };
   });
-  return l.length > 1 && l.every(Boolean) ? l : [];
+  // Cuma öğlen "cuma sabah akşam": sabah geçtiyse ikisi de gelecek cumadır, akşam bugüne düşmez.
+  const anlar = l.map(({ an, gun: g }) => (new RegExp(`^${GUN_ADI}$`, "u").test(g) && l.some((y) => y.gun === g && y.an - an > 5 * GUN_MS) ? an + 7 * GUN_MS : an));
+  return l.length > 1 && l.every((v) => v.an) ? anlar : [];
 }
 
 /** Yalnız hesap soran mesajın arkasına yazılan not: küçük model "en geç kaçta başlatmam gerek" sözünü yeni video sanıyor ya da payı atlayıp kendi hesabını yapıyordu. */
@@ -203,10 +217,10 @@ export function yolMetni(t, metin, d, simdi) {
     t.kosul && "KOŞULLU İSTEK: koşulu önce DURUM'daki sayıyla kendin çöz. Yalnız tutan kolu yap, ötekini hiç yapma; hangisinin neden tuttuğunu `yap`taki yanit alanına tam cümleyle yaz.",
     t.cok && "BİRDEN ÇOK İSTEK: mesajdaki her isteği say, her biri için `islemler`e ayrı öğe yaz, hiçbirini atlama. Arada bilgi de sorduysa yanıtını `yanit` alanına tam cümleyle yaz.",
     (t.cok || t.kosul) && d.bakiye > 0 && /(?<![a-zA-ZÀ-ɏ])para(?:m|m[ıi]z|n[ıi]n)?(?![a-zA-ZÀ-ɏ])|bakiye|cebimde|kasa(?:da|m)/iu.test(metin) && `PARASINI DA SORDU: "param" RunPod bakiyesidir, ${para(d.bakiye)}. Sorduysa \`yanit\` alanına "Hesabında ${para(d.bakiye)} var." yaz.`, // küçük model "param"ı parametre sanıyordu
-    d.kanal && (t.oneri || /ne yapsam|ne [cç]eksem/iu.test(metin)) && `ÖNERİ İSTEDİ: en iyi giden iki videonun ortak yanını (konu, kahraman, duygu) söyle, ona benzeyen TEK yeni video konusu öner, yayın saati olarak ${yayinSaati(simdi)} de. İş başlatma, komut adı yazma; son cümlen "İstersen kuyruğa yazayım mı?" olsun.`,
+    d.kanal && NEDEN.test(metin) && `NEDENİNİ SORDU: önce sayıyı ortalamayla karşılaştır; video yeniyse "karar vermek için erken" de. Nedeni yalnız yukarıdaki ölçüden söyle (yüzde kaçı izlendi, hangi sahnede bırakıldı, tutan videodan konuca farkı); ölçü yoksa nedenini bilmediğini açıkça söyle. Saat, etiket, süre, kapak gibi genel sebepler sayma. Son cümlede sonraki video için TEK somut adım yaz.`,
+    d.kanal && !NEDEN.test(metin) && (t.oneri || /ne yapsam|ne [cç]eksem/iu.test(metin)) && `ÖNERİ İSTEDİ: en iyi giden iki videonun ortak yanını (konu, kahraman, duygu) söyle, ona benzeyen TEK yeni video konusu öner, yayın saati olarak ${yayinSaati(simdi)} de. İş başlatma, komut adı yazma; son cümlen "İstersen kuyruğa yazayım mı?" olsun.`,
     !d.kanal && t.oneri && "ÖNERİ İSTEDİ: genel öğüt sıralama. DURUM'daki ya da `bak` ile okuduğun gerçek sayıya dayanan TEK öneri ver, nedenini ve nasıl yapılacağını söyle.",
-    t.kod && kodHatasi(kucuk(metin)) && "KOD HATASI SORDU: bu bir sohbet sorusudur, video kusuru değildir, iş çağırma. Hatanın ne demek olduğunu ve en olası nedenini en çok iki cümleyle söyle, sonra düzelten kısa kodu ``` satırları arasına koy. Son cümlede hatayı veren satırı göndermesini iste.",
-    t.kod && !kodHatasi(kucuk(metin)) && "KOD İSTEDİ: bu bir sohbet sorusudur, video ya da bota özellik değildir. Tek cümle açıklama yaz, sonra tam çalışan kodu ``` satırları arasına koy (en çok 40 satır). Dört cümle sınırı burada geçmez.",
+    t.kod && "KOD SORUSU: bu bir sohbet sorusudur, video, video kusuru ya da bota özellik değildir, iş çağırma. Kısa açıkla, sonra tam çalışan kısa kodu ``` satırları arasına koy. Dosya ya da kayıt silen komut yazarsan neyi sildiğini söyle.",
     t.anlatim && "ANLATMANI İSTEDİ: ekran açma, kendin anlat. Dört cümle sınırı burada geçmez: sırayla, en çok 8 kısa cümle.",
     t.duygu && `MORALİ BOZUK, iş istemiyor: ekran açma, iş başlatma. İlk cümlede onu anladığını kendi sözünle söyle, klişe kurma, "canım" gibi hitap yazma. Sonra ${d.kanal ? "yukarıdaki sayılardan" : "DURUM'dan"} gerçekten iyi giden bir şeyi göster ve bugün yapılabilecek TEK küçük adımı öner.`,
     t.itiraz && "SENİ YANLIŞ BULDU: önceki yanıtını yineleme. Önceki mesajını kelime kelime yeniden oku, ne istediğini tek cümleyle söyle ve doğrusunu yap.",

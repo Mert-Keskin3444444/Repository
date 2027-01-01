@@ -6,7 +6,7 @@
  */
 import { internette } from "./arama.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, ist, izlemeAdresi, kisa, para, say, tarih, uretimOku, uretiyorMu, yuzde } from "./panel.js";
-import { hatirlatma, vakitSozu } from "./hatirlat_sozu.js";
+import { hatirlatma, herAyir, sonrakiVakit, vakitSozu } from "./hatirlat_sozu.js";
 import { OZELLIKLER } from "./ozellik_liste.js";
 import { gundemOku } from "./trend.js";
 
@@ -36,16 +36,22 @@ export function ozellikKusuru(x) {
 }
 
 const VAKIT = /(?:(bugün|yarın)|(\d{1,2})[./](\d{1,2})(?=\s+(?:saat\s+)?\d{1,2}[:.']))?\s*(?:saat\s+)?(\d{1,2})(?:[:.](\d\d)|\s*['’]\s*[dt][ae])(?!\d)/iu;
-/** "18:30 videoya bak", "yarın 9'da ara", "30.12 09:00 yükle", "2 saat sonra ara", "cuma akşamı ara": { ts, metin }. Vakit yoksa null. Geçmiş saat yarın demektir. */
+/** "18:30 videoya bak", "yarın 9'da ara", "30.12 09:00 yükle", "2 saat sonra ara", "cuma akşamı ara": { ts, metin }. "Her gün 9:00 ara" ise her: 1 (kaç günde bir, ayda bir ise "ay"). "Sabah akşam ilaç" ise diger: öteki saatleri. Vakit yoksa null. Geçmiş saat yarın demektir. */
 export function vakitOku(yazi, simdi = Date.now()) {
+  const [on = ""] = String(yazi).match(/^(?:\d\d\.\d\d \d\d:\d\d, ){1,14}(?=\d\d\.\d\d \d\d:\d\d )/) || [], son = on && vakitOku(String(yazi).slice(on.length), simdi);
+  if (son) { // hatirlatmaKomutu'nun yazdığı birkaç saat: "01.01 20:00, 02.01 09:00 her gün İlacı iç"
+    const [ts, ...diger] = [...on.split(", ").filter(Boolean).map((x) => vakitOku(x, simdi)?.ts), son.ts].filter(Boolean).sort((a, b) => a - b);
+    return { ...son, ts, ...(diger.length && { diger }) };
+  }
   const m = String(yazi).match(VAKIT), h = m?.[2] ? null : hatirlatma(yazi, simdi) || vakitSozu(yazi, simdi);
-  if (h?.ts) return { ts: h.ts, metin: h.her ? `her ${h.her > 1 ? "hafta" : "gün"} ${h.metin}`.trim() : h.metin };
+  if (h?.ts) return { ts: h.ts, metin: h.metin, ...(h.her && { her: h.her }), ...(h.diger && { diger: h.diger }) };
   if (!m || Number(m[4]) > 23 || Number(m[5] || 0) > 59) return null;
   const t = ist(simdi), gunu = (yil) => (m[2] ? Date.UTC(yil, m[3] - 1, m[2]) : Date.UTC(yil, t.getUTCMonth(), t.getUTCDate() + (/^y/i.test(m[1] || "") ? 1 : 0)));
   const ts = (yil) => gunu(yil) + (Number(m[4]) * 60 + Number(m[5] || 0) - 180) * 60000;
   let hedef = ts(t.getUTCFullYear());
   if (hedef <= simdi) hedef = m[2] ? ts(t.getUTCFullYear() + 1) : hedef + 86400000;
-  return { ts: hedef, metin: String(yazi).replace(m[0], " ").replace(/\s+/g, " ").trim() };
+  const { her, metin } = herAyir(String(yazi).replace(m[0], " "));
+  return { ts: hedef, metin, ...(her && { her }) };
 }
 
 /** Özelliğin adı başlık olarak burada yazılır; özellik kendi de yazdıysa ikincisi atılır. */
@@ -81,7 +87,7 @@ function elVer(ad, x, o, durum, altta = false) {
     return ver(dugme(String(yazi), komut));
   };
   return {
-    e, kisa, para, say, tarih, gunu: (ts) => gun(Number(ts) || 0), vakit: vakitOku, dugme: kendiDugmesi,
+    e, kisa, para, say, tarih, gunu: (ts) => gun(Number(ts) || 0), vakit: vakitOku, sonraki: sonrakiVakit, dugme: kendiDugmesi,
     simdi: { ts: simdi, gun: bugun, dun: gun(simdi - 86400000), saat: t.toISOString().slice(11, 16), haftaGunu: t.getUTCDay() || 7 },
     ekranDugmesi: (yazi, komut) => {
       if (!OKUYAN_EKRANLAR.has(komut)) throw new RangeError(`${komut} bir özellikten açılamaz`);
@@ -96,7 +102,7 @@ function elVer(ad, x, o, durum, altta = false) {
     sor: (yazi, ornek = "") =>
       o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `🧩 ${x.ad}: ${yazi}\nBu mesaja yanıt yaz.`, reply_markup: { force_reply: true, ...(ornek && { input_field_placeholder: kisa(`Örn: ${ornek}`, 60) }) } }),
     bildir: async (satirlar, tuslar = []) => {
-      if (!(await hak(ad, "mesaj", GUNLUK_MESAJ))) return false;
+      if (!(await hak(ad, "mesaj", ad === "hatirlatici" ? 24 : GUNLUK_MESAJ))) return false;
       // Hatırlatmanın saatini Mert seçti: sessiz saatte de öter. Öteki özellikler sessiz saate uyar.
       await ciz({ ...o, messageId: null, ...(ad === "hatirlatici" && { acil: true }) }, govde(x, satirlar), [...sirala(tuslar), [kendiDugmesi("👀 Aç")]]);
       return true;
@@ -155,6 +161,11 @@ export async function ozellikKomutu(cmd, parts, o) {
   if (!x && cmd !== "/ozellikler") return false;
   const durum = await oku(o, DURUM, {});
   if (x) {
+    if (durum[ad]?.kapali && parts[1] === "kur") { // Mert hatırlatma istedi: kapalı özellik açılır, yoksa kuruldu sanıp bekler
+      durum[ad].kapali = false;
+      await yaz(o, DURUM, durum);
+      await ciz({ ...o, messageId: null }, [`▶️ <b>${e(x.ad)}</b> kapalıydı, açtım.`], [[ANA]]);
+    }
     if (durum[ad]?.kapali) await ciz(o, [`⏸ <b>${e(x.ad)}</b> kapalı.`, "Kendiliğinden bir şey yapmaz, kaydı durur."], [[dugme("▶️ Aç", `/ozellikler ac ${ad}`), dugme("🧩 Özelliklerim", "/ozellikler"), ANA]]);
     else {
       const b = elVer(ad, x, o, durum, parts.length > 1);
