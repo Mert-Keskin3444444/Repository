@@ -1385,8 +1385,17 @@ test("finalde işi yapan hayvan sahneyi açar, kahraman ona bakar; yalnız yüz�
 });
 
 test("kişinin baktığı, masada duran küçük eşya yüz çekiminde kadraja girer; anılmayan ya da bakılmayan eşya yüz çekimini bozmaz (255. deneme, 43. paket)", () => {
-  const orta = (prompt) => olc(paket({ sahneler: ["She closes the door.", prompt, "She opens the window."].map((x) => ({ yer: "", ara: "", seslendirme: "Kimi bekliyor?", prompt: /Close/.test(x) ? x : `${x} Medium wide shot, eye-level.` })) })).metin;
-  assert.match(orta("She looks toward the glass, her expression heavy. A single empty tea glass sits on the dark wooden table. Close-up of the face, handheld shot, eye-level."), /Waist-up medium shot, the whole face and the tea glass in the frame/);
-  assert.match(orta("She looks toward the door, her expression heavy. A single empty tea glass sits on the dark wooden table. Close-up of the face, eye-level."), /Close-up of the face/);
-  assert.match(orta("She looks down, a tear on her cheek. Close-up of the face, eye-level."), /Close-up of the face/);
+  const orta = (prompt) => olc(paket({ sahneler: ["He closes the door.", prompt, "He opens the window."].map((x) => ({ yer: "", ara: "", seslendirme: "Kimi bekliyor?", prompt: /Close/.test(x) ? x : `${x} Medium wide shot, eye-level.` })) })).metin;
+  assert.match(orta("He looks toward the glass, his expression heavy. A single empty tea glass sits on the dark wooden table. Close-up of the face, handheld shot, eye-level."), /Waist-up medium shot, the whole face and the tea glass in the frame/);
+  assert.match(orta("He looks toward the door, his expression heavy. A single empty tea glass sits on the dark wooden table. Close-up of the face, eye-level."), /Close-up of the face/);
+  assert.match(orta("He looks down, a tear on his cheek. Close-up of the face, eye-level."), /Close-up of the face/);
+});
+
+test("kilitli kapıyı dışarıdan kıran kişi içeriye konmaz, içeride masaya ekmek koyan dışarı taşınmaz; yarım cümle kalmaz (256. deneme, 43. paket)", () => {
+  const D = "Exterior of a rustic stone cottage lane. The cobblestone path lies on the left, the weathered wooden door stands on the right. A pale grey overcast sky hangs above.";
+  const film = (ikinciSahne) => olc(paket({ dunya: D, sahneler: [["", "He runs toward the wooden door, eyes fixed on the locked door ahead. Medium wide shot, eye-level."], ["Inside the small stone entryway", ikinciSahne], ["Inside the small stone entryway", "He places the warm bread onto a wooden table. Soft light from a side window illuminates the bread. Medium wide shot, eye-level."]].map(([yer, prompt]) => ({ yer, ara: "", seslendirme: "Kapıya koştu!", prompt })) })).metin.split("\n");
+  const m = film("He swings the heavy iron lever with all his strength against the rusty lock. A dull, heavy metallic clatter echoes through the space. Medium wide shot, eye-level.");
+  assert.equal(m.length, 3); assert.ok(!/Inside the small stone entryway/.test(m[1]), m[1]); assert.match(m[2], /Inside the small stone entryway/);
+  assert.ok(!/A dull\./.test(m[1]), m[1]);
+  assert.match(film("He kneels beside the stove, strikes the lock of the cage and frees the trapped cat. Medium wide shot, eye-level.")[1], /Inside the small stone entryway/);
 });
