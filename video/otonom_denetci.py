@@ -229,7 +229,7 @@ def _adlar(liste: str) -> str:
 # sorulmuyordu. Eksik ad da zararlıdır (sağlam kare boşuna yeniden çizilir): liste sözlükteki 3.000 kişi adına bakılarak dolduruldu.
 _MESLEK = (r"[a-z]{3,}(?:woman|women)|(?!human|german|roman|norman|ottoman|talis|speci|abdo|regi|snow)[a-z]{3,}(?:man|men)|"
            r"[a-z]{3,}(?:keeper|maker|smith)s?|(?:cow|school|news|paper|ball|choir)(?:boy|girl)s?|step(?:mother|father|son|daughter|brother|sister)s?|"
-           r"(?!(?:(?:co)?ex|ins|ass|cons|res|pers|enl|(?:un)?tw|wa|wr|he?|mo|jo|gr|subs|des|(?:check|play|wish|short|guest)?l|m|f)ist)[a-z]{2,}ists?|"
+           r"(?!(?:(?:co)?ex|ins|ass|cons|res|pers|enl|(?:un)?tw|wa|wr|he?|ho|sch|mo|jo|gr|subs|des|(?:check|play|wish|short|guest)?l|m|f)ist)[a-z]{2,}ists?|"
            r"(?<!record )(?<!music )players?|(?:his|her|their) twin|" + _adlar("""
     abbot accountant acrobat actor actress admiral admirer adolescent adult adventurer agent aide ambassador analyst ancestor announcer apostle apprentice archbishop
     archer architect artisan assailant assassin assistant astronomer athlete attacker attendant auctioneer aunt auntie author aviator babysitter bachelor backpacker
@@ -490,6 +490,10 @@ def _yasi_ters(ilk: str, ikinci: str, once: str) -> bool:
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    # "Children's voices ring up from the street" (terzi nine, 1 Ocak): yalnız duyulur, karede değildir
+    ozel = re.sub(r"\b(?:the\s+|some\s+|distant\s+)*(?:children|kids|women|men|people|neighbou?rs|strangers|soldiers|sailors|workers|guests)['’]s?\s+(?:(?:distant|muffled|happy|loud|far-off)\s+)?"
+                  r"(?:voices?|laughter|shouts?|cries|singing|songs?|footsteps|screams?|cheers|chatter|applause)\b", "sounds", ozel, flags=re.I)
+    ozel = re.sub(r"\b(?:waves|calls|shouts|smiles|nods)\s+(?:\w+ly\s+)?(?:to|at)\s+someone\s+(?:outside|below|down\s+there|in\s+the\s+distance|off-?screen)\b", "waves", ozel, flags=re.I)
     ozel = re.sub(r"\b(like|as)\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}?(?:child|baby|boy|girl|man|woman|king|queen|prince|princess|soldier|dancer|doctor|thief|ghost|statue|teacher|mother|father|school(?:boy|girl)|giant|"
                   r"hero|sailor|clown|puppet|monk|wizard|beggar|general|warrior|student|conductor|champion|ballerina|pirate|knight)\b(?!['’])(?!\s+(?:who|"
                   r"walks|runs|sits|stands|comes)\b)",
@@ -533,6 +537,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add("stranger")
     if _insan(bas) == 1 and k._COCUK_SOZU.search(ilk) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
         adlar.update(("child", "kid", "youngster", "teenager", "teen"))
+    # "A Hittite messenger boy of about twelve": "the messenger" kahramanın kendisidir (84. tur, 1 Ocak); başkası sanılınca kişi, el ve ayak hiç sorulmadı
+    adlar.update(re.findall(r"[a-z]{4,}", re.split(r"[,.]|\b(?:of|in|with|who|about|aged|and|from|at|on|for|to|near|beside|behind)\b", ilk, maxsplit=1)[0].lower()))
     if k.bebek(ilk):
         adlar.update(("baby", "newborn", "infant"))
     if k.cogul(ilk):          # "Two brothers, 8-year-old twin boys": "the twins", "both kids" onların kendisidir
@@ -694,6 +700,10 @@ def _cinsi(tarif: str) -> str:
             r"\b(?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)[- ]years?[- ]old\b"
             r"|^[^,]*\b(?:prince|princess|son|daughter|nephew|niece)\s+of\s+(?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)(?=\s*[,.]|\s+with\b|"
             r"$)", ilk, re.I):          # "A young prince of eleven" (1 Ocak)
+        return "boy" if m[1] else "girl"
+    # "A shipyard carpenter's daughter of about nine", "a daughter aged eight" (85. tur, 1 Ocak): "the girl" kahramanın kendisidir
+    if m := re.match(r"(?:an?|the)\s+(?:[\w'’-]+\s+){0,5}?(?:(grandson|son|nephew)|(?:granddaughter|daughter|niece))\s+(?:of\s+about|of|aged|about|around)\s+(?:about\s+)?"
+                     r"(?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)\b", ilk, re.I):
         return "boy" if m[1] else "girl"
     if m := re.match(r"(?:an?|the)\s+(?:(?!(?:with|in|of|and)\b)[\w'’-]+\s+){0,3}?(boy|girl)\s+[a-z]+(?=\s*(?:[,.]|$))", ilk, re.I):          # "A boy king, nine years old" (1 Ocak)
         return m[1].lower()
