@@ -489,6 +489,9 @@ def _yasi_ters(ilk: str, ikinci: str, once: str) -> bool:
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    ozel = re.sub(r"\b(like|as)\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}?(?:child|baby|boy|girl|man|woman|king|queen|prince|princess|soldier|dancer|doctor|thief|ghost|statue|teacher|mother|father)\b(?!['’])(?!\s+(?:who|"
+                  r"walks|runs|sits|stands|comes)\b)",
+                  r"\1 that", ozel, flags=re.I)          # "It cries like a child" (fok yavrusu, 1 Ocak): benzetmedeki çocuk karede değildir
     if re.search(r"\bchess", f"{bas} {ozel}", re.I):          # "He moves the knight": satranç taşıdır, kişi ve el soruları düşmesin
         ozel = re.sub(r"\b((?:the|his|her|an?|their|one|two|last) (?:\w+ )?)(?:king|queen|knight|bishop|rook|pawn)(s?)\b", r"\1piece\2", ozel, flags=re.I)
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
@@ -504,6 +507,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
     if _insan(bas):         # "He feeds the baby elephant", "the guard dog barks": hayvandır, kişi sayısı değişmez
         ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)
+    if re.search(r"\b(?:everybody|everyone)\s+(?:else\s+)?(?:\w+ly\s+)?(?:claps|cheers|applauds|laughs|sings|dances|stares|gasps|shouts|stands\s+up|screams)\b", ozel, re.I):
+        return True          # "He lifts her onto the table and everybody claps" (kahvedeki satranç, 1 Ocak): salondakiler de karededir
     dunya = _YERDEKI_ESYA.sub("thing", " ".join(k._cumleler(bas)[1:]))
     adlar = {k._ad(bas), k._ad(bas).removesuffix("s"), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
     kadin, erkek = (re.search(p, bas, re.I) for p in (r"\b(?:she|her)\b|\b(?:woman|girl)\b", r"\b(?:he|his)\b|\b(?:man|boy)\b"))
@@ -662,7 +667,7 @@ def _anilan(kisi: str, oteki: str = "") -> str:
 _CINS_ADI = re.compile(r"\b(?:(bride|waitress|actress|hostess|stewardess|seamstress|queen|princess|duchess|empress|countess|nun|widow|lady|(?:god|grand|step)?mother|grandma|wife|(?:grand|step)?daughter|(?:step)?sister|niece|aunt|\w+woman)|"
                        r"(?:(?:bride)?groom|waiter|king|prince|duke|emperor|monk|widower|gentleman|(?:god|grand|step)?father|grandpa|husband|(?:grand|step)?son|(?:step)?brother|nephew|uncle|(?!(?:hu|ger|ro|sha|talis|otto)man\b)\w+man))$", re.I)
 _COCUK_YASI = re.compile(r"\b(?:little|child|baby|infant|toddler|teen\w*|(?:of|aged)\s+(?:about\s+)?(?:[1-9]|1\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen)(?!-))\b|"
-                         r"(?:\d|1\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen))-year-old)", re.I)
+                         r"(?:\d|1\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen))[- ]years?[- ]old)", re.I)
 
 
 def _cinsi(tarif: str) -> str:

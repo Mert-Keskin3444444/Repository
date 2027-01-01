@@ -1483,7 +1483,7 @@ _ONA_VERIR = re.compile(r"\b(?:giv|feed|throw|toss|offer|hand)(?:s|es)\s+it\s+(?
 # "The boy pulls the lamb out. ||| The boy carries it on his shoulders": taşınan, son anılan hayvandır
 _ONU_TASIR = re.compile(r"\b(?:carr(?:y|ies)|holds?|cradles?|lifts?|rocks|warms|dries|washes|bathes|wraps|covers|leads|guides|rescues)\s+it\b|\b(?:lays|puts|sets|places)\s+it\b[^.,;]*\b(?:lap|arms|shoulders?|bed|"
                         r"nest|crib|cockpit|basket|cage|"
-                        r"pocket|backpack|saddle|stall|stable|pen|tank|aquarium|pond|hood)\b", re.I)
+                        r"pocket|backpack|saddle|stall|stable|pen|tank|aquarium|pond|hood)\b|\bwith\s+it\s+(?:in|on|under|against|inside)\s+(?:his|her|their)\s+(?:arms?|lap|shoulders?|chest|coat|hands|back)\b", re.I)
 _ONU_SEVER = re.compile(r"\b(?:(?:chas|strok|cuddl|pet|pat|hug|feed|calm|rid|sooth|sadd?l|groom|milk|sheer|comfort|kiss|tam)(?:e?s|les|le|es|e|ing|ting)?|(?:run|rush|race|hurr|sprint|dash|call|crawl)\w*\s+(?:after|to|toward|towards)|"
                         r"(?:scratch|rub|tickl)\w*\s+(?=it\s+(?:behind|under|on))|(?:wrap|throw|put)\w*\s+(?:his|her|both)\s+arms\s+around)\s+it\b(?!\s+(?:into|onto|through|open|shut)\b)", re.I)
 
@@ -1491,6 +1491,9 @@ _ONU_SEVER = re.compile(r"\b(?:(?:chas|strok|cuddl|pet|pat|hug|feed|calm|rid|soo
 # "He takes off his cape and puts it on his shoulders" (titreyen er, uydurma film, 1 Ocak): kendi çıkardığını kendi omzuna koymaz, öteki kişidir ve karede yoktu
 _OTEKININ_OMZU = re.compile(r"\b(?:takes\s+off|removes|unfastens|unclasps|unties)\s+(his|her)\s+(?:[\w-]+\s+){1,4}?and\s+(?:\w+ly\s+)?(?:puts|lays|drapes|places|wraps|hangs|throws|ties|sets)\s+(?:it|them)\s+"
                             r"(?:on|over|around|across|upon)\s+(\1)\s+(?:[\w-]+\s+){0,2}?(?:shoulders|neck|back|head|feet|hands)\b", re.I)
+# "He holds the blade at his throat" (gladyatör, uydurma film, 1 Ocak): boğazına kılıç dayanan rakiptir, sahnede yoktu
+_BOGAZINA = re.compile(r"^(he|she)\s+(?:\w+ly\s+)?(?:holds|presses|puts|lays|points|aims|raises|lowers)\s+(?:the|his|her|an?)\s+(?:[\w-]+\s+){0,2}?(?:blade|sword|knife|dagger|spear|lance|axe|tip|sabre|saber|staff)\s+"
+                       r"(?:of\s+(?:the|his|her)\s+\w+\s+)?(?:at|to|against|toward|towards)\s+(his|her)\s+(?:throat|neck|chest)\b", re.I)
 
 
 def onunki(olay: str, onceki: str, yan: str) -> bool:
@@ -1509,7 +1512,8 @@ def onunki(olay: str, onceki: str, yan: str) -> bool:
         return True
     return bool(_ONU_SEVER.search(olay) or _ONA_VERIR.search(olay) or _ONU_TASIR.search(olay) and not re.search(          # "takes off his cape and puts it on ...": "it" pelerindir
         r"\b(?:takes|removes|picks|grabs|unfastens|unties|pulls|finds|opens)\b[^.]*\b(?:his|her|the|an?)\s+[\w-]+[^.]*\band\b[^.]*\bit\b", olay, re.I) and not re.search(
-        r"\b(?:the|an?|his|her|its)\s+\w+", re.sub(r"\b(?:out\s+of|from|into|onto|in|on|under|behind|over|at|to|through|near|across|down|up|off|between)\s+(?:the|an?|his|her|its)\s+\w+", " ", onceki[son[-1].end():], flags=re.I), re.I))
+        r"\b(?:the|an?|his|her|its)\s+\w+", re.sub(r"\b(?:out\s+of|from|into|onto|in|on|under|behind|over|at|to|through|near|across|down|up|off|between)\s+(?:the|an?|his|her|its)\s+\w+", " ", re.sub(
+            r"\b(?:his|her|its)\s+(?:[\w-]+\s+)?(?:eyes?|nose|ears?|tail|paws?|head|mouth|hands?|fingers?|face|lips|cheeks?|heart|breath|arms?|knees?|feet)\b", " ", onceki[son[-1].end():], flags=re.I), flags=re.I), re.I))
 
 
 def kahramani_zamirle(bas: str, olay: str, *yanlar: str) -> str:
@@ -1555,7 +1559,7 @@ def onunla(bas: str, yan: str, olay: str) -> bool:
         # "closes the door behind him", "the flour falls around him" kendisidir: yalnız fiilin hemen ardındaki zamir ötekini gösterir
         if re.match(rf"{o}\b(?:[^.]*?\b(?:and|then)\s+|\s+)(?:\w+ly\s+)?(?:[a-z]+s|(?:glares|smiles|looks|stares|nods|waves|points|shouts|yells|winks|bows|grins|frowns|whispers|turns|runs|walks)\s+(?:at|to|toward|"
                     rf"towards))\s+{onu}", olay, re.I) \
-                or _OTEKININ_OMZU.search(olay) or re.search(
+                or _OTEKININ_OMZU.search(olay) or _BOGAZINA.search(olay) or re.search(
                 rf"^{o}\b[^.]*?\b(?:kiss(?:es)?\s+{onun}\s+(?:forehead|cheeks?|hands?)|(?:pats|claps|slaps|squeezes|taps)\s+{onun}\s+(?:shoulders?|back|hands?)|kneels?\b[^.]*\b(?:around|over|on)\s+{beden})\b", olay, re.I):
             return not _baskasi(bas, olay, yan)
     once = m[0] if (m := re.match(r".*?(?=\b(?:and|as|while|until|then|before)\s+they\b)", olay, re.I)) else ""
@@ -3345,6 +3349,10 @@ _KADIN_YAKIN = "grandmother|grandma|granny|mother|mom|mum|mama|aunt|wife|sister|
 def _yakinligi(bas: str, ikinci: str) -> list[str]:
     """İkinci kişinin ağzından kahramanın adı olabilecek yakınlık sözleri: dedenin yanındaki torun için "her grandfather" kahramandır."""
     yakin = _ERKEK_YAKIN * (not _DISIL.search(bas)) + "|" + _KADIN_YAKIN * (not _ERIL.search(bas))
+    if _COCUK_SOZU.search(ilk := (_cumleler(bas) or [""])[0]):          # on iki yaşındaki kızın sahnesinde "Her mother waves from a small island" kızın kendisi değildir
+        yakin = "|".join({*yakin.split("|")} & {"brother", "son", "grandson", "sister", "daughter", "granddaughter"})
+    elif _YASLI_SOZU.search(ilk):
+        yakin = "|".join(a for a in yakin.split("|") if a not in ("grandson", "granddaughter"))
     return [a for a in yakin.split("|") if a and ikinci and not canli_hayvan(bas) and not re.search(rf"\b{a}\b", ikinci, re.I)]
 
 
