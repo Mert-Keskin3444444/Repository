@@ -173,6 +173,36 @@ def kadraji_say(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_UCU_BIRDEN = re.compile(r"\b(?:all\s+three(?:\s+of\s+them)?|the\s+three\s+of\s+them)\b(?!\s+(?!(?:is|was|has)\b)[a-z]+(?:s|ren)\b)", re.I)
+
+
+def ucu_birden(metin: str) -> str:
+    """"All three hold their hands over their eyes and look up" (uçurtmacının torunu, dedesi ve nöbetçi, 1 Ocak): dedenin adı o sahnede geçmiyor, karede iki kişi kalıyordu. Üç kişilik filmde
+    üçünü birden anan sahneye eksik olanın tarifi yazılır."""
+    from otonom_denetci import _baskasi, _insan
+    from otonom_kareler import KAMERA, cogul
+    from otonom_netlik import _YAN_TARIFI
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    if len(yanlar) != 2 or cogul(sahneler[0][0]) or any(cogul(t) for t in yanlar.values()) or not _insan(sahneler[0][0]):
+        return metin
+    ikisi = [*yanlar.values(), " ".join(yanlar.values()), " ".join(reversed(yanlar.values()))]
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
+        var = [m[1].split(",")[0].lower() for x in c if (m := _YAN_TARIFI.match(x))]
+        if not olay or len(var) == 2 or not any(_UCU_BIRDEN.search(c[n]) for n in olay) or any(          # "A nurse comes in. All three look up": üçüncü kişi hemşiredir
+                all(_baskasi(sahneler[0][0], _UCU_BIRDEN.sub("The wind", c[n]), t) for t in ikisi) for n in olay):
+            continue
+        for a, t in yanlar.items():
+            if a not in var:
+                c.insert(olay[0], f"{'Third' if var else 'Second'} character: {t}")
+                var.append(a)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+_DISARIDAN = re.compile(r"\b(?:envoy|ambassador|messenger|courier|guards?|soldier|sentry|knight|officer|policeman|inspector|official|merchant|trader|stranger|customer|buyer|collector|tourist|travell?er|duke|prince|king|sultan|"
+                        r"emperor|pharaoh|general|commander|governor|judge|thief|robber|bandit|smuggler|pirate|landlord|teacher|doctor|priest|monk)\b", re.I)
+_KISA_GIYSI = r"coat|robe|caftan|kaftan|dress|skirt|skirts|cloak|cape|apron|gown|kimono|shawl|toga|tunic|cassock|raincoat|overcoat"
 _ONARIR = re.compile(r"\b(?:sews|stitches)\b[^.]*\bbuttons?\b|\b(?:sews|stitches|patches|darns|closes|glues|mends|repairs|welds|solders|fixes)\b[^.]*\b(?:tear|hole|rip|crack|gap|halves|pieces|shards|fragments)\b|"
                      r"\b(?:fits|puts|screws|snaps|presses|sets|slides|glues|sews|attaches|hammers|pushes|tightens)\s+(?:the|a)\s+(?:missing|last|new|lost|broken)\s+"
                      r"(?:[\w-]+\s+)?(?:wheel|handle|piece|wing|arm|leg|ear|gear|spring|string|page|button|shard|tile|key)\b", re.I)
@@ -523,6 +553,9 @@ def tarifiyle_anilan(metin: str) -> str:
     # "The mother lowers her phone" (metrodaki yolcu kadın ve iki yaşındaki kız), "The grandmother plays very quietly" (doksanındaki hasta, 1 Ocak): filmde o cinsten ve o yaştan tek kişidir
     for sozu, cinsi_, az_, cok_ in (("mother|mom|mum|mama|mommy", "D", 18, 60), ("father|dad|papa|daddy", "E", 18, 65), ("grandmother|grandma|granny", "D", 58, 120), ("grandfather|grandpa|granddad", "E", 58, 120)):
         uyan = [k for k in kisiler if k[2] in (cinsi_, "") and az_ <= k[3] <= cok_]
+        # "The father holds the lamp close" (tablet bekçisinin kızı, yaşlı arşivci ve Mısır elçisi, 1 Ocak): kahramanın babası dışarıdan gelen elçi değil, evdeki büyüktür
+        if evlat and cok_ < 70 and kisiler[0][3] <= 17 and any(k[0] and _DISARIDAN.search(k[0]) for k in uyan):
+            uyan = [k for k in kisiler if k[0] and k[2] == cinsi_ and k[3] >= 25 and not _DISARIDAN.search(k[0])]
         if len(uyan) != 1 or not uyan[0][0] or not kisa[uyan[0][0]] or cok_ < 70 and not any(k[3] <= 15 for k in kisiler) or re.search(rf"\b(?:{sozu})\b", f"{tarifler} {dunya}", re.I) or re.search(
                 rf"\b(?:an?|another|other|two)\s+(?:[\w-]+\s+)?(?:{sozu})\b", olay, re.I):
             continue
@@ -563,6 +596,22 @@ def tarifiyle_anilan(metin: str) -> str:
                 c[:] = [re.sub(r"\b(the)\s+old\s+(?=hands?\s+(?:\w+ly\s+)?(?:find|lift|reach|touch|hold|grab|grip|tremble|shake|close|stroke|catch|rest|push|pull|stop|open|slide|move|take|lay|point|feel|pat|brush|"
                                r"squeeze)(?:e?s)?\b)", rf"\1 {adi}'s ",
                                x, flags=re.I) if olay_mi(x) else x for x in c]
+    # "The giant raises his hand. The pupil ducks" (iri yarı taş ustası ve çırağı, 1 Ocak): dev, tarifinde iri yazan kişidir; vezir sanılıp daha gelmeden karede duruyordu
+    iriler = [k for k in kisiler if re.search(r"\b(?:huge|giant|enormous|massive|gigantic|towering|colossal)\s+(?:[\w-]+\s+){0,2}?(?:man|woman|fellow|guy|boy|girl)\b", k[1].split("wearing")[0], re.I)]
+    iri_ad = (kisa[iriler[0][0]] if iriler[0][0] else adim) if len(iriler) == 1 else ""
+    if iri_ad and not any(canli_hayvan(t) and re.search(r"\b(?:huge|giant|enormous|massive|elephant|whale|bear|mammoth|rhino|hippo)\b", t, re.I) for t in yanlar.values()) and not re.search(
+            r"\b(?:an?|another|two|three)\s+(?:[\w-]+\s+)?giants?\b(?=\s*[.,;!?]|\s+(?:[a-z]+s|in|on|at|with|by|near|behind|under|who|made|of)\b)", f"{dunya} {olay}", re.I):
+        for c in sahneler:
+            c[:] = [re.sub(r"\b(the)\s+(?:(?:old|gentle|bearded|bald|big)\s+)?giant\b(?!\s+(?:tree|rock|wave|wheel|statue|door|ship|hand|shadow|mushrooms?|squid|crab|block|stone|star|fish)\b|-)", rf"\1 {iri_ad}", x, flags=re.I) if olay_mi(
+                x) else x for x in c]
+    # "The grandson hides behind the green caftan" (uçurtmacının torunu, 1 Ocak): arkasına saklanılan giysinin içinde dedesi vardır
+    for a, t, *_ in kisiler[1:]:
+        for renk, giysi in re.findall(rf"\b([a-z]+)\s+({_KISA_GIYSI})\b", t.split("wearing")[-1].lower()) if a and kisa[a] else ():
+            if any(re.search(rf"\b{renk}\s+{giysi}\b", k[1], re.I) for k in kisiler if k[0] != a) or re.search(
+                    rf"\b(?:an?|another)\s+(?:[\w-]+\s+)?{giysi}\b|\b(?:takes?\s+off|hangs?|drops?|folds?|throws?|lays?|spreads?|sews?|washes|irons)\b[^.]*\b{giysi}\b", f"{dunya} {olay}", re.I):
+                continue
+            for c in sahneler:
+                c[:] = [re.sub(rf"\bbehind\s+the\s+{renk}\s+{giysi}\b(?!['’-])", f"behind the {kisa[a]}", x, flags=re.I) if olay_mi(x) else x for x in c]
     gorunen: set[str] = set()
     for i, c in enumerate(sahneler):
         var = [m[1].split(",")[0].lower() for x in c if (m := _YAN_TARIFI.match(x))]

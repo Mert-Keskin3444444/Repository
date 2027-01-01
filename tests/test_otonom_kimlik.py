@@ -56,7 +56,7 @@ def test_kare_ortamina_opencv_eklenir():
     assert m.index("opencv-python-headless==") < m.index("exit 0") and "--no-deps" in m         # ağırlıklar hazırken de denetlenir
 
 
-def _uret(tmp_path, monkeypatch, sahneler, iz, deneme=4, yukle=None, denetci=None):
+def _uret(tmp_path, monkeypatch, sahneler, iz, deneme=4, yukle=None, denetci=None, puan=0.6):
     """iz(no, kod): çizilen görseldeki yüzlerin izleri, büyükten küçüğe. Dönen: (sonuç, [(metin, referans görseller, görsel)])."""
     from PIL import Image
 
@@ -64,7 +64,7 @@ def _uret(tmp_path, monkeypatch, sahneler, iz, deneme=4, yukle=None, denetci=Non
     cizimler, izler = [], {}
     monkeypatch.setattr(k, "promptlari_kodla", lambda p, c: list(p))
     monkeypatch.setattr(k, "cizici_yukle", lambda c: None)
-    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [0.6 for _ in a])
+    monkeypatch.setattr(k, "olcer_yukle", lambda c: lambda ana, a: [puan for _ in a])
     monkeypatch.setattr(k, "rengi_koru", lambda yeni, eski: yeni)
 
     def ciz(pipe, kod, w, h, tohum, cihaz, ref=None):
@@ -204,3 +204,11 @@ def test_ana_karede_yuz_okunmazsa_ya_da_opencv_yoksa_eskisi_gibi_cizilir(tmp_pat
     metin = [x[0] for x in cizimler]
     assert s["yuzler"] == t["yuzler"] == [] and s["kisiler"] == [[], [], []] and len(metin) == len(set(metin))
     assert metin == [x[0] for x in cizimler2[:len(metin)]] == [x[0] for x in cizimler2[len(metin):]]
+
+
+@pytest.mark.parametrize("sahnede, cizim, kusur", [((1.0, 0.0), 1, ""), ((0.0, 1.0), 4, "yuz")])
+def test_yuzu_taninan_kare_benzerligi_dusuk_diye_elenmez(tmp_path, monkeypatch, sahnede, cizim, kusur):
+    """Eğilen çocuğun karesi ana kareye 0,13-0,24 benziyordu, yüzü ise portresinin yüzüydü (1 Ocak, 21:00)."""
+    yuzu, film = "The second reference image is the face of the main character up close", [SAHNELER[0], SAHNELER[0].replace("looks at the door", "turns to the window")]
+    sonuc, cizimler = _uret(tmp_path, monkeypatch, film, lambda no, kod: [sahnede if yuzu in kod else (1.0, 0.0)], denetci=lambda c: lambda g, q: [0.95 for _ in q], puan=0.2)
+    assert len([x for x in cizimler if yuzu in x[0]]) == 2 * cizim and sonuc["gecmeyen"] == [kusur] * 2

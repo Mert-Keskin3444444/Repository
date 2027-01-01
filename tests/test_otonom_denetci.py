@@ -2752,3 +2752,44 @@ def test_az_bilinen_hayvan_da_hayvandir(ad):
     assert k.canli_hayvan(yan)
     sorular = d.sahne_sorulari("A fisherman of sixty, white hair, wearing a red shirt, blue trousers and brown boots.", f"The fisherman kneels on the bank. The {ad} looks at him.", yan)
     assert [s[1] for s in sorular if s[0] == "kisi"][0].startswith("Is there exactly one person")
+
+
+_KUYUCU = "A boy of ten, slight build, dark brown eyes, short tousled chestnut hair, wearing a faded linen shirt and worn brown leather boots. Interior of a stone well chamber."
+_KUYU_ELI = ("itis", "Is the boy holding a bucket in his hands?", True)
+
+
+@pytest.mark.parametrize("olay, sorulur", [
+    ("He lifts the wooden bucket with both arms, pulling the hemp rope upward.", True), ("The boy carries the heavy wooden bucket up the steps.", True), ("He tips the bucket with both hands over the puppy.", True),
+    ("He lifts the bucket with a long pole.", False), ("He carries the bucket on his head.", False), ("He lifts the lid off the bucket.", False), ("He lifts the bucket's lid.", False),
+    ("He looks at the bucket and lifts his hand.", False), ("The dog carries the bucket.", False), ("He raises the bucket by its rope.", False)])
+def test_kaldirilan_esya_gercekten_elinde_mi(olay, sorulur):
+    """Kuyudaki çocuk (1 Ocak, 21:00): "He lifts the wooden bucket" karesinde kova asılıydı, elinde ip vardı; kare 0,93 ile geçti, klip eksik kovayı dışarıdan uçurdu."""
+    assert (_KUYU_ELI in d.sahne_sorulari(_KUYUCU, f"{olay} Medium wide shot, eye level.")) is sorulur
+    assert _KUYU_ELI not in d.sahne_sorulari(_KUYUCU, f"{olay} Extreme close-up of his face.")
+    assert d.ESIK["itis"] == 0.70 and d.onarim_metni(_KUYUCU, _KUYU_ELI) == ""
+
+
+def test_yandaki_kisinin_elindeki_de_sorulur():
+    nine, kopek = "the grandmother, a tiny old woman with a white bun, wearing a black dress and black shoes.", "the dog, a brown dog with one white ear."
+    olay = "The grandmother holds the lantern high. The boy waits. Medium wide shot, eye level."
+    soru = ("itis", "Is the grandmother holding a lantern in her hands?", True)
+    assert soru in d.sahne_sorulari(_KUYUCU, olay, nine) and soru in d.sahne_sorulari(_KUYUCU, olay, nine, ucuncu=kopek)
+    assert not any(q[0] == "itis" for q in d.sahne_sorulari("Two boys of ten, wearing linen shirts. A well.", "They lift the bucket. Medium wide shot."))
+
+
+@pytest.mark.parametrize("olay, cizim", [("He pours water over the trembling puppy", 1), ("He falls", 4)])
+def test_benzerligi_dusuk_kare_denetlenmeden_kalmaz(tmp_path, monkeypatch, olay, cizim):
+    """Kuyudaki çocuk (1 Ocak, 21:00): köpek kadraja girince dört doğru kare 0,13-0,24 ile elendi, hiçbiri denetlenmedi, videoya "metne uyum -1.0" ile biri girdi. Köpekli sahnede alt sınır
+    aranmaz; ötekinde dört deneme de sorulur, metne en çok uyan seçilir."""
+    film, puanlar = [f"{ADAM}. {DUNYA}. {x}. Epic film look." for x in ("He runs", olay)], {107: 0.7, 108: 0.9, 109: 0.8, 110: 0.75}
+
+    def denet(g, q):
+        return [0.9 if x[0] != "eylem" or cizim == 1 else puanlar.get(g.info["tohum"], 0.9) for x in q]
+    sonuc, tohumlar = _ciz(monkeypatch, denet, film, tmp_path, puan=0.2)
+    assert len([t for t in tohumlar if 107 <= t < 150]) == cizim
+    assert sonuc["uyum"][1] > 0 and sonuc["gecmeyen"][1] == ("" if cizim == 1 else "benzerlik")
+
+
+def test_sahneye_giren_hayvan_ana_karede_olmayandir():
+    assert k.giren_hayvan("A boy of ten. A well.", "He pours water over the trembling puppy. Medium shot.") and k.giren_hayvan("A boy of ten. A well.", "Two dogs bark.")
+    assert not k.giren_hayvan("A boy of ten. A dog sleeps by the well.", "He pats the dog.") and not k.giren_hayvan("A boy of ten. A well.", "He lifts the bucket.")
