@@ -124,7 +124,7 @@ def etkene(metin: str) -> str:
                 canlisi = re.search(rf"\b(?:{_INSANLAR}|{_MESLEK})$", bas, re.I) and not re.search(r"\b(?:baby|infant|newborn|boy|girl|child)$", bas, re.I)
                 if re.search(r"\bby\b", kalan) or canlisi or bas.lower() == adi.split()[-1].lower() or not (kalan.strip(" ,;") or m["nasil"]) or _KENDILIGINDEN.fullmatch(bas) or not bas and isi in ("led", "guided"):
                     continue
-                if any(re.match(rf"(?:The|His|Her)\s+(?:[\w-]+\s+)?{re.escape(re.sub(r'^(?:the|an?|his|her)\s+', '', a))}\b(?!['’])", once, re.I) for a in yanlar):
+                if any(re.match(r"(?:The|His|Her)\s+(?:[\w-]+\s+)?" + re.escape(re.sub(r"^(?:the|an?|his|her)\s+", "", a)) + r"\b(?!['’])", once, re.I) for a in yanlar):
                     continue          # "The apprentice steps forward. The mold is opened": kimin açtığı belli değil
                 # "The cub is lifted onto the sled": hayvanı ya da bebeği kaldıran kahramandır
                 ayni = [k for k in burada if k[0] and k[2] in (cinsi, "")]
@@ -327,8 +327,8 @@ def sahibi_gorunen(metin: str) -> str:
                 continue
             # kahramanla aynı cinstense "he" ikisine de uyar
             if kisiler[0][0] == "" and kisiler[0][2] in (cins, "") and cins:
-                # "A small hand puts a marble into it. He rolls it over the strings" (kör akortçu): uzanan el verir, sonraki iş alanındır
-                for n in [n for n in yeri if not re.search(r"\b(?:hands?|fingers?|arms?|fist|palm)\b", c[n], re.I)]:
+                # "He" ancak yüzü ya da duygusu anlatılan kişidir: "A small hand puts a marble into it. He rolls it" alanı, "The trapped man's boot is stuck fast. He cuts the laces" kurtaranı söyler
+                for n in [n for n in yeri if re.match(rf"The\s+{re.escape(ad)}['’]s\s+(?:[\w-]+\s+){{0,2}}?(?:anger|rage|fury|smile|frown|grin|laugh|laughter|scowl|gaze|stare|glare|expression|face|eyes?|eyebrows?|lips|jaw|breath|tears?|cheeks?)\b", c[n], re.I)]:
                     if n + 1 in olay and (z := re.match(r"(He|She)\s+(?=(?:\w+ly\s+)?[a-z]+s\b)", c[n + 1])) and (z[1] == "He") == (cins == "E"):
                         c[n + 1] = f"The {ad} {c[n + 1][z.end():]}"
             _tarifi_gelsin(c, a, t, ortak)

@@ -748,6 +748,8 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = _UZUN_FAVORI.sub(r"\1sideburns", ucarak_biner(ipte_oturan(kani_dogal(postu_yaz(tuylu_yaka(tek_leke(turunu_yaz(elinde_tutar(metin)))))))))
     for kalip, yerine in AG:
         metin = kalip.sub(yerine, metin)
+    # "covered in dust, laughing like children" (kurtarılan mağaracı, 2 Ocak): benzetmedeki çocuklar kareye çiziliyor, kişi sorusu da düşüyordu
+    metin = re.sub(r",?\s+like\s+(?:(?:small|little|happy|excited|naughty|old)\s+)?(?:children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats)\b(?=\s*[,.;!?])", "", metin, flags=re.I)
     if not cizim:
         metin = damari_dogal(gozyasini_sil(gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(yanigi_dogal(kiragiyi_dogal(metin))))))))
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))

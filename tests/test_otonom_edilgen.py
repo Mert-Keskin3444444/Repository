@@ -107,6 +107,18 @@ def test_yalniz_ofkesi_anilan_kisi_karededir():
     assert SENATOR in son[1] and "The senator kneels beside them" in son[1]
 
 
+def test_ayagi_sikisan_kisinin_bagini_kurtaran_keser():
+    """"The trapped man's boot is stuck fast. He cuts the laces" (mağaracı, 2 Ocak): "he" kurtarandır, sıkışan değil; "A small hand puts a marble into it. He rolls it" sözünde de alandır."""
+    magaraci = "A cave explorer named Tolga, about thirty-four, short brown hair, wearing a red climbing helmet, a grey overall and brown boots. A wet limestone cave."
+    yarali = "the trapped man, a stocky man of about fifty, grey beard, blue eyes, wearing a torn green jacket, black trousers and black boots."
+    son = _sahneler(magaraci, [yarali], "The trapped man lifts his head.", "The trapped man's boot is stuck fast. He cuts the laces with a knife.", "Both men collapse at the foot of the ladder, covered in dust, laughing like children. The trapped man wiggles his toes.")
+    assert "He cuts the laces with a knife." in son[1] and "a stocky man of about fifty" in son[1]
+    # benzetmedeki çocuklar kareye girmez
+    kare = k.benzetmesiz(son[2])
+    assert "covered in dust, laughing." in kare and "children" not in kare
+    assert k.benzetmesiz("The twins like children's songs.") == "The twins like children's songs."
+
+
 def test_yasi_ve_cinsi_tek_kisiye_uyan():
     """Düğün fotoğrafçısı (2 Ocak): "the young man" damattır, tarifi sahneye gelir; kahramanın cinsini "She lowers the camera" söyler."""
     son = _sahneler(FOTOGRAFCI_HANIM, [DAMAT, BUYUKANNE], "The shutter clicks, freezing the groom in mid-laugh. She lowers the camera. The grandmother watches from her chair.",
