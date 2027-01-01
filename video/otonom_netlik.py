@@ -174,8 +174,16 @@ _AYAKTA_VAR = re.compile(r"\b(?:\w*shoes?|boots?|booties|sandals?|slippers?|snea
                          r"(?<!mud )(?<!salt )(?<!tidal )flats|lace-ups|mukluks|valenki|geta|zori|tabi|waraji|babouches|huaraches|chukkas|brogans|"
                          r"skates?|flippers|fins|feet|foot|barefoot\w*|socks|stockings|tights|waders|galoshes|wellingtons|wellies|legs?|(?:space|wet|dry|diving|hazmat|pressure|rabbit|bunny|bear)[- ]?suit|"
                          r"spacesuit|costume|mascot|kilt|kimono|toga|loincloth)\b", re.I)
-_AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toes|swim\w*|dives?|diving|beach|surf\w*|sauna|hammam|bath(?:tub|room|house|es|ing)?|shower|bed|mattress|asleep|sleeps?|sleeping|yoga|"
+_AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toes|swim\w*|dives?|diving|beach|surf(?:s|ers?|ing|board\w*)?|sauna|hammam|bath(?:tub|room|house|es|ing)?|shower|bed|mattress|asleep|sleeps?|sleeping|yoga|"
                          r"judo|karate|sumo|wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal|wheelchair)\b", re.I)
+# "The metal surface ripples" (204. prova, 1 Ocak) sörf, "a shower of sparks" duş, "the cat sleeps" uyuyan kahraman sanılıyordu: filmin bütününde ayakkabı yazılmadı, çocuk babasının
+# makosenleriyle çizildi. Yatak olmayan yatak, kıvılcım yağmuru ve hayvanın ya da bebeğin uykusu, dalışı, yüzüşü kahramanın ayağını açmaz.
+_HAYVANIN_HALI = (r"(?:cats?|kittens?|dogs?|pupp(?:y|ies)|bab(?:y|ies)|infants?|newborns?|birds?|eagles?|falcons?|hawks?|owls?|ducks?|ducklings?|swans?|geese|goose|seagulls?|gulls?|penguins?|kingfishers?|pelicans?|"
+                  r"fish(?:es)?|whales?|dolphins?|sharks?|turtles?|seals?|otters?|octopus|jellyfish|lions?|cubs?|bears?|foxe?s?|wol(?:f|ves)|tigers?|horses?|foals?|lambs?|sheep|goats?|cows?|cal(?:f|ves)|rabbits?|"
+                  r"mouse|mice|squirrels?|hedgehogs?|dragons?|bats?|monkeys?|elephants?|crocodiles?|frogs?|snakes?|submarines?|planes?|city|town|village)")
+_AYAGI_ACMAZ = re.compile(rf"\b(?:meteor\s+showers?|showers?\s+of|(?:flower|river|garden|truck|seed|lake|stream|creek|rose|vegetable|sea|lava)\s?-?beds?|bed\s+of|"
+                          rf"{_HAYVANIN_HALI}\s+(?:(?!(?:him|her|them|his|as|while|and|the|an?)\b)[\w-]+\s+){{0,3}}?(?:sleep(?:s|ing)?|asleep|dives?|diving|swim\w*)|"
+                          rf"(?:sleeping|swimming|diving)\s+(?:[\w-]+\s+){{0,2}}?{_HAYVANIN_HALI})\b", re.I)
 _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|riders?|knights?|climbers?|mountaineers?|cowboys?|farmers?|shepherds?|pirates?|sailors?|firefighters?|miners?|lumberjacks?|"
                     r"fur|rubber|khaki|parka|(?<!school )"
                     r"(?<!nurse )(?<!nurse['’]s )(?<!waiter )(?<!waiter['’]s )(?<!maid['’]s )(?<!hotel )(?<!chef['’]s )(?<!cheerleader )(?<!sports )uniform|"
@@ -199,7 +207,7 @@ _ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athe
 
 def ayakkabili(metin: str) -> str:
     """"... boy ..., wearing a cream linen tunic and brown trousers" -> "... wearing plain brown leather shoes, a cream linen tunic and brown trousers". Metin filmin bütünüdür."""
-    if _AYAGI_ACIK.search(_TARIF_CUMLESI.sub(lambda m: re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin)):
+    if _AYAGI_ACIK.search(_AYAGI_ACMAZ.sub(" ", _TARIF_CUMLESI.sub(lambda m: re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin))):
         return metin
     olayda = {x.lower() for x in _OLAYDAKI_AYAK.findall(_TARIF_CUMLESI.sub(" ", metin))}
     karli = re.search(r"\b(?:snow(?!drop|[- ]white)\w*|blizzard|mud|muddy|flood(?!light)\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
@@ -990,6 +998,25 @@ def sapindan(metin: str) -> str:
     return _FENER_KALDIRIR.sub(lambda m: f"{m[0]} by its top handle", metin)
 
 
+# "He sets the empty pea box down on the desk as the little boy enters the frame, hugging him tightly" (204. prova, 1 Ocak): tek karede kutuyu bırakmak, girmek ve sarılmak birlikte istendi;
+# sarılma çizilmedi, adamın iki eli çocuğun boynunda durdu. Karede yalnız sarılma kalır, kolların yeri yazılır, bırakılan eşya da bırakıldığı yerde yatar.
+_GELIP_SARILAN = re.compile(r"(?P<kim>He|She)\s+(?P<is>[^.!?|]{3,120}?),?\s+(?:as|while|when)\s+(?P<gelen>(?:the|his|her)\s+(?:[\w'’-]+\s+){1,4}?)(?:enters|arrives|appears|approaches|(?:runs|rushes|comes|walks|bursts|steps|dashes)"
+                            r"\s+(?:in|into|up|over|to|toward|towards))\b(?:[^.!?|,]*,)?\s+(?:and\s+)?(?:hugging|hugs|embracing|embraces)\s+(?:him|her)\b(?=\s*[,.!?]|\s+(?:\w+ly|tight|close|hard|from|around|with|and|by|until|in)\b)[^.!?|]*[.!?]")
+_BIRAKTI = re.compile(r"^(?:\w+ly\s+)?(?:sets|puts|places|lays)\s+(?:down\s+)?(?P<esya>(?:the|his|her)\s+[\w\s'’-]+?)\s+(?:down\s+)?(?P<yer>on\s+(?:the|his|her)\s+[\w\s'’-]+)$", re.I)
+
+
+def gelip_sarilan(metin: str) -> str:
+    """"He sets the box down on the desk as the little boy enters the frame, hugging him tightly." -> "The little boy hugs him tightly around the waist, ..."."""
+    def yaz(m: re.Match) -> str:
+        onu, onun = ("him", "his") if m["kim"] == "He" else ("her", "her")
+        gelen = m["gelen"].strip()
+        cocuk = re.search(r"\b(?:little|small|young)\b|\b(?:boy|girl|child|kid|(?:grand)?(?:son|daughter|child))$", gelen, re.I) and not re.search(r"\b(?:wom[ae]n|m[ae]n|lady)$", gelen, re.I)
+        birakti, kimin = _BIRAKTI.match(m["is"]), gelen[0].lower() + gelen[1:]
+        son = f" {birakti['esya'][0].upper()}{birakti['esya'][1:]} lies {birakti['yer']}." if birakti else ""
+        return f"{gelen[0].upper()}{gelen[1:]} hugs {onu} tightly{' around the waist' if cocuk else ''}, {onun} own arms wrapped around {kimin}'s {'shoulders' if cocuk else 'back'}.{son}"
+    return _GELIP_SARILAN.sub(yaz, metin)
+
+
 # "Ties the string to the wooden frame of the kite": masaya boş bir resim çerçevesi, içine ikinci bir uçurtma çizildi (uçurtma provası, 1 Ocak)
 _CITASI = re.compile(r"\b(?:the|its)\s+(?:[\w-]+\s+){0,2}?frame\s+of\s+(?=(?:the|his|her)\s+(?:[\w-]+\s+){0,2}?(?:kite|umbrella|parasol|lantern|lampshade)\b)", re.I)
 
@@ -1111,10 +1138,11 @@ def cizilir(metin: str) -> str:
     rengi, hayvanın boynuzu ve boynundaki çan, tarife geçen renk notu, kucağa alınan çocuğun hayvanı tutan eli, çeşmenin önünde diz çöken, ağır bir şeyi iten, dik bir
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
-    aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven."""
+    aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven,
+    gelip sarılan kişi."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  yatik_merdiven, sapindan):
+                  yatik_merdiven, sapindan, gelip_sarilan):
         metin = kural(metin)
     return metin
