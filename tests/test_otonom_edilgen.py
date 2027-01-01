@@ -7,6 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "video"))
 
+import otonom_denetci as d  # noqa: E402
 import otonom_kareler as k  # noqa: E402
 from otonom_denetci import _insan  # noqa: E402
 from otonom_edilgen import el_kadar_uzak, etkene, gerceklesmeyen, kolun_sahibi, repligi_sil, sozsuz  # noqa: E402
@@ -398,3 +399,90 @@ def test_farenin_yirtik_paltosu_post_degildir():
 ])
 def test_kisiye_benzetme_kisiyi_degistirmez(once, sonra):
     assert k.benzetmesiz(once) == sonra
+
+
+@pytest.mark.parametrize("dunya", ["The workshop of a medieval clockmaker, stone walls, wooden gears hanging from beams.", "The hut of an old fisherman on a cliff.", "A dim goldsmith's workshop with a brass lamp."])
+def test_yerin_sahibi_kisi_sorularini_dusurmez(dunya):
+    usta = "An elderly man of seventy-six, thin frame, wearing a dark blue wool robe and soft leather slippers. "
+    assert not d._baskasi(usta + dunya, "He lowers a small brass gear into the clock.")
+    assert d._baskasi(usta + dunya, "A soldier waits at the door.")
+
+
+@pytest.mark.parametrize("giysi, soz, yabanci", [
+    ("teal scrubs and white clogs", "He offers the doctor a half-melted chocolate.", "Another doctor enters."), ("a red boxing shirt and red boxing shoes", "He taps two fingers against the boxer's chest.", "A boxer waits in the ring."),
+    ("a white spacesuit with an orange stripe", "The astronaut hugs the jar.", "An astronaut floats past the window."),
+    ("a dented steel breastplate over a brown tunic", "The knight kneels in the mud.", "Two knights ride past."),
+])
+def test_isi_giysisinden_belli_olan_kahraman_baskasi_sayilmaz(giysi, soz, yabanci):
+    bas = f"A woman of forty-five, medium build, dark eyes, wearing {giysi}. "
+    assert not d._baskasi(bas, soz, "the father, a man of about thirty-five, wearing a grey hoodie") and d._baskasi(bas, yabanci, "the father, a man of about thirty-five, wearing a grey hoodie")
+
+
+def test_gozde_parlayan_isik_ayna_degildir_otekiler_kavanozdur():
+    bas = "A woman of forty, black hair, wearing a grey coat and brown boots. "
+    assert not d._baskasi(bas, "Her dark eyes reflect a thousand points of light.") and d._baskasi(bas, "Her face is reflected in the mirror.")
+    assert not d._baskasi(bas, "She fills the jar and lines it up with the others on the fence.") and d._baskasi(bas, "She walks home with the others.")
+
+
+def test_burundan_verilen_nefes():
+    assert k._omzu_iner("He exhales through his nose, eyes wet from the wind.") == "He lowers his shoulders, eyes wet from the wind."
+    assert k._omzu_iner("He exhales smoke through his nose.") == "He exhales smoke through his nose."
+
+
+def test_ortusu_tutulan_hayvan_karededir():
+    bas = "A woman in her late twenties, short black hair, wearing an orange climbing jacket, black leggings and brown hiking boots. An old mountain monastery with worn stone stairs."
+    yak = "the yak, a huge shaggy black yak with long curved horns and a red woven blanket"
+    film = cizilir(f"{bas} She climbs the worn stairs, one hand gripping the yak's blanket for balance. Medium wide shot, eye-level, static. ||| {bas} Second character: {yak}. The yak snorts. Medium shot, side view, static. ||| "
+                   f"{bas} She hangs the yak's blanket on the wall. Medium shot, side view, static.").split(" ||| ")
+    assert ["Second character: the yak" in x for x in film] == [True, True, False]
+
+
+def test_genc_olan_antrenor_degildir():
+    bas = "A man of twenty-four, tall, dark brown skin, shaved head, wearing a red boxing shirt, black shorts and red boxing shoes. An old boxing gym with brick walls."
+    film = cizilir(f"{bas} He hits the heavy bag. Medium shot, side view, static. ||| {bas} Second character: the coach, a stout man of about sixty-five, grey stubble, wearing a grey tracksuit and black sneakers. "
+                   "The coach shakes his head. The younger man lowers his fists, breathing hard. Medium shot, side view, static.")
+    assert "The younger man lowers his fists" in film
+
+
+def test_hastane_koridorunda_baba_uyuyan_cocuk_sanilmaz_sonunda_ucu_de_karededir():
+    bas = "A woman of forty-five, warm brown skin, wearing teal scrubs and white clogs. A hospital corridor at four in the morning, white walls, a row of blue chairs."
+    baba = "the father, a man of about thirty-five, messy brown hair, wearing a crumpled grey hoodie, blue jeans and white sneakers"
+    oglan = "the boy, a boy of about four, blond hair, wearing green dinosaur pajamas and grey socks"
+    film = cizilir(f"{bas} Second character: {baba}. Third character: {oglan}. She pushes through the doors. The father jumps up. The boy sleeps across two seats. Medium wide shot, eye-level, static. ||| "
+                   f"{bas} She nods, just once. His knees give way, and he slides down the wall until he sits on the floor. Medium shot, side view, static. ||| "
+                   f"{bas} Second character: {oglan}. The boy wakes, rubbing one eye, and looks from one grown-up to the other. Medium wide shot, eye-level, static, all three of them whole in the frame.").split(" ||| ")
+    assert "Second character: the father" in film[1] and "the boy" not in film[1]
+    assert "Third character: the father" in film[2] and "all three of them" in film[2]
+
+
+def test_kavanozun_kapagi_kazanin_degildir_yaprak_fidanindir():
+    bas = "An elderly woman of eighty, tiny and bent, wearing a purple knitted vest, a long floral skirt and brown boots. A mountain village yard in autumn."
+    kazan = "the copper cauldron, a huge round copper cauldron with two iron handles"
+    film = cizilir(f"{bas} Key object: {kazan}. She stirs the syrup in the copper cauldron. Medium shot, side view, static. ||| {bas} She fills the last glass jar and screws the lid shut. Medium shot, side view, static.")
+    assert "screws the lid shut" in film and film.count("Key object:") == 1
+    fidan = "the plant, a small green seedling with two round leaves in a clear glass jar of dark soil"
+    film = cizilir(f"{bas} Key object: {fidan}. She holds the glass jar against the window. Medium shot, side view, static. ||| {bas} A third leaf has opened, no bigger than a fingernail. Medium shot, side view, static.")
+    assert "A third leaf of the plant has opened" in film and film.count("Key object: the plant") == 2
+
+
+def test_yerin_sahibi_isi_yazilmayan_kahramandir():
+    bas = "A man of fifty-two, silver hair, wearing a black three-piece suit and polished black shoes. The office of a bank director, dark wood, a green desk lamp."
+    temizlikci = "the cleaner, a woman of about forty, brown ponytail, wearing a light blue work dress and white sneakers"
+    assert not d._baskasi(bas, "The director holds out the last spoon.", temizlikci) and d._baskasi(bas, "The doctor holds out the last spoon.", temizlikci)
+    assert d._baskasi(bas, "He enters the baker's shop.", temizlikci)          # olayda girilen dükkânın sahibi içeride olabilir
+
+
+@pytest.mark.parametrize("cumle", ["It is not a child.", "Neither of them breathes.", "Across the river somebody answers on a pot.", "Somewhere in the dark someone laughs."])
+def test_cizilmeyecek_soz_kareden_cikar(cumle):
+    bas = "A girl of nine, two short braids, wearing an orange T-shirt, a green skirt and yellow sandals. A wooden house on stilts above a river."
+    film = sozsuz(f"{bas} She holds the radio. Medium shot, side view, static. ||| {bas} The radio slips into the water. {cumle} Medium shot, side view, static.")
+    assert cumle not in film and "The radio slips into the water." in film
+
+
+def test_arkadan_gelen_ses_kisi_sayilmaz():
+    bas = "A man in his late twenties, short red hair, wearing a yellow firefighting jacket and black boots. The attic of a wooden house, old toys."
+    assert not d._baskasi(bas, "A voice calls for help from behind the boxes, hoarse and polite.") and d._baskasi(bas, "A voice calls and a man steps out.")
+
+
+def test_coban_kopeginin_adi_iki_kez_yazilmaz():
+    assert k.turunu_yaz("The sheepdog circles her twice.") == "The sheepdog circles her twice." and k.turunu_yaz("The beagle circles her twice.") == "The beagle dog circles her twice."

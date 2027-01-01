@@ -176,6 +176,13 @@ def kadraji_say(metin: str) -> str:
         olay = _es_adiyla(f"{bas} {olay}", burada[0].split(": ", 1)[1])[len(bas) + 1:] if len(burada) == 1 else olay          # "The soldier stops": general
         if len(burada) != 1 or _baskasi(bas, olay, " ".join(burada)) or (_HAYVAN_ADI & {*re.findall(r"[a-z]+", olay.lower())}) - bilinen:
             continue
+        # "The boy looks from one grown-up to the other ... all three of them whole in the frame" (doktor, baba ve oğlu, 2 Ocak): filmde tam üç kişi varsa eksik olan, o sahnede anılmayan üçüncüdür.
+        # Kadraj cümlesi bütün sahnelerde aynıysa bir şey söylemez; giden ya da yalnız kalan varsa da eklenmez
+        uclu = [x for x in c if KAMERA.search(x) and re.search(r"\b(?:all|the)\s+three(?:\s+of\s+them)?\s+(?:\w+\s+)?(?:whole\s+)?in\s+(?:the\s+)?(?:frame|shot|view)\b", x, re.I)]
+        kalan = [a for a in yanlar if not burada[0].split(": ", 1)[1].lower().startswith(f"{a},")]
+        if uclu and len(yanlar) == 2 and len(kalan) == 1 and uclu[0] not in ortak and not re.search(r"\b(?:alone|gone|left|leaves|away|disappear\w*|vanish\w*|without|misses|remembers|nobody|no\s+one|empty|dead|died|grave|photo\w*)\b", olay, re.I):
+            c.insert(c.index(burada[0]) + 1, f"Third character: {yanlar[kalan[0]]}")
+            continue
         c[:] = [re.sub(r"\b(?:all|the)\s+three(?:\s+of\s+them)?(?=\s+(?:\w+\s+)?(?:whole\s+)?in\s+(?:the\s+)?(?:frame|shot|view)\b)", "both of them", x, flags=re.I) if KAMERA.search(x) else x for x in c]
     return " ||| ".join(" ".join(c) for c in sahneler)
 
@@ -812,7 +819,7 @@ def sahnede_kalan(metin: str) -> str:
             y, genc = (sirali[0], True) if re.fullmatch(_CIRAK_SOZU, ad) else (sirali[1], False)
             uygun = _yasi_kac(y[1]) <= 35 if genc else _yasi_kac(y[1]) >= 30 and not re.fullmatch(_MESLEKSIZ, y[2].split()[-1], re.I)
             return y if uygun and not (ad == "mistress" and cinsi(y[1]) == "E") and not re.search(rf"\bthe\s+(?:[\w-]+\s+)?{re.escape(y[2])}\b", x, re.I) else None
-        if kisi and not {*sifat} - {"old", "young", "elderly", "aged", "little", "small", "tiny", "big", "tall", "short", "thin", "sick", "sleeping", "poor", "other"}:
+        if kisi and not {*sifat} - {"old", "young", "older", "younger", "elder", "elderly", "aged", "little", "small", "tiny", "big", "tall", "short", "thin", "sick", "sleeping", "poor", "other"}:
             return None          # "the old man", "the woman": denetçi bunları zaten tanır
         g = "E" if re.fullmatch(r"man|boy|newsboy|schoolboy|mailman|lad|fellow|\w+sman|workman|repairman|handyman", ad) else "D" if re.fullmatch(r"woman|girl|schoolgirl|craftswoman", ad) else ""
         # "The islander slaps her knee", "The muddy scientist slides down the slope on her back"

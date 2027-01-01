@@ -1041,7 +1041,7 @@ def test_parcasi_ya_da_isi_baskasininsa_soz_kalir(bas, yanlar, ilk, olay):
 def test_filmin_tek_kopegi_cinsiyle_de_anilir():
     """Gaydacının çoban köpeği (1 Ocak): "The collie chases it" cümlesinde köpek kendini kovalıyordu, kovalanan faredir."""
     son = _botta(GAYDACI, [COBAN_KOPEGI], "The sheepdog covers its ears.", "A mouse jumps out. The collie chases it around the stone.")
-    assert "The dog chases it around the stone." in son[1] and "one blue eye" in son[1]
+    assert "The sheepdog chases it around the stone." in son[1] and "one blue eye" in son[1]
     assert "the collie dog" in _botta(GAYDACI, [COBAN_KOPEGI], "The sheepdog covers its ears. A collie barks.", "He waves at the collie.")[1]
 
 

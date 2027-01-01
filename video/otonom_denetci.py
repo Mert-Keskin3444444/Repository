@@ -497,12 +497,33 @@ def _yasi_ters(ilk: str, ikinci: str, once: str) -> bool:
     return bool(re.search(r"\b(?:old|elderly|aged|grand(?:father|mother|pa|ma))\b" if genc else r"\b(?:young|teen\w*)\b", ilk, re.I))
 
 
+_GIYSININ_ISI = tuple((re.compile(rf"\bwearing\b.*\b(?:{x})\b", re.I | re.S), y) for x, y in (
+    (r"scrubs|stethoscope|surgical\s+(?:cap|gown|mask)|(?:white|lab)\s+coat", "doctor surgeon nurse physician medic"), (r"lab\s+coat", "scientist chemist researcher"),
+    (r"boxing\s+(?:gloves|shorts|shirt|shoes|robe|boots)", "boxer fighter"), (r"space\s?suit", "astronaut cosmonaut"), (r"chef['’]?s?\s+(?:hat|jacket|coat|uniform)", "chef cook"),
+    (r"wet\s?suit|diving\s+suit", "diver surfer"), (r"(?:firefighter|firefighting|fireproof|fire)\s+(?:suit|jacket|coat|helmet|gear)", "firefighter fireman"), (r"police\s+(?:uniform|cap|hat|jacket)", "officer policeman policewoman cop"),
+    (r"(?:army|military|camouflage)\s+(?:uniform|jacket|fatigues|coat)|fatigues", "soldier"), (r"flight\s+suit|flying\s+(?:cap|helmet|jacket)|aviator\s+(?:cap|helmet|goggles)", "pilot aviator"),
+    (r"(?:judo|karate)\s+(?:gi|uniform)|\bgi\b", "fighter"), (r"tutu|pointe\s+shoes|ballet\s+(?:shoes|slippers)", "dancer ballerina"), (r"leotard", "gymnast dancer"), (r"armou?r|chain\s?mail|breastplate|cuirass|tabard", "knight warrior soldier"),
+    (r"(?:racing|race)\s+(?:suit|helmet|overalls)", "driver racer"), (r"(?:football|soccer|basketball|baseball|hockey)\s+(?:jersey|shirt|uniform|shorts|boots|cleats)|goalkeeper\s+gloves", "player footballer goalkeeper striker"),
+    (r"(?:climbing|hiking|mountaineering)\s+(?:jacket|boots|harness|helmet|gear)", "climber hiker mountaineer"), (r"running\s+(?:shoes|shorts|vest)", "runner"), (r"hard\s+hat|reflective\s+vest|safety\s+helmet", "worker builder"),
+    (r"cowboy\s+(?:hat|boots)", "cowboy rider cowgirl"), (r"riding\s+(?:boots|helmet|jacket)", "rider"), (r"clown\s+\w+|red\s+rubber\s+nose", "clown"), (r"waiter['’]?s?\s+(?:vest|jacket|uniform)", "waiter")))
+
+
+_YER_ADLARI = (r"(?:workshop|studio|shop|store|bakery|forge|smithy|hut|cabin|cottage|house|home|apartment|kitchen|bedroom|room|attic|office|study|library|laboratory|lab|tent|wagon|caravan|garage|garden|yard|courtyard|"
+               r"stable|barn|farm|farmhouse|shed|cell|chamber|mill|greenhouse|boathouse|cellar|basement|salon|parlou?r|mansion|villa)")
+_YERIN_SAHIBI = re.compile(rf"\b(?P<y>{_YER_ADLARI})\s+of\s+(?:an?|the)\s+(?:(?!(?:who|that|where|and|or)\b)[\w-]+\s+){{0,3}}?[\w'’-]+(?:\s+(?:family|couple|widow|widower))?(?=\s*(?:[,.;:]|$)|\s+(?:with|in|at|on|near|by|during|under|above|beside|from|"
+                           rf"filled|full|lit|before|after|overlooking)\b)(?!,?\s+(?:who|where)\b)|\b(?:an?|the)\s+(?:[\w-]+\s+){{0,3}}?[\w-]+['’]s?\s+(?:(?:old|small|little|tiny|quiet|dim|wooden|stone|cluttered|narrow)\s+){{0,2}}"
+                           rf"(?P<s>{_YER_ADLARI})\b(?!['’])", re.I)
+
+
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez
     ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+)?voices?\s+(?:crackles?|hisses|booms?|comes?|speaks?|answers?|sounds?|calls?|breaks?|rasps?|echo(?:es)?)\s+(?:\w+\s+)?(?:from|out\s+of|through|over|on)\s+the\s+"
                   r"(?:[\w-]+\s+)?(?:radio|receiver|speakers?|loudspeaker|phone|telephone|walkie-talkie|headset|intercom|set|box|earpiece)\b", "sound crackles", ozel, flags=re.I)
+    # "A voice calls for help from behind the boxes" (itfaiyeci ve papağan, 2 Ocak)
+    ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+){0,2}?voices?\s+(?:\w+ly\s+)?(?:calls?|cries|shouts?|screams?|sings?|whispers?|answers?|laughs?|says?|speaks?|begs?|asks?|hums?|groans?|sobs?)\b[^.;]*?\s(?:from|behind|inside|beyond|outside|somewhere|below|above)\b",
+                  "sound comes from", ozel, flags=re.I)
     # "Children's voices ring up from the street" (terzi nine, 1 Ocak): yalnız duyulur, karede değildir
     ozel = re.sub(r"\b(?:the\s+|some\s+|distant\s+)*(?:children|kids|women|men|people|neighbou?rs|strangers|soldiers|sailors|workers|guests)['’]s?\s+(?:(?:distant|muffled|happy|loud|far-off)\s+)?"
                   r"(?:voices?|laughter|shouts?|cries|singing|songs?|footsteps|screams?|cheers|chatter|applause)\b", "sounds", ozel, flags=re.I)
@@ -515,6 +536,16 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A dark tomb in the Valley of the Kings" (mezar soyguncusunun oğlu, 1 Ocak): yer adı, krallar karede değildir
     yeri = re.compile(r"\b(Valley|Temple|Bridge|Gate|Hall|Tower|Square|Street|Palace|House|Isle|Island|Bay|Cape|Church|Mosque|Tomb|Well)\s+of\s+(?:the\s+)?(?:[A-Z][\w-]+\s+)?[A-Z][\w-]+")
     bas, ozel = yeri.sub(r"\1", bas), yeri.sub(r"\1", ozel)
+    # "Her dark eyes reflect a thousand points of light" (uzay gemisindeki fidan, 2 Ocak): gözde parlayan ışıktır, ayna değil
+    ozel = re.sub(r"\b(eyes?|pupils?|glasses|spectacles|goggles|visor|helmet|lenses)\s+(?:\w+ly\s+)?reflect(?:s|ing)?\s+(?=(?:[\w-]+\s+){0,6}?(?:light|lights|points?|stars?|fire|flames?|glow|screens?|sky|sea|waves|water|sun|moon|city|candles?|lanterns?|"
+                  r"lamps?|colou?rs|snow|sparks|embers|neon)\b)", r"\1 shine with ", ozel, flags=re.I)
+    # "lines it up with the others on the fence" (pekmez kaynatan nine, 2 Ocak): ötekiler kavanozdur
+    ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|drops?|arranges?|piles?|tucks?|pins?|slides?|stores?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,3}?[\w-]+)\s+(?:up\s+|down\s+|back\s+|in\s+)?"
+                  r"(?:with|among|beside|next\s+to|on\s+top\s+of|between|to|behind|under|above))\s+the\s+others?\b", r"\1 it", ozel, flags=re.I)
+    # "The workshop of a medieval clockmaker" (saatçi ile sultan, 2 Ocak): yerin sahibi kahramandır ya da karede yoktur; filmin bütün kişi ve el soruları düşüyordu
+    # "The office of a bank director ... The director holds out the last spoon" (kasadaki reçel, 2 Ocak): tarifinde işi yazmayan kahramanın işini yeri söyler
+    sahibi = {re.findall(r"[a-z]+", re.sub(r"['’]s?\s.*$", "", re.sub(r"^.*?\bof\s+", "", m[0]) if m["y"] else m[0]).lower())[-1] for m in _YERIN_SAHIBI.finditer(bas)}
+    bas = _YERIN_SAHIBI.sub(lambda m: m["y"] or f"the {m['s']}", bas)          # olayda "He enters the baker's shop": fırıncı içeride olabilir
     bas = re.sub(r"\b(?:Viking|Samurai|Roman|Aztec|Spartan)(?=\s+(?:age|era|times|ship|longship|village|hall|camp|settlement|empire|city|temple|boat|harbou?r)\b)", "old", bas, flags=re.I)          # "a beach in the Viking age" (1 Ocak)
     # "A painting table stands on the left" (porselen ressamı, 1 Ocak): tablo değil masadır, filmin hiçbir sahnesinde kişi sorulmuyordu
     bas, ozel = (re.sub(r"\b(?:painting|drawing)(?=\s+(?:tables?|desks?|boards?|studio|workshop|room|class|lesson|brush(?:es)?|tools|supplies|kit|apron)\b)", "work", x, flags=re.I) for x in (bas, ozel))
@@ -583,6 +614,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.update({*re.findall(r"[a-z]+", ilk.lower()), "siblings", "pair"}, ("twins",) if re.search(r"\btwins?\b", ilk, re.I) else (), ("kids", "children") if k._COCUK_SOZU.search(ilk) else ())
     # "A woman ..., wearing a white doctor's coat": sahnede "the doctor" kahramanın kendisidir
     adlar.update(x.lower() for x in re.findall(r"\b([a-z]+)['’]s\s+(?:[\w-]+\s+){0,2}?(?:coat|uniform|hat|apron|outfit|suit|jacket|helmet|cap|robe|habit|gown|scrubs)\b", ilk))
+    # "wearing teal scrubs ... He offers the doctor a chocolate", "red boxing shoes ... against the boxer's chest" (2 Ocak): tarifte iş yazmaz, giysisi söyler; başka biri sanılıp bütün kişi ve el soruları düşüyordu
+    adlar.update(y for kalip, isler in _GIYSININ_ISI if kalip.search(ilk) and not kalip.search(ikinci) for y in isler.split() if not re.search(rf"\b{y}\b", ikinci, re.I))
+    adlar.update(x for x in sahibi if _insan(bas) == 1 and re.fullmatch(_MESLEK, x) and not re.search(rf"\b{x}\b", ikinci, re.I))
     adlar.update(k._yakinligi(bas, ikinci))         # "The granddaughter hugs her grandfather": kahramanın kendisidir, kişi ve el soruları düşmesin
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or

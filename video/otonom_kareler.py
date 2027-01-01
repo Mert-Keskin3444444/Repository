@@ -204,7 +204,7 @@ _INSAN_COBAN = re.compile(r"\b(?:german|belgian|dutch|australian|anatolian)\s+sh
 _CINS_ARDI = (r"(?=\s*(?:[,.;!?]|$|['’]s\b)|\s+(?:with|who|that|which|whose|named|called|is|was|has|and|or|but|as|while|in|on|at|from|of|to|into|onto|under|over|beside|behind|near|through|across|"
               r"along|against|wearing|(?:\w+ly\s+)?\w*[^\Ws]s)\b)")
 CINSLER = (
-    (re.compile(rf"\b(?<!\bin\s)(?<!\bnear\s)(?<!\bof\s)(?<!\bfrom\s)(?<!\boutside\s)({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),           # "a village near Akita" kenttir
+    (re.compile(rf"\b(?<!\bin\s)(?<!\bnear\s)(?<!\bof\s)(?<!\bfrom\s)(?<!\boutside\s)({_CINSI}){_CINS_ARDI}", re.I), lambda m: m[1] if m[1].lower().endswith("dog") else f"{m[1]} dog"),           # "a village near Akita" kenttir
     (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|(?<!\bthe\s)tomcat|maine\s+coon|ragdoll\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears|purrs?)\b)|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|"
                 rf"ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
     # "the swallow, a small dark blue swallow with a forked tail" (mozaik ustası, 1 Ocak): hayvan sayılmıyor, üç kişilik karede kişi sorusu düşüyordu
@@ -859,7 +859,7 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
 # "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede
 # verilen nefes inen omuzdur. Eline, cama, ateşe üfleyen, duman çıkaran ve hayvan olduğu gibi kalır.
 _VERILEN_NEFES = re.compile(r"\b(?:(?P<e>exhal(?:es|ing)|breath(?:es|ing)\s+out)(?:\s+(?:(?:a|an|one|his|her)\s+)?(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?|air)\b|(?:\s+\w+ly\b){0,2}(?:\s+(?:in|with)\s+relief\b)?)|"
-                            r"(?P<l>let(?:s|ting)\s+out|releas(?:es|ing)|blow(?:s|ing)\s+out)\s+(?:a|an|one|his|her)\s+(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?)\b)(?:\s+of\s+relief\b)?"
+                            r"(?P<l>let(?:s|ting)\s+out|releas(?:es|ing)|blow(?:s|ing)\s+out)\s+(?:a|an|one|his|her)\s+(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?)\b)(?:\s+of\s+relief\b)?(?:\s+(?:\w+ly\s+)?through\s+(?:(?:his|her|pursed|parted|clenched|the)\s+)+(?:nose|nostrils|lips|teeth|mouth)\b)?"
                             r"(?!\s+(?:(?:[\w-]+,?\s+){0,4}?(?:smoke|fire|flames?|steam|bubbles?|breaths?)|on|onto|into|over|against|at|across)\b)", re.I)
 
 
