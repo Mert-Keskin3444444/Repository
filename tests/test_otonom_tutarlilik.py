@@ -1722,6 +1722,7 @@ def test_ayazda_kizaran_yuz_kiragi_tutmaz(metin, beklenen):
     ("a bald head and red cheeks, wearing an apron", "a bald head and a healthy complexion, wearing an apron"),
     ("a round belly, bright red cheeks, thick white moustache", "a round belly, a healthy complexion, thick white moustache"),
     ("round, rosy cheeks and a smile", "round cheeks and a smile"), ("chubby red cheeks", "chubby cheeks"),
+    ("Her cheeks turn red.", "Her cheeks are flushed."), ("The child's cheeks glow pink.", "The child's cheeks are flushed."),
     ("Her cheeks are red, his brows pull together.", "Her cheeks are flushed, his brows pull together."), ("His rosy cheeks glow.", "His flushed cheeks glow."),
     ("cheeks and nose red from the cold", "cheeks and nose flushed from the cold"), ("A rosy-cheeked old man", "An old man"), ("two red-cheeked boys", "two boys"),
     ("blue eyes and cold, rosy cheeks, wearing a coat", "blue eyes and a healthy complexion, wearing a coat"), ("Her cold red cheeks shine.", "Her flushed cheeks shine."),
