@@ -477,6 +477,7 @@ test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final
   assert.match(yaz([SUR, ATLA, CIK], {}, "noir")[0], /drives the motorcycle/);
   // Yalnız "wooden" denen kayık rengini söylememiştir; dünyada anılan, sepeti üstünde tarif edilen taşıt da aynı renktedir (226, 76, 232. denemeler).
   const kayik = yaz(["She sands the curved edge of the wooden boat", "She pushes the heavy wooden boat off the rocks, back bending", CIK]);
+  assert.match(yaz(["She leans forward in the swaying boat", "She pulls the wooden boat ashore, back bending", CIK])[0], /in the swaying brown wooden boat/);
   assert.ok(/of the brown wooden boat/.test(kayik[0]) && /pushes the heavy brown wooden boat/.test(kayik[1]), kayik.join("\n"));
   const kiyi = yaz(["She unties the knots on the boat", "She pushes the boat off the rocks, back bending", CIK], { dunya: "A rocky shore with wet dark stones. The small wooden boat lies on the left, the tall lighthouse stands on the right. A pale sky. Soft daylight" });
   assert.ok(/The small brown wooden boat lies on the left/.test(kiyi[0]) && /pushes the brown wooden boat/.test(kiyi[1]), kiyi.join("\n"));
@@ -1333,4 +1334,17 @@ test("kamera yazılmayınca binici bindiği şeyle yandan izlenir, merdiven inen
   const yaz = (is) => olc({ ...paket(), sahneler: paket().sahneler.map((s, i) => (i ? s : { ...s, prompt: `${is}. The wind pulls at his coat.` })) }, "duygu", "Köyün ustası yola çıkar").sahneler[0].prompt;
   for (const [x, r] of [["He drives the dark green motorcycle rapidly toward the cracking bridge", /tracking shot from the side, moving beside him at the same speed, eye-level, him and the motorcycle both whole/], ["He rows the small wooden boat through the waves toward the cliffs", /him and the boat both whole/], ["He flies down the steep slope on the bicycle", /him and the bicycle both whole/], ["He steers the horse down the rocky slope", /him and the horse both whole/], ["He swims toward the sinking ship", /tracking shot from the side/], ["He descends the stone stairs rapidly", /from the side, moving beside him at running speed/], ["He makes his way through the crowd", /tracking shot/], ["He crosses the street with a tray", /from the side, moving beside him at walking speed, eye-level, him whole/], ["He walks across the swaying rope bridge", /tracking shot from the side/]]) assert.match(yaz(x), r, x);
   for (const x of ["He drives the iron nail into the wooden board", "He rides the carousel horse, laughing", "He guides the thread through the needle", "He repairs the bicycle on the side of the road", "He moves the lantern toward the wall"]) assert.doesNotMatch(yaz(x), /tracking/, x);
+});
+
+test("iri ama sığan hayvan da kadrajda sayılır: yılan ve anne aslan bütün görünür, ejderha zorlanmaz (46, 86. denemeler)", () => {
+  const yap = (ad, tarif, cumle) => olc(paket({ ikinci: { ad, tarif }, sahneler: [0, 1, 2].map(() => ({ yer: "", ara: "", seslendirme: "Köylü yılanın yanında durdu!", prompt: `${cumle}. Dust drifts past. Medium wide shot, eye-level.` })) }), "sinematik", "Köylü yılanla karşılaşır").sahneler[1].prompt;
+  assert.match(yap("the snake", "a huge snake with olive green scales, darker bands along its back and a flat head", "He pushes the rusty knife into the gap beside the snake, back bending"), /him and the snake both whole in the frame/);
+  assert.doesNotMatch(yap("the dragon", "a colossal dragon with obsidian scales, leathery wings and a long tail", "He pushes the heavy stone toward the dragon, back bending"), /him and the dragon both whole in the frame/);
+  const aslan = olc(paket({ karakter: "A young lion cub with a soft golden-tan coat and small rounded ears, four sturdy legs, a short tufted tail and amber eyes", ikinci: { ad: "the mother lion", tarif: "a massive, powerful adult lioness with a scarred muzzle and thick tawny fur" }, sahneler: ["The lion cub walks through the dry grass, nose low", "The lion cub stops and looks around", "The mother lion emerges from the shadows, moving toward the cub. The cub's posture relaxes"].map((x) => ({ yer: "", ara: "", seslendirme: "Yavru aslan sürüsünü arıyordu!", prompt: `${x}. Dry grass bends under its feet. Medium wide shot, eye-level.` })) }), "doga", "Aslan yavrusu sürüsünü kaybediyor").sahneler[2].prompt;
+  assert.match(aslan, /it and the mother lion both whole in the frame/);
+});
+
+test("köşeli ayraç görüntü metnine girmez (119. deneme)", () => {
+  const { metin } = olc(paket({ karakter: ADAM.replace("sand-colored linen coat", "[cobalt blue] linen coat") }));
+  assert.ok(/cobalt blue linen coat/.test(metin) && !/[[\]]/.test(metin), metin.slice(0, 400));
 });
