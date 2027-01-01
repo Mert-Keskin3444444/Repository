@@ -1895,6 +1895,9 @@ def giysi_notu(metin: str) -> tuple[str, str]:
 
 def cikardigi(tarif: str, oteki: str, ozel: str) -> list[str]:
     """Kişinin bu sahnede üstünden çıkan şapkası ya da montu ("straw hat"in "hat"i). İki kişide de aynı addan varsa hangisi olduğu bilinmez."""
+    from otonom_giyilen import duz_soz
+
+    ozel = duz_soz(ozel, {_ad(x): x for x in (tarif, oteki) if x and _ad(x)})          # "She unbuttons her coat and lets it fall" -> "She takes off her coat"
     adlar = dict.fromkeys(x.lower() for m in _CIKARIR.finditer(ozel) for a, x in m.groupdict().items() if x and a not in ("onun", "tut"))
     # "The welder lowers her mask": kaynak maskesi inince yüz örtülür
     if "mask" in adlar and re.search(r"\bweld", f"{tarif} {ozel}", re.I) and not re.search(r"\b(?:lift|flip|push|tak|remov|tear|rip)\w*\s+(?:(?:up|off)\s+)?(?:his|her|the)\s+(?:[\w-]+\s+){0,3}?mask\b", ozel, re.I):

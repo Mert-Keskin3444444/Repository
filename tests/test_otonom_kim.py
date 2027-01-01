@@ -1157,3 +1157,17 @@ def test_golf_pantolonu_giyen_cocuga_ikinci_pantolon_yazilmaz():
     """Gazeteci çocuk (1 Ocak): "patched knickers" yazan tarife iki kez "plain dark grey trousers" ekleniyordu."""
     son = _botta(GAZETECI_COCUK, [BOKSOR], "The boxer walks past.", "The boy waves.")
     assert "patched knickers" in son[0] and "dark grey trousers" not in son[0].split("Second character:")[0]
+
+
+@pytest.mark.parametrize("olay, kizin, dedenin", [
+    ("The grandfather helps her out of the coat.", ["coat"], []),
+    ("The eagle plucks the hat from her head.", ["hat"], []),
+    ("The grandfather carries the coat over his arm.", [], ["coat"]),          # iki montlu kişi: kolundaki kendisininkidir
+    ("She opens her coat and smiles.", [], []),
+    ("She lets her hat slip low over her eyes.", [], []),
+])
+def test_baska_sozle_cikan_mont_ve_sapka(olay, kizin, dedenin):
+    """"helps her out of the coat" (1 Ocak): giysi sahnede çıkıyor, o sahnenin kendi tarifi onu giyili sayıyordu."""
+    kiz = "A girl of nine with red braids, wearing a yellow coat, a straw hat, blue jeans and red boots."
+    dede = "the grandfather, a man of seventy with a grey beard, wearing a brown coat, black trousers and black shoes."
+    assert k.cikardigi(kiz, dede, olay) == kizin and k.cikardigi(dede, kiz, olay) == dedenin
