@@ -10,6 +10,7 @@ const SORDU = new RegExp(`(?<!${H})(?:ka[cç]|ne (?:eder|yapar|kadar|olur)|hesap
 const SOZLE = [[/(?:ile|ve) ([-\d.]+) ?(?:n[ıi]n )?(?:[cç]arp[ıi]m[ıi]|[cç]arp)/u, "* $1"], [/(?:[cç]arp[ıi]|kere|kez|defa|×)/u, "*"], [/(?:b[oö]l[uü]|÷)/u, "/"], [/art[ıi]/u, "+"], [/eksi|[cç][ıi]kar(?:t|sa)?/u, "-"]].map(([r, y]) => [new RegExp(`(?<!${H})${r.source}(?!${H})`, "gu"), y]);
 const SAYI = "(-?\\d+(?:\\.\\d+)?)", EK = "(?: ?['’]?(?:n?[ıiuü]n|[ys]?[ıiuüae]|s?[ıiuü]n[ae]|[dt][ae]n?))?", BIRIM = "(?: ?(tl|lira|dolar|euro|\\$|₺|€)(?:n[ıi]n|[ıiuü]n|y?[ae])?)?";
 const tam = (x) => new RegExp(`^${x}$`, "u"), N = `${SAYI}${EK}${BIRIM}${EK}`, Y = `% ?${SAYI}${EK}`;
+const US = tam(`${SAYI}${EK} (kare ?k[oö]k[uü]?|karesi|k[uü]p[uü]|yar[ıi]s[ıi]|[cç]eyre[gğ]i)`);
 const YUZDESI = tam(`${N} ${Y}`), KACI = tam(`${N} ${N} %`), KACI_TERS = tam(`${N} % ${N}`), DEGISIM = tam(`${N} ${Y} ?(?:(zaml?[ıi]?|art[ıi][sş]|art[ıi]r|art[ıi]nca|artarsa|artsa|ekle(?:nirse|rsek)?|kdv(?: ekle)?|fazlas[ıi])|(indirim(?:li|le)?|iskonto|d[uü][sş](?:erse|se|[uü]nce|[uü]r)?|azal(?:[ıi]rsa|sa|t)|eksi[gğ]i|eksilt))`);
 
 /** 1234567.891 → "1.234.567,89" */
@@ -54,6 +55,10 @@ export function hesapCevabi(metin) {
   if (yuzdeKaci) {
     const ters = x.match(KACI_TERS), [, a, , b] = x.match(KACI) || (ters && [0, ters[3], 0, ters[1]]) || []; // "80, 200 ün yüzde kaçı" ve "200 ün yüzde kaçı 80"
     return Number(b) ? `Yüzde ${sayiYaz((Number(a) / Number(b)) * 100)} eder.` : "";
+  }
+  if (sordu && (m = x.match(US))) {
+    const n = Number(m[1]), sonuc = { kare: n ** 2, kup: n ** 3, kok: n < 0 ? NaN : Math.sqrt(n), yari: n / 2, ceyrek: n / 4 }[/k[oö]k/u.test(m[2]) ? "kok" : /^kare/.test(m[2]) ? "kare" : /^k[uü]p/u.test(m[2]) ? "kup" : /^yar/.test(m[2]) ? "yari" : "ceyrek"];
+    return Number.isFinite(sonuc) ? `${sayiYaz(sonuc)} eder.` : "";
   }
   if ((m = x.match(DEGISIM))) {
     const n = Number(m[1]), fark = (n * Number(m[3])) / 100, b = birimi(m[2]);

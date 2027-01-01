@@ -51,6 +51,9 @@ export const dogruMu = (cagrilar, [is, deger]) => {
   return liste.length === 1 && liste.every((x) => (x.is === is || (is === "ekran" && x.is === "dugme_bas")) && (!deger || x.deger === deger));
 };
 
+/** Kusuru iki çağrıyla bildirse de videoya kaydettiyse söz anlaşılmıştır: bu yanlış sayılıyor, bot kendini olduğundan zayıf gösteriyordu. */
+export const anladiMi = (s, g) => dogruMu(s.cagrilar, g) || (g[0] === "sorun_bildir" && /KAYDETTİM/.test(s.isler?.[0] || ""));
+
 const yazdir = (gorevler) => [{ role: "user", content: `The owner of a Telegram bot makes and publishes videos with it. Write how the owner would ask for each of these ${gorevler.length} things, in Turkish.
 The owner types fast on a phone: everyday spoken Turkish, 4 to 14 words, no punctuation, no capitals, small typos, often without the official name of the thing. Each message must ask for exactly that one thing and be clear enough that a friend who knows the bot would understand it. If the thing is opening a screen, he asks to see or open it. No names, phone numbers or private details.
 ${gorevler.map(([, , ne], i) => `${i + 1}. ${ne}`).join("\n")}
@@ -84,7 +87,7 @@ export async function alistirma({ dosyalar, sira, sor, yaz = () => {} }) {
         return void yaz(`Alıştırma yarıda kaldı: ${s.hata.slice(0, 120)}`);
       }
       if (!s.soruldu && !s.cagrilar.length) continue; // söz yapay zekâya gitmeden ekranı açtı
-      if (dogruMu(s.cagrilar, g)) {
+      if (anladiMi(s, g)) {
         sonuc.n++, sonuc.dogru++;
         yaz(`✓ "${soz}" → ${g[2]}`);
         continue;
@@ -105,7 +108,7 @@ export async function alistirma({ dosyalar, sira, sor, yaz = () => {} }) {
         sonuc.n--;
         continue;
       }
-      const oldu = dogruMu((await dene(soz, [{ ts: 1, ...ders }])).cagrilar, g);
+      const oldu = anladiMi(await dene(soz, [{ ts: 1, ...ders }]), g);
       if (oldu) sonuc.dersler.push(ders);
       yaz(`✗ "${soz}" → istenen: ${g[2]}; ${s.isler[0] || s.yanit.replace(/\s+/g, " ").slice(0, 200)}; ${oldu ? "ders oldu" : "dersle de anlaşılmadı"}`);
     }

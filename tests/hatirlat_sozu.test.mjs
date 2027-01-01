@@ -201,6 +201,18 @@ test("model saati yanlış yazsa da Mert'in sözündeki saat geçer: tek seferli
   assert.match(await s.yaz("gece 12 den sabah 8 e kadar bildirim atma"), /00:00-08:00/);
 });
 
+test("kötü başlık söylenince ne olsun diye sorulmaz, o videoya üç öneri yazılır", async () => {
+  const b = kur();
+  b.store.set("uretim_gecmis", JSON.stringify([{ id: "x1", videoId: "vid12345678", baslik: "Kedi", durum: "yayinda", ts: SIMDI - 20 * 3600000 }]));
+  const yanit = await b.yaz("dün attığın videonun başlığı kötüydü değiştirsene");
+  assert.match(yanit, /yeni başlıklar yazıyorum/);
+  assert.equal(b.ai.length, 0, "ne istediği modele sorulmaz");
+});
+
+test("kare, küp, karekök ve yarı", () => {
+  for (const [s, y] of [["3 ün karesi kaç", "9 eder."], ["4'ün küpü kaç eder", "64 eder."], ["81 in karekökü kaç", "9 eder."], ["250 nin yarısı kaç", "125 eder."], ["3 ün karesi", ""], ["videonun 3. karesi kaç saniyede", ""]]) assert.equal(hesapCevabi(s), y, s);
+});
+
 test("yüzde ve dört işlem kodla hesaplanır; içinde başka söz olan cümle hesap sorusu sayılmaz", async () => {
   for (const [soz, yanit] of [["250 nin yüzde 18i kaç", "45 eder."], ["1500'ün %20'si ne kadar", "300 eder."], ["5 milyonun yüzde 2 si", "100.000 eder."], ["1000 liraya yüzde 20 indirim", "800 lira eder. İndirim 200 lira."], ["1000 liraya yüzde 20 zam gelirse ne olur", "1.200 lira eder. Artış 200 lira."], ["80 200 ün yüzde kaçı", "Yüzde 40 eder."], ["200 ün yüzde kaçı 80", "Yüzde 40 eder."],
     ["45 çarpı 12", "540 eder."], ["100 bölü 3 kaç", "33,33 eder."], ["12*45+3 kaç", "543 eder."], ["(3+4)*2=", "14 eder."], ["2,5 çarpı 4", "10 eder."], ["3 bin 500 artı 20", "3.520 eder."], ["1000 eksi 250 kaç kalır kanka", "750 eder."], ["7x8 kaç", "56 eder."]]) assert.equal(hesapCevabi(soz), yanit, soz);
