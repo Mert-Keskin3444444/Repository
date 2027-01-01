@@ -1233,3 +1233,22 @@ test("gündelik, masal ve eski çağ konuları: satırı olmayan konu kalmasın,
     ["istanbulda tramvay", "Eski tramvay"], ["ev yanıyor kedi kaçıyor", "Kedi evi"],
   ]) assert.ok(!konununYontemi(konu).startsWith(olmaz), `${konu}: ${olmaz}`);
 });
+
+test("meslek ve hayat anı konuları: satırı olmayan konu kalmasın, eski satır yanlış konuyu almasın (54. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const [konu, bas] of [
+    ["polis çocuğa pasta alıyo", "Polis çocuğun boyuna"], ["müdür okulu boyuyo", "Müdür ceketini"], ["balıkçı şişe buluyo", "Şişe yarı kuma"], ["yazar kalemini kaybediyo", "Yazarın masası"], ["şair şiirini yakıyo", "Kâğıt sobanın"], ["müzisyen sahneye çıkamıyo", "Kulis dar"],
+    ["sporcu madalyasını satıyo", "Madalya kadife"], ["astronot kızına el sallıyo", "Kalkıştan önce"], ["bilim insanı formülü unutuyo", "Profesör karatahtanın"], ["kaşif haritayı kaybediyo", "Harita rüzgârda"], ["arkeolog kemik buluyo", "Arkeolog toprağı"],
+    ["asker yolu gözleyen nişanlı", "Yol gözleyen"], ["babasını ilk kez gören çocuk", "İlk karşılaşmada"], ["ölen eşinin mesajını dinleyen adam", "Kişi yatağın kendi"], ["son bayram", "Bayram sofrası"], ["otizmli çocuk ve at", "Otizmli çocuk"], ["down sendromlu garson", "Down sendromlu"],
+    ["sınıfın en sessizi", "Sınıfın en sessizi"], ["kayıp kolyenin sahibi", "Bulunan kolye"], ["bankta unutulan kitap", "Kitap bankın"], ["yabancıya sarılan kız", "Yabancı bankta"], ["likya mezarı", "Likya mezarı denize"], ["mete hanın ıslık çalan oku", "Islıklı okun"],
+  ]) assert.ok(konununYontemi(konu).startsWith(bas), `${konu}: ${konununYontemi(konu).slice(0, 60)}`);
+  for (const [konu, olmaz] of [
+    ["kız defterine yazar", "Yazarın masası"], ["adam kalemle mektup yazar", "Yazarın masası"], ["polis hırsızı yakalıyo", "Polis çocuğun"], ["metroda unutulan çiçek", "Kitap bankın"], ["cüzdanı sahibine veren çocuk", "Bulunan kolye"], ["bayram sabahı", "Bayram sofrası kalabalıktır ama herkes tek"], ["denizi ilk kez gören nine", "İlk karşılaşmada"], ["çanakkalede tatil yapan aile", "Yıl 1915"], ["şerife bacı", "Şerif geniş"], ["okuldan ıslık çalarak dönen çocuk", "Islıklı okun"],
+  ]) assert.ok(!konununYontemi(konu).startsWith(olmaz), `${konu}: ${olmaz}`);
+});
+
+test("karakol önünde bekleyen nezarette değildir, öğretmenine rastlayan sınıfta değildir, surdaki nöbetçi tüfekli değildir (54. paket)", async () => {
+  const { yontemBilgisi } = await import("../video/telegram/yontem.js");
+  for (const [konu, desen] of [["karakolun önünde bekleyen anne", /karşı kaldırımında/], ["attan korkan çocuk", /üç adım uzakta/], ["eski öğretmenini ziyaret eden kadın", /gözlüğünü indirip/], ["evde yalnız kalan dede", /iki bardak koyar/], ["asker akşam nöbete gider", /kalın parkalı/]]) assert.match(yontemBilgisi(konu) || "", desen, konu);
+  for (const [konu, desen] of [["surların önünde nöbet tutan asker", /tüfeği/], ["karakolda bekleyen anne", /bağcıkları/], ["otobüste eski öğretmeniyle karşılaşan adam", /direksiyon/], ["yıllar sonra öğretmen olan çocuk", /gözlüğünü indirip/], ["müzeyi ziyaret eden öğretmen", /gözlüğünü indirip/], ["evde yalnız kalan çocuk", /iki bardak/], ["attan düşen çocuk", /üç adım uzakta/]]) assert.doesNotMatch(yontemBilgisi(konu) || "", desen, konu);
+});

@@ -196,3 +196,19 @@ test("evet hayır, sayı ve merak soruları uydurma hikâye değil doğru cevap 
   // Kişinin, kaybolanın ve bir kez olan olayın sorusu hikâyedir; uçurtmanın yapılışı nasıl uçtuğunu anlatmaz.
   for (const konu of ["köyün bekçisi neden uyumaz", "kaybolan köpek adını anlar mı", "uzaylı köye gelir mi", "ninja kaleye nasıl girer", "samurayın kılıcı nerede", "korsan gözünü neden kapattı", "şövalye zırhını neden çıkarır", "uçurtma nasıl yapılır", "boğaz neden kırmızı", "filler neden yüzdü"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
 });
+
+test("beden, gökyüzü, hayvan ve efsane soruları doğru cevabını alır; bir kez olan olay soru sayılmaz (54. paket)", () => {
+  for (const [k, c] of [
+    ["saç neden dökülür", /günde elli ile yüz tel/], ["sakal neden çıkar", /hormon/], ["neden iki kulağımız var", /hangi yönden/], ["neden iki gözümüz var", /uzaklığı anlar/], ["dil neden ıslak", /tükürük/], ["burnumuz neden akar", /sıvı salar/], ["göz neden seğirir", /incecik kas/], ["neden kaşınırız", /sinirler/],
+    ["duman neden yükselir", /çevresinden hafif/], ["ayın karanlık yüzü neden görünmez", /hep aynı yüzünü/], ["gökkuşağı neden yedi renk", /Newton/], ["baykuş neden gece uyanık", /az ışıkta/], ["tuzlu su neden içilmez", /dört kat tuzlu/], ["denizin dibi neden karanlık", /Su ışığı yutar/],
+    ["kuşlar telde neden çarpılmaz", /aynı tele basar/], ["dinozorlar ne renkti", /kızıl beyaz/], ["loch ness canavarı var mı", /bulunmadı/], ["ufolar gerçek mi", /kanıt yok/], ["atlantis nerede", /Platon/], ["mozart kaç yaşında beste yaptı", /beş yaşında/],
+  ]) assert.match(soruBilgisi(k)?.cevap || "", c, k);
+  for (const k of ["baykuş gece köye neden geldi", "çocuğun gözü neden seğirdi", "iki göz iki çeşme", "sakallı adam neden ağlıyor", "atlantisi arayan dalgıç neden ağlıyor"]) assert.ok(!soruBilgisi(k)?.cevap, k);
+  assert.equal(soruBilgisi("tesla ne icat etti")?.bulus, true);
+  assert.match(soruBilgisi("yaprak neden dökülür").cevap, /^Kışın kök/);
+});
+
+test("kaç ayda, nedir ve içinde ne var soruları da cevabını alır; Ay'da ilk yürüyen ağırlık sorusu değildir (54. paket)", () => {
+  for (const [konu, desen] of [["mars'a kaç ayda gidilir", /yedi ay/], ["marsa gitmek kaç ay sürer", /yedi ay/], ["aya kaç günde gidilir", /üç gün/], ["ninja nedir", /tiyatrodan/], ["büyük piramidin içinde ne var", /duvarları süssüzdür/], ["ayda nasıl yürünür", /altıda bire/]]) assert.match(soruBilgisi(konu)?.cevap || "", desen, konu);
+  assert.doesNotMatch(soruBilgisi("ay'da yürüyen ilk insan kim")?.cevap || "", /altıda/);
+});

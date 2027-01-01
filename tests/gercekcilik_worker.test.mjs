@@ -739,6 +739,8 @@ test("atölyenin içinde ikinci atölye ve odanın ortasında deniz çizilmez, k
   assert.match(yaz(undefined, { dunya: ATOLYE.replace("the workshop stands on the right", "the workshop door stands on the right") })[0], /shows through the windows on the left, the workshop door stands on the right/);
   assert.match(yaz(undefined, { dunya: "A dim seaside workshop on a cliff. The stormy sea lies on the left, the workshop stands on the right. Twilight" })[0], /The stormy sea lies on the left, the workshop stands on the right/);
   // Göğün göründüğü lomboz ya da pencere yazılıysa deniz de oradan görünür, ikinci pencere açılmaz (210. deneme).
+  // Tek pencerenin yanı söylenmişse sokak ondan görünür, öbür yanda ikinci pencere açılmaz (291. deneme).
+  assert.match(yaz(undefined, { dunya: "Interior of a dim, quiet living room with dark oak floorboards. The window stands on the right, the street lies on the left. Midnight, deep indigo sky" })[0], /the street shows through the window\. Midnight/);
   const kamara = yaz(undefined, { dunya: "Interior of a rustic wooden ship cabin, aged oak walls. The ocean waves lie on the left, the massive wooden helm stands on the right. Late afternoon, a pale grey sky visible through the porthole" })[0];
   assert.match(kamara, /The massive wooden helm stands on the right\. Late afternoon, the ocean and a pale grey sky visible through the porthole/); assert.doesNotMatch(kamara, /ocean waves lie|shows through/);
   assert.match(yaz(undefined, { dunya: "Interior of a rustic wooden ship cabin, aged oak walls. The ocean waves lie on the left, the massive wooden helm stands on the right. Late afternoon" })[0], /The ocean shows through the windows on the left, the massive wooden helm/);
@@ -1529,6 +1531,7 @@ test("keman ustası keman değildir: ustanın yaptığı eşyanın tarifi her sa
   const KEMAN = ["the violin", "a dark red violin with a cracked spruce top and a worn ebony fingerboard", "He lifts the violin from the bench with both hands. Medium wide shot, 35mm lens"];
   assert.match(yaz("A violin maker in his fifties, lean build, grey beard, wearing a brown leather apron over a white linen shirt and dark trousers", ...KEMAN), /Key object: the violin, a dark red violin with a cracked spruce top/);
   assert.match(yaz("A kite maker in his fifties, lean build, grey beard, wearing a brown leather apron over a white linen shirt and dark trousers", "the kite", "a large red silk kite with a bamboo frame and a long blue tail", "He lifts the kite from the bench with both hands. Medium wide shot, 35mm lens"), /Key object: the kite, a large red silk kite/);
+  assert.match(yaz("A bell founder in his fifties, lean build, grey beard, wearing a brown leather apron over a white linen shirt and dark trousers", "the bell", "a large bronze bell with a cracked rim and a thick iron clapper", "He lifts the bell from the bench with both hands. Medium wide shot, 35mm lens"), /Key object: the bell, a large bronze bell/);
   // Kahramanın kendisi olan şey ayrıca eşya diye yazılmaz.
   assert.doesNotMatch(yaz("A small robot with a dented brass body, round glass eyes and thin jointed arms, rusted at the shoulders", "the robot", "a small brass robot with round glass eyes and thin jointed arms", "The robot lifts a cup from the bench. Medium wide shot, 35mm lens"), /Key object: the robot/);
 });
