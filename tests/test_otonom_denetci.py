@@ -2686,3 +2686,17 @@ def test_ucurumdan_cikan_el_arkadasinindir():
     ozel = "A yellow boot appears below the edge, then a hand in a grey glove. He grabs her wrist."
     assert not d._baskasi(bas, ozel, yan)
     assert d._baskasi(bas, "A hand lands on his shoulder.", "")
+
+
+def test_kromdaki_yansima_ayna_prens_de_oglan_cocugudur():
+    """Motorcu ve saraydaki prens (81. tur, 1 Ocak): "the chrome mirrors the last light" ve "the boy" başkası sanılıp kişi sorusu düşüyordu."""
+    bas = "A biker in her early fifties, short silver hair, wearing a black leather jacket, blue jeans and heavy black boots. A lonely desert road at dusk."
+    assert not d._baskasi(bas, "The chrome mirrors the last light.")
+    assert not d._baskasi(bas, "Her dark glasses mirror the window.")
+    assert d._baskasi(bas, "In the cracked mirror the old man smiles.")
+    prens = "A young prince of eleven, slight, dark wavy hair, wearing a turquoise silk tunic, white trousers and golden slippers. A palace balcony at night."
+    assert d._cinsi(prens) == "boy" and not d._baskasi(prens, "The boy stuffs the letter into his sleeve.")
+    assert d._cinsi("A prince of Persia, tall, wearing a blue cloak.") == ""
+    penguen = "A small emperor penguin with fluffy grey down, a black head and a white face. A vast ice shelf."
+    assert not d._baskasi(penguen, "The chick slides down her arm and runs toward its mother.")
+    assert d._baskasi(penguen, "The chick runs toward a woman.")

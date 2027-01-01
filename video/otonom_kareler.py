@@ -1241,7 +1241,7 @@ _COCUK_SOZU = re.compile(r"\b(?:child|kid|girl|boy|teen\w*|toddler|baby|(?:\d|1\
 _YASLI_SOZU = re.compile(r"\b(?:(?<!year-)(?<!year )(?<!years )(?<!years-)old|older|elderly|aged|retired|[6-9]\ds|[6-9]\d(?=[- ]years?[- ]old)|(?<=aged )[6-9]\d|(?:six|seven|eigh|nine)ty|(?:six|seven|eigh|nine)ties)\b", re.I)
 _DEV_YAPAR = (r"['’]s\b|[.,;!?]|\s+(?:\w+ly\s+)?(?:and|who|rises|stands|sits|lifts|laughs|grins|smiles|nods|bends|kneels|shakes|steps|walks|turns|looks|grabs|takes|holds|stops|frowns|growls|roars|leans|raises|lowers|points|puts|"
               r"wipes|scratches|stares|waves|bows|cries|sighs|hands|gives|carries|pulls|pushes|opens|closes|slams|blinks|crouches|reaches|shrugs|whispers|snores|sleeps|circles|glides|swims|floats|dives|drifts|"
-              r"nudges|moves|stomps|lumbers)\b")
+              r"nudges|moves|stomps|lumbers|lunges|charges|runs|jumps|leaps|climbs|falls|stumbles|swings|throws|catches|drops|follows|waits|watches|eats|drinks|rubs|picks|sinks|drags|blocks|guards|salutes|hugs)\b")
 _ERGEN_YAS = re.compile(r"\b(?:1[6-9]|sixteen|seventeen|eighteen|nineteen)\b", re.I)
 _GENC_YAS = re.compile(r"\b(?:young|twent(?:y|ies)|2\d(?:s|[- ]years?[- ]old)?|(?:1[89]|eighteen|nineteen)[- ]years?[- ]old)\b", re.I)
 _ES_ONU = r"(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?"
@@ -1249,7 +1249,8 @@ _ES_ONU = r"(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|fr
 
 _HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retriever shepherd collie", "cat kitten kitty feline tomcat", "horse mare stallion steed pony gelding", "donkey mule", "puppy dog pup", "kitten cat kitty", 
                                    "foal colt filly", "whale calf", "elephant calf", "dolphin calf", "seal pup", "deer fawn doe buck stag", "wolf cub pup", "bear cub",
-                                   "fox cub pup kit", "lion cub", "tiger cub", "sheep lamb ewe ram", "cow calf bull", "bird chick nestling", "eagle raptor", "pigeon dove", "falcon hawk raptor")]
+                                   "fox cub pup kit", "lion cub", "tiger cub", "sheep lamb ewe ram", "cow calf bull", "bird chick nestling", "eagle raptor", "pigeon dove", "falcon hawk raptor",
+                                   "parrot macaw cockatoo", "giraffe calf", "hippo calf", "rhino calf", "camel calf", "swan cygnet", "owl owlet", "turtle tortoise hatchling")]
 _ESKI_USTA = (r"shepherd|herdsman|fisherman|sailor|farmer|baker|blacksmith|carpenter|tailor|potter|hunter|miner|musician|violinist|pianist|painter|teacher|soldier|captain|boatman|ferryman|weaver|beekeeper|"
               r"gardener|watchmaker|clockmaker|cobbler|shoemaker|miller|woodcutter|lumberjack|cook|master|wizard|monk")
 _YAVRU_ADI = {"pup", "puppy", "kitten", "cub", "kit", "foal", "lamb", "calf", "chick", "nestling"}
@@ -1293,7 +1294,9 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
                 metin = re.sub(rf"\b(the)\s+young\s+{'(?:woman|lady)' if kadin else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
             # "The giant rises slowly behind the anvil" (iri demirci, 1 Ocak): devlerin olmadığı filmde iri yarı kişidir
         # "The big man shakes his head and points at the girl" (taş ustası, piskopos ve kız, 1 Ocak): iki erkekten tarifinde iri yazan
-        iri = re.compile(r"\b(?:big|huge|large|giant|burly|stout|heavy|fat|broad|broad-shouldered|hefty|massive|stocky|heavyset)\b,?\s+(?:[\w-]+,?\s+){0,2}?(?:man|woman)\b", re.I)
+        iri = re.compile(r"\b(?:big|huge|large|giant|burly|stout|heavy|fat|broad|broad-shouldered|hefty|massive|stocky|heavyset)\b,?\s+(?:[\w-]+,?\s+){0,2}?(?:man|woman)\b"
+                         r"|^(?:Second character:\s*)?the\s+[^,]*,\s+an?\s+(?:big|huge|giant|burly|massive|towering|"
+                         r"hefty)\s+[a-z]+\b", re.I)          # "the guard, a huge guard in his forties ... The giant lunges over the railing" (saraydaki prens, 1 Ocak)
         if iri.search(tarif) and not any(iri.search(x) for x in ciftleri) and not re.search(r"\b(?:an?|another|two|other)\s+(?:big|huge|large|giant|burly|stout|heavy|fat)\s+(?:wo)?m[ae]n\b", metin.replace(tarif.rstrip(". "), " "), re.I):
             metin = re.sub(rf"\b(the)\s+(?:big|huge|large|giant|burly|stout|heavy|fat)\s+{'woman' if _DISIL.search(tarif) else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
             metin = metin if re.search(r"\bgiants\b|\bgiant\s+(?:[\w-]+\s+)?(?:man|woman|creature|monster)\b|\b(?:an?|"
@@ -1314,12 +1317,17 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
     # "The man in the red vest grabs his thigh", "He pulls the blond man up" (maratoncu ve rakibi, 1 Ocak): saçının ya da giysisinin rengi yalnız ona uyan kişidir
     if not hayvan and (kimi := "woman" if _DISIL.search(tarif) else "man" if _ERIL.search(tarif) else "") and not _COCUK_SOZU.search(tarif):
         baskalari = oteki.replace(tarif.rstrip(". "), " ")
-        for sac, izi in (("blond", r"blonde?"), ("blonde", r"blonde?"), ("bald", r"bald|shaved\s+head"), ("bearded", r"beard"), ("red-haired", r"red\s+hair"), ("grey-haired", r"grey\s+(?:hair|crew\s+cut|ponytail)")):
+        for sac, izi in (("blond", r"blonde?"), ("blonde", r"blonde?"), ("bald", r"bald|shaved\s+head"), ("bearded", r"beard"), ("red-haired", r"red\s+hair"), ("uniformed", r"uniform"), ("hooded", r"hood|"
+                                                            r"hoodie"), ("tattooed", r"tattoo\w*"), ("mustached", r"mou?stache"), ("turbaned", r"turban"), ("masked", r"mask"), ("grey-haired", r"grey\s+(?:hair|crew\s+cut|ponytail)")):
             if re.search(rf"\b(?:{izi})\b", tarif, re.I) and not re.search(rf"\b(?:{izi})\b", baskalari, re.I) and not re.search(rf"\ban?\s+{sac}\s+{kimi}\b", metin.replace(tarif.rstrip('. '), " "), re.I):
                 metin = re.sub(rf"\b(the)\s+{sac}\s+{kimi}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
         metin = re.sub(rf"\b(the)\s+{kimi}\s+(?:in|with)\s+the\s+((?:red|blue|green|black|white|yellow|orange|grey|brown|purple|pink)\s+[a-z]+)\b", lambda x: f"{x[1]} {m[1].strip()}" if re.search(
             rf"\b{x[2].split()[0]}\s+(?:[\w-]+\s+){{0,2}}?{x[2].split()[1]}\b", tarif, re.I) and not re.search(rf"\b{x[2].split()[0]}\s+(?:[\w-]+\s+){{0,2}}?{x[2].split()[1]}\b", baskalari, re.I) else x[0], metin, flags=re.I)
     sozler += [y for x in _MESLEK_ESI if x[0] == m[1].split()[-1].lower() for y in x[1:] if not re.search(rf"\b{y}\b", oteki, re.I)] if not hayvan else []
+    # "The redhead stands up and holds out a crumpled bill" (motorcu kadın ve otostopçu, 1 Ocak): saç rengiyle anılan, filmde o saçın tek sahibidir
+    sozler += [y for y, izi in (("redhead", r"(?:red|ginger|copper|auburn)"), ("blonde", r"(?:blonde?|golden)")) if not hayvan and re.search(rf"\b{izi}\s+(?:[\w-]+\s+){{0,2}}?(?:hair|curls|braids?|ponytail|pigtails|"
+                                                            rf"locks|bob|bun)\b", tarif, re.I)
+               and not re.search(rf"\b{izi}\b", oteki.replace(tarif.rstrip(". "), " "), re.I)]
     if (kisalt := _AILE_KISA.get(m[1].split()[-1].lower())) and not re.search(rf"\b{kisalt}\b", oteki):         # "Dad lifts her over the puddle"
         metin = re.sub(rf"\b(?:((?:[Hh]er|[Hh]is|[Tt]heir|[Tt]he)\s+)(?i:{kisalt})|{kisalt})\b", lambda x: (x[1] or f"{'The' if re.search(r'(?:^|[.!?] )$', metin[:x.start()]) else 'the'} ") + m[1].strip(), metin)
     if hayvan and _ad(ikinci) in _KUS_ADI and not re.search(r"\bbirds?\b", oteki.replace(tarif, " "), re.I):
@@ -2208,7 +2216,10 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "teacher professor", "boxer fighter", "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
                                    "captain sailor seaman skipper",
                                    "baker cook", "jester fool clown", "stonemason mason",
-                                   "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer", "magician illusionist performer")]
+                                   "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer",
+                                   "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
+                                   "veterinarian vet", "ranger warden gamekeeper", "prince ruler", "princess ruler", "dancer performer", "thief burglar robber", "detective inspector investigator", "lumberjack woodcutter logger",
+                                   "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker", "miner worker")]
 
 
 def _kahraman_esi(metin: str, yanlar: str = "") -> str:

@@ -2551,3 +2551,66 @@ def test_robot_kopegin_metal_sirti():
     yeni = cizilir(film).split(" ||| ")
     assert "on the robot's metal back" in yeni[1] and yan in yeni[1]
     assert "The robot staggers to its feet." in yeni[2] and yan in yeni[2]
+
+
+def _seksen_bir(bas, tarif, *olaylar, hep="Wide shot, eye-level, static shot."):
+    """Tarif yalnız adı geçen sahnede yazılır, gerçek botta olduğu gibi."""
+    ad = re.match(r"[^:]*: the ([^,]+),", tarif)[1].split()[-1]
+    return cizilir(" ||| ".join(f"{bas} {tarif + ' ' if re.search(rf'{ad}', x) else ''}{x} {hep}" for x in olaylar)).split(" ||| ")
+
+
+def test_kizil_sacli_otostopcu_ve_motosikletin_parcalari():
+    """Motorcu kadın (81-0, 1 Ocak): "the redhead" ve "the machine" diye anılınca ikisi de karede yoktu."""
+    genc = "Second character: the hitchhiker, a lanky boy of sixteen with curly red hair and freckles, wearing a denim jacket, grey trousers and torn white sneakers."
+    motor = "Key object: the motorcycle, a heavy black motorcycle with a chrome tank."
+    yeni = _seksen_bir(_KADIN.format("biker"), genc, "The hitchhiker sits on the bench.", "The redhead stands up and holds out a bill.", "She throws him a helmet to the hitchhiker.")
+    assert "The hitchhiker stands up" in yeni[1] and genc in yeni[1]
+    yeni = _seksen_bir(_KADIN.format("biker"), motor, "She kneels beside the machine, oil on her knuckles.", "She swings her leg over the saddle and kicks the starter.", "The motorcycle races along the road.")
+    assert "beside the motorcycle" in yeni[0] and motor in yeni[0]
+    assert "the saddle of the motorcycle" in yeni[1] and motor in yeni[1]
+    assert "over the saddle and" in cizilir(" ||| ".join(f"{_KADIN.format('rider')} She swings her leg over the saddle and rides off. {x}" for x in ("Medium shot.", "Wide shot.")))
+
+
+def test_fidan_saksida_para_ve_kamera():
+    fidan = "Key object: the seedling, a tiny green seedling in a clay pot."
+    yeni = _seksen_bir(_KADIN.format("gardener"), fidan, "She picks up a clay pot and brushes off the dust.", "She hides the seedling behind her back.", "The girl pours water onto the little plant.")
+    assert "picks up the seedling in its clay pot and" in yeni[0] and fidan in yeni[0]
+    assert "onto the seedling" in yeni[2] and fidan in yeni[2]
+    assert "picks up a clay pot" in _seksen_bir(_KADIN.format("gardener"), fidan, "She picks up a clay pot.", "She hides the seedling between the pots.")[0]
+    para = "Key object: the coin, a large worn silver coin with a smooth rim."
+    yeni = _seksen_bir(_ADAM.format("magician"), para, "He rolls a silver piece over his knuckles.", "The conjurer lays the coin in the small palm.", "He bites into a piece of silver cake.")
+    assert "rolls the coin over his knuckles" in yeni[0] and para in yeni[0] and "a piece of silver cake" in yeni[2]
+    kamera = "Key object: the camera, a black film camera on a wooden tripod."
+    yeni = _seksen_bir(_ADAM.format("hunter"), kamera, "He stops in front of a black thing on three legs.", "He wipes the lens with his sleeve.", "The fallen camera blinks red.")
+    assert "in front of the camera on three legs" in yeni[0] and "the lens of the camera" in yeni[1]
+    pense = "Key object: the pliers, a pair of long red bolt pliers."
+    assert "clamps the pliers around the wire" in _seksen_bir(_KADIN.format("vet"), pense, "She clamps the red tool around the wire.", "She slips the pliers into her belt.")[0]
+
+
+def test_papagan_ve_iri_muhafiz_baska_sozle():
+    """Saraydaki prens (81-3, 1 Ocak): "The macaw screeches and spreads the parrot's wings" iki kuş, "the giant" bir dev çizdirirdi."""
+    bas = "A young prince of eleven, slight, dark wavy hair, wearing a turquoise silk tunic, white trousers and golden slippers. A palace balcony at night."
+    kus = "Second character: the parrot, a scarlet macaw with blue wing tips and a long red tail."
+    yeni = _seksen_bir(bas, kus, "The parrot perches on his shoulder.", "The macaw screeches and spreads its wings.", "The prince laughs.")
+    assert "The parrot screeches and spreads its wings" in yeni[1] and kus in yeni[1]
+    dev = "Second character: the guard, a huge guard in his forties with a black full beard, wearing a white turban, a crimson coat, wide black trousers and brown boots."
+    yeni = _seksen_bir(bas, dev, "The guard bows.", "The giant lunges over the railing.", "The prince crouches. Far below, the big man searches with a torch.")
+    assert "The guard lunges over the railing" in yeni[1] and dev in yeni[1]
+    assert "the guard searches with a torch" in yeni[2]
+
+
+def test_penguen_yavrusu_kus_diye_anilir():
+    bas = "A small emperor penguin with fluffy grey down, a black head and a white face. A vast ice shelf."
+    film = cizilir(f"{bas} The chick waddles across the snow. Wide shot. ||| {bas} The bird tilts its head. Medium shot. ||| {bas} A huge penguin calls. The chick runs toward its mother. Wide shot.").split(" ||| ")
+    assert "The penguin waddles" in film[0] and "The penguin tilts its head" in film[1]
+    assert "The chick runs toward its mother" in film[2]
+    zurafa = "Second character: the giraffe, a young giraffe with pale brown patches and a wire snare around its leg."
+    yeni = _seksen_bir(_KADIN.format("veterinarian"), zurafa, "The giraffe limps through the grass.", "The calf staggers to its feet.")
+    assert "The giraffe staggers to its feet" in yeni[1] and zurafa in yeni[1]
+
+
+def test_yesil_makine_robottur():
+    bas = "A gardening robot with a rounded green metal body, two thin arms and a single amber eye. An abandoned greenhouse."
+    kiz = "Second character: the girl, a pale girl of eight with a long black braid, wearing a blue raincoat, grey leggings and red rubber boots."
+    yeni = _seksen_bir(bas, kiz, "The robot rolls between the beds.", "A girl in a blue raincoat climbs through the window frame.", "The green machine lowers its head. The girl laughs.")
+    assert "The robot lowers its head" in yeni[2]
