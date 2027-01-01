@@ -466,6 +466,10 @@ def _kendileri(ozel: str, *kisiler: str) -> str:
     cins = [_cinsi(x) for x in kisiler if x]
     cocuk = sum(c in ("boy", "girl") for c in cins)
     sozler = [cogul for tek, cogul in (("boy", "boys"), ("girl", "girls"), ("man", "men"), ("woman", "women")) if cins.count(tek) == 2] + (["children", "kids"] if cocuk == 2 else [])
+    # "The two lads wave their caps" (yelkencinin çırağı ve miço, 1 Ocak): cinsi yazmayan kahraman öteki oğlanın eşidir
+    bilinmez = len(cins) == 3 and sum(not c and _insan(x) == 1 for c, x in zip(cins, [x for x in kisiler if x])) == 1
+    sozler += [cogul for tek, cogul in (("boy", "boys"), ("girl", "girls"), ("man", "men"), ("woman", "women")) if bilinmez and cins.count(tek) == 1]
+    sozler += ["lads"] * ("boys" in sozler) + ["lasses"] * ("girls" in sozler)
     return re.sub(rf"\b(?<!other )(?<!all )(?<!of )the (?:two (?:young )?)?(?:{'|'.join(sozler)})\b(?!['’]s)", "them", ozel, flags=re.I) if sozler else ozel
 
 
@@ -530,6 +534,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)
     if re.search(r"\b(?:everybody|everyone)\s+(?:else\s+)?(?:\w+ly\s+)?(?:claps|cheers|applauds|laughs|sings|dances|stares|gasps|shouts|stands\s+up|screams)\b", ozel, re.I):
         return True          # "He lifts her onto the table and everybody claps" (kahvedeki satranç, 1 Ocak): salondakiler de karededir
+    if (ad_ := k._ad(ikinci)) and re.match(rf"(?:the\s+)?[\w-]+['’]s\s+{re.escape(ad_)}\b", ikinci, re.I):          # "the emperor's envoy": imparator karede değildir
+        ozel = re.sub(rf"\b[\w-]+['’]s\s+(?={re.escape(ad_)}\b)", "", ozel, flags=re.I)
     dunya = _YERDEKI_ESYA.sub("thing", " ".join(k._cumleler(bas)[1:]))
     adlar = {k._ad(bas), k._ad(bas).removesuffix("s"), k._ad(ikinci), *re.findall(r"\w+", re.split(r",", ikinci)[0].lower())}
     kadin, erkek = (re.search(p, bas, re.I) for p in (r"\b(?:she|her)\b|\b(?:woman|girl)\b", r"\b(?:he|his)\b|\b(?:man|boy)\b"))
@@ -549,6 +555,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.update(("child", "kid", "youngster", "teenager", "teen", "lad", "lass"))
     # "A Hittite messenger boy of about twelve": "the messenger" kahramanın kendisidir (84. tur, 1 Ocak); başkası sanılınca kişi, el ve ayak hiç sorulmadı
     adlar.update(re.findall(r"[a-z]{4,}", re.split(r"[,.]|\b(?:of|in|with|who|about|aged|and|from|at|on|for|to|near|beside|behind)\b", ilk, maxsplit=1)[0].lower()))
+    # "A boy of ten, an Egyptian tomb painter's nephew, thin": "His nephew wipes it away" kahramanın kendisidir (1 Ocak)
+    adlar.update(x.lower() for x in re.findall(r"^[^,]+,\s+an?\s+[\w\s-]+['’]s\s+(?:[a-z]+\s+)?([a-z]+)(?=,)", ilk))
     if k.bebek(ilk):
         adlar.update(("baby", "newborn", "infant"))
     if k.cogul(ilk):          # "Two brothers, 8-year-old twin boys": "the twins", "both kids" onların kendisidir
@@ -1445,8 +1453,13 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     kalan = [x for x in ikili if x[0] not in atilan] + [x for x in oteki if ayri and x[0] == "gorunum"]
     n = sum(_insan(x) == 1 for x in uc)
     # Üçüncünün adı ve "all three" kahramanla yanındakilerdir, sahneye giren başkası değil
-    adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+\s+)?{re.escape(k._ad(ucuncu))}\b"
+    adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+(?:['’]s)?\s+)?{re.escape(k._ad(ucuncu))}\b"
                    r"|\b(?:the (?:whole )?family|(?:all|the) three(?: of (?:them|the))?)(?: (?:people|men|women|friends|children|boys|girls|figures))?\b", "it", _kendileri(ozel, *uc), flags=re.I)
+    if n == 3:          # "The desert man sets down the sandals", "The man from the palace bows" (1 Ocak): üç kişilik sahnede belirli sözle anılan, üçünden biridir
+        sozu = {"man": "man|fellow", "boy": "boy|lad", "woman": "woman|lady", "girl": "girl|lass"}
+        adsiz = re.sub(rf"\bthe\s+(?!other\b|second\b|third\b|next\b|last\b)(?:(?!(?:and|of|to|with|in|on|at)\b)[\w-]+\s+){{0,2}}?(?:{'|'.join(sozu[c] for c in {*cins} if c in sozu) or '-'})\b(?!\s+(?:at|behind|"
+                       rf"near|by|next|who|opposite|across|outside|"
+                       r"(?:in|on)\s+the\s+(?:window|photo\w*|picture|painting|poster|street|crowd|door\w*|corner))\b)(?:\s+from\s+the\s+[a-z]+)?", "it", adsiz, flags=re.I)
     sayi = [("kisi", UC_KISI if n == 3 else KAC_KISI[n], True)] if n and all(_insan(x) == 1 or k.canli_hayvan(x) for x in uc) and not _baskasi(bas, adsiz, ikinci) else []
     sayi += [("el", 6, True)] if sayi and n == 3 else []
     sayi += [("ayak", 6, True)] if sayi and n == 3 and any(x[0] == "ayak" for x in ikili + oteki) else []

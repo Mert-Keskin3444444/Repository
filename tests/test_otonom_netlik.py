@@ -2957,7 +2957,7 @@ def test_bulutlu_gozlu_hattat_ve_yasli_dokumcu_kahramandir():
     yeni = cizilir(" ||| ".join([*(f"{hattat} {torun} {sultan} {x} {hep}" for x in olaylar),
                                  f"{hattat} {torun} {sultan} The calligrapher, the granddaughter and the sultan sit around the desk. Wide shot, all three in the frame."])).split(" ||| ")
     assert [_kisiler(x) for x in yeni] == [["granddaughter"]] * 3 + [["granddaughter", "sultan"]]
-    assert "The granddaughter blows the ash away" in k._es_adiyla(yeni[2], torun[18:]) and "The blind man gropes" in yeni[1]
+    assert "The granddaughter blows the ash away" in k._es_adiyla(yeni[2], torun[18:]) and "The calligrapher gropes for her hand" in yeni[1]
     dokumcu, piskopos = "An old bell founder in his seventies, grey eyes, white beard, wearing a leather apron. A bell foundry.", "Third character: the bishop, a tall thin man in his fifties with a hooked nose, wearing a purple robe."
     torun = "Second character: the grandson, a skinny boy of nine with red hair, wearing a grey tunic and brown shoes."
     yeni = cizilir(" ||| ".join([f"{dokumcu} {torun} {piskopos} The old man throws his whole weight against the winch. The grandson jams a beam between the spokes. {hep}",
@@ -3094,3 +3094,21 @@ def test_torunun_yasi_ve_dul_esin_adi():
                        "Key object: the sack, a patched flour sack with a red cross.", "She drags the sack.", "The old miller's wife lifts her chin. The baker laughs.")
     assert "The widow lifts her chin" in yeni[1]
 
+
+
+def test_cekim_iki_kisi_sayinca_ucuncu_gelmez():
+    """"The griot strikes the kora. His son looks up at him" (95. tur, 1 Ocak): çekim iki kişi sayıyor, ikisi de adıyla geçiyor; tüccar daha gelmeden karedeydi."""
+    oglu, ozan, tuzcu = ("A Malian griot's son of nine, big smile, short hair, wearing an ochre cotton tunic, white trousers and leather sandals. A market square in Timbuktu.",
+                         "the griot, a dignified man in his sixties with a grey goatee, wearing a long white robe and brown sandals.",
+                         "the salt merchant, a veiled man in his forties with sharp eyes, wearing an indigo robe and brown sandals.")
+    iki, uc = "Medium wide shot, eye-level, gentle push-in, both of them whole in the frame.", "Medium wide shot, eye-level, slow dolly-in, all three whole in the frame."
+    son = cizilir(f"{oglu} Second character: {ozan} Third character: {tuzcu} The griot strikes the kora. His son looks up at him. {iki} ||| "
+                  f"{oglu} Second character: {ozan} Third character: {tuzcu} The boy runs to the salt merchant. The griot waits. {uc}").split(" ||| ")
+    assert _kisiler(son[0]) == ["griot"] and sorted(_kisiler(son[1])) == ["griot", "salt merchant"]
+
+
+def test_tarifteki_sifatla_anilan_hayvan():
+    oglan = "An Ottoman caravan boy of eleven, curly black hair, wearing a beige wool tunic, brown trousers and red leather shoes. The courtyard of a caravanserai."
+    deve = "the camel, a huge shaggy brown camel with a red tasseled bridle."
+    son = cizilir(f"{oglan} Second character: {deve} The boy pats the camel. Wide shot, both whole in the frame. ||| {oglan} The boy laughs. The shaggy animal grunts. Wide shot, both whole in the frame.").split(" ||| ")
+    assert _kisiler(son[1]) == ["camel"] and "The camel grunts." in son[1]
