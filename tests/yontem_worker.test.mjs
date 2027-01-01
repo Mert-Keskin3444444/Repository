@@ -1117,3 +1117,19 @@ test("korku, afet, bilim kurgu, gündelik iş, meslek ve efsane konuları satır
   for (const [konu, bas] of satirlar) assert.ok(yontemBilgisi(konu).startsWith(bas), `${konu}: ${yontemBilgisi(konu).slice(0, 60)}`);
   for (const konu of ["Saatin geriye sayımı", "Ormandaki eski ağaç", "Dünyayı kurtaran çocuk", "Gökyüzüne yükselen balon", "Resim çalışan kız", "Heykel çalışan usta", "Yağmurda köpeği öpen kız", "Alarm çalan banka", "Ağaçtan düşen elma", "Para kazanan adam", "Adam maçta bağırır", "Kadın kocasına bağırır", "Çantasında kedi taşıyan kız", "Devlet köye yol yapar", "Gizli kamera", "Taşı delen su", "Kılıcını bileyen asker", "Çamaşır makinesi köpürür", "Devam eden savaşta köy", "Yıldız savaşları", "Cami temizleyen adam", "Fokurdayan çaydanlık", "Ormanda kesilen ses", "Kök hücre bağışlayan yabancı", "Köpeğine bağlı adam", "Avcı tavşanı vurur", "Deniz kenarında poşet taşıyan kadın", "Ayıyı yakalayan avcı", "Dağda yavru ayı yakala", "Bitmeyen yol", "Melek gibi çocuk", "Fasulye pişiren nine", "Ayın fotoğrafını çeken adam", "Karaya vuran deniz altı", "Damat gelini bekler", "Sessiz ev", "Arabada kalan çocuk", "Karanlıkta kalan tren", "Yaralı askeri iyileştiren kadın", "Dağda uyanan dağcı", "Dağda konuşan iki adam", "Deniz kıyısında konuşan çift", "Tencere taşıyan kadın", "Geleceği düşünen adam", "Denize bakan kız", "Denize açılan kapı", "Kız ofiste çalışır"]) assert.equal(yontemBilgisi(konu), "", konu);
 });
+
+test("çekimli fiille yazılan konu da satırını bulur: kaybediyor, buldu, barışır; olumsuz fiil ve fiile benzeyen ad çevrilmez (48. paket)", async () => {
+  const { konununYontemi, yontemBilgisi, yapanHali } = await import("../video/telegram/yontem.js");
+  for (const [konu, hali] of [
+    ["adam köpeğini kaybediyor sonra buluyor", "adam köpeğini kaybeden sonra bulan"], ["kız ağladı", "kız ağlayan"], ["çocuk ağlar", "çocuk ağlayan"], ["bebek uyuyor", "bebek uyuyan"],
+    ["kadın bekliyor", "kadın bekleyen"], ["at kalkıyor", "at kalkan"], ["hamal yük taşır", "hamal yük taşıyan"], ["süt taştı", "süt taşan"], ["çocuk elma yiyor", "çocuk elma yiyen"], ["adam şarkı söylüyor", "adam şarkı söyleyen"],
+    ["çocuk düştü ve ağladı", "çocuk düşen ve ağlayan"],
+  ]) assert.equal(yapanHali(konu), hali, konu);
+  for (const konu of ["ceylanı yemiyor", "çiçek açmıyor", "yavru kedi", "yaralı asker", "Müzede dolaşan dinozor", "denizin altı", "eski saati", "yalnız yazar"]) assert.equal(yapanHali(konu), "", konu);
+  for (const [konu, bas] of [
+    ["adam köpeğini kaybediyor sonra buluyor", /^Arayan elinde boş tasma/], ["iki kardeş barıştı", /^Aralarındaki uzaklık/], ["Timur okula geç kalıyor", /^Kişi yatakta birden doğrulur/],
+    ["Dede eve döner", /^Dönenin ayakkabısı tozludur/], ["Buzlar çatlıyor", /^Buz beyaz çatlaklarla/],
+  ]) { assert.equal(yontemBilgisi(konu), "", konu); assert.match(konununYontemi(konu), bas, konu); }
+  // Kendi satırı olan konu eskisi gibi kalır.
+  for (const konu of ["Köpeğini kaybeden adam", "at koşuyor", "Ekmek nasıl yapılır"]) assert.equal(konununYontemi(konu), yontemBilgisi(konu), konu);
+});

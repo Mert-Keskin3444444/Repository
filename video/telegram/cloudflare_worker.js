@@ -31,7 +31,7 @@ import { onizlemeKomutu, sahneYaniti } from "./onizleme.js";
 import { bakildi } from "./onundeki.js";
 import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
-import { YONTEM_IZI, gercekHayvani, olayBilgisi, yontemBilgisi } from "./yontem.js";
+import { YONTEM_IZI, gercekHayvani, olayBilgisi, konununYontemi } from "./yontem.js";
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
 import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, YAZIM_IZI } from "./yazim.js";
 import { deyimGoruntu, deyimSatiri, soyutSatiri, soyutlar, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
@@ -4413,7 +4413,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
   const gercek = emir ? null : gercekOlay(konu);
   // Konuşmalı videoda yalnız kişi, olay, söz ve açılış kuralları değişir.
   const diyalog = konusurMu(ayar, tarzAnahtari(stil)) ? sozTuru(n, sozSiniri("konusma", n), { dizi: DIZI_BOLUMU.test(konu), secimli: SECIMLI.test(konu) }) : null;
-  const uc = !diyalog && ucKisili(konu, { emir }), soru = gercek ? null : ((x) => (doga && !x?.cevap ? null : x))(soruFilmi(konu, emir)), yontem = gercek || soru?.cevap ? "" : yontemBilgisi(konu); // gerçek olayın görünüşü yalnız görüntü yazarına gider: hikâye beş bilgiden başkasını anlatmaz
+  const uc = !diyalog && ucKisili(konu, { emir }), soru = gercek ? null : ((x) => (doga && !x?.cevap ? null : x))(soruFilmi(konu, emir)), yontem = gercek || soru?.cevap ? "" : konununYontemi(konu); // gerçek olayın görünüşü yalnız görüntü yazarına gider: hikâye beş bilgiden başkasını anlatmaz
   return (
     (n > 1 ? ((x) => (gercek || soru || emir?.son || emir?.olaylar.length ? adaysizOrnek(x) : x))(diyalog ? ornekDiyalog(ton) : ornekHikaye(ton, tarzAnahtari(stil))) : "") +
     `Şimdi SENİN konun: "${konu}"\n` +
@@ -4496,7 +4496,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
   // "İzleyici sandığın içinde korkunç bir canavar olduğunu sanır", "hastanede bir hayalet var mı?": seyircinin yanlış sandığı şey filmde yoktur, görüntü yazarı onu çizmesin.
   const { yanilgi, soru, ...kurgu } = hikaye.kurgu || {};
   // Kahramanın kimliği, işin karede duruşu: elle yazılan konu bunları hiç almıyordu. Uzun iş emrinde istek sığmaz, emir zaten ayrıntılıdır.
-  const bilgi = hikaye.sahneler.some((x) => konusanMi(x.konusan)) ? "" : kimlikSatiri(hikaye.kurgu?.kahraman) + ciftSatiri(hikaye.kurgu?.kahraman) + surusSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + (soruGorunumu(soruFilmi(konu, ayar.emir)) || (yontemBilgisi(konu) ? `Konudaki iş buysa karede böyle durur, prompt'lar buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${yontemBilgisi(konu)}\n` : ((x) => (x ? `Sahnelerdeki el işi karede böyle durur, o işi gösteren prompt buna uyar: ${x}\n` : ""))(olayBilgisi(hikaye.sahneler.map((x) => x.olay || ""))))) + anlasilirSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + ipucuSatiri(hikaye.kurgu?.ipucu, hikaye.sahneler.map(gorulenOlay));
+  const bilgi = hikaye.sahneler.some((x) => konusanMi(x.konusan)) ? "" : kimlikSatiri(hikaye.kurgu?.kahraman) + ciftSatiri(hikaye.kurgu?.kahraman) + surusSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + (soruGorunumu(soruFilmi(konu, ayar.emir)) || (konununYontemi(konu) ? `Konudaki iş buysa karede böyle durur, prompt'lar buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${konununYontemi(konu)}\n` : ((x) => (x ? `Sahnelerdeki el işi karede böyle durur, o işi gösteren prompt buna uyar: ${x}\n` : ""))(olayBilgisi(hikaye.sahneler.map((x) => x.olay || ""))))) + anlasilirSatiri(konu, hikaye.sahneler.map((x) => x.olay || "")) + ipucuSatiri(hikaye.kurgu?.ipucu, hikaye.sahneler.map(gorulenOlay));
   const isBilgisi = ayar.emir && emirGoruntu(ayar.emir).length + bilgi.length > ISTEK_PAYI ? "" : bilgi;
   return (
     `Konu: "${konu}"\n${ayar.emir ? emirGoruntu(ayar.emir) : ""}Hikâye:\n${JSON.stringify({ kurgu, sahneler: hikaye.sahneler })}\n\n` +
@@ -4675,7 +4675,7 @@ const konununAraci = (konu, hikaye) => {
 };
 async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   const n = hikaye.sahneler.length;
-  const gercek = gercekOlay(konu), soru = gercek ? null : soruBilgisi(konu), dogrusu = gercek || soru?.cevap ? "" : yontemBilgisi(konu);
+  const gercek = gercekOlay(konu), soru = gercek ? null : soruBilgisi(konu), dogrusu = gercek || soru?.cevap ? "" : konununYontemi(konu);
   const x = await groqJson(
     env,
     "Sen acımasız bir senaryo editörüsün. SADECE geçerli JSON döndür.",
