@@ -283,3 +283,12 @@ test("çağı söylenmeyen ama yalnız eskide geçen konu kendi çağında geçe
   assert.equal(cagYili("siperde mektup yazan asker"), 1915);
   assert.equal(cagYili("kralın kızı kayboluyo"), 1000);
 });
+
+test("Türk tarihi ve uzak ülke konuları kendi çağında geçer; bugünün sözleri geçmişe çekilmez (54. paket)", () => {
+  for (const [konu, desen] of [
+    ["çin prensesi bozkırda", /15\. yüzyıl Çin'i/], ["japon prensesi", /eski Japonya/], ["mısır prensesi", /eski Mısır/], ["çanakkalede su taşıyan çocuk", /1915 Çanakkale/], ["inönü savaşında asker", /1921 Anadolu'su/], ["izmirin kurtuluşu", /1921 Anadolu'su/], ["bamsı beyrek", /eski Türk bozkırı/],
+    ["efe dağdan iniyo", /Ege dağları/], ["ilk kadın pilot", /açık kokpitli/], ["harf devriminde okuma öğrenen nine", /kara tahta/], ["sadabadda eğlence", /1720 dolayı/], ["dadaloğlu", /kıl çadır/], ["ahi evran", /13\. yüzyıl/], ["bizanslı bekçi", /Konstantinopolis/], ["roma köylüsü", /eski Roma/],
+    ["çatalhöyükte ekmek pişiren kadın", /MÖ 7000/], ["buz devrinde göç eden aile", /Taş Devri/],
+  ]) assert.match(cagGorunumu(konu), desen, konu);
+  for (const konu of ["çanakkalede tatil yapan aile", "efe okula gidiyo", "efe dağda kayboluyo", "sabiha gökçen havalimanında", "bizans parası bulan çocuk", "buz devri filmi izleyen çocuk", "romada dondurma yiyen kız", "çatalhöyükte kazı yapan arkeolog", "mısır tarlasında çalışan kız"]) assert.equal(cagGorunumu(konu), "", konu);
+});
