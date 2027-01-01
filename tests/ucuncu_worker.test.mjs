@@ -567,3 +567,12 @@ test("kutsal kişinin ya da Atatürk'ün konusunda yazardan onu kahraman yapmas�
   }
   assert.match(hikayeIstegi("Yaşlı balıkçı ağını onarıyor", TARZLAR.duygu, ayar), /"kahraman": konudaki kahraman ve/);
 });
+
+test("sırtta taşınan köpek, torun yanlarında yürüdü diye sahneden çıkmaz (246. deneme)", () => {
+  const film = (kopek) => paketDogrula(paket(undefined, { dunya: "The steep stone street of an old town, paved with grey cobblestones, old stone houses on the right under a pale overcast sky", kurgu: {}, sahneler: [
+    { olay: "Balıkçı sırtındaki köpeği dik yokuşta taşır.", seslendirme: "Balıkçı ağır bir yükle yokuşu çıkıyordu!", prompt: "He climbs the steep street with the dog across his shoulders. " + GERISI.replace(/Spray.*?sea\. /, "") },
+    { olay: "Torunu yanında yürür.", seslendirme: "Torunu ona destek oluyordu, yük neden ağırdı?", prompt: `He climbs the steep stones, while the granddaughter walks by his side. ${kopek} ${GERISI.replace(/Spray.*?sea\. /, "")}` },
+    { olay: "Balıkçı köpeği torununun kucağına bırakır.", seslendirme: "Çünkü köpeğin ayağı yolda incinmişti!", prompt: "He lowers the dog into the granddaughter's arms. " + GERISI.replace(/Spray.*?sea\. /, "") }].map((x) => ({ yer: "", ara: "", ...x })) }), 3, TARZLAR.macera, "Yaşlı balıkçı ayağı incinen köpeğini sırtında taşır").sahneler[1].prompt;
+  for (const k of ["The heavy weight of the dog shifts against his shoulders.", ""]) { const x = film(k); assert.match(x, /The dog lies across his shoulders, behind the neck/); assert.match(x, /Third character: the dog, a large shaggy brown sheepdog/); assert.match(x, /Second character: the granddaughter/); }
+  assert.doesNotMatch(film("").replace(/a (?:close-up|waist-up)/gi, ""), /The dog lies across[^]*close-up/i);
+});
