@@ -1388,7 +1388,7 @@ test("61. paket: aile, sağlık, masal ve sokak konuları kendi satırını bulu
     ["kız babasının kim olduğunu öğreniyor", /^Genç kişi eski/], ["dede gençliğini hatırlıyor", /kapıyı açan el gençtir/], ["kadın fırtınada bebeğini koruyor", /^Yetişkin rüzgâra/], ["yolda bulunan bebek arabası boş", /güvendedir/], ["adam gökdelenden iple iniyor", /^Kişi kasklıdır/],
     ["küçük kardeş ablasını koruyor", /^Küçük olan kollarını/], ["kardeşini koruyan abi", /^Büyük kardeş/], ["adam otobüste şarkı söylüyor herkes katılıyor", null], ["felçli adam yürüyor", /^İki paralel/], ["adam ilk kez renkleri görüyor", /koyu camlı gözlüğü/],
     ["okuldan atılan çocuk", /^Müdür odasının/], ["okuldan kovulan çocuk", /^Müdür odasının/], ["çocuk iki ev arasında kalıyor", /^Çocuğun tek sırt/], ["adam oğluna mektup bırakıyor", /^Bırakan, masada/], ["tarladan çıkan eski para", /^Çapanın ucu/], ["polis çocukluk arkadaşını tutukluyor", /^İkisi dar bir/],
-    ["heykel gözlerini açıyor", /^Gövde gri taş/], ["tablo ağlıyor", /^Yüz boya ya da/], ["cinle anlaşma yapan adam", /aralarında tek mum/], ["kedi insana dönüşüyor", /boynundaki kırmızı ip/], ["kütüphanede canlanan kitaplar", /^Kitap masada/]]) {
+    ["heykel gözlerini açıyor", /^Gövde gri taş/], ["tablo ağlıyor", /^Yüz boya ya da/], ["cinle anlaşma yapan adam", /aralarında tek mum/], ["güneşe giden gemi", /^Pencerenin tamamını/], ["duyguları olmayan şehir", /^Herkes aynı gri/], ["yaşlı robot çöpte", /^Robot yağmurda/], ["denizden çıkan el", /beş parmaklıdır, kopuk değildir/], ["okulda kayıp sınıf", /^Uzun okul koridorunda/], ["oyuncak bebek hareket ediyor", /^Gövde gri taş/], ["kedi insana dönüşüyor", /boynundaki kırmızı ip/], ["kütüphanede canlanan kitaplar", /^Kitap masada/]]) {
     if (soz) assert.match(konununIsi(konu), soz, konu); else assert.ok(konununIsi(konu).length > 100, konu);
   }
   // aynı sözün öbür anlamı: okuldaki bayram, lavabo tamiri, tünel, tablonun önünde ağlayan, dosta alışan kurt, yazılan kitap
@@ -1400,7 +1400,8 @@ test("61. paket: aile, sağlık, masal ve sokak konuları kendi satırını bulu
   assert.match(konununIsi("heykel yapan adam ağlıyor"), /^Heykeltıraş/);
   assert.match(konununIsi("kitap okuyan kız"), /^Okuyan/);
   assert.doesNotMatch(konununIsi("adam intihar notu bırakıyor"), /^Bırakan/);
-  for (const konu of ["ağlayan kız tablo önünde", "Köprüde bekleyen kadın"]) assert.equal(konununIsi(konu), "", konu);
+  assert.match(konununIsi("ay'da futbol oynayan çocuklar"), /cam başlıklıdır/);
+  for (const konu of ["ağlayan kız tablo önünde", "güneşe bakan çiçek", "eski robot oyuncak", "kız bebeğini oyuncak bebek sanıyor", "bu ayda doğan çocuk", "Köprüde bekleyen kadın"]) assert.equal(konununIsi(konu), "", konu);
 });
 
 test("61. paket: yemek ve el işi sorularında işin gerçek sırası satırdan gelir", () => {
