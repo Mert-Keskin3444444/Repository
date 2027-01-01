@@ -3221,6 +3221,8 @@ test("son karede yalnız duygu yazılıysa kahramana bir bakış ve iş verilir;
   assert.equal(S("He finally feels the gate give way, his shoulders relax, a relieved smile spreads across his face. Medium wide shot."), "He finally feels the gate give way, his shoulders relax, a relieved smile spreads across his face. He keeps one palm flat on the edge of the gate and leans in to look through the opening. Medium wide shot.");
   assert.equal(S("She stands by the fence. The boy laughs. Wide shot.", { ikinci: { ad: "the boy", tarif: "a boy" } }), "She stands by the fence. The boy laughs. She keeps her eyes on the boy, her head turned that way. Wide shot.");
   const cocuk = { ikinci: { ad: "the boy", tarif: "a boy" } };
+  assert.equal(S("He stands panting. The dog nuzzles his leg. Wide shot, the boy beside him.", { ...cocuk, ucuncu: { ad: "the dog", tarif: "a dog" } }), "He stands panting. The dog nuzzles his leg. He keeps his eyes on the dog, his head turned that way. Wide shot, the boy beside him.");
+  assert.equal(S("She relaxes her shoulders, a look of relief on her face. The boy laughs.", cocuk), "She relaxes her shoulders, a look of relief on her face. The boy laughs. She keeps her eyes on the boy, her head turned that way.");
   for (const x of ["He smiles at the boy. Wide shot.", "He stands still, eyes fixed on the boy. Wide shot.", "He smiles. He hands the cup to the boy.", "He smiles, hands resting on the boy's shoulders.", "He stands. The boy waits in the background.", "He sleeps. The boy smiles.", "He closes his eyes and smiles. The boy laughs.", "The boy laughs."]) assert.equal(S(x, cocuk), x, x);
   assert.equal(sonBakis({ karakter: "A man", sahneler: [{ prompt: "He smiles. The boy laughs." }, { prompt: "He runs." }], ...cocuk }).sahneler[0].prompt, "He smiles. The boy laughs.");
 });
@@ -3231,5 +3233,7 @@ test("son söz filmde hiç duyulmayan sesi ya da hiç anılmayan kayıp kişiyi 
   assert.equal(S("Duyduğu ses kendi torununundu!", ["Kemal kapının ardından bir çığlık duyar", "Kapı aralanır"]), "");
   assert.equal(S("Kayıp köpeği kapının ardındaydı!", ["Kemal köpeğinin izini sürer", "Kapı aralanır"], "Adam köpeğini arıyor"), "");
   for (const x of ["Kapı sessizce açıldı!", "Kapının ardında eski bir bahçe vardı!", "Kemal anahtarı hiç kaybetmemişti!", ""]) assert.equal(S(x), "", x);
+  for (const x of ["Kayıp oğlu geri dönmüştü!", "Bu, kayıp eşinin kuşuydu!"]) assert.equal(S(x, ["Asker kapıyı çalar", "Kadın askere sarılır"], "Savaştan dönen asker"), "", x);
+  assert.equal(S("Kasetteki ses annesinindi!", ["Kız kutudan bir kaset çıkarır", "Kız kaseti dinler"]), "");
   assert.equal(S("Ses çok eskiydi!", ["", ""]), "", "olayı yazılmamış hikâyeye karışılmaz");
 });
