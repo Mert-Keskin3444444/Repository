@@ -335,13 +335,15 @@ _KIYIDA = re.compile(r"\b(?:shores?|rocks?|waves?|foam|surf|(?:open|sea|choppy|d
 
 
 # Durgun nehir, göl ve koy: kayığa ve kıyıya hafifçe çarpan su. Çağlayan dere kaydı sisli, düz suda yağmur gibi duyuluyordu (bvjcs0b9)
-_DURGUN_SU = re.compile(r"\b(?:calm|quiet|still|glassy|peaceful|serene|placid|tranquil|slow|slow-moving|smooth|misty|foggy|mirror-like)(?:,? (?!(?:of|on|in|at|by|and|the|an?|over|beside|near)\b)[\w-]+){0,3} "
+_DURGUN_SU = re.compile(r"\b(?:calm|gentle|gently|quiet|still|glassy|peaceful|serene|placid|tranquil|slow|slow-moving|smooth|misty|foggy|mirror-like)(?:,? (?!(?:of|on|in|at|by|and|the|an?|over|beside|near)\b)[\w-]+){0,3} "
                         r"(?:river(?:bank|side)?s?|canals?|lakes?|lake(?:side|shore)|lagoons?|harbou?rs?|bay|cove|marina|seas?|waters?)\b"
                         r"|\b(?:mist|fog|haze) (?:\w+ )?(?:rises?|rising|drifts?|drifting|hangs?|hanging|hovers?|hovering|curls?|curling|floats?|floating|lies|lying|settles?) (?:\w+ )?(?:from|over|above|off|on|across) (?:the |its )?(?:[\w-]+ ){0,2}(?:surface|water|river|lake|sea)\b"
                         r"|\b(?:water|river|lake|sea|surface) (?:is |lies |stays |remains )?(?:perfectly |completely )?(?:calm|still|glassy|motionless|like (?:glass|a mirror))\b", re.I)
 _KAYIKLI = re.compile(r"\b(?:row ?boats?|boats?|ferry|raft|barges?|canoes?|piers?|jetty|jetties|docks?|landing stage|oars?)\b", re.I)
 _NEHIR = re.compile(r"\b(?:river(?:bank|side)?s?|river banks?|canals?)\b", re.I)
 _GOL = re.compile(r"\b(?:lakes?|lakeside|lakeshore)\b(?! (?:monster|house))", re.I)
+# Denizi, gölü, nehri söylemeden "wooden dock over gentle rippling water": iki sahne sessizdi, sonuncusunda okyanus dalgası çalıyordu (clbi6f7x)
+_SUYUN_USTU = re.compile(r"\b(?:over|on|in|above|beside|across|into|beneath|toward|against) (?:the |a )?(?:(?!of\b|a\b|the\b)[\w-]+ ){0,3}waters?\b(?!-| (?:bottle|bucket|barrel|tank|jug|pipe|pump|mill|tower|colou?r|park|bowl|trough)s?\b)|\bwater (?:\w+ly )?(?:reflects|glistens|glitters|ripples|laps|shimmers|lies|stretches)\b", re.I)
 _AKAN = re.compile(r"\b(?:rushing|raging|roaring|rapids?|waterfalls?|torrents?|swift|fast|wild|churning|turbulent|flood\w*|currents?|cascad\w*|white[- ]?water|rafting|swollen|foam\w*|froth\w*|crash\w*|storm\w*|surg\w*|surf|whirlpools?|(?:mountain|forest|small|narrow|shallow) (?:stream|river|brook)|streams?|brooks?|creeks?|waves|dam)\b", re.I)
 
 
@@ -349,7 +351,12 @@ def _durgun(yer: str, metin: str) -> bool:
     """Su durgun mu. Yerin tarifi söylüyorsa bütün sahnelerde öyledir; söylemiyorsa nehirde ve gölde kayık, iskele de yeter."""
     if _DURGUN_SU.search(yer) and not _AKAN.search(yer):
         return not re.search(r"\b(?:raging|roaring|rapids|waterfalls?|torrents?|storm\w*|crash\w* waves?|waves? crash\w*)\b", metin, re.I)
-    return not _AKAN.search(metin) and bool(_DURGUN_SU.search(metin) or _KAYIKLI.search(metin) and (_NEHIR.search(yer) or _GOL.search(yer)))
+    return not _AKAN.search(metin) and bool(_DURGUN_SU.search(metin) or _KAYIKLI.search(metin) and (_NEHIR.search(yer) or _GOL.search(yer) or _iskelede(yer)))
+
+
+def _iskelede(yer: str) -> bool:
+    """İskele ya da kayık adı konmamış bir suyun üstünde mi. Deniz yazıyorsa dalgayı denizin kendisi belirler."""
+    return bool(_KAYIKLI.search(yer) and _SUYUN_USTU.search(yer)) and not (_DENIZ.search(yer) or _YATAK.search(yer))
 
 
 # Duvarla çevrili avlunun taşlarındaki yarık uçurum değildir (bipddbg3: güneşli eski kent avlusunda rüzgâr uğulduyordu)
@@ -432,7 +439,7 @@ def sahne_sesleri(yer: str, eylem: str = "", dindi: bool = False) -> list[tuple[
         var -= {"dere"}
     if {"dere", "dalga"} <= var and not _DENIZ.search(metin):       # nehrin köpüklü dalgası deniz değildir (yerel_23)
         var -= {"dalga"}
-    if not icerde and (var & {"dere", "dalga"} or _GOL.search(yeri)) and not var & set(_HAVA) and not (_KIS.search(metin) or kuru or _MINIK.search(yeri)) and _durgun(yeri, metin):
+    if not icerde and (var & {"dere", "dalga"} or _GOL.search(yeri) or _iskelede(yeri)) and not var & set(_HAVA) and not (_KIS.search(metin) or kuru or _MINIK.search(yeri)) and _durgun(yeri, metin):
         var = var - {"dere", "dalga"} | {"kiyi"}
     if re.search(r"\bfrozen\b", metin, re.I):
         var -= {"dalga"}
