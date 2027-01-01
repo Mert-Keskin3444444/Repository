@@ -1000,6 +1000,16 @@ def sapindan(metin: str) -> str:
     return _FENER_KALDIRIR.sub(lambda m: f"{m[0]} by its top handle", metin)
 
 
+# "Tiny fibers of his amber scarf flutter violently in the wind" (207. prova, 1 Ocak): yolun üstünde, havada tek başına duran turuncu bir iplik çizildi. Uçuşan, atkının kendisidir.
+_LIFLERI = re.compile(r"\b(?:tiny|fine|loose|small|stray|individual)\s+(?:fib(?:er|re)s|threads|strands)\s+(?:of|from|on)\s+(?P<giysi>(?:his|her|the)\s+(?:[\w-]+\s+){0,4}?(?:scarf|shawl|coat|cloak|cape|sweater|jacket|dress|skirt|"
+                      r"shirt|tunic|robe|cardigan|blanket|sash|veil|headscarf|flag|banner|sail))\s+(?P<is>flutter|dance|tremble|sway|wave|whip|ripple|shiver|flap|billow)(?=\s|[,.;])", re.I)
+
+
+def lifsiz(metin: str) -> str:
+    """"Tiny fibers of his amber scarf flutter violently ..." -> "His amber scarf flutters violently ..."."""
+    return _LIFLERI.sub(lambda m: f"{m['giysi'][0].upper() if m[0][0].isupper() else m['giysi'][0]}{m['giysi'][1:]} {m['is']}s", metin)
+
+
 # "He sets the empty pea box down on the desk as the little boy enters the frame, hugging him tightly" (204. prova, 1 Ocak): tek karede kutuyu bırakmak, girmek ve sarılmak birlikte istendi;
 # sarılma çizilmedi, adamın iki eli çocuğun boynunda durdu. Karede yalnız sarılma kalır, kolların yeri yazılır, bırakılan eşya da bırakıldığı yerde yatar.
 _GELIP_SARILAN = re.compile(r"(?P<kim>He|She)\s+(?P<is>[^.!?|]{3,120}?),?\s+(?:as|while|when)\s+(?P<gelen>(?:the|his|her)\s+(?:[\w'’-]+\s+){1,4}?)(?:enters|arrives|appears|approaches|(?:runs|rushes|comes|walks|bursts|steps|dashes)"
@@ -1141,10 +1151,10 @@ def cizilir(metin: str) -> str:
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven,
-    gelip sarılan kişi."""
+    gelip sarılan kişi, kumaşından kopup uçuşan iplik."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  yatik_merdiven, sapindan, gelip_sarilan):
+                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz):
         metin = kural(metin)
     return metin

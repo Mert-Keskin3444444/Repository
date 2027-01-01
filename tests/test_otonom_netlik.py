@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
-from otonom_netlik import (tezgahta, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, elinde_kalir,  # noqa: E402
+from otonom_netlik import (tezgahta, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
@@ -979,4 +979,10 @@ def test_uyuyan_bebegin_tarifi_ninenin_ayakkabisini_dusurmez():
 def test_gelip_sarilan_tek_anda_cizilir(eski, yeni):
     """204. prova (1 Ocak): bırakma, girme ve sarılma tek karede istendi, sarılma çizilmedi, adamın elleri çocuğun boynunda durdu."""
     assert gelip_sarilan(eski) == yeni and gelip_sarilan(yeni) == yeni
+
+
+def test_atkinin_lifi_degil_kendisi_ucusur():
+    """207. prova (1 Ocak): yolun üstünde havada duran turuncu bir iplik çizildi."""
+    assert cizilir("A boy of twelve. Tiny fibers of his amber scarf flutter violently in the wind.").endswith("His amber scarf flutters violently in the wind.")
+    assert lifsiz("He sews loose threads of the shirt with a needle.") == "He sews loose threads of the shirt with a needle."
 
