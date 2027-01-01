@@ -182,7 +182,7 @@ test("gündelik sorular Mert'in yazışıyla da doğru cevabı bulur (52. paket)
 });
 
 test("öndeki ad yalnız tamlayansa onun cevabı verilmez: soru sondaki şeyi sorar (denetimin bulduğu eşleşmeler, 52. paket)", () => {
-  for (const konu of ["şeker hastalığı nasıl olur", "beyin göçü nedir", "beyin fırtınası nedir", "beyin ölümü nedir", "su kaynağı nasıl bulunur", "yağmur ormanı nasıl oluşur", "petrol fiyatı nasıl oluşur", "internet bağımlılığı nedir", "elektrik süpürgesi nasıl çalışır", "sis lambası nedir", "hacivat karagöz gölge oyunu nasıl oluşur", "köpek balık yer mi"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+  for (const konu of ["şeker hastalığı nasıl olur", "beyin göçü nedir", "beyin fırtınası nedir", "beyin ölümü nedir", "su kaynağı nasıl bulunur", "yağmur ormanı nasıl oluşur", "petrol fiyatı nasıl oluşur", "internet bağımlılığı nedir", "sis lambası nedir", "hacivat karagöz gölge oyunu nasıl oluşur", "köpek balık yer mi"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
   for (const [konu, soz] of [["elma şekeri nasıl yapılır", /çubuğa takılan elma/], ["pamuk şekeri nasıl yapılır", /incecik tel/], ["şeker nasıl yapılır", /kamışının/], ["tuz gölü nasıl oluştu", /denize çıkışı yoktur/], ["tuz nasıl elde edilir", /sığ havuz/], ["kar neden yağar", /kristaller birbirine/], ["kar tanesi nasıl oluşur", /altıgen/], ["köpek balığı insan yer mi", /insan avlamaz/], ["köpekbalığı uyur mu", /dinlenir/], ["su neden kaynar", /kabarcıklar/], ["beyin nasıl çalışır", /sinir/], ["güneş ışığı neden sıcak", /hidrojen/], ["deniz suyu neden tuzlu", /kayaların tuzunu/], ["göz rengi neden farklı", /kahverengi boyanın/], ["yağmur neden yağar", /buhar/]])
     assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
 });
@@ -332,4 +332,13 @@ test("ulaşım, gök, yiyecek ve alet soruları kendi cevabını bulur; özel so
     const s = soruBilgisi(k); assert.ok(s?.cevap.includes(c), `${k}: ${s?.cevap}`); assert.ok(s.cevap.length <= 240 && s.goster.length <= 260, k);
   }
   for (const k of ["gemi kaptanı neden ağlıyor", "pilot neden yemeğini paylaştı", "solucan besleyen çocuk neden üzgün", "mumu söndüren kız neden ağlıyor", "fermuarı bozulan gelin", "taş kalpli adam", "elektrikli araba nasıl şarj edilir"]) assert.ok(!/güneşi geri|freni yoktur|derisinden|buharlaşan|kama|canlı değildir|patlama/.test(soruBilgisi(k)?.cevap || ""), k);
+});
+
+test("bluetooth, kumbara, köstebek gibi gündelik meraklar kendi cevabını bulur; komşu konular eskisi gibidir (65. paket)", () => {
+  const C = (k) => soruBilgisi(k)?.cevap || "";
+  for (const [k, c] of [["kediler neden gece koşar", "alacakaranlık"], ["uçak camında neden delik var", "basıncı"], ["uçak camları neden yuvarlak", "köşe"], ["göz rengi neye göre değişir", "melanin"], ["göz rengi neden farklı", "boyanın"], ["neden uykuda düşüyormuş gibi oluruz", "gevşer"], ["rüyada neden düşeriz", "gevşer"],
+    ["karadeniz neden kara", "kuzeyi"], ["karadeniz neden dalgalı", "rüzgârın"], ["köstebek kör mü", "bütünüyle kör değil"], ["köstebek neden toprak kazar", "tuzağı"], ["denizaltında nasıl nefes alınır", "oksijeni"], ["tren nasıl gider", "çelik"], ["gemi nasıl gider", "pervane"], ["motor neden devrilmez", "ön teker"], ["bisiklet neden devrilmez", "bisiklet"],
+    ["balon helyum neden sesi inceltir", "Solumak tehlikelidir"], ["elektrik süpürgesi nasıl çalışır", "pervane"], ["yoğurt nasıl olur", "bakteriler"], ["solucan ikiye bölünürse ne olur", "İki solucan olmaz"], ["buzda neden kayarız", "taneci"], ["çay neden ince belli bardakta", "İnce bel"], ["yılan nasıl sürünür", "pul"]]) assert.ok(C(k).includes(c), `${k}: ${C(k)}`);
+  // Kaybolan şey, bir kişinin gizemi ve yol sorusu bu cevapları almaz.
+  for (const k of ["çocuk neden düştü", "o kapı neden kapalı", "doktor neden beyaz önlük giymedi", "ankaraya tren nasıl gider", "izmirden ankaraya nasıl gidilir", "bu adam neden kayboldu", "yılan kaç metre gider"]) assert.equal(C(k), "", k);
 });
