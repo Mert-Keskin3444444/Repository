@@ -4262,7 +4262,7 @@ export const iciSonraAcilir = (p, konu) => {
 };
 // "Herkes kaçarken ajan, gümüş zinciriyle yere doğru süzülüyordu!" (313. deneme, üç yüz hikâyenin on dokuzunda): karede kahramandan başka kimse yoktu, açılış sözü hep aynıydı.
 // Hiçbir olayda görünmeyen kalabalık anılmaz; söz kahramanın kendi işiyle başlar. Gece uyuyanlar zaten görünmez, onlar kalır.
-const HERKES_KACAR = K.u`^Herkes\s+(?:\p{L}+\s+){0,3}?(?:kaç(?:ar|ış[ıi]r|ıyor)ken|koşuşurken|terk\s+ederken|dur(?:ur|muş)ken|izlerken|seyrederken|bakarken)\s*,?\s+(?=\p{L})`, ORADA_INSANLAR = K.u`(?<!\p{L})(?:herkes|insanlar|kalabal[ıi]|halk(?!a)|köylü|komşu|yolcu|işçiler|askerler|çocuklar|adamlar|kadınlar|gençler|seyirci|izleyici|müşteri|arkadaş|kaçış|mahalleli|ordu)`;
+const HERKES_KACAR = K.u`^Herkes\s+(?:\p{L}+\s+){0,3}?(?:kaç(?:ar|ış[ıi]r|ıyor)ken|koşuşurken|terk\s+ederken|dur(?:ur|muş)ken|izlerken|seyrederken|bakarken)\s*,?\s+(?=\p{L})`, ORADA_INSANLAR = K.u`(?<!\p{L})(?:herkes|insanlar|kalabal[ıi]|halk(?!a)|köylü|komşu|yolcu|işçiler|askerler|çocuklar|adamlar|kadınlar|gençler|seyirci|izleyici|müşteri|arkadaş|kaçış|mahalleli|ordu|kaç(?:ar|ıyor)lar|\p{L}+\s+ve\s+(?:\p{L}+\s+){1,4}?kaç(?:ar|ıyor)(?!ken))`;
 export const gorunmeyenKacan = (p, konu = "") => {
   const k = (x) => String(x || "").toLocaleLowerCase("tr");
   if (!Array.isArray(p?.sahneler) || ORADA_INSANLAR.test(`${k(konu)} ${p.sahneler.map((x) => k(x?.olay)).join(" ")}`)) return p;
