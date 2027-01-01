@@ -306,3 +306,12 @@ test("Osmanlı, kale ve köle konuları kendi çağında; bugünkü savaş, turi
   for (const konu of ["ay'da yürüyen ilk insan kim", "ayda yürüyen ilk insan", "aya ilk giden insan"]) assert.equal(olayKonusu(konu), "Ay'a ilk ayak basan insan", konu);
   assert.equal(olayKonusu("ayda yürüyen adam"), "");
 });
+
+test("ortaçağ kralının kolunda saat olmaz; bir saat sonra, kum saati ve sonraki çağlar serbesttir (294. deneme)", () => {
+  const K = "kral kılık değiştirip halkın arasına giriyo";
+  for (const m of ["Bir asker kralın bileğindeki saati fark eder.", "Ceketin altından parlayan altın saat görünür.", "Kral kol saatini çıkarır.", "Cebinden köstekli saatini çıkarır."]) assert.match(cagDisiSoz(K, [m]), /saat/, m);
+  for (const m of ["Kral bir saat bekler.", "Masadaki kum saati akar.", "Kralın bileğinde altın bilezik parlar, bir saat sonra döner.", "Kolundaki ağrı bir saatte geçer.", "Kolunu saatlerce tutar."]) assert.equal(cagDisiSoz(K, [m]), "", m);
+  assert.equal(cagDisiSoz("1950'lerde terzi", ["Bileğindeki saate bakar"]), ""); assert.equal(cagDisiSoz("sultanın kızı", ["Cebinden altın saatini çıkarır"]), "");
+  const q = cagaUygun({ karakter: "A young king in a patched coat", dunya: "", sahneler: [{ prompt: "A gold watch gleams. He hides the wristwatch." }] }, K);
+  assert.equal(q.sahneler[0].prompt, "A gold medallion gleams. He hides the round medallion.");
+});
