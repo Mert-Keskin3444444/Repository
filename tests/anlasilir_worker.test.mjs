@@ -3707,6 +3707,9 @@ test("311. deneme: bulaşan ize sarılmak gibi bir amaç yüklenmez; emeği anla
   const S = (seslendirme) => [{ olay: "Baba kafesten çıkar.", seslendirme: "Baba yukarı bakıyordu!" }, { olay: "Çocuk babasına sarılır.", seslendirme }];
   for (const soz of ["O kara iz, çocuğun elini tutabilmesi içindi.", "Yüzündeki o leke, oğluna sarılabilmek içindi!", "O iz annesinin yanağına dokunmak içindi."]) assert.equal(izinAmaci(S(soz)), soz);
   for (const soz of ["O nasırlar, oğlunun okuması içindi.", "O izler, annesinin yolunu bulması içindi.", "O kara iz, babasının ilk dokunduğu yerdi.", "O eldiven, kızının elini tutmak içindi.", "Deniz kızına sarılmak içindi.", "O kilim, oğlunu uçurumdan korumak içindi!", "Söz, elini tutmak içindi.", ""]) assert.equal(izinAmaci(S(soz)), "", soz);
+  // Yiyecek yarayı iyileştirmez (316. deneme)
+  for (const soz of ["Simitler martının kanadındaki yarayı iyileştirmek içindi.", "O ekmek, köpeğin kırık bacağı iyileşsin içindi."]) assert.equal(izinAmaci(S(soz)), soz);
+  for (const soz of ["Simitler martının yavruları içindi.", "O sargı, martının kanadı iyileşsin içindi.", "Ekmeği yaralı köpek için saklamıştı."]) assert.equal(izinAmaci(S(soz)), "", soz);
   for (const s of [null, [], [{}]]) assert.equal(izinAmaci(s), "");
 });
 

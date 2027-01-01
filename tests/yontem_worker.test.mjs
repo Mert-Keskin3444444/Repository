@@ -1446,3 +1446,13 @@ test("63. paket: aile, tribün, okul ve tekin olmayan yer konuları kendi satır
   for (const [konu, olmaz] of [["çınar ağacını kesen adam", /^Gövdesi üç/], ["Çınar amca balık tutuyor", /^Gövdesi üç/], ["idam mahkumunun son isteği", /^Yaşlı kişi yastıklara/], ["uyuyan aslanı uyandıran fare", /^Uyuyan iri/], ["boş sandal", /^Masada herkesin/], ["annesinin söylediği ninni", /^Merdivenin ucunda/], ["evsiz adam kutu topluyor", /^Evsizin sakalı/], ["kanatlı at", /^Kanatlar kürek/], ["çocuğunu okula götüren baba", /^Yaşlı el ile/], ["karanlıkta parlayan mantarlar", /^Karanlıkta yan yana/], ["özürlü çocuk koşuyor", /^Özür dileyen/]])
     assert.doesNotMatch(konununIsi(konu), olmaz, konu);
 });
+
+test("63. paket: düş ülkesi, suç, meslek ve köy konuları kendi satırını bulur; genel satır onların yerine geçmez", () => {
+  for (const [konu, soz] of [["konuşan kitap", /^Kalın, deri kaplı/], ["buz ülkesi", /^Her şey mavi beyaz/], ["ateş ülkesi", /^Toprak siyah/], ["oyuncak ülkesi", /^Evler boyalı/], ["rüya ülkesi", /^Yatak yumuşak/], ["ters dünya", /^Evler gökten/], ["son şarkı", /^Yaşlı sanatçı/], ["son fotoğraf", /^Kenarı kıvrık/],
+    ["ölen köpeğini özleyen adam", /^Boş bir tasma/], ["avcı tüfeğini bırakıyor", /^Avcı tek dizinin/], ["kurt yavrusunu büyüten çoban", /^Yavru iki avuca/], ["oyuncak fabrikası", /^Uzun tezgâhta/], ["tetikçi görevi reddediyor", /^Koyu paltolu kişi/], ["cinayet gecesi", /^Kan ve yara gösterilmez/], ["20 yıl sonra açılan dosya", /^Kalın karton dosya/],
+    ["kalbi başka birinde atan oğul", /^Anne genç bir yabancının/], ["fenerci ve kızı", /^Fenerci taş kulenin/], ["petrol bulan köylü", /^Köylü bahçesini/], ["su arayan köy", /^Köylüler çatlamış/], ["tarlayı satan baba", /^Baba tarlanın/], ["arıcı ve ayı", /^Ayı gece kovanların/], ["mafya babası çocuğu koruyor", /^Koyu takımlı, ak/], ["cerrahın eli titriyor", /^Doktor lavaboda/],
+    ["elleri titreyen ressam", /^Ustanın eli/], ["direksiyon dersi", /^Aday sol ön/], ["metro makinisti", /^Makinist trenin/], ["hırsız yaşlı kadına yardım ediyor", /^Hırsız çantaya uzanırken/], ["hırsız girdiği evde bebek buluyor", /^Hırsızın dar fener/], ["okul otobüsü uçurumun kenarında", /^Aracın ön tekerlekleri/]]) {
+    assert.match(konununIsi(konu), soz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu);
+  }
+  for (const [konu, soz] of [["ayı bal çalıyor", /^Ayının tüyü/], ["hırsız yaşlı kadının çantasını çalıyor", /^Hırsız yaşlı kadının/], ["soğuktan titreyen çocuk", /^Üşüyenin/], ["metroda uyuyan adam", /^Yolcular uzun/], ["çoban ve sürüsü", /^Çoban sürünün/], ["mafya", /^Alışveriş gece/], ["matematik sınavı", /^Sınıfta sıralar/], ["okul servisi", /^Servis küçük/], ["resim yapan ressam", /^Ressam fırçayı/]]) assert.match(konununIsi(konu), soz, konu);
+});

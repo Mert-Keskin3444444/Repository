@@ -5039,7 +5039,7 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce, emir = null) {
   const uyanmisSon = gercek ? "" : gizliYerSebepsiz(konu, hikaye.sahneler);
   if (uyanmisSon && !dolu("olmaz")) x.olmaz = `"${tekSatir(uyanmisSon)}" Uyanmış olması onun niye o gizli yerde durduğunu açıklamıyor: son söz oraya niye girdiğini söyler (saklambaçta uyuyakalmıştı, karanlıktan korkup sığınmıştı) ve ilk olayda bunun küçük bir izi görünür.`;
   const izinSonu = gercek ? "" : izinAmaci(hikaye.sahneler);
-  if (izinSonu && !dolu("olmaz")) x.olmaz = `"${tekSatir(izinSonu)}" İz kendiliğinden bulaşır, bir amaçla yapılmaz: son söz izin neden orada olduğunu ya da neyi gösterdiğini söyler ("O kara iz, babasının ilk dokunduğu yerdi.").`;
+  if (izinSonu && !dolu("olmaz")) x.olmaz = `"${tekSatir(izinSonu)}" ${/iyileş/i.test(izinSonu) ? "Yiyecek ya da oyuncak yarayı iyileştirmez, izleyici cevabı anlamaz: son söz gerçek sebebi söyler ('Simitler, uçamayan martının tek yemeğiydi.')." : `İz kendiliğinden bulaşır, bir amaçla yapılmaz: son söz izin neden orada olduğunu ya da neyi gösterdiğini söyler ("O kara iz, babasının ilk dokunduğu yerdi.").`}`;
   const adsiz = soylenmeyenAd(soru, hikaye.sahneler.map((s) => s.seslendirme));
   if (adsiz && !dolu("olmaz")) x.olmaz = `"${tekSatir(hikaye.sahneler.at(-1).seslendirme)}" Konu kim diye soruyor ama hiçbir söz cevabı söylemiyor: ${adsiz === "bilinmiyor" ? "son söz kimin bulduğunun bilinmediğini söyler" : `son söz "${adsiz}" adını söyler`}.`;
   const kamerali = gercek ? "" : hikaye.sahneler.map((y) => tekSatir(y.olay)).find((y) => KAMERA_OZNE.test(y)) || "";
