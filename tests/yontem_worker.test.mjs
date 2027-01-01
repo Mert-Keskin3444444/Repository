@@ -606,7 +606,7 @@ test("talim, masal, uzay, takip ve ev içi işler: satırı olmayan konu kalmas�
     ["Yaşlı kadın bahçedeki gülleri budar", /^Budayan kalın/], ["Kadın denize çiçek bırakır", /^Bırakan kıyıda/], ["Kadın kuyudan su taşır", /^İki kova/], ["Adam hasta atının başını okşar", /^Hayvan başını/], ["Kadın çaydanlıkla çay doldurur", /^Çaydanlık/], ["Yaşlı kadın telefon bekler", /^Telefon eski/], ["Adam balık ağını toplar", /^Ağ suyun içinden/],
     ["Kadın iğne oyası yapar", /^Oya yazmanın/], ["Balıkçı ağını denize atar", /geniş bir yuvarlak olarak açılır/], ["Adam ip bükerek halat yapar", /^Lif tutamları/], ["Baba kızının doğum günü pastasını süsler", /^Pasta dönen/], ["Kadın ebru yapar", /^Dikdörtgen, sığ/], ["Usta çırağına çivi çakmayı öğretir", /^Çivi tahtaya/],
   ]) assert.match(yontemBilgisi(konu), soz, konu);
-  for (const konu of ["Ördekleri takip eden çocuk", "Sosyal medyada takip edilen kız", "Kadın çocuğunun küçülen ayakkabılarını kutuya koyar", "Kadın yanan evden kalan nişan yüzüğünü bulur", "Adam tek koluyla odun yarar", "Gül isimli kız", "Kuş gibi uçan çocuk", "Atın başını çeviren süvari", "Kızının başını okşayan baba", "Çivi çiviyi söker", "Kuru fasulye"]) assert.equal(yontemBilgisi(konu), "", konu);
+  for (const konu of ["Ördekleri takip eden çocuk", "Sosyal medyada takip edilen kız", "Kadın çocuğunun küçülen ayakkabılarını kutuya koyar", "Kadın yanan evden kalan nişan yüzüğünü bulur", "Adam tek koluyla odun yarar", "Gül isimli kız", "Atın başını çeviren süvari", "Kızının başını okşayan baba", "Çivi çiviyi söker", "Kuru fasulye"]) assert.equal(yontemBilgisi(konu), "", konu);
 });
 
 test("uzun tek cümlelik konu asıl işinden tanınır; taş, sütun, fıçı, köz kendi satırını alır (37. paket)", () => {
@@ -1313,5 +1313,19 @@ test("gazi hayattadır, hacca gidemeyen uğurlanmaz; mesaj, kamera, baca, kayıp
   for (const [konu, olmaz] of [
     ["aynaya bakan kadın", /^Aynanın yüzü/], ["kar meleği yapan çocuk", /^Meleğin iki beyaz/], ["Ormanda kesilen ses", /^Ses görünmez/],
     ["savaşta susan şehir", /^Ağızlar açılır/], ["annesinin elbisesini diken kız", /^Makine siyah/],
+  ]) assert.doesNotMatch(konununYontemi(konu), olmaz, konu);
+});
+
+test("düş, ilk kez, kayıp ve duygu konuları: kısa konu boş kalmaz; deve dev değildir, öğretmenler odası sınıf değildir (57. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const [konu, bas] of [
+    ["okulun bodrumu", /^Bodruma dar/], ["harçlığını arkadaşına veren çocuk", /^Bozuk paralar/], ["beslenme çantası boş olan çocuk", /^Çanta küçük/], ["adalet arayan anne", /^Kişi her sabah aynı/], ["saçları dökülen kız", /^Tarakta/], ["öğretmenler odasına gizlice giren çocuk", /^Koridor boştur/],
+    ["deve ile çocuk", /^Devenin ayağı/], ["dev ile çocuk", /^Devin boyu/], ["buzdağı", /^Suyun üstünde keskin/], ["damat tıraşı", /^Damat evin/], ["evlenme yıl dönümünü unutan adam", /^Masada iki tabak/], ["botla denizi geçen aile", /^Turuncu yelekli/],
+    ["geleceğini gören kız", /^Gelecek ayrı/], ["Kuş gibi uçan çocuk", /^Kişi koşar, son adımda/], ["gezegenler çarpışıyo", /^Gökte ikinci/], ["denizler kuruyo", /^Suyun yerinde/], ["dev ve cüce", /^İkisi aynı karededir/], ["robot öğretmen", /^Robot tahtanın/],
+    ["anahtarcı", /^Dükkân bir kapı/], ["makinist", /^Makinist lokomotifin/], ["ağaç kovuğundaki mektup", /^Kovuk göğüs/], ["sandıktan çıkan gelinlik", /^Oymalı ceviz/], ["hokkabaz", /^Hokkabaz üç/],
+    ["ilk günüm", /^Gömleğin kat izi/], ["annem beni tanımadı", /^Gelen gülümseyerek/], ["kardeşimi kurtardım", /^Tehlike tek/], ["komşumuz kayboldu", /^Kapının önünde üç/], ["pişmanlık", /^Pişmanlık bir/], ["kıskançlık", /^Kıskançlık bakıştan/], ["ihanet", /^İhanet sözle/], ["intikam", /^Öfke yavaş/], ["cesaret", /^Cesaret korkmamak/], ["ikinci şans", /^Aynı yer iki kez/], ["son ekmek", /^Masada tek bir ekmek/],
+  ]) assert.match(konununYontemi(konu), bas, konu);
+  for (const [konu, olmaz] of [
+    ["Kartalın sırtında uçan çocuk", /^Kişi koşar, son/], ["kız uçurtma uçuruyo", /^Kişi koşar, son/], ["deniz kenarında bot giyen kız", /^Turuncu/], ["bodrumda tatil", /^Bodruma dar/], ["sahile vuran sandık", /^Oymalı/], ["yanan evden çocuğu kurtaran köpek", /^Tehlike tek/], ["deveci pehlivan", /^Devenin ayağı/], ["balon at", /^Balon tek/],
   ]) assert.doesNotMatch(konununYontemi(konu), olmaz, konu);
 });
