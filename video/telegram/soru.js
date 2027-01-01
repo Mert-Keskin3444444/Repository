@@ -5,6 +5,7 @@
  */
 import { tamSoz } from "./yontem.js";
 import { deyimler } from "./deyim.js";
+import { K } from "./tembel.js";
 
 const SORU = "neden|niye|niçin|nasıl|nedir|sebebi|nedeni|m[ıiuü]|ne\\s+olur";
 const CEVAPLAR = [
@@ -199,13 +200,13 @@ const DUYGU = tamSoz("aşk\\p{L}*|sevgi|hayat|yaşam|mutluluk|dostluk|kader|öl�
 // "Yaşlı adam neden her gece kapıyı açık bırakır" geniş zamanlıdır ama bir kişinin gizemidir: cevabı kitapta değil hikâyededir.
 const KISI = tamSoz("adam|adamı|adamın|kadın|kadını|kadının|çocuk|çocuğu|çocuğun|kız|kızı|kızın|oğlan|oğlu|genç|yaşlı|dede|dedem|dedesi|nine|ninem|ninesi|anne|annem|annesi|baba|babam|babası|kardeş\\p{L}*|arkadaş\\p{L}*|sevgili\\p{L}*|usta|ustası|kral|padişah|prens|prenses|asker|polis|doktor|öğretmen|balıkçı|çoban|bekçi|postacı|komşu|komşusu|ali|ayşe|mehmet|fatma|ahmet|benim|onun|kahraman");
 // Genel bilgi sorusu geniş zamanla sorulur: "köpekler neden havlar", "saat nasıl çalışır". "Kedi neden ağlıyor", "kız nasıl kurtuldu" hikâyedir.
-const GENIS = /(?:^|\s)(?:neden|niye|niçin|nasıl)\s+(?:\S+\s+){0,4}?\S*(?:[ıiuüae]r|[ae]r[ıi]z|[ıiuü]r[ıiuü]z|m[ae]z(?:l[ae]r)?|m[ae]y[ıi]z|l[ae]r)$|(?:^|\s)(?:nedir|ne\s+işe\s+yarar)$/;
+const GENIS = K.duz`(?:^|\s)(?:neden|niye|niçin|nasıl)\s+(?:\S+\s+){0,4}?\S*(?:[ıiuüae]r|[ae]r[ıi]z|[ıiuü]r[ıiuü]z|m[ae]z(?:l[ae]r)?|m[ae]y[ıi]z|l[ae]r)$|(?:^|\s)(?:nedir|ne\s+işe\s+yarar)$`;
 // "Su neden ıslak": yüklemi sıfat olan soru; "kız neden üzgün" hikâyedir.
-const SIFAT = /(?:^|\s)(?:neden|niye|niçin)\s+(?:\S+\s+){0,2}(?:mavi|yeşil|kırmızı|kızıl|sarı|turuncu|mor|pembe|beyaz|siyah|karanlık|parlak|saydam|ıslak|kuru|soğuk|sıcak|tuzlu|tatlı|ekşi|acı|sert|yumuşak|yuvarlak|kaygan|yapışkan|kokulu|zehirli|çizgili|benekli|dikenli|tüylü|köşeli|uzun|kısa|büyük|küçük|dev|eğri|düz|halkalı|sessiz|renkli|renksiz|var)$/, YAPILIR = /(?:^|\s)nasıl\s+(?:\S+\s+)?(?:yapıl|piş|demlen|hazırlan|dikil|örül|kurul|ekil|yetiş|açıl|kurutul|üretil|dövül|dokun|çalın|oynan|sürül|tamir|onarıl|temizlen|bağlan|yazıl|çizil)\S*$/;
+const SIFAT = K.duz`(?:^|\s)(?:neden|niye|niçin)\s+(?:\S+\s+){0,2}(?:mavi|yeşil|kırmızı|kızıl|sarı|turuncu|mor|pembe|beyaz|siyah|karanlık|parlak|saydam|ıslak|kuru|soğuk|sıcak|tuzlu|tatlı|ekşi|acı|sert|yumuşak|yuvarlak|kaygan|yapışkan|kokulu|zehirli|çizgili|benekli|dikenli|tüylü|köşeli|uzun|kısa|büyük|küçük|dev|eğri|düz|halkalı|sessiz|renkli|renksiz|var)$`, YAPILIR = K.duz`(?:^|\s)nasıl\s+(?:\S+\s+)?(?:yapıl|piş|demlen|hazırlan|dikil|örül|kurul|ekil|yetiş|açıl|kurutul|üretil|dövül|dokun|çalın|oynan|sürül|tamir|onarıl|temizlen|bağlan|yazıl|çizil)\S*$`;
 // "Yarasalar kör mü", "gökkuşağının sebebi", "uykusuz kalırsak ne olur".
-const BITEN = /\sm[ıiuü]$|(?:^|\s)(?:nedir|sebebi|nedeni|ne\s+olur|neden|nasıl|niye)$|yoruz$/;
-const OLAN = /(?:yor|yorlar|[dt][ıiuü]|[dt][ıiuü]l[ae]r|m[ıiuü]ş|m[ıiuü]şl[ae]r)$/, SUREN = /(?:oluş|oluyor|olur|oldu|çalış|yapıl|dönü|dönd|yayıl|uçu|uçm|yüzü|yüzm|yapış|parlı|sarar|kızar|dökül|esn|esi|yağı|havlı|mırl|öt|patl|kabar|paslan)\S*$/;
-const SIRALAMA = /^(?:dünya\S*\s+|doğa\S*\s+|evren\S*\s+|güneş\s+sistemi\S*\s+|tarihin\s+|türkiye\S*\s+)?en\s+\S+(?:\s+(?:\d+|üç|beş|on|yedi))?\s+\S+(?:\s+\S+)?$/, EN = /(?:^|\s)en\s/;
+const BITEN = K.duz`\sm[ıiuü]$|(?:^|\s)(?:nedir|sebebi|nedeni|ne\s+olur|neden|nasıl|niye)$|yoruz$`;
+const OLAN = K.duz`(?:yor|yorlar|[dt][ıiuü]|[dt][ıiuü]l[ae]r|m[ıiuü]ş|m[ıiuü]şl[ae]r)$`, SUREN = K.duz`(?:oluş|oluyor|olur|oldu|çalış|yapıl|dönü|dönd|yayıl|uçu|uçm|yüzü|yüzm|yapış|parlı|sarar|kızar|dökül|esn|esi|yağı|havlı|mırl|öt|patl|kabar|paslan)\S*$`;
+const SIRALAMA = K.duz`^(?:dünya\S*\s+|doğa\S*\s+|evren\S*\s+|güneş\s+sistemi\S*\s+|tarihin\s+|türkiye\S*\s+)?en\s+\S+(?:\s+(?:\d+|üç|beş|on|yedi))?\s+\S+(?:\s+\S+)?$`, EN = K.duz`(?:^|\s)en\s`;
 const duz = (konu) => String(konu || "").slice(0, 300).toLocaleLowerCase("tr").replace(/[.!…"?:;,]+/g, " ").replace(/\s+/g, " ").trim()
   .replace(/\s+(?:anlat(?:an|ır\s+mısın)?|açıkla(?:yan)?|göster|hakkında|konulu|ile\s+ilgili)?(?:\s*(?:bir\s+)?(?:kısa\s+)?(?:video|film)\S*(?:\s+\S+){0,2})?$/, "").replace(/\s+old?uğunu?$/, "").replace(/\s+(?:hangisi(?:dir)?|hangileri(?:dir)?|listesi|sıralaması)$/, "").replace(/([^\s]{3,}?)(?:[dt][ıiuü]r)$/, (x, a) => (/^ne$/.test(a) || !/[aeıioöuü]$|n$|k$|l$|ş$/.test(a) ? x : a)).trim();
 /** { cevap, goster } bilinen soruda; { cevap: "" } bilinmeyen genel soruda; soru değilse null. */
@@ -254,4 +255,4 @@ export const basligiUydur = (baslik, sozler) => {
   return /(?<!\p{L})nasıl(?!\p{L})[^?]*\?$/u.test(b) && !s.some((x) => /(?<!\p{L})(?:nasıl|yöntem\p{L}*|böylece|sayesinde)(?!\p{L})/u.test(x)) && s.some((x) => /(?<!\p{L})(?:neden|niye|niçin)(?!\p{L})/u.test(x)) && /(?<!\p{L})(?:için(?:di|miş)?|çünkü)(?!\p{L})/u.test(son) ? b.replace(/(?<!\p{L})nasıl(?!\p{L})/u, "neden") : b;
 };
 /** Kod izi için. */
-export const SORU_IZI = [String(soruFilmi), String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(ENLER), SORU, String(DUYGU), String(TEHLIKELI), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();
+export const SORU_IZI = () => [String(soruFilmi), String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(ENLER), SORU, String(DUYGU), String(TEHLIKELI), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();

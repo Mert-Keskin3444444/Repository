@@ -9,6 +9,7 @@
 import { acikAyarlar, ayarOzeti, ayarYaz, degerBul, VIDEO_AYAR } from "./ayar.js";
 import { ANA, ciz, dugme, e, parcala } from "./panel.js";
 import { GRUPLAR } from "./tarz.js";
+import { K } from "./tembel.js";
 
 export const ISTEM = "🎚 Takımın adını yaz";
 const EN_COK = 8, AD_HARF = 24;
@@ -173,7 +174,7 @@ export async function takimYaniti(o, istem, metin) {
   return true;
 }
 
-const BASKA_SEY = /fikir|fikr|defter|konu|video|taslak|senaryo|başlık|hatırlat|(?<!\p{L})not(?!\p{L})/iu;
+const BASKA_SEY = K.iu`fikir|fikr|defter|konu|video|taslak|senaryo|başlık|hatırlat|(?<!\p{L})not(?!\p{L})`;
 /** "korku takımına geç", "bunu masal diye kaydet". Adı geçen takım yoksa false: yazı başka bir şey anlatıyordur. */
 export async function takimSozu(o, metin) {
   const m = String(metin || "").trim();

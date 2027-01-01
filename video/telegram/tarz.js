@@ -14,6 +14,7 @@
  */
 import { karistir } from "./konu.js";
 import { resimAdresi } from "./site_imza.js";
+import { K } from "./tembel.js";
 
 export const TARZLAR = {
   // ── Gerçekçi ──
@@ -133,7 +134,7 @@ export const CIZGI_DUNYASI =
   "Bu görünüm çizilmiş bir dünyadır: kahramanın işi abartılı ve hareketli, duygusu yüzünden ve bütün bedeninden okunur olsun; dünyanın tek garip kuralını ilk iki sahne göstersin, dönüş o kuraldan çıksın. ";
 /** Tarzı kendisi seçen yazara: çizilen görünümler ancak adıyla istenince seçilir, listeleri kısadır. */
 export const gorunumAnahtarlari = `Kullanıcı görünümü adıyla istediyse şunlardan biri: ${Object.entries(TARZLAR).filter(([, t]) => t.malzeme).map(([k, t]) => `"${k}" (${t.ad.replace(/^\S+ /, "")})`).join(", ")}.\n`;
-const GERCEK_DOKU = /\b(?:grit(?:ty)?|grim(?:e|y)|pores?|fib(?:er|re)s?|textures?|scuff\w*|photo(?:graphic|real\w*)|realistic|film grain|\d+ ?mm|(?:telephoto|wide-angle|macro) lens|depth of field|bokeh)\b/i;
+const GERCEK_DOKU = K.i`\b(?:grit(?:ty)?|grim(?:e|y)|pores?|fib(?:er|re)s?|textures?|scuff\w*|photo(?:graphic|real\w*)|realistic|film grain|\d+ ?mm|(?:telephoto|wide-angle|macro) lens|depth of field|bokeh)\b`;
 // Malzemeyi tek başına anlatmayan sözler: "with", "fine" ya da "stone" geçiyor diye "covered with fine grit" cümlesi on yedi tarzda kalıyordu
 const SIRADAN = new Set("with hand small fine flat soft thick clean bold loose crisp sharp smooth glossy matte shiny color colored colorful black gray green golden stone".split(" "));
 /** Çizilen dünyaya giren gerçek çekim sözü: deneme yazımında piksel robotun metali "covered in fine grit" çıktı. Kendi malzemesini anlatan cümle kalır. */
