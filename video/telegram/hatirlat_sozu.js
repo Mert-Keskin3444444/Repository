@@ -138,8 +138,10 @@ export function hatirlatma(metin, simdi = Date.now()) {
 const kacSoz = (x) => ciftBosluk(x).split(" ").length;
 /** Sözü Hatırlatıcı'nın komutuna çevirir; hatırlatma istemiyorsa "". "10 dakika sonra hatırlat" bir önceki sözü hatırlatır. */
 export function hatirlatmaKomutu(metin, onceki = "", simdi = Date.now()) {
-  const h = hatirlatma(metin, simdi), parca = hatirlatmaParcasi(metin), iki = (n) => String(n).padStart(2, "0");
-  if (!h || (h.ts && kacSoz(metin) - kacSoz(parca) > 1 && hatirlatma(parca, simdi)?.ts)) return ""; // "birinciyi yatay yap, yarın 8 de yüklememi hatırlat": iki iş, ikisini asistan yapar
+  const h = hatirlatma(metin, simdi);
+  if (!h) return ""; // her mesaj buradan geçer: aşağıdaki kalıplar yalnız hatırlatma istenince kurulur (ilk mesajda 12 ms işlemci yiyorlardı)
+  const parca = hatirlatmaParcasi(metin), iki = (n) => String(n).padStart(2, "0");
+  if ((h.ts && kacSoz(metin) - kacSoz(parca) > 1 && hatirlatma(parca, simdi)?.ts)) return ""; // "birinciyi yatay yap, yarın 8 de yüklememi hatırlat": iki iş, ikisini asistan yapar
   if (h.ekran || h.sik) return `/hatirlatici${h.sik ? " sik" : ""}`;
   const yaz = (ts) => { const t = new Date(ts + 3 * SAAT); return `${iki(t.getUTCDate())}.${iki(t.getUTCMonth() + 1)} ${iki(t.getUTCHours())}:${iki(t.getUTCMinutes())}`; }, ne = h.metin || (/alarm/iu.test(metin) ? "Alarm" : "") || (onceki && onceki.length <= 120 && !onceki.startsWith("/") ? ciftBosluk(onceki) : "Hatırlatmamı istediğin iş");
   return `/hatirlatici kur ${h.ts ? `${[h.ts, ...(h.diger || [])].map(yaz).join(", ")} ` : ""}${h.her ? `${herYaz(h.her)} ` : ""}${ne}`;

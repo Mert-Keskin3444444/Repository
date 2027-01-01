@@ -126,7 +126,7 @@ export const DEFTER = [
   // Ekranlar
   ["kuyruğu göster | kuyruğu aç | sırayı göster | listeyi aç bakayım | sıradakiler gelsin | bekleyenleri dök önüme", [ekran("kuyruk")]],
   ["istatistik | istatistikleri aç | sayılara bakayım | izlenmeler nasıl | kaç izlenmişiz | abone kaç oldu | kaç kişi izlemiş | kanal büyüyo mu | rakamlar ne alemde", [ekran("istatistik")]],
-  ["yorum | yorum var mı | kim ne demiş | izleyenler ne yazmış | yorumlara bakayım | millet beğenmiş mi | yorumlara cevap yazalım | ne diyolar videoya", [ekran("yorumlar")]],
+  ["yorum | yorum var mı | yorum var mı yeni | kim yorum yazmış | en son yorum ne | kim ne demiş | izleyenler ne yazmış | yorumlara bakayım | millet beğenmiş mi | yorumlara cevap yazalım | ne diyolar videoya", [ekran("yorumlar")]],
   ["onay bekleyen var mı | onaylanacakları aç | bekleyen videolar | onaylık ne var | benim onayımı bekleyen | neyi onaylıcam", [ekran("onaylar")]],
   ["eski videolar | geçmişi aç | daha önce ne ürettik | biten videolar | önceki yaptıklarımız | geçen haftaki videolar | videom silinmiş | videom kaybolmuş | dünkü videoyu bul", [ekran("gecmis")]],
   ["yayındaki videolar | kanaldaki videoları göster | videolarımı aç", [ekran("videolar")]],

@@ -2,9 +2,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dosyalariOku, kopyada } from "../tools/onarim/is.mjs";
-import { alistirma, bilgiAlistirmasi, GOREVLER } from "../tools/onarim/alistirma.mjs";
+import { alistirma, anladiMi, bilgiAlistirmasi, GOREVLER } from "../tools/onarim/alistirma.mjs";
 import { BILGI, bilgiAdi, bilgiBul } from "../video/telegram/bilgi_defteri.js";
 import { birMesaj, konusmaKusuru, konusmaOku, sohbetEt } from "../tools/onarim/sohbet.mjs";
+
+test("kusuru iki çağrıyla kaydeden bot sözü anlamış sayılır, kaydetmeyen sayılmaz", () => {
+  const cagri = (is) => ({ function: { name: is, arguments: "{}" } }), g = ["sorun_bildir", "", "kusur söylemek"], iki = [cagri("sorun_bildir"), cagri("ekran")];
+  assert.equal(anladiMi({ cagrilar: iki, isler: ["✅ KAYDETTİM 🎬 Video"] }, g), true);
+  assert.equal(anladiMi({ cagrilar: iki, isler: ["📼 GEÇMİŞ"] }, g), false);
+  assert.equal(anladiMi({ cagrilar: [cagri("ekran")], isler: ["✅ KAYDETTİM"] }, ["ekran", "kuyruk", ""]), false);
+});
 
 test("sohbet ölçümü: soru kafesin dışında yanıtlanır, bot işi yapar; uzun ve teknik söz kusur sayılır", async () => {
   const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname);

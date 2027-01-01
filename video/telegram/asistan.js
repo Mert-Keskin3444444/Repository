@@ -33,7 +33,7 @@ import { gorselSozu } from "./ekran_yardim.js";
 import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
-import { gunCevabi, gunSorusu } from "./gun_sorusu.js";
+import { basligiYenilenecek, ekranSorusu, gunCevabi, gunSorusu } from "./gun_sorusu.js";
 import { hatirlatmaKomutu, hatirlatmaParcasi } from "./hatirlat_sozu.js";
 import { hesapCevabi } from "./hesap_sozu.js";
 import { kodDevami, kodIstek, kodTuru, kodYazisi, tehlikeliyiSoyle } from "./kod_sozu.js";
@@ -1258,14 +1258,18 @@ async function kisaYol(o, metin, gecmis) {
   if (SONU_BASTA.test(x)) return "/video_ayar acilis ac";
   // "videoda kelimeyi yanlış okuyo, nereden düzeltiyoduk": tek videoyu değil düzeltilecek yeri soruyor.
   if (x.length < 100 && /(?:yanlış|kötü|bozuk|garip)\s+(?:oku|söylü|telaffuz)|okunuş|telaffuz|söyleniş/.test(x) && /(?:ner[e]?den?|nasıl)\s+(?:düzel|değiş|ayarla|öğret)/.test(x)) return "/telaffuz";
+  const sorulan = gunSorusu(metin), basligi = sorulan === "yeniBaslik" && basligiYenilenecek((await oku(o, "uretim_gecmis", [])) || [], metin);
+  if (basligi) return `/basliklar yaz ${basligi.videoId}`;
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
   if (/(?<![a-zA-ZÀ-ɏ])yede[kğ](?!\s(?:bir?\s)?(?:plan|parça|fikir|konu|senaryo|son|sahne))/u.test(x) && !/(?<![a-zA-ZÀ-ɏ])geri/u.test(x) && /(?<![a-zA-ZÀ-ɏ])(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p|d[ıi]|m[ıi]ş|[ıi]yo)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x) && (!/kazanm[ıi]ş(?!\s?[ıi]z|[ıi]m)/.test(x) || /kanal|youtube|biz(?!ans)/.test(x))) return "/kazanc"; // "adam kaç para kazanmış" kanalın parası değil
   if (x.length > 60) return "";
+  const ekrani = sorulan === "yorumlar" ? "/yorumlar" : !sorulan && ekranSorusu(metin);
+  if (ekrani) return ekrani;
   const [platform] = x.match(PLATFORM) || [];
   // "Bağlantısı koptu mu" durumu sorar: bağlama ekranı, bağlı hesabı yeniden bağlatıyordu.
-  if (platform === "youtube" && (/bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x) || gunSorusu(metin) === "baglanti")) return "/youtube_bagla durum";
+  if (platform === "youtube" && (/bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x) || sorulan === "baglanti")) return "/youtube_bagla durum";
   // "Instagram'a gitti mi" videoyu sorar: araya yalnız hesap, bağlantı, oturum ya da anahtar girebilir.
   if (platform && /(?:tiktok|instagram|buffer|groq|runpod|github)(?: [iıu]n)?(?: (?:bağlant[ıi]|hesa[bp]|oturum|anahtar)[a-zA-ZÀ-ɏ]*)?(?: h[aâ]l[aâ])? (?:kop(?:tu|muş|uk)|gitti|kapand[ıi]|duruyor?)\s?m[ıiu](?![a-zA-ZÀ-ɏ])/u.test(x)) return /groq|runpod|github/.test(platform) ? "/sistem" : "/sosyal";
   if (platform && /bağla(?!nan|nd|nm|ma[mdz]|nt[ıi] (?:koy|ekle|at|yaz))|anahtar(?! kelime)|oturum(?:u)? aç/.test(x)) return BAGLANTI[platform];
@@ -1306,7 +1310,7 @@ const YAPTIM = /(?:ekle|sil|yayınla|başlat|durdur|aç|kapat|değiştir|ayarla|
 async function hesapVerisi(o, d) {
   const ort = ortalama(d.gecmis), isler = d.kuyruk.map((k) => ortalama(d.gecmis, k)).filter(Boolean), kira = await oku(o, "disk_kira").catch(() => null);
   return { bakiye: d.h?.bakiye || 0, dk: ort?.dk, usd: ort?.usd, kuyruk: { adet: isler.length, dk: isler.reduce((t, k) => t + k.dk, 0), usd: isler.reduce((t, k) => t + k.usd, 0) }, uretiyor: Boolean(d.u), kira: kira?.usd || 0,
-    acik: d.h && d.h.acik.map((p) => Number(p.costPerHr) || 0), acikSn: Math.max(0, ...(d.h?.acik || []).map((p) => Number(p.runtime?.uptimeInSeconds) || 0)), yazilan: kisa(d.taslaklar.find((t) => t.yaziliyor)?.v.konu, 60), sirada: d.kuyruk.map((k) => kisa(k.baslik || k.konu, 60)), uretilen: d.u && { ad: kisa(d.u.baslik, 60), yuzde: yuzde(d.u.asama) } };
+    acik: d.h && d.h.acik.map((p) => Number(p.costPerHr) || 0), acikSn: Math.max(0, ...(d.h?.acik || []).map((p) => Number(p.runtime?.uptimeInSeconds) || 0)), yazilan: kisa(d.taslaklar.find((t) => t.yaziliyor)?.v.konu, 60), sirada: d.kuyruk.map((k) => kisa(k.baslik || k.konu, 60)), taslak: d.taslaklar.map((t) => kisa(t.v.konu || "konusunu ben seçiyorum", 60)), planli: d.kuyruk.filter((k) => k.yayin_ani > Date.now()).map((k) => ({ ts: k.yayin_ani, ad: kisa(k.baslik || k.konu, 60) })), uretilen: d.u && { ad: kisa(d.u.baslik, 60), yuzde: yuzde(d.u.asama) } };
 }
 // "Neden 1 dakikalık video yapamıyoruz" bilgi sorusudur; "1 dakikalık video yap" emirdir: emre bilgi eklenmez, küçük model işi soru sanıyor.
 const VIDEO_EMRI = /(?<![a-zA-ZÀ-ɏ])(?:yap|[çc]ek|haz[ıi]rla|olu[şs]tur|[üu]ret|ekle|ba[şs]lat|de[ğg]i[şs]tir|yazd[ıi]r|yaz|devam et|kur)(?:al[ıi]m|elim|sana|sene|[ıi]ver|iver|ar m[ıi]s[ıi]n|er misin|[ıi]r m[ıi]s[ıi]n|ir misin)?(?![a-zA-ZÀ-ɏ])/iu;
@@ -1394,7 +1398,7 @@ export async function asistanYanitla(o, yazi) {
   const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin); let bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler).filter((x) => x.puan >= KESIN || !disFiyat(metin));
   const acEmri = /(?<![a-zA-ZÀ-ɏ])(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
   const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum || gunluk) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
-  if (gunluk && !["onay", "baglanti"].includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, metin, hesapV)));
+  if (gunluk && !["onay", "baglanti", "yorumlar", "yeniBaslik"].includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, metin, hesapV)));
   const cikan = [...kayitta, ...(tur_.hesap && !gunluk && !env.YETKI ? hesaplar(metin, hesapV) : [])];
   // "Pod kapandı mı" söz defterinde pod ekranına da benziyor; sorduğunun yanıtı tek cümledir, ekran ancak "aç, göster" derse açılır.
   const yalnizSoru = !(tur_.durum === "pod" || izleyen ? acEmri : ekranAcar()) && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t] && !(t === "kanal" && izleyen && !izleyen.fikir));

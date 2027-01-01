@@ -9,12 +9,17 @@ const SORULAR = {
   izlenen: ["son video kaç beğeni aldı", "son videoya kaç yorum geldi", "son videoya yorum geldi mi", "dünkü video kaç izlendi", "bu haftaki videolar kaç izlendi", "dün çıkan video kaç beğeni aldı", "son vidyo kaç izlendi", "kaç izlendi son video", "dün attığımız video kaç izlendi", "son video beğenildi mi", "son üç video kaç izlendi", "son 5 video kaç yorum aldı"],
   kanal: ["dün videolar kaç izlendi", "bugün videolar ne kadar izlendi"], // o gün gelen izlenme sorulur, o gün çıkan videolarınki değil
   enler: ["en çok izlenen videom hangisi", "en az izlenen video hangisi", "en çok beğenilen videomuz ne", "en çok yorum alan video hangisi", "en iyi videom hangisi", "en pahalı video hangisi", "hangi video en çok izlendi", "bu haftanın en çok izlenen videosu hangisi", "yapımı en uzun süren video hangisi", "hangi videom daha çok izlendi", "en çok izlenen hangisi"],
+  kiyas: ["son iki videoyu kıyasla", "son 3 videoyu karşılaştır", "iki videoyu kıyaslar mısın"],
+  tutan: ["en son hangi video tuttu", "son tutan video hangisi"],
   toplam: ["toplam kaç video var", "kanalda kaç video var", "kaç videomuz var", "şimdiye kadar kaç video yaptık"],
   siradaki: ["sıradaki video ne", "sıradaki video ne zaman çıkacak", "bir sonraki video ne zaman", "yeni video var mı", "bugün video çıkacak mı", "şu an hangi video üretiliyor", "ne üretiliyo şu an", "akşam video çıkacak mı", "bugünkü video ne zaman", "video ne zaman çıkacak", "şimdi hangi videoyu yapıyon", "sıradaki ne"],
+  cikacak: ["bugün hangi videolar çıkacak", "yarın kaç video çıkacak", "yarın ne çıkacak", "yarın video var mı", "yarın hangi video yayınlanacak"],
   podSuresi: ["pod bugün kaç saat çalıştı", "vds bugün ne kadar açık kaldı", "pod kaç saattir açık", "bu ay pod toplam kaç saat çalıştı"],
   saat: ["saat kaç", "bugün günlerden ne", "bugün ayın kaçı", "saat kaç oldu", "bugün ne günü"],
 };
 const BASKA = [
+  "iki kediyi karşılaştır", "elma ile armutu kıyasla", "iki videoyu birleştir", "son anda topu kim tuttu", "hangi takım tuttu",
+  "yarın ne olacak", "yarın hava nasıl olacak", "yarın kaç video yapalım", "yarın 3 video çıksın", "yarın sınavım var", "yarın kaç misafir gelecek",
   "son videonun adını değiştir", "son videonun başlığı ne olsun", "son videoyu sil", "son video niye kısa", "son videoya müzik ekle", "son videoya yorum yaz", "son videonun yorumlarını oku", "son sahne kaç saniye", "video kaç saniye olsun", "en az izlenen videoyu sil",
   "en iyi video nasıl yapılır", "en çok izlenen video konuları neler", "en uzun video kaç dakika olur", "youtube'da en çok izlenen video hangisi", "rakibin en çok izlenen videosu hangisi", "en pahalı araba hangisi", "en iyi arkadaşım kim", "en güzel çiçek hangisi",
   "toplam kaç video yapabiliriz", "kaç kedi var", "yeni video ne yapalım", "yeni video ne olsun", "yeni video yap", "yeni video fikri var mı", "sıradaki videoyu başlat", "sıradaki müşteri ne istiyor", "sıradaki yolcu ne zaman gelecek", "sonraki videoda ne yapalım", "her gün saat 3'te video çıksın",
@@ -37,17 +42,23 @@ const GECMIS = [
 const video = (id, title, once, viewCount, likeCount, commentCount, privacyStatus = "public") => ({ id, snippet: { title, publishedAt: new Date(SIMDI - once * SAAT).toISOString() }, statistics: { viewCount, likeCount, commentCount }, status: { privacyStatus } });
 const KANAL = [video("g1", "Gizli", 1, 0, 0, 0, "private"), video("v1", "Yeni", 3, 4, 1, 0), video("v2", "Dünkü", 26, 300, 20, 2), video("v3", "Dünkü İki", 30, 1200, 15, 9), video("v4", "Eski", 24 * 9, 90, 50, 1)];
 
-async function sor(metin, { kv = {}, hesap = {}, token = "t", env = {} } = {}) {
+async function sor(metin, { kv = {}, hesap = {}, token = "t", env = {}, kanal = KANAL } = {}) {
   const ag = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const u = String(url);
     if (!token) throw new Error("ağ");
     return Response.json(u.includes("/channels") ? { items: [{ id: "k", statistics: { subscriberCount: 5, viewCount: 1594, videoCount: 4 }, contentDetails: { relatedPlaylists: { uploads: "UU1" } } }] }
-      : u.includes("/playlistItems") ? { items: KANAL.map((v) => ({ contentDetails: { videoId: v.id } })) } : { items: KANAL });
+      : u.includes("/playlistItems") ? { items: kanal.map((v) => ({ contentDetails: { videoId: v.id } })) } : { items: kanal });
   };
   const o = { env, a: { kvGet: async (_, k, yok = null) => ({ uretim_gecmis: GECMIS, ...kv })[k] ?? yok, ytAccessToken: async () => token } };
   try { return (await gunCevabi(o, gunSorusu(metin), metin, hesap, SIMDI)).join(" "); } finally { globalThis.fetch = ag; }
 }
+
+test("o gün çıkacaklar takvimden, kuyruktan ve otopilottan söylenir; para hesabı yanıt diye verilmez", async () => {
+  const yarin = Date.parse("2027-01-07T09:00:00Z"), kv = { yayin_plani: [{ videoId: "y1", ts: yarin }, { videoId: "k1", ts: SIMDI - SAAT }] }, hesap = { sirada: ["Martı", "Ayı"], planli: [{ ad: "Martı", ts: yarin + 8 * SAAT }] };
+  assert.equal(await sor("yarın kaç video çıkacak", { kv, hesap }), 'Yarın 2 video herkese açılacak: "Yağmurda Kedi" saat 12:00, "Martı" saat 20:00. Kuyrukta saati yazılmamış 1 video var.');
+  assert.equal(await sor("bugün hangi videolar çıkacak", { kv: { otopilot_deneme: { bas: 1 } }, env: { DENEME_SAATLERI: "09:00,15:00,21:00" } }), "Bugün için saati yazılmış video yok. Ekibin deneme videoları bugün 15:00, 21:00 için kurulu, her saatte bir video üretilir.");
+});
 
 test("son videonun künyesi tek cümlede; üretilemeyen iş son video sayılmaz", async () => {
   assert.equal(await sor("son videonun adı ne"), 'Son video "Yağmurda Kedi": 1 dakika 15 saniye, dikey, 1080p60, tarzı Sinematik. 06.01 11:00 bitti, onayını bekliyor. Yapımı 26 dakika sürdü, $1.90 tuttu.');
@@ -106,4 +117,14 @@ test("saat ve gün Türkiye'ye göre; elle yazılan zaman Intl'in yazdığıyla 
     const t = SIMDI + i * 7919 * 60000;
     assert.deepEqual([tamZaman(t), kisaZaman(t), gunSaat(t)], [tam.format(t), kisa.format(t), gun.format(t)]);
   }
+});
+
+test("videolar günde aldıkları izlenmeyle kıyaslanır, tutan video öbürlerinin ortancasına göre bulunur", async () => {
+  const iki = await sor("son iki videoyu kıyasla");
+  assert.match(iki, /"Yeni".*4 izlenme.*"Dünkü".*300 izlenme.*"Dünkü" önde.*daha oturmadı/s);
+  assert.doesNotMatch(iki, /Dünkü İki/);
+  const eskiler = [90, 100, 110, 95, 105, 98].map((n, i) => video(`e${i}`, `Eski ${i}`, 24 * (5 + i), n, 1, 0));
+  const tutan = await sor("en son hangi video tuttu", { kanal: [video("a", "Yeni", 3, 4, 1, 0), video("b", "Patlayan", 24 * 4, 900, 40, 3), ...eskiler] });
+  assert.match(tutan, /En son tutan video "Patlayan".*900 izlenme/);
+  assert.match(await sor("en son hangi video tuttu", { kanal: eskiler }), /belirgin çok izlenen yok/);
 });
