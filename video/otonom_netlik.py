@@ -691,8 +691,8 @@ def hayvanla_yuz_yuze(metin: str) -> str:
 # denen karede istendi. "The cat drags the bowl across the tiles", "the dog lies at his feet" de öyledir. Yerde olup biten iş baştan ayağa çekimle görünür; diz çökenin yanındaki zaten kadrajdadır.
 _BEL_USTU = re.compile(r"\b(?:an?\s+|the\s+)?(?:(?:waist|chest)[- ]up(?:\s+medium)?(?:\s+shot)?|medium(?:\s+close-?up)?\s+shot|medium\s+close-?up|(?:tight\s+|close\s+)shot|close-?up(?:\s+shot)?)\b(?!\s+(?:of|on)\b)", re.I)
 _YUKARIDA = re.compile(r"\b(?:(?:in|into|from|on|onto|against)\s+(?:his|her|their|the\s+[\w-]+['’]s)\s+(?:[\w-]+\s+)?(?:arms?|lap|shoulders?|chest|palms?|hands?|knees?|head|neck|back|coat|jacket|hat|pocket)|kneels?|kneeling|crouch\w*|"
-                       r"squat\w*|(?:he|she)\s+(?:sits|lies)|sitting|seated|(?:on|onto|in|into|from)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?(?:table|desk|counter|bench|bed|couch|sofa|armchair|chair|shelf|windowsill|sill|roof|branch|tree|saddle|cage|perch|piano|"
-                       r"water|sea|lake|river|pool)|"
+                       r"squat\w*|(?:he|she)\s+(?:sits|lies)|sitting|seated|(?:on|onto|in|into|from)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?"
+                       r"(?:table|desk|counter|bench|bed|couch|sofa|armchair|chair|shelf|windowsill|sill|roof|branch|tree|saddle|cage|perch|piano|water|sea|lake|river|pool)|"
                        r"cradl\w+|hugs?|hugging|embrac\w+|carr(?:y|ies|ying)|picks?\s+up|scoops?)\b", re.I)
 
 
