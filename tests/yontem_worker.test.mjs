@@ -537,3 +537,10 @@ test("elli beş el işi daha: eşyayı onaran konuda önce onarım satırı geli
   assert.match(yontemBilgisi("Çatıyı onaran leylek"), /^Leylek/); assert.match(yontemBilgisi("Yuvasını onaran kuş"), /^Kuş ince dalı/);
   for (const k of ["Kırık kalbi onaran kız", "Dostluğunu onaran iki kardeş"]) assert.equal(yontemBilgisi(k) || "", "", k);
 });
+
+test("benzeyen kök yanlış el işini uyandırmaz: aslan, asker, dikkat, kaplan, kalabalık, neyi", () => {
+  for (const k of ["Afişteki aslan canlanır", "İş ilanı gören asker", "Şapkasını dikkatle takan adam", "Paraşütünü dikkatle açan asker", "Duvar kağıdındaki kaplan canlanır", "Kızının saçını tarakla yapan anne",
+    "Çiftçinin kuzusuna aşı yapan veteriner", "Adam neyi yapıyor", "Çocuk neyin açıldığını görüyor", "Gelinliğini dikkatle taşıyan kadın", "Uçurtmasını dikkatle izleyen çocuk", "Çantasını dikkatle açan kadın", "Kitabı ıslanan asker"]) assert.equal(yontemBilgisi(k), "", k);
+  for (const [k, r] of [["Duvara afiş asan çocuk", /tutkalı/], ["Şapka diken yaşlı usta", /baş kalıbına/], ["Paraşüt katlayan kadın", /ipleri düz/], ["Odasını duvar kağıdıyla kaplayan baba", /kâğıt şeridine/], ["Boynuzdan tarak yapan usta", /dişleri tek tek/],
+    ["Fidana aşı yapan çocuk", /eğik keser/], ["Kamıştan ney yapan usta", /boğumlu/], ["Teleferikte mahsur kalan çift", /çelik halatta/]]) assert.match(yontemBilgisi(k), r, k);
+});

@@ -1317,6 +1317,8 @@ test("yazarın ezberden yazdığı takip çekimi, yerinde çalışan kişinin ö
   assert.ok(!/tracking/i.test(yaz("He pulls the knife back, his shoulders dropping", { kamera: "Waist-up medium shot, 50mm lens, tracking shot moving back in front of him" })));
   for (const x of ["He runs across the clay toward the crate", "He drives the vintage tractor through the deep snow", "He rows the small wooden boat through crashing waves", "He descends the stone stairs rapidly, boots striking the hard steps"]) assert.match(yaz(x), /tracking/i, x);
   for (const x of ["He wanders through the ruined hall", "He makes his way through the crowd", "He heads toward the lit window", "He carries the sack up the stone stairs"]) assert.match(yaz(x), /tracking shot/i, x); // denetim, #991
+  for (const x of ["He cycles along the dirt road", "He steps over the fallen log", "He edges along the narrow ledge", "He ducks under the low branch", "She floats through the silent corridor", "He hops across the wet stones", "He passes under the stone arch"]) assert.match(yaz(x), /tracking shot/i, x); // denetim, #996
+  for (const x of ["He passes the bowl of soup to the girl", "He steps back and studies the clock", "He threads the needle, the yarn gliding through his fingers"]) assert.doesNotMatch(yaz(x), /tracking/i, x);
   assert.match(yaz("He darts between the grey trees", { kamera: "Three-quarter front tracking shot showing the whole face, moving back in front of him at running speed" }), /at running speed/);
   assert.match(yaz("He kneads the dough on the wooden table", { konu: "Kamera ustanın önünde dolaşsın, hamur yoğursun" }), /tracking shot/i);
 });
