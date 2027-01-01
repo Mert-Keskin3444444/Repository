@@ -68,10 +68,12 @@ def _notsuz(sahne: str) -> str:
 
 
 def giysi_hafizasi(prompt: str) -> str:
-    """Bütün senaryonun metni (sahneler " ||| " ile ayrık), kişileri ve giysileri sahneden sahneye tutarlı: önce sahne_hafizasi, sonra giysi değişimleri.
+    """Bütün senaryonun metni (sahneler " ||| " ile ayrık), kişileri ve giysileri sahneden sahneye tutarlı: önce sahne_hafizasi, sonra giyilenler (otonom_giyilen) ve tarifteki giysinin değişimleri.
 
     Üretim, tek sahne yenileme ve onarım bu tek adı çağırır. İkinci kez çağrılınca bir şey değişmez."""
-    return _giysiler(sahne_hafizasi(prompt))
+    from otonom_giyilen import giyilen_hafizasi
+
+    return _giysiler(giyilen_hafizasi(sahne_hafizasi(prompt)))
 
 
 def _giysiler(prompt: str) -> str:
