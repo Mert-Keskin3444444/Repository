@@ -3064,7 +3064,8 @@ _ESYA_ESI = (
                                                             r"parasol"), (r"backpack|satchel|suitcase|briefcase|duffel", r"bag|luggage"),
     (r"watch|clock", r"timepiece"), (r"jug|jar|pitcher|amphora|urn", r"vessel|jar|jug|pitcher|urn"), (r"pot", r"vessel|jug"), (r"vase", r"vessel|urn"), (r"radio", r"receiver|set|box|device"), (r"goblet|"
                                                             r"chalice", r"cup|goblet|chalice|vessel"), (r"shears", r"blades|scissors"), (r"statue|sculpture|figurine|carving|statuette", r"statue|sculpture|figurine|"
-                                                            r"carving|statuette|figure"), (r"telescope|spyglass", r"telescope|spyglass|tube|glass"), (r"ring", r"band"), (r"vial|flask|"
+                                                            r"carving|statuette|figure|fired\s+clay\s+woman|clay\s+woman|clay\s+man|stone\s+woman|stone\s+man|wooden\s+woman|wooden\s+man"), (r"telescope|"
+                                                            r"spyglass", r"telescope|spyglass|tube|glass"), (r"ring", r"band"), (r"vial|flask|"
                                                             r"potion", r"vial|flask|potion|bottle"), (r"thermos|canteen", r"flask|bottle"),
     (r"puppet|marionette", r"puppet|marionette"), (r"doll|teddy|rabbit|bunny|bear", r"toy|doll"), (r"rowboat|canoe|dinghy|sailboat|boat", r"boat|vessel"), (r"cane|staff|crutch", r"stick|cane"), (r"trophy|cup", r"trophy|prize"),
     (r"axe|ax|hatchet|scythe|sickle|saw|chisel|razor", r"blade"), (r"bowl", r"dish"), (r"horse", r"stallion|mare|steed|pony"), (r"manuscript|codex|tome|album", r"book|volume|tome|codex"), (r"cloth|fabric", r"fabric|"
@@ -3381,7 +3382,8 @@ def anilmayan_yan(metin: str) -> str:
         ilk = re.split(r"(?<=[.!?])\s+", olay)[0]
         isi = {y for y in bilinen if re.search(rf"\b(?:{_MESLEK})\b", y) and re.search(rf"\b{y}\b", bas.split(",")[0], re.I)}
         isi |= {"boy", "girl", "child", "kid", "youngster", "little one", "lad", "lass"} if _COCUK_SOZU.search(bas.split(",")[0]) else set()
-        gecti = lambda z, x: adi(z, x) or z is bas and any(re.search(rf"\bthe\s+(?:[\w-]+\s+)?{y}\b", x, re.I) for y in isi)  # noqa: E731
+        akrabasi = next(iter(re.findall(r"^[^,]+,\s+an?\s+[\w\s-]+['’]s\s+(?:[a-z]+\s+)?([a-z]+)(?=,)", bas)), "") or "-"          # "His nephew wipes it away": tarifinde "a tomb painter's nephew" yazan kahraman
+        gecti = lambda z, x: adi(z, x) or z is bas and re.search(rf"\b(?:his|her|the)\s+{akrabasi}\b", x, re.I) or z is bas and any(re.search(rf"\bthe\s+(?:[\w-]+\s+)?{y}\b", x, re.I) for y in isi)  # noqa: E731
         # "The boy slips on the wet planks. The builder grabs him by the vest": duran ikisi de adıyla geçtiyse "him" onlardan biridir
         belli = [(m := re.search(x, olay, re.I)) and (sum(g(y) for y in duran) == 2 and all(gecti(y, olay[:m.start()]) for y in duran)
                                                       # "The messenger runs up the road. Dust trails behind him"
@@ -3401,7 +3403,9 @@ def anilmayan_yan(metin: str) -> str:
             once = re.split(rf"\b(?:{z})\b", olay, maxsplit=1, flags=re.I)
             sahibi = any(g(y) and (gecti(y, once[0]) or y is bas and re.match(rf"(?:{z})\b", ilk, re.I)) for y in duran)
             baskasi_var = bool(not belli[i] and re.search(nesnel[i], olay, re.I)) or len(once) > 1 and not sahibi
-        if baskasi_var:
+        # "The griot strikes the kora. His son looks up at him" (Timbuktu, 1 Ocak): çekim iki kişi sayıyor, ikisi de adıyla geçiyorsa "him" üçüncü kişi değildir
+        ikili = re.search(r"\bboth\s+of\s+them\b", kadraj, re.I) and all(gecti(y, olay) for y in duran) and not baska and not re.search(r"\b(?:another|third|someone|somebody|everyone|others?)\b", olay, re.I)
+        if baskasi_var and not ikili:
             continue
         del c[k]
         for j, x in enumerate(c):
@@ -3818,7 +3822,9 @@ def turuyle_anilan(metin: str) -> str:
                                                        r"hippo(?:potamus)?)\b", tarif, re.I) and not re.search(r"\bgiants?\b", re.sub(r"\bthe\s+(?:[\w-]+\s+)?giant\b", "", butun, flags=re.I), re.I) else []
     if not sozler:
         return metin
-    renkleri = {y for y in re.findall(r"[a-z]+", tarif.lower()) if re.fullmatch(_RENK_SOZU, y)}          # "The green bird preens its wing" (postacının papağanı, 1 Ocak)
+    # "The shaggy animal grunts" (kervansaraydaki deve, 1 Ocak): tarifteki her sıfat onundur
+    renkleri = {y for y in re.findall(r"[a-z]{3,}(?:-[a-z]+)?", tarif.split(",", 1)[-1].lower())
+                if y not in ("the", "and", "with", "wearing", "from", "around", "over", "its", "one", "two", ad)}          # "The green bird preens its wing" (postacının papağanı, 1 Ocak)
     kalip = re.compile(rf"\b(the)\s+(?:(?:poor|little|big|huge|small|wet|old|tired|frightened|scared|trembling|helpless|injured|wounded|giant|massive|enormous|brave|loyal|furry|feathered|four-legged|fat|plump|"
                        rf"sleepy|lazy|tame|ribboned|bandaged|hissing|growling|purring|squeaking|horned|trapped|captive|sleek|shy|gentle|mighty|three-legged|one-eyed|playful|exhausted|stubborn|bleating|barking|"
                        rf"collared|hooded|spotted|striped|hungry|curious|"

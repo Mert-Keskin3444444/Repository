@@ -2273,11 +2273,11 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
 
 # "The dancer bows" balerinin filminde (1 Ocak): ikinci bir dansçı çizdirebilir, denetçi de kişileri saymaz. Aynı işi anlatan söz kahramanın tarifteki adına döner.
 _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "physician doctor healer", "policeman policewoman cop officer constable",
-                                   "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist",
+                                   "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist", "astronomer scholar stargazer", "griot musician singer storyteller bard", "envoy diplomat ambassador emissary",
                                    "sculptor artist", "carpenter craftsman woodworker joiner",
                                    "blacksmith smith craftsman", "soldier veteran warrior fighter",
                                    "king ruler monarch sovereign", "queen ruler monarch sovereign", "pupil student schoolboy schoolgirl",
-                                   "emperor ruler monarch sovereign", "sultan ruler",
+                                   "emperor ruler monarch sovereign", "sultan ruler", "scholar academic",
                                    "pasha nobleman governor ruler lord", "vizier nobleman minister", "lord nobleman", "governor nobleman ruler official", "duke nobleman", "warrior fighter", 
                                    "gladiator fighter warrior", "guard sentry watchman guardsman soldier warrior", "architect builder", "slave rower oarsman prisoner captive", "messenger runner courier",
                                    "leader caravaneer caravanner guide",
@@ -2293,7 +2293,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "baker cook", "jester fool clown", "stonemason mason carver sculptor stonecutter",
                                    "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer",
                                    "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
-                                   "veterinarian vet", "ranger warden gamekeeper boatman", "prince ruler", "princess ruler", "dancer performer", "thief burglar robber", "pickpocket thief",
+                                   "veterinarian vet", "ranger warden gamekeeper boatman", "prince ruler highness", "princess ruler highness", "dancer performer", "thief burglar robber", "pickpocket thief",
                                    "detective inspector investigator", "lumberjack woodcutter logger",
                                    "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker",
                                    "miner worker", "seamstress tailor dressmaker", "tailor dressmaker", "zookeeper keeper", "handler rescuer trainer", "coach trainer", "rescuer handler",

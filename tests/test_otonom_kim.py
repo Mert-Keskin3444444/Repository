@@ -158,3 +158,54 @@ def test_kisi_sorulari_dusmez():
     assert "kisi" in _turler(dul, "The widow, the pickpocket and the soldier share the bread. The pickpocket in the boy's cap is white with flour.", asker, hirsiz)
     assert "kisi" in _turler(dul, "A hand reaches through the broken window. The pickpocket stares at the widow.", hirsiz)
     assert "kisi" in _turler(INKALI, "The girl runs out onto the bridge. The bridge keeper waves.", BEKCI)
+
+
+NEYZEN = "the flute player, a young man with a shaved head, wearing a brown wool robe and a tall felt hat."
+YATAN_ASKER = "the patient, a feverish old soldier of seventy with a grey beard, wearing a white nightshirt."
+YELKENCI_KADIN = "the sailmaker, a heavy woman in her fifties with red hands, wearing a black dress and a white cap."
+MICO_OGLAN = "the cabin boy, a small boy of nine with short curly hair, wearing a torn red shirt."
+YELKENCI_CIRAGI = "A Dutch sailmaker's apprentice of thirteen, freckles, wearing a blue smock. A sail loft in Amsterdam."
+
+
+def test_isi_akrabaligi_ve_gelisi_ile_anilan():
+    """95 ve 96. turlar (1 Ocak): tarifinde işi yazan hasta, habercinin anası, bileyicinin torunu, mezar ressamının yeğeni, sonradan gelen çocuk ve ustanın hanımı başka sözle anılınca karede yoktu."""
+    cirak = "A Seljuk physician's assistant, a girl of thirteen, slim, long brown braid, wearing a yellow dress. A stone hospital courtyard."
+    son = _tarihi(cirak, [YATAN_ASKER, NEYZEN], "The patient sleeps.", "The flute player bows. The soldier's fingers tap on the blanket.", "The veteran blows into the flute. The bald youth hides a smile.")
+    assert son[1].endswith("The patient's fingers tap on the blanket.") and son[2].endswith("The patient blows into the flute. The flute player hides a smile.")
+    son = _tarihi("An Inca messenger's mother, an old woman of seventy, wearing a red shawl. A stone terrace.", ["the messenger, a lean young man of twenty, wearing a white tunic."],
+                  "The messenger laughs.", "Her son counts the knots.")
+    assert son[1].endswith("The messenger counts the knots.")
+    son = _tarihi("A Japanese sword polisher's granddaughter of ten, round cheeks, wearing an indigo kimono. A workshop in Kyoto.", ["the grandfather, a stooped man in his eighties, wearing a brown kimono."],
+                  "The grandfather smiles.", "The old polisher does not look up.")
+    assert son[1].endswith("The grandfather does not look up.")
+    son = _tarihi("A boy of ten, an Egyptian tomb painter's nephew, thin, wearing a white kilt. Inside a rock tomb.", ["the painter, a man in his fifties with trembling hands, wearing a white kilt."],
+                  "The painter smiles.", "The uncle lowers his head.", "The boy puts his hand around his uncle's trembling hand.")
+    assert son[1].endswith("The painter lowers his head.") and son[2] == ("Second character: the painter, a man in his fifties with trembling hands, wearing a white kilt. "
+                                                                          "The boy puts his hand around the painter's trembling hand.")
+    son = _tarihi(YELKENCI_CIRAGI, [YELKENCI_KADIN, MICO_OGLAN], "The sailmaker sighs.", "The little stowaway hugs his knees.", "The mistress hands the newcomer a bowl of soup.", "The cabin boy eats.")
+    assert son[1].endswith("The cabin boy hugs his knees.") and son[2].endswith("The sailmaker hands the cabin boy a bowl of soup.")
+
+
+def test_izi_belli_kahraman_ve_kucuk_el():
+    """"The fat man raps him": aşçı kahramanın kendisidir; "A small hand reaches through the window": filmin tek çocuğunundur; "the youth" tarifinde öyle yazandır."""
+    asci = "An Ottoman galley cook in his sixties, big belly, a missing ear, wearing a stained white shirt. The deck of a galley."
+    kaptan = "the captain, a stern man in his forties with a black beard, wearing a green kaftan."
+    son = _tarihi(asci, [kaptan], "The captain nods.", "The one-eared man grabs his belt.", "The bearded man laughs.")
+    assert son[1] == "The cook grabs his belt." and son[2].endswith("The captain laughs.")
+    hirsiz = "the thief, a barefoot boy of eight with a shaved head, wearing a ragged brown tunic."
+    son = _tarihi("A Chinese paper maker's widow in her seventies, bent back, wearing a grey jacket. A paper workshop.", [hirsiz], "The thief runs.", "A small hand reaches through the window.")
+    assert son[1] == "A small hand reaches through the window."          # hırsızın tarifi o sahnede yoksa el başkasının olabilir
+    torun, gelin = "the grandson, a tall youth of nineteen, wearing a white shirt.", "the bride, a young woman with a long brown braid, wearing a white dress."
+    son = _tarihi("A Georgian winemaker in her seventies, tiny, wearing a dark blue dress. A wine cellar.", [torun, gelin], "The grandson grins.", "The youth dives and catches the jug.")
+    assert son[1].endswith("The grandson dives and catches the jug.")
+
+
+def test_uc_kisilik_sahnede_belirli_soz_yabanci_degildir():
+    bakici = "the emperor's envoy, a thin man in his forties with a shaved chin, wearing a purple cloak and red shoes."
+    kizi = "the daughter, a woman in her twenties with a dark braid, wearing a green wool dress and sandals."
+    usta = "A Byzantine mosaic master, an old man of seventy-five, bald, wearing a brown tunic and leather sandals. Inside a half-finished church."
+    assert "kisi" in _turler(usta, "The master, the daughter and the emperor's envoy stand below the wall. The man from the palace bows.", kizi, bakici)
+    assert "kisi" in _turler(YELKENCI_CIRAGI, "The sailmaker laughs. The two lads wave their caps.", YELKENCI_KADIN, MICO_OGLAN)
+    assert "kisi" not in _turler(usta, "The master waves. The man at the gate bows. Another man laughs.", kizi, bakici)
+    yegen = "A boy of ten, an Egyptian tomb painter's nephew, thin, wearing a white kilt and sandals. Inside a rock tomb."
+    assert "kisi" in _turler(yegen, "The painter dips the brush. His nephew wipes the line away.", "the painter, a man in his fifties with deep wrinkles, wearing a white kilt and sandals.")
