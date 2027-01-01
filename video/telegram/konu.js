@@ -4,7 +4,7 @@
 // gerçektir. Üçü eskiden körlemesine yan yana geliyordu: "Genç bir postacı, eski bir saat kulesinin tepesinde ürküp kaçan beyaz bir atı
 // sakinleştirmeye çalışıyor" (31 Aralık). Olay artık yalnız geçebileceği yerde geçer, ağır iş çocuğa düşmez, işin sebebi cümlede yazar.
 // Kişi: [ad, gücü (2 yetişkin, 1 çocuk), bulunmayacağı yerler].
-import { K } from "./tembel.js";
+import { birKez, K, tembel } from "./tembel.js";
 const KARADA = "col gecit vadi volkan degirmen maden yayla bag kuru", DAGDA = "iskele sahil tersane liman";
 const KAHRAMANLAR = [
   ["Yaşlı bir saat ustası", 2], ["Genç bir dağ rehberi", 2, DAGDA], ["Emekli bir deniz feneri bekçisi", 2, KARADA], ["Genç bir tren makinisti", 2, "kutup yayla"], ["Köyün genç veterineri", 2, "maden"],
@@ -312,6 +312,32 @@ export const bilinenYerli = (fikir) => {
   const y = x.replace(YERDE, (tam, ad) => (BILINEN_YER.has(ad) ? tam : "")).replace(/((?:yüzyıl|asır))\s+(?=(?:\d+|\p{Ll}+)\s+yaşındaki|(?:genç|yaşlı|küçük|bir)\s)/u, "$1da ").replace(/asırda/u, "asırda").replace(/\s{2,}/g, " ").replace(/^[\s,]+/, "");
   return y === String(fikir || "") ? y : y.replace(/^\p{Ll}/u, (h) => h.toLocaleUpperCase("tr"));
 };
-/** Botun kendi yazdığı konunun son hâli. Mert'in cümlesi buradan geçmez. */
-export const konuSade = (fikir) => yakininYasi(bilinenYerli(fikir));
-export const KONU_SADE_IZI = () => [[...BILINEN_YER].join(), String(YERDE), String(romaSayisi), String(bilinenYerli), String(konuSade)].join();
+// "10 yaşındaki kuyu kazıcısı, kuyunun dibindeki merdiveni ipiyle sular." (1 Ocak 21:00 videosu): merdiven sulanmaz, iple su verilmez, kuyu çocuğun işi değildir.
+// Editör "yarar" sorusuna evet demişti, filmin her sözü bu cümlenin üstüne kuruldu. Fiil, nesnesine uymuyorsa konu atılır. Yalnız botun yazdığı konuya bakılır.
+const EK_NESNE = "(?:l[ae]r)?(?:y|s?[ıiuü]n|[ıiuü]m)?[ıiuü]", ARADA_GEC = "(?:\\s+(?!(?:ve|ama|sonra|için|diye|\\p{L}*(?:[ıiuü]p?|[ae]r[ae]k|ken))(?!\\p{L}))[\\p{L}\\d]+){0,3}?\\s+", CUMLE_BITER = "(?=\\s*(?:[.,;!?]|$|ve(?!\\p{L})))";
+const ELDE_YAPILAN = "merdiven|köprü|kapı|pencere|masa|sandalye|sandı[ğk]|kutu|saat|lamba|fener|kita[bp]|mektu[bp]|çeki[cç]|anahtar|kili[dt]|kılı[cç]|bıça[ğk]|balta|testere|makas|iğne|tekerle[ğk]|araba|vagon|kayı[ğk]|tekne|gemi|uça[ğk]|bisiklet|kova|şapka|ayakkabı|çizme|çanta|gömle[ğk]|ceke[tl]|palto|battaniye|halı|perde|yelken|küre[ğk]|dümen|pusula|harita|davul|piyano|keman|çan|ayna|şemsiye|çadır|direk|direğ|telefon|kamera|motor|çark|makara|zincir";
+const CANLIYA = `(?:sula(?:yan|yıp|yarak|maya|mak|dı|rken)|suluyor|sular${CUMLE_BITER}|gübrel(?:er|iyor|eyen|eyip|emeye)|buda(?:r|yan|yıp|maya)${CUMLE_BITER}|buduyor|emzir(?:ir|iyor|en|ip|meye)|besl(?:er|iyor|eyen|eyip|eyerek|emeye)|doyur(?:ur|uyor|an|up|maya)|aşıl(?:ar${CUMLE_BITER}|ıyor|ayan|ayıp|amaya)|iyileştir(?:ir|iyor|en|ip|meye)|eğit(?:ir|iyor|en|ip|meye)|avl(?:ar|ıyor|ayan|ayıp|amaya)|uyut(?:ur|uyor|an|up|maya)|haşl(?:ar|ıyor|ayan|ayıp|amaya)|kızart(?:ır|ıyor|an|ıp|maya)|yoğur(?:ur|uyor|an|up|maya))`;
+const SACMA = birKez(() => [
+  new RegExp(`(?<!\\p{L})(?:${ELDE_YAPILAN}|ip|halat)${EK_NESNE}${ARADA_GEC}${CANLIYA}(?!\\p{L})`, "u"),
+  // İple, baltayla, anahtarla sulanmaz; "Çocuk, ıslak ipiyle susuz kalmış köpeği serinletiyor!" aynı filmin son sözüydü.
+  new RegExp(`(?<!\\p{L})(?:ip|halat|çekic|çekiç|balta|testere|makas|anahtar|kılıc|kılıç|bıça[ğk]|fener|saat|kita[bp]|zincir)(?:(?:y|s?[ıiuü]y)?l[ae])(?!\\p{L})(?:\\s+(?!(?:ve|ama|sonra|için|diye|\\p{L}*(?:[ıiuü]p|[ae]r[ae]k|ken|l[ae]|[dt][ıiuü]ğ[ıiuü]))(?!\\p{L}))[\\p{L}\\d]+){0,3}?\\s+(?:sula(?:yan|yıp|yarak|maya|mak|dı|rken)|suluyor|sular${CUMLE_BITER}|(?:serinle|ısla)t(?:ır|ir|ıyor|iyor|an|en|ıp|ip|tı|ti|maya|meye)(?!\\p{L}))`, "u"),
+  // Su, buz, kum yanmaz; cam, buz, su dikilmez.
+  new RegExp(`(?<!\\p{L})(?:buz|suy|kum|çamur)(?:lar)?u${ARADA_GEC}(?:yakar|yakıyor|yakan|yakıp|yakmaya|tutuşturur|tutuşturan|tutuşturuyor)(?!\\p{L})`, "u"),
+  new RegExp(`(?<!\\p{L})(?:buz|suy|cam|ayna|vazo|bardağ|tekerleğ)${EK_NESNE}${ARADA_GEC}(?:dikiyor|diker|diken|dikip|dikmeye)(?!\\p{L})`, "u"),
+  // Canlı onarılmaz, iyileştirilir.
+  new RegExp(`(?<!\\p{L})(?:köpe[ğk]|kedi|kuş|at|eşe[ğk]|balı[ğk]|keçi|koyun|kuzu|tilki|kartal|martı|baykuş|kaplumbağa)(?:lar|ler)?(?:y|s?[ıiuü]n)?[ıiuü]${ARADA_GEC}(?:onar(?:ır|ıyor|an|ıp|maya)|tamir)(?!\\p{L})`, "u"),
+]);
+// Çizilen dünyada bulut onarılır, rüzgâr satılır; gerçek görünen filmde elle tutulmayan şeye el işi yapılmaz.
+const TUTULMAZI_TUTAN = tembel(() => new RegExp(`(?<!\\p{L})(?:rüzg[aâ]r|bulut|gölge|sessizli[ğk]|zaman|karanlı[ğk]|rüya|umu[dt]|yankı|gökkuşağ|hatıra|anı)(?:lar|ler)?(?:y|s?[ıiuü]n)?[ıiuü]${ARADA_GEC}(?:onar(?:ır|ıyor|an|ıp|maya)|tamir|sat(?:ar|ıyor|an|ıp|maya)|dik(?:er|iyor|en|ip|meye)|biriktir(?:ir|iyor|en|ip|meye)|yıka(?:r|yan|yıp|maya)|yıkıyor)(?!\\p{L})`, "u"));
+export const sacmaKonu = (fikir, cizgi = false) => {
+  const x = String(fikir || "").toLocaleLowerCase("tr");
+  return SACMA().some((r) => r.test(x)) || (!cizgi && TUTULMAZI_TUTAN.test(x));
+};
+// Çocuğun yaşı yetişkin işinin önüne yazılmaz: tehlikeli işi yetişkin yapar, zanaatta çocuk çıraktır.
+const COCUK_YASI = "(?:[5-9]|1[0-5]|(?:altı|yedi|sekiz|dokuz|on(?: (?:bir|iki|üç|dört|beş))?))", ISIN_SONU = "(?![\\p{L}'’])(?!\\s+(?:çırağı|çırak|yamağı|adayı|çocuk|çocuğu|kız|kızı|oğlan|oğlu|torunu|öğrencisi))";
+const YETISKIN_ISI = tembel(() => new RegExp(`(?<![\\p{L}\\d])${COCUK_YASI}( yaşındaki?(?: bir)? (?:(?!çocu|kız|oğlan|çırak)\\p{L}+ ){0,2}?)((?:kuyu kazıcısı|kuyucu|madenci|oduncu|demirci|kaynakçı|cerrah|doktor|hemşire|veteriner|pilot|makinist|kaptan|itfaiyeci|asker|şoför|kamyoncu|dağcı|dalgıç|cankurtaran|elektrikçi|mühendis|öğretmen|polis|dedektif|arkeolog|inşaat işçisi|duvarcı|çatı ustası|çatı tamircisi|taş ustası|baraj bekçisi|avcı|kervancı|nalbant|bekçi|hamal)${ISIN_SONU})`, "iu"));
+const ZANAAT = tembel(() => new RegExp(`((?<![\\p{L}\\d])${COCUK_YASI} yaşındaki?(?: bir)? (?:(?!çocu|kız|oğlan|çırak)\\p{L}+ ){0,2}?)(değirmenci|fırıncı|terzi|aşçı|bahçıvan|saatçi|çömlekçi|marangoz|arıcı|kunduracı|ayakkabıcı|bakırcı|dokumacı|halıcı|kuyumcu|camcı|berber|eczacı)${ISIN_SONU}`, "iu"));
+export const cocugunIsi = (fikir) => String(fikir || "").replace(YETISKIN_ISI, (_, ara, is) => `${/genç/i.test(ara) ? 22 : 35}${ara}${is}`).replace(ZANAAT, "$1$2 çırağı");
+/** Botun kendi yazdığı konunun son hâli; saçmaysa boş döner ve aday sayılmaz. Mert'in cümlesi buradan geçmez. */
+export const konuSade = (fikir, cizgi = false) => (sacmaKonu(fikir, cizgi) ? "" : yakininYasi(cocugunIsi(bilinenYerli(fikir))));
+export const KONU_SADE_IZI = () => [[...BILINEN_YER].join(), String(YERDE), String(romaSayisi), String(bilinenYerli), EK_NESNE, ARADA_GEC, ELDE_YAPILAN, CANLIYA, String(SACMA), String(TUTULMAZI_TUTAN), String(sacmaKonu), COCUK_YASI, String(YETISKIN_ISI), String(ZANAAT), String(cocugunIsi), String(konuSade)].join();
