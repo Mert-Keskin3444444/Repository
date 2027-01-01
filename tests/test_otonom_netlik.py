@@ -649,6 +649,23 @@ def test_ayakkabi_olaydan_ve_cagdan_gelir(kahraman, dunya, olay, ayak):
     assert (f"young man, wearing plain brown leather {ayak}, a bronze" in yeni) if ayak else "plain brown" not in yeni
 
 
+@pytest.mark.parametrize("bas, yan, olay, olan, olmayan", [
+    ("A farmer in her 30s, blond braid, wearing a straw hat and denim overalls", "", "She dances barefoot in the mud.", ["braid, barefoot, wearing a straw hat"], ["plain"]),
+    ("A monk in his 50s, shaved head, wearing an orange robe", "the girl, a girl of eight, black braids, wearing a red shirt and blue trousers", "The girl runs barefoot toward him.",
+     ["braids, barefoot, wearing a red shirt"], ["head, barefoot", "leather shoes, a red"]),
+    ("A fisherman in his 60s, grey beard, wearing a blue shirt and trousers", "the woman, a woman in her 60s, wearing a green dress", "His bare feet sink into the sand.",
+     ["beard, barefoot, wearing a blue shirt", "60s, wearing plain brown leather shoes, a green dress"], ["60s, barefoot, wearing a green"]),
+    ("A bride in her 20s, long black hair, wearing a white lace wedding dress", "the groom, a man in his 20s, wearing a grey suit", "She kicks off her shoes and runs barefoot across the grass.",
+     ["hair, wearing plain white shoes, a white lace", "20s, wearing plain black leather shoes, a grey suit"], ["barefoot, wearing"]),
+    ("A woman in her 40s, wearing a blue dress", "", "The barefoot runner passes her.", [], ["barefoot, wearing", "plain"]),
+    ("A nurse, a man in his 30s, wearing light green scrubs", "the patient, an old woman, wearing a pale blue hospital gown", "He sits beside the hospital bed.",
+     ["30s, wearing plain white sneakers, light green scrubs"], ["shoes, a pale blue", "sneakers, a pale blue"])])
+def test_yalinayak_olan_butun_filmde_yalinayaktir_otekiler_ayakkabili(bas, yan, olay, olan, olmayan):
+    """14. uydurma film takımı (1 Ocak): bir sahnede çıplak ayak ya da hastane yatağı geçince kimsenin ayağında ne olduğu yazılmıyor, kişi sahneden sahneye ayakkabı değiştiriyordu."""
+    film = cizilir(f"{bas}. A quiet place. He waits. ||| {bas}. A quiet place. " + (f"Second character: {yan}. " if yan else "") + f"{olay} ||| {bas}. A quiet place. The sun sets.")
+    assert all(x in film for x in olan) and not any(x in film for x in olmayan), film
+
+
 _KOMUTAN = "Second character: the conqueror, a young man with wavy golden-brown hair, no beard, wearing a bronze breastplate and a short red cloak. "
 
 

@@ -148,7 +148,7 @@ _INSAN_SOZU = re.compile(r"\b(?:(?!(?:hu|ger|ro|sha|talis|otto)m[ae]n\b)\w*m[ae]
 # Boyu yazmayan yün palto kadında çıplak bacakla çizildi (liman provası, 31 Aralık); erkekte model pantolonu kendi çiziyor
 _KADIN_MONTU = re.compile(r"\b(?:\w*wom[ae]n|girl|lady|(?:grand)?mother|daughter|sister)\b[^.!?|]*\bwearing\b[^.!?|]*\b(?:(?:over|top|rain|great|pea|frock|trench|duffle|winter|wool)[- ]?)?coat\b", re.I)
 _INSAN_DEGIL = re.compile(r"\b(?:bab(?:y|ies)|infant|newborn|toddler|mermaid|centaur|dog|puppy|cat|kitten|fox|bear|rabbit|wolf|robot\w*|android|mouse|penguin|owl|bird|monkey|lion|tiger|panda|creature)\b", re.I)
-_ALTI_ACIK = re.compile(r"\b(?:barefoot|bare feet|towel|swim\w*|diving|bikini|diapers?|napp(?:y|ies)|onesie|(?:skins?|hide|fur) (?:wraps?|loincloth)|"
+_ALTI_ACIK = re.compile(r"\b(?:barefoot|bare feet|(?:hospital|patient) gown|pa?yjamas|pajamas|nightgown|nightdress|nightshirt|towel|swim\w*|diving|bikini|diapers?|napp(?:y|ies)|onesie|(?:skins?|hide|fur) (?:wraps?|loincloth)|"
                         r"(?:long|floor-length|ankle-length|flowing|oversized)\s+(?:[\w-]+\s+){0,3}?\w*(?:coat|cloak|cardigan|shirt|jacket|sweater|jumper|hoodie))\b", re.I)
 
 
@@ -213,10 +213,46 @@ _OLAYDAKI_AYAK = re.compile(r"\b(?:his|her)\s+(?:(?!(?:and|or|hands?)\b)[\w'’-
 _ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athens|mesopotamia\w*|persia\w*)|roman\s+(?:legion\w*|soldiers?|empire|forum|villa)|gladiators?|pharaohs?)\b", re.I)
 
 
+_CIPLAK = r"(?:bare\s*foot(?:ed)?(?=\s*(?:[.,;!|]|$)|\s+(?:in|on|onto|across|through|over|along|down|up|into|toward|towards|to|and|as|while|with|at|around|from|beside|by|for|under)\b)|bare\s+(?:feet|toes)\b)"
+_YALIN_KIM = re.compile(rf"\b(?:(he|she|his|her)|the\s+([a-z][\w-]*)(?:['’]s)?)\b(?=(?:(?!\b(?:he|she|his|her|the\s+[a-z][\w-]*)\b)[^.!?|]){{0,60}}?\b{_CIPLAK})", re.I)
+_AYAKKABI_SOZU = re.compile(r"\b(?:shoes?|boots?|sandals?|slippers?|sneakers|heels)\b", re.I)
+_KADINDIR = re.compile(r"\b(?:\w*wom[ae]n|girl|lady|sister|(?:grand)?mother|(?:grand)?daughter|wife|queen|princess|female|her)\b", re.I)
+
+
+def yalinayak(metin: str) -> str:
+    """"She dances barefoot in the mud" (14. uydurma film takımı, 1 Ocak): çıplak ayak yalnız o sahnede geçiyordu. Öteki sahnelerde ayağında ne olduğu yazmıyor, kişi bir sahnede
+    çizmeli, ötekinde yalınayak çiziliyordu. Ayakkabısı hiç anılmayan kişi bütün filmde yalınayaktır ve bu tarifine yazılır."""
+    olay = _TARIF_CUMLESI.sub(" ", metin)
+    kimler = {(a or b).lower() for a, b in _YALIN_KIM.findall(olay)}
+    if not kimler or _AYAKKABI_SOZU.search(olay):
+        return metin
+
+    def yaz(m: re.Match) -> str:
+        c = m[0]
+        giyer = re.search(r"\bwearing\b", c)
+        ad = re.match(r"(?:Second|Third)\s+character:\s+(?:the|his|her)\s+([^,]+),", c, re.I)
+        if not giyer or _AYAKTA_VAR.search(c) or _INSAN_DEGIL.search(c[:giyer.start()]) or re.match(r"Key", c):
+            return c
+        zamir = {"she", "her"} if _KADINDIR.search(c[:giyer.start()]) else {"he", "his"}
+        adi = {ad[1].lower().split()[-1]} if ad else {x.lower() for x in re.findall(r"[A-Za-z][\w-]+", c[:giyer.start()].split(",")[0])}
+        basin = None if not ad else _KADINDIR.search(re.split(r"\bwearing\b", metin.lstrip(" |"), maxsplit=1)[0])
+        # Zamir önce kahramanındır; yan kişi ancak cinsi kahramanınkinden ayrıysa zamirle anılır
+        if kimler & adi or kimler & zamir and (not ad or bool(basin) != ("she" in zamir)):
+            return f"{c[:giyer.start()]}barefoot, {c[giyer.start():]}"
+        return c
+    return _TARIF_CUMLESI.sub(yaz, metin)
+
+
 def ayakkabili(metin: str) -> str:
     """"... boy ..., wearing a cream linen tunic and brown trousers" -> "... wearing plain brown leather shoes, a cream linen tunic and brown trousers". Metin filmin bütünüdür."""
-    if _AYAGI_ACIK.search(_AYAGI_ACMAZ.sub(" ", _TARIF_CUMLESI.sub(lambda m: "" if re.search(r"^\W*(?:Second|Third)\s+character:\s+(?:the|his|her)\s+(?:[\w-]+\s+)?(?:baby|infant|newborn)\b", m[0], re.I)
-                                                                          else re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin))):
+    olay = _AYAGI_ACMAZ.sub(" ", _TARIF_CUMLESI.sub(lambda m: "" if re.search(r"^\W*(?:Second|Third)\s+character:\s+(?:the|his|her)\s+(?:[\w-]+\s+)?(?:baby|infant|newborn)\b", m[0], re.I)
+                                                                          else re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin))
+    # Kimin yalınayak olduğu belliyse (tarifine yazıldı ya da ayakkabısını o sahnede çıkarıyor) ötekilerin ayağı yine yazılır: damat ve balıkçının karısı ayakkabısız kalıyordu (1 Ocak)
+    if _YALIN_KIM.search(olay) and (_AYAKKABI_SOZU.search(_TARIF_CUMLESI.sub(" ", metin)) or re.search(r"\bbare(?:foot| feet)\b", " ".join(_TARIF_CUMLESI.findall(metin)), re.I)):
+        olay = re.sub(rf"\b{_CIPLAK}", " ", olay, flags=re.I)
+    if re.search(r"\b(?:hospital|clinic|infirmary|intensive care)\b", metin, re.I):           # yataktaki hastadır, hemşirenin ayağı açık değil
+        olay = re.sub(r"\b(?:beds?|mattress|asleep|sleeps?|sleeping)\b", " ", olay, flags=re.I)
+    if _AYAGI_ACIK.search(olay):
         return metin
     olayda = {x.lower() for x in _OLAYDAKI_AYAK.findall(_TARIF_CUMLESI.sub(" ", metin))}
     karli = re.search(r"\b(?:snow(?!drop|[- ]white)\w*|blizzard|mud|muddy|flood(?!light)\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
@@ -236,7 +272,8 @@ def ayakkabili(metin: str) -> str:
             return c
         if not _INSAN_SOZU.search(c[:giyer.start()]) or _INSAN_DEGIL.search(c[:giyer.start()]) or (acik := _ALTI_ACIK.search(c)) and not re.search(r"(?:coat|cloak|cardigan|shirt|jacket|sweater|jumper|hoodie)$", acik[0], re.I):
             return c            # "a long grey trench coat" pantolonu örter, ayakkabıyı örtmez (1 Ocak)
-        ozel = "" if tur or karli or _BOTLU.search(re.sub(r"\b(?:football|soccer|rugby|baseball|basketball|volleyball)\s+uniform\b", " ", c, flags=re.I)) else next((ayak for k, ayak in _GIYSIYE_GORE if k.search(c, giyer.end())), "")
+        botlu = _BOTLU.search(re.sub(r"\b(?:football|soccer|rugby|baseball|basketball|volleyball)\s+uniform\b", " ", c, flags=re.I))
+        ozel = "" if tur and (esya or tur != "shoes") or karli or botlu else next((ayak for k, ayak in _GIYSIYE_GORE if k.search(c, giyer.end())), "")
         return f"{c[:giyer.end()]}{ozel or f'plain {renk} leather ' + (tur or ('boots' if _BOTLU.search(c) or karli else 'shoes'))}, {c[giyer.end():]}"
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
@@ -1279,7 +1316,7 @@ def cizilir(metin: str) -> str:
     "parents" ve "children" diye anılan iki kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
+                  pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
                   yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde):
         metin = kural(metin)
     return metin
