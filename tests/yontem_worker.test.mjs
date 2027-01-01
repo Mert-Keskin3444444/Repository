@@ -925,7 +925,7 @@ test("spor konularının eksik satırları (43. paket)", () => {
 });
 
 test("masal ve gelecek konularının yeni satırları (43. paket)", () => {
-  for (const [konu, bas] of [["Robotun ilk günü okulda", "Robot çocuk"], ["Dev bir kedi şehri ezer", "Hayvan apartman"], ["Denizin altında okul", "Su mavi"], ["Sihirli ayakkabı giyen kız", "Ayakkabı tek"], ["Su altında kalan şehir", "Su dümdüz"], ["Zamanın durduğu sokak", "Duran zamanda"], ["Saatleri geri alan usta", "Usta duvar"], ["Kalbi camdan olan kız", "Göğsünün ortasında"], ["Gece açan sihirli pazar", "Dar sokağın"], ["Orman ruhu", "Ruh insan"], ["Şahmeran", "Belinden yukarısı"], ["Taştan heykele dönüşen muhafız", "Taşlaşma ayaktan"], ["Robot aşçı yemeği yakar", "Robotun gövdesi|Robotun elleri"], ["Hologram öğretmen", "Hologram mavi"], ["Geleceğin İstanbul'u", "Bilinen yer"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
+  for (const [konu, bas] of [["Robotun ilk günü okulda", "Robot çocuk"], ["Dev bir kedi şehri ezer", "Hayvan apartman"], ["Denizin altında okul", "Su mavi"], ["Sihirli ayakkabı giyen kız", "Ayakkabı tek"], ["Su altında kalan şehir", "Su dümdüz"], ["Zamanın durduğu sokak", "Duran zamanda"], ["Saatleri geri alan usta", "Kişi duvar"], ["Kalbi camdan olan kız", "Göğsünün ortasında"], ["Gece açan sihirli pazar", "Dar sokağın"], ["Orman ruhu", "Ruh insan"], ["Şahmeran", "Belinden yukarısı"], ["Taştan heykele dönüşen muhafız", "Taşlaşma ayaktan"], ["Robot aşçı yemeği yakar", "Robotun gövdesi|Robotun elleri"], ["Hologram öğretmen", "Hologram mavi"], ["Geleceğin İstanbul'u", "Bilinen yer"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
   for (const konu of ["Öğrenci robot yapar", "Denizaltında mahsur kalan mürettebat", "Su altında nefesini tutan çocuk", "Büyülü orman", "Zamanı geri getirmek isteyen anne", "Saatini geri alan dede", "Camdan bakan kız", "Sihirli lamba", "Ormanda kaybolan ruh gibi adam", "Heykel yapan kız", "Taş atan çocuk kahramana dönüşür", "Kurbağaya dönüşen prens", "Geleceğini düşünen genç", "Eski İstanbul"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Ayakkabı tek|Belinden yukarısı|Bilinen yer|Dar sokağın|Duran zamanda|Göğsünün ortasında|Hayvan apartman|Hologram mavi|Robot çocuk|Robotun gövdesi|Robotun elleri|Ruh insan|Su dümdüz|Su mavi|Taşlaşma ayaktan|Usta duvar)/, konu);
 });
 
@@ -957,4 +957,17 @@ test("hikâye gibi yazılan karma konuların satırları (43. paket)", () => {
 test("yöre, gelenek ve gurbet konularının satırları (43. paket)", () => {
   for (const [konu, bas] of [["Su kuyruğunda bekleyen çocuklar", "Kuyruk tek"], ["Mardin'de taş ustası", "Taş ustası"], ["Erzurum'da soğuk gece", "Ayazda gökyüzü"], ["Kadın tamirci", "Tamirci lacivert,"], ["Yurt dışından dönen oğul", "Dönen kişi"], ["Gurbetteki işçi", "Dar odada"], ["Gurbetten dönen baba", "Gelenin iki"], ["Maden işçisinin lambası", "Madencinin yüzü"], ["Tersanede son gemi", "Tersanede geminin"], ["Balıkçı köyünde fırtına", "Gök kurşun"], ["Çoban ve yıldızlar", "Çoban kepeneğine"], ["Van gölünde yüzen kedi", "Van kedisi"], ["Bisiklet tamircisi", "Bisiklet ters"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
   for (const konu of ["Banka kuyruğunda bekleyen adam", "Tamirci robot", "Gece yürüyen adam", "Soğuk çorba", "Taş atan çocuk", "Kedinin gözü"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Ayazda gökyüzü|Bisiklet ters|Dar odada|Dönen kişi|Gelenin iki|Gök kurşun|Kuyruk tek|Madencinin yüzü|Tamirci lacivert,|Taş ustası|Tersanede geminin|Van kedisi|Çoban kepeneğine)/, konu);
+});
+
+test("satırdaki kişi konudaki kişidir: kızla dans eden file yavru ve çamur, çocuğa usta ve ağaran saç, yolcuya pilot ceketi, bebeğe ter gelmez (43. paket)", () => {
+  const f = yontemBilgisi("fil ile dans eden kız");
+  assert.match(f, /^Filin tek hortumu/); assert.doesNotMatch(f, /çamur|yavru/i);
+  assert.match(yontemBilgisi("Yavrusunu çamurdan kurtaran fil"), /çamurdan/);
+  const z = yontemBilgisi("zamanı geri alan çocuk");
+  assert.match(z, /yelkovanını/); assert.doesNotMatch(z, /Usta|ağarır/);
+  const u = yontemBilgisi("düşen uçaktan kurtulan çocuk");
+  assert.match(u, /Kurtulan yolcudur/); assert.doesNotMatch(u, /Pilot|ceket/);
+  const g = yontemBilgisi("gölgesiyle oynayan bebek");
+  assert.match(g, /^Gölge tektir/); assert.doesNotMatch(g, /ter /);
+  assert.match(yontemBilgisi("Gölgesiyle dans eden kız"), /güçlü lambanın/);
 });
