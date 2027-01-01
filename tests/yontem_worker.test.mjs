@@ -1355,3 +1355,13 @@ test("denetim notu: yalın satır yalnız kişinin işinde verilir; eşyanın, s
   for (const [konu, soz] of [["titreyen küçük çocuk", /^Üşüyenin/], ["adam terliyor", /^Ter önce/], ["yük taşıyan yaşlı hamal", /^Yük sırtın/], ["yük taşıyor", /^Yük sırtın/], ["park eden araba", /^Araç iki/], ["bekleyen köpek", /^Bekleyen/], ["düşünen adam", /^Düşünen/], ["kapıyı kıran itfaiyeci", /^Kapı ahşap/],
     ["testereyle tahta kesen usta", /^Tahta tezgâha/], ["dereyi geçen asker", /^Geçen kişi/], ["haber okuyan kadın", /^Sunucu kavisli/], ["çocuk düştü", /^Düşüşün/], ["adam polisten kaçıyor", /^Kaçan/]]) assert.match(yalinIs(konu), soz, konu);
 });
+
+test("59. paket: korku, bilim kurgu ve gündelik konular kendi satırını bulur; aynı sözün öbür anlamı satırı almaz", () => {
+  for (const [konu, soz] of [["dolaptan çıkan el", /^Dolap kapısı/], ["kapsülde uyanan kadın", /^Kapsül insan/], ["genetik deney kaçıyor", /^Cam bölmenin/], ["yapay güneş patlıyor", /^Yapay güneş/], ["helikopter düşüyor", /üst pervanesi yavaşlayıp/], ["helikopterden atlayan ajan", /yerinde asılı/],
+    ["helikopter köye iniyor", /^Helikopterin gövdesi/], ["çatıda mahsur kalan kedi", /kiremitlerinde/], ["çatıda yürüyen kedi", /sessiz basar/], ["görme engelli ressam", /Parmak uçları tuvalde/], ["görme engelli adam karşıya geçiyor", /beyaz baston/], ["babası yurt dışında olan çocuk", /ekrandaki yüz/],
+    ["şeker toplayan çocuklar", /yeni giysili/], ["çadırda doğum günü", /^Çadırın içi/], ["sürpriz doğum günü", /ışık yanar/], ["aşık atışması", /^İki ozan/]]) assert.match(konununIsi(konu), soz, konu);
+  // üssün alarmı çalar saat değildir, çalar saatin alarmı üssün değildir
+  assert.match(konununIsi("ay üssünde alarm çalıyor"), /yuvarlak koridorda/);
+  assert.match(konununIsi("alarm çalıyor uyanamıyor"), /^Çalar saat/);
+  for (const konu of ["kahve kapsülü", "çocuk deney yapıyor", "yarı açık pencere", "Köprüde bekleyen kadın", "dolaptan kedi çıkıyor"]) assert.equal(konununIsi(konu), "", konu);
+});
