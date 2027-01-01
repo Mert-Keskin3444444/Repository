@@ -828,3 +828,26 @@ def test_ustunde_surunulen_merdiven_yerde_yatar(olay, cizilen):
                                   "He crawls along the ladder, which lies flat on the ice. The ladder lies flat on the ice.", "She crawls across the floor."])
 def test_tirmanilan_merdiven_dik_kalir(ayni):
     assert yatik_merdiven(ayni) == ayni
+
+
+@pytest.mark.parametrize("olay, ek", [
+    ("He splices the frayed end of the rope, twisting the three strands together with his fingers.", " The rope lies across both his hands, his fingers closed around it."),
+    ("She slowly untangles the thin fishing line with both hands.", " The line lies across both her hands, her fingers closed around it."),
+    ("He unties the boat's ropes.", " The ropes lie across both his hands, his fingers closed around them."),
+    ("She loosens the knot in the red cord.", " The cord lies across both her hands, her fingers closed around it."),
+])
+def test_ipi_isleyen_elin_parmaklari_ipin_cevresindedir(olay, ek):  # d1 provası, 1 Ocak: iki el halatın yanında, boşlukta durdu
+    from otonom_netlik import elde_isleyen
+    son = " His brow furrows. Medium shot, eye-level."
+    assert elde_isleyen(olay + son) == olay + ek + son
+    assert elde_isleyen(elde_isleyen(olay + son)) == olay + ek + son
+
+
+@pytest.mark.parametrize("metin", [
+    "He ties the rope around the iron post, pulling the knot tight with both hands.", "He knots the rope to the saddle.", "She braids her long hair.", "She unties her shoelaces.",
+    "She braids three strands of dough into a loaf, her fingers folding one strand over the other.", "He twists the cap.", "The boy unties the rope.",
+    "He untangles the net line by line.", "He splices the rope. He holds its end between his knees.", "He untangles the cord, one hand on the spool.",
+])
+def test_baglanan_ip_ve_zaten_tutulan_esya_oldugu_gibi_kalir(metin):
+    from otonom_netlik import elde_isleyen
+    assert elde_isleyen(metin) == metin
