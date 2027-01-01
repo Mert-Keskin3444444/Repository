@@ -524,6 +524,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    # "He carves a figure smaller than a match" (bebek evi ustası, 1 Ocak): yontulan, kişi değildir
+    ozel = re.sub(r"\b(carves|whittles|sews|models|molds|shapes|glues|varnishes)\s+(?:an?|the)\s+(?:(?:tiny|small|little|wooden|clay|wax|cloth|paper)\s+)*(?:figure|figurine|doll|puppet|angel|soldier|mermaid|man|woman)\b(?!['’])",
+                  r"\1 a toy", ozel, flags=re.I)
     # "The widow pours tea with a steady hand" (samurayın dul eşi, 1 Ocak): el, işi yapanındır; kişi ve el soruları düşüyordu
     ozel = re.sub(r"\b(with\s+)(?:an?|one)(?=\s+(?!(?:severed|cut-off|wooden|metal|robotic|plastic|stone|mannequin|strange|stranger)\b)(?:[\w-]+\s+){0,2}?(?:hand|arm|palm|fist|finger|thumb|knuckle|foot|knee|elbow|"
                   r"shoulder)\b(?!\s+(?:on|around|over)\s+(?:his|her|their)\b))", r"\1the", ozel, flags=re.I)
