@@ -110,11 +110,28 @@ test("botun kendi fikri ekranı bakiyesiz hâliyle de çizer, satırın simgesin
   assert.match(gizliCift.denemeler[0].neden, /bakiye okunamazken aynı söz art arda iki kez yazıyor: "para: para"/);
 });
 
+test("kendi fikri var olan ekranı anlatıyorsa yeri kod bulur: yer sorusu sorulmaz, kodu yazan doğru dosyayı görür", async () => {
+  const gor = async (istek) => {
+    const sorulan = [];
+    await istekYap({ dosyalar, istek, fikir: true, parca: true, testler: async () => "", sor: async (m) => (sorulan.push(m), { hata: "dur" }) });
+    return sorulan;
+  };
+  const [ilk] = await gor("/inceleme: kaç videoya bakıldığı başlığın altında yazsın");
+  assert.ok(!ilk[0].content.startsWith("You plan"));
+  assert.match(ilk.at(-1).content, /\/\/ inceleme\.js, lines \d+-\d+\n/);
+  assert.ok(!ilk.at(-1).content.includes("// panel.js, lines"));
+  // Kapalı ekran ve ekranı belli olmayan fikir eskisi gibi sorulur
+  for (const istek of ["/sesim ekranına açıklama yazsın", "Haftanın Videosu, en çok izleneni gösterir"]) assert.ok((await gor(istek))[0][0].content.startsWith("You plan"), istek);
+});
+
 test("botun yeni özellik fikri okuyamadığı şeyi isterse kod yazılmadan bir kez yenisi sorulur, yine olmazsa vazgeçilir", async () => {
   const bul = async (yeniOzellik, ...yanitlar) => {
     const sorulan = [], sor = async (m) => (sorulan.push(m.at(-1).content), { metin: `FIKIR: ${yanitlar[sorulan.length - 1]}` });
     return [await fikirBul({ dosyalar: dosyalar, sor, gecmis: [], yeniOzellik }), sorulan];
   };
+  const [fikri, [gorulen]] = await bul(false, "SCREEN /kazanc: Kalan abone sayısı yazsın");
+  assert.equal(fikri, "/kazanc: Kalan abone sayısı yazsın"); // ekranı baştaki komuttan bulunur
+  assert.ok(gorulen.match(/SCREEN \//g).length === 5 && !/\n\P{L}*Henüz/u.test(gorulen)); // boş duran ekrana fikir üretilmez
   const kotu = "Haftalık Etkileşim Özeti, en çok etkileşim alan 5 videoyu, öne çıkan yorumları ve önerilen yanıtları listeler.", iyi = "Haftanın Videosu, bu hafta en çok izlenen videoyu gösterir, pazar akşamı yazar.";
   const [secilen, sorulan] = await bul(true, kotu, iyi);
   assert.deepEqual([secilen, sorulan.length], [iyi, 2]);
