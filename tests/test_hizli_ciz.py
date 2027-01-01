@@ -1,5 +1,6 @@
 """En hızlı yerin yeniden çizimi: hızlı yer bulunur, net örnek seçilir, bozuk çizim videoya girmez."""
 import json
+import re
 import sys
 import types
 from pathlib import Path
@@ -271,7 +272,7 @@ def test_sure_yetmezse_onemsiz_bolum_butunuyle_atlanir(plan, cizici):
     assert h.ciz(str(klasor), "cpu", 10 * ilk) == (1, 1) and cizici.resim == ilk
     assert all((klasor / ("o_" + ad)).is_file() for ad in bolumler[0]["resimler"])
     assert not any((klasor / ("o_" + ad)).exists() for ad in bolumler[1]["resimler"])
-    assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.kod == 1        # metin kodu saklandı, model yeniden yüklenmedi
+    assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.kod == 2        # iki metnin kodu saklandı, model yeniden yüklenmedi
 
 
 @pytest.mark.parametrize("tutan,deneme", [("ikinci örnek", 1), ("başka tohum", 2), ("", 2)])
@@ -292,6 +293,7 @@ def test_tutmayan_cizim_once_ikinci_ornekle_sonra_baska_tohumla_denenir(plan, ci
             kotu.append(1)
             return o.rotate(180)
         return o
+    monkeypatch.setattr(h, "_sinir", lambda g: 1.0)
     monkeypatch.setattr(kare, "ciz", ciz)
     toplam = sum(len(b["resimler"]) for b in bolumler)
     assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.resim == toplam + deneme
@@ -302,6 +304,78 @@ def test_tutmayan_cizim_once_ikinci_ornekle_sonra_baska_tohumla_denenir(plan, ci
     assert (g[h.BOLME:] == ilk_girdi[h.BOLME:]).all() and (h.uyum(o[h.BOLME:], g[h.BOLME:]) > h.UYUM) == bool(tutan)
     levha = klasor / ("hizli_" + ad)                # yalnız bulanık kalan yerin resimleri arşive gider: girdi ve üç çizim
     assert levha.exists() != bool(tutan) and (tutan or cv2.imread(str(levha)).shape == (8 * h.BOLME, 2 * h.BOLME, 3))
+
+
+@pytest.mark.parametrize("tutan,deneme", [("bölmeler ayrılarak", 1), ("ikinci örnekle", 2), ("başka tohumla", 2), ("", 2)])
+def test_siniri_gorunmeyen_bolmeler_cizgiyle_ayrilir(plan, cizici, monkeypatch, capsys, tutan, deneme):
+    """1 Ocak 21:00 (dazzpn08): karanlık kuyuda model dört bölmeyi üç sütuna yaydı, 48 çizimin 6'sı üç denemede de tutmadı, sallanan ip yumuşak kaldı.
+    Düzeni yazan metinle ve aralarında çizgiyle çizilince dört bölme yerinde kaldı."""
+    klasor, _, bolumler = plan
+    ad, yedek = bolumler[0]["resimler"][0], np.full((h.BOLME, h.BOLME, 3), (10, 200, 90), np.uint8)
+    (klasor / ("y_" + ad)).unlink(missing_ok=True)
+    if tutan != "başka tohumla":
+        cv2.imwrite(str(klasor / ("y_" + ad)), yedek)
+    kare, duz = sys.modules["otonom_kareler"], sys.modules["otonom_kareler"].ciz
+    monkeypatch.setattr(kare, "promptlari_kodla", lambda metinler, cihaz: [sys.modules["torch"].full((1, 2), float(metinler[0] == h.DUZENLI))])
+    ilk_girdi, yeniden = cv2.imread(str(klasor / ("g_" + ad))), []
+
+    def ciz(boru, kod, w, yuk, tohum, cihaz, referanslar):
+        o, g = duz(boru, kod, w, yuk, tohum, cihaz, referanslar), np.asarray(referanslar[0])
+        ayrik = (g[h.BOLME - 4:h.BOLME + 4] == 235).all() and (g[:, h.BOLME - 4:h.BOLME + 4] == 235).all()
+        assert ayrik == bool(kod[0, 0])                     # çizgi ile düzeni yazan metin birlikte verilir
+        if ayrik:
+            yeniden.append("ikinci örnekle" if g[5, 5].tolist() == [90, 200, 10] else "başka tohumla" if tohum == 8 else "bölmeler ayrılarak")
+        elif cizici.resim > 1:
+            return o
+        return o if ayrik and yeniden[-1] == tutan else o.rotate(180)
+    monkeypatch.setattr(kare, "ciz", ciz)
+    monkeypatch.setattr(h, "_sinir", lambda g: .3)
+    toplam = sum(len(b["resimler"]) for b in bolumler)
+    assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.resim == toplam + deneme
+    assert yeniden == ["bölmeler ayrılarak", tutan or "ikinci örnekle"][:deneme]
+    yazi = capsys.readouterr().out
+    assert all(f"{ad} {ne} yeniden çizildi" in yazi for ne in yeniden)
+    g, o = (cv2.imread(str(klasor / (on + ad))) for on in ("g_", "o_"))
+    assert (g[:h.BOLME, :h.BOLME] == (yedek if tutan == "ikinci örnekle" else ilk_girdi[:h.BOLME, :h.BOLME])).all()
+    assert (g[h.BOLME:] == ilk_girdi[h.BOLME:]).all() and (h.uyum(o[h.BOLME:], g[h.BOLME:]) > h.UYUM) == bool(tutan)
+    assert not tutan or (o == g).all()              # çizgi çizimde kalmaz
+    levha = klasor / ("hizli_" + ad)                # yalnız bulanık kalan yerin resimleri arşive gider: girdi ve üç çizim
+    assert levha.exists() != bool(tutan) and (tutan or cv2.imread(str(levha)).shape == (8 * h.BOLME, 2 * h.BOLME, 3))
+
+
+def test_bolme_siniri_ne_kadar_gorunuyor():
+    from PIL import Image
+    a = np.full((2 * h.BOLME, 2 * h.BOLME, 3), 20, np.uint8)
+    assert h._sinir(Image.fromarray(a)) == 0
+    a[h.BOLME:] = 90                                # alttaki bölmeler ayrı, sağ ve sol aynı
+    assert h._sinir(Image.fromarray(a)) == 0
+    a[:, h.BOLME:] += 60
+    assert h._sinir(Image.fromarray(a)) == 1
+
+
+def test_cizgiyle_cizilenin_siniri_daha_sikidir(plan, cizici, monkeypatch, capsys):
+    """Örnekteki kova karanlık bölmeye 0,94 uyumla sızmıştı: o çizim konmaz, yer yalnız netleştirilmiş kalır."""
+    from PIL import Image
+    klasor, _, bolumler = plan
+    ad, kare = bolumler[0]["resimler"][0], sys.modules["otonom_kareler"]
+    duz, n = kare.ciz, h.BOLME
+
+    def ciz(*a):
+        o = duz(*a)
+        if cizici.resim == 1:
+            return o.rotate(180)
+        if np.asarray(o)[n, 5].tolist() != [235] * 3:
+            return o
+        for pay in np.linspace(0, .5, 51):
+            x = Image.blend(o, o.rotate(180), pay)
+            if min(h.uyum(np.asarray(x)[y:y + n, z:z + n], np.asarray(o)[y:y + n, z:z + n]) for y, z in ((0, n), (n, 0), (n, n))) < .935:
+                return x
+    monkeypatch.setattr(kare, "ciz", ciz)
+    monkeypatch.setattr(h, "_sinir", lambda g: .3)
+    ilk = h.ciz(str(klasor), "cpu", 1e6) and cv2.imread(str(klasor / ("o_" + ad)))
+    son = float(re.findall(rf"{ad} .*-> ([\d.]+)", capsys.readouterr().out)[-1])
+    assert h.UYUM <= son < h.SIKI and (klasor / ("hizli_" + ad)).is_file()
+    assert h.uyum(ilk, cv2.imread(str(klasor / ("g_" + ad)))) < h.UYUM
 
 
 def test_ikinci_ornek_sure_bitince_denenmez(plan, cizici, monkeypatch):
