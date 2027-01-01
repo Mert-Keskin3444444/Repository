@@ -1171,3 +1171,119 @@ def test_baska_sozle_cikan_mont_ve_sapka(olay, kizin, dedenin):
     kiz = "A girl of nine with red braids, wearing a yellow coat, a straw hat, blue jeans and red boots."
     dede = "the grandfather, a man of seventy with a grey beard, wearing a brown coat, black trousers and black shoes."
     assert k.cikardigi(kiz, dede, olay) == kizin and k.cikardigi(dede, kiz, olay) == dedenin
+
+
+MADENCI = "A coal miner of forty-six, a stocky man with a black mustache and coal dust on his cheeks, wearing a scuffed yellow miner's hard hat with a small round lamp on its front, blue overalls and heavy black boots. A narrow coal mine tunnel in Zonguldak, wooden props, a rail cart."
+KANARYA = "the canary, a small yellow canary with one grey feather."
+ACEMI_MADENCI = "the trainee, a lanky youth of nineteen with a long neck, wearing a white hard hat, grey overalls and black boots."
+MOTORLU_KURYE = "A motorcycle courier of twenty-seven, a woman with a short black bob and a scar on her chin, wearing a red leather jacket, black trousers and black boots. A long bridge in Istanbul at dawn, seagulls, a stopped line of cars."
+EKMEKCI_DEDE = "the baker, an elderly man with a white mustache and flour on his forearms, wearing a white shirt, a striped apron and brown shoes."
+MUHURLU_ZARF = "Key object: the envelope, a thick brown envelope with a red wax seal."
+DOLAPTAKI_ABLA = "A girl of eight with two thin brown braids and a missing tooth, wearing a white nightgown with blue stars and grey slippers. A dark bedroom with an old oak wardrobe, a small bed, a moonlit window."
+DOLAPTAKI_KARDES = "the brother, a boy of four with a round face and messy brown hair, wearing green pajamas, barefoot."
+EMEKLI_ITFAIYECI = "A retired firefighter of seventy-one, a tall thin man with burn scars on one hand and white hair, wearing a grey cardigan, brown trousers and plaid slippers. A small kitchen with a wood stove, a table for two, a window over a snowy garden."
+KOMSU_KIZI = "the neighbor, a girl of ten with curly red hair and glasses, wearing a yellow raincoat and blue rubber boots."
+KARA_YAVRU = "the kitten, a tiny black kitten with white paws and green eyes."
+CAMCI = "A Roman glassblower of thirty-nine, a bald man with strong arms and a burned apron, wearing a brown tunic, a leather apron and sandals. A hot glass workshop in ancient Sidon, a round furnace, shelves of green bottles."
+TUCCAR_KADIN = "the merchant, a tall woman of forty-five with gold bracelets, wearing a white stola, a purple cloak and white sandals."
+MARATONCU_KENYALI = "A Kenyan marathon runner of thirty-one, a slim woman with very short hair and a beaded bracelet, wearing a green running vest, black shorts and orange running shoes. A dusty red road in the highlands, acacia trees, a wooden finish arch."
+ANTRENOR = "the coach, a small man of sixty-five with a whistle and a limp, wearing a blue tracksuit, a white cap and white sneakers."
+DANA = "the calf, a brown calf with a white spot on its forehead."
+FENER_USTASI_DULU = "A Japanese lantern maker's widow of sixty-eight, a small woman with a silver bun and ink on her fingertips, wearing a dark blue kimono, a white apron and wooden sandals. A narrow workshop in Kyoto, bamboo strips, rows of paper lanterns."
+TANUKI = "the tanuki, a fat brown tanuki with black rings around its eyes."
+GENC_RAHIP = "the monk, a young man with a shaved head, wearing orange robes and straw sandals."
+FERIBOT_KAPTANI = "A Norwegian ferry captain of fifty-nine, a broad woman with grey curls and a pipe, wearing a navy blue coat with brass buttons, grey trousers and black boots. The deck of a small car ferry in a fjord, steep green walls, low clouds."
+KECI_KIRIK_BOYNUZ = "the goat, a white goat with one broken horn and a brass bell."
+MICO = "the deckhand, a muscular man of twenty-eight with a red beard, wearing an orange raincoat, yellow trousers and green boots."
+DAGLI_TORUN = "A Georgian shepherd's grandson of ten, a skinny boy with sunburned ears and a front tooth missing, wearing a grey felt cloak, brown trousers and worn leather boots. A green mountain pass in the Caucasus, a stone hut, patches of snow."
+YABAN_DOMUZU = "the hog, a huge brown hog with a torn ear and muddy legs."
+DAGLI_DEDE = "the grandfather, a bent man of eighty with a white beard and a crooked stick, wearing a black sheepskin hat, a brown coat and felt boots."
+TERZI_SANGHAY = "A Shanghai tailor of sixty-two, a neat man with a tape measure around his neck and round glasses, wearing a grey vest, a white shirt, black trousers and black cloth shoes. A narrow tailor shop in nineteen thirties Shanghai, rolls of silk, a big mirror, a lamp."
+SARKICI_KADIN = "the singer, a tall woman of thirty with waved black hair and red lips, wearing a plain grey coat and black heels."
+AY_ASTRONOTU = "An astronaut of thirty-six, a woman with short blonde hair and a freckled nose, wearing a white spacesuit with a clear helmet. A grey moon crater under a black sky, a small lander, footprints."
+GEZICI = "the rover, a small six-wheeled robot rover with a camera neck and one bent antenna."
+SAMBA_DAVULCUSU = "A Brazilian samba drummer of twenty-three, a muscular man with a gold chain and a shaved stripe in his eyebrow, wearing a yellow shirt, white trousers and white shoes. A steep street in Rio at night, colored lights, balconies."
+SAMBA_NINESI = "the grandmother, a round woman of seventy-four with a flower in her white hair, wearing a blue dress and gold sandals."
+TUYLU_BEBEK = "the toddler, a chubby girl of two with two tiny ponytails, wearing a green feather costume, barefoot."
+FENER_BOYACISI = "A Scottish lighthouse painter of forty-one, a wiry man with paint in his ginger beard and a wool cap, wearing a stained white overall and brown boots. A white lighthouse on a cliff, a rope swing seat, a rough sea."
+PUFIN = "the puffin, a small black and white puffin with an orange beak."
+GENIS_FIRCA = "Key object: the brush, a wide paintbrush with a red wooden handle."
+GOKBILIMCI_KIZI = "A Persian astronomer's daughter of thirteen, a serious girl with thick eyebrows and ink on her sleeve, wearing a dark green robe, a white headscarf and yellow slippers. A round stone observatory in Samarkand at night, brass rings, a stair to the roof."
+GOKBILIMCI = "the astronomer, a tall man of fifty with a black beard and tired eyes, wearing a blue robe, a white turban and brown slippers."
+USTURLAP = "Key object: the astrolabe, a round brass astrolabe with fine engraved rings."
+BATAKLIK_REHBERI = "A Louisiana swamp guide of fifty-five, a big woman with a grey braid and a tattooed forearm, wearing a green shirt, rubber waders and a straw hat. A foggy swamp with cypress trees, a flat wooden boat, hanging moss."
+TIMSAH_TEK_GOZ = "the alligator, a long dark green alligator with one white eye."
+BATAKLIK_FOTOGRAFCISI = "the photographer, a thin man of thirty with a mustache and a big camera, wearing a white shirt, beige shorts and clean white sneakers."
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen, gelen", [
+    (MADENCI, [KANARYA, ACEMI_MADENCI], "The canary sings. The trainee eats.", "The old hand raises his fist. The little songster swings upside down.", "The miner raises his fist. The canary swings upside down.", KANARYA),
+    (MADENCI, [KANARYA, ACEMI_MADENCI], "The miner hangs the birdcage on a prop. The canary sings. The trainee eats.", "The miner grabs the cage.", "grabs the cage with the canary inside.", KANARYA),
+    (DOLAPTAKI_ABLA, [DOLAPTAKI_KARDES], "The brother sneezes.", "The tiny thief gives his sister the last cookie.", "The brother gives his sister the last cookie.", DOLAPTAKI_KARDES),
+    (EMEKLI_ITFAIYECI, [KOMSU_KIZI, KARA_YAVRU], "The neighbor knocks. The kitten waits.", "The fluffy ball jumps onto the tablecloth. The neighbor laughs.", "The kitten jumps onto the tablecloth.", KARA_YAVRU),
+    (EMEKLI_ITFAIYECI, [KOMSU_KIZI, KARA_YAVRU], "The neighbor knocks. The kitten waits.", "The kitten falls asleep inside his slipper. The schoolgirl giggles.", "The neighbor giggles.", KOMSU_KIZI),
+    (CAMCI, [TUCCAR_KADIN], "The merchant counts coins.", "The glassblower closes his eyes. The buyer hides her hand under the cloak.", "The merchant hides her hand under the cloak.", TUCCAR_KADIN),
+    (CAMCI, [TUCCAR_KADIN], "The merchant counts coins.", "The noblewoman puts all the coins on the slab.", "The merchant puts all the coins on the slab.", TUCCAR_KADIN),
+    (MARATONCU_KENYALI, [ANTRENOR, DANA], "The coach holds up a stopwatch. The calf waits.", "The little racer stops and licks her face. Her trainer hobbles closer.", "The calf stops and licks her face. The coach hobbles closer.", ANTRENOR),
+    (MARATONCU_KENYALI, [ANTRENOR, DANA], "The coach holds up a stopwatch. The calf waits.", "The champion walks through the arch. The coach laughs. The four-legged winner eats the ribbon.", "The runner walks through the arch. The coach laughs. The calf eats the ribbon.", DANA),
+    (FENER_USTASI_DULU, [TANUKI, GENC_RAHIP], "The monk waits. The tanuki sniffs.", "The raccoon dog runs away. The barefoot novice runs after it.", "The tanuki runs away. The monk runs after it.", TANUKI),
+    (FENER_USTASI_DULU, [TANUKI, GENC_RAHIP], "The monk waits. The tanuki sniffs.", "The monk waits. The elderly lantern maker laughs until she must sit down.", "The widow laughs until she must sit down.", ""),
+    (FENER_USTASI_DULU, [TANUKI, GENC_RAHIP], "The monk waits. The tanuki sniffs.", "The masked bandit puts its paw into the pot. The cleric bows to it.", "The tanuki puts its paw into the pot. The monk bows to it.", GENC_RAHIP),
+    (FERIBOT_KAPTANI, [KECI_KIRIK_BOYNUZ, MICO], "The deckhand coils a rope. The goat stands still.", "The stubborn climber chews on the rope of the lifeboat.", "The goat chews on the rope of the lifeboat.", KECI_KIRIK_BOYNUZ),
+    (DAGLI_TORUN, [YABAN_DOMUZU, DAGLI_DEDE], "The hog waits. The grandfather dozes in front of the hut.", "The hog gallops after the apples. The sleeper opens one eye.", "The grandfather opens one eye.", DAGLI_DEDE),
+    (TERZI_SANGHAY, [SARKICI_KADIN], "The singer shakes her umbrella.", "The songstress covers her mouth.", "The singer covers her mouth.", SARKICI_KADIN),
+    (AY_ASTRONOTU, [GEZICI], "The rover lifts its camera neck.", "The little machine rolls closer and bumps the glass. The space traveler catches the plant.", "The rover rolls closer and bumps the glass. The astronaut catches the plant.", GEZICI),
+    (FENER_BOYACISI, [PUFIN], "The puffin lands on the rope.", "The orange-beaked bird flies off. The ginger man reaches after it.", "The puffin flies off. The painter reaches after it.", PUFIN),
+    (GOKBILIMCI_KIZI, [GOKBILIMCI], "The astronomer writes numbers.", "Her father shakes his head. The young stargazer climbs the stairs.", "The astronomer shakes his head. The girl climbs the stairs.", GOKBILIMCI),
+    (BATAKLIK_REHBERI, [TIMSAH_TEK_GOZ, BATAKLIK_FOTOGRAFCISI], "The photographer leans over. The alligator floats.", "The alligator opens its jaws. The photographer screams. The swamp woman raises the pole.", "The guide raises the pole.", BATAKLIK_FOTOGRAFCISI),
+])
+def test_onbesinci_ve_onaltinci_yuz_turun_sozleri(bas, yanlar, ilk, olay, beklenen, gelen):
+    """115 ve 116. tur (1 Ocak): on altı filmde adı yerine başka sözle anılan kişi, hayvan ve robot; çoğu karede yoktu."""
+    son = _botta(bas, yanlar, ilk, olay)
+    assert beklenen in son[1]
+    assert not gelen or gelen.split(", wearing")[0].rstrip(".") in son[1]
+
+
+def test_eli_olan_kahramandir_kalan_konuktur():
+    """"The old hero catches it with his scarred hand" (emekli itfaiyeci ve yavru kedi, 1 Ocak): kedi yakalıyordu. "The pale visitor sits down in the boat" (bataklık): kalan kişi fotoğrafçıdır."""
+    olay = f"The fluffy ball slides toward the stove. The old hero catches it with his scarred hand. The neighbor covers her eyes. {UCLU_KADRAJ}"
+    assert "The firefighter catches it with his scarred hand." in _botta(EMEKLI_ITFAIYECI, [KOMSU_KIZI, KARA_YAVRU], f"The neighbor knocks. The kitten waits. {UCLU_KADRAJ}", olay)[1]
+    olay = f"The guide taps the water. The alligator dives. The pale visitor sits down in the boat. {UCLU_KADRAJ}"
+    assert "The photographer sits down in the boat." in _botta(BATAKLIK_REHBERI, [TIMSAH_TEK_GOZ, BATAKLIK_FOTOGRAFCISI], f"The photographer leans over. The alligator floats. {UCLU_KADRAJ}", olay)[1]
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay", [
+    (MADENCI, [KANARYA, ACEMI_MADENCI], "The birdcage hangs on a prop. The canary flies out of the cage.", "The miner grabs the cage."),          # kuş kafeste değil
+    (MADENCI, [KANARYA, ACEMI_MADENCI], "The birdcage hangs on a prop. The canary sings.", "The miner lifts the empty cage."),
+    (CAMCI, [TUCCAR_KADIN], "The merchant counts coins. Another buyer waits.", "The buyer hides her hand."),
+    (DALGIC_NINE, [DALGIC_TORUN], "The granddaughter waves.", "The granddaughter waves. The beginner coughs."),          # 68 yaşındaki usta acemi değildir
+])
+def test_kafes_bossa_ve_baska_alici_varsa_soz_kalir(bas, yanlar, ilk, olay):
+    assert olay in _botta(bas, yanlar, ilk, olay)[1]
+
+
+@pytest.mark.parametrize("bas, esya, ilk, olay, beklenen", [
+    (MOTORLU_KURYE, MUHURLU_ZARF, "The envelope sticks out of her jacket.", "The wax seal breaks.", "The wax seal of the envelope breaks."),
+    (FENER_BOYACISI, GENIS_FIRCA, "He dips the brush.", "He drops the red handle on a ledge.", "the red handle of the brush on a ledge."),
+    (GOKBILIMCI_KIZI, USTURLAP, "She turns the astrolabe.", "She holds the brass disc against the sky.", "She holds the astrolabe against the sky."),
+])
+def test_muhur_sap_ve_disk_esyasiyla_yazilir(bas, esya, ilk, olay, beklenen):
+    son = cizilir(f"{bas} {esya} {ilk} ||| {bas} {olay}").split(" ||| ")
+    assert beklenen in son[1] and esya in son[1]
+
+
+@pytest.mark.parametrize("tur", ["tanuki", "wigeon", "peccary", "caiman", "muntjac", "nightjar", "nutria", "tahr"])
+def test_yeni_turler_hayvan_sayilir(tur):
+    """"the tanuki, a fat brown tanuki" (1 Ocak): hayvan sayılmıyor, üç kişilik karede kişi sorusu düşüyordu."""
+    assert k.canli_hayvan(f"the {tur}, a small {tur} with dark eyes.")
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen", [
+    (MADENCI, [KANARYA, ACEMI_MADENCI], "The canary sings. The trainee eats.", "The canary hops onto the collier's finger.", "The canary hops onto the miner's finger."),
+    (MOTORLU_KURYE, [EKMEKCI_DEDE], "The baker waves.", "The biker takes off her helmet and crouches beside him.", "The courier takes off her helmet"),
+    (DAGLI_TORUN, [YABAN_DOMUZU, DAGLI_DEDE], "The hog waits. The grandfather waves.", "The torn-eared pig eats from the boy's hand.", "The hog eats from the boy's hand."),
+    (SAMBA_DAVULCUSU, [SAMBA_NINESI, TUYLU_BEBEK], "The grandmother claps. The toddler shakes her feathers.", "The percussionist lifts the small samba queen onto his shoulders. Granny dances.", "The drummer lifts the toddler onto his shoulders. The grandmother dances."),
+])
+def test_isinin_ve_turunun_oteki_adi(bas, yanlar, ilk, olay, beklenen):
+    """"the collier", "the biker", "the percussionist", "the torn-eared pig" (1 Ocak): eş anlamlısı sahnede ikinci bir kişi ya da hayvan sanılıyordu."""
+    assert beklenen in k.yerlere_ayir(_botta(bas, yanlar, ilk, olay))[2][1]
