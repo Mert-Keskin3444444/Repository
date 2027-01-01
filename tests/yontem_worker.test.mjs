@@ -605,3 +605,22 @@ test("talim, masal, uzay, takip ve ev içi işler: satırı olmayan konu kalmas�
   ]) assert.match(yontemBilgisi(konu), soz, konu);
   for (const konu of ["Ördekleri takip eden çocuk", "Sosyal medyada takip edilen kız", "Kadın çocuğunun küçülen ayakkabılarını kutuya koyar", "Kadın yanan evden kalan nişan yüzüğünü bulur", "Adam tek koluyla odun yarar", "Çay bahçesinde buluşan çift", "Denize taş atan çocuk", "Gül isimli kız", "Kuş gibi uçan çocuk", "Atın başını çeviren süvari", "Kızının başını okşayan baba", "Ayran içen adam", "Çivi çiviyi söker", "Kuru fasulye", "Yıldızlara bakan çocuk", "Limonata satan çocuk"]) assert.equal(yontemBilgisi(konu), "", konu);
 });
+
+test("uzun tek cümlelik konu asıl işinden tanınır; taş, sütun, fıçı, köz kendi satırını alır (37. paket)", () => {
+  for (const [konu, soz] of [
+    ["Dağcılar, eski kentin taş zemininde asılı kalan arkadaşını kurtarmak için ipi dev bir meşe ağacına hızla dolar.", /^Halat kalın gövdenin/], ["Yaşlı bir çoban, kurak vadideki derin kuyunun dibine ulaşmak için başındaki uzun sarığı çözüp ipin ucuna bağlayarak aşağı sarkıtır.", /^Uzun kumaş baştan/],
+    ["İki arkeolog ve köpekleri, antik kentin taş zemininde ilerlerken paslı bir anahtarı kullanarak ağır mühürlü bir taş kapıyı zorlukla aralar.", /^Kapı tek parça kalın taştır/], ["Genç bir balıkçı, dar bir ağın içinde sıkışan teknesini kurtarmak için düğümleri paslı bir metal parçasıyla tek tek çözer.", /^Ağ teknenin burnuna/],
+    ["Arkeolog sarsılan dev sütunu omuzlayarak tutar", /^Sütun bir insanın/], ["Yalnız bir dağcı sönmek üzere olan ateşin közlerini toprağa gömer", /üstüne sermez/], ["Fırıncı eski un çuvalını kalın iple diker", /^Çuval kalın kenevirdendir/], ["Genç madenci raydan çıkan vagonu takozla durdurur", /^Vagon demir/],
+    ["Hamal fıçı devrilmesin diye sırtıyla tutar", /^Fıçı insan boyunda/], ["Çırak ağır amforayı taşırken ayağı kayar", /^Kap çocuğun göğsüne/], ["Çarşıda hırsızın peşinden koşan satıcı", /^Hırsız önde/], ["Yorgun balıkçı eski kayığın çatlağını kalın iple bağlar", /^Tekne kumsalda/],
+  ]) assert.match(yontemBilgisi(konu), soz, konu);
+  for (const konu of ["Yuvarlanan fıçılar gemiye çarpar", "Adam atkısını çözüp atar", "Sütunların arasında koşan çocuk", "Atının ipini ağaca bağlayan kovboy", "Kollarını ağaca dolayan kız", "Islak köpek silkelenir", "Vagonda uyuyan yolcu", "Meyve satan kadın", "Ağacı deviren fırtına"]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
+test("sabah türü el işlerinin eksik satırları: mendil, koyundaki kuzu, çit, beşik ayağı, halı saçağı, böcek kanadı (37. paket)", () => {
+  for (const [konu, soz] of [
+    ["Nine, torununun yırtık mendilini gece boyunca işler", /^İnce beyaz kumaş/], ["Çiftçi karda kalan kuzuyu montunun içine alır", /^Yavru giysinin önünden/], ["Genç aşçı, yanan böreğin altını bıçakla kazır", /^Yanan yüz/], ["Dul kadın, rüzgârda devrilen çiti tek başına kaldırır", /^Çit yere yatmış/],
+    ["Anne, bebeğinin beşiğinin kırık ayağını iple bağlar", /^Eşya boştur/], ["Yaşlı kadın, eski halının saçaklarını tek tek düğümler", /^Kısa kenardan/], ["Çocuk, kırılan oyuncak treninin tekerini ipe geçirir", /^Oyuncak ahşaptır/], ["Arının kanadını onaran kız", /^Böcek parmak boyunda/],
+    ["Fırıncı çocuk, çatlayan taş fırını çamurla sıvar", /^Tandır/], ["Uzay gemisinde yalnız kalan astronot, kırılan anteni onarmak için dışarı çıkar", /^Dışarıdaki kişi tam uzay giysili/], ["Genç pilot, motoru duran uçağını buzlu göle indirmek için burnunu kaldırır", /^Alçalan uçağın burnu aşağı/], ["Kör müzisyen, kaybolan köpeğini bulmak için sokakta keman çalar", /^Görmeyenin gözleri/],
+  ]) assert.match(yontemBilgisi(konu), soz, konu);
+  for (const konu of ["Yıkılan okulun tahtasını duvara asan öğretmen", "Adam kediyi kucağına alır", "Kız ceketinin içine mektup saklar", "Gemi dibini kazıyan işçi", "Mendilini düşüren kadın", "Yaşlı adam masanın ayağına takılıp düşer", "Kadın halının altına anahtar saklar", "Maymun direğe tırmanır"]) assert.equal(yontemBilgisi(konu), "", konu);
+});
