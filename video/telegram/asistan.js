@@ -31,6 +31,7 @@ import { gorselSozu } from "./ekran_yardim.js";
 import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
+import { gunCevabi, gunSorusu } from "./gun_sorusu.js";
 import { onundekiMetni } from "./onundeki.js";
 import { bilgileri, bilgiMetni, soruNotu } from "./bilgi_defteri.js";
 import { durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
@@ -1356,15 +1357,18 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin);
-  const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin), bildigi = env.YETKI || izleyen || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler), acEmri = /(?<!\p{L})(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
-  const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
-  const cikan = [...kayitta, ...(tur_.hesap && !env.YETKI ? hesaplar(metin, hesapV) : [])];
+  const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), gunluk = env.YETKI || izleyen ? "" : gunSorusu(metin);
+  const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin), bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler), acEmri = /(?<!\p{L})(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
+  const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum || gunluk) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
+  if (gunluk && gunluk !== "onay") kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, metin, hesapV)));
+  const cikan = [...kayitta, ...(tur_.hesap && !gunluk && !env.YETKI ? hesaplar(metin, hesapV) : [])];
   // "Pod kapandı mı" söz defterinde pod ekranına da benziyor; sorduğunun yanıtı tek cümledir, ekran ancak "aç, göster" derse açılır.
   const yalnizSoru = !(tur_.durum === "pod" || izleyen ? acEmri : ekranAcar()) && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t] && !(t === "kanal" && izleyen && !izleyen.fikir));
-  const yalnizBilgi = bildigi.length > 0 && yalnizSoru && !(tur_.hesap && /\d/.test(metin));
+  // "Bugün kaç video yapabiliriz" paranın hesabıdır, günlük sınır bilgisi değil; "günde kaç video yüklemeliyim" bilgidir.
+  const sayilacak = tur_.hesap && (/\d/.test(metin) || (/ka[cç]\s+(?:tane\s+)?video\s+(?:daha\s+)?(?:yapabil|yapar[ıi]z|[cç][ıi]kar(?:t?abil|[ıi]r[ıi]z)?|[uü]retebil|[uü]retir[iı]z)/iu.test(metin) && !/g[uü]nde(?!\p{L})/iu.test(metin)));
+  const yalnizBilgi = bildigi.length > 0 && yalnizSoru && !sayilacak;
   const yalnizHesap = !yalnizBilgi && cikan.length > 0 && yalnizSoru && !VIDEO_EMRI.test(metin) && (Boolean(izleyen) || hesapSorusuMu(metin));
-  const hazirYanit = kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
+  const hazirYanit = gunluk ? kayitta.length > 0 : kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
   const sohbetMi = (tur_.duygu || tur_.kanal) && !ekranAcar();
   const bilgi = bildigi.length && !yalnizBilgi ? bilgiMetni(metin, tur_.cok, ogrendi.bilgiler) : "";
   const ekler = env.YETKI ? [] : [yalnizHesap ? "" : yolMetni(tur_, metin, { ...hesapV, kanal: tur_.kanal ? [await kanalVerisi(o), ...(izleyen ? kayitta : [])].filter(Boolean).join("\n") : "" }), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
@@ -1473,6 +1477,9 @@ export async function asistanYanitla(o, yazi) {
     const takilan = d.gecmis.find((k) => k.durum === "yuklenemedi"), son = d.gecmis[0];
     if (!takilan) satirlar.push(`Kayıtlarımda YouTube'a yüklenemeyen video görünmüyor.${son ? ` Son biten video ${tirnak(son.baslik)}, durumunu Geçmiş'te görürsün: /gecmis` : ""}`);
     else await yap([{ is: "yukle_tekrar", id: takilan.id }]);
+    bitti = true;
+  } else if (gunluk === "onay") {
+    await yap([{ is: "ekran", deger: "onaylar" }]); // düğmeleri oradadır
     bitti = true;
   } else if (hazirYanit) {
     satirlar.push(cikan.join(" "));
