@@ -2888,6 +2888,12 @@ test("yalnız zamirle geçen ikinci kişi adıyla anılır, adı geçen ve cinsi
   assert.deepEqual(yaz(["He gives the cup to her and smiles.", "He takes her hand."], { karakter: "A man in his 40s", ikinci: { ad: "the nurse", tarif: "a woman in her 30s, blue scrubs" } }), ["He gives the cup to the nurse and smiles.", "He takes the nurse's hand."]);
   for (const ek of [{ karakter: "A man in his 40s" }, { ucuncu: { ad: "the baker", tarif: "a man in his 60s" } }, { ikinci: { ad: "the dog", tarif: "a brown dog" } }, { karakter: "A small robot" }]) assert.deepEqual(yaz(["He waves. She smiles."], ek), ["He waves. She smiles."]);
   assert.deepEqual(yaz(["She sees the son. He waves.", "He runs."]), ["She sees the son. He waves.", "He runs."]);
+  // Denetimin denemesi: zamir sahnedeki öteki kadının, erkeğin, geminin ya da hayvanındır.
+  const KIZI = { karakter: "A man in his 50s, gray beard", ikinci: { ad: "the daughter", tarif: "a young woman in her 20s, red scarf" } };
+  for (const c of [["The girl hands him a cup. She smiles."], ["His wife pours tea. She sits down."], ["The ship leaves the harbor. She sails at dawn."], ["The cat stretches. She yawns."], ["A nurse turns. She waves to him."], ["His mother pours tea.", "She sits down."]]) assert.deepEqual(yaz(c, KIZI), c);
+  assert.deepEqual(yaz(["He opens the door. She runs in.", "The ship leaves the harbor. She sails at dawn.", "She waves from the gate."], KIZI), ["He opens the door. The daughter runs in.", "The ship leaves the harbor. She sails at dawn.", "The daughter waves from the gate."]);
+  for (const c of [["An old fisherman waits. He nods."], ["Two boys run past her. He laughs."]]) assert.deepEqual(yaz(c), c);
+  assert.deepEqual(yaz(["The nurse lifts the tray. He takes a cup."], { karakter: "A woman in her 30s, a nurse in blue scrubs" }), ["The nurse lifts the tray. The son takes a cup."]);
 });
 
 test("cep saatinde sarkaç değil denge çarkı döner, saat canlanmaz çalışır; duvar saatine ve sarkaçlı büyük saate dokunulmaz (43. paket)", () => {
