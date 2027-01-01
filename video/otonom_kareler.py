@@ -1423,7 +1423,7 @@ _IKISI = re.compile(r"(?:They|Their|Both of them|The two of them|(?:Together|Fin
 # (kahraman kadın, erkek, yan kişi kadın, erkek) -> yan kişiyi gösteren söz. "his letter", "her photo" kişinin kendisi değildir
 # "She rests her head on his shoulder", "asleep in the chair beside her bed, holding her hand" (1 Ocak): omzu ya da eli anılan kişi sahnededir, çizilmiyordu
 _BEDEN_SOZU = (r"(?:[\w-]+\s+){0,2}?(?:hands?|fingers?|palms?|arms?|shoulders?|feet|foot|legs?|ankles?|wrists?|toes|heels?|wounds?|beard|hair|head|face|cheeks?|forehead|hair|head|"
-               r"eyes|ears?|lips|neck|chest|back|lap|knees?|tears|embrace|side|bedside|(?:hospital\s+)?bed|wheelchair)\b"
+               r"eyes|ears?|lips|chin|nose|brow|neck|chest|back|lap|knees?|tears|embrace|side|bedside|(?:hospital\s+)?bed|wheelchair)\b"
            r"(?!['’])")
 _ONA = {(True, False, False, True): re.compile(rf"\b(?:he|him)\b|\bhis\s+{_BEDEN_SOZU}|\b(?:over|around|against|on|in|into|under|beside|touching|holding)\s+his(?=\s*[.,;]|\s+(?:on|in|and|as|while)\b)", re.I),
         (False, True, True, False): re.compile(rf"\bshe\b|\bher\s+{_BEDEN_SOZU}|"
@@ -1519,7 +1519,13 @@ def kahramani_zamirle(bas: str, olay: str, *yanlar: str) -> str:
     if not adi or kiz == oglan or any(re.search(rf"\b{re.escape(adi)}\b", y.split(",")[0], re.I) for y in yanlar):
         return olay
     sifat, kendi = "|".join(map(re.escape, dict.fromkeys(re.findall(r"[a-z][\w-]*", bas.split(",")[0].lower())))), "she" if kiz else "he"
-    return re.sub(rf"(^|,\s+|\b(?:and|as|while|until|then|but)\s+)the\s+(?:(?:{sifat})\s+){{0,3}}?{re.escape(adi)}\b(?!['’])", lambda m: m[1] + (kendi if m[1] else kendi.capitalize()), olay, flags=re.I)
+    # "The old man catches him by the collar" (ihtiyar samuray ve yetim, 1 Ocak): yaşıtı ve cinsi aynı başka yan kişi yoksa "the old man" kahramandır
+    yasit = ("girl" if kiz else "boy") if (cocuk := bool(_COCUK_SOZU.search(bas))) else ("woman" if kiz else "man")
+    if not any(bool((_DISIL if kiz else _ERIL).search(y)) and bool(_COCUK_SOZU.search(y)) == cocuk or re.search(rf"\b{yasit}\b", y, re.I) for y in yanlar):
+        adi, sifat = rf"(?:{re.escape(adi)}|{yasit})", f"{sifat}|old|young|little|small"
+    else:
+        adi = re.escape(adi)
+    return re.sub(rf"(^|,\s+|\b(?:and|as|while|until|then|but)\s+)the\s+(?:(?:{sifat})\s+){{0,3}}?{adi}\b(?!['’])", lambda m: m[1] + (kendi if m[1] else kendi.capitalize()), olay, flags=re.I)
 
 
 def onunla(bas: str, yan: str, olay: str) -> bool:
@@ -2335,8 +2341,9 @@ def _ozne_isi(kahraman: str, fiil: str, olay: str) -> re.Match | None:
     tur = {*_HAYVAN_ADI, "kit", "cub", "pup", "hatchling"} & set(re.findall(r"\w+", _ad_obegi(kahraman).lower()))  # "A small fox kit": "The fox crouches" de odur
     adlar = "|".join(re.escape(a) for a in {_ad(kahraman), *tur, *_ozel_ad(kahraman), "man", "woman", "boy", "girl"} if a)
     m = re.match(rf"(?:[^,]{{1,60}},\s+)?(?:he|she|they|it|(?!(?:an|the|a)?\s*(?:other|second|third|dead)\b)(?:(?P<tanim>the|an?)\s+)?(?P<kim>(?:[\w-]+\s+){{0,3}}?(?:{adlar})))\s+(?:\w+ly\s+|still\s+|now\s+)?{fiil}", olay, re.I)
-    if not m or not m["kim"]:
-        return m
+    if not m or not m["kim"]:       # adamın sahnesinde "She lies on the sofa, his jacket over her": yatan kızdır
+        kiz, oglan, zamir = bool(_DISIL.search(kahraman)), bool(_ERIL.search(kahraman)), m and re.search(r"\b(?:he|she|they|it)\b", m[0], re.I)[0].lower()
+        return None if m and (zamir == "she" and oglan and not kiz or zamir == "he" and kiz and not oglan) else m
     # Genç kadının sahnesinde "An old woman lies on the bed" başka biridir: belirsiz özne ancak bütün sözleri kahramanın tarifinde geçiyorsa odur
     kim, tarif = m["kim"].lower().split(), kahraman.lower()
     yeni = set(kim) - set(re.findall(r"[\w-]+", tarif)) - _HAL_SOZU

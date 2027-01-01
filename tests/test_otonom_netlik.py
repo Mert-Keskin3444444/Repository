@@ -1462,6 +1462,15 @@ MAHKUM = ("A prisoner, a man in his 30s, wearing a grey uniform. A cell. Second 
 KEMANCI = ("A violin maker, a man in his 50s, wearing a leather apron. A workshop. Second character: the girl, a deaf twelve-year-old girl, wearing a green cardigan. "
            "Third character: the mother, a tired woman in her 30s, wearing a nurse uniform.")
 
+SAMURAY = ("An old samurai, 70 years old, grey topknot, wearing a faded blue kimono. A forest. Second character: the boy, a ten-year-old orphan, wearing ragged brown clothes.")
+YAZICI = ("An old pharaoh's scribe, 65 years old, bald, wearing a white linen kilt. A hall. Second character: the girl, a servant girl of nine, wearing a beige dress.")
+VIKING = ("A Viking woman in her 30s, blond braids, wearing a grey wool dress. A harbor. Second character: the son, a boy of eight, wearing a brown fur hat. "
+          "Third character: the blacksmith, a huge man, wearing a leather apron.")
+FIRINCI = ("A medieval baker, a fat man in his 50s, wearing a white apron. A street. Second character: the beggar, an old woman with one tooth, wearing ragged grey clothes. "
+           "Third character: the knight, a young man, wearing shining armor.")
+KAZICI = ("An archaeologist, a woman in her 20s, wearing a beige shirt. A temple. Second character: the uncle, a man in his 50s, wearing a white linen suit. Third character: the monkey, a small brown monkey.")
+CIRAK = ("A plague doctor's apprentice, a boy of fifteen, wearing a black cloak. An alley. Second character: the doctor, a tall figure in a beaked mask, wearing a long black coat. "
+         "Third character: the mother, a weak woman in her 30s, wearing a white nightgown.")
 TERZI = ("A tailor, a man in his 60s, wearing a black vest. A shop. Second character: the bride, a young woman with red hair, wearing a grey dress. Third character: the soldier, a young man, wearing an olive uniform.")
 ARICI = ("A beekeeper, a woman in her 50s, wearing a white suit. A hillside. Second character: the neighbor, a bald man in his 40s, wearing a red shirt. Third character: the bear, a big brown bear.")
 DALGIC = ("A diver, a woman in her 20s, wearing a black wetsuit. A reef. Second character: the turtle, a large green sea turtle. Third character: the brother, a man in his 30s, wearing a red wetsuit.")
@@ -1494,6 +1503,15 @@ DALGIC = ("A diver, a woman in her 20s, wearing a black wetsuit. A reef. Second 
     (NINE, ("The granddaughter falls asleep.", "A green tip breaks through. She shakes her grandmother awake. They laugh."), ("granddaughter",), ()),
     (MAHKUM, ("The guard shines a lamp into his face.", "He lifts the blanket. Their eyes meet. He puts it back and leaves."), ("guard",), ()),
     (MAHKUM, ("The guard shines a lamp into his face.", "The crowd waits in the yard. They shout. He covers his ears."), (), ("guard",)),
+    # Tarifinde cinsiyet yazmayan kahraman, "the old man" diye anılan kahraman
+    (SAMURAY, ("He kneels in front of a stone.", "The boy runs.", "The old man catches him by the collar. He does not shout."), ("boy",), ()),
+    (YAZICI, ("He writes with a reed pen.", "The girl stops and looks over his shoulder.", "He turns around. She can read it."), ("girl",), ()),
+    (YAZICI, ("He writes with a reed pen.", "The girl stops and looks over his shoulder.", "He turns around. He yawns."), (), ("girl",)),
+    # İki yan kişi
+    (VIKING, ("The blacksmith winks at the son.", "He sits on the blacksmith's shoulders and points at the sea."), ("son", "blacksmith"), ()),
+    (FIRINCI, ("The beggar stares at the bread.", "The knight pushes her aside.", "He gives her the bread and glares at him."), ("beggar", "knight"), ()),
+    (KAZICI, ("Her uncle holds the torch. The monkey sits on his hat.", "The floor opens. They slide down a long ramp."), ("uncle", "monkey"), ()),
+    (CIRAK, ("The doctor knocks.", "The doctor looks at the mother.", "The doctor takes off his mask and kneels by her bed."), ("doctor", "mother"), ()),
     (KEMANCI, ("The girl presses her cheek against the glass.", "The mother opens the door while he sands the wood."), ("mother",), ("girl",))])
 def test_sonraki_cumlelerde_anilan_da_sahnededir(film, olaylar, olan, olmayan):
     tarif, *yan = re.split(r" (?=(?:Second|Third) character:)", film)
@@ -1566,3 +1584,59 @@ def test_ikisini_iceri_alanin_yaninda_ikisi_de_var(olay):
     kardes, firinci = "Second character: the brother, a four-year-old boy, wearing a knitted sweater.", "Second character: the baker, an old man with a mustache, wearing a white apron."
     son = cizilir(f"{bas} {kardes} She carries her brother on her back. Medium shot. ||| {bas} {firinci} {olay} Medium shot. ||| {bas} She smiles. Medium shot.").split(" ||| ")[1]
     assert ("the brother, a four-year-old boy" in son) is ("lets them in" in olay)
+
+
+def test_ilk_sahnede_zamire_uyan_iki_kisiden_cocuk_secilir():
+    """"She ties the cloak under his chin" (Viking anne, oğlu ve demirci, uydurma film, 1 Ocak): oğlan karede yoktu, ilk sahnede iki kişi de uyuyorsa hiçbiri yazılmıyordu."""
+    tarif, oglan, demirci = re.split(r" (?=(?:Second|Third) character:)", VIKING)
+    ilk = cizilir(f"{tarif} She ties the cloak under his chin. He looks at the ship. ||| {tarif} {oglan} {demirci} The blacksmith gives the son a small wooden shield.").split(" ||| ")[0]
+    assert "character: the son," in ilk and "blacksmith" not in ilk
+
+
+@pytest.mark.parametrize("esya, olaylar, beklenen", [
+    ("the bucket, a blue plastic bucket", ("His father sharpens a knife on a stone. He nods at the bucket.", "The boy clutches it to his chest and runs along the pier."), "The boy clutches the bucket to his chest"),
+    ("the sword, a long sword in a black sheath", ("He lays the sword on the ground.", "He sneaks up and snatches it. He runs."), "snatches the sword."),
+    ("the sword, a long sword in a black sheath", ("He lays the sword on the ground.", "He does not shout. He closes the small fingers around the handle."), "around the handle of the sword."),
+    ("the shoe, a small red shoe with a torn sole", ("She turns the shoe over in her hands.", "She pulls the old stitches out with pliers.", "The hammer comes down three times.", "She places it in the window."),
+     "She places the shoe in the window."),
+    ("the knife, a long thin knife", ("He draws the knife over a wet stone.", "A whole tuna lies on the board. He cuts it in one long stroke."), "He cuts it with the knife in one long stroke."),
+    # Önce başka bir şey anıldıysa "it" odur
+    ("the watch, a silver pocket watch", ("He winds the watch.", "The mouse drags a gear out of a crack and drops it in front of him."), "drops it in front"),
+    ("the knife, a long thin knife", ("He sharpens the knife.", "He cuts his finger and wraps it in a cloth."), "wraps it in a cloth"),
+    ("the letter, a yellow letter", ("He reads the letter.", "Smoke fills the room. He waves it away."), "waves it away")])
+def test_adi_gecmeyen_ana_esya_sonraki_cumlede_de_bulunur(esya, olaylar, beklenen):
+    """Kovalı çocuk, kunduracı ve suşi ustası (uydurma filmler, 1 Ocak): eşya sahnede yalnız "it" ya da parçasıyla anılınca çizilmiyordu, vitrine ayakkabı yerine çekiç konuyordu."""
+    bas = f"A {'woman' if olaylar[0].startswith('She') else 'man'} in {'her' if olaylar[0].startswith('She') else 'his'} 50s, wearing a grey shirt. A harbor."
+    ad = esya.split(",")[0].split()[-1]
+    son = cizilir(" ||| ".join(f"{bas} {f'Key object: {esya}. ' if ad in o else ''}{o} Medium wide shot, eye-level." for o in olaylar)).split(" ||| ")[-1]
+    assert beklenen in son and (("Key object:" in son) is (f"the {ad}" in beklenen))
+
+
+def test_hayvanin_elinden_alinan_esya_hayvanin_kendisi_degildir():
+    tarif, dayi, maymun = re.split(r" (?=(?:Second|Third) character:)", KAZICI)
+    son = cizilir(f"{tarif} {dayi} {maymun} The monkey grabs a jewel and the uncle screams. ||| {tarif} She takes it out of its paws and puts it back on the altar.").split(" ||| ")[-1]
+    assert "She takes the jewel out of the monkey's paws and puts it back on the altar." in son
+
+
+def test_kesme_tahtasindaki_balik_yere_yatirilmaz_pedal_cevirenin_bisikleti_yazilir():
+    asci = "A sushi chef, a man in his 50s, wearing a white jacket. A small counter."
+    assert "flat on the ground" not in cizilir(f"{asci} A whole tuna lies on the board. ||| {asci} He bows.")
+    surucu = "A delivery rider, a woman in her 20s, wearing a yellow raincoat. A rainy city."
+    assert "She pedals her bicycle against the wind." in cizilir(f"{surucu} She pedals against the wind. ||| {surucu} She climbs the stairs.")
+    assert "pedals her bicycle" not in cizilir(f"{surucu} She pedals against the wind. ||| {surucu} She locks the bike.")
+
+
+def test_inci_avcisi_yalinayaktir():
+    avci = "A pearl diver, a boy of fourteen, wearing white shorts. A turquoise bay with one wooden boat."
+    assert "barefoot, wearing white shorts" in cizilir(f"{avci} He takes a deep breath and jumps. ||| {avci} He gasps.")
+
+
+def test_iki_sahnede_yatan_ikinci_gecise_dayanir_guguklu_saat_torunu_dusurmez():
+    """"He still lies on the stone" iki sahnede aynen geçince dünya cümlesi sanılıyor, ikinci geçişte (sahne sadeleştirilirken) bir kez daha yazılıyordu (1 Ocak)."""
+    bas = "An old man with a beard, wearing a brown cloth. A square."
+    bir = cizilir(f"{bas} He lies on the warm stone. ||| {bas} The crowd looks at him. ||| {bas} The sun sets on him.")
+    assert bir.count("He still lies on the warm stone.") == 2 and cizilir(bir) == bir
+    usta = "A watchmaker, an old man, wearing a black vest. A workshop."
+    torun, saat = "Second character: the grandson, a boy of nine, wearing a grey sweater.", "Key object: the clock, an old wooden cuckoo clock."
+    son = cizilir(f"{usta} {torun} {saat} The grandson hands him the clock. ||| {usta} The cuckoo jumps out and they both laugh.").split(" ||| ")[-1]
+    assert "character: the grandson," in son and "The little carving of the clock jumps out" in son

@@ -3,7 +3,7 @@
 // o zaman doğru anlaşılıyorsa bota yazılır. İş çalıştırılmaz, sözler uydurmadır, canlı kuyruğa ve Mert'in sohbetine dokunulmaz.
 import { kopyada } from "./is.mjs";
 import { birMesaj } from "./sohbet.mjs";
-import { BILGI, bilgiAdi, bilgileri } from "../../video/telegram/bilgi_defteri.js";
+import { BILGI, bilgiAdi, bilgileri, konuIstemi, konuOku, konuSorulur } from "../../video/telegram/bilgi_defteri.js";
 import { celisir } from "../../video/telegram/soz_defteri.js";
 
 /** [iş, değer, Mert ne istiyor]. Yalnız para harcamayan, silmeyen, yayınlamayan işler: ogren.js ALISTIRMA_ISI ile aynı. */
@@ -113,6 +113,7 @@ export async function alistirma({ dosyalar, sira, sor, yaz = () => {} }) {
   return sonuc;
 }
 
+const SECTIRILEN = 5; // küçük modelin günlük ölçüm hakkı 40, alıştırma günde iki kez
 const SORULAN = 3, SORULUS = 3; // bir alıştırmada bakılan bilgi ve her biri için yazılan soruluş
 const kisaBilgi = (x) => x.slice(0, 260);
 const sorulus = (satirlar) => [{ role: "user", content: `The owner of a Telegram bot makes and publishes videos with it and asks the bot questions. For each piece of information below, write ${SORULUS} NEW ways the owner could ask the question it answers.
@@ -126,11 +127,13 @@ Which text answers his question?
 ${bulunan ? `2. ${kisaBilgi(bulunan)}\n` : ""}Answer with only the number.${bulunan ? " If both answer it, answer 2." : ""} If none answers it, or he is asking for something to be done, answer 0.` }];
 
 /**
- * Bilgi defterinin alıştırması. Defterdeki bilgi başka sözlerle sorulur; bulunamıyorsa ve hakem de "bu bilgi yanıtlar" diyorsa soruluş öğrenilir.
+ * Bilgi defterinin alıştırması. Defterdeki bilgi başka sözlerle sorulur. Canlıda olduğu gibi önce benzerliğe, olmazsa konuyu seçen küçük modele bakılır
+ * (asistan.js konuSec); ikisi de bulamıyorsa ve hakem de "bu bilgi yanıtlar" diyorsa soruluş öğrenilir.
  * Dönen: { n, dogru, bilgiler: [{ soz, bilgi }], yarim }
  */
 export async function bilgiAlistirmasi({ sira, sor, yaz = () => {} }) {
   const satirlar = Array.from({ length: SORULAN }, (_, i) => BILGI[((sira * SORULAN + i) * 11) % BILGI.length]), sonuc = { n: 0, dogru: 0, bilgiler: [] };
+  let sectir = SECTIRILEN;
   const y = await sor(sorulus(satirlar), { kendi: true });
   const sozler = [...(y.metin || "").matchAll(/^\s*(\d)[.)]\s*(.{6,120})$/gm)].map((x) => [satirlar[Number(x[1]) - 1], x[2].replace(/^["“']|["”']$/g, "").trim()]).filter(([s]) => s).slice(0, SORULAN * SORULUS);
   if (!sozler.length) {
@@ -143,6 +146,16 @@ export async function bilgiAlistirmasi({ sira, sor, yaz = () => {} }) {
       sonuc.n++, sonuc.dogru++;
       yaz(`✓ "${soz}" bilgisini buldu`);
       continue;
+    }
+    if (sectir > 0 && konuSorulur(soz)) {
+      sectir--;
+      const k = await sor(konuIstemi(soz), { olcum: true, alistirma: true, az: true });
+      if (k.hata) sectir = 0; // hak bittiyse bu turda yalnız benzerliğe bakılır
+      else if (konuOku(k.metin)[0]?.karsilik === bilgi) {
+        sonuc.n++, sonuc.dogru++;
+        yaz(`✓ "${soz}" konusunu yapay zekâya seçtirip buldu`);
+        continue;
+      }
     }
     const h = await sor(bilgiHakemi(soz, bilgi, bulunan[0]?.karsilik), { yargic: true });
     if (h.metin?.match(/\d/)?.[0] !== "1") {

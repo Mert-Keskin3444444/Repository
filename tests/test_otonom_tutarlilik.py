@@ -1466,7 +1466,9 @@ def test_kahramanin_tuyu_ayrinti_planina_yazilmaz():
     ("A man in a grey coat.", "He falls on his back and grabs the wolf's jaws.", True), ("A man in a grey coat.", "He lies in wait behind the crate.", False),
     ("A man in a grey coat.", "He falls to the ground but springs back up at once.", False), ("A man in a grey coat.", "He falls to the side as the door bursts open.", False),
     ("A man in a grey coat.", "He collapses, and she catches him in her arms.", False), ("A man in a grey coat.", "He slumps onto the ground, his back against the wall.", False),
-    ("A man in a grey coat.", "He falls into the snow and slides down the slope.", False), ("Two brothers in pajamas.", "They collapse onto the snow.", False)])
+    ("A man in a grey coat.", "He falls into the snow and slides down the slope.", False), ("Two brothers in pajamas.", "They collapse onto the snow.", False),
+    # kızının filmindeki adam, balıkçı kadının kurtardığı oğlan: yatan kahraman değildir
+    ("A man in a grey coat.", "She lies on the sofa, his jacket over her.", False), ("A fisherwoman in yellow oilskins.", "He sleeps under her coat.", False)])
 def test_yatan_kahraman(bas, olay, yatan):
     """Yere yığılan tilkiye "kadrajı boydan doldursun" denince yedi çizimin yedisinde biri ayakta biri yerde iki tilki çıktı."""
     m = k.sahne_promptu(f"{bas} A dry riverbed.", f"{olay} Dust drifts. Wide full-body shot.", "Film look.")
