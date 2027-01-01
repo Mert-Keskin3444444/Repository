@@ -902,3 +902,17 @@ def test_tezgahi_olan_usta_esyayi_onunde_onarir(esya, olay, cumle):
 def test_masasiz_yerde_tezgah_uydurulmaz():
     film = _USTA.format("the cane, a dark walnut walking cane", "He brushes glue onto the cane.").replace("the wooden workbench stands on the right", "an old boat lies on the right")
     assert tezgahta(film) == film
+
+
+@pytest.mark.parametrize("giysi,ayak", [
+    ("a grey tracksuit", "plain white sneakers"), ("a green hoodie and grey sweatpants", "plain white sneakers"), ("a red basketball jersey and white shorts", "plain white sneakers"),
+    ("a blue boxing robe and red boxing gloves", "plain black boxing boots"), ("a brown suit and a striped tie", "plain brown leather shoes"), ("a green hoodie and white running shoes", ""),
+    ("a yellow raincoat over a grey hoodie and black trousers", "plain brown leather boots")])
+def test_spor_giysisinin_altina_deri_ayakkabi_yazilmaz(giysi, ayak):
+    film = f"A man in his 30s, short beard, wearing {giysi}. A brick hall. He raises one hand."
+    yeni = ayakkabili(film)
+    assert (f"wearing {ayak}, {giysi}." in yeni) if ayak else yeni == film
+
+
+def test_karda_spor_giyen_cizme_giyer():
+    assert "plain brown leather boots" in ayakkabili("A man in his 30s, wearing a grey tracksuit. A street under deep snow. He raises one hand.")
