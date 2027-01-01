@@ -1353,3 +1353,13 @@ test("sıfatların arasındaki virgül cümleyi bölmez: battaniye adsız kalmaz
   const { metin } = olc(paket({ sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: "Battaniyeyi sepetin üstüne çekiyor!", prompt: `He pulls a thick, worn dark ${["brown", "green", "grey"][i]} blanket over the basket with a faint smell of bread, snow falling around him. Medium wide shot, eye-level.` })) }));
   assert.ok(!/pulls a thick\./.test(metin), metin.slice(0, 600)); assert.ok(/a thick, worn dark brown blanket/.test(metin), metin.slice(0, 600));
 });
+
+test("dünyanın söylediği yer sahnede bir daha yazılmaz, kapalı gökten altın ışın inmez (238. deneme)", () => {
+  const dene = (ek, dunya) => olc(paket({ dunya, sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: "Hamuru yoğuruyor!", prompt: `She presses the ${["pale", "soft", "warm"][i]} dough flat with both palms. ${ek} Flour dust hangs in the air. Medium wide shot, eye-level.` })) })).metin;
+  const D = "Interior of a rustic stone cottage, earthen floor. The wooden table stands on the left, the stone stove stands on the right. Dim light, gray sky visible outside, dusty air with soft golden rays hitting the floor.";
+  const m = dene("The flour jar sits on the left, the stone stove stands on the right.", D);
+  assert.ok(/The flour jar sits on the left\./.test(m), m.slice(0, 900)); assert.ok(!/jar sits on the left, the stone stove/.test(m), m.slice(0, 900));
+  assert.ok(/soft pale rays hitting the floor/.test(m) && !/golden rays/.test(m), m.slice(0, 900));
+  assert.ok(/The flour jar is on the left\./.test(dene("The stone stove stands on the right, the flour jar on the left.", D)));
+  assert.ok(/soft golden rays hitting the floor/.test(dene("She waits.", D.replace("gray sky visible outside", "sunset outside"))));
+});
