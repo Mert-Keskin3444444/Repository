@@ -400,7 +400,7 @@ test("paslı anahtar: elde çevrilen anahtar yerde bir daha çizilmez, çömelen
   assert.doesNotMatch(hepsi, /key lies on the left/);
   assert.match(x.sahneler[0].prompt, /The sealed stone door stands on the right\./);
   assert.match(x.sahneler[0].prompt, /crouch facing the sealed stone door/);
-  assert.match(x.sahneler[1].prompt, /The dog trots beside him/);
+  assert.match(x.sahneler[1].prompt, /The dog stands close beside him/); // anahtarı çeviren adam yerinde durur, köpek de durur
   const YABANCI = /ana mekânın eşyasını/;
   assert.ok(!x.kusurlar.some((k) => YABANCI.test(k)), x.kusurlar.join());
   assert.ok(!film(SON.replace("now stands ajar behind them", "stands open"), "Inside the cool stone chamber").kusurlar.some((k) => YABANCI.test(k)));
