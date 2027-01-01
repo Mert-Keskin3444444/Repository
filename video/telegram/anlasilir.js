@@ -720,14 +720,14 @@ export const cozulenKosum = (p) => {
   return { ...p, ikinci: alan(p.ikinci), ucuncu: alan(p.ucuncu) };
 };
 // "The little boy stands beside her ... Waist-up medium shot": altı yaşındaki çocuk yetişkinin bel üstü kadrajına yalnız saçıyla girer (103. deneme). Kucaktaki, omuzdaki ve diz çöküp konuşulan çocuk sığar.
-const KUCUK_COCUK = K.i`\b(?:(?:[2-9]|two|three|four|five|six|seven|eight|nine)[-\s]year[-\s]old|toddler)\b`;
+export const KUCUK_COCUK = K.i`\b(?:(?:[2-9]|two|three|four|five|six|seven|eight|nine)[-\s]years?[-\s]old|aged?\s+[2-9]\b|toddler)\b`;
+export const COCUK_ALCAK = K.i`\b(?:kneel\w*|knelt|crouch\w*|squat\w*|bends?|sits?|sitting|seated|lift\w*|carr(?:y|ies|ying)|cradl\w*|holds?\s+(?:the|his|her)\s+(?:\w+\s+)?(?:boy|girl|son|daughter|child|brother|sister|grandson|granddaughter)|hugs?|hugging|embrac\w*|shoulders?\s+of|bench|table|counter|stairs?|steps|crate|cart|wagon|saddle)\b`;
 export const cocukKadraji = (p) => {
   if (!dolu(p) || KUCUK_COCUK.test(p.karakter || "") || !/\b(?:man|woman)\b/i.test(String(p.karakter || "").slice(0, 80))) return p;
   const adlar = [p.ikinci, p.ucuncu].filter((x) => KUCUK_COCUK.test(x?.tarif || "")).map((x) => String(x.ad || "").replace(/^the\s+/i, "").replace(/[^\w\s-]/g, "").trim()).filter(Boolean);
   if (!adlar.length) return p;
   const ayakta = new RegExp(`\\b(?:the|his|her)\\s+(?:${adlar.join("|")})\\s+(?:\\w+ly\\s+)?(?:stands?|walks?|runs?|waits?|jumps?|trots?|follows?)\\b`, "i");
-  const alcak = /\b(?:kneel\w*|knelt|crouch\w*|squat\w*|bends?|sits?|sitting|seated|lift\w*|carr(?:y|ies|ying)|cradl\w*|holds?\s+(?:the|his|her)\s+(?:\w+\s+)?(?:boy|girl|son|daughter|child|brother|sister|grandson|granddaughter)|hugs?|hugging|embrac\w*|shoulders?\s+of|bench|table|counter|stairs?|steps|crate|cart|wagon|saddle)\b/i;
-  return her(p, (m) => (ayakta.test(m) && !alcak.test(m) ? m.replace(BEL_USTU, (x) => `${/^[A-Z]/.test(x) ? "M" : "m"}edium wide`) : m));
+  return her(p, (m) => (ayakta.test(m) && !COCUK_ALCAK.test(m) ? m.replace(BEL_USTU, (x) => `${/^[A-Z]/.test(x) ? "M" : "m"}edium wide`) : m));
 };
 // "Both of his arms wrapped around the torch" (106. deneme): bezi yanan sopaya sarılan adam alevi kucaklar. İstek bu kalıbı büyük yük için verir; ince, yanan ya da keskin eşya ellerle tutulur.
 const SAPLI = "torch|lantern|candle|oil\\s+lamp|lamp|stick|staff|spear|sword|axe|shovel|hammer|broom|oar|paddle|crowbar|cane|rake|pitchfork|umbrella|reins|rope|halter|leash";
@@ -2760,6 +2760,8 @@ const SIGMAYAN = K.i`\b(?:dragon|whale|dinosaur|elephant|giant|crowd|flock|herd|
 const YATAKTA = K.i`(?<!\b(?:creek|river|stream|lake|sea|flower|garden|dog|cat|dog['’]s|cat['’]s|fabric|quilted|pet|truck|rock)\s)\bbed\b(?!\s+of\b)|\bblanket\b`;
 /** yanlar: sahnede geçen öteki kişiler [{ ad, insan, dev }] (dev: kareye bütün sığmaz); onu: "him", "her" ya da kahraman hayvansa "". */
 // "The master watches ... The dog is in plain sight ... him and the dog whole in the frame" (119. deneme): bakan usta kadrajın dışında kalır. Karede ikisi varken yalnız birini sayan kuyruk hepsini söyler.
+/** Sahnede kahramanın yerine geçen meslek adı: "The museum guard recoils" (269. deneme). */
+export const MESLEKLI = "(?:guard|keeper|farmer|fisherman|shepherd|miller|potter|captain|master|baker|blacksmith|carpenter|sailor|soldier|worker|nurse|teacher|doctor|tailor|driver|chef|cook|hunter|climber|guide|pilot|painter|gardener|mechanic|electrician|diver|courier|waiter|barber|merchant|explorer|detective|monk|guitarist|violinist|apprentice|firefighter|policeman|officer)(?!['’])";
 const KAHRAMAN_ADI = K.i`\bthe\s+(?:[\w-]+\s+){0,2}?(?:man|boy|woman|girl|lady|driver|apprentice|farmer|fisherman|shepherd|miller|potter|captain|master|baker|blacksmith|carpenter|sailor|soldier|worker|nurse|teacher|doctor|tailor)\b(?!['’])`;
 const EKSIK_KADRAJ = K.i`\b(?:him|her|it)\s+and\s+the\s+[\w\s'-]+?\s+(?:both\s+)?whole\s+in\s+the\s+frame\b`;
 // "He rushes toward the hut ... The little brother stands by the open door ... moving back in front of him" (113. deneme): kamera koşanın yüzüne bakarken kapıdaki kardeş kameranın arkasındadır. Varılacak yerde duran biri varsa kamera yandan gider.
@@ -2807,7 +2809,7 @@ export const kimlerKadrajda = (ham, onu, yanlar) => {
   const gorunen = yanlar.filter((y) => is.some((z) => kok(y).test(z) && !KADRAJ_DISI.test(z)));
   if (!gorunen.length) return metin;
   const oznesi = (z) => gorunen.find((y) => new RegExp(`^the\\s+(?:[\\w-]+\\s+){0,2}?${String(y.ad).match(/[\w'-]+$/)?.[0]}\\b`, "i").test(z)), ilk = oznesi(is[0] || "");
-  const adiyla = new RegExp(`^the\\s+(?:[\\w-]+\\s+){0,2}?(?:${onu === "her" ? "woman|girl|lady" : "man|boy"}|driver)\\b(?!['’])`, "i"); // "The elderly man lunges forward": kahramanın kendisidir
+  const adiyla = new RegExp(`^the\\s+(?:[\\w-]+\\s+){0,2}?(?:(?:${onu === "her" ? "woman|girl|lady" : "man|boy"}|driver)\\b(?!['’])|${MESLEKLI})`, "i"); // "The elderly man lunges forward": kahramanın kendisidir
   const kendisi = is.some((z) => /^(?:[^.,]{0,40},\s+)?(?:he|she|they)\b/i.test(z) || (onu && adiyla.test(z) && !oznesi(z))), yaninda = is.some((z) => /\b(?:toward|towards|beside|behind|near|past|after|alongside|against|with|to|follow(?:s|ing)?|pull(?:s|ing)?|hug(?:s|ging)?|help(?:s|ing)?|reach(?:es|ing)?)\s+(?:him|her)\b(?=\s*(?:[,.;]|as\b|while\b|and\b|from\b|with\b|into\b|onto\b|up\b|on\b|in\b|$))|\b(?:embrac|hug|kiss|hold|lift|catch|grab|help|carr)(?:es|s|ies|ing)?\s+(?:him|her)\s*(?=[,.;]|as\b|while\b|and\b)/i.test(z));
   // Olayın öznesi öteki kişiyse "he" de o olabilir: kahramanın karede olduğu ancak "toward him" gibi bir sözle bellidir.
   // "The elderly man pulls him by his arms": işi yapanın nesnesi olan "him" kendisi olamaz, kahramandır.

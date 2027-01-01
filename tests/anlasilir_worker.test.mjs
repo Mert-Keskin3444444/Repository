@@ -3068,3 +3068,27 @@ test("korunan şeyin yanına bir şey bırakmak onu korumaz (261. deneme)", asyn
   // Önceki sahnede kaldırılan yuva artık güvendedir.
   assert.equal(A.korunanYerinde({ final: "Yuvayı korumak için geldi" }, [{ olay: "Balıkçı yuvayı ağacın dalına kaldırır." }, { olay: "Balıkçı yuvanın yanına oturur.", seslendirme: "" }]), "");
 });
+
+test("eve dönen baba kapıyı eşikten çalar; otel koridoru, kilitli oda ve kendi açtığı kapı değişmez (268. deneme)", async () => {
+  const A = await import("../video/telegram/anlasilir.js");
+  const kur = (o = {}) => ({ karakter: "A man in his late 30s, short brown hair, wearing an olive jacket.", ikinci: { ad: "the little girl", tarif: "a 5-year-old girl in a pink sweater." }, ucuncu: null,
+    dunya: o.dunya || "Interior of a humble wooden hallway, polished oak floorboards. The wooden door stands on the right.", nesne: null,
+    sahneler: [{ yer: o.yer || "", prompt: o.calar || "He knocks rhythmically on the heavy wooden door from right to left, his knuckles striking the wood. Medium shot." },
+      { yer: "Inside the small wooden hallway, polished oak floorboards", prompt: o.acar || "The little girl pulls the heavy door open from right to left. Medium shot." },
+      { yer: "Inside the small wooden hallway, polished oak floorboards", prompt: "He pulls the little girl into a tight embrace. Medium shot." }] });
+  const h = A.kapiyiCalan(kur());
+  assert.deepEqual(h.sahneler.map((x) => x.yer), ["Elsewhere, on the front doorstep outside the house", "", ""]);
+  assert.match(h.sahneler[0].prompt, /^He knocks rhythmically on the heavy wooden door, his knuckles/);
+  for (const o of [{ dunya: "Interior of a long hotel hallway, red carpet." }, { dunya: "A narrow village street, stone houses." }, { calar: "He knocks on the heavy wooden door, trapped in the dark room. Medium shot." },
+    { calar: "He knocks on the wooden table. Medium shot." }, { acar: "He pushes the door open and looks at the little girl. Medium shot." }, { acar: "The little girl sits at the table. Medium shot." }, { yer: "Elsewhere, on the porch of the house" }]) {
+    const p = kur(o); assert.equal(A.kapiyiCalan(p), p, JSON.stringify(o));
+  }
+});
+
+test("kucaklanan çocuk aynı karede bir de yanda durmaz (268. deneme)", async () => {
+  const A = await import("../video/telegram/anlasilir.js");
+  const yaz = (prompt) => A.sarilanYanda({ karakter: "A man in an olive jacket.", ikinci: { ad: "the little girl", tarif: "a 5-year-old girl." }, ucuncu: null, dunya: "A hallway.", nesne: null, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(yaz("He pulls the little girl into a tight embrace. The little girl stands beside him, clutching the edge of his jacket. Medium shot."), "He pulls the little girl into a tight embrace. The little girl is clutching the edge of his jacket. Medium shot.");
+  assert.equal(yaz("He hugs the little girl. The little girl is standing next to him. Medium shot."), "He hugs the little girl. Medium shot.");
+  for (const m of ["The little girl stands beside him, holding the photograph. He smiles. Medium shot.", "The little girl stands beside him. He hugs the little girl. Medium shot.", "He hugs the old dog. The little girl stands beside him. Medium shot."]) assert.equal(yaz(m), m);
+});
