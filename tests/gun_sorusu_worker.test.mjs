@@ -1,0 +1,82 @@
+// Yanıtı kayıtta duran günlük sorular: yapay zekâya sorulmaz, cümleyi kod kurar. Bu sözlere benzeyen iş emri, hikâye ve başka soru buraya düşmez.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { gunCevabi, gunSorusu } from "../video/telegram/gun_sorusu.js";
+
+const SORULAR = {
+  adet: ["bugün kaç video yüklendi", "bugün kaç tane video çıktı", "dün kaç video yaptık", "bu hafta kaç video yayınlandı", "bugün video çıktı mı", "bugün hiç video çıktımı", "bu ay kaç video ürettik", "son 7 günde kaç video bitti", "bugün kaç video yaptın"],
+  harcama: ["bugün ne kadar harcadım", "bu ay kaç para gitti", "bugün kaç dolar harcadık", "dün ne kadar gitti", "bu hafta videolara ne kadar harcadık", "bugün vds'ye ne kadar gitti", "bu ay masrafımız ne kadar"],
+  deneme: ["bugünkü deneme ne zaman", "sıradaki deneme kaçta", "bugün deneme var mı", "bugün kaç deneme kaldı", "sonraki deneme videosu saat kaçta"],
+  kanal: ["kaç abonem var", "abone arttı mı", "kaç abone olduk", "bugün kaç abone geldi", "toplam kaç izlenme var", "kanalın abone sayısı kaç"],
+  izlenen: ["son video kaç izlendi", "en son video ne kadar izlendi", "son yüklenen video kaç kez izlendi"],
+  son: ["son video yüklendi mi", "son video yayınlandımı", "son video ne oldu", "en son ne üretildi"],
+  bitti: ["üretim bitti mi", "video hazır mı", "video bittimi"],
+  link: ["son videonun linkini at", "son videonun linki ne", "son videonun youtube linkini yollasana"],
+  onay: ["onay bekleyen var mı", "kaç video onay bekliyor", "onayımı bekleyen video var mı"],
+  kusur: ["son videoda ne kusur vardı", "son videoda hata var mı", "son videodaki kusurlar neler"],
+};
+const BASKA = [
+  "bugün kaç video yapabiliriz", "bugün 3 video yap", "bugün video çıksın", "bugün kaç video çıksın", "son videoyu sil", "son videoyu tekrar yükle", "deneme videosu yap", "yeni deneme ne zaman yapalım", "dün sildim videoyu",
+  "son videoda kadının kolu iki tane çıkmış", "son videoda hata var", "son video niye izlenmiyor", "son videoda ne anlatıyor", "rakip kanalın kaç abonesi var", "kaç abone lazım para kazanmak için", "bugün kaç para kazandım",
+  "bugün kaç balık tuttu", "bugün ne kadar yürüdü balıkçı", "ilk denemede kaç kere düştü çocuk", "bir deneme uçuşu ne zaman kalkıyor", "dün gece kaç saat uyudu", "bugün çamaşır makinesi bitti mi", "bugün siteye kaç kişi girdi", "bugün kaç fotoğraf yüklendi",
+  "videonun sonunda linki göster", "onayla", "onay verdim yayınla", "bitti mi", "yemek hazır mı", "maç bitti mi", "çocuk okuldan onay bekliyor mu", "en son ne dedim", "kuyrukta kaç video var", "video ne zaman bitecek", "bugün hava nasıl", "",
+];
+
+test("günlük soru türüyle tanınır; iş emri, hikâye cümlesi ve başka nesnenin sorusu tanınmaz", () => {
+  for (const [tur, l] of Object.entries(SORULAR)) for (const s of l) assert.equal(gunSorusu(s), tur, s);
+  for (const s of BASKA) assert.equal(gunSorusu(s), "", s);
+});
+
+const SIMDI = Date.parse("2027-01-06T10:00:00Z"); // Çarşamba, İstanbul'da 13:00
+const SAAT = 3600000, kayit = (baslik, durum, once, usd = 0.5) => ({ baslik, durum, ts: SIMDI - once * SAAT, usd });
+const GECMIS = [kayit("Bir", "onay", 1), kayit("İki", "yayinda", 3), kayit("Üç", "hata", 4, 0), kayit("Dört", "yuklenemedi", 20), kayit("Beş", "yayinda", 24 * 4)]; // dördü dün, beşi geçen hafta (cumartesi)
+const ortam = (kv = {}, env = {}) => ({ env, a: { kvGet: async (_, k, yok = null) => ({ uretim_gecmis: GECMIS, ...kv })[k] ?? yok, ytAccessToken: async () => "" } });
+const sor = (metin, kv, env, ek) => gunCevabi(ortam(kv, env), gunSorusu(metin), metin, ek, SIMDI).then((l) => l.join(" "));
+
+test("video sayısı ve harcama sorulan döneme göre kayıttan sayılır", async () => {
+  assert.equal(await sor("bugün kaç video çıktı"), "Bugün 2 video bitti: 1 tanesi yayında, 1 tanesi onayını bekliyor. 1 video üretilemedi.");
+  assert.equal(await sor("dün kaç video yaptık"), `Dün 1 video bitti: "Dört", YouTube'a yüklenemedi.`);
+  assert.match(await sor("bu hafta kaç video bitti"), /^Bu hafta 3 video bitti/);
+  assert.match(await sor("son 7 günde kaç video bitti"), /^Son 7 günde 4 video bitti/);
+  assert.equal(await sor("bugün video çıktı mı", { uretim_gecmis: [] }, {}, { uretilen: { ad: "Altı", yuzde: 40 } }), 'Bugün biten video yok. Şu an "Altı" üretiliyor, %40 bitti.');
+  assert.equal(await sor("bugün ne kadar harcadım", {}, {}, { kira: 2.8 }), "Bugün 2 videonun çizimine $1.00 gitti. Disk kirası ayrıca günde $2.80.");
+  assert.match(await sor("bugün ne kadar harcadım", { pod_harcama: { bas: 1, gunler: { "2027-01-05": 9, "2027-01-06": 1.6 } } }), /yaklaşık \$1\.60 gitti: 2 videonun çizimi \$1\.00, açılış ve bekleme \$0\.60/);
+  assert.equal(await sor("dün ne kadar harcadık", { uretim_gecmis: [] }), "Dün videoya para harcanmadı.");
+  assert.equal(await sor("son video yüklendi mi"), 'Son video "Bir": onayını bekliyor (06.01 12:00).');
+  assert.equal(await sor("üretim bitti mi", {}, {}, { uretilen: { ad: "Altı", yuzde: 40 } }), 'Hayır, "Altı" üretiliyor, %40 bitti.');
+  assert.match(await sor("video hazır mı"), /^Şu an üretilen video yok\. Son video "Bir"/);
+  assert.equal(await sor("son videonun linkini at", { uretim_gecmis: [{ ...GECMIS[0], videoId: "abc", tur: "short" }] }), '"Bir": https://www.youtube.com/shorts/abc Daha herkese açık değil, yalnız kendi hesabınla açılır.');
+  assert.match(await sor("son videonun linki ne"), /görünmüyor/);
+});
+
+test("sıradaki deneme saatten bulunur; denemeler kapalıysa öyle söylenir", async () => {
+  const env = { DENEME_SAATLERI: "09:00,15:00,21:00" }, otopilot_deneme = { bas: 1, gun: "2027-01-06", acilis: 1 };
+  assert.match(await sor("sıradaki deneme kaçta", { otopilot_deneme }, env), /^Sıradaki deneme bugün saat 15:00\. .*09:00, 15:00, 21:00.* 1 kez açıldı/);
+  const gece = await gunCevabi(ortam({ otopilot_deneme }, env), "deneme", "sıradaki deneme kaçta", {}, SIMDI + 9 * SAAT);
+  assert.match(gece[0], /bitti, sıradaki yarın saat 09:00/);
+  assert.equal(await sor("bugün deneme var mı", { otopilot_deneme: { bas: 1, kapali: 2 } }, env), "Deneme videoları durdurulmuş.");
+});
+
+test("kusur sorusu son incelemeden yanıtlanır, YouTube susarsa sayı uydurulmaz", async () => {
+  const inceleme = { videolar: [{ b: "Bir", n: 3, k: { esya: [2] }, o: {} }] };
+  assert.match(await sor("son videoda ne kusur vardı", { inceleme }), /^Son incelediğim video "Bir", notu 100 üzerinden \d+\. Gördüklerim: 2\. sahnede ana eşya değişiyor/);
+  assert.match(await sor("son videoda hata var mı", { inceleme: { videolar: [{ b: "Bir", n: 3, k: {}, o: {} }] } }), /kusur görmedim/);
+  assert.match(await sor("son videoda hata var mı"), /incelediğim video yok/);
+  assert.match(await sor("kaç abonem var"), /sayıyı okuyamadım/);
+});
+
+test("abone değişimi sorulan dönemin ölçümünden hesaplanır, ölçüm yoksa söylenir", async () => {
+  const ag = globalThis.fetch;
+  globalThis.fetch = async (url) => Response.json(/channels/.test(url) ? { items: [{ id: "k", snippet: { title: "K" }, statistics: { subscriberCount: "120", viewCount: "9000", videoCount: "9" }, contentDetails: { relatedPlaylists: { uploads: "UU" } } }] }
+    : /playlistItems/.test(url) ? { items: [{ contentDetails: { videoId: "a" } }, { contentDetails: { videoId: "b" } }] } : { items: ["private", "public"].map((p, i) => ({ id: "ab"[i], status: { privacyStatus: p }, snippet: { title: `V${i}` }, statistics: { viewCount: "1500", likeCount: "30" } })) });
+  try {
+    const kanal_gunluk = [{ gun: "2026-12-31", abone: 100, izlenme: 5000 }, { gun: "2027-01-05", abone: 110, izlenme: 8000 }, { gun: "2027-01-06", abone: 117, izlenme: 8800 }];
+    const sorulan = (metin) => gunCevabi({ ...ortam({ kanal_gunluk }), a: { ...ortam({ kanal_gunluk }).a, ytAccessToken: async () => "t" } }, gunSorusu(metin), metin, {}, SIMDI).then((l) => l.join(" "));
+    assert.equal(await sorulan("kaç abonem var"), "Kanalın 120 abonesi ve toplam 9.000 izlenmesi var. Bugün +3 abone ve +200 izlenme geldi. Son 7 günde +20 abone ve +4.000 izlenme geldi.");
+    assert.match(await sorulan("dün kaç abone geldi"), /var\. Dün \+7 abone ve \+800 izlenme geldi\.$/);
+    assert.match(await sorulan("bu ay kaç abone geldi"), /kayıtta yok/);
+    assert.equal(await sorulan("son video kaç izlendi"), 'Yayındaki son video "V1": 1.500 izlenme, 30 beğeni.');
+  } finally {
+    globalThis.fetch = ag;
+  }
+});

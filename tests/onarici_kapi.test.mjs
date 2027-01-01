@@ -475,11 +475,13 @@ test("harcanan paraya kazanç denmez; kendi fikri ikinci model okumadan yayına 
     const sorulan = [], sor = async (m, ek) => (sorulan.push([m[1].content, ek]), yanitlar.shift() || { hata: "günlük hak doldu" });
     return istekYap({ dosyalar: saglam, istek: "/istatistik: tutarın ne olduğu yazsın", parca: true, fikir: true, sor, testler: async () => "" }).then((s) => ({ ...s, sorulan }));
   };
-  const OKU = { metin: "OKU: panel.js:istatistikEkrani" }, iyi = { metin: `${degis(`${TUTAR} üretime gitti`)}BEKLENEN: üretime gitti` };
-  const s = await calis(OKU, { metin: `${degis(`Kazanç : ${TUTAR}`)}BEKLENEN: Kazanç :` }, iyi, { metin: "EVET" });
+  const iyi = { // ekranı yazan işlev koddan bulunur, yer sorusu sorulmaz
+    metin: `${degis(`${TUTAR} üretime gitti`)}BEKLENEN: üretime gitti`,
+  };
+  const s = await calis({ metin: `${degis(`Kazanç : ${TUTAR}`)}BEKLENEN: Kazanç :` }, iyi, { metin: "EVET" });
   assert.deepEqual([s.durum, s.denemeler.map((d) => d.neden)], ["onarildi", ["usd videoya harcanan paradır, bakiye RunPod'da kalan paradır: kazanç, gelir ya da kâr diye yazılamaz"]]);
   assert.match(s.sorulan.at(-1)[0], /CODE CHANGE:\n- .*x\.usd[^]*\+ .*üretime gitti/);
-  assert.equal((await calis(OKU, iyi)).durum, "ertele");
+  assert.equal((await calis(iyi)).durum, "ertele");
   assert.match(ozellikKusuru(ORNEK.replace(/async ekran\(b.*\{$/m, "$&\n    const s = `Bugünkü gelir: ${b.para((await b.videolar())[0]?.usd)}`;")), /harcanan paradır/);
 });
 

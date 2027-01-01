@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
-from otonom_netlik import (agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
+from otonom_netlik import (tezgahta, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
@@ -363,6 +363,8 @@ def test_kare_dokmeden_onceki_ani_gosterir(cumle, yeni):
     # Kar pencerenin dışında: evdeki dede bot giymez
     ("An old man of seventy, wearing a grey cardigan and brown trousers. Snow falls outside the window.",
      "An old man of seventy, wearing plain brown leather shoes, a grey cardigan and brown trousers. Snow falls outside the window."),
+    # Tuz düzlüğü ayakkabı değildir
+    ("A boy of nine from the salt flats, wearing a red shirt and brown shorts.", "A boy of nine from the salt flats, wearing plain brown leather shoes, a red shirt and brown shorts."),
 ])
 def test_ayagi_yazmayan_insana_ayni_ayakkabi_yazilir(once, sonra):
     """Liman ustasının provası (31 Aralık): ayağında ne olduğu yazmayan çocuk yalınayak, eski çağın kaptanı bugünün topuklu ayakkabısıyla çizildi."""
@@ -373,7 +375,9 @@ def test_ayagi_yazmayan_insana_ayni_ayakkabi_yazilir(once, sonra):
     "A boy of nine, wearing a red shirt, brown shorts and muddy shoes.", "A girl of seven, barefoot, wearing a yellow dress.", "A boy of nine, wearing a red shirt and shorts. He walks along the beach.",
     "A woman of thirty, wearing a white nightgown. She sits up in bed.", "The mouse, a tiny brown field mouse, wearing a yellow knitted sweater.", "A baby boy wearing a yellow knitted sweater.",
     "A robot with a man's voice, wearing a red vest.", "An astronaut, a woman in her thirties, wearing a white space suit.", "A man of fifty with a grey beard and deep brown eyes.",
-    "A boy of nine, wearing a red cap.", "An old man of seventy, wearing a grey robe. The barefoot runner passes him."])
+    "A boy of nine, wearing a red cap.", "An old man of seventy, wearing a grey robe. The barefoot runner passes him.",
+    # 215. prova: "plain brown leather boots, a silk blouse, ... and black leather flats" iki ayrı ayakkabı yazıyordu
+    "A woman in her late 20s, wearing a green silk blouse, dark wool trousers, and black leather flats.", "An old man of eighty, wearing a wool vest, baggy trousers and valenki."])
 def test_ayagi_yazan_ya_da_ciplak_olan_oldugu_gibi_kalir(ayni):
     assert ayakkabili(ayni) == ayni
 
@@ -562,6 +566,28 @@ def test_noktali_virgulden_sonraki_giysi_siralamaya_girer(eski, yeni):
 ])
 def test_wearing_yazmayan_giysi_siralamasi(eski, yeni):
     assert giyen(eski) == yeni and giyen(yeni) == yeni
+
+
+@pytest.mark.parametrize("ayni", [
+    "A woman of thirty, wearing a blue apron. Key object: the coat, a small red wool child's coat with one missing button. She sews.",
+    "Key object: the hat, an old woman's straw hat, a wide brim. She smiles."])
+def test_dikilen_giysi_kisi_sayilmaz(ayni):
+    """d2 provası (1 Ocak): "the coat, wearing a small red wool child's coat" yazılıyordu, montun portresi mont giyen çocuğa dönüyordu."""
+    assert giyen(ayni) == ayni
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("Second character: the boy, a 7-year-old boy, red sweater, blue jeans. He runs.", "Second character: the boy, a 7-year-old boy, wearing red sweater, blue jeans. He runs."),
+    ("The fisherman, a man in his 60s, sun-tanned skin, yellow raincoat, rubber boots. He rows.",
+     "The fisherman, a man in his 60s, sun-tanned skin, wearing yellow raincoat, rubber boots. He rows.")])
+def test_wearing_kisinin_adindan_sonra_gelir(eski, yeni):
+    assert giyen(eski) == yeni and giyen(yeni) == yeni
+
+
+def test_onarilan_ayakkabi_kahramaninkine_benzemez():
+    film = "A man in his 50s, wearing a brown vest and grey trousers. Key object: the shoes, a pair of worn brown leather children's shoes. He polishes the shoes with a cloth."
+    assert "wearing plain black leather boots, a brown vest" in ayakkabili(film)
+    assert "the cloth touching them, his other hand resting on them." in cizilir(film)
 
 
 @pytest.mark.parametrize("metin", [
@@ -851,3 +877,79 @@ def test_ipi_isleyen_elin_parmaklari_ipin_cevresindedir(olay, ek):  # d1 provas�
 def test_baglanan_ip_ve_zaten_tutulan_esya_oldugu_gibi_kalir(metin):
     from otonom_netlik import elde_isleyen
     assert elde_isleyen(metin) == metin
+
+
+_USTA = ("An old man in his late 60s, wearing a brown wool sweater and dark grey trousers. A small village workshop with stone walls, "
+         "the wooden workbench stands on the right, a small window on the left. Key object: {}. {} Medium wide shot, eye-level.")
+
+
+@pytest.mark.parametrize("esya,olay,cumle", [
+    ("the cane, a dark walnut walking cane with a curved handle", "He brushes glue onto the broken end of the cane and presses the two halves together.", "He sits at the wooden workbench, the cane lying on it right under his hands."),
+    ("the shoes, a pair of worn brown leather children's shoes", "He hammers a nail. He waits.", ""),
+    ("the watch, a gold pocket watch", "He carefully screws the lid of the watch shut.", "He sits at the wooden workbench, the watch lying on it right under his hands."),
+    # Duruşu yazan, eşyayı giydiren, başka yerde ya da elde yapılan iş olduğu gibi kalır
+    ("the cane, a dark walnut walking cane", "He wraps a cloth around the cane, sitting on a low stool.", ""), ("the cane, a dark walnut walking cane", "He stands up and leans on the cane.", ""),
+    ("the scarf, a red wool scarf", "He wraps the scarf around the boy's neck.", ""), ("the boat, a long wooden fishing boat", "He paints the hull of the boat.", ""),
+    ("the clock, a tall grandfather clock", "He winds the clock.", ""), ("the kite, a red paper kite", "He ties the string of the kite and walks to the window.", ""), ("the cane, a walnut cane", "He lifts the cane up to the light.", "")])
+def test_tezgahi_olan_usta_esyayi_onunde_onarir(esya, olay, cumle):
+    """Baston provası (1 Ocak): usta atölyenin ortasında ayakta durdu, yapıştırma hiç görünmedi."""
+    film = _USTA.format(esya, olay)
+    yeni = tezgahta(film)
+    assert (yeni == film) if not cumle else (cumle in yeni and yeni.index(cumle) < yeni.index("Medium wide"))
+    assert tezgahta(yeni) == yeni
+
+
+def test_ucurtmanin_citasi_resim_cercevesi_sanilmaz():
+    film = _USTA.format("the kite, a red paper kite", "He ties the string to the wooden frame of the kite.")
+    yeni = tezgahta(film)
+    assert "He ties the string to the kite. He sits at the wooden workbench, the kite lying on it" in yeni and "frame of" not in yeni
+    resim = _USTA.format("the picture, an old oil painting", "He polishes the wooden frame of the picture.")
+    assert "the wooden frame of the picture" in tezgahta(resim)
+
+
+def test_masasiz_yerde_tezgah_uydurulmaz():
+    film = _USTA.format("the cane, a dark walnut walking cane", "He brushes glue onto the cane.").replace("the wooden workbench stands on the right", "an old boat lies on the right")
+    assert tezgahta(film) == film
+
+
+@pytest.mark.parametrize("giysi,ayak", [
+    ("a grey tracksuit", "plain white sneakers"), ("a green hoodie and grey sweatpants", "plain white sneakers"), ("a red basketball jersey and white shorts", "plain white sneakers"),
+    ("a blue boxing robe and red boxing gloves", "plain black boxing boots"), ("a brown suit and a striped tie", "plain brown leather shoes"),
+    ("a white wedding dress with a lace coat", "plain white shoes"), ("a black top hat and a black frock coat", "plain black leather shoes"), ("a black suit jacket and trousers", "plain black leather shoes"),
+    ("a green hoodie and white running shoes", ""),
+    ("a blue football uniform with shoulder pads", "black cleats"), ("a grey school uniform with a red tie", "plain black leather shoes"), ("a green army uniform", "plain brown leather boots"), ("a red racing suit with white stripes", "plain black boots"),
+    ("a black tuxedo, a white shirt and a black bow tie", "plain black leather shoes"),
+    ("a long black dress", "plain black leather shoes"), ("a yellow dress", "plain brown leather shoes"), ("a white T-shirt splattered with paint and blue jeans", "plain white sneakers"),
+    ("a yellow raincoat over a grey hoodie and black trousers", "plain brown leather boots")])
+def test_ayakkabi_giysinin_turune_uyar(giysi, ayak):
+    film = f"A man in his 30s, short beard, wearing {giysi}. A brick hall. He raises one hand."
+    yeni = ayakkabili(film)
+    assert (f"wearing {ayak}, {giysi}." in yeni) if ayak else yeni == film
+
+
+def test_karda_spor_giyen_cizme_giyer():
+    assert "plain brown leather boots" in ayakkabili("A man in his 30s, wearing a grey tracksuit. A street under deep snow. He raises one hand.")
+
+
+def test_projektor_sel_degildir_ve_kayikta_balik_ceken_kayigin_disina_konmaz():
+    stat = "A man of 18, short brown hair, wearing a blue football uniform and a white helmet. A stadium at night, bright floodlights. He raises one hand."
+    assert "wearing black cleats, a blue football uniform" in ayakkabili(stat)
+    for olay in ("He hauls the fish over the side of the boat with both arms.", "She pulls the net into the boat.", "He drags the sack toward the cart."):
+        film = f"An old man in his 70s, wearing a yellow coat. {olay} Medium wide shot, eye-level."
+        assert agir_is(film) == film
+    assert "outside the cart" in agir_is("An old man in his 70s, wearing a yellow coat. He pushes the back of the cart. Medium wide shot, eye-level.")
+
+
+@pytest.mark.parametrize("giysi, beklenen", [
+    ("a black tailcoat, a white shirt and a top hat", "plain black trousers, a black tailcoat"), ("a white shirt, a checkered cloth around his waist and worn sandals", "wearing a white shirt, a checkered cloth"),
+    ("a fur parka, fur trousers and sealskin boots", "fur trousers and brown sealskin boots")])
+def test_fraginin_pantolonu_siyah_beldeki_ortu_alt_giysidir(giysi, beklenen):
+    assert beklenen in cizilir(f"A man in his 40s, short beard, wearing {giysi}. A street. He walks.")
+
+
+def test_yukari_kaldirilan_fener_sapindan_tutulur():
+    """Fenerli kervancı provası (1 Ocak): yanan fener havada avucun üstünde, tabanından duruyordu."""
+    assert "He holds the single lantern high by its top handle, the light blazing." in cizilir("A man in his 70s. Dunes. He holds the single lantern high, the light blazing.")
+    for ayni in ("He holds the lantern high by its handle.", "He holds the lantern close to his chest.", "He raises the red flag high."):
+        assert "top handle" not in cizilir(f"A man in his 70s. Dunes. {ayni}")
+

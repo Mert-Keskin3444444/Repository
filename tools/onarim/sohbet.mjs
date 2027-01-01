@@ -50,6 +50,17 @@ export function yazilmisSay(kv, ts, islemler) {
 
 const mesajYaz = (m) => [m.metin.replace(/<[^>]+>/g, ""), m.tuslar.length && `[${m.tuslar.map((t) => t.yazi).join("] [")}]`].filter(Boolean).join("\n");
 
+/** Model işi çağırmak yerine {"islemler": [...]} diye yazabiliyor, bot onu okuyup yapıyor (asistan.js yazilanCagri). Burada da iş sayılır, yoksa doğru yapılan iş yanlış görünür. */
+const yaziyiCagir = (m) => {
+  if (m.tool_calls?.length || !/"(?:islemler|is)"\s*:/.test(m.content)) return m;
+  try {
+    const v = JSON.parse(m.content.slice(m.content.indexOf("{"), m.content.lastIndexOf("}") + 1));
+    return { ...m, content: "", tool_calls: [{ id: "yazi", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: Array.isArray(v.islemler) ? v.islemler : [v] }) } }] };
+  } catch {
+    return m; // yarım çağrı: bot sıradaki modele geçer, ölçüm yazıyı olduğu gibi görür
+  }
+};
+
 /** Tek mesaj ya da düğme. sor(mesajlar, araclar): { metin, cagri } ya da { hata }. ilkIs: ilk iş çağrısında durulur, iş çalıştırılmaz. Dönen: { yanit, isler, cagrilar, kusur, kv, tuslar } */
 export async function birMesaj(klasor, yaz, sor, { kv, tuslar = [], ts = Date.parse("2026-12-28T09:00:00Z"), ilkIs = false }) {
   const sohbet = [], dugme = tuslar.find((t) => t.komut && t.yazi === yaz);
@@ -71,7 +82,7 @@ export async function birMesaj(klasor, yaz, sor, { kv, tuslar = [], ts = Date.pa
     }
     const y = await sor(soru.messages, soru.tools);
     if (y.hata) return { yanit: "", isler, cagrilar, hata: y.hata, kusur: y.hata, kv, tuslar };
-    sohbet.push({ role: "assistant", content: y.metin || "", ...(y.cagri && { tool_calls: y.cagri }) });
+    sohbet.push(yaziyiCagir({ role: "assistant", content: y.metin || "", ...(y.cagri && { tool_calls: y.cagri }) }));
   }
 }
 
