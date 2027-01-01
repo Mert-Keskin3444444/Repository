@@ -210,6 +210,13 @@ _GORUNMEZ = re.compile(r"(?:[\w'’-]+,?\s+){1,4}?(?:thinks?|remembers?|recalls?
                        r"feels?(?!\s+(?:along|around|about|for|under|across|his\s+way|her\s+way)\b))\b", re.I)
 
 
+# "He lunges forward, both arms pressing the cloth into the crack": ilk karede kişi işin başında, elleri işin üstündedir. Klip hamleyi de çizmek isteyince adamın
+# bacağı suyun üstüne savruldu, tempo da "fast, energetic" oldu (1 Ocak, clbi6f7x). Silahla hamle gerçek harekettir, kalır
+_HAMLE = re.compile(r"\b(?:lunge|surge)(s|ing)(?=(?:\s+(?:forward|down(?:ward)?|in|over|(?:toward|to)s?\s+the\s+[\w-]+)){0,2},\s+(?:(?:(?:both|his|her|their|the)\s+(?:of\s+(?:his|her|their)\s+)?)(?:\w+\s+)?"
+                    r"(?:hands?|arms?|palms?|fingers|fists?|shoulders?|weight)\s+)?(?:\w+ly\s+)?(?:press|push|pull|grip|grasp|clutch|hold|clamp|wrapped|wrap|pin|brac|jam|stuff|wedg|ram|shov|squeez|plug)\w*\b"
+                    r"(?![^.;]*\b(?:sword|spear|blade|lance|bayonet|rapier|knife|dagger|staff|axe)\b))", re.I)
+
+
 def _eylem(metin: str, kahraman: str = "") -> str:
     """Eylemin kendisi: ilk cümle ve kamera cümlesi hep kalır. Senaryoda ikinci ve üçüncü cümle eylemin sürmesi ve tepkidir, sınıra
     sığarsa kalır; dokuyu, mekânı ve ışığı anlatan sonrakiler atılır: onlar ilk karede zaten çizili. Sonraki cümlede kahramanın bir işi varsa o önce
@@ -513,6 +520,19 @@ def _bicimiyle(tarif: str, eylem: str) -> str:
 _YONU = re.compile(r"\s+(?:(?:lies?|stands?|spreads?|rises?|sits?|looms?|hangs?|stretch(?:es)?|waits?|runs?|extends?|towers?|rests?|is|are)\s+)?(?:on|to|at)\s+(?:the|one's)\s+(?:far\s+)?(?:left|right)(?:\s+side)?(?=\s*[,.;]|\s+and\b|$)", re.I)
 
 
+def _yonsuz(yerler: list[str]) -> list[str]:
+    """Yönü düşen cümlede yalnız adlar kalır: "The target water, the dock." (1 Ocak, clbi6f7x). Başka yer cümlesinin aynı sözcüklerle anlattığı ad bir daha yazılmaz."""
+    sonuc = []
+    for n, x in enumerate(yerler):
+        if (duz := _YONU.sub("", x)) != x:
+            baska = set(re.findall(r"[\w-]+", " ".join(yerler[:n] + yerler[n + 1:]).lower())) | {"target"}
+            adlar = re.split(r"[,;]\s+(?=(?:the|an?)\b)", duz.rstrip(". "), flags=re.I)
+            kalan = [a for a in adlar if not (m := re.fullmatch(r"(?:the|an?)\s+([\w-]+(?:\s+[\w-]+){0,3})", a, re.I)) or not set(m[1].lower().split()) <= baska]
+            duz = duz if kalan == adlar else ", ".join(kalan) + "." * bool(kalan)
+        sonuc.append(duz)
+    return [x for x in sonuc if x]
+
+
 # Yakın planda yerdeki su da kadrajın altındadır: "the water lies on the left"
 _YERDEKI_SU = re.compile(r"(?:the|an?)\s+(?:[\w-]+\s+){0,3}(?:water|puddles?|mud|slush)\s+(?:lies|pools|covers|spreads|stands|rises)\b", re.I)
 
@@ -556,7 +576,7 @@ def _gorunum(kahraman: str, ikinci: str, yer: str, ayrinti: bool = False, tam_ye
         kisi, yerler = [_ustu(x) or x for x in kisi], [y for y in map(_ustu, yerler) if y]
         yerler = [y for x in yerler if (y := ", ".join(z for z in re.split(r"[,;]\s+", x) if not _YERDEKI_SU.match(z)))]
     if yonsuz:
-        yerler = [_YONU.sub("", x) for x in yerler]
+        yerler = _yonsuz(yerler)
     yerler = [x[0].upper() + x[1:] for y in yerler if (x := re.sub(r",(?:\s*,)+", ",", _HEDEF.sub(lambda m: f"{m[2]} " if m[2] else "", y).replace(" ,", ",")).strip(" ,"))]
     return " ".join([_kisi_kisalt(x) for x in kisi] + [nesne] * bool(nesne) + [_kisalt(x, YER_SOZCUK) for x in yerler])
 
@@ -674,7 +694,7 @@ def hareket_metni(sahneler: list[str], kare: bool = True, tam_yer: bool = False,
         if not kare or not kahraman or not eylem:
             sonuc[s] = f'{_temizle(_DURAGAN.sub("film footage", ic_hava(s)))} {_tempo(eylem)}'
             continue
-        eylem, giyilen = giysi_notu(eylem)
+        eylem, giyilen = giysi_notu(_HAMLE.sub(r"lean\1", eylem))
         eylem = _eylem(eylem, kahraman)
         if s in yakin:                              # "water splashing over his boots": kadrajda olmayan bot için kamera aşağı inmesin
             ilk, *kalan = _cumleler(eylem)

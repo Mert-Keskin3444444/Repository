@@ -228,3 +228,8 @@ test("ünlü ad amcaya, sokağa, okula, örümceğe konmuşsa çağı gelmez (98
   for (const k of ["Attila amca bahçesini suluyor", "Gagarin sokağında kaybolan kedi", "Battal Gazi ilkokulunda okuyan kız", "Herkül örümceği avlanıyor"]) assert.equal(cagi(k), null, k);
   for (const k of ["Attila ordusuyla Roma'ya yürüyor", "Gagarin uzaya gidiyor", "Battal Gazi kaleye tırmanıyor", "Herkül aslanla dövüşüyor", "Osmanlı mahallesinde gezen kedi"]) assert.ok(cagi(k)?.gorunum, k);
 });
+
+test("masal ve efsane adları: Karlar Kraliçesi, Köroğlu dağlarda, Thor film giysisiz, Anubis terazili; benzeyen söz ve yer adı görünüş yazdırmaz (40. paket)", () => {
+  for (const [konu, iz] of [["Karlar kraliçesi", /crown of clear ice/], ["Güzel ve çirkin", /curved horns/], ["Oz büyücüsü", /faded blue cotton dress/], ["Mowgli ormanda", /black panter|siyah panter/], ["Binbir gece masalı", /embroidered robe/], ["Moby Dick", /carved wood/], ["Arzu ile Kamber", /çeşme başında/], ["Köroğlu dağlarda", /Türk bozkırı/], ["Thor çekicini kaldırır", /film zırhı ve kırmızı pelerin yoktur/], ["Odin", /iki karga/], ["Anubis ruhu tartar", /iki kefeli terazi/], ["Hades'in yanına inen şair", /üç başlı/], ["Loch Ness canavarı", /uzun ince boyunlu/], ["Sisifos kayayı iter", /kaya geri yuvarlanır/]]) assert.match(cagGorunumu(konu), iz, konu);
+  for (const konu of ["Köroğlu Dağları'nda kamp yapan aile", "Merlin Monro", "Lokiyi seven köpek", "Thorium reaktörü", "Oda kapısını açan çocuk", "Lokma döken usta", "Karlar içinde yürüyen kız"]) assert.equal(cagGorunumu(konu), "", konu);
+});

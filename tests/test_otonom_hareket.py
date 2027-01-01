@@ -514,6 +514,34 @@ def test_hedef_sozu_yerde_esyasiyla_yazilir(yer, yonsuz, beklenen):
     assert oh._gorunum("", "", yer, tam_yer=True, yonsuz=yonsuz) == beklenen
 
 
+@pytest.mark.parametrize("olay, beklenen", [
+    ("He lunges forward, both arms pressing the soaked cloth deep into the crack.", "He leans forward, both arms pressing the soaked cloth deep into the crack."),
+    ("He lunges toward the ground, his fingers grasping the toy stone.", "He leans toward the ground, his fingers grasping the toy stone."),
+    ("The old man lunges forward, both of his arms wrapped around the leather reins.", "The old man leans forward, both of his arms wrapped around the leather reins."),
+    ("She surges forward, shoving the cart uphill.", "She leans forward, shoving the cart uphill."),
+    # Gerçek hamle: uzanır, silahla atılır, koşar
+    ("He lunges forward, his hand reaching for the falling lantern.", None),
+    ("He lunges forward, both hands gripping the spear.", None),
+    ("He lunges across the gap and grabs the rope.", None),
+    ("A wave surges over the deck, pushing the barrels aside.", None)])
+def test_elleri_is_basinda_olan_kisi_hamle_yapmaz(olay, beklenen):
+    """Bez bastıran adamın klip metni "He lunges forward" diyordu: bacağı suyun üstüne savruldu (1 Ocak, clbi6f7x)."""
+    x = DEMIRCI + f" A stone forge with a dirt floor. {olay} Medium shot at eye level." + SON
+    y = DEMIRCI + " A stone forge with a dirt floor. He walks to the door. Medium shot at eye level." + SON
+    metin = oh.hareket_metni([x, y])[x]
+    assert metin.startswith(beklenen or olay) and ("Fast, energetic" in metin) == (beklenen is None and "surges" not in olay)
+
+
+@pytest.mark.parametrize("yerler, beklenen", [
+    (["A small wooden dock stretches over the water.", "The target water lies on the left, the dock stands on the right."], ["A small wooden dock stretches over the water."]),
+    (["A wide meadow under a grey sky.", "The old house stands on the left, a wooden fence on the right."], ["A wide meadow under a grey sky.", "The old house, a wooden fence."]),
+    (["A stone house by the road.", "The old house stands on the left."], ["A stone house by the road.", "The old house."]),
+    (["A wide meadow.", "A wide meadow."], ["A wide meadow.", "A wide meadow."])])
+def test_yonu_dusen_cumlede_anlatilmis_ad_yinelenmez(yerler, beklenen):
+    """Klip metninde "The target water, the dock." kalıyordu; başka yerde yazmayan ev ise düşmez (25 Aralık'ta kaybolmuştu)."""
+    assert oh._yonsuz(yerler) == beklenen
+
+
 def test_konusan_kisinin_bakisi_yazilmaz():
     x = DEMIRCI + " A stone forge with a dirt floor. He pours the oil into the lamp. Medium shot at eye level." + SON
     y = DEMIRCI + " A stone forge with a dirt floor. He walks to the door. Medium shot at eye level." + SON
