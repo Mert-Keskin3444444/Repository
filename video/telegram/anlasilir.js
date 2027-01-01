@@ -3788,7 +3788,7 @@ export const kizaranYuz = (p, konu = "") => {
   });
 };
 // Kara saçlı ağabeyin yanında sarışın, mavi gözlü kardeş (295. deneme): kardeş olduğu görüntüden anlaşılmıyordu. Kardeş ve evlat kahramanın saç ve göz rengini taşır; ağarmış saç, evlatlık ve konunun söylediği renk kalır.
-const KAN_BAGI = K.i`^(?:the|an?|his|her)?\s*(?:(?:little|younger|young|older|elder|big|small|baby|teenage|only)\s+)*(?:brother|sister|son|daughter)$`, SAC_BOYASI = "(?:(?:jet|very|deep|dark|light|pale|bright|golden|honey|ash|sandy|dirty|strawberry|platinum|chestnut)[\\s-]+)*(black|brown|brunette|chestnut|auburn|red|ginger|copper|blonde?|golden|flaxen|sandy)";
+const KAN_BAGI = K.i`^(?:the|an?|his|her)?\s*(?:(?:little|younger|young|older|elder|big|small|baby|teenage|only)\s+)*(?:brother|sister|son|daughter)$`, SAC_BOYASI = "(?:(?:jet|very|deep|dark|light|pale|bright|golden|honey|ash|sandy|dirty|strawberry|platinum|chestnut)[\\s-]+)*(black|brown|brunette|chestnut|auburn|red|ginger|copper|blonde?|golden|flaxen|sandy|dark)";
 const SAC_SOZU = tembel(() => new RegExp(`\\b${SAC_BOYASI}(?=(?:\\s+[\\w-]+){0,2}?\\s+hair\\b)`, "i")), GOZ_SOZU = K.i`\b(?:(?:bright|deep|dark|light|pale|clear|warm|soft|piercing|vivid)\s+)*(blue|green|gr[ae]y|hazel|brown|amber|black)(?=\s+eyes\b)`, KAN_BAGI_YOK = K.u`(?<!\p{L})(?:üvey|evlat\s+edin|evlatlı[kğ]|koruyucu\s+(?:aile|anne|baba)|manevi|yetimhane|sarışın|kızıl\s+saç|mavi\s+göz|yeşil\s+göz|saç\p{L}*\s+(?:reng|boya))`;
 const renkAilesi = (x) => (/blond|golden|flaxen|sandy/i.test(x) ? "sarı" : /red|ginger|copper|auburn/i.test(x) ? "kızıl" : /blue|green|gr[ae]y/i.test(x) ? "açık" : "koyu");
 export const kardesBenzer = (p, konu = "") => {

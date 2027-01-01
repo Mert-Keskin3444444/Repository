@@ -3439,6 +3439,7 @@ test("deri seleli bisiklet deri bisiklet olmaz; kardeş kahramana benzer; bakan 
   const e = tekEsya(P); assert.equal(e.nesne.ad, "the bicycle"); assert.equal(e.nesne.tarif, T);
   assert.equal(tekEsya({ ...P, nesne: { ad: "the single cup", tarif: "a small cup made of hammered copper" } }).nesne.ad, "the copper cup");
   const k = kardesBenzer(P, "iki kardeş"); assert.equal(k.ikinci.tarif, "a 7-year-old boy, messy black hair, dark brown eyes, wearing a yellow t-shirt"); assert.match(k.sahneler[0].prompt, /His black hair stirs/);
+  assert.match(kardesBenzer({ ...P, karakter: "A man in his thirties, short dark hair, green eyes" }, "iki kardeş").ikinci.tarif, /messy dark hair, bright blue eyes/);
   for (const q of [{ ...P, karakter: "An old man with gray hair, dark brown eyes", ikinci: { ad: "the son", tarif: "a man with brown hair, brown eyes" } }, { ...P, ikinci: { ad: "the friend", tarif: P.ikinci.tarif } }, { ...P, ikinci: { ad: "the sister", tarif: "a girl, dark brown hair, hazel eyes" } }]) assert.equal(kardesBenzer(q, "iki kardeş"), q);
   for (const konu of ["üvey kardeşini arayan çocuk", "evlatlık olduğunu öğrenen genç", "sarışın kardeşi"]) assert.equal(kardesBenzer(P, konu), P, konu);
   const b = bakanBuyuk(P).sahneler; assert.match(b[0].prompt, /^The little brother reaches out to touch the handlebar\. The big brother steps up right behind him, watching him\./); assert.match(b[0].prompt, /both of them whole in the frame\.$/); assert.equal(b[1].prompt, P.sahneler[1].prompt);
