@@ -255,3 +255,8 @@ test("bulunan ya da açılan firavun mezarı bugünün insanlarıyla geçer, fir
   for (const konu of ["Firavunun mezarı açılıyor", "Firavun mezarını bulan arkeolog", "Firavunun mezarına giren hırsızlar bugün"]) assert.doesNotMatch(cagGorunumu(konu), /keten|MÖ/iu, konu);
   for (const konu of ["Firavunun tahtı", "Firavun piramidi yaptırıyor"]) assert.notEqual(cagGorunumu(konu), "", konu);
 });
+
+test("masal varlıkları her sahnede aynı bedenle yazılır, benzeyen söz onları çağırmaz (51. paket)", () => {
+  for (const [konu, iz] of [["goblin altın çalar", /^.*goblin insanın beline/u], ["trol köprüde bekler", /üç metre/u], ["ork köye saldırır", /alt çenesinden/u], ["elfin kılıcı", /sivri kulak/u], ["golem uyanır", /kehribar/u], ["at adamlar savaşır", /kestane rengi bir at/u], ["griffin dağda uçar", /kartalın/u], ["üç başlı köpek kapıyı korur", /üç aynı baş/u], ["dev kertenkele kasabaya iner", /otobüs boyunda/u], ["gökten melek iner", /tüylü kanat/u], ["siren gemiyi kayaya çağırır", /kayalıkta/u], ["müzede mumya uyanır", /keten şerit/u], ["mumyalar nasıl yapılırdı", /eski Mısır/u]]) assert.match(cagGorunumu(konu), iz, konu);
+  for (const konu of ["trol teknesi balık avlar", "orkun okula gider", "orkestra çalar", "elif okula gider", "at adamı düşürdü", "hidrasyon nedir", "ambulans sireni denizde duyulur", "melek teyze yere düştü", "melek gibi kız", "satırı yazan çocuk", "goblin gibi gülen adam"]) assert.equal(cagGorunumu(konu), "", konu);
+});
