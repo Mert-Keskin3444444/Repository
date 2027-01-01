@@ -1762,7 +1762,8 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
 # "The dancer bows" balerinin filminde (1 Ocak): ikinci bir dansçı çizdirebilir, denetçi de kişileri saymaz. Aynı işi anlatan söz kahramanın tarifteki adına döner.
 _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "policeman policewoman cop", "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman", "painter artist",
                                    "sculptor artist", "carpenter craftsman woodworker joiner", "blacksmith smith craftsman", "potter artisan craftsman", "singer vocalist performer", "fisherman angler", "shepherd herdsman",
-                                   "teacher professor", "boxer fighter", "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman", "captain sailor seaman skipper",
+                                   "teacher professor", "boxer fighter", "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
+                                   "captain sailor seaman skipper",
                                    "baker cook", "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer", "magician illusionist performer")]
 
 
@@ -4089,7 +4090,8 @@ _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?
 
 # "A samurai of forty, stocky, black topknot": "the samurai with stocky, black topknot" yazılıyordu
 _BOY_POS = re.compile(r"^(?:(?:stocky|lean|thin|slim|slender|tall|muscular|athletic|heavyset|broad-shouldered|plump|petite|chubby|wiry|burly|sturdy|small),\s+)+", re.I)
-_TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an|girl|boy|woman|man|child|kid|[\w-]+[- ]old)\b)[\w-]+,?\s+){0,4}?(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk|afro|dreadlocks|cornrows|curls|mullet|(?:crew|pixie|bowl|pageboy|boy)[- ]cut))\b"
+_TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an|girl|boy|woman|man|child|kid|[\w-]+[- ]old)\b)[\w-]+,?\s+){0,4}?"
+                        r"(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk|afro|dreadlocks|cornrows|curls|mullet|(?:crew|pixie|bowl|pageboy|boy)[- ]cut))\b"
                         r"(?!\s+of\b|\s+(?:in|on)\s+(?!(?:his|her)\s+(?:head|hair)\b))", re.I)
 
 
