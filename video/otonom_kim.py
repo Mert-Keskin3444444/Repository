@@ -77,11 +77,15 @@ def _yasi_kac(tarif: str) -> int:
     from otonom_kareler import _YASLI_SOZU, _kac_yasinda
 
     govde = re.split(r"\bwearing\b", tarif, maxsplit=1)[0]
+    if re.search(r"\b(?:months?|weeks?|days?)[- ]old\b", govde, re.I):          # "about eight months old": 70 sayılıyordu
+        return 1
     if yas := _kac_yasinda(govde):
         return yas
-    if m := re.search(r"\b(?:in\s+(?:his|her|their)\s+(?:early\s+|mid-?\s*|late\s+)?|(?:of|aged)\s+(?:about\s+|around\s+|nearly\s+)?)(twent|thirt|fort|fift|sixt|sevent|eight|ninet|teen)(?:y|ies|s|y-\w+)\b", govde, re.I):
+    if re.search(r"\b(?:of|aged|about|around|nearly|almost|over)\s+(?:an?\s+|one\s+)?hundred\b", govde, re.I):
+        return 100
+    if m := re.search(r"\b(?:in\s+(?:his|her|their)\s+(?:early\s+|mid-?\s*|late\s+)?|(?:of|aged)\s+(?:about\s+|around\s+|nearly\s+)?|,\s+(?:about|around|nearly|almost|roughly|over)\s+)(twent|thirt|fort|fift|sixt|sevent|eight|ninet|teen)(?:y-\w+|y|ies|s)\b", govde, re.I):
         # "an apprentice of twenty ... ties it on the youngster" (suşi çırağı, 1 Ocak): "in his twenties" 25, "of twenty-two" 22
-        birler = re.search(r"\b(?:of|aged)\s+(?:about\s+|around\s+|nearly\s+)?twenty(?:-(one|two|three|four|five|six|seven|eight|nine))?\b", m[0], re.I)
+        birler = re.search(r"(?:\b(?:of|aged)\s+(?:about\s+|around\s+|nearly\s+)?|,\s+(?:about|around|nearly|almost|roughly|over)\s+)twenty(?:-(one|two|three|four|five|six|seven|eight|nine))?\b", m[0], re.I)
         return 20 + ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine").index((birler[1] or "").lower()) if birler else _YAS_ONU[m[1].lower()]
     if m := re.search(r"\b(\d{2})s\b|\b(eighteen|nineteen)\b", govde, re.I):
         return int(m[1]) + 5 if m[1] else 18
