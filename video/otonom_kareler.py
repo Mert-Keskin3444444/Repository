@@ -173,11 +173,15 @@ HAYVANLAR = (
     ("feathers", "", "eagle hawk falcon owl raven crow parrot swan pigeon dove sparrow seagull gull crane heron stork penguin robin "
      "vulture magpie rooster hen duck goose peacock hummingbird finch canary macaw toucan pelican flamingo chicken chick duckling ostrich kingfisher woodpecker nightingale "
      "albatross emu quail pheasant wren bird songbird parakeet osprey blackbird bluebird cockatoo cockatiel budgie lovebird goldfinch kestrel hoopoe condor puffin partridge "
-     "cuckoo starling jackdaw egret ibis cormorant buzzard hornbill turkey"),
+     "cuckoo starling jackdaw egret ibis cormorant buzzard hornbill turkey "
+     "shoebill cassowary gander loon grouse spoonbill oystercatcher curlew lapwing sandpiper tern gannet quetzal oriole mynah myna lyrebird roadrunner bullfinch chaffinch nuthatch thrush plover lorikeet"),
     ("fur", ", standing on all fours", "wolf fox dog puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
      "doe fawn rabbit hare mouse rat squirrel hedgehog leopard panther cheetah lynx badger otter raccoon goat sheep ram lamb cow bull "
      "bison camel donkey hyena jackal coyote husky moose elk pony mule llama alpaca buffalo reindeer antelope gazelle calf hamster gerbil chipmunk weasel ferret skunk "
-     "beaver poodle terrier corgi jaguar cougar puma dingo ewe ox yak wombat meerkat mongoose opossum possum anteater platypus"),
+     "beaver poodle terrier corgi jaguar cougar puma dingo ewe ox yak wombat meerkat mongoose opossum possum anteater platypus "
+     # "the shoebill, a tall grey shoebill", "the marmot, a fat brown marmot" (1 Ocak): hayvan sayılmıyor, "the bird" ve "the animal" tanınmıyor, kişi sorusu düşüyordu
+     "okapi tapir capybara wallaby quokka ibex chamois mouflon markhor vicuna guanaco saiga oryx impala kudu wildebeest caribou bobcat caracal serval ocelot marmot gopher chinchilla marten stoat "
+     "wolverine dormouse vole lemming polecat fennec jackrabbit pika coati civet aardvark warthog"),
     # Duruşu yazılmaz: "low horizontal body on four clawed legs" sahneye ikinci, küçük bir ejderha çizdirdi
     ("scales", "", "dragon lizard crocodile alligator gecko iguana chameleon"),
     ("leathery skin under a hard shell", "", "turtle tortoise"),
@@ -2273,7 +2277,8 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
 
 # "The dancer bows" balerinin filminde (1 Ocak): ikinci bir dansçı çizdirebilir, denetçi de kişileri saymaz. Aynı işi anlatan söz kahramanın tarifteki adına döner.
 _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "physician doctor healer", "policeman policewoman cop officer constable",
-                                   "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist", "astronomer scholar stargazer", "griot musician singer storyteller bard", "envoy diplomat ambassador emissary",
+                                   "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist",
+                                   "astronomer scholar stargazer", "griot musician singer storyteller bard", "envoy diplomat ambassador emissary",
                                    "sculptor artist", "carpenter craftsman woodworker joiner",
                                    "blacksmith smith craftsman", "soldier veteran warrior fighter",
                                    "king ruler monarch sovereign", "queen ruler monarch sovereign", "pupil student schoolboy schoolgirl",
@@ -2288,7 +2293,8 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "captain sailor seaman skipper commander officer seafarer mariner",
                                    "bishop clergyman cleric priest prelate churchman", "calligrapher scribe", "biologist scientist researcher", "bookbinder binder", "angler fisherman",
                                    # 85. tur (1 Ocak): kule bekçisi "The veteran", komutan "The commander", başrahibe "The nun", nehir kılavuzu "The boatman", dağ kurtarıcısı "The climber"
-                                   "watchman guard sentry lookout soldier veteran", "general commander warlord", "abbess nun sister", "abbot monk priest", "guide boatman ferryman climber mountaineer", "rescuer climber mountaineer",
+                                   "watchman guard sentry lookout soldier veteran",
+                                   "general commander warlord soldier warrior officer fighter", "abbess nun sister", "abbot monk priest", "guide boatman ferryman climber mountaineer", "rescuer climber mountaineer",
                                    "founder bellmaker metalworker craftsman", "restorer watchmaker clockmaker craftswoman", "photographer cameraman camerawoman reporter",
                                    "baker cook", "jester fool clown", "stonemason mason carver sculptor stonecutter",
                                    "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer",
@@ -2419,7 +2425,7 @@ _YARATIKLAR = set("dragon unicorn griffin gryphon phoenix pegasus golem yeti rob
                   "crab lobster snail bee bumblebee beetle ladybug butterfly moth dragonfly ant spider snake dinosaur elephant rhino rhinoceros hippo hippopotamus monkey gorilla chimpanzee "
                   "orangutan lemur sloth giraffe zebra kangaroo koala panda pig piglet boar mole bat porcupine armadillo carp koi goldfish trout salmon tuna clownfish angelfish pufferfish "
                   "swordfish piranha eel stingray jellyfish squid starfish shrimp narwhal orca manatee salamander newt cobra python viper cricket grasshopper mantis wasp firefly "
-                  "caterpillar worm scorpion mammoth".split())
+                  "caterpillar worm scorpion mammoth baboon gibbon marmoset tarsier macaque chimp pangolin echidna dugong axolotl octopus manta".split())
 
 
 def _isiyle_anilan(ilk: str) -> tuple[str, str]:
@@ -5214,7 +5220,7 @@ def onarilmis(tarif: str, ozel: str) -> str:
     son_soz = re.escape(ad.strip().split()[-1]) if ad.strip() else ""
     calinan = re.fullmatch(r"violin|cello|viola|fiddle|guitar|lute|banjo|ukulele|saz|oud|flute|trumpet|accordion|harp|piano", son_soz, re.I) and re.search(
         rf"\b(?:plays?|strums?|tunes?)\b[^.]*\b{son_soz}\b|\bdraws\s+the\s+bow\b|\bplays\s+(?:on|faster|softly|"
-        rf"louder)\b", ozel, re.I)          # "an unfinished violin without strings": son sahnede çalınıyorsa telleri takılıdır (uydurma film, 1 Ocak)
+        rf"louder)\b|\blays\s+the\s+bow\s+on\b|\btightens\s+the\s+last\s+string\b", ozel, re.I)          # "an unfinished violin without strings": son sahnede çalınıyorsa telleri takılıdır (uydurma film, 1 Ocak)
     if not son_soz or not geri or not _HASAR_EKI.search(f",{geri}") or not calinan and not re.search(
             rf"\b{_ONARIK}\s+(?:[\w-]+\s+){{0,3}}?{son_soz}\b|\b(?:whole|complete|intact)\s+again\b|\bgood\s+as\s+new\b|"
             rf"\b{son_soz}\s+(?:is|looks|hangs|stands|lies)\s+(?:(?:now|finally|already|once\s+more)\s+)?(?:whole|complete|{_ONARIK})\b", ozel, re.I):
