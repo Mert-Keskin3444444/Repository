@@ -4519,6 +4519,8 @@ def test_esyanin_ve_ikinci_kisinin_gorselinde_filmin_manzarasi_yok():
     ("the harpoon, a long bone harpoon", "He crouches over a hole in the ice with the harpoon raised."),
     ("the sword, a short straight sword", "He draws the sword from his back."), ("the dice, two red dice", "He blows on the dice and throws them on the table."),
     ("the teapot, a black iron teapot", "He kneels and pours green tea from the teapot into a small cup."), ("the ball, a ball made of rags and string", "He kicks the ball hard with his bare foot."),
+    # 09:00 videosu (1 Ocak): bez ana karede tulumun göğüs cebine yapıştı
+    ("the soaked cloth, a grey linen cloth", "He leans over the crack, both arms pressing the soaked cloth deep into the gap."), ("the key, a rusty iron key", "He turns the key in the lock."),
 ])
 def test_ustunde_calisilan_esya_ana_kareye_konmaz(nesne, olay):  # 1 Ocak: el işi yapılan hamur gibi, ana karedeki ikincisi sahneye kopyalanmasın
     assert k.elde_tasinir("An old man in his late 60s, short white beard, wearing a brown wool sweater. A small village workshop with stone walls.", [olay, "He smiles."], nesne)

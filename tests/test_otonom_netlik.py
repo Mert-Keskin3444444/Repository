@@ -1408,6 +1408,8 @@ def test_iskelede_gecen_filmin_dunyasi_degismez(olaylar):
     assert "The small wooden dock stretches over" in cizilir(" ||| ".join(f"{KAYIKTA} {x}" for x in olaylar))
 
 
+KASIF = ("An explorer, a man in his 40s, wearing a khaki shirt. A jungle. Second character: the guide, a young woman with a long braid, wearing a green vest. "
+         "Third character: the jaguar, a spotted jaguar.")
 MACERA = [
     ("A diver, a woman in her 20s, wearing a black wetsuit. A reef. Second character: the photographer, a man in his 40s, wearing a blue wetsuit. Third character: the dolphin, a grey dolphin.",
      ("The photographer waves at the dolphin.", "The diver cuts the net and frees his foot."), "the photographer,"),
@@ -1423,6 +1425,22 @@ MACERA = [
      ("The grandmother waves a lantern.", "The cat sleeps on the dashboard while they drive through the snow."), "the grandmother,"),
     ("An astronaut, a woman in her 40s, wearing a white spacesuit. A planet. Second character: the engineer, a young man, wearing a white spacesuit. Third character: the alien, a small green alien.",
      ("The engineer waves at the alien.", "It leads them to a hidden spring."), "The alien leads them"),
+    (KASIF, ("The jaguar steps onto the bridge in front of the guide.", "He lowers the map and looks it in the eyes."), "looks the jaguar in the eyes"),
+    (KASIF, ("The jaguar looks at the guide.", "It turns around and disappears, and she lets out her breath."), "Second character: the guide, a young woman with a long braid"),
+    (KASIF, ("The jaguar looks at the guide.", "It turns around and disappears, and she lets out her breath."), "The jaguar turns around"),
+    (KASIF, ("The jaguar looks at the guide.", "The guide scares it away with a torch."), "scares the jaguar away"),
+    (KASIF, ("The jaguar lies on the ground.", "He binds its paw while the guide holds the lamp."), "binds the jaguar's paw"),
+    (KASIF, ("The guide opens a thermos.", "The jaguar sleeps.", "He pours her tea."), "the guide, a young woman"),
+    (KASIF, ("The guide feeds the jaguar.", "At sunrise they wave at him from the hill."), "the guide, a young woman"),
+    (KASIF, ("The guide feeds the jaguar.", "At sunrise they wave at him from the hill."), "the jaguar, a spotted"),
+    (KASIF, ("The guide feeds the jaguar.", "The balloon rises and they stare after it."), "the guide, a young woman"),
+    (KASIF, ("The guide feeds the jaguar.", "She secretly puts it into the cage."), "puts the jaguar into the cage"),
+    ("A surfer, a young woman, wearing a blue wetsuit. A bay. Second character: the father, a man in his 50s, wearing swim shorts. Third character: the seal, a young grey seal. Key object: the surfboard, a yellow surfboard.",
+     ("The seal pops up next to her.", "Her father swims towards them, shouting.", "It climbs onto the surfboard and she laughs."), "The seal climbs onto the surfboard"),
+    ("A surfer, a young woman, wearing a blue wetsuit. A bay. Second character: the father, a man in his 50s, wearing swim shorts. Third character: the seal, a young grey seal.",
+     ("The seal climbs onto the board.", "They ride the last wave together, the father clapping in the shallows."), "the seal, a young grey seal"),
+    ("A soldier, a young man, wearing a green uniform. A field. Second character: the enemy, a young man with blond hair, wearing a grey uniform. Third character: the horse, a brown horse.",
+     ("The enemy crawls towards the horse.", "He holds its head while the other one cuts the wire."), "He holds the horse's head while the enemy cuts the wire."),
 ]
 
 
@@ -1431,7 +1449,70 @@ def test_macera_filminde_zamirle_anilan_sahnededir(bas, olaylar, beklenen):
     """Yunuslu, kaplumbağalı, ayılı, kedili uydurma filmler (1 Ocak): adı geçmeyen kişi ya da hayvan karede yoktu."""
     tarif, *yan = re.split(r" (?=(?:Second|Third) character:)", bas)
     adlar = [re.search(r": the ([\w-]+),", y)[1] for y in yan]
-    assert beklenen in cizilir(" ||| ".join(" ".join([tarif, *(y for y, a in zip(yan, adlar) if re.search(rf"\b{a}\b", o)), o]) for o in olaylar)).split(" ||| ")[1]
+    assert beklenen in cizilir(" ||| ".join(" ".join([tarif, *(y for y, a in zip(yan, adlar) if re.search(rf"\b{a}\b", o)), o]) for o in olaylar)).split(" ||| ")[-1]
+
+
+FENER = ("A lighthouse keeper, a man in his 60s, wearing a navy sweater. A rocky island. Second character: the girl, a ten-year-old girl, wearing a yellow raincoat. "
+         "Third character: the puffin, a small puffin with an orange beak.")
+AGAC = ("A boy, eleven years old, wearing an orange T-shirt. A village. Second character: the ranger, a tall woman, wearing a green uniform. Third character: the giraffe, a young giraffe.")
+KEMANCI = ("A violin maker, a man in his 50s, wearing a leather apron. A workshop. Second character: the girl, a deaf twelve-year-old girl, wearing a green cardigan. "
+           "Third character: the mother, a tired woman in her 30s, wearing a nurse uniform.")
+
+TERZI = ("A tailor, a man in his 60s, wearing a black vest. A shop. Second character: the bride, a young woman with red hair, wearing a grey dress. Third character: the soldier, a young man, wearing an olive uniform.")
+ARICI = ("A beekeeper, a woman in her 50s, wearing a white suit. A hillside. Second character: the neighbor, a bald man in his 40s, wearing a red shirt. Third character: the bear, a big brown bear.")
+DALGIC = ("A diver, a woman in her 20s, wearing a black wetsuit. A reef. Second character: the turtle, a large green sea turtle. Third character: the brother, a man in his 30s, wearing a red wetsuit.")
+
+
+@pytest.mark.parametrize("film, olaylar, olan, olmayan", [
+    (TERZI, ("The bride stands in front of the mirror.", "The bell rings. A soldier stands in the door. She drops the dress and runs to him."), ("bride", "soldier"), ()),
+    (TERZI, ("The bride runs to the soldier.", "They dance between the bolts of cloth. He turns the handle and smiles."), ("bride", "soldier"), ()),
+    (TERZI, ("The bride stands in front of the mirror.", "The bell rings. A nurse stands in the door. She drops the dress."), (), ("bride",)),
+    (ARICI, ("The bear rises on its hind legs.", "The neighbor bursts out of the bushes. She raises her hand. Slowly she rolls the jar towards it.",
+             "It licks the jar clean. He sits down and laughs with her."), ("neighbor", "bear"), ()),
+    (DALGIC, ("The turtle is caught in a net.", "Her brother holds the shell while she cuts."), ("turtle", "brother"), ()),
+    (DALGIC, ("Her brother waves from the boat.", "Her brother holds the shell of a clam."), ("brother",), ("turtle",)),
+    # Anılan, sahnenin ilk cümlesinde değil sonrakilerinde
+    (FENER, ("The girl kneels, a puffin trembling in her hands. She looks up.", "The sea lies flat. She opens her hands, and it flutters up to the window."), ("girl", "puffin"), ()),
+    (FENER, ("The girl kneels, a puffin trembling in her hands.", "He wraps her in his sweater and tucks the bird under his chin."), ("girl", "puffin"), ()),
+    (FENER, ("The girl looks at the puffin.", "The sea lies flat. He lifts the lamp. Rain streams down his face."), (), ("girl", "puffin")),
+    (FENER, ("The girl looks at the puffin.", "A nurse comes down the steps. She hands him a letter."), (), ("girl", "puffin")),
+    (FENER, ("The girl looks at the puffin.", "The gulls circle the tower. They land on the roof."), (), ("girl", "puffin")),
+    (AGAC, ("The giraffe's head is stuck in a tree.", "The ranger holds the ladder while he climbs. He saws through the branch above its neck.",
+            "It pulls free and bends down to him. Its tongue knocks the cap off her head."), ("ranger", "giraffe"), ()),
+    (AGAC, ("The ranger looks up at the tree.", "The giraffe walks ahead and looks back. They follow its tracks to the village."), ("ranger", "giraffe"), ()),
+    (KEMANCI, ("The girl presses her cheek against the glass.", "She plays with closed eyes while her mother covers her mouth and cries."), ("girl", "mother"), ()),
+    (KEMANCI, ("The girl presses her cheek against the glass.", "The mother opens the door while he sands the wood."), ("mother",), ("girl",))])
+def test_sonraki_cumlelerde_anilan_da_sahnededir(film, olaylar, olan, olmayan):
+    tarif, *yan = re.split(r" (?=(?:Second|Third) character:)", film)
+    metin = " ||| ".join(" ".join([tarif, *(y for y in yan if re.search(rf"\b{re.search(r': the ([\w-]+),', y)[1]}\b", o)), o, "Medium wide shot, eye-level."]) for o in olaylar)
+    son = cizilir(metin).split(" ||| ")[-1]
+    assert [a for a in (*olan, *olmayan) if f"character: the {a}," in son] == list(olan)
+    assert not olan or son.rindex("character:") < son.index(re.split(r"(?<=[.!?]) ", olaylar[-1])[0][-12:])          # tarif olaydan önce yazılır
+
+
+@pytest.mark.parametrize("film", [
+    KASIF + " He lowers the map and looks it in the eyes. ||| " + KASIF.split(" Second")[0] + " It turns around and disappears, and she lets out her breath.",
+    "A woman in her 60s, wearing a green blouse. A kitchen. Key object: the bread, a big round golden loaf of bread. She breaks the bread in half with both hands. ||| "
+    "A woman in her 60s, wearing a green blouse. A kitchen. Key object: the bread, a big round golden loaf of bread. She smiles at the bread.",
+    "An old man with a beard, wearing a brown cloth. A square. He lies on the warm stone. ||| An old man with a beard, wearing a brown cloth. A square. Second character: the conqueror, a young man, "
+    "wearing a red cloak. The conqueror walks toward him.",
+    "A man, wearing a brown coat. A yard. Second character: the goat, a white goat. Key object: the silver bell, a small silver bell, bright against the goat's fur. The goat's bell jingles. ||| "
+    "A man, wearing a brown coat. A yard. Second character: the goat, a white goat. Key object: the silver bell, a small silver bell, bright against the goat's fur. The goat's neck stretches."])
+def test_kurallar_ikinci_geciste_bir_sey_degistirmez(film):
+    """Sade tarif (otonom_sadelestir) işlenmiş filmi kurallardan bir daha geçirir: metin orada değişirse sahne hiç sadeleşemez."""
+    bir = cizilir(film)
+    assert cizilir(bir) == bir
+
+
+@pytest.mark.parametrize("olaylar, olmayan", [
+    (("The guide looks at the jaguar.", "He lifts one bucket and the other one falls."), "the guide"),
+    (("The guide looks at the jaguar.", "The birds circle the trees and they stare at the sky."), "the guide"),
+    (("The guide looks at the jaguar.", "He opens the map and smiles."), "the jaguar"),
+    (("The guide looks at the jaguar.", "They walk home and the guide carries the map."), "the jaguar")])
+def test_olmayan_kisi_sahneye_yazilmaz(olaylar, olmayan):
+    tarif, *yan = re.split(r" (?=(?:Second|Third) character:)", KASIF)
+    son = cizilir(" ||| ".join(" ".join([tarif, *(y for y in yan if re.search(r": the ([\w-]+),", y)[1] in o), o]) for o in olaylar)).split(" ||| ")[-1]
+    assert f"character: {olmayan}," not in son
 
 
 @pytest.mark.parametrize("olaylar, yeni", [

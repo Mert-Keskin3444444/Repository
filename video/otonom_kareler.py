@@ -1430,6 +1430,9 @@ _ONA = {(True, False, False, True): re.compile(rf"\b(?:he|him)\b|\bhis\s+{_BEDEN
                                                r"\bher(?=\s*(?:[.,;!]|$)|\s+(?:an?|the|to|in|on|with|from|up|down|by|into|onto|and|as|while|through|toward|towards|across|over|his|around|back|off|out|close|tightly|"
                                                r"gently|home|away|aside|forward|along|inside|outside|ashore|upright|awake|high|"
                                                r"until|so|before|after|for|about|near|beside|behind|under|past|against|because|if|what|where|why|when|how|who|that|but|alone|softly|slowly|quietly|carefully|all|some|one|two|this|his)\b)|"
+                                               # "He pours her tea from the thermos" (kamyoncu ve otostopçu, 1 Ocak): "her tea" kızın çayı sanılıyordu, kız karede yoktu
+                                               r"\b(?:pour|give|hand|offer|bring|make|buy|serve|cook|throw|toss|pass|feed)e?s\s+her\s+(?:(?:some|hot|warm|cold|fresh|black|sweet)\s+)?(?:tea|coffee|water|soup|milk|bread|food|"
+                                               r"breakfast|dinner|chocolate|medicine|juice|cocoa|rice|honey|flowers)\b|"
                                                # "He helps her climb onto the camel", "He lets her drink" (1 Ocak): pilot sahnede yoktu
                                                r"\b(?:help|let|make|watch|hear|see|teach)(?:e?s)?\s+her\s+(?:to\s+)?(?:climb|drink|stand|sit|ride|walk|get|eat|sleep|rest|breathe|cross|carry|hold|lift|put|pull|push|open|escape|mount|"
                                                r"dismount|reach|see|find|look|touch|feed|dance|swim|run|jump|try|go|pass|win|taste|play|steer|paddle|tie|pack|build|dig|leave|board|float|balance)\b", re.I)}
@@ -1454,22 +1457,33 @@ _ONA_VERIR = re.compile(r"\b(?:giv|feed|throw|toss|offer|hand)(?:s|es)\s+it\s+(?
                         r"seeds?|nuts?|grain|treats?|"
                         r"cookies?|cheese|drink|bath|hug|kiss|pat|name|scratch|pieces?|crumbs?|sugar|ball|stick|leaf|grass|corn|berr(?:y|ies)|sausage)\b|"
                         r"\bits\s+(?:[\w-]+\s+)?(?:ears?|fur|mane|muzzle|nose|paws?|belly|hoof|hooves|beak|feathers|snout|forehead|chin|cheeks?|eyes)\b|\b(?:rid|sit|climb|jump|get|hop)\w*\s+(?:up\s+)?(?:on|onto)\s+its\s+back\b|"
-                        r"\b(?:strok|pat|pet|kiss|scratch|rub|bandag|comb|touch|wip|wash)\w*\s+its\s+(?:[\w-]+\s+){0,2}?(?:neck|head|back|side|wings?|tail|face|legs?|feet|foot|wounds?|arms?|hands?|paws?|shoulders?|chest)\b|"
+                        r"\b(?:strok|pat|pet|kiss|scratch|rub|bandag|comb|touch|wip|wash|bind|wrap|splint|stitch|treat|hold|support|cradl)\w*\s+its\s+(?:[\w-]+\s+){0,2}?(?:neck|head|back|side|wings?|tail|face|legs?|"
+                        r"feet|foot|wounds?|arms?|hands?|paws?|shoulders?|chest)\b|"
                         # "A gull dives at it and the girl shields it with her body", "turns it over gently", "holds out a honeycomb to it", "watch it swim away" (kaplumbağalı, ayılı uydurma filmler, 1 Ocak)
                         r"\b(?:turns|flips|rolls)\s+it\s+(?:over|upright|back\s+on\b)|\b(?:shields|protects|defends|hides|saves|frees)\s+it\b|\b(?:dives|snaps|growls|barks|hisses|shouts|smiles|waves)\s+at\s+it\b|"
                         r"\b(?:holds?\s+out|offers?|gives?|hands?|throws?|stretch(?:es)?\s+out|reach(?:es)?\s+out|brings?)\s+(?:an?|the|some|his|her|one)\s+(?:[\w-]+\s+){1,3}?(?:to|toward|towards|for)\s+it(?=\s*(?:[.,;!]|$)|\s+and\b)|"
                         r"\b(?:watch|watches|see|sees|let|lets|help|helps)\s+it\s+(?:swim|fly|go|run|walk|crawl|climb|play|sleep|eat|dance|drink|leave|disappear|stand|escape)\b|"
                         r"\b(?:shak|hold|tak|squeez|repair|fix|clean|polish|oil|bandag|lift)\w*\s+its\s+(?:[\w-]+\s+){0,2}?(?:hands?|paws?|claws?|wings?|arms?|legs?)\b|"
+                        # "looks it in the eyes", "The widow shoos it away with a broom", "It turns around and disappears", "It climbs onto the surfboard" (jaguarlı, kazlı, foklu uydurma filmler, 1 Ocak)
+                        r"\b(?:looks|stares|gazes)\s+it\s+(?:\w+\s+)?in\s+the\s+eyes?\b|\b(?:shoos|chases|scares|drives|waves|frightens)\s+it\s+(?:away|off|out|back)\b|"
+                        r"^it\s+(?:\w+ly\s+)?(?:turns\s+(?:around|back|its)|climbs|crawls|swims|leaps|hops|creeps|scurries|gallops|steps|backs\s+away|slips\s+away|runs\s+off|lowers\s+its|raises\s+its|shakes\s+itself)\b|"
                         # "The recruit pulls its rope" (katır), "ties its hood", "throws it into the sky", "It comes back with a fox" (kartal): tarihî uydurma filmler, 1 Ocak
+                        r"\b(?:above|around|over|under|beneath|behind|beside|near|off|onto|on|from|against)\s+its\s+(?:[\w-]+\s+){0,2}?(?:neck|head|back|side|shoulders?|legs?|tail)\b|"          # "He saws through the branch above its neck"
                         r"\bits\s+(?:[\w-]+\s+)?(?:rope|reins?|leash|halter|bridle|saddle|hood|harness|tail|talons|tusks|trunk|hump)\b|"
                         r"\b(?:throw|releas|launch|toss|let|set)(?:e?s)?\s+it\s+(?:free|go|(?:up\s+)?(?:into|to|toward)\s+the\s+(?:[\w-]+\s+)?(?:sky|air|wind|clouds|sun))\b|"
-                        r"^it\s+(?:\w+ly\s+)?(?:comes|returns|flies|lands|circles|soars|swoops|glides|dives|charges|attacks|escapes|limps|wakes|licks|refuses|obeys|hides|peeks|stretches)\b|"
+                        r"^it\s+(?:\w+ly\s+)?(?:comes|returns|flies|lands|circles|soars|swoops|glides|dives|charges|attacks|escapes|limps|wakes|licks|refuses|obeys|hides|peeks|stretches|flaps|flutters|perches|bends|slurps|"
+                        r"(?:pulls|breaks|wriggles|struggles)\s+free|(?:spins|jumps|bounces|hums|beeps|rolls|glows|trembles|shakes)\s+with\s+(?:joy|delight|excitement|happiness|fear))\b|"
+                        # "Slowly she rolls the jar towards it" (arıcı ve ayı)
+                        r"\b(?:rolls|slides|pushes|tosses|kicks|walks|steps|creeps|crawls|inches|moves|leans|bends|runs|nods|points)\s+(?:(?:the|an?|some|his|her)\s+(?:[\w-]+\s+){1,3}?)?(?:slowly\s+|carefully\s+)?"
+                        r"(?:toward|towards)\s+it(?=\s*(?:[.,;!]|$)|\s+(?:and|with|on|while)\b)|"
                         r"^it\s+(?:\w+ly\s+)?(?:carr|br|serv|pour|hand|giv|offer|show|lead|guid|follow|pull|drag|chas|splash|watch|sav|warn|greet|star|take)\w*\b[^.]*\b(?:them|him|her)\b|"
                         r"^it\s+(?:\w+ly\s+)?(?:sit|stand|lie|walk|run|jump|look|stare|wait|kneel|bow|nod|dance|cr(?:y|ie)|sleep|"
                         r"follow|eat|drink|sniff|lick|bark|howl|growl|purr|roar|nuzzle|nudge|wag|blink|nod|smile|yawn|snuggle|curl|chew|nibble|limp|trot|gallop|hop|whimper|whine|meow|chirp|bleat|neigh|grin|giggle|wave)s\b|"
                         r"^(?:he|she|they|the\s+(?:[\w-]+\s+){1,2}?)\s*(?:walk|run|rid|kneel|sit|stand|li|sleep|crouch|play|danc)(?:e?s|ies)?\s+(?:down\s+)?(?:beside|next\s+to|with|alongside|behind)\s+it\b", re.I)
 # "The boy pulls the lamb out. ||| The boy carries it on his shoulders": taşınan, son anılan hayvandır
-_ONU_TASIR = re.compile(r"\b(?:carr(?:y|ies)|holds?|cradles?|lifts?|rocks|warms|dries|washes|bathes|wraps|covers|leads|guides|rescues)\s+it\b|\b(?:lays|puts|sets|places)\s+it\b[^.,;]*\b(?:lap|arms|shoulders?|bed|nest|crib)\b", re.I)
+_ONU_TASIR = re.compile(r"\b(?:carr(?:y|ies)|holds?|cradles?|lifts?|rocks|warms|dries|washes|bathes|wraps|covers|leads|guides|rescues)\s+it\b|\b(?:lays|puts|sets|places)\s+it\b[^.,;]*\b(?:lap|arms|shoulders?|bed|"
+                        r"nest|crib|cockpit|basket|cage|"
+                        r"pocket|backpack|saddle|stall|stable|pen|tank|aquarium|pond|hood)\b", re.I)
 _ONU_SEVER = re.compile(r"\b(?:(?:chas|strok|cuddl|pet|pat|hug|feed|calm|rid|sooth|sadd?l|groom|milk|sheer|comfort|kiss|tam)(?:e?s|les|le|es|e|ing|ting)?|(?:run|rush|race|hurr|sprint|dash|call|crawl)\w*\s+(?:after|to|toward|towards)|"
                         r"(?:scratch|rub|tickl)\w*\s+(?=it\s+(?:behind|under|on))|(?:wrap|throw|put)\w*\s+(?:his|her|both)\s+arms\s+around)\s+it\b(?!\s+(?:into|onto|through|open|shut)\b)", re.I)
 
@@ -1481,9 +1495,18 @@ _OTEKININ_OMZU = re.compile(r"\b(?:takes\s+off|removes|unfastens|unclasps|unties
 
 def onunki(olay: str, onceki: str, yan: str) -> bool:
     """Olay, önceki sahnede anılan hayvanı "it" diye mi anlatıyor?"""
-    son = list(re.finditer(rf"\bthe\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yan))}\b(?!['’])", onceki, re.I))
+    son = list(re.finditer(rf"\b(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yan))}\b"
+                           r"(?!['’](?!s?\s+(?:[\w-]+\s+)?(?:head|neck|legs?|paws?|wings?|tail|eyes?|ears?|back|beak|trunk|horns?|fur|mane|nose|mouth|side|belly)\b))", onceki, re.I))
     if not son:
         return False
+    # "She opens her hands, and it flutters up to the window" (martı yavrulu uydurma film, 1 Ocak): yan cümlenin öznesi de odur, araya başka eşya girmediyse
+    yarisi = re.search(r",?\s+(?:and|as|but|until|while|then)\s+(it\s.*)", olay, re.I)
+    if yarisi and not re.search(r"\b(?:the|an?|his|her|its)\s+(?!(?:[\w-]+\s+)?(?:hands?|arms?|fingers?|palms?|eyes|head|fists?|lap|shoulders?|face|mouth)\b)\w+", olay[:yarisi.start()], re.I) and _ONA_VERIR.search(yarisi[1]):
+        return True
+    # "It slurps the noodles and claps. ||| He stares at it": son cümlenin öznesi hayvansa bakılan odur
+    if re.search(r"\b(?:stares|looks|gazes|blinks|glares|points|laughs|grins|nods|winks|whistles)\s+at\s+it\b", olay, re.I) and re.match(
+            rf"(?:it|the\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yan))})\b", re.split(r"(?<=[.!?])\s+", onceki.strip())[-1], re.I):
+        return True
     return bool(_ONU_SEVER.search(olay) or _ONA_VERIR.search(olay) or _ONU_TASIR.search(olay) and not re.search(          # "takes off his cape and puts it on ...": "it" pelerindir
         r"\b(?:takes|removes|picks|grabs|unfastens|unties|pulls|finds|opens)\b[^.]*\b(?:his|her|the|an?)\s+[\w-]+[^.]*\band\b[^.]*\bit\b", olay, re.I) and not re.search(
         r"\b(?:the|an?|his|her|its)\s+\w+", re.sub(r"\b(?:out\s+of|from|into|onto|in|on|under|behind|over|at|to|through|near|across|down|up|off|between)\s+(?:the|an?|his|her|its)\s+\w+", " ", onceki[son[-1].end():], flags=re.I), re.I))
@@ -1538,7 +1561,8 @@ def onunla(bas: str, yan: str, olay: str) -> bool:
     resimsiz = re.sub(r"\b(?:an?|the|his|her|their)\s+(?:[\w-]+\s+){0,5}?(?:photo\w*|portrait|picture|drawing)\b(?:\s+of\s+[^.!?]*)?", "it", olay, flags=re.I) if gosterir else olay
     # "The audience claps, he watches her from behind the curtain" (1 Ocak): salondaki kalabalık, "he" denen hademeyi sahneden düşürüyordu
     resimsiz = re.sub(r"\bthe\s+(?:whole\s+|entire\s+)?(?:audience|crowd|orchestra|class|jury)\b", "it", resimsiz, flags=re.I) if zamir else resimsiz
-    return bool(_insan(bas) == _insan(yan) == 1 and (ikili or ustunde or zamir and zamir.search(olay) and (gosterir or not _UZAKTA_ANAR.search(olay))) and not _baskasi(bas, resimsiz, yan))
+    yakin = re.sub(r"^it\s[^.]*?\b(?:and|as|while)\s+(?=(?:he|she)\b)", "", olay, flags=re.I)          # "It turns around and disappears, and she lets out her breath": giden jaguardır, rehber oradadır
+    return bool(_insan(bas) == _insan(yan) == 1 and (ikili or ustunde or zamir and zamir.search(olay) and (gosterir or not _UZAKTA_ANAR.search(yakin))) and not _baskasi(bas, resimsiz, yan))
 
 
 def _ikisi_birlikte(sahneler: list[str], tarifler: list[str]) -> list[str]:
@@ -3621,6 +3645,9 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     if _elinde_islenir(nesne, ozel):
         return True
     if _ALET_ESYA.search(_ad_obegi(nesne)) and any(re.search(rf"^(?:He|She)\b[^.;]*?\bwith\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_adi(nesne))}\b(?!-)", c, re.I) for o in ozel for c in olaylar(o)):
+        return True
+    # "Both arms pressing the soaked cloth into the crack" (1 Ocak 09:00): bez ana karede tulumun göğüs cebine yapıştı, ilk sahnede de önlükte kaldı
+    if _ALET_ESYA.search(_ad_obegi(nesne)) and _ele_alinir(nesne, ozel, _ITER):
         return True
     if _EL_KABI.search(_ad_obegi(nesne)) and any(re.search(_KAPTAN_DOKER + rf"{re.escape(_adi(nesne))}\b", c, re.I) for o in ozel for c in olaylar(o)):
         return True
