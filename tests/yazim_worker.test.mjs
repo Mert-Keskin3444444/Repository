@@ -1,7 +1,7 @@
 // "cocuk ucurtma ucuruyo" yazılsa da konu tanınır. Harf tamamlanır, sözcük değişmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili, soruIsareti } from "../video/telegram/yazim.js";
+import { kapakImlasi, duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili, soruIsareti } from "../video/telegram/yazim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 import { ozgunAd } from "../video/telegram/taninan.js";
 
@@ -127,3 +127,10 @@ test("saklanan, gömülen eşya belirtme ekini alır; işi yapan kişi ve kendi 
   for (const [x, y] of [["Peki bu ağır testi neden toprağın altına sakladı?", "Peki bu ağır testiyi neden toprağın altına sakladı?"], ["Bu eski mektup neden yıllarca sakladı?", "Bu eski mektubu neden yıllarca sakladı?"], ["Bu kutu nasıl buldu?", "Bu kutuyu nasıl buldu?"], ["Bu paslı anahtar neden denize attı?", "Bu paslı anahtarı neden denize attı?"], ["Şu yüzük neden gömdü?", "Şu yüzüğü neden gömdü?"]]) assert.equal(S(x), y);
   for (const x of ["Bu ağır testiyi neden sakladı?", "Bu anahtar neden kapıyı kırdı?", "Bu taş neden yol aldı?", "Bu adam neden sakladı?", "Bu fener neden söndü?", "Bu harita neden onu buldu?", "Bu kutu neden bu kadar değerliydi?", "Bu küçük kuş neden yuvasını attı?"]) assert.equal(S(x), x);
 });
+
+test("kapağın metinde geçmeyen, içinde tek harf eksik sözcüğü düzelir; çekim farkı ve yeni sözcük kalır (296. deneme)", () => {
+  const M = "Astronot takvimi bekleyerek yolculuğu erteliyordu! Kutunun kapağı saklandı.";
+  assert.equal(kapakImlasi("TAKİME BAK!", M), "TAKVİME BAK!"); assert.equal(kapakImlasi("Takime bak", M), "Takvime bak");
+  for (const k of ["TAKVİMDE NE VAR?", "KAPAKTA NE VAR?", "SAKLADI MI?", "BEKLEYEN KİM?", "TAKIM NEREDE?", "ROKET KALKTI"]) assert.equal(kapakImlasi(k, M), k);
+});
+

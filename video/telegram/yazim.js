@@ -181,4 +181,15 @@ const BELIRTME = { mektup: "mektubu", kitap: "kitabı", resim: "resmi", ip: "ipi
 const belirtme = (ad) => BELIRTME[ad] || `${ad}${/[aeıioöuü]$/.test(ad) ? "y" : ""}${{ a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" }[ad.match(/[aeıioöuü](?=[^aeıioöuü]*$)/)?.[0]]}`;
 export const nesneEki = (soz) => (typeof soz === "string" ? soz.replace(NESNE_EKSIK, (_, bu, ad, kalan) => `${bu}${belirtme(ad)}${kalan}`) : soz);
 export const soruIsareti = (p) => (!Array.isArray(p?.sahneler) ? p : { ...p, sahneler: p.sahneler.map((x) => (typeof x?.seslendirme === "string" ? { ...x, seslendirme: nesneEki(x.seslendirme).replace(KADAR_NASIL, "$1").replace(SORU_UNLEM, (m, z) => (/(?<!\p{L})kimse(?!\p{L})/iu.test(z) ? m : `${z}?`)) } : x)) });
-export const YAZIM_IZI = () => [String(NESNE_EKSIK), JSON.stringify(BELIRTME), String(belirtme), String(nesneEki), String(SORU_UNLEM), String(KADAR_NASIL), String(soruIsareti), String(YANINDAN), JSON.stringify(YANLIS_OKUNAN), String(yazildigiGibi), String(eksikHarf), String(konusmaDili), JSON.stringify([KESIN, BUTUNU]), String(ikiAnlamli), [...IKI_ANLAMLI].join(" "), String(UZAYLI), String(KARA_DELIK), String(karaDelik), String(harfFazlasi), ...PARCA_ESYA.map(String), String(parcaBirakir), String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();
+// Kapakta "TAKİME BAK!" yazıyordu, filmin her sözü "takvim" diyordu (296. deneme): 225 kapakta tek yazım hatası buydu. Kapağın metinde hiç geçmeyen sözcüğü, metindeki bir sözcükten içinde tek harf eksik başlıyorsa o harf geri gelir.
+const sozcukleri = (t) => String(t || "").toLocaleLowerCase("tr").match(/\p{L}+/gu) || [];
+export const kapakImlasi = (kapak, metin) => {
+  const M = [...new Set(sozcukleri(metin))];
+  return String(kapak || "").replace(/\p{L}{5,}/gu, (w) => {
+    const k = w.toLocaleLowerCase("tr");
+    if (k.length > 9 || M.some((m) => m.slice(0, 5) === k.slice(0, 5))) return w;
+    for (const m of M) for (let i = 2; m.length > 5 && i < 5; i++) if (m[i] !== m[i - 1] && k.startsWith(m.slice(0, i) + m.slice(i + 1, 6))) { const z = m.slice(0, 6) + k.slice(5); return w === w.toLocaleUpperCase("tr") ? z.toLocaleUpperCase("tr") : w[0] + z.slice(1); }
+    return w;
+  });
+};
+export const YAZIM_IZI = () => [String(kapakImlasi), String(NESNE_EKSIK), JSON.stringify(BELIRTME), String(belirtme), String(nesneEki), String(SORU_UNLEM), String(KADAR_NASIL), String(soruIsareti), String(YANINDAN), JSON.stringify(YANLIS_OKUNAN), String(yazildigiGibi), String(eksikHarf), String(konusmaDili), JSON.stringify([KESIN, BUTUNU]), String(ikiAnlamli), [...IKI_ANLAMLI].join(" "), String(UZAYLI), String(KARA_DELIK), String(karaDelik), String(harfFazlasi), ...PARCA_ESYA.map(String), String(parcaBirakir), String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();

@@ -1281,7 +1281,7 @@ test("yol, cami ve efe satırı yalnız kendi konusunu alır (55. paket denetimi
   const { konununYontemi } = await import("../video/telegram/yontem.js");
   for (const k of ["yol kenarında muhtar kavun satıyor", "köylüler yolda yürüyor"]) assert.doesNotMatch(konununYontemi(k), /^Yol taşlı/, k);
   for (const k of ["muhtar köye yol yaptırıyor", "köylüler kendi yolunu yapıyor", "köyüne yol açan adam"]) assert.match(konununYontemi(k), /^Yol taşlı/, k);
-  for (const k of ["camide kuşluk namazı", "imam kuş cenneti parkına gidiyor"]) assert.equal(konununYontemi(k), "", k);
+  for (const k of ["camide kuşluk namazı", "imam kuş cenneti parkına gidiyor"]) assert.doesNotMatch(konununYontemi(k), /^Yağmurda ıslanan/, k);
   assert.match(konununYontemi("camiye giren kuş"), /^Yağmurda ıslanan küçük hayvan/);
   assert.equal(konununYontemi("efeler ilçesinde pazar"), ""); assert.match(konununYontemi("efeler dağdan iniyor"), /^Efenin başında/);
 });
@@ -1293,4 +1293,13 @@ test("yangın, kaza, koli, eski kamyon, kurtla büyüyen çocuk ve ötekiler ken
     ["trafikte doğum yapan kadın", /^Doğum anı gösterilmez/], ["bahçede gömülü kutu", /^Kürek toprağa/], ["karşı apartmandaki ışık", /^İki bina arasında/], ["kedisine konuşan adam", /^Konuşan alçak/], ["yaz tatilinde köye giden çocuk", /^Çocuk şehir ayakkabısıyla/], ["tarlada bulunan mermi", /^Saban bir şeye/], ["denizde üç gün kalan balıkçı", /^Tekne ufukta/], ["ünlü şarkıcının eski evi", /^Ev kişinin bıraktığı/],
     ["saniyeleri çalan saat", /^Saat iri, pirinç/], ["hayalini erteleyen kadın", /^Ertelenen iş/], ["bayramlık ayakkabı", /^Yeni ayakkabı kutusunda/], ["ödünç alınan gelinlik", /^Giysi başkasının/], ["kurtla büyüyen çocuk", /^Çocuk dört ayak üstünde/]]) assert.match(konununYontemi(k), iz, k);
   for (const k of ["her gece çalan saat", "ev yanında park", "topa çarpan çocuk", "köye mektup yaz", "yangın tüpü"]) assert.doesNotMatch(konununYontemi(k), /^(?:Saat iri|Alev pencereden|Çarpma anı|Çocuk şehir|Duman önce kapının)/, k);
+});
+
+test("gazi hayattadır, hacca gidemeyen uğurlanmaz; mesaj, kamera, baca, kayıp kolye ve özel günler kendi satırını alır (56. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const [k, iz] of [["gazi dede", /^Gazi hayattadır/], ["şehit annesi", /^Kayıp, geride/], ["umreye gidemeyen nine", /^Valiz kapının/], ["hacca giden dede", /^Uğurlanan yaşlı/], ["urfada sıra gecesi", /^Geniş taş odada/], ["kandil gecesi", /^Minarelerin çevresi/], ["cuma namazı", /^Saf düz/], ["cenaze namazı", /^Avluda herkes/], ["19 mayıs", /^Stadyumun/],
+    ["telefonuna mesaj gelen kadın", /^Telefon masada titrer/], ["telefonu bırakan genç", /^Telefon çekmeceye/], ["ünlü olmak isteyen çocuk", /^Çocuk aynanın/], ["tiktok videosu çeken dede", /^Telefon bardağa/], ["kamerası açık unutulan öğrenci", /^Dizüstü/], ["bacaya sıkışan hırsız", /^Bacadan yalnız/], ["hırsız bebeği buluyo", /^Hırsızın dar fener/], ["kayıp kolye", /^Boyunda kolyenin/],
+    ["haber spikeri", /^Spiker geniş/], ["hava durumu sunan spiker", /^Sunucu büyük ve sade/], ["canlı yayında muhabir", /^Muhabir/], ["sabah ezanında uyanan şehir", /^Gök lacivertten/], ["yabancı ülkede kaybolan dede", /^Sokak tabelaları/], ["köye gelen ilk araba", /^Araba tozlu/], ["gölün dibindeki kilise", /^Su yeşil/], ["vitrindeki manken göz kırpıyo", /^Manken beyaz/],
+    ["yıllar sonra konuşan çocuk", /^Çocuk susarken/], ["gerçek annesini bulan kız", /^İki yüz aynı/], ["asansörde doğum", /^Doğum gösterilmez/]]) assert.match(konununYontemi(k), iz, k);
+  for (const k of ["Ay'dan gelen mesaj", "gerçek anne sevgisi", "gaziantepte kahvaltı"]) assert.equal(konununYontemi(k), "", k);
 });
