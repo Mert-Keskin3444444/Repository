@@ -357,7 +357,7 @@ def _insan(tarif: str) -> int:
     """Tarifin anlattığı insan sayısı: hayvan, robot ve belirsiz kahraman 0."""
     ilk = (k._cumleler(tarif) or [""])[0]
     isli = re.search(rf"\b(?:{_MESLEK}|{_KENDI_ISI}|male|female)$", _adsiz(tarif), re.I)
-    if k._ad(ilk) in _TUM_HAYVAN and not re.search(r"\b(?:humanoid|half[- ]human)\b", ilk, re.I):
+    if (k._ad(ilk) in _TUM_HAYVAN or _isi_olan_hayvan(ilk)) and not re.search(r"\b(?:humanoid|half[- ]human)\b", ilk, re.I):
         return 0
     if not (_INSAN.search(ilk) or k.bebek(ilk) or _YASI_BELLI.search(ilk) or isli) or k.gercek_beden(tarif) or k.melez_beden(tarif) or k._makine(k.ANATOMI, tarif) != k.ANATOMI:
         return 0        # deniz kızının iki ayağı aranmaz
@@ -1053,6 +1053,19 @@ _DIGER_HAYVANLAR = set("""elephant seal giraffe whale walrus zebra rhino rhinoce
 # "An elephant wearing a captain's hat", "a chimpanzee in an astronaut suit": kılıktaki meslek adı hayvanı insan saydırıyordu; "Is there exactly one person?" doğru kareyi düşürüyordu (1 Ocak)
 _TUM_HAYVAN = k._HAYVAN_ADI | k._YARATIKLAR | _DIGER_HAYVANLAR | set("chimp baboon gibbon ape macaque koala wallaby shrew mammoth hog mink stoat marten vole okapi axolotl slug moose griffon velociraptor "
                                                                      "triceratops pterodactyl quokka ibex ladybird locust cicada gnat flea cockroach centipede millipede tadpole".split())
+# "A round hamster chef", "a panda monk": işi yazılan çizgi film hayvanı. "A dog trainer", "a fish market worker" insandır
+_HAYVANIN_ISI = (r"(?:chef|cook|baker|barista|waiter|detective|pirate|wizard|witch|magician|king|queen|superhero|hero|pilot|astronaut|teacher|professor|mayor|musician|drummer|guitarist|violinist|pianist|dj|singer|"
+                 r"dancer|ballerina|samurai|ninja|sheriff|cowboy|boxer|librarian|postman|mailman|firefighter|clown|monk|judge|nurse|tailor|blacksmith|explorer|adventurer|gardener|student|spy|gentleman|sultan|athlete|robot)")
+
+
+def _isi_olan_hayvan(ilk: str) -> bool:
+    obek = k._ad_obegi(ilk).lower()
+    m = re.search(rf"(?<![\w-])([a-z]+)\s+{_HAYVANIN_ISI}$", obek)
+    # "A mouse knight", "a wolf warrior" ikisi de olabilir: hayvanın bedeni ya da minik boyu yazıyorsa hayvandır
+    m = m or re.search(r"\b(?:its|whiskers|tail|paws?|snout|muzzle|beak|feathered|tiny|miniature)\b", ilk, re.I) and re.search(
+        r"(?<![\w-])([a-z]+)\s+(?:knight|prince|princess|captain|warrior|sailor|soldier|burglar|priest|fighter)$", obek)
+    return bool(m and m[1] in _TUM_HAYVAN and not re.search(r"\b(?:market|shop|stable|farm|ranch|boat|stall|circus)\b", obek))
+
 
 
 def _hayvan(tarif: str) -> bool:
