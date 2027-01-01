@@ -2941,3 +2941,100 @@ def test_yan_kisi_isinin_ve_sacinin_oteki_adiyla():
         ad = re.match(r"the ([^,]+),", yan)[1].split()[-1]
         yeni = _seksen_bir(bas, f"Second character: {yan}", f"The {ad} nods.", olay, f"The {ad} laughs.")
         assert yan in yeni[1] and re.search(rf"The (?:\w+ )?{ad} (?:turns|pays|lifts|hauls)", yeni[1]), yeni[1]
+
+
+def test_bulutlu_gozlu_hattat_ve_yasli_dokumcu_kahramandir():
+    """88. tur (1 Ocak): "The blind man gropes for her hand", "The old man throws his weight against the winch", "guides his wrist" üçüncü kişi sayılıyor, sultan ve piskopos gelmediği üç sahnede çiziliyordu."""
+    hep = "Medium shot, eye-level, both of them in frame."
+    torun, sultan = "Second character: the granddaughter, a serious girl of eight with a long brown braid, wearing a yellow kaftan and red slippers.", \
+        "Third character: the sultan, a stately man in his forties with a black beard, wearing a blue kaftan."
+    hattat = "A blind Ottoman calligrapher in his late seventies, cloudy eyes, sparse white beard, wearing a green robe. A quiet library."
+    olaylar = ("The calligrapher dips his pen and waits. His granddaughter guides his wrist to the page.",
+               "The granddaughter smothers the flame with her sleeve. The blind man gropes for her hand.",
+               "The old scribe nods. The braided girl blows the ash away.")
+    yeni = cizilir(" ||| ".join([*(f"{hattat} {torun} {sultan} {x} {hep}" for x in olaylar),
+                                 f"{hattat} {torun} {sultan} The calligrapher, the granddaughter and the sultan sit around the desk. Wide shot, all three in the frame."])).split(" ||| ")
+    assert [_kisiler(x) for x in yeni] == [["granddaughter"]] * 3 + [["granddaughter", "sultan"]]
+    assert "The granddaughter blows the ash away" in k._es_adiyla(yeni[2], torun[18:]) and "The blind man gropes" in yeni[1]
+    dokumcu, piskopos = "An old bell founder in his seventies, grey eyes, white beard, wearing a leather apron. A bell foundry.", "Third character: the bishop, a tall thin man in his fifties with a hooked nose, wearing a purple robe."
+    torun = "Second character: the grandson, a skinny boy of nine with red hair, wearing a grey tunic and brown shoes."
+    yeni = cizilir(" ||| ".join([f"{dokumcu} {torun} {piskopos} The old man throws his whole weight against the winch. The grandson jams a beam between the spokes. {hep}",
+                                 f"{dokumcu} {torun} {piskopos} The founder and the grandson greet the bishop. The clergyman pulls the rope. Wide shot, all three in the frame."])).split(" ||| ")
+    assert _kisiler(yeni[0]) == ["grandson"] and _kisiler(yeni[1]) == ["grandson", "bishop"] and "The bishop pulls the rope" in k._es_adiyla(yeni[1], piskopos[17:])
+
+
+def test_boyacinin_kizi_ve_kumasi():
+    """88-1 (1 Ocak): "The dyer's girl stirs the vat" annesinin kızı yazılıyordu; "the fabric", "the purple silk" ana eşyanın kendisidir; "The two of them kneel" sahnesinde kaptan yoktur."""
+    kiz = "A Phoenician dyer's daughter of twelve, dark eyes, wearing a white linen dress and rope sandals. A dye yard by the harbor."
+    anne, kaptan = "Second character: the mother, a strong woman in her thirties, wearing a brown dress and sandals.", \
+        "Third character: the captain, a sunburned man in his forties with a braided beard, wearing a white tunic and a red cloak."
+    kumas = "Key object: the cloth, a long strip of purple cloth with a gold thread along its edge."
+    yeni = cizilir(" ||| ".join([f"{kiz} {anne} {kumas} The dyer's girl stirs the vat. Her mother lifts the cloth out. Medium shot, both of them in frame.",
+                                 f"{kiz} {anne} A gust tears the fabric from the line. The girl leaps. Medium shot, both of them in frame.",
+                                 f"{kiz} {anne} {kaptan} The two of them kneel by the tub. The mother tucks a strand behind the kid's ear. Medium shot, both of them in frame.",
+                                 f"{kiz} {anne} {kaptan} The daughter, the mother and the captain stand on the gangway. The seafarer wraps the purple silk around his shoulders. Wide shot, all three in the frame."])).split(" ||| ")
+    assert "The girl stirs the vat" in yeni[0] and "tears the cloth from" in yeni[1] and kumas in yeni[1]
+    assert _kisiler(yeni[2]) == ["mother"] and "wraps the cloth around" in yeni[3] and kumas in yeni[3]
+
+
+def test_kutuk_hortum_degildir_ve_gozluklu_fotografci():
+    """88. tur (1 Ocak): "The boat drifts toward the trunk" susamurunun hortumu yazılıyordu; "the man in glasses", "The kid with the guitar case", "The musician", "The three-legged animal" yan karakterin kendisidir."""
+    korucu = "A river ranger in his forties, shaved head, wearing a khaki shirt and olive shorts. A muddy jungle river. A fallen trunk lies on the left."
+    biyolog, samur = "Second character: the biologist, a tall woman in her twenties with a red ponytail, wearing a white tank top and rubber boots.", \
+        "Third character: the otter, a giant river otter with a cream patch on its throat."
+    yeni = cizilir(" ||| ".join([f"{korucu} {biyolog} {samur} The otter thrashes in the net. The biologist points at it. Wide shot.",
+                                 f"{korucu} {biyolog} The biologist slides into the water. The boat drifts toward the trunk. Wide shot."])).split(" ||| ")
+    assert "drifts toward the trunk" in yeni[1] and "otter's trunk" not in yeni[1]
+    fotografci = "the photographer, a heavy man in his fifties with round glasses, wearing a brown jacket, blue jeans and hiking boots."
+    assert "breaks under the photographer, and" in k._es_adiyla(f"{_KADIN.format('guide')} Second character: {fotografci} A plank breaks under the man in glasses, and he sinks.", fotografci)
+    gezgin = "the hitchhiker, a pale young man with a guitar case and a blond beard, wearing a green army jacket, black jeans and red sneakers."
+    for olay in ("The musician waves.", "The kid with the guitar case waves."):
+        assert "The hitchhiker waves." in k._es_adiyla(f"{_KADIN.format('mechanic')} Second character: {gezgin} {olay}", gezgin)
+    kopek = "Second character: the dog, a three-legged brown mutt with a white muzzle."
+    assert "The dog sleeps" in _seksen_bir(_KADIN.format("mechanic"), kopek, "The dog sneezes.", "The three-legged animal sleeps on her foot.", "The dog howls.")[1]
+
+
+def test_robot_kaleci_ve_jeolog_oteki_adiyla():
+    """89. tur (1 Ocak): "The tin man catches the plant", "The keeper flies to the left corner", "The scientist crawls", "She sets the stone on the windowsill" başkası sanılıyor, eşya karede olmuyordu."""
+    robot = "A rusty gardener robot with a round tin head and two glowing blue eyes. A glass greenhouse, rows of tomato plants."
+    fidan = "Key object: the seedling, a small green seedling in a cracked clay pot."
+    yeni = _seksen_bir(robot, fidan, "The robot waters the seedling.", "The tin man catches the plant with two fingers.", "The metal gardener tilts his head.")
+    assert "The robot catches the seedling" in yeni[1] and fidan in yeni[1] and "The robot tilts" in yeni[2]
+    kaleci = "A goalkeeper in her twenties, black hair in a tight bun, wearing a neon green jersey, black shorts and white boots. A muddy pitch."
+    golcu, hoca = "Second character: the striker, a lean woman in her twenties with a blond braid, wearing a red jersey and red boots.", \
+        "Third character: the coach, a round man in his fifties with a grey mustache, wearing a navy tracksuit and black boots."
+    hep = "Medium shot, eye-level, both of them in frame."
+    yeni = cizilir(" ||| ".join([f"{kaleci} {golcu} {hoca} The goalkeeper punches her gloves together. The coach yells from the touchline. {hep}", f"{kaleci} {golcu} {hoca} The striker shoots. The keeper flies to the left corner. {hep}",
+                                 f"{kaleci} {golcu} {hoca} The striker drops to her knees. The woman in green walks over. Rain runs down their cheeks. The crowd falls silent. {hep}"])).split(" ||| ")
+    assert [_kisiler(x) for x in yeni] == [["coach"], ["striker"], ["striker"]] and "The goalkeeper walks over" in yeni[2]
+    tas = "Key object: the crystal, a fist-sized violet crystal with a white core."
+    yeni = _seksen_bir("A Martian geologist in her forties, short grey curls, wearing a white spacesuit. A habitat dome on Mars.", tas, "The geologist finds the crystal.", "She sets the stone on the windowsill.", "She smiles.")
+    assert "sets the crystal on" in yeni[1] and tas in yeni[1]
+
+
+def test_tilki_ana_yavrusu_ve_asci():
+    """89-5 (1 Ocak): aşçı gelmediği sahnede çiziliyordu; "The vixen ... stands over her young" yavruyu sahneye getirmiyordu."""
+    tilki = "A mother fox with a torn left ear, rust-red fur and a bushy tail. A rainy city alley at night."
+    yavru, asci = "Second character: the cub, a small fluffy fox cub with one white paw.", "Third character: the cook, a big man in his forties with a black beard, wearing a white jacket and white clogs."
+    film = [f"{tilki} {yavru} {asci} The fox sniffs at the trash can. The cub tugs at a bag. They tumble backward. Medium shot, eye-level, both of them in frame.",
+            f"{tilki} Second character: {asci[17:]} The cook storms out with a broom. The vixen bares her teeth and stands over her young. Wide shot.",
+            f"{tilki} {yavru} {asci} The fox, the cub and the cook sit under the awning. Wide shot."]
+    yeni = cizilir(" ||| ".join(film)).split(" ||| ")
+    assert _kisiler(yeni[0]) == ["cub"] and set(_kisiler(yeni[1])) == {"cook", "cub"} and "The fox bares her teeth and stands over the cub." in yeni[1]
+    assert set(_kisiler(cizilir(" ||| ".join([film[0].replace("They tumble", "A man laughs. They tumble"), *film[1:]])).split(" ||| ")[0])) == {"cub", "cook"}
+
+
+def test_kucuk_kardes_tek_bacakli_dede_ve_erkek_kedi():
+    """89. tur (1 Ocak): "takes the small one on his shoulders", "The one-legged man", "The pachyderm", "The tomcat", "the torn umbrella" karede olmuyor ya da "tomcat cat" yazılıyordu."""
+    abi, kiz = "A Roman baker's son of eleven, messy dark curls, wearing a grey tunic and sandals. A street in Pompeii.", "Second character: the sister, a delicate girl of five with two buns, wearing a white tunic and brown sandals."
+    yeni = _seksen_bir(abi, kiz, "The sister screams.", "A big hand lifts the stone. The boy takes the small one on his back.", "The baker boy hugs the sister.")
+    assert "takes the sister on his back" in yeni[1] and kiz in yeni[1] and "The boy hugs" in yeni[2]
+    dede = "the grandfather, a thin man in his seventies with a wooden leg, wearing a striped vest and black trousers."
+    assert "The grandfather bows." in k._es_adiyla(f"{_KADIN.format('dancer')} Second character: {dede} The one-legged man bows.", dede)
+    kedi = "Second character: the cat, a fat orange cat with a green collar."
+    yeni = _seksen_bir(_ADAM.format("firefighter"), kedi, "The cat sits on the bed.", "The tomcat leaps from her arms.", "He stuffs the hissing animal under his shirt.")
+    assert "The cat leaps" in yeni[1] and "tomcat" not in yeni[1] and "stuffs the cat under" in yeni[2]
+    fil = "Second character: the elephant, an old grey elephant with a painted star on its forehead."
+    assert "The elephant lifts" in _seksen_bir(_KADIN.format("dancer"), fil, "The elephant kneels.", "The pachyderm lifts its trunk.", "The elephant snorts.")[1]
+    semsiye = "Key object: the parasol, a small pink paper parasol with a torn edge."
+    assert "holds the parasol above" in _seksen_bir(_KADIN.format("dancer"), semsiye, "She opens the parasol.", "She holds the torn umbrella above his head.")[1]
