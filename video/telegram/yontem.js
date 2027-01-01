@@ -1536,6 +1536,7 @@ const SON_ISLER = [
   [["protez\\s+kolEKI|protez\\s+elEKI|protez\\s+eli|takma\\s+kolEKI|takma\\s+elEKI|takma\\s+eli|robot\\s+kolluEKI|mekanik\\s+kolEKI"], "robot\\s+kolu\\p{L}*", "Takma kol dirseğin ya da omzun altından başlar, hep aynı koldadır ve her sahnede görünür; parmakları mat ve eklemlidir, yavaş kapanır. Öteki kolu kendi kolu, kendi elidir. Nesneyi takma parmaklar çevreler, sıkmadan tutar; ince işi öteki eli yapar. Toplam iki kolu, iki eli vardır. Kolunu kimse koparmaz, çıkarınca yerinde boş yen durur."],
   [["tahta\\s+atEKI|sallanan\\s+atEKI|oyuncak\\s+atEKI|ahşap\\s+atEKI"], "ateş\\p{L}*|truva\\p{L}*|(?:ara|kaybe)\\p{L}*|atl[ıa]karınca\\p{L}*|atölye\\p{L}*|dükk\\p{L}*", "Tahta at çocuk boyundadır, altında iki kavisli ayak vardır, öne arkaya sallanır, yerinden gitmez; yelesi ipten, gözü boyadandır, canlı değildir. Yapan önce gövdeyi rendeler, bacakları geçmeyle takar, sonra zımparalar, en son boyar. Çocuk sırtına oturur, başının iki yanındaki tutacağı kavrar; ayakları yere değer."],
   [["^(?:dedemin\\s+mektubu|ninemin\\s+mektubu|babamın\\s+mektubu|annemin\\s+mektubu|babamdan\\s+kalan\\s+mektup|dedemden\\s+kalan\\s+mektup)$"], null, "Mektup sararmış, üçe katlanmış tek yapraktır; kat yerleri aşınmıştır, sandığın dibinden ya da bir kitabın arasından çıkar. Okuyan pencerenin önünde iki eliyle tutar, gözü satırları izler, bir yerde durur, eli ağzına gider. Yazı okunmaz. Yazan yalnız duvardaki fotoğrafta görünür. Sonunda kâğıdı aynı yerden katlar, cebine koyar."],
+  [["kapan(?:ı|ını|lar|ları|larını|a|dan)?|kapanlarEKI|tuza[kğ]EKI", "(?:boz|sök|parçala|topla|etkisiz|aç|kur)\\p{L}*"], "soru\\p{L}*|telefon\\p{L}*|dolandır\\p{L}*|kapı\\p{L}*|trafik\\p{L}*|oyun\\p{L}*", "Demir kapan yerde yaprakların altında açık durur, iki dişli çenesi yassıdır. Bozan elini çenelerin arasına hiç sokmaz: uzun bir dalı ortadaki yuvarlak basamağa bastırır, çeneler dala çarpıp kapanır, yaprak sıçrar. Kapanan kapanı zincirinden tutup kaldırır. İp tuzağı bıçakla kesilir, eğik duran dal yukarı doğrulur. Yara gösterilmez."],
 ];
 const KISA = KISA_ISLER.map(derle), GERCEK = GERCEK_ISLER.map(derle), HAVUZ = HAVUZ_ISLERI.map(derle), SON = SON_ISLER.map(derle), bul = (liste, x) => liste.find(([sozler, yok, , ek]) => sozler.every((r) => r.test(x)) && !yok?.test(x) && (!ek || ekli(ek).every((r) => r.test(x))))?.[2] || "";
 // Tek başına söylenen hayvan: [adları, bu ada yakışmayan sıfat, işi]. Önündeki söz yalnız hayvanın rengi, boyu, hâli ya da sahibi olabilir:
@@ -1655,6 +1656,18 @@ export const yontemBilgisi = (konu) => {
   const n = x.split(/\s+/).length; // gerçek olayların konusu on üç sözcük ve uzunu: "İlk otomobilini alan genç" 1888'e taşınmaz
   return (n >= 11 && bul(GERCEK, x)) || bul(YONTEMLER, x) || (n <= 12 ? bul(KISA, x) : "") || bul(HAVUZ, x) || (n <= 12 ? bul(SON, x) : cumlecikte(x)) || tekHayvan(x);
 };
+// "Yalnızlık", "ihanet" gibi bir konunun satırı yoktur, hikâyesinde ise terzi diker, balıkçı ağ bağlar (213, 214. deneme): konunun değil sahnedeki el işinin nasıl durduğu sorulur.
+// Yalnız iki ayrı sözle tanınan ve elle yapılan işin satırı alınır; meslek, yer ve hayvan satırı olaya ilgisiz eşya getirir (ormandaki marangoza tezgâh).
+const ELLE = new RegExp(`(?<!${HARF})(?:el(?:i|iyle|inde|inin|leri|leriyle)?|parma${HARF}*|avu[çc]${HARF}*|başparma${HARF}*|dizler${HARF}*|çekiç${HARF}*|iğne${HARF}*)(?!${HARF})`, "u");
+const ISI_DEGIL = new RegExp(`^(?:${HARF}+\\s+)?(?:çoban|hamal|değirmenci|bekçi|arıcı|doktor|terzi|hayvan|köpe[kğ]|kedi|kuş|at|pilot|kokpit|yırtıcı|yavru|astronot|taş\\s+yapı|tren|tekne|koza|dalgıç|buz|sel|araba|ıslanan|önce\\s+su|halat\\s+kısa)(?!${HARF}{4})`, "u");
+let EL_ISLERI;
+/** Sahnelerde geçen el işlerinin görünüşü: sırayla en çok iki satır, birlikte 520 harfi geçmez; tanınan iş yoksa "". */
+export const olayBilgisi = (olaylar) => {
+  EL_ISLERI ??= [YONTEMLER, KISA, HAVUZ, SON].flat().filter(([a, , c]) => a.length > 1 && ELLE.test(c.toLocaleLowerCase("tr")) && !ISI_DEGIL.test(c.toLocaleLowerCase("tr")));
+  const y = [];
+  for (const o of olaylar || []) { const b = bul(EL_ISLERI, deyimsiz(String(o || "")).slice(0, 400).toLocaleLowerCase("tr")); if (b && !y.includes(b) && y.length < 2 && [...y, b].join(" ").length <= 520) y.push(b); }
+  return y.join(" ");
+};
 // "Sepete bindirilen koyun" filminde koyun hiç görünmedi (182. deneme): hikâye balonu yapan kardeşleri, görüntü de sepetten inen bir adamı anlattı. Kahramanı hayvan olan gerçek olay, gercek.js'teki adıyla: [Türkçesi, olayda aranan söz, İngilizcesi].
 const GERCEK_HAYVAN = {
   Bobbie: ["köpek", "köpe[kğ]|bobbie", "dog"], "Pelorus Jack": ["yunus", "yunus|jack", "dolphin"], Owney: ["köpek", "köpe[kğ]|owney", "dog"], Tama: ["kedi", "kedi|tama", "cat"], Hoover: ["fok", "fok|hoover", "seal"], Togo: ["köpek", "köpe[kğ]|togo", "dog"],
@@ -1663,6 +1676,6 @@ const GERCEK_HAYVAN = {
 /** Olayın kahramanı hayvansa { tr, iz, en }; değilse null. */
 export const gercekHayvani = (olay) => { const x = GERCEK_HAYVAN[olay?.ad]; return x ? { tr: x[0], iz: new RegExp(`(?<!${HARF})(?:${x[1]})`, "u"), en: x[2] } : null; };
 /** Kod izi için: kural değişince ön hazırlanmış paket yeniden yazılır. */
-export const YONTEM_IZI = EK + [...GERCEK, ...YONTEMLER, ...KISA, ...HAVUZ, ...SON].map(([a, b, c]) => `${a.join()}${b || ""}${c}`).join() + JSON.stringify([GERCEK_HAYVAN, HAYVAN_ISI, [...HAYVAN_SIFATI]]) + SAHIBI + tekHayvan + cumlecikte;
+export const YONTEM_IZI = EK + [...GERCEK, ...YONTEMLER, ...KISA, ...HAVUZ, ...SON].map(([a, b, c]) => `${a.join()}${b || ""}${c}`).join() + JSON.stringify([GERCEK_HAYVAN, HAYVAN_ISI, [...HAYVAN_SIFATI]]) + SAHIBI + tekHayvan + cumlecikte + ELLE + ISI_DEGIL + olayBilgisi;
 /** Yazımı düzelten sözlük için (yazim.js): kalıplar ve metinler, düzenli ifade işaretleri olmadan. */
 export const sozlukMetni = () => [...GERCEK_ISLER, ...YONTEMLER, ...KISA_ISLER, ...HAVUZ_ISLERI, ...SON_ISLER, ...HAYVAN_ISI.map(([a, b, c]) => [[a.replaceAll("|", " ")], b, c])].map(([a, , c]) => `${a.map(String).join(" ").replaceAll("EKI", " ").replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]/g, " ")} ${c}`).join(" ");

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import "../video/telegram/cloudflare_worker.js";
 import { HAMLELER, sartliIsler, TOHUMLAR } from "../video/telegram/konu.js";
 import { GERCEK_OLAYLAR } from "../video/telegram/gercek.js";
-import { gercekHayvani, yontemBilgisi } from "../video/telegram/yontem.js";
+import { gercekHayvani, olayBilgisi, yontemBilgisi } from "../video/telegram/yontem.js";
 
 test("listedeki her şaşırtıcı yöntemin gerçekte nasıl durduğu bilinir; kısalan konuda da tanınır", () => {
   const eksik = HAMLELER.filter((x) => !yontemBilgisi(x));
@@ -466,3 +466,13 @@ test("tahta ata binen çocuk gerçek ata binmez; kolu takma olan bacağı takma 
   assert.match(yontemBilgisi("Protez bacaklı koşucu"), /^Protez bacak/);
   assert.match(yontemBilgisi("Yağmurda ıslanan kız"), /saç alna yapışır/);
 });
+
+test("konunun satırı yoksa sahnedeki el işinin görünüşü sorulur; meslek, yer ve hayvan satırı olaydan gelmez (213, 214. deneme)", () => {
+  assert.match(olayBilgisi(["Yaşlı terzi küçük bir kumaş parçasını titreyen elleriyle dikiyor.", "Terzi iğneyi kenara bırakıyor.", "Kedi yatağa kıvrılıyor."]), /^İğne başparmakla işaret/);
+  assert.match(olayBilgisi(["Balıkçı yırtık ağın düğümlerini iğneyle birleştirir."]), /^Ağ dizlerin üstüne/);
+  assert.match(olayBilgisi(["Yaşlı adam hırkanın kopan düğmesini diker."]), /düğmenin karşı deliğinden/);
+  for (const o of ["Genç marangoz ormanın karanlığında misina iplerini çözer.", "Çoban koyunları taş ağıla yönlendirir.", "Muhafız yağmur altında titreyen köpeğini korur.", "Deri ceketli pilot açık kokpitte oturur.", "Kadın pencereden denize bakıp gülümser."]) assert.equal(olayBilgisi([o]), "", o);
+  assert.ok(olayBilgisi(["Terzi yırtık battaniyeyi diker.", "Balıkçı yırtık ağı düğümler.", "Kadın kopan düğmeyi diker.", "Adam paslı anahtarı çevirir."]).length <= 520);
+  assert.equal(olayBilgisi([]), ""); assert.equal(olayBilgisi(undefined), "");
+});
+
