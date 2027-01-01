@@ -35,7 +35,7 @@ test("denemenin duygu ve tarih şartlarındaki işlerin hepsi tanınır; üzüm 
     ["68 yaşındaki çömlekçi kadın sisli kıyıda büyük bir ateş yakıp dönen kayığa yol gösterir", /Ateş kuru kıyıda/],
   ]) assert.match(yontemBilgisi(konu), soz, konu);
   for (const x of [
-    "Örümcek ağında düğüm düğüm ip", "Kadın vazoyu masadan düşürür", "Adam sandalyenin üstüne çıkıp deri ceketini asar", "Kız yeni ayakkabısıyla koşar", "Çocuk uçurtmasını gömleğine sarar", "Davulcu deri ceketiyle sahneye çıkar",
+    "Örümcek ağında düğüm düğüm ip", "Adam sandalyenin üstüne çıkıp deri ceketini asar", "Kız yeni ayakkabısıyla koşar", "Çocuk uçurtmasını gömleğine sarar", "Davulcu deri ceketiyle sahneye çıkar",
     "Çocuk salıncakta sallanır, dal kırılır", "Çocuk ayaklarıyla çamura basıp güler", "Kaptan kıyıya bakıp gemisinde ateş yakar", "Kar yolu kapatır, adam küreğe yaslanır",
   ]) assert.equal(yontemBilgisi(x), "", x);
 });
@@ -121,7 +121,7 @@ test("altmış kısa konu daha: kaza, zanaat, gök olayı, hayvan; benzer sözl�
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
     "ikiz gezegen", "kadın kazandığı parayı dağıtıyor", "çocuk oyuncak arabayı itiyor", "kadın bebek arabasını itiyor", "ayıp eden çocuk", "aslanlı kapı", "deveci pehlivan", "meteoroloji uzmanı",
-    "evlilik yıldönümü", "deniz adlı kız ilk kez sahneye çıkıyor", "halatı çeken gemici", "ekmek arası köfte", "toplantı", "oyuncaklarını toplayan çocuk", "pamuk prenses",
+    "evlilik yıldönümü", "deniz adlı kız ilk kez sahneye çıkıyor", "halatı çeken gemici", "ekmek arası köfte", "oyuncaklarını toplayan çocuk", "pamuk prenses",
     "klonlama deneyi", "kara delikanlı", "dağ evinde yaşlı adam", "leylak toplayan kız", "kirpikleri uzun kız", "filizlenen aşk", "dolu bardak", "bardak dolu yağmur suyu", "sevgi dolu yağmurlu gün", "gökkuşağı renkli şemsiye",
     "Selin annesini kurtarıyor", "Köpek kurtaran çocuk", "Kapıyı açan rüzgâr", "zamanla büyüyen ağaç", "film çeken çocuk", "fildişi kolye", "fil dişi", "gorilla cam", "yunus emre", "yunus okula gidiyor", "hazine bakanı",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
@@ -271,7 +271,7 @@ test("tek başına söylenen hayvan ve tarih konusu: hayvan kendi yürüyüşüy
     ["ateşin bulunuşu", /mağara ağzında/], ["Barbaros Hayrettin Paşa", /mahmuzludur/], ["Karagöz ile Hacivat", /Beyaz perde arkadan/], ["lale devri", /kaplumbağalar gezer/], ["hat sanatı", /kamış kalem/], ["telkari ustası", /gümüş tel/], ["keçe yapan usta", /yuvarlanır/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
-    "robot kedi", "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "beyaz atlı", "ay ayı", "mayıs ayı", "ramazan ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "çöp balığı", "akrep burcu", "yarış atı","kağıt kuş", "su kaplumbağası", "hindi dolması", "tavuk çorbası", "at arabası",
+    "robot kedi", "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "beyaz atlı", "ay ayı", "mayıs ayı", "ramazan ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "çöp balığı", "akrep burcu","kağıt kuş", "su kaplumbağası", "hindi dolması", "tavuk çorbası", "at arabası",
     "Barbaros adlı çocuk", "Barbaros bulvarı", "Çanakkale köprüsü", "Çanakkale seramiği", "sezaryen", "Sezar salata", "Tesla otomobil",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
@@ -771,4 +771,9 @@ test("uzun cümleyle yazılan konular ve eskiden yanlış satır alanlar: yazan 
 test("iki satıra uyan konu işi anlatan satırı alır: çilingir, sirkten kaçan, tekerlekli sandalyede basketbol, trenin üstündeki dövüş (40. paket)", () => {
   for (const [konu, bas] of [["Taraftar çocuk kaleciye sarılır", "Kaleci çizginin"], ["Tekerlekli sandalye basketbolu", "Oturanın elleri"], ["Yanardağ patlaması", "Kraterin kenarı"], ["Yanan değirmenden un çuvallarını kurtaran değirmenci", "Değirmenin çatısından"], ["Sirkten kaçan kaplan sokakta", "Kaçan hayvan"], ["Trenin üstünde dövüşen iki adam", "Vagonun çatısı"], ["İkizlerin kavgası", "İkizlerin yüzü"], ["Yağmurda şemsiyesini paylaşan yabancı", "Açık şemsiye"], ["Taksici yağmurda yolcusuna şemsiye tutar", "Açık şemsiye"], ["Yapay zekânın rüyası", "Yapay zekânın"], ["Kör adam piyano akort eder", "Piyanonun üst"], ["Çilingir kapıyı açıyor", "Çilingir kapının"], ["fındık toplayan aile", "Fındık çalısı"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
   for (const konu of ["Yanardağdan kaçan köylüler", "Sirkte kaplan", "Maç izleyen taraftar", "Yağmurda şemsiyesini veren yabancı", "Taksi şoförü", "Basketbol oynayan çocuk", "Çay toplayan kadın"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Açık şemsiye|Değirmenin çatısından|Fındık çalısı|Kaleci çizginin|Kaçan hayvan|Kraterin kenarı|Oturanın elleri|Piyanonun üst|Vagonun çatısı|Yapay zekânın|Çilingir kapının|İkizlerin yüzü)/, konu);
+});
+
+test("ofis, toplantı, muhafız, zirve, gölge ve tek başına duran kapı (40. paket)", () => {
+  for (const [konu, bas] of [["toplantı", "Uzun masanın"], ["Yaşlı muhafız köpeğiyle kenti terk etmek zorunda kalıyor", "Muhafız deri"], ["Savaştan kaçan aile köyünü terk ediyor", "Gidenin elinde"], ["Kaçak yolcu uçağın bagajında donmak üzereyken bulunuyor", "Kargo bölmesi"], ["Dağın zirvesinde oksijeni biten tırmanıcı arkadaşını bırakmıyor", "Zirve dar"], ["Kumarhanede her şeyini kaybeden adam son jetonunu çocuğa veriyor", "Yeşil çuhalı"], ["Çırak ustasının en değerli vazosunu kırıyor", "Eşya masanın"], ["Yarış atı sahibini tanıyıp yarışı bırakıyor", "Jokey üzengiye"], ["yarış atı", "Jokey üzengiye"], ["Kadın vazoyu masadan düşürür", "Eşya masanın"], ["Kız okulun çatısında gizli bir bahçe yetiştiriyor", "Çatı düz"], ["Gölge sahibinden ayrılıp kaçıyor", "Gölge yerde"], ["Çölde bulunan kapı başka bir dünyaya açılıyor", "Kapı tek"], ["Okyanusun dibinde terk edilmiş bir şehir bulan denizaltı", "Batık şehrin"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
+  for (const konu of ["Köyünü terk etmeyen yaşlı adam", "Muhafız köpeği", "Aşkını terk eden adam", "Başarının zirvesi", "Oksijeni biten dalgıç", "Çatıyı onaran adam", "Kalbini kıran sevgili", "Rekor kıran atlet", "Gölgesinden korkan çocuk", "Kapıyı açan çocuk", "Yarışı kaybeden araba", "Çölde çalışan kapıcı", "Gölge oyunu"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Batık şehrin|Eşya masanın|Gidenin elinde|Gölge yerde|Jokey üzengiye|Kapı tek|Kargo bölmesi|Muhafız deri|Uzun masanın|Yeşil çuhalı|Zirve dar|Çatı düz)/, konu);
 });
