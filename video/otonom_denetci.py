@@ -471,6 +471,8 @@ _IKILININ_ADI = {"friend", "companion", "partner", "lover", "stranger", "travele
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    if re.search(r"\bchess", f"{bas} {ozel}", re.I):          # "He moves the knight": satranç taşıdır, kişi ve el soruları düşmesin
+        ozel = re.sub(r"\b(the (?:\w+ )?)(?:king|queen|knight|bishop|rook|pawn)(s?)\b", r"\1piece\2", ozel, flags=re.I)
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
         ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
         ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
@@ -495,6 +497,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add("stranger")
     if _insan(bas) == 1 and k._COCUK_SOZU.search(ilk) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
         adlar.update(("child", "kid", "youngster", "teenager", "teen"))
+    if k.bebek(ilk):
+        adlar.update(("baby", "newborn", "infant"))
     if k.cogul(ilk):          # "Two brothers, 8-year-old twin boys": "the twins", "both kids" onların kendisidir
         adlar.update({*re.findall(r"[a-z]+", ilk.lower()), "siblings", "pair"}, ("twins",) if re.search(r"\btwins?\b", ilk, re.I) else (), ("kids", "children") if k._COCUK_SOZU.search(ilk) else ())
     # "A woman ..., wearing a white doctor's coat": sahnede "the doctor" kahramanın kendisidir
@@ -1335,7 +1339,8 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     kalan = [x for x in ikili if x[0] not in atilan] + [x for x in oteki if ayri and x[0] == "gorunum"]
     n = sum(_insan(x) == 1 for x in uc)
     # Üçüncünün adı ve "all three" kahramanla yanındakilerdir, sahneye giren başkası değil
-    adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+\s+)?{re.escape(k._ad(ucuncu))}\b|\b(?:all|the) three(?: of (?:them|the))?(?: (?:people|men|women|friends|children|boys|girls|figures))?\b", "it", _kendileri(ozel, *uc), flags=re.I)
+    adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+\s+)?{re.escape(k._ad(ucuncu))}\b"
+                   r"|\b(?:the (?:whole )?family|(?:all|the) three(?: of (?:them|the))?)(?: (?:people|men|women|friends|children|boys|girls|figures))?\b", "it", _kendileri(ozel, *uc), flags=re.I)
     sayi = [("kisi", UC_KISI if n == 3 else KAC_KISI[n], True)] if n and all(_insan(x) == 1 or k.gercek_beden(x) for x in uc) and not _baskasi(bas, adsiz, ikinci) else []
     sayi += [("el", 6, True)] if sayi and n == 3 else []
     sayi += [("ayak", 6, True)] if sayi and n == 3 and any(x[0] == "ayak" for x in ikili + oteki) else []

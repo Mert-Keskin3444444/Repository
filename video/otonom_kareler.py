@@ -1214,7 +1214,7 @@ _COCUK_SOZU = re.compile(r"\b(?:child|kid|girl|boy|teen\w*|toddler|baby|(?:\d|1\
 
 # "The soft blue wool settles over the infant's chest" (228. prova, 1 Ocak): ikinci kişi "the baby" iken "infant", torun iken "the child" başka biri sanıldı; kişi, el ve yüz
 # soruları hiç sorulmuyor, kareye ikinci bir çocuk da girebiliyordu. Kahramanın olamayacağı söz ikinci kişinin adına döner.
-_YASLI_SOZU = re.compile(r"\b(?:(?<!year-)(?<!year )(?<!years )(?<!years-)old|older|elderly|aged|[6-9]\ds|(?:six|seven|eigh|nine)ties)\b", re.I)
+_YASLI_SOZU = re.compile(r"\b(?:(?<!year-)(?<!year )(?<!years )(?<!years-)old|older|elderly|aged|retired|[6-9]\ds|[6-9]\d(?=[- ]years?[- ]old)|(?<=aged )[6-9]\d|(?:six|seven|eigh|nine)ty|(?:six|seven|eigh|nine)ties)\b", re.I)
 _ES_ONU = r"(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?"
 
 
@@ -1248,6 +1248,10 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
     else:
         sozler = ["elder", "senior"] * bool(_YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki)) + ["lady"] * bool(_DISIL.search(tarif) and not _DISIL.search(oteki)) \
             + ["gentleman"] * bool(_ERIL.search(tarif) and not _ERIL.search(oteki)) + ["girl"] * bool(re.search(r"\byoung woman\b", tarif, re.I) and not _DISIL.search(oteki))
+        # "The old lady dances with the bride" (1 Ocak): iki kadından yaşlı olanı ikinci kişidir
+        ninesi = _DISIL.search(tarif)
+        if _YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki) and not re.search(rf"\b(?:an?|another|two|other)\s+(?:old|elderly|aged)\s+{'(?:wom[ae]n|lad(?:y|ies))' if ninesi else 'm[ae]n'}\b", metin.replace(tarif, " "), re.I):
+            metin = re.sub(rf"\b(the)\s+(?:(?:little|tiny|kind|frail)\s+)?(?:old|elderly|aged)\s+{'(?:woman|lady)' if ninesi else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
     sozler += [y for x in _MESLEK_ESI if x[0] == m[1].split()[-1].lower() for y in x[1:] if not re.search(rf"\b{y}\b", oteki, re.I)] if not hayvan else []
     if (kisalt := _AILE_KISA.get(m[1].split()[-1].lower())) and not re.search(rf"\b{kisalt}\b", oteki):         # "Dad lifts her over the puddle"
         metin = re.sub(rf"\b(?:((?:[Hh]er|[Hh]is|[Tt]heir|[Tt]he)\s+)(?i:{kisalt})|{kisalt})\b", lambda x: (x[1] or f"{'The' if re.search(r'(?:^|[.!?] )$', metin[:x.start()]) else 'the'} ") + m[1].strip(), metin)

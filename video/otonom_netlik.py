@@ -1177,6 +1177,48 @@ def yerindeki_esya(metin: str) -> str:
     return re.sub(_ZEMINDE_YATAN.format(re.escape(ad)), lambda m: f"{m['basi']}{yer[1]}", metin)
 
 
+_COCUGU = re.compile(r"\b(?:son|daughter|grandson|granddaughter|boy|girl|child|toddler|baby|\d{1,2}-year-old|(?:five|six|seven|eight|nine|ten|eleven|twelve)[- ]year)", re.I)
+_BUYUKLER = (("parents", "father mother dad mom mum papa mama"), ("grandparents", "grandfather grandmother grandpa grandma granddad granny"))
+
+
+def aile_adiyla(metin: str) -> str:
+    """"The newborn asleep between its parents", "he hugs his children" (1 Ocak): sahnede adı yazılan ikinci ve üçüncü kişinin kendisidir. "Parents" ve "children"
+    kalabalık sözü olduğundan sahneye yeni insanlar isteniyor, kişi ve el soruları düşüyordu."""
+    def sahne(s: str) -> str:
+        m = re.search(r"Second character:\s+(the\s+([^,.]+)),([^.]*)\.\s*Third character:\s+(the\s+([^,.]+)),([^.]*)\.", s)
+        if not m:
+            return s
+        adlar, ikisi = (m[2].split()[-1].lower(), m[5].split()[-1].lower()), f"{m[1]} and {m[4]}"
+        sozler = next(([cogul] for cogul, tekler in _BUYUKLER if all(x in tekler.split() for x in adlar)), [])
+        if all(_COCUGU.search(f"{ad} {tarif}") for ad, tarif in zip(adlar, (m[3], m[6]))):
+            sozler = ["children", "kids", "grandchildren", "little ones"]
+        if not sozler:
+            return s
+        is_ = re.sub(rf"\b(the|his|her|its|their)\s+(?:(?:two|both|young|little|small|old|tired|happy)\s+){{0,2}}(?:{'|'.join(sozler)})\b(?!['’])", lambda x: ("T" if x[1][0].isupper() else "t") + ikisi[1:],
+                     s[m.end():], flags=re.I)
+        return s[:m.end()] + is_
+    return "|||".join(sahne(s) for s in metin.split("|||"))
+
+
+def tekerlekli(metin: str) -> str:
+    """Bir sahnede "her racing wheelchair" diye oturduğu sandalye öbür sahnelerde anılmayınca kahraman ayakta çiziliyordu: kişi cümlesine yazılır, ana karede de oturur."""
+    if not re.search(r"\bwheelchair\b", metin, re.I):
+        return metin
+    ilk = metin.split(".")[0].strip()
+    zamir = "her" if re.search(r"\b(?:woman|girl)\b", ilk, re.I) else "his" if re.search(r"\b(?:man|boy)\b", ilk, re.I) else ""
+    sahneler = metin.split("|||")
+    if not zamir or re.search(r"\bwheelchair(?!\s+(?:racer|user|athlete|player|dancer|basketball))\b", ilk, re.I) or not all(s.strip().startswith(ilk) for s in sahneler) or not (yer := re.search(r",\s*wearing\b", ilk)):
+        return metin
+    isler = " ".join(s.strip()[len(ilk):] for s in sahneler)
+    kendi = re.search(rf"\b{'She' if zamir == 'her' else 'He'}\b[^.!?]*?\b{zamir}\s+((?:[\w-]+\s+){{0,3}}?)wheelchair\b", isler)
+    # Ayağa kalkan ya da başkasını iten kahraman sandalyede değildir
+    if not kendi or re.search(r"\b(?:stands?|rises?|gets?|climbs?|walks?|runs?|lies|lying|falls?|jumps?|dances?|standing|walking|running)\b", " ".join(re.findall(r"\b(?:He|She)\b[^.!?,]*", isler))) \
+            or re.search(r"Second character:\s+the\s+[^.]*\bwheelchair\b", metin, re.I):
+        return metin
+    yeni = f"{ilk[:yer.start()]}, sitting in {'an' if re.match('[aeiou]', kendi[1], re.I) else 'a'} {kendi[1]}wheelchair{ilk[yer.start():]}"
+    return "|||".join(s.replace(ilk, yeni, 1) for s in sahneler)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
@@ -1184,10 +1226,11 @@ def cizilir(metin: str) -> str:
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven,
-    gelip sarılan kişi, kumaşından kopup uçuşan iplik, kimsenin dokunmadığı eşyanın yeri."""
+    gelip sarılan kişi, kumaşından kopup uçuşan iplik, kimsenin dokunmadığı eşyanın yeri,
+    "parents" ve "children" diye anılan iki kişi, tekerlekli sandalyede oturan kahraman."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya):
+                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli):
         metin = kural(metin)
     return metin

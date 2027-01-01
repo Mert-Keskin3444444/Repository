@@ -124,6 +124,11 @@ def test_ikinci_kisi_es_anlamli_sozle_anilinca_kendi_adini_alir(ikinci, once, so
     assert k.ikinciyi_adiyla(f"{bas} {once}", ikinci) == f"{bas} {sonra}"
 
 
+@pytest.mark.parametrize("bas, sonuc", [("A bride, a woman in her late 20s, wearing a dress.", "The grandmother dances with the bride."), ("A nurse, a woman in her 70s.", "The old lady dances with the bride.")])
+def test_iki_kadindan_yaslisi_ikinci_kisidir(bas, sonuc):
+    assert k.ikinciyi_adiyla(f"{bas} The old lady dances with the bride.", "the grandmother, a woman in her 80s, tiny and hunched.") == f"{bas} {sonuc}"
+
+
 def test_yavru_hayvan_gercek_bedeniyle_ve_annesi_kendi_turuyle_cizilir():
     yavru, bas = "the cub, a tiny fluffy snow leopard cub.", "A snow leopard, thick grey fur."
     assert "a true snow leopard cub" in k.gercek_beden(yavru) and "a true wolf pup" in k.gercek_beden("the pup, a tiny grey wolf pup.")

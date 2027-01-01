@@ -37,7 +37,9 @@ const yavaslik = () => Math.min(8, Math.max(1, Math.min(...[1, 2, 3].map(() => s
 const agirMi = (f, yazi, sinir = SINIR) => sure(f, yazi) > sinir && sure(f, yazi) > sinir * yavaslik();
 
 test("ağır işlev ölçüsü makinenin yavaşlığını ve durmasını bağışlar, kilitlenmeyi bağışlamaz", () => {
-  const calis = (ms) => () => { for (const t = performance.now(); performance.now() - t < ms;); };
+  // İşlemci süresiyle çalışır: duvar saatiyle dönünce, araya başka iş giren makinede istenen süre işlemcide hiç geçmedi (1 Ocak, CI)
+  const islemci = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+  const calis = (ms) => () => { for (const t = performance.now(), c = islemci(); performance.now() - t < ms || islemci() - c < ms;); };
   const dur = (ms) => () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   assert.equal(agirMi(calis(5), "", 40), false);
   assert.equal(agirMi(dur(120), "", 40), false);

@@ -2506,3 +2506,14 @@ def test_elini_uzatan_ve_ikisi_baskasi_degildir(olay, baskasi):
     """"The coach puts a hand on his shoulder": sahipsiz el sanılıp kişi, el ve ayak soruları hiç sorulmuyordu (1 Ocak)."""
     bas, koc = "A footballer, a teenage boy of sixteen, wearing a red jersey. A muddy pitch.", "the coach, a man in his 50s, wearing a navy tracksuit."
     assert d._baskasi(bas, olay, koc) is baskasi
+
+
+def test_satranc_tasi_ve_yenidogan_baskasi_degildir():
+    """"He moves the knight": taş şövalye, "the newborn" başka bir bebek sanılıp kişi ve el soruları düşüyordu (1 Ocak)."""
+    usta, oglan = "An old chess player, a man in his 80s, wearing a cardigan. A park with stone chess tables.", "the boy, a 9-year-old boy, wearing a green hoodie."
+    assert not d._baskasi(usta, "He moves the knight and leans back.") and not d._baskasi(usta, "The boy knocks over the king and laughs.", oglan)
+    assert d._baskasi("A farmer, a man in his 40s, wearing a shirt. A castle yard.", "The knight rides toward him.")
+    bebek, baba, anne = "A newborn baby, chubby cheeks, wrapped in a white blanket. A hospital room.", "the father, a man in his 30s, wearing a shirt.", "the mother, a woman in her 30s, wearing a gown."
+    sorular = d.sahne_sorulari(bebek, "The three of them lie on the bed, the newborn asleep between the father and the mother. Wide shot, eye-level.", baba, "", "", anne)
+    assert {"kisi", "el"} <= {x[0] for x in sorular}
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(bebek, "The whole family laughs. Wide shot, eye-level.", baba, "", "", anne)}
