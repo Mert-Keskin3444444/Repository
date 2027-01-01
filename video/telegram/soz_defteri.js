@@ -124,7 +124,7 @@ export const DEFTER = [
   ["fikirler | defterde ne var | yazdığım fikirleri göster | aklıma gelenleri aç | not ettiklerim nerde | kaydettiğim konular", [ekran("fikirler")]],
   ["yardım | ne yapcam bilmiyorum | nasıl kullanılıyo bu | nereden başlıcam | bana anlat nasıl çalışıyo | kullanmayı öğret", [ekran("rehber")]],
   ["nerede kalmıştık | en son ne yapıyoduk | yarım kalan ne vardı", [ekran("nerede_kaldik")]],
-  ["yeni ne eklendi | bota ne geldi | yenilikler | son güncelleme ne", [ekran("yenilikler")]],
+  ["yeni ne eklendi | bota ne geldi | yenilikler | son güncelleme ne | en son ne değişti sende | kendini güncelledin mi", [ekran("yenilikler")]],
   ["bot nasıl | sistem sağlam mı | bir sorun var mı sistemde | anahtarlar çalışıyo mu | bozuk bir şey var mı sende | her yer çalışıyo mu", [ekran("sistem")]],
   ["yanlış okuyo kelimeyi | kelimeyi yanlış okuyo nereden düzeltiyoduk | adı yanlış söylüyo | telaffuzu bozuk | şu kelimeyi böyle okusun | ismi düzgün okumuyo | söyleyişi yanlış", [ekran("okunus_defteri")]],
   ["başlıklar tutmuyo | başlığı kötü olanlar | yeni başlık öner | tıklanmıyo videolar", [ekran("yeni_baslik")]],

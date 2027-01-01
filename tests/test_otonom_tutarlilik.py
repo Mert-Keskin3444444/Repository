@@ -85,6 +85,84 @@ def test_baska_yerdeki_sahne_ana_mekani_tasimaz():
         assert k.yerlere_ayir(x) == (b, b, o, s, [""] * 2)
 
 
+def test_yalniz_ilk_sahnesi_ana_mekanda_olan_filmin_mekani_da_ayrilir():
+    """226. prova, 1 Ocak: atölye tek sahnede geçtiği için ana kare yersiz çiziliyor, denetçi olay yerine "Interior of a rustic wooden workshop" cümlesini soruyordu."""
+    kadin, atolye, gol = "A woman in her 30s, wearing a tunic.", "Interior of a wooden workshop. The workbench stands on the left.", "Elsewhere, on the muddy lake shore."
+    film = [f"{kadin} {atolye} She sands the boat. {STIL}.", f"{kadin} {gol} She pushes the boat. {STIL}.", f"{kadin} {gol} She smiles. {STIL}."]
+    kahraman, bas, ozel, _, yerler = k.yerlere_ayir(film)
+    assert (kahraman, bas, ozel[0], yerler) == (kadin, f"{kadin} {atolye}", "She sands the boat.", ["", gol, gol])
+    # İkinci kişinin olayı dünyaya karışmaz, olayı ayrılamayan sahne olduğu gibi kalır
+    film[0] = f"{kadin} {atolye} Second character: the boy, a boy of six, wearing a cap. The boy sands the boat. {STIL}."
+    assert k.yerlere_ayir(film)[1] == f"{kadin} {atolye}"
+    film[0] = f"{kadin} The boat floats. {STIL}."
+    assert k.yerlere_ayir(film)[1] == kadin
+
+
+def test_bel_ustu_karede_yerde_duran_esyanin_yarim_cumlesi_kalmaz():
+    bas = "An elderly woman in her 70s, wearing a navy blue dress. A wooden cottage. The unraveled sweater lies on the floor by the hearth."
+    metin = k.sahne_promptu(bas, "She knits. Waist-up medium shot, eye-level.", f"{STIL}.", k.KIMLIK)
+    assert "sweater" not in metin and "A wooden cottage." in metin
+    assert "The unraveled sweater lies on the floor" in k.sahne_promptu(bas, "She knits. Medium wide shot, eye-level.", f"{STIL}.", k.KIMLIK)
+
+
+@pytest.mark.parametrize("ikinci, once, sonra", [
+    ("the baby, a newborn infant, wrapped in a cloth.", "The wool settles over the infant's chest.", "The wool settles over the baby's chest."),
+    ("the grandson, a 5-year-old boy, wearing a shirt.", "He lifts the laughing child. The kid waves.", "He lifts the laughing grandson. The grandson waves."),
+    ("the nurse, a woman in her 30s, wearing a uniform.", "The lady helps him.", "The nurse helps him."),
+    ("the lamb, a tiny white newborn lamb.", "He wraps the baby in his cloak. The animal sleeps.", "He wraps the lamb in his cloak. The lamb sleeps."),
+    ("the robot, a small round white robot with one blue eye.", "The machine rolls next to him.", "The robot rolls next to him."),
+    ("the dog, a scruffy brown terrier.", "The pup wags its tail. The terrier digs.", "The dog wags its tail. The dog digs."), ("the bear, a huge brown bear.", "The cub hides behind the bear.", "The cub hides behind the bear."),
+    ("the dog, a scruffy brown terrier.", "The hound barks at the hounds.", "The hound barks at the hounds."),
+    ("the owl, a big white owl.", "The bird spreads a wing.", "The owl spreads a wing."), ("the owl, a big white owl.", "The bird joins the other birds.", "The bird joins the other birds."),
+    ("the granddaughter, a girl of six, wearing a dress.", "He crowns the little princess.", "He crowns the granddaughter."),
+    # Başka çocuk, çoğul, hayvan yavrusu ve adın kendisi değişmez
+    ("the grandson, a 5-year-old boy, wearing a shirt.", "Another child waves at the child.", "Another child waves at the child."),
+    ("the baby, a newborn infant, wrapped in a cloth.", "The children sing to her.", "The children sing to her."),
+    ("the boy, a 5-year-old boy, wearing a shirt.", "The boy feeds the baby elephant.", "The boy feeds the baby elephant.")])
+def test_ikinci_kisi_es_anlamli_sozle_anilinca_kendi_adini_alir(ikinci, once, sonra):
+    bas = "An elderly man in his 70s, wearing a green sweater."
+    assert k.ikinciyi_adiyla(f"{bas} {once}", ikinci) == f"{bas} {sonra}"
+
+
+@pytest.mark.parametrize("bas, sonuc", [("A bride, a woman in her late 20s, wearing a dress.", "The grandmother dances with the bride."), ("A nurse, a woman in her 70s.", "The old lady dances with the bride.")])
+def test_iki_kadindan_yaslisi_ikinci_kisidir(bas, sonuc):
+    assert k.ikinciyi_adiyla(f"{bas} The old lady dances with the bride.", "the grandmother, a woman in her 80s, tiny and hunched.") == f"{bas} {sonuc}"
+
+
+def test_yavru_hayvan_gercek_bedeniyle_ve_annesi_kendi_turuyle_cizilir():
+    yavru, bas = "the cub, a tiny fluffy snow leopard cub.", "A snow leopard, thick grey fur."
+    assert "a true snow leopard cub" in k.gercek_beden(yavru) and "a true wolf pup" in k.gercek_beden("the pup, a tiny grey wolf pup.")
+    assert k.gercek_beden("the baby, a 6-month-old baby in a blanket.") == k.gercek_beden("the kid, a young boy of eight.") == ""
+    assert k.ikinciyi_adiyla(f"{bas} The mother licks the baby's head.", yavru) == f"{bas} The mother snow leopard licks the cub's head."
+
+
+def test_kahraman_ayni_isin_baska_adiyla_anilinca_tarifteki_adini_alir():
+    """"The dancer bows" balerinin filminde ikinci bir dansçı sayılıyordu (1 Ocak)."""
+    def ozel(tarif, olay, yan=""):
+        return k.yerlere_ayir([f"{tarif} An empty stage. {yan}{x} {STIL}." for x in (olay, "She waits.")])[2][0]
+    balerin = "A ballerina, a woman in her 20s, wearing a white tutu."
+    assert ozel(balerin, "The dancer bows.") == "The ballerina bows."
+    assert ozel(balerin, "The other dancers bow with the dancer.") == "The other dancers bow with the dancer."
+    assert ozel(balerin, "The dancer bows.", "Second character: the partner, a male dancer in his 20s, wearing black tights. ").endswith("The dancer bows.")
+
+
+def test_cocuklar_ve_ogretmenler_de_kalabalik_sayilir():
+    bas, robot = "A teenage girl, short blonde hair, wearing a red hoodie. A school hallway.", "the robot, a small round white robot."
+    for olay in ("The robot rolls next to her and the kids stare at it.", "The teachers clap."):
+        assert k._kalabalik(olay, bas, robot)[1] == "other people"
+        assert "other people besides the main character" in k.sahne_promptu(bas, f"{olay} Medium wide shot, eye-level.", f"{STIL}.", k.KIMLIK, robot)
+    for olay in ("The cat's eyes half-open, revealing deep amber pupils.", "She nurses the lamb."):
+        assert k._kalabalik(olay, bas, robot) == ("", "")
+    assert k._kalabalik("The kids laugh.", "A 9-year-old boy, short hair.", "the sister, a 7-year-old girl.") == ("", "")       # kahramanla kardeşi
+
+
+def test_cocuk_kahramanin_sahnesinde_cocuk_sozu_ikinci_kisiye_gecmez():
+    metin = "A 10-year-old girl, wearing a red coat. The child waves. The elder nods."
+    assert k.ikinciyi_adiyla(metin, "the grandfather, an elderly man in his 70s, wearing a cap.") == metin.replace("The elder", "The grandfather")
+    ikizler = "An elderly man in his 70s. Third character: the boy, a boy of six. The child waves."
+    assert k.ikinciyi_adiyla(ikizler, "the granddaughter, a girl of eight, wearing a dress.") == ikizler
+
+
 @pytest.mark.parametrize("adet", [2, 3])
 def test_eski_duzende_inside_ile_baslayan_eylem_yeni_yer_sayilmaz(adet):
     eylem = ["He runs. Dust rises", "Inside the workshop, he leaps over the bench. Tools fall", "He stops. Wind blows"][:adet]
@@ -1087,13 +1165,16 @@ def test_kalabalik_ana_gorselden_kopyalanmaz(cumle, var):
     # Yüzlerce askerin gemi çektiği sahnede yalnız kahraman çizildi: ana görselde kimse yoktu (24 Aralık denemesi)
     p = k.sahne_promptu(f"{KAHRAMAN}. {DUNYA}.", f"{cumle} Dust rises.", f"{STIL}.")
     bas = k.BUYUK_BASI if any(x in cumle.lower() for x in ("hundreds", "crowd", "army", "dozens")) else k.KALABALIK_BASI
-    bas = bas.format("other animals" if "horses" in cumle else "other people")
+    bas = bas.format("horses" if "horses" in cumle else "other people")
     assert p.startswith(bas + cumle) is var and ("are new in this shot." in p) is var
     assert ("Same objects" in p) is not var and ("only once" in p) is not var and p.count(cumle) == 1 and "Dust rises." in p
 
 
 def test_cogul_ikinci_kisi_ve_robotlar_kalabalikta_dogru_anilir():
     bas = f"{KAHRAMAN}. {DUNYA}."
+    # 207. prova (1 Ocak): "many other animals" kuşların yanına koyun ve dana doldurdu
+    assert k._kalabalik("Thousands of tiny glowing birds erupt from the shadows.", bas)[1] == "birds"
+    assert k._kalabalik("Dozens of horses gallop past it.", "A black horse with a white star. A wide plain.")[1] == "other horses"
     cocuklar = "the village children, three small children in wool coats."
     assert k._kalabalik("The village children tug his sleeve.", bas, cocuklar) == ("", "")
     assert k._kalabalik("The men shake hands.", bas, COBAN) == ("", "")
@@ -2928,12 +3009,25 @@ def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
     assert metin.startswith(basi)
 
 
+@pytest.mark.parametrize("bas,ikinci,once,sonra", [
+    ("A girl of seven, wearing a yellow raincoat.", "the father, a man in his 30s, wearing a grey t-shirt.", "Dad lifts her over the puddle, Daddy laughs.", "The father lifts her over the puddle, the father laughs."),
+    ("A girl of seven, wearing a yellow raincoat.", "the grandmother, an old woman, wearing a shawl.", "She hugs Grandma. Her Granny smiles.", "She hugs the grandmother. Her grandmother smiles."),
+    ("A lighthouse keeper, a man in his 70s, wearing a navy blue sweater.", "the captain, a man in his 50s, wearing a dark coat.", "The sailor shakes the keeper's hand.", "The captain shakes the keeper's hand."),
+    # Eşyanın tarifindeki "child's" kişi sayılmaz
+    ("An elderly shoemaker, a man in his 70s, wearing an apron. Key object: the boot, a small red child's boot.", "the little girl, a 6-year-old girl, wearing a yellow coat.",
+     "He slips the boot onto the child's foot.", "He slips the boot onto the little girl's foot.")])
+def test_ikinci_kisi_aile_ve_meslek_adiyla_da_odur(bas, ikinci, once, sonra):
+    assert k.ikinciyi_adiyla(f"{bas} {once}", ikinci) == f"{bas} {sonra}"
+
+
 @pytest.mark.parametrize("tarif, basi", [
     ("A female boxer in her late twenties, muscular, with a shaved head, wearing a purple top.", " with a shaved head"), ("A gaunt bald man of seventy, wearing a black coat.", " with a bald head"),
     ("A woman with her head shaved, wearing a robe.", " with a shaved head"), ("A boy with a buzz cut, wearing a shirt.", " with a buzz cut"),
     ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", " with two brown braids"),
     ("A nurse with a tight blond bun, wearing a dress.", " with a tight blond bun"), ("A little girl of six with brown pigtails, wearing a coat.", " with brown pigtails"),
     ("An old man with short grey hair and a thick white beard, wearing a coat.", " with short grey hair"), ("A man with a bald head and a long red beard, wearing a kilt.", " with a bald head"),
+    ("An explorer, a woman in her 20s, freckled face, red braid, wearing a shirt.", " with a red braid"), ("A woman, auburn afro, wearing a coat.", " with an auburn afro"),
+    ("the little girl, a 6-year-old girl, two brown pigtails, wearing a yellow coat.", " with two brown pigtails"), ("the boy, a small boy, one long black braid, wearing a vest.", " with one long black braid"),
     ("the baker, an old man eating a bun, wearing an apron.", ""), ("A woman wearing a coat with a braid on the sleeve.", "")])
 def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
     assert k._basi(tarif) == basi
@@ -4245,7 +4339,7 @@ def test_fil_ve_robotla_insan_dizden_yukari_cizilir(kahraman, genis):
 
 def test_beden_sifati_sacin_onune_yazilmaz():
     m = k.sahne_promptu("A samurai of forty, stocky, black topknot, wearing a dark blue kimono. A snowy grove.", "The samurai faces the rival. A wide shot.", "Film look.", k.KIMLIK, DUELLO_RAKIBI)
-    assert "with black topknot in a dark blue kimono" in m and "stocky, black topknot in" not in m
+    assert "with a black topknot in a dark blue kimono" in m and "stocky, black topknot in" not in m
 
 
 def test_hayvanli_sahnede_yuzun_insan_oldugu_soruyla_sorulur():
@@ -4381,3 +4475,34 @@ def test_virgulden_onceki_insanin_eli_kanat_olmaz(olay, sonuc):
     """Elini uzatan kız "crouches with both wings folded at its sides" oldu (1 Ocak)."""
     assert k.kusun_isi("the duckling, a tiny yellow duckling.", olay, "Real live-action film frame.", "A girl of 8, black bob.", True) == sonuc
 
+
+@pytest.mark.parametrize("uzun, kisa, en_kisa", [
+    ("Interior of a vast, ancient sand-filled cavern, floor covered in fine golden silt.", "Interior of a vast, ancient sand-filled cavern.", "Interior of a cavern."),
+    ("The wet deck of an old white river ferry at night in heavy rain, lights.", "The wet deck of an old white river ferry at night in heavy rain.", "The wet deck of an old white river ferry at night in heavy rain."),
+    ("Interior of a small, dim, dusty attic, wooden beams.", "Interior of a small, dim, dusty attic.", "Interior of an attic."), ("A forest, tall pines.", "A forest.", "A forest.")])
+def test_kisalan_yer_cumlesi_mekanin_adini_dusurmez(uzun, kisa, en_kisa):
+    """217. prova (1 Ocak): mağaranın adı düşünce son sahnenin metninde "Interior of a vast." kaldı."""
+    assert k._mekan_basi(uzun) == kisa and k._mekan_basi(kisa) == en_kisa and k._mekan_basi(en_kisa) == en_kisa
+
+
+
+def test_sinira_sigmayan_metinde_mekanin_adi_kalir():
+    """217. prova (1 Ocak): "Interior of a vast, ancient sand-filled cavern" düşüyor, yüzdeki ışığı anlatan cümle kalıyordu."""
+    bas = ("A man in his mid 20s, athletic build, tan skin, short dark hair, intense amber eyes, wearing a dusty teal linen shirt with a high collar, rugged brown canvas trousers, and worn leather boots, an orange scarf around his neck. "
+           "Interior of a vast, ancient sand-filled cavern, floor covered in fine golden silt. The magic lamp lies on the central stone pedestal. The tunnel lies on the left, the limestone wall stands on the right. Pale daylight, dusty air.")
+    sahne = ("He is lifted high, enveloped by the smoke spirit, shoulders trembling. His boots are off the ground, held up by the smoke spirit's two large smoke hands. His expression shifts to profound awe, eyes brimming with wonder. "
+             "The smoke spirit rises upward, its lower half dissolving into ethereal smoke. The magic lamp glimmers on the central stone pedestal. The shaded side of his face is still softly lit. Medium wide shot, eye-level, gentle push-in.")
+    cin = "the smoke spirit, a colossal man with smoky blue skin, broad bare shoulders, below the waist only blue smoke trailing from the lamp."
+    lamba = "the magic lamp, a palm-sized, long-necked brass magic lamp with intricate worn patterns etched on its surface."
+    metin = k.sahne_promptu(bas, sahne, "Real live-action fantasy film frame, soft natural backlight, real costume fabric and creature detail, true-to-life colors, film grain.", k.KIMLIK, cin, lamba)
+    assert "Interior of a vast, ancient sand-filled cavern" in metin and len(metin) <= k.PROMPT_HARF
+    assert "The tunnel lies on the left" in metin          # önce sahnenin aynen söylediği lamba cümlesi düşer
+
+
+@pytest.mark.parametrize("nesne, olay, var", [
+    ("the dough, a large soft ball of pale dough", "She slides the baked loaf out of the oven.", False), ("the dough, a large soft ball of pale dough", "She shapes the dough into a loaf.", True),
+    ("the dough, a large soft ball of pale dough", "She wipes her hands.", True), ("the clay, a wet lump of brown clay", "He lifts the finished vase to the light.", False),
+    ("the yarn, a ball of blue yarn", "She wraps the scarf around the boy.", False), ("the bell, a small bronze bell", "He rings it under the tree.", True)])
+def test_donusen_esya_yeni_halinin_yaninda_durmaz(nesne, olay, var):
+    sahne = f"A baker, a woman in her 50s, wearing a blue apron. Interior of an old bakery with a tree at the door. Key object: {nesne}. {olay} Medium wide shot, eye-level."
+    assert bool(k.nesne_ayir([sahne])[1][0]) is var

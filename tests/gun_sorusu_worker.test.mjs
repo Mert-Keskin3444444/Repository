@@ -14,12 +14,17 @@ const SORULAR = {
   link: ["son videonun linkini at", "son videonun linki ne", "son videonun youtube linkini yollasana"],
   onay: ["onay bekleyen var mı", "kaç video onay bekliyor", "onayımı bekleyen video var mı"],
   kusur: ["son videoda ne kusur vardı", "son videoda hata var mı", "son videodaki kusurlar neler"],
+  otopilot: ["otopilot açık mı", "otopilot çalışıyo mu hala", "otopilotum ne durumda", "otopilot durdu mu"],
+  baglanti: ["youtube bağlantısı koptu mu", "youtube hesabı duruyo mu", "youtube bağlı mı"],
+  ulasti: ["instagram'a gitti mi", "youtube'a yüklendi mi", "tiktoka yüklendi mi", "instaya düştü mü", "video yüklendi mi"],
+  yaptigi: ["bugün ne yaptın", "bugün kendinde ne düzelttin", "en son hangi hatayı düzelttin", "ne öğrendin bugün", "bu hafta neleri onardın"],
+  acilmadi: ["pod niye açılmadı", "deneme niye olmadı", "bugünkü video niye gecikti", "vds niye hala açılmadı"],
 };
 const BASKA = [
   "bugün kaç video yapabiliriz", "bugün 3 video yap", "bugün video çıksın", "bugün kaç video çıksın", "son videoyu sil", "son videoyu tekrar yükle", "deneme videosu yap", "yeni deneme ne zaman yapalım", "dün sildim videoyu",
   "son videoda kadının kolu iki tane çıkmış", "son videoda hata var", "son video niye izlenmiyor", "son videoda ne anlatıyor", "rakip kanalın kaç abonesi var", "kaç abone lazım para kazanmak için", "bugün kaç para kazandım",
   "bugün kaç balık tuttu", "bugün ne kadar yürüdü balıkçı", "ilk denemede kaç kere düştü çocuk", "bir deneme uçuşu ne zaman kalkıyor", "dün gece kaç saat uyudu", "bugün çamaşır makinesi bitti mi", "bugün siteye kaç kişi girdi", "bugün kaç fotoğraf yüklendi",
-  "videonun sonunda linki göster", "onayla", "onay verdim yayınla", "bitti mi", "yemek hazır mı", "maç bitti mi", "çocuk okuldan onay bekliyor mu", "en son ne dedim", "kuyrukta kaç video var", "video ne zaman bitecek", "bugün hava nasıl", "",
+  "videonun sonunda linki göster", "onayla", "onay verdim yayınla", "bitti mi", "yemek hazır mı", "maç bitti mi", "çocuk okuldan onay bekliyor mu", "en son ne dedim", "kedi videosu tiktok'a gitti mi", "çocuk okula gitti mi", "kargo yüklendi mi", "bugün ne yaptın okulda", "ne yaptın sen", "bugün ne yapsak", "çocuk bugün ne öğrendi", "son sahneyi düzelttin mi", "sesi düzelttin mi bugün", "instagram'a at", "otopilot ne işe yarıyor", "otopilotu aç", "YouTube oturumu", "youtube'u bağla", "youtube nasıl bağlanır", "kapı niye açılmadı", "çocuk niye gelmedi", "bugün niye gelmedi okula", "kuyrukta kaç video var", "video ne zaman bitecek", "bugün hava nasıl", "",
 ];
 
 test("günlük soru türüyle tanınır; iş emri, hikâye cümlesi ve başka nesnenin sorusu tanınmaz", () => {
@@ -38,6 +43,10 @@ test("video sayısı ve harcama sorulan döneme göre kayıttan sayılır", asyn
   assert.equal(await sor("dün kaç video yaptık"), `Dün 1 video bitti: "Dört", YouTube'a yüklenemedi.`);
   assert.match(await sor("bu hafta kaç video bitti"), /^Bu hafta 3 video bitti/);
   assert.match(await sor("son 7 günde kaç video bitti"), /^Son 7 günde 4 video bitti/);
+  assert.equal(await sor("geçen hafta kaç video yaptık"), 'Geçen hafta 1 video bitti: "Beş", yayında. Üretim kaydımın başı 02.01 13:00, öncesini sayamam.'); // Çarşambadan bakınca geçen hafta pazartesi 28 Aralık ile pazar 3 Ocak arasıdır
+  assert.equal(await sor("geçen ay kaç video bitti"), "Geçen ay biten video yok. Üretim kaydımın başı 02.01 13:00, öncesini sayamam.");
+  assert.doesNotMatch(await sor("geçen ay ne kadar harcadık", { pod_harcama: { gunler: { "2026-12-30": 5 } } }), /5\.00/); // podun gün kaydı 32 gün tutulur, ayın yarısı bütün ay sanılmaz
+  assert.equal(await sor("önceki gün kaç video bitti"), "Önceki gün biten video yok.");
   assert.equal(await sor("bugün video çıktı mı", { uretim_gecmis: [] }, {}, { uretilen: { ad: "Altı", yuzde: 40 } }), 'Bugün biten video yok. Şu an "Altı" üretiliyor, %40 bitti.');
   assert.equal(await sor("bugün ne kadar harcadım", {}, {}, { kira: 2.8 }), "Bugün 2 videonun çizimine $1.00 gitti. Disk kirası ayrıca günde $2.80.");
   assert.match(await sor("bugün ne kadar harcadım", { pod_harcama: { bas: 1, gunler: { "2027-01-05": 9, "2027-01-06": 1.6 } } }), /yaklaşık \$1\.60 gitti: 2 videonun çizimi \$1\.00, açılış ve bekleme \$0\.60/);
@@ -79,4 +88,38 @@ test("abone değişimi sorulan dönemin ölçümünden hesaplanır, ölçüm yok
   } finally {
     globalThis.fetch = ag;
   }
+});
+
+test("otopilotun hâli ve podun neden açılmadığı kayıttan söylenir; nedeni yazmıyorsa uydurulmaz", async () => {
+  const ts = SIMDI - SAAT, env = { DENEME_SAATLERI: "09:00,15:00" };
+  assert.match(await sor("otopilot açık mı"), /^Hayır, otopilot kapalı\./);
+  assert.match(await sor("otopilot kapalı mı"), /^Evet, otopilot kapalı\./); // söz sorulduğu yöne göre başlar
+  assert.match(await sor("otopilot kapalı mı", { otopilot: { acik: true, mod: "saat", saatler: ["10:00"] } }), /^Hayır, otopilot açık/);
+  assert.match(await sor("otopilot açık mı", { otopilot: { acik: true, mod: "saat", saatler: ["10:00"] } }), /^Evet, otopilot açık, saatleri 10:00\./);
+  assert.match(await sor("otopilot açık mı", { otopilot_deneme: { bas: 1 } }, env), /^Senin otopilotun kapalı\. Ekibin günlük denemeleri açık, saatleri 09:00, 15:00\./);
+  assert.equal(await sor("pod niye açılmadı", { pod_son: { ts, ok: false, neden: "boş H100 yok" }, pod_bekliyor: { ts } }), "Son pod isteği 06.01 12:00, açılamadı: boş H100 yok. 15 dakikada bir yeniden deniyorum, kart boşalınca kendim başlatırım.");
+  assert.equal(await sor("deneme niye olmadı", { pod_son: { ts: ts - 20 * SAAT, ok: true, neden: "açıldı" }, yazim_son: { ts, sonuc: "yazılamadı" } }), "Bugünkü son senaryo (06.01 12:00) yazılamadı. Son pod isteği 05.01 16:00, pod açıldı.");
+  assert.equal(await sor("pod niye açılmadı"), "Kayıtta pod açma isteği yok.");
+});
+
+test("videonun TikTok ve Instagram'a gidip gitmediği paylaşım kaydından söylenir", async () => {
+  const hesap = { baglantilar: [], hesaplar: [{ id: "h1", platform: "tiktok", kanal: "k1", acik: true }, { id: "h2", platform: "instagram", kanal: "k2", acik: false }] }, ts = SIMDI - SAAT;
+  const env = { CHAT_MEMORY: { get: async (k) => (k === "paylas:v2:meta" ? { baslik: "İki", ts } : null) } };
+  const isler = [{ v: "v1", h: "h1", durum: "hata", hata: "video çok uzun", ts: ts - SAAT }, { v: "v2", h: "h1", durum: "yayinda", ts: ts - SAAT, bitti: ts, link: "https://ornek.com/v" }];
+  assert.equal(await sor("tiktok'a gitti mi", { sosyal_hesap: hesap, sosyal_is: isler }, env), 'TikTok için son video "İki": yayında (06.01 12:00). https://ornek.com/v');
+  assert.equal(await sor("tiktok'a gitti mi", { sosyal_hesap: hesap, sosyal_is: isler.slice(0, 1) }, env), "TikTok için son video: yüklenemedi, nedeni: video çok uzun.");
+  assert.match(await sor("instagram'a gitti mi", { sosyal_hesap: hesap, sosyal_is: isler }, env), /^Instagram hesabına daha video gönderilmedi\. Instagram hesabında yükleme kapalı/);
+  assert.match(await sor("instagram'a gitti mi", {}, env), /^Bağlı Instagram hesabı yok/);
+  assert.match(await sor("youtube'a yüklendi mi", {}, env), /^Son video "Bir": onayını bekliyor/);
+});
+
+test("bugün ne düzelttiği ve ne öğrendiği hata defterinden ve alıştırma kaydından söylenir", async () => {
+  const defter = [{ imza: "a", yer: "Takvim ekranı", durum: "onarildi", degisti: SIMDI - 30 * SAAT }, { imza: "b", yer: "Kuyruk ekranı", durum: "onarildi", degisti: SIMDI - SAAT }, { imza: "c", yer: "Yedek ekranı", durum: "birakildi", degisti: SIMDI - SAAT }];
+  const env = { CHAT_MEMORY: { get: async (k) => (k === "hata_defteri" ? defter : null) } };
+  const kv = { asistan_alistirma: { gunler: [{ gun: "2027-01-06", ogrendi: 7 }, { gun: "2027-01-05", ogrendi: 2 }] }, asistan_ders: { dersler: [{ ts: SIMDI - SAAT }, { ts: SIMDI - SAAT, kendi: true }] } };
+  assert.equal(await sor("bugün kendinde ne düzelttin", kv, env), 'Bugün kodumda 1 işi bitirdim: "Kuyruk ekranı". Bugün seninle konuşurken 1 söz, kendi alıştırmamda 7 yeni soruluş öğrendim.'); // yapamadığı iş bitmiş sayılmaz
+  assert.equal(await sor("en son hangi hatayı düzelttin", kv, env), 'En son 06.01 12:00 "Kuyruk ekranı" işini bitirdim.');
+  assert.equal(await sor("ne öğrendin dün", kv, env), "Dün kendi alıştırmamda 2 yeni soruluş öğrendim.");
+  assert.match(await sor("bugün ne yaptın", kv, env), /^Bugün 2 video bitti.*Bugün kodumda 1 işi bitirdim/);
+  assert.equal(await sor("bugün ne onardın", {}, { CHAT_MEMORY: { get: async () => null } }), "Bugün kodumda bitirdiğim onarım yok.");
 });

@@ -2437,3 +2437,83 @@ def test_hayvanla_calisan_ve_hayvan_kiligindaki_insan_kisi_sayilir(kahraman):
 def test_oglak_cocuk_degildir():
     assert d._insan("the kid, a tiny white baby goat.") == 0 and d._insan("the kid, a 7-year-old boy.") == 1 and d._insan("the kid, a young goat herder.") == 1
 
+
+@pytest.mark.parametrize("olay, sorulur", [
+    ("He ties the rope to the iron bollard with a sailor's knot.", True), ("He holds a shepherd's crook.", True), ("He opens an old captain's chest.", True),
+    ("He puts on the captain's hat.", False), ("He shakes the sailor's hand.", False), ("He holds a sailor's hand.", False)])
+def test_meslegin_adini_tasiyan_esya_kisi_degildir(olay, sorulur):
+    """"a sailor's knot" denizci sayılıyor, o sahnede kişi ve el hiç sorulmuyordu (1 Ocak)."""
+    sorular = d.sahne_sorulari("A man in his 50s, short grey beard, wearing a navy sweater and black trousers.", olay + " Medium shot, eye-level.")
+    assert any(x[0] == "kisi" for x in sorular) is sorulur
+
+
+def test_tek_kisilik_masa_ve_asansordeki_yabanci_baskasi_degildir():
+    """213. ve 215. provalar (1 Ocak): "single-person wooden table" ile "comfort from the stranger" yüzünden kişi ve el hiç sorulmuyordu."""
+    terzi = "An elderly man in his 70s, wearing a grey wool coat. Interior of a tailor shop. The empty single-person wooden table stands on the left."
+    kadin, yasli = "A woman in her late 20s, wearing a green silk blouse. Interior of an elevator.", "the old man, an elderly man in his 70s, wearing a navy sweater."
+    soru = "She leans her head against the old man's shoulder, seeking comfort from {} stranger. Medium shot."
+    salon = "A young woman in her early 20s, wearing a red jersey. Interior of a basketball arena, bright white spectator seating in the background."
+    assert not d._baskasi(salon, "She dribbles the basketball. Medium shot.")
+    assert not d._baskasi(terzi, "He sews a small piece of fabric. Medium shot.") and not d._baskasi(kadin, soru.format("the"), yasli)
+    assert d._baskasi(kadin, soru.format("a"), yasli) and d._baskasi(kadin, "The stranger looks at her. Medium shot.")
+
+
+def test_yavru_hayvan_turuyle_sorulur():
+    """"the cub, a tiny fluffy snow leopard cub": türü virgülden sonra yazar; karede olup olmadığı hiç sorulmuyordu (1 Ocak)."""
+    yavru = "the cub, a tiny fluffy snow leopard cub."
+    sorular = d.sahne_sorulari("A snow leopard, thick grey fur. A snowy cliff.", "The cub slips, the big cat grabs it. Medium wide shot, eye-level.", yavru)
+    assert d._tur(yavru) == "snow leopard cub" and ("tur", d.NESNE.format("a snow leopard cub"), True) in sorular
+    assert d._tur("the kid, a young boy of eight.") == d._tur("the baby, a 6-month-old baby in a blanket.") == ""
+
+
+def test_ikizler_ve_yeni_evliler_kendileridir():
+    ikiz = "Two brothers, 8-year-old twin boys with curly red hair, both wearing blue overalls. A dusty attic."
+    assert not d._baskasi(ikiz, "The twins push the lid open. Both kids laugh.") and d._baskasi(ikiz, "A man opens the door.")
+    assert not d._baskasi("A bride, a woman in her 20s, wearing a white dress. A village square.", "The newlyweds dance.", "the groom, a man in his 20s, wearing a dark blue suit.")
+    for ikisi in ("The elderly couple sit side by side.", "The two of them dance slowly.", "Both of them laugh.", "The pair of them wave."):
+        assert not d._baskasi("A bride, a woman in her 20s, wearing a white dress. A village square.", ikisi, "the groom, a man in his 20s, wearing a dark blue suit."), ikisi
+
+
+def test_giysisinden_bilinen_meslek_kahramanin_kendisidir():
+    bas = "A woman in her 40s, curly black hair, wearing a white doctor's coat and blue trousers. A log cabin."
+    anne = "the mother, a woman in her 30s, brown hair, wearing a grey shawl."
+    assert not d._baskasi(bas, "The mother hugs the doctor.", anne) and d._baskasi(bas, "The mother hugs the nurse.", anne)
+
+
+@pytest.mark.parametrize("olay", ["The child claps.", "The kid jumps over the puddle."])
+def test_tek_cocuk_kahraman_cocuk_diye_anilinca_sayilir(olay):
+    bas = "A 10-year-old girl, brown hair, wearing a red coat. A workshop."
+    assert not d._baskasi(bas, olay) and d._baskasi(bas, "Another child claps.")
+
+
+def test_iki_yaslinin_birlikte_anilmasi_baska_kisi_degildir():
+    bas, yan = "An elderly man in his 70s, wearing a green sweater. A workshop.", "the old friend, an elderly man in his 70s, wearing a cap."
+    assert not d._baskasi(bas, "Both elders laugh. The two old friends hug.", yan)
+
+
+def test_kiz_kardes_ikinci_kopek_sayilmaz():
+    """"He and his sister follow the dog": "sister" hayvanın kardeşi sanılıp tek köpek sorusu düşüyordu (1 Ocak)."""
+    bas, kiz, kopek = "A man in his 30s, wearing a beige shirt. A maze of stone alleys.", "the sister, a woman in her 20s, wearing a white blouse.", "the dog, a scruffy brown terrier."
+    sorular = [s[1] for s in d.sahne_sorulari(bas, "He and his sister follow the dog through the alley.", kiz, "", "", kopek) if s[0] == "ikiz"]
+    assert sorular == ["Can you see more than one dog in this image?"]
+    assert not [s for s in d.sahne_sorulari(bas, "The dog plays with another dog.", kiz, "", "", kopek) if s[0] == "ikiz"]
+
+
+@pytest.mark.parametrize("olay, baskasi", [
+    ("The coach puts a hand on the boy's shoulder and points at the goal.", False), ("The coach throws an arm around him.", False), ("He holds out a hand to the coach.", False),
+    ("A hand lands on his shoulder.", True), ("He holds a hand.", True), ("The two footballers hug.", False), ("The two friends laugh.", False), ("The two soldiers look at him.", True)])
+def test_elini_uzatan_ve_ikisi_baskasi_degildir(olay, baskasi):
+    """"The coach puts a hand on his shoulder": sahipsiz el sanılıp kişi, el ve ayak soruları hiç sorulmuyordu (1 Ocak)."""
+    bas, koc = "A footballer, a teenage boy of sixteen, wearing a red jersey. A muddy pitch.", "the coach, a man in his 50s, wearing a navy tracksuit."
+    assert d._baskasi(bas, olay, koc) is baskasi
+
+
+def test_satranc_tasi_ve_yenidogan_baskasi_degildir():
+    """"He moves the knight": taş şövalye, "the newborn" başka bir bebek sanılıp kişi ve el soruları düşüyordu (1 Ocak)."""
+    usta, oglan = "An old chess player, a man in his 80s, wearing a cardigan. A park with stone chess tables.", "the boy, a 9-year-old boy, wearing a green hoodie."
+    assert not d._baskasi(usta, "He moves the knight and leans back.") and not d._baskasi(usta, "The boy knocks over the king and laughs.", oglan)
+    assert d._baskasi("A farmer, a man in his 40s, wearing a shirt. A castle yard.", "The knight rides toward him.")
+    bebek, baba, anne = "A newborn baby, chubby cheeks, wrapped in a white blanket. A hospital room.", "the father, a man in his 30s, wearing a shirt.", "the mother, a woman in her 30s, wearing a gown."
+    sorular = d.sahne_sorulari(bebek, "The three of them lie on the bed, the newborn asleep between the father and the mother. Wide shot, eye-level.", baba, "", "", anne)
+    assert {"kisi", "el"} <= {x[0] for x in sorular}
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(bebek, "The whole family laughs. Wide shot, eye-level.", baba, "", "", anne)}
