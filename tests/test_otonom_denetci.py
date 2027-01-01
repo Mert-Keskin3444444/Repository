@@ -1912,6 +1912,29 @@ def test_iki_isli_cumlenin_son_isi(cumle, son):
     assert d.son_is(cumle) == son
 
 
+@pytest.mark.parametrize("cumle, yalin", [
+    ("The sick child reaches for the pouch with both hands.", "The child reaches for the pouch with both hands."),
+    ("She carefully lays her fingertips on the cat's neck, feeling the rapid vibration.", "She lays her fingertips on the cat's neck."),
+    ("He watches the descent from the cliff, shoulders dropping in sudden realization.", "He watches the descent from the cliff."),
+    ("The girl watches the gull from below, her shoulders relaxing with a sudden, joyful relief.", "The girl watches the gull from below."),
+    ("He pulls the bow across the strings, producing a sharp, resonant note.", "He pulls the bow across the strings."),
+    ("He stands in the light, shoulders dropping as tiny birds fly up.", "He stands in the light as tiny birds fly up."),
+    ("He holds the map with both hands, trembling slightly.", "He holds the map with both hands, trembling."),
+    # karede görünen söz kalır
+    ("A burst of water erupts from the sand, soaking the small fox.", ""), ("He runs from left to right, clutching the tightly closed box.", ""),
+    ("She smiles with her eyes wide open.", ""), ("He walks in the rain with care packages.", ""), ("", ""),
+    ("He watches the descent, shoulders dropping in sudden realization.", ""), ("The cat blinks slowly.", "")])      # geriye kalan her kareye uyar
+def test_karede_gorunmeyen_soz_sorudan_cikar(cumle, yalin):
+    """Doğru kare "the sick child", "in sudden realization" yüzünden kalıyordu: karede görünmeyen söz aranmaz (1 Ocak)."""
+    assert d.yalin_is(cumle) == yalin
+    assert d.baska_soz(cumle) == ([yalin] if yalin else [])
+
+
+def test_iki_isin_sonuncusu_da_yalin_sorulur():
+    assert d.baska_soz("He jumps off the bicycle and quickly runs up the stone stairway.") == [
+        "He quickly runs up the stone stairway.", "He jumps off the bicycle and runs up the stone stairway.", "He runs up the stone stairway."]
+
+
 def test_iki_isten_yalniz_sonunu_gosteren_kare_geri_cevrilmez(monkeypatch):
     """Tek kare iki işten birini gösterir: bütün cümle kalırsa son iş sorulur, geçerse ikinci soru sorulmaz (27 Aralık)."""
     torch = pytest.importorskip("torch")
@@ -2389,5 +2412,8 @@ def test_kabin_adi_verilen_esyada_gorunen_kap_sorulur():
     assert d.portre_sorulari(ilac) == [("nesne", "Can you see a small rectangular dark brown leather pouch in this image?", True)]
     assert d.cift_sorulari("A man in a coat.", "He holds the medicine.", ilac) == [("cift", "Are there two small rectangular dark brown leather pouches in this image?", False)]
     for nesne, ad in (("the mail bag, a worn brown leather mail bag with a brass buckle", "the mail bag"), ("the plant, a tiny green seedling in a glass jar", "the plant"),
-                      ("the seeds, a small, round, dented tin of seeds", "the seeds"), ("the heavy steel axe, a large, arm-long tool", "the heavy steel axe"), ("the brass bell", "the brass bell")):
+                      ("the seeds, a small, round, dented tin of seeds", "the seeds"), ("the heavy steel axe, a large, arm-long tool", "the heavy steel axe"), ("the brass bell", "the brass bell"),
+                      ("the milk bucket, a dented tin bucket with a wire handle", "the milk bucket"), ("the old map, a torn paper map", "the old map"), ("the father's letter", "the father's letter"),
+                      # kimin olduğu ve kaybolduğu karede görünmez: doğru düğme 0,53, tarifiyle 0,94
+                      ("the father's button, a small round polished brass button, scratched", "a small round polished brass button"), ("the lost key, a long rusty iron key", "a long rusty iron key")):
         assert d.portre_sorulari(nesne) == [("nesne", f"Can you see {ad} in this image?", True)]

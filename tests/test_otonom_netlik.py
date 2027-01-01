@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen  # noqa: E402
+from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
 from otonom_netlik import (agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -804,3 +804,19 @@ def test_dusen_kucuk_esya_havadadir():
                                   "The stone falls."])
 def test_toz_kar_kisi_ve_kirilan_oldugu_gibi_duser(ayni):
     assert dusen_esya(ayni) == ayni
+
+
+def test_ustunde_surunulen_merdiven_yerde_yatar():
+    """224. deneme: iki ayağı açık, dik duran merdivenin üstünden aşan adam çizildi."""
+    sahne = "The frozen lake lies on the left. He crawls face-down along the silver aluminum ladder toward the hole of dark water. The dog looks at him."
+    assert yatik_merdiven(sahne) == ("The frozen lake lies on the left. He crawls face-down along the silver aluminum ladder toward the hole of dark water. The silver aluminum ladder lies flat "
+                                     "on the ground, stretched out full length under the body. The dog looks at him.")
+    assert "The ladder lies flat on the ice," in yatik_merdiven("The ice is thin. Lying on the ladder, he grips the collar.")
+    assert yatik_merdiven(yatik_merdiven(sahne)) == yatik_merdiven(sahne)
+    assert yatik_merdiven(f"He runs. ||| {sahne}").startswith("He runs. ||| The frozen")
+
+
+@pytest.mark.parametrize("ayni", ["He climbs the ladder to the roof.", "The ladder lies abandoned on the ice.", "He lies on the boardwalk.", "The cat crawls along the wall beside the ladder.",
+                                  "He crawls along the ladder, which lies flat on the ice. The ladder lies flat on the ice."])
+def test_tirmanilan_merdiven_dik_kalir(ayni):
+    assert yatik_merdiven(ayni) == ayni

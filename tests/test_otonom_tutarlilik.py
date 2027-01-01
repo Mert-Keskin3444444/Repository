@@ -2793,6 +2793,13 @@ def test_sonradan_giyilen_esya_ana_kareye_konmaz():
     assert not k.elde_tasinir("A king with a gold crown. A hall.", ["He sits.", "He nods."], "the gold crown, a heavy crown.")
 
 
+@pytest.mark.parametrize("olay, tasinir", [("He crawls face-down along the silver aluminum ladder toward the hole.", True), ("Lying face-down on the ladder, he grips the collar.", True),
+                                           ("He climbs the ladder to the roof.", False), ("He stands beside the ladder.", False), ("He crawls along the wall beside the ladder.", False)])
+def test_ustune_yatilan_merdiven_ana_kareye_dik_konmaz(olay, tasinir):
+    """Ana karede dik çizilen merdiven buzdaki sahneye öyle geçti (224. deneme)."""
+    assert k.elde_tasinir("A man in a navy coat. A frozen lake.", ["He walks.", olay], "the ladder, a long, silver aluminum ladder with scratched metal rungs") is tasinir
+
+
 @pytest.mark.parametrize("nesne, olay, tasinir", [
     ("the red balloon, a shiny round red balloon on a long white string", "It holds the string of the red balloon.", True), ("the paper boat, a palm-sized boat folded from newspaper", "He holds the paper boat.", True),
     ("the toy car, a red tin car", "He holds the toy car up.", True), ("the model ship, a wooden model ship with canvas sails", "She lifts the model ship.", True), ("the toy car, a red tin car", "He looks at the toy car.", False),
