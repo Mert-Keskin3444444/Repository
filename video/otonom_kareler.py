@@ -768,6 +768,9 @@ _SIMSEK_SIL = (
     (re.compile(r"\b(?:lightning|thunderbolts?)\s+(?=storms?\b)", re.I), ""),
     (re.compile(rf"^(?:the\s+|an?\s+)?{_SIFAT}{_SIMSEGIN}\s+(?:reveals?|illuminates?|lights?(?:\s+up)?|exposes?|shows?|catches|outlines?|silhouettes?)\s+(?!up\b|(?:the\s+)?(?:[\w-]+\s+)?(?:sky|clouds?|horizon|night)\b)(?=\w)",
                 re.I), "cold light falls on "),
+    # "Lightning flashes through the shutters as she wrings a cloth" (köy ebesi, 2 Ocak): odanın içine fırtına bulutu yazılıyordu
+    (re.compile(rf"^(?:the\s+|an?\s+)?{_SIFAT}{_SIMSEGIN}\s+(?:\w+ly\s+)?(?:flash(?:es)?|flickers?|flares?|pulses?|glows?|shines?|comes?|bursts?|blazes?)\s+(?=(?:through|behind|outside|beyond|in|across|against)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,2}}?"
+                r"(?:windows?|shutters?|curtains?|blinds|glass|panes?|doorway|door|skylight|portholes?|slats|windshield)\b)", re.I), "dim stormy light comes "),
     (re.compile(rf"^(?:lit(?:\s+up)?|illuminated|framed|silhouetted)\s+(?:by|against|in)\s+(?:the\s+|an?\s+)?{_SIFAT}{_SIMSEGIN}[^,.;!?]*", re.I), ""),
     (re.compile(rf"\b(light|glow|shimmer)\s+(?:from|of|cast\s+by)\s+(?:the\s+|a\s+)?{_SIFAT}{_SIMSEK}", re.I), r"\1"),
     (re.compile(rf"\s+(?:and|or)\s+{_SIFAT}{_SIMSEK}(?=\s*(?:[,;.!?]|$))", re.I), ""),
@@ -784,6 +787,7 @@ def simseksiz(metin: str) -> str:
     if not re.search(_SIMSEK, metin, re.I):
         return metin
     bulutlu, cumleler = False, []
+    bulut = "dim stormy light comes through the window" if any(_ic_mekan(x) for x in _cumleler(metin)) else BULUT
     for cumle in _cumleler(metin):
         parcalar = []
         for parca in re.split(r"(?<=[,;])\s+", cumle):
@@ -791,7 +795,7 @@ def simseksiz(metin: str) -> str:
                 for kalip, yerine in _SIMSEK_SIL:
                     parca = kalip.sub(yerine, parca)
                 if re.search(_SIMSEK, parca, re.I) and (m := _SIMSEK_KENDI.match(parca)):
-                    parca = "" if bulutlu and not parca[m.end():].strip(",;.!? ") else BULUT + parca[m.end():]
+                    parca = "" if bulutlu and not parca[m.end():].strip(",;.!? ") else bulut + parca[m.end():]
                     bulutlu = True
                 if not parca.strip(",;.!? "):
                     continue
