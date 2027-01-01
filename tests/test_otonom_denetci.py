@@ -2437,3 +2437,12 @@ def test_hayvanla_calisan_ve_hayvan_kiligindaki_insan_kisi_sayilir(kahraman):
 def test_oglak_cocuk_degildir():
     assert d._insan("the kid, a tiny white baby goat.") == 0 and d._insan("the kid, a 7-year-old boy.") == 1 and d._insan("the kid, a young goat herder.") == 1
 
+
+@pytest.mark.parametrize("olay, sorulur", [
+    ("He ties the rope to the iron bollard with a sailor's knot.", True), ("He holds a shepherd's crook.", True), ("He opens an old captain's chest.", True),
+    ("He puts on the captain's hat.", False), ("He shakes the sailor's hand.", False), ("He holds a sailor's hand.", False)])
+def test_meslegin_adini_tasiyan_esya_kisi_degildir(olay, sorulur):
+    """"a sailor's knot" denizci sayılıyor, o sahnede kişi ve el hiç sorulmuyordu (1 Ocak)."""
+    sorular = d.sahne_sorulari("A man in his 50s, short grey beard, wearing a navy sweater and black trousers.", olay + " Medium shot, eye-level.")
+    assert any(x[0] == "kisi" for x in sorular) is sorulur
+

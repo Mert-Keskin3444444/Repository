@@ -319,11 +319,17 @@ _KISI_SANILAN = re.compile(
 _SATRANC_TASI = re.compile(r"\b(?:king|queen|knight|bishop|pawn|rook)s?\b", re.I)
 
 
+# "He ties the rope to the iron bollard with a sailor's knot" (film okuması, 1 Ocak): "a" ile anılan meslek eşyanın türünü söyler, karede denizci yoktur. "The captain's hat" sahibiyle birlikte
+# görünebilir, o sayılır.
+_TURU = re.compile(rf"\ban?\s+(?:(?:old|small|long|wooden|simple|black|white|brown|tall|worn)\s+){{0,2}}{_KISI_ADI}['’]s\s+(?:(?:old|small|wooden|leather|straw|felt|woollen|wool)\s+)?(?:knots?|crook|staff|"
+                   r"baton|wand|bag|kit|case|lamp|lantern|knife|axe|hammer|chisel|needle|brush|palette|whistle|compass|cane|basket|sack|cart|chest|bell|ladder|stool|bench)\b", re.I)
+
+
 def _esyasiz(ozel: str) -> str:
     """Sahne metni, kimseyi göstermeyen sahipli eşyalar, kişisiz resimler ve kişi adına benzeyen eşya adları çıkarılmış."""
     ozel = _KISI_SANILAN.sub("thing", _RESMI.sub(lambda m: m[0] if _RESIMDEKI.search(m[1]) else "thing ", ozel))
     ozel = _SATRANC_TASI.sub("piece", ozel) if re.search(r"\bchess", ozel, re.I) else ozel
-    return _YADIGAR.sub("the thing", _SAHIPLI.sub("the thing", ozel))
+    return _YADIGAR.sub("the thing", _SAHIPLI.sub("the thing", _TURU.sub("a thing", ozel)))
 
 
 # "A stocky man with a grey crew cut", "a scout uniform", "a baby carrier", "a mirror-polished breastplate": ardından başka ad gelen söz eşyayı niteler. Yanında

@@ -919,6 +919,7 @@ def test_masasiz_yerde_tezgah_uydurulmaz():
     ("a green hoodie and white running shoes", ""),
     ("a blue football uniform with shoulder pads", "black cleats"), ("a grey school uniform with a red tie", "plain black leather shoes"), ("a green army uniform", "plain brown leather boots"),
     ("a red racing suit with white stripes", "plain black boots"),
+    ("a grey t-shirt, a leather apron and dark jeans", "plain dark brown leather boots"), ("a white beekeeping suit", "plain dark brown leather boots"),
     ("a black tuxedo, a white shirt and a black bow tie", "plain black leather shoes"),
     ("a long black dress", "plain black leather shoes"), ("a yellow dress", "plain brown leather shoes"), ("a white T-shirt splattered with paint and blue jeans", "plain white sneakers"),
     ("a yellow raincoat over a grey hoodie and black trousers", "plain brown leather boots")])
