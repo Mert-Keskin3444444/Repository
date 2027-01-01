@@ -12,6 +12,7 @@ import { anahtarsiz, gozle, hataYaz, kasetiKapat, kaydet, reddiKurtar } from "./
 import { ayarKomutu, fabrikaCiz, videoAyari } from "./ayar.js";
 import { bildirimTuru, birlesikHarf, duzenlemeYaniti, gecmisDurumu, gecmiseYaz, hataYazisi, ilerlemeMesaji, izlemeAdresi, kanalOku, kusurluyuYenile, onHesap, panelKomutu, panelZamanlayici, podEkrani, sonVideolar, tahminiBitis, uretimDurumu, uretiyorMu, videoAdresi, yt } from "./panel.js";
 import { asistanKomutu, asistanSiradaki, asistanYanitla, asistanYaz, asistanZamanlayici, yeniKimlik } from "./asistan.js";
+import { internette } from "./arama.js";
 import { dayanikliKv, ortakCalisiyor } from "./kv.js";
 export { OrtakDeger } from "./kv.js";
 import { siteIstegi, siteKomutu, siteYaz } from "./site.js";
@@ -6163,7 +6164,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Kullanım: /ara <soru>\nÖrnek: /ara dolar kuru");
       return;
     }
-    const hits = await webSearch(q);
+    const hits = await internette({ webSearch }, q);
     if (!hits) {
       await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, "Canlı aramada sonuç bulunamadı, birazdan tekrar dener misin?");
       return;
@@ -6297,7 +6298,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       routeHits = await ytSearch(env, cmdText);
     }
     if (!routeHits) {
-      routeHits = await webSearch(cmdText);
+      routeHits = await internette({ webSearch }, cmdText);
     }
   }
 
