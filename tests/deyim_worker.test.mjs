@@ -59,3 +59,12 @@ test("kavramla yazılan konu da gözle görülen bir işe çevrilir; sahibi yaz�
   for (const k of ["Yaşlı adamın yalnızlığı", "askerin özlemi", "Bir babanın fedakarlığı", "balıkçının umudu", "Yaşlı bir annenin sabrı"]) assert.match(soyutSatiri(k, ilk), /^Konu bir kişinin duygusudur: o kişi her sahnede kahramandır/, k);
   for (const k of ["emekli", "huzurevi", "Şükrü", "Yasin", "emanetçi", "meraklı kedi", "hayat kurtaran itfaiyeci", "aile fotoğrafı", "okul servisi", "evlilik teklifi", "savaş", "savaş pilotu", "denizin öfkesi", "dağın sessizliği", "fırtınanın gücü", "kadının kedisi", "temizlik işçisi", "trafik polisi", "iyi", "komik"]) assert.deepEqual(soyutlar(k), [], k);
 });
+
+test("kişinin huyu ya da hâli olan konu somut işe çevrilir: bencil kral, annesini özleyen kız, bir baba ve kızı; eşya, yer ve başka iş anlatan konu çevrilmez (45. paket)", () => {
+  const ilk = (d) => d[0];
+  for (const [k, iz] of [["Bencil kral", /kendine ayırır/], ["Annesini özleyen kız", /gidenin eşyasına/], ["Yalnız yaşayan yaşlı adam", /boş duran ikinci/], ["Umudunu kaybetmeyen çiftçi", /bir kez daha yapmaktır/], ["Cesur küçük kız", /önce el titrer/],
+    ["Pes etmeyen genç", /üçüncüde/], ["Hayalleri olan kız", /sıradan eşyayla/], ["Köydeki cimri adam", /daha büyüğünü öder/], ["Mucize bekleyen aile", /emeğin sonunda/]]) assert.match(soyutSatiri(k, ilk), new RegExp(`^Konu bir kişinin huyu ya da hâlidir.*${iz.source}`), k);
+  assert.match(soyutSatiri("Bir baba ve kızı", ilk), /^Konu iki yakının bağıdır: ikisi de filmdedir/);
+  assert.match(soyutSatiri("Zor bir karar", ilk), /iki eşyanın arasında/); assert.match(soyutSatiri("Platonik aşk", ilk), /yapılan işten/);
+  for (const k of ["Terk edilmiş ev", "Yalnız ağaç", "Yalnız kurt", "Cesur kız ejderhayla savaşır", "Meraklı çocuk ve kutu", "inatçı keçi", "Bir baba ve kızı balık tutuyor", "Seçim sandığı", "Karar veren hâkim"]) assert.deepEqual(soyutlar(k), [], k);
+});

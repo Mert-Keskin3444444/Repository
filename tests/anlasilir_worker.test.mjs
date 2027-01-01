@@ -2961,3 +2961,25 @@ test("konunun öznesi olan kukla, kardan adam, mumya, vampir de filmde görünü
   for (const [konu, olay] of [["Kukla ipini koparır", "Kuklanın eli ipi çözer, perde düşer."], ["Kukla ipini koparır", "Tahta kukla sahnede doğrulur, ışığa bakar."], ["Cüceler madende", "Üç cüce vagonu iter, taşlar parlar."], ["Vampir dişçiye kızar", "Vampir koltuğa oturur, ağzını açar."]]) assert.equal(gorunmeyenVarlik(konu, o(olay)), "", konu);
   for (const konu of ["Vampir dişi kolyesi", "Mumya lahdi bulunur", "Robot süpürge bozulur", "Kuklacı dede"]) assert.equal(gorunmeyenVarlik(konu, o("Çocuk sandığı açar, ışığa bakar.")), "", konu);
 });
+
+test("kucakta taşınan hayvan yere inene kadar her sahnede kollardadır; yere bırakılan, kendi yürüyen, bacağı sarılan hayvan geri alınmaz (260. deneme, 45. paket)", async () => {
+  const { kucaktakiCanli } = await import("../video/telegram/anlasilir.js");
+  const KAM = " A medium wide shot, 50mm lens.", kur = (ad, olaylar, cumle, karakter = "A man in his late 30s, navy tunic.") => kucaktakiCanli({ karakter, ikinci: { ad, tarif: "small" }, sahneler: olaylar.map((olay, i) => ({ olay, prompt: cumle[i] + KAM })) }).sahneler.map((x) => x.prompt);
+  const a = kur("the dog", ["Gezgin yaralı köpeği kucağında taşırken taş sokakta ilerler.", "Kardeşi yanında yürürken gezgin köpeğin bakışlarına bakıp duraksar.", "Gezgin matı açar ve bezi köpeğin bacağına dolar."], ["He walks, both arms wrapped around the dog.", "The little brother walks beside him.", "He kneels and wraps the dog's leg."]);
+  assert.match(a[1], /The dog lies in the man's arms, held against the chest\. A medium wide/); assert.doesNotMatch(a[0] + a[2], /lies in/);
+  const b = kur("the kitten", ["Kız kediyi kucağına alıp koşar.", "Merdivenden iner.", "Kapıyı çalar."], ["She runs with the kitten in her arms.", "She hurries down the stairs.", "She knocks on the door."], "A girl, red coat.");
+  assert.match(b[1], /The kitten lies in her arms/); assert.match(b[2], /The kitten lies in her arms/);
+  for (const olay of ["Adam köpeği yere bırakır.", "Köpek önden koşar.", "Adam köpeğin bacağını sarar."]) assert.doesNotMatch(kur("the dog", ["Adam köpeği kucağında taşır.", olay, "Birlikte yürürler."], ["He carries the dog in his arms.", "He stops.", "They walk."]).join(" "), /The dog lies in/, olay);
+  for (const olay of ["Köpek kucağında uyur.", "Adam köpeği okşar.", "Köpek adamın kucağına atlar."]) assert.doesNotMatch(kur("the dog", [olay, "Adam pencereye bakar.", "Güneş doğar."], ["He sits.", "He looks out.", "He smiles."]).join(" "), /The dog lies in/, olay);
+});
+
+test("filmde sırttan inip açılan mat kahramanın tarifinde kalmaz, inene kadar sahnede sırtında yazılır; hiç inmeyen çanta tarifinde durur (260. deneme, 45. paket)", async () => {
+  const { sirttaTasinan } = await import("../video/telegram/anlasilir.js");
+  const KARAKTER = "A man in his late 30s, navy blue tunic, and worn brown leather boots; a thick rolled sage green mat is strapped high on his back.", kur = (karakter, ad, olaylar, cumle) => sirttaTasinan({ karakter, nesne: { ad, tarif: "x" }, sahneler: olaylar.map((olay, i) => ({ olay, prompt: cumle[i] + " A wide shot, 50mm lens." })) });
+  const p = kur(KARAKTER, "the sage green mat", ["Gezgin sırtındaki rulo matla ilerler.", "Kardeşi yanında yürür.", "Gezgin sırtındaki matı açar."], ["He walks along the street.", "The little brother walks beside him.", "He unrolls the sage green mat."]);
+  assert.equal(p.karakter, "A man in his late 30s, navy blue tunic, and worn brown leather boots."); assert.match(p.sahneler[0].prompt, /The sage green mat is tied to his back\./); assert.match(p.sahneler[1].prompt, /The sage green mat is tied to the man's back\. A wide shot/); assert.doesNotMatch(p.sahneler[2].prompt, /back/);
+  for (const [olay, var_] of [["Kadın sırtındaki çantayla yürür.", true], ["Kadının sırtındaki çanta sallanır.", false], ["Atın sırtındaki çanta sallanır.", false]]) assert.equal(/ back\./.test(kur("A woman, gray coat.", "the leather bag", [olay, "Durur."], ["She walks.", "She stops."]).sahneler[0].prompt), var_, olay);
+  const q = kur("A man, gray coat; a brown leather bag is strapped to his back.", "the leather bag", ["Adam sırtındaki çantayla yürür.", "Köprüden geçer.", "Köye varır."], ["He walks.", "He crosses the bridge.", "He reaches the village."]);
+  assert.match(q.karakter, /strapped to his back/);
+  assert.doesNotMatch(kur("A man, gray coat.", "the tin cup", ["Adam sırtındaki matarayla yürür.", "Durur.", "Kupayı açar."], ["He walks.", "He stops.", "He opens it."]).sahneler[0].prompt, /back/);
+});

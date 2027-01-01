@@ -142,6 +142,7 @@ const SOYUTLAR = [
   ["sorumlulu[kğ]~|görev bilinci~", "Sorumluluk, herkes gidince tek başına yapılan işten okunur; sonda bunun neyi kurtardığı görünür.", ["fırtınada deniz fenerini yakmaya çıkmak", "emanet edilen saksıyı her sabah sulamak", "açık kalan ahır kapısı için yarı yoldan dönmek"]],
   ["bencilli[kğ]~", "Bencil kişi her şeyi kendine ayırır, sonra tek başına yapamadığı bir işle kalır; ayırdığını paylaşınca iş olur.", ["bütün ipleri alıp düğümü tek eliyle atamamak", "topu kimseye vermeyip sahada tek başına kalmak", "bütün yastıkları toplayıp kaleyi yalnız kuramamak"]],
   ["cimrili[kğ]~", "Cimri kişi küçük bir masraftan kaçarken daha büyüğünü öder; sonuç gülünçtür.", ["mum yakmayıp karanlıkta bütün bardakları devirmek", "eski ipi değiştirmeyip çuvaldaki unu yola dökmek", "delik kovayla su taşıyıp eve boş varmak"]],
+  ["(?:zor |kritik )?(?:karar~|seçim|tercih~)|karar an~", "Karar, iki eşyanın arasında duran elden okunur: kahraman birini alır, ötekini bırakır; bıraktığı sonda yine görünür.", ["kapıda iki bavuldan yalnız birini almak", "tren kalkarken bileti cebine koyup geri dönmek", "yol ayrımında izi olmayan patikaya adım atmak"]],
   ["tembelli[kğ]~|üşengeçli[kğ]~", "Tembel kişi küçük bir işten kaçmak için daha uzun bir iş kurar; sonuç gülünçtür.", ["yerinden kalkmamak için masadaki elmayı oltayla çekmek", "süpürmek yerine rüzgârı bekleyip yaprakları yeniden toplamak", "makara kurup bardağı kendi üstüne dökmek"]],
   ["merak|merakı~|meraklılı[kğ]~", "Merak, kapalı bir şeyin önünde durmaktan okunur; içindeki sonda bütün görünür.", ["kıpırdayan kutunun kapağını aralamak", "kuyunun dibindeki parıltıya ip sarkıtmak", "kilitli odanın anahtarını saksının altında bulmak"]],
   ["zorbalı[kğ]~|akran zorbalığı~", "Zorbalık vurarak gösterilmez: alınan bir eşya ve yere saçılan kitaplarla görünür; yanına gelen ilk arkadaş durumu değiştirir.", ["yerdeki kitapları toplayan çocuğun yanına birinin diz çökmesi", "alınan beresini isteyip elini açık tutmak", "tek başına oturduğu sıraya bir arkadaşın gelmesi"]],
@@ -153,27 +154,46 @@ const SOYUTLAR = [
 ];
 const DOLGU = K.u`^(?:bir|kısa|uzun|güzel|film\p{L}*|video\p{L}*|hik[aâ]ye\p{L}*|öykü\p{L}*|üzerine|hakkında|konulu|konusu\p{L}*|konu|tema\p{L}*|duygu\p{L}*|his|hissi|acısı|ilgili|dair|gerçek|büyük|ilk|son|eski|sonsuz|imk[aâ]nsız|karşılıksız|derin|yarım|kalan|anlatan|anlat|yap|olsun)$`;
 // "Hüzünlü bir aşk hikâyesi", "çocuklar için paylaşmak": süs sözü duygunun adını gizlemesin; tek başına yazıldıysa kalır.
-const KONU_SUSU = K.u`^(?:hüzünlü|acıklı|dokunaklı|etkileyici|ilham|veren|duygulu|komik|modern|sıcacık|ağlatan|öğretici|anlamlı|muhteşem|harika|çok|en|özel|bana|bize|için|çocuklar\p{L}*|animasyon\p{L}*|iyi|ne|nedir|çek|hazırla)$`;
+const KONU_SUSU = K.u`^(?:platonik|görüşte|hüzünlü|acıklı|dokunaklı|etkileyici|ilham|veren|duygulu|komik|modern|sıcacık|ağlatan|öğretici|anlamlı|muhteşem|harika|çok|en|özel|bana|bize|için|çocuklar\p{L}*|animasyon\p{L}*|iyi|ne|nedir|çek|hazırla)$`;
 let soyutHazir;
 // "Sevginin gücü", "zamanın değeri": sondaki söz duygunun adı değildir. "Büyüklere saygı": kime olduğu da.
 const KONU_KUYRUGU = K.u`\s+(?:gücü|önemi|değeri|kıymeti|anlamı)\p{L}*$`, KIME = K.u`^(?:büyüklere|yaşlılara|anneye|babaya|öğretmene|insanlara|hayvanlara|herkese|doğaya)\s+(?=\p{L}+$)`;
 // "Yaşlı adamın yalnızlığı", "askerin özlemi": duygu bir insanındır, o insan filmde kalır. Denizin öfkesi fırtınadır, buraya girmez.
 const DUYGU_SAHIBI = K.u`^(?:\p{L}+\s+)?(?:(?:anne|baba|dede|nine|nene|amca|teyze)n[ıi]n|(?:çocuğ|kız|oğlan|adam|kadın|asker|kardeş|gelin|damad|öğretmen|yetim|mahkûm|mahkum|çoban|göçmen)[ıiuü]n|(?:öğrenci|usta|yolcu|ana|hoca)n[ıiuü]n|\p{L}{3,}[cç][ıiuü]n[ıiuü]n)\s+(?=\p{L}+$)`;
+// "Bencil kral", "annesini özleyen kız", "umudunu kaybetmeyen çiftçi": kişinin huyu ya da hâli konunun kendisidir. Huyun adı değil, hangi işten okunacağı eksikti.
+const HUYLULAR = [
+  ["yalnız(?: yaşayan| kalan)?|kimsesiz|tek başına yaşayan", "yalnızlık"], ["bencil", "bencillik"], ["cimri|pinti", "cimrilik"], ["tembel|üşengeç", "tembellik"], ["cesur|korkusuz|yürekli", "cesaret"], ["korkak|ürkek|her şeyden korkan", "korku"],
+  ["kıskanç", "kıskançlık"], ["yardımsever|iyiliksever|iyi kalpli|cömert|merhametli|vefalı", "iyilik"], ["dürüst", "dürüstlük"], ["meraklı", "merak"], ["umutlu|umudunu (?:hiç )?(?:kaybetmeyen|yitirmeyen|kesmeyen)", "umut"],
+  ["azimli|kararlı|çalışkan|inatçı|(?:hiç )?(?:pes etmeyen|vazgeçmeyen|yılmayan)", "azim"], ["açgözlü|hırslı|paragöz", "açgözlülük"], ["kibirli|kendini beğenmiş|burnu havada", "kibir"], ["pişman(?: olan)?", "pişmanlık"], ["sabırlı", "sabır"],
+  ["fedak[aâ]r", "fedakârlık"], ["yalancı", "yalan"], ["hayalperest|(?:büyük )?hayalleri olan|hayal kuran", "hayal"], ["(?:annesini|babasını|kızını|oğlunu|kardeşini|dedesini|ninesini|ailesini|evini|köyünü|memleketini|sevdiğini|eşini|arkadaşını) özleyen", "özlem"],
+  ["mucize bekleyen", "mucize"], ["terk edilen|terk edilmiş", "ayrılık"], ["sorumsuz", "sorumluluk"], ["unutkan", "unutkanlık"], ["savurgan", "israf"], ["öfkeli|sinirli", "öfke"], ["kaygılı|endişeli|heyecanlı", "kaygı"], ["sevgi dolu|şefkatli", "sevgi"], ["sözünü tutan|söz veren", "sorumluluk"],
+];
+// Huyun sahibi bir kişi ya da masal kişisidir; eşya ve yer ("yalnız ağaç", "terk edilmiş ev") buraya girmez.
+const HUY_SAHIBI = "(?:adam|kadın|kız|oğlan|çocuk|genç|dede|nine|anne|baba|aile|kardeş|abla|ağabey|amca|teyze|komşu|arkadaş|dost|asker|çiftçi|balıkçı|çoban|köylü|işçi|usta|çırak|öğretmen|öğrenci|doktor|hemşire|aşçı|terzi|postacı|tüccar|zengin|kral|kraliçe|prens|prenses|padişah|sultan|şövalye|korsan|cadı|dev|robot|öğrenciler|çocuklar|kardeşler|çift|gelin|damat|oğul|esnaf|bakkal|şoför|kaptan|ressam|müzisyen|yazar|yolcu|gezgin|patron|müdür|hırsız)";
+let huyHazir = null;
+// "Bir baba ve kızı": iki yakının adı tek başına konudur, bağları bir emekten okunur.
+const IKI_YAKIN = K.u`^(?:(?:bir|yaşlı|genç|küçük)\s+){0,2}(?:baba|anne|dede|nine|abla|ağabey|amca|teyze)\s+(?:ve|ile)\s+(?:küçük\s+)?(?:kızı|oğlu|torunu|kardeşi|çocuğu|yeğeni)$`;
+const huylu = (z) => {
+  if (IKI_YAKIN.test(z)) return "sevgi";
+  huyHazir ||= HUYLULAR.map(([k, ad]) => [new RegExp(`^(?:\\p{L}+ ){0,2}?(?:${k}) (?:(?:bir|küçük|yaşlı|genç|zengin|fakir|köylü|minik|ihtiyar|emekli) ){0,2}${HUY_SAHIBI}$`, "u"), ad]);
+  return huyHazir.find(([r]) => r.test(z))?.[1];
+};
 /** Konu yalnız bir (ya da "ve" ile iki) duygunun adıysa onlar; değilse []. */
 export const soyutlar = (konu) => {
   const parca = String(konu || "").toLocaleLowerCase("tr").replace(/[^\p{L}\s,]/gu, " ").replace(/savaş\s+(?:ve|ile)\s+barış|barış\s+(?:ve|ile)\s+savaş/u, "barış").split(/\s+(?:ve|ile)\s+|,/u).map((y) => y.trim().split(/\s+/).filter((w) => w && !DOLGU.test(w))).map((y) => (y.some((w) => !KONU_SUSU.test(w)) ? y.filter((w) => !KONU_SUSU.test(w)) : y).join(" ")).filter(Boolean);
-  if (!parca.length || parca.length > 2 || parca.some((y) => y.split(" ").length > 3)) return [];
+  if (!parca.length || parca.length > 2 || parca.some((y) => y.split(" ").length > 5)) return [];
   soyutHazir ||= SOYUTLAR.map(([k, ilke, isler]) => [new RegExp(`^(?:${k.replace(/~/g, "\\p{L}*")})$`, "u"), ilke, isler]);
   const bul = (z) => soyutHazir.find(([r]) => r.test(z));
   const y = parca.map((z) => bul(z) || bul(z.replace(KONU_KUYRUGU, "")) || (KONU_KUYRUGU.test(z) && ((x) => bul(x.replace(/[ıiuü]n$/u, "")) || bul(x.replace(/n[ıiuü]n$/u, "")))(z.replace(KONU_KUYRUGU, ""))) || bul(z.replace(KIME, "")) || ((x) => x && Object.assign([...x], { kisili: true }))(DUYGU_SAHIBI.test(z) && bul(z.replace(DUYGU_SAHIBI, ""))));
-  return y.every(Boolean) ? [...new Set(y)].map((x) => ({ ilke: x[1], isler: x[2], ...(x.kisili ? { kisili: true } : {}) })) : [];
+  if (!y.every(Boolean)) { const ad = huylu(String(konu || "").toLocaleLowerCase("tr").replace(/[^\p{L}\s]/gu, " ").trim().replace(/\s+/g, " ")), x = ad && bul(ad); return x ? [{ ilke: x[1], isler: x[2], huy: true, ...(IKI_YAKIN.test(String(konu).toLocaleLowerCase("tr").trim()) ? { bag: true } : {}) }] : []; }
+  return [...new Set(y)].map((x) => ({ ilke: x[1], isler: x[2], ...(x.kisili ? { kisili: true } : {}) }));
 };
 /** Hikâye yazarına. */
 export const soyutSatiri = (konu, sec = (d) => d[Math.floor(Math.random() * d.length)]) => {
   const x = soyutlar(konu);
-  return x.length ? `Konu ${x.some((y) => y.kisili) ? "bir kişinin duygusudur: o kişi her sahnede kahramandır; duyguyu" : "yalnız bir duygunun ya da kavramın adıdır; onu"} sen tek, somut ve gözle görülen bir olaya çevir. ${x.map((y) => y.ilke).join(" ")} Bu türden bir iş örneği: ${sec(x.at(-1).isler)}. Örneği aynen yazma, kahramanına uyan başka bir iş kur. Kimse kendi bedeninden ya da takma uzvundan parça kesip vermez; verilen, vazgeçilen şey elde tutulan bir eşyadır. Bu ad olaylarda ve sözlerde geçmez, yalnız başlıkta geçebilir.\n` : "";
+  return x.length ? `Konu ${x.some((y) => y.bag) ? "iki yakının bağıdır: ikisi de filmdedir, olaylarda adlarıyla görünür; bu bağı" : x.some((y) => y.huy) ? "bir kişinin huyu ya da hâlidir: o kişi her sahnede kahramandır, konudaki başka söz de aynen kalır; bu hâli" : x.some((y) => y.kisili) ? "bir kişinin duygusudur: o kişi her sahnede kahramandır; duyguyu" : "yalnız bir duygunun ya da kavramın adıdır; onu"} sen tek, somut ve gözle görülen bir olaya çevir. ${x.map((y) => y.ilke).join(" ")} Bu türden bir iş örneği: ${sec(x.at(-1).isler)}. Örneği aynen yazma, kahramanına uyan başka bir iş kur. Kimse kendi bedeninden ya da takma uzvundan parça kesip vermez; verilen, vazgeçilen şey elde tutulan bir eşyadır. Bu ad olaylarda ve sözlerde geçmez, yalnız başlıkta geçebilir.\n` : "";
 };
 /** "Düğümleri kan ter içinde çözer": olay cümlesindeki kan, karede yara olur. Yalnız olay değişir, söz kalır. */
 export const kansizTer = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.olay === "string" ? { ...x, olay: x.olay.replace(/(?<!\p{L})kan(\s+ter\s+içinde)/giu, (y, k) => (y[0] === "K" ? k.trim().replace(/^t/, "T") : k.trim())) } : x)) } : p);
 /** Kod izi için. */
-export const DEYIM_IZI = () => DEYIMLER.flat().join("") + String(derle) + String(deyimler) + String(deyimsiz) + String(deyimSatiri) + String(deyimGoruntu) + String(kansizTer) + SOYUTLAR.flat(2).join("") + DOLGU + KONU_SUSU + KONU_KUYRUGU + KIME + DUYGU_SAHIBI + String(soyutlar) + String(soyutSatiri);
+export const DEYIM_IZI = () => DEYIMLER.flat().join("") + String(derle) + String(deyimler) + String(deyimsiz) + String(deyimSatiri) + String(deyimGoruntu) + String(kansizTer) + HUYLULAR.flat().join("") + HUY_SAHIBI + String(huylu) + String(IKI_YAKIN) + SOYUTLAR.flat(2).join("") + DOLGU + KONU_SUSU + KONU_KUYRUGU + KIME + DUYGU_SAHIBI + String(soyutlar) + String(soyutSatiri);
