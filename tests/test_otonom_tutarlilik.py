@@ -109,6 +109,8 @@ def test_bel_ustu_karede_yerde_duran_esyanin_yarim_cumlesi_kalmaz():
     ("the baby, a newborn infant, wrapped in a cloth.", "The wool settles over the infant's chest.", "The wool settles over the baby's chest."),
     ("the grandson, a 5-year-old boy, wearing a shirt.", "He lifts the laughing child. The kid waves.", "He lifts the laughing grandson. The grandson waves."),
     ("the nurse, a woman in her 30s, wearing a uniform.", "The lady helps him.", "The nurse helps him."),
+    ("the lamb, a tiny white newborn lamb.", "He wraps the baby in his cloak. The animal sleeps.", "He wraps the lamb in his cloak. The lamb sleeps."),
+    ("the robot, a small round white robot with one blue eye.", "The machine rolls next to him.", "The robot rolls next to him."),
     # Başka çocuk, çoğul, hayvan yavrusu ve adın kendisi değişmez
     ("the grandson, a 5-year-old boy, wearing a shirt.", "Another child waves at the child.", "Another child waves at the child."),
     ("the baby, a newborn infant, wrapped in a cloth.", "The children sing to her.", "The children sing to her."),
@@ -116,6 +118,33 @@ def test_bel_ustu_karede_yerde_duran_esyanin_yarim_cumlesi_kalmaz():
 def test_ikinci_kisi_es_anlamli_sozle_anilinca_kendi_adini_alir(ikinci, once, sonra):
     bas = "An elderly man in his 70s, wearing a green sweater."
     assert k.ikinciyi_adiyla(f"{bas} {once}", ikinci) == f"{bas} {sonra}"
+
+
+def test_yavru_hayvan_gercek_bedeniyle_ve_annesi_kendi_turuyle_cizilir():
+    yavru, bas = "the cub, a tiny fluffy snow leopard cub.", "A snow leopard, thick grey fur."
+    assert "a true snow leopard cub" in k.gercek_beden(yavru) and "a true wolf pup" in k.gercek_beden("the pup, a tiny grey wolf pup.")
+    assert k.gercek_beden("the baby, a 6-month-old baby in a blanket.") == k.gercek_beden("the kid, a young boy of eight.") == ""
+    assert k.ikinciyi_adiyla(f"{bas} The mother licks the baby's head.", yavru) == f"{bas} The mother snow leopard licks the cub's head."
+
+
+def test_kahraman_ayni_isin_baska_adiyla_anilinca_tarifteki_adini_alir():
+    """"The dancer bows" balerinin filminde ikinci bir dansçı sayılıyordu (1 Ocak)."""
+    def ozel(tarif, olay, yan=""):
+        return k.yerlere_ayir([f"{tarif} An empty stage. {yan}{x} {STIL}." for x in (olay, "She waits.")])[2][0]
+    balerin = "A ballerina, a woman in her 20s, wearing a white tutu."
+    assert ozel(balerin, "The dancer bows.") == "The ballerina bows."
+    assert ozel(balerin, "The other dancers bow with the dancer.") == "The other dancers bow with the dancer."
+    assert ozel(balerin, "The dancer bows.", "Second character: the partner, a male dancer in his 20s, wearing black tights. ").endswith("The dancer bows.")
+
+
+def test_cocuklar_ve_ogretmenler_de_kalabalik_sayilir():
+    bas, robot = "A teenage girl, short blonde hair, wearing a red hoodie. A school hallway.", "the robot, a small round white robot."
+    for olay in ("The robot rolls next to her and the kids stare at it.", "The teachers clap."):
+        assert k._kalabalik(olay, bas, robot)[1] == "other people"
+        assert "other people besides the main character" in k.sahne_promptu(bas, f"{olay} Medium wide shot, eye-level.", f"{STIL}.", k.KIMLIK, robot)
+    for olay in ("The cat's eyes half-open, revealing deep amber pupils.", "She nurses the lamb."):
+        assert k._kalabalik(olay, bas, robot) == ("", "")
+    assert k._kalabalik("The kids laugh.", "A 9-year-old boy, short hair.", "the sister, a 7-year-old girl.") == ("", "")       # kahramanla kardeşi
 
 
 def test_cocuk_kahramanin_sahnesinde_cocuk_sozu_ikinci_kisiye_gecmez():

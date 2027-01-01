@@ -41,6 +41,15 @@ def test_ulke_ya_da_cag_yazmiyorsa_bos(dunya):
     assert k.filmin_yeri(USTA + dunya) == ""
 
 
+@pytest.mark.parametrize("giysi, yer", [
+    ("He wears a navy blue cotton kimono and wide hakama trousers.", "a Japanese film"), ("She wears a red silk sari.", "an Indian film"), ("He wears a long white robe.", ""),
+    ("He is a French painter in a kimono.", "")])
+def test_ulke_yazmiyorsa_kahramanin_giysisinden_bilinir(giysi, yer):
+    """216. prova, 1 Ocak: kimonolu ustanın tapınağındaki haydutlar Avrupalı gladyatör gibi çizildi."""
+    assert k.filmin_yeri(f"An elderly man in his 70s, lean, with silver stubble. {giysi} Exterior of a weathered wooden temple courtyard.") == yer
+    assert k.filmin_yeri(f"An elderly man in his 70s. {giysi} A Chinese temple courtyard.") == "a Chinese film"
+
+
 def test_kalede_gezen_bugunun_insanina_cag_yazilmaz():
     gezgin = "A hiker of thirty, a woman with red hair, wearing blue jeans and a backpack. "
     assert k.filmin_yeri(gezgin + "A medieval castle courtyard.") == k.filmin_yeri(gezgin + "Ancient Roman ruins in the desert.") == ""

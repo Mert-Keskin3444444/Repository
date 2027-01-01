@@ -1013,6 +1013,8 @@ _COGUL_YAN = re.compile(r"(?:the|his|her|their)\s+(?P<ikisi>two\s+)?(?:[\w'’-]
 _TOPLULUK = (r"soldiers|warriors|knights|guards|troops|janissaries|archers|horsemen|riders|cavalry|sailors|fishermen|rowers|pirates|villagers|"
              r"townspeople|townsfolk|citizens|peasants|farmers|workers|miners|builders|slaves|prisoners|refugees|rebels|protesters|rioters|"
              r"spectators|fans|onlookers|bystanders|passengers|commuters|pedestrians|shoppers|tourists|dancers|guests|students|"
+             r"kids|schoolchildren|classmates|schoolmates|teachers|neighbou?rs|musicians|waiters|doctors|firefighters|policemen|policewomen|vendors|merchants|"
+             r"monks|priests|pilgrims|mourners|reporters|journalists|photographers|customers|diners|teammates|parents|servants|courtiers|cowboys|bandits|thieves|"
              r"men|women|people|children|robots|zombies|demons|monsters")
 # Birkaç hayvan ("lean grey wolves circle him") bu cümle olmadan da çizildi; "dozens of horses" ancak bununla sürü oldu
 _SURU = (r"wolves|dogs|hounds|horses|lions|tigers|bears|foxes|bulls|cows|cattle|sheep|goats|elephants|camels|monkeys|cats|rats|penguins|"
@@ -1217,20 +1219,28 @@ _ES_ONU = r"(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|fr
 
 
 def _es_adiyla(metin: str, ikinci: str) -> str:
-    from otonom_denetci import _insan
+    from otonom_denetci import _insan, _tur
 
     m, tarif, kim = re.match(r"the\s+([^,]{2,40}),", ikinci, re.I), (_cumleler(ikinci) or [""])[0], (_cumleler(metin) or [""])[0]
-    if not m or cogul(ikinci) or cogul(kim) or _insan(ikinci) != 1:
+    hayvan = bool(gercek_beden(ikinci))
+    if not m or cogul(ikinci) or cogul(kim) or not hayvan and _insan(ikinci) != 1 and _ad(ikinci) not in ("robot", "android", "droid"):
         return metin
     oteki = " ".join([kim, *re.findall(r"(?:Second|Third) character:([^.]*)", metin)])
     cocuk, sozler = _COCUK_SOZU.search(oteki), []
-    if bebek(tarif):
+    if hayvan:      # "He wraps the baby in his cloak": kucaktaki kuzu bir insan bebeği çizdirebilirdi
+        yavru = _ad(ikinci) in YAVRU | {"lamb", "foal", "kitten", "puppy", "piglet", "fawn", "gosling", "joey"} or re.search(r"\b(?:baby|newborn|new-born)\b", tarif, re.I)
+        sozler = ["baby", "newborn", "infant", "little one"] * bool(yavru and not bebek(oteki) and not cocuk) + ["animal", "creature"] * (not gercek_beden(oteki))
+    elif _insan(ikinci) != 1:
+        sozler = ["machine"]
+    elif bebek(tarif):
         sozler = ["infant", "newborn", "baby"] * (not bebek(oteki)) + ["child", "little one"] * (not cocuk)
     elif _COCUK_SOZU.search(tarif):
         sozler = ["child", "kid", "youngster", "teenager", "teen", "little one"] * (not cocuk) + ["baby"] * bool(re.search(r"\btoddler\b", ikinci.split(",")[0], re.I) and not bebek(oteki))
     else:
-        sozler = ["elder"] * bool(_YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki)) + ["lady"] * bool(_DISIL.search(tarif) and not _DISIL.search(oteki)) \
+        sozler = ["elder", "senior"] * bool(_YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki)) + ["lady"] * bool(_DISIL.search(tarif) and not _DISIL.search(oteki)) \
             + ["gentleman"] * bool(_ERIL.search(tarif) and not _ERIL.search(oteki)) + ["girl"] * bool(re.search(r"\byoung woman\b", tarif, re.I) and not _DISIL.search(oteki))
+    if hayvan and yavru and gercek_beden(kim) and not re.search(r"\b(?:mother|father)\b", oteki, re.I) and (tur := _tur(kim)):          # "The mother licks the cub's head": anne, kadın değil parstır
+        metin = re.sub(rf"\b(the\s+(?:mother|father))(?!\s+{re.escape(tur)}\b)(?=['’]s\b|\s+(?:\w+ly\s+)?[a-z]+s\b|[,.;])", rf"\1 {tur}", metin, flags=re.I)
     for soz in sozler:
         belirli = rf"\b(the)\s+{_ES_ONU}{soz}\b(?!\s+(?:elephant|goat|bird|bear|deer|seal|animal|carriage|blanket|bed|seat|chair|clothes|shoes)\b)"
         cogulu = {"child": "children", "baby": "babies", "lady": "ladies", "gentleman": "gentlemen"}.get(soz, f"{soz}s")
@@ -1742,11 +1752,34 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
     return " ".join(c[:son])
 
 
+# "The dancer bows" balerinin filminde (1 Ocak): ikinci bir dansçı çizdirebilir, denetçi de kişileri saymaz. Aynı işi anlatan söz kahramanın tarifteki adına döner.
+_MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "policeman policewoman cop", "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman", "painter artist",
+                                   "sculptor artist", "carpenter craftsman woodworker joiner", "blacksmith smith craftsman", "potter artisan craftsman", "singer vocalist performer", "fisherman angler", "shepherd herdsman",
+                                   "teacher professor", "boxer fighter", "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
+                                   "baker cook", "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer", "magician illusionist performer")]
+
+
+def _kahraman_esi(metin: str) -> str:
+    c = _cumleler(metin)
+    ad = _ad(c[0]) if c else ""
+    sozler = [y for x in _MESLEK_ESI if x[0] == ad for y in x[1:]]
+    if not sozler or cogul(c[0]):
+        return metin
+    govde = metin[len(c[0]):]
+    for soz in sozler:
+        belirli = rf"\b(the\s+(?:(?:young|old|elderly|tired|weary)\s+)?){soz}\b"
+        if re.search(rf"\b{soz}s?\b", c[0], re.I) or not re.search(belirli, govde, re.I) or len(re.findall(belirli, govde, re.I)) != len(re.findall(rf"\b{soz}s?\b", govde, re.I)):
+            continue
+        govde = re.sub(belirli, lambda m: f"{m[1]}{ad}", govde, flags=re.I)
+    return c[0] + govde if metin.startswith(c[0]) else metin
+
+
 def yerlere_ayir(sahneler: list[str]) -> tuple[str, str, list[str], str, list[str]]:
     """(kahraman, ortak baş, özel kısımlar, ortak son, yerler). Yer: ana mekânda "", başka yerde sahnenin yer cümlesi.
     Ortak baş yalnız ana mekândaki sahnelerden çıkar; başka yerdeki sahne dünya tarifini taşımaz. İkinci kişinin ve
     ana nesnenin tarifi hiçbir kısımda yer almaz: her sahnede geçerse ortak başa, oradan da ana görsele sızardı."""
     cizim = _cizim_filmi(sahneler)
+    sahneler = [_kahraman_esi(s) for s in sahneler]
     kisiler = [*ikinci_ayir(sahneler)[1], *ucuncu_ayir(sahneler)[1]]
     sahneler = [dumansiz(gurlemesiz(simseksiz(benzetmesiz(s, cizim)))) for s in nesne_ayir(ikinci_ayir(ucuncu_ayir(sahneler)[0])[0])[0]]
     kahraman, ozel, son = ortak_ayir(sahneler)
@@ -2717,12 +2750,18 @@ _ADI_YANILTAN = re.compile(r"\b(?:sea[ -](?:lion|horse|cow|elephant|hare|mouse|r
 _IKI_SOZLU = re.compile(r"\b(?:mountain[ -]lion|prairie[ -]dog|raccoon[ -]dog|snow[ -]leopard|clouded[ -]leopard|water[ -]buffalo|mouse[ -]deer|musk[ -]ox|mountain[ -]goat)\s*$", re.I)
 
 
+def _yavru_tarifi(tarif: str) -> str:
+    """"the cub, a tiny tiger cub" -> "a tiny tiger cub": türü virgülden sonra yazar. Annesiyle çizilen yavruda gerçek hayvan bedeni istenmiyor, karede olduğu sorulmuyordu (1 Ocak)."""
+    return re.sub(rf"^the\s+(?:{'|'.join(YAVRU)}|baby|little\s+one),\s+(?=an?\s[^,.]*\b(?:{'|'.join(YAVRU)}|baby|newborn)\b)", "", tarif, flags=re.I)
+
+
 def gercek_beden(kahraman: str, son: str = "", yakin: bool = False, tutar: bool = False, ana: bool = False) -> str:
     """Kahraman gerçek bir hayvansa ve görsel stil (son) gerçekçiyse kendi türünün bedenini isteyen cümle, değilse "".
     yakin: bel altı kadraj dışında; tutar: sahnede bir şeyi çekiyor ya da tutuyor; ana: ana kare, kahraman yerde durur."""
     if CIZIM.search(son) or _yapma(kahraman) or re.search(r"\b(?:humanoid|anthropomorphic|robot\w*|mechanical|clockwork|toy|statue|half[- ]human)\b",
                                                           kahraman, re.I):
         return ""
+    kahraman = _yavru_tarifi(kahraman)
     obek = re.sub(rf"\s+(?:{'|'.join(YAVRU)})\s*$", "", _ad_obegi(kahraman), flags=re.I)          # "a sea lion pup"
     if _ADI_YANILTAN.search(obek):
         return ""
@@ -2797,7 +2836,7 @@ def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
         ad, once = m[0].lower(), x[:m.start()]
         if _KISI_FIILI.match(x, m.start()):
             return False
-        if ikinci and ad in ("men", "women", "children", "people") and re.search(r"\bthe\s+$", once, re.I):
+        if ikinci and ad in ("men", "women", "children", "kids", "people") and re.search(r"\bthe\s+$", once, re.I) and not gercek_beden(ikinci) and _ad(ikinci) not in ("robot", "android", "droid"):
             return False                # "the men shake hands": kahraman ve ikinci kişi
         if ad == "crowd" and re.search(r"(?:\w[^\Ws]s|people|men|women|children)\s+$", once, re.I):
             # "Boats crowd the harbor": fiildir. Kalabalık ancak "faces crowd" ya da "dark bodies crowd" gibi canlıların kendisiyse vardır.
@@ -3050,12 +3089,21 @@ _BUGUNDEN = re.compile(r"\b(?:jeans|denim|sneakers|trainers|hoodie|sweatshirt|ba
                        r"zip\w*|nylon|modern|high-visibility|hi-vis|laptop|drone)\b", re.I)
 
 
+# Kimonolu kahramanın tapınak avlusundaki haydutlar Avrupalı gladyatörler gibi çizildi (216. prova, 1 Ocak): ülke yazmıyordu ama giysi söylüyordu
+_GIYSININ_ULKESI = [(re.compile(rf"\b(?:{x})\b", re.I), y) for x, y in (
+    (r"kimonos?|hakama|yukata|obi|geta|haori|samurai|geisha|ronin", "Japanese"), (r"hanfu|qipao|cheongsam", "Chinese"), (r"hanbok|jeogori", "Korean"),
+    (r"sar(?:i|ee)s?|sherwani|dhoti|kurta|salwar", "Indian"), (r"fez|kaftan|caftan|janissary|bork", "Ottoman"), (r"keffiyeh|thobe|thawb|bisht", "Arab"), (r"toga|centurion|legionary", "Roman"))]
+
+
 def filmin_yeri(bas: str, ikinciler: str = "") -> str:
     """Dünya cümlesinde ülke, kent ya da çağ yazıyorsa filmin adı: "Interior of a dim 17th-century Ottoman tavern, stone floors ..." -> "a 17th-century
     Ottoman film". Yazmıyorsa boş. Yapının adı yazılmaz: "a film set in a wooden railway station" portrenin düz duvarının yerine istasyonu çizdirdi."""
     ilk = next(iter(_dunya(_cumleler(bas))), "")
     kent, yil = _KENTTE.search(ilk), _ON_YILDA.search(ilk)
     sifat = list(dict.fromkeys(m[0] for x in (_CAG, _ULKENIN) for m in x.finditer(ilk) if not (kent and m.start() >= kent.start() and m.end() <= kent.end())))[:3]
+    if not (sifat or kent):
+        kendisi = " ".join(x for x in _cumleler(bas) if x not in _dunya(_cumleler(bas)))
+        sifat = [y for x, y in _GIYSININ_ULKESI if x.search(kendisi) and not _ULKENIN.search(kendisi)][:1]
     if _BUGUNDEN.search(f"{bas} {ikinciler}"):
         sifat = [x for x in sifat if not _CAG.fullmatch(x) and x not in ("Roman", "Viking", "Ottoman", "Byzantine", "Maya", "Aztec", "Inca")]
     if not (sifat or kent or yil):
