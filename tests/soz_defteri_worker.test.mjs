@@ -57,7 +57,7 @@ test("yarım ve kısaltılmış söz doğru işi bulur; hikâyeye iş örneği k
 
 test("defterdeki her iş asistanın gerçekten yapabildiği bir iştir ve kendi sözünü bulur", async () => {
   const b = kur();
-  await b.yaz("bugün hava nasıl olacak acaba");
+  await b.yaz("peki sonra ne yapacağız acaba");
   const ozellik = b.sorulan[0].tools[0].function.parameters.properties.islemler.items.properties, tarif = ozellik.is.description;
   const secenekler = (ad) => new Set(tarif.match(new RegExp(`^${ad}: .*deger: ([\\w/]+)`, "m"))[1].split("/"));
   const [ekranlar, baglar] = [secenekler("ekran"), secenekler("bagla")];

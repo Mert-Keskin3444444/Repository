@@ -10,6 +10,8 @@
  * kalanı 15 dakikalık zamanlayıcıda yazılır. Kota: Groq ücretsiz sınırı model başınadır; senaryo büyük modeli
  * kullandığından asistan küçükten başlar ve iş yapınca ikinci kez modele sormaz.
  */
+import { canliCevap, canliDevam, canliSoru } from "./canli_bilgi.js";
+import { aramaSozu, disIstek, disSoru, disYanit, disYedek, internette, mansetMi } from "./arama.js";
 import { bekleyenIzin } from "./anahtar.js";
 import { bul, cizmedenTusu, sahneYaz } from "./cizmeden.js";
 import { KUSURLAR } from "./inceleme.js";
@@ -1380,10 +1382,14 @@ export async function asistanYanitla(o, yazi) {
   const sayilacak = tur_.hesap && (/\d/.test(metin) || /ka[cç]\s+dakika(?:da|ya)?\s+(?:bit|s[uü]r|haz[ıi]r|[cç][ıi]k|ol)/iu.test(metin) || (/ka[cç]\s+(?:tane\s+)?video\s+(?:daha\s+)?(?:yapabil|yapar[ıi]z|[cç][ıi]kar(?:t?abil|[ıi]r[ıi]z)?|[uü]retebil|[uü]retir[iı]z)/iu.test(metin) && !/g[uü]nde(?![a-zA-ZÀ-ɏ])/iu.test(metin)));
   // Benzerlikle bulunamayan ya da zayıf bulunan konuyu küçük model seçer. Yanıt gelmezse eldeki kalır.
   const secilir = !env.YETKI && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
-  const secim = secilir ? await konuSec(env, metin) : null, secilen = Boolean(secim?.length) && secim[0].karsilik !== bildigi[0]?.karsilik;
+  // Dünyayı soran mesajda ("iPhone kaç para", "maç kaç kaç") aramayı kod yapar: küçük model aramadan fiyat uyduruyordu.
+  // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).
+  const disaridan = !env.YETKI && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN), olcum = disaridan && (canliSoru(metin) || canliDevam(metin, onceki.findLast((m) => m.role === "user")?.content)), olculen = olcum ? await canliCevap(olcum) : "";
+  const disari = disaridan && !olculen && disSoru(metin, disFiyat(metin));
+  const secim = secilir && !disari && !olculen ? await konuSec(env, metin) : null, secilen = Boolean(secim?.length) && secim[0].karsilik !== bildigi[0]?.karsilik;
   if (secilen) bildigi = [...secim, ...bildigi.filter((x) => x.puan >= ZAYIF).slice(0, 1)]; // ikisi de olabilirse ikisi de yazılır, cümleyi yanıtlayan model seçer
   else if (secim && !secim.length && bildigi[0]?.puan < ZAYIF) bildigi = [];
-  const yalnizBilgi = bildigi.length > 0 && yalnizSoru && !sayilacak;
+  const yalnizBilgi = !disari && !olculen && bildigi.length > 0 && yalnizSoru && !sayilacak;
   const yalnizHesap = !yalnizBilgi && cikan.length > 0 && yalnizSoru && !VIDEO_EMRI.test(metin) && (Boolean(izleyen) || hesapSorusuMu(metin));
   const hazirYanit = gunluk && gunluk !== "baglanti" ? kayitta.length > 0 : kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
   const sohbetMi = (tur_.duygu || tur_.kanal) && !ekranAcar();
@@ -1501,6 +1507,13 @@ export async function asistanYanitla(o, yazi) {
   } else if (hazirYanit) {
     satirlar.push(cikan.join(" "));
     bitti = true;
+  } else if (olculen) {
+    satirlar.push(olculen);
+    bitti = true;
+  } else if (disari) {
+    const bulunan = await internette(a, aramaSozu(metin)).catch(() => ""), m = mansetMi(bulunan) ? null : await sor(env, disIstek(metin, bulunan, onceki), null, dusunmeSonu, BILGI_MODELLERI), cevap = m ? disYanit(sade(m.content).trim(), metin, bulunan) : "";
+    satirlar.push(cevap.length > 5 && !/^[{[]/.test(cevap) ? cevap : disYedek(bulunan));
+    bitti = true;
   } else if (yalnizBilgi || yalnizHesap) {
     const m = await sor(env, [sistem, durum, ...onceki, { ...istek, content: istek.content + (yalnizBilgi ? soruNotu(bildigi, secilen) : hesapNotu(cikan)) }], null, dusunmeSonu, BILGI_MODELLERI);
     const cevap = m ? kimliksiz(sade(m.content), d).trim() : "", olur = cevap.length > (yalnizBilgi ? 30 : 5) && !/^[{[]/.test(cevap) && !bilemedi(cevap) && !YAPAMAM.test(cevap) && (yalnizBilgi || sayilarTutar(cevap, `${cikan.join("\n")}\n${durum.content}\n${metin}`));
@@ -1562,7 +1575,7 @@ export async function asistanYanitla(o, yazi) {
         } else if (c.function?.name === "bak") sonuc = await bak(o, v, d);
         else if (c.function?.name === "ara") {
           disVeri = true;
-          sonuc = (await (v.kaynak === "youtube" ? a.ytSearch(env, String(v.sorgu || "")) : a.webSearch(String(v.sorgu || "")))) || "Sonuç bulunamadı. Sayı ya da bilgi uydurma: bunu aradığını ama bulamadığını söyle, nereye bakabileceğini tek cümleyle yaz.";
+          sonuc = (await (v.kaynak === "youtube" ? a.ytSearch(env, String(v.sorgu || "")) : internette(a, String(v.sorgu || "")))) || "Sonuç bulunamadı. Sayı ya da bilgi uydurma: bunu aradığını ama bulamadığını söyle, nereye bakabileceğini tek cümleyle yaz.";
         } else sonuc = "Böyle bir araç yok.";
       } catch (h) {
         sonuc = `Hata: ${h?.message || h}`;
