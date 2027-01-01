@@ -89,3 +89,8 @@ test("iste- kökü bozulmaz, iki okunuşlu söz ek alınca da yazıldığı gibi
   for (const k of ["yasalar çok değişti", "yasaya karşı gelen kadın", "maliye müfettişi şaşırdı", "buyurun küçük hanım", "ahiret düşüncesi", "köyün doğusunda", "sen uzmanısın", "sen dostusun gözüm", "editörüsün", "senaristisin güzel", "işi aksamada çözen şef"]) assert.equal(duzgunYaz(k), k);
   assert.equal(duzgunYaz("kirmizi çiçek"), "kırmızı çiçek");
 });
+
+test("uzun ve tekrarlı söz yazım kuralını kilitlemez; harfsiz yasa, maliye, buyurun bozulmaz (977 denetimi, üçüncü tur)", () => {
+  const bas = process.hrtime.bigint(); for (const x of ["İ", "a", "ılı", "ıc"]) duzgunYaz(x.repeat(6000)); assert.ok(Number(process.hrtime.bigint() - bas) / 1e6 < 400);
+  for (const [k, y] of [["yasalar cok degisti", "yasalar çok değişti"], ["maliye mufettisi", "maliye müfettişi"], ["buyurun kucuk hanim", "buyurun küçük hanım"], ["yasayan olu", "yaşayan ölü"], ["baslicaklar", "başlayacaklar"], ["okuyucaz", "okuyacağız"], ["cocuk yavrucak", "çocuk yavrucak"]]) assert.equal(duzgunYaz(k), y);
+});
