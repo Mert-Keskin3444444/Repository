@@ -1277,7 +1277,10 @@ _ES_ONU = (r"(?:(?:little|small|young|tiny|old|elderly|big|tall|burly|wiry|fat|t
            r"((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?")
 
 
-_HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retriever shepherd collie", "cat kitten kitty feline tomcat", "horse mare stallion steed pony gelding", "donkey mule", "puppy dog pup", "kitten cat kitty", 
+_HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retriever shepherd collie", "cat kitten kitty feline tomcat", "horse mare stallion steed pony gelding", "donkey mule",
+                                   "chamois goat buck", "ibex goat buck", "goat buck billy nanny", "turkey gobbler", "rooster cockerel", "hen chicken", "pig hog sow boar piglet", "rabbit bunny hare", "hare rabbit",
+                                   "bison buffalo", "buffalo bison", "reindeer caribou", "moose elk", "snake serpent viper", "cobra snake serpent", "python snake serpent", "crocodile croc", "alligator gator", "chimpanzee chimp",
+                                   "goose gander gosling", "duck drake duckling", "aardvark anteater", "puppy dog pup", "kitten cat kitty", 
                                    "foal colt filly horse", "whale calf", "elephant calf pachyderm", "dolphin calf", "seal pup", "deer fawn doe buck stag", "wolf cub pup", "bear cub",
                                    "fox cub pup kit", "lion cub", "tiger cub", "sheep lamb ewe ram", "cow calf bull", "bird chick nestling", "eagle raptor", "pigeon dove", "falcon hawk raptor",
                                    "parrot macaw cockatoo", "giraffe calf", "hippo calf", "rhino calf", "camel calf", "swan cygnet", "owl owlet", "turtle tortoise hatchling")]
@@ -1859,12 +1862,12 @@ _CIKARIR = re.compile("|".join((
     rf"hang(?:s|ing)?|set(?:s|ting)?|t(?:ies?|ying)|spread(?:s|ing)?)\s+(?P<onun>his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g6>{_BASLIK_ADI}|{_MONT_ADI})\s+"
     r"(?:around|over|on|onto|about|across)\s+(?!(?P=onun)\s+(?:own\s+)?(?:head|shoulders?|neck|back|body|hair|arms?)\b)",
     rf"\b(?:hand(?:s|ing)?|giv(?:es?|ing)|offer(?:s|ing)?|lend(?:s|ing)?|pass(?:es|ing)?)\s+(?:(?:him|her|them|the\s+(?:[\w-]+\s+){{0,3}}?[\w-]+)\s+)?(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g7>{_BASLIK_ADI}|{_MONT_ADI})\b",
-    rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g8>{_BASLIK_ADI})\s+(?:falls|flies|blows|tumbles|sails|spins|lands|rolls|drops)\s+"
+    rf"\b(?:his|her|its|the(?:\s+[\w-]+['’]s)?)\s+(?:[\w-]+\s+){{0,4}}?(?P<g8>{_BASLIK_ADI})\s+(?:falls|flies|blows|tumbles|sails|spins|lands|rolls|drops)\s+"
     r"(?:off|away|from|to|into|onto|through|across|over|down)\b(?!\s+(?:(?:his|her|its|the|one)\s+)?(?:eyes?|forehead|brows?|ears?|face|nose)\b)",
     rf"\b(?:steal(?:s|ing)?|snatch(?:es|ing)?)\s+(?:his|her|its|the\s+(?:[\w-]+\s+){{0,3}}?[\w-]+['’]s)\s+(?:[\w-]+\s+){{0,3}}?(?P<g12>{_BASLIK_ADI})\b",
     rf"\b(?:wind|gust|gale|storm|breeze|wave|monkey|seagull|crow|magpie|goat)\s+(?:(?:suddenly|quickly|gently)\s+)?(?:blows|takes|grabs|carries|sweeps|whips|tears|rips|lifts|plucks|catches)\s+"
     rf"(?:his|her|its)\s+(?:[\w-]+\s+){{0,3}}?(?P<g13>{_BASLIK_ADI})\b",
-    rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g14>{_BASLIK_ADI})\s+(?:floats|drifts|bobs|sinks)\b",
+    rf"\b(?:his|her|its|the(?:\s+[\w-]+['’]s)?)\s+(?:[\w-]+\s+){{0,4}}?(?P<g14>{_BASLIK_ADI})\s+(?:floats|drifts|bobs|sinks)\b",
     rf"\b(?:into|from|inside|beside|near|towards?)\s+(?:his|her|its)\s+(?:[\w-]+\s+){{0,3}}?(?P<g15>{_BASLIK_ADI})\s+{_YANINDAKI}",
     # "The cat sleeps ... with the cap beside her paws": kasket başında kaldı (29 Aralık)
     rf"(?:\bwith|,)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g9>{_BASLIK_ADI})\s+(?:(?:lying|resting|placed|set|laid|left|still)\s+)?{_YANINDAKI}",
@@ -1908,6 +1911,11 @@ def _cikaran(tarif: str, oteki: str, ozel: str, ad: str) -> bool:
     for c in _cumleler(ozel):
         for m in _CIKARIR.finditer(c):
             if ad in (x.lower() for x in m.groupdict().values() if x):
+                # "The schoolgirl's yellow hat flies away" (1 Ocak): şapka adı yazılanındır
+                if sahibi := re.search(rf"\bthe\s+({re.escape(_ad(tarif))}|{re.escape(_ad(oteki))})['’]s\s", m[0], re.I):
+                    if sahibi[1].lower() == _ad(tarif).lower():
+                        return True
+                    continue
                 ozne = re.findall(rf"\b(he|she|the\s+(?:{re.escape(_ad(tarif))}|{re.escape(_ad(oteki))}))\b(?!['’])", c[:m.start()], re.I)
                 if ozne and (ozne[-1].lower().split()[-1] == _ad(tarif) or kadin != obur and ozne[-1].lower() == ("she" if kadin else "he")):
                     return True
@@ -2335,7 +2343,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "violinist musician busker fiddler", "pianist musician", "guitarist musician busker", "musician busker", "accordionist musician busker",
                                    "jarl chieftain warlord chief nobleman", "chieftain chief warlord jarl", "chief chieftain warlord", "farmer villager", "clown performer entertainer", "acrobat performer",
                                    "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
-                                   "veterinarian vet", "ranger warden gamekeeper boatman", "prince ruler highness", "princess ruler highness", "dancer performer", "thief burglar robber", "pickpocket thief",
+                                   "veterinarian vet", "ranger warden gamekeeper boatman", "prince ruler highness", "princess ruler highness", "dancer performer ballerina", "thief burglar robber", "pickpocket thief",
                                    "detective inspector investigator", "lumberjack woodcutter logger",
                                    "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker",
                                    "miner worker", "seamstress tailor dressmaker", "tailor dressmaker", "zookeeper keeper", "handler rescuer trainer", "coach trainer", "rescuer handler",
@@ -2358,7 +2366,9 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "craftsman", "clockmaker watchmaker craftsman", "goldsmith jeweler craftsman", "jeweler goldsmith craftsman", "cobbler shoemaker craftsman", "shoemaker cobbler craftsman", "glassblower craftsman "
                                    "artisan", "weaver artisan craftswoman", "mason stonemason builder", "builder craftsman", "archer bowman marksman", "waiter server", "waitress server", "bartender barman", "astronomer stargazer scientist",
                                    "alchemist scholar", "inventor tinkerer birdman flyer aviator",
-                                   "engineer technician", "cowboy wrangler", "sheriff lawman", "viking norseman warrior", "juggler performer entertainer", "puppeteer performer", "photographer "
+                                   "engineer technician builder", "collector official officer taxman", "admiral commander seaman captain officer sailor",
+                                   "shieldmaiden warrior fighter", "eunuch courtier official chamberlain attendant", "cowboy wrangler",
+                                   "sheriff lawman", "viking norseman warrior", "juggler performer entertainer", "puppeteer performer", "photographer "
                                    "cameraman", "journalist reporter", "reporter journalist", "writer author novelist", "author writer novelist", "composer musician maestro", "drummer musician", "trumpeter musician", "saxophonist "
                                    "musician", "cellist musician", "accordionist musician", "falconer handler", "priest clergyman cleric", "paramedic medic", "pharmacist apothecary", "fisherwoman angler", "stuntman daredevil")]
 
@@ -2532,7 +2542,7 @@ def _tarifteki_beden(metin: str) -> str:
 
 
 # "A paper crane", "a plush dog", "a porcelain cat": metin "a real living dog photographed in nature, covered in fur" istiyordu (29 Aralık)
-_METAL_RENGI = r"(?!-|\s+(?:blue|gr[ae]y|red|brown|gold|golden|green|black|white|orange)\b)"           # "an iron grey horse" gerçek attır
+_METAL_RENGI = r"(?!-|\s+(?:blue|gr[ae]y|red|brown|gold|golden|green|black|white|orange|turkey|gobbler|pheasant)\b)"           # "an iron grey horse", "a big bronze turkey" gerçek hayvandır
 _YAPMA = re.compile(r"\b(?:(?:paper|origami|cardboard|papier[- ]m[aâ]ch[eé]|wooden|carved|whittled|ceramic|glass(?!\s+frog)|crystal|plush|stuffed|knitted|crocheted|woollen|felt|cloth|rag|patchwork|"
                     r"clay|terracotta|tin|lego|plastic|rubber|balloon|teddy|rocking|gummy|gingerbread|sock|toy(?!\s+(?:poodle|terrier|spaniel|fox|schnauzer|breed)))\b(?!-)|"
                     rf"(?:porcelain|bronze|brass|copper|iron|steel|metal|marble)\b{_METAL_RENGI})", re.I)
