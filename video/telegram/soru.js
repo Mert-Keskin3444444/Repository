@@ -1002,7 +1002,7 @@ const genisli = (k) => { const m = k.match(SIMDIKI); if (!m) return k; const u =
 // "Beyin göçü", "şeker hastalığı", "elektrik süpürgesi", "yağmur ormanı": soru öndeki adı değil tamlamanın sonundaki şeyi sorar; satır o sözü bilmiyorsa cevabı başka şeyindir.
 const TAMLANAN = K.u`^\p{L}{2,}(?:[ıiuü]|l[ae]r[ıi])$`, TAMLANMAZ = K.u`^(?:m[ıiuü]|katı|sıvı|yeni|eski|kendi|iki|altı|yedi|gibi|sarı|mavi|acı|ekşi|iri|diri|ayrı|aynı|dolu|kuru|duru|hangi|bazı|sanki|çünkü|belki|önceki|sonraki|ışı(?:ğı|kları)|rengi|kokusu|sesi|tadı|suyu|yüzü|içi|üstü|kendisi|tane(?:si|leri)|(?:tuz|tat|renk|zehir|can|ses|koku|diken|tüy|halka|benek|çizgi|hortum|kanat|boynuz|kabuk|hörgüç|pul|gaga|ağır|hız|güç|değer|önem|gerek|fayda|zarar|tehlike|sürek)l[ıiuü])$`;
 const baskaSeyin = (a, k) => { const l = k.split(" "); return l.some((ad, i) => { const son = l[i + 1] || ""; return i < l.length - 2 && !/^m[ıiuü]$/.test(l[i + 2]) && TAMLANAN.test(son) && !TAMLANMAZ.test(son) && a[0].test(ad) && !a.some((r) => r.test(son) || (`${ad} ${son}`.match(r)?.[0].trim().length || 0) > ad.length); }); };
-const YAPILAN = K.duz`(?:^|\s)nasıl\s+(?:\S+\s+)?(?:kullanıl|edil|çekil|takıl|seçil|çıkarıl|alın|ver|değiştiril|yıkan|saklan)\S*$`;
+const YAPILAN = K.duz`(?:^|\s)nasıl\s+(?:\S+\s+)?(?:kullanıl|edil|çekil|takıl|seçil|çıkarıl|alın|değiştiril|yıkan|saklan)\S*$`;
 // Her kalıp kendi sözcüğünü bulur: "boğa", "boğaz" gibi tek sözcük iki kalıbı birden doldurmaz.
 const kendiSozu = (a, k) => { let x = k; return a.every((r) => { const m = x.match(r); if (!m) return false; x = x.slice(0, m.index) + "§" + x.slice(m.index + m[0].length); return true; }); };
 // "Bebek anne karnında ne yapar", "aslan neden ormanların kralı", "yılan nasıl zehirler" kişiyi ya da tehlikeyi değil bedeni ve hayvanı sorar.
