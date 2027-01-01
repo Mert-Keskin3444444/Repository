@@ -618,6 +618,9 @@ test("yan hayvan türüyle anılınca da odur: frigatebird, the bird, the black 
   assert.ok(tek.geciyor("The bird rattles its cage."));
   // Arka plandaki başka kuş, kafes, oyuncak ve kuş sürüsü o değildir.
   for (const x of ["A bird flies across the sky.", "He hangs the bird cage on a hook.", "He holds the wooden bird.", "The birds scatter from the roof."]) assert.ok(!tek.geciyor(x), x);
+  // "swallow" fiil de olur: kuş olduğu sıfatından anlaşılır (denetim, 111. tur)
+  const kirlangic = yanKisiler({ ikinci: { ad: "the swallow", tarif: "a small dark blue swallow with a forked tail" } }, BALIKCI, []).ikinci;
+  assert.ok(kirlangic.geciyor("The bird carries mud to the beam.") && !kirlangic.geciyor("He swallows hard."));
   const elci = yanKisiler({ ikinci: { ad: "envoy", tarif: "an Egyptian envoy in his forties, shaved head, wearing a white linen robe and a wide gold collar" } }, BALIKCI, []).ikinci;
   for (const x of ["The Egyptian enters and takes the tablet.", "He hands the tablet to the Egyptian."]) assert.ok(elci.geciyor(x), x);
   for (const x of ["The Egyptian statues stand in a row.", "He studies the Egyptian tablet."]) assert.ok(!elci.geciyor(x), x);

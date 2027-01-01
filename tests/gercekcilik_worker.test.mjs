@@ -1589,3 +1589,13 @@ test("308. deneme: işin kendi tehlikesi işin sebebi değildir; 'tek sebebi ney
   assert.doesNotMatch(k(ILK, "Çatlak her saniye biraz daha açılıyordu.", "Düşerse, gümüş madalyasını kaybedecekti."), /işin kendi tehlikesini/);
   assert.match(k(ILK, "Peki, bu tehlikeli dansın tek sebebi neydi?", "Karşı kıyıdaki küçük kardeşi onu bekliyordu."), /her videoya uyan soru/);
 });
+
+test("işi çalgısını söyleyen kişi çaldığı, telini ya da yayını tuttuğu sahnede çalgının tarifi girer; oyun, ışık teli ve papyon girmez (denetim, 110. tur)", () => {
+  const KEMANCI = "A 26-year-old violinist, slim build, short black hair, brown eyes, wearing a long grey wool coat over a dark blue sweater, black trousers and worn brown boots";
+  const KEMAN = { ad: "the violin", tarif: "an old violin with a missing string, dark varnished wood and a worn black chin rest" };
+  const yaz = (ilk, karakter = KEMANCI, ek = {}) => olc({ ...paket({ karakter, nesne: KEMAN, ...ek }), sahneler: ["He raises the violin to his shoulder", ilk, "He lowers the violin into its open case"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, eye-level, gentle push-in.` })) }).sahneler[1].prompt;
+  for (const x of ["He plays with closed eyes as people walk past", "A string snaps and curls beside his cheek", "He turns one peg and listens", "He puts the bow into the small bare hand of the child"]) assert.match(yaz(x), /Key object: the violin, an old violin with a missing string/, x);
+  for (const x of ["He climbs the stairs toward the street", "He plays with the small dog beside the bench", "He fixes the string of lights above the door", "He straightens his bow tie"]) assert.doesNotMatch(yaz(x), /Key object/, x);
+  // keman yapan usta çalmaz
+  assert.doesNotMatch(yaz("He plays a slow tune on the radio", KEMANCI.replace("violinist", "violin maker")), /Key object/);
+});
