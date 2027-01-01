@@ -2588,3 +2588,10 @@ def test_kovalanan_tavsan_karede_aranir():
     def tur(olay):
         return [x[1] for x in d.sahne_sorulari("A fox, a red fox with a white-tipped tail. A snowy forest.", f"{olay} Wide full-body shot, eye-level.", "the rabbit, a small white rabbit.", "", "Film look.") if x[0] == "tur"]
     assert tur("The fox chases the rabbit between the trees.") == ["Can you see a rabbit in this image?"] and tur("The fox looks for the rabbit.") == []
+
+
+@pytest.mark.parametrize("tarif, kisi", [("A gladiator, a man in his 30s, wearing a leather skirt and a bronze shoulder guard.", 1), ("A boxer, a man, wearing red shorts and a white mouth guard.", 1),
+                                         ("the jester, a young woman with a painted face, wearing a green costume with bells.", 1), ("A man with a dog and a guard.", 0), ("A soldier and a nurse, both smiling.", 0)])
+def test_omuzluk_muhafiz_boyali_yuz_ikinci_kisi_sayilmaz(tarif, kisi):
+    """"a bronze shoulder guard" (uydurma film, 1 Ocak): gladyatör insan sayılmıyor, kişi, el ve ayak soruları hiç sorulmuyordu."""
+    assert d._insan(tarif) == kisi

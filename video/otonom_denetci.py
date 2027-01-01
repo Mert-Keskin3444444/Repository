@@ -272,7 +272,7 @@ _KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|
              r"bab(?:y|ies)|toddlers?|ghosts?|(?:his|her|its) double|clones?|saints?|angels?|superhero\w*|someone|somebody|others|two of them|"
              r"famil(?:y|ies)|couples?|teams?|gangs?|squads?|choirs?|orchestras?|infantry|police|audience|elderly|homeless|"
              r"zombies?|vampires?|mumm(?:y|ies)|wer(?:ewolf|ewolves)|genies?|mermaids?|el(?:f|ves)|dwar(?:f|ves)|fair(?:y|ies)|ogres?|trolls?|"
-             r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo(?!real)\w*|paintings?|painted faces?|"
+             r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo(?!real)\w*|paintings?|(?<!a )(?<!his )(?<!her )painted faces?|"
              r"posters?)")
 # "A grey messenger bag", "a cowboy hat": sözcük kişiyi değil eşyayı anlatır. Kurye bu yüzden insan sayılmıyor, elleri hiç sorulmuyordu.
 _ESYASI = (r"(?!\s+(?:style\s+)?(?:bags?|satchels?|backpacks?|hats?|caps?|berets?|helmets?|boots?|shoes?|sandals?|gloves?|gauntlets?|coats?|jackets?|sweaters?|jumpers?|shirts?|"
@@ -339,7 +339,9 @@ def _esyasiz(ozel: str) -> str:
 # biri var sanılınca kahramanın elleri ve kişi sayısı bütün filmde sorulmuyordu. "With his friend Tom", "with a boy next to him" yine sayılır.
 _NITELER = (r"(?!-(?!in-law)\w|\s+(?!(?:and|or|who|whom|whose|that|which|in|on|at|with|without|by|to|from|of|for|under|over|beside|behind|near|nearby|next|close|along|alongside|aboard|"
             r"around|inside|outside|as|is|are|was|asleep|awake|alone|half|just|always|still|far|up|down|\w+ing|\w+ed|\w+ly)\b)(?-i:[a-z])\w*)")
-_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w){_NITELER}{_ESYASI}", re.I)
+# "wearing a leather skirt and a bronze shoulder guard" (uydurma film, 1 Ocak): omuzluk muhafız sanılıyor, gladyatör insan sayılmıyor, kişi, el ve ayak soruları hiç sorulmuyordu
+_KORUYUCU = r"(?:shoulder|mouth|shin|wrist|arm|forearm|knee|elbow|neck|nose|chin|leg|shoulder|chest|body|cheek)[- ]guards?"
+_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?!(?:[\w-]+\s+){{0,2}}{_KORUYUCU}\b)(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w){_NITELER}{_ESYASI}", re.I)
 
 
 # "A horse rider in his forties" insan sayılmıyor, elleri, kişi sayısı ve giysisi hiç sorulmuyordu. Bu adlar yalnız kahramanın kendisi için: sahne
