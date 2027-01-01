@@ -1921,6 +1921,10 @@ test("yerinde yapılan işin yürüyüş yönü olmaz", () => {
   assert.equal(y("Adam eğilir.", "He leans forward toward the glass from right to left, holding a flashlight."), "He leans forward toward the glass, holding a flashlight.");
   assert.equal(y("Çocuk çömelir.", "He kneels from right to left toward the kite, his fingers trembling."), "He kneels beside the kite, his fingers trembling.");
   for (const [o, m] of [["Adam kapıya doğru yürürken kutuyu sallar.", "He shakes the box, moving from left to right toward the door."], ["Selim kenara çekilir.", "Selim steers the taxi, moving from right to left toward the curb."], ["Adam koşar.", "He runs from right to left toward the gate."], ["", "He shakes the box, moving from left to right toward the door."], ["Adam bıçağı iter.", "He kneels on the earth, pushing the knife into the gap from right to left."], ["Robot sandığa yaslanır.", "It leans against the frozen crate from right to left toward the ledge."]]) assert.equal(y(o, m), m, m);
+  // Ağaca tırmanan yana gitmez (272. deneme); iskeleden uçurumun kenarına giden, tepeyi aşan yönünü korur.
+  assert.equal(y("Gezgin ağaca tırmanır.", "He climbs the rough bark of the massive tree, hands gripping the ridges from right to left toward the high branches. Wide shot."), "He climbs the rough bark of the massive tree, hands gripping the ridges toward the high branches. Wide shot.");
+  assert.equal(y("Çocuk halata tırmanır.", "He climbs the thick rope, moving from left to right. Wide shot."), "He climbs the thick rope. Wide shot.");
+  for (const c of ["He climbs the wooden scaffolding of the winged machine from left to right toward the cliff edge.", "He climbs the grassy hill from right to left toward the old tree."]) assert.equal(y("Adam tırmanır.", c), c);
 });
 
 test("göğe bakan ve uzanan el kurallarının istisnaları", () => {
