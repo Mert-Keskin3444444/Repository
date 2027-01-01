@@ -107,7 +107,7 @@ export const DENETCI = {
   kisi: "fazla_kisi", kimse: "fazla_kisi", ikiz: "fazla_kisi", el: "el", kol: "el", ayak: "el", uzuv: "el", pati: "el", eylem: "eylem", renk: "renk",
   nesne: "esya", sonuk: "esya", yirtik: "esya", acik: "esya", islak: "gorunum", tek: "esya", iki: "esya", cift: "esya", sizma: "esya", benzerlik: "gorunum", gorunum: "gorunum", yas: "gorunum", orta: "gorunum",
   cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "karisan", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
-  bacak: "gorunum", bassiz: "gorunum", ten: "ten",
+  bacak: "gorunum", bassiz: "gorunum", ten: "ten", itis: "eylem",
 };
 const NOTLAR = [[/kameraya dön/, "donen"], [/başı kadrajdan çık/, "kadraj"], [/başka bir şeye dönüş/, "esya"], [/bırakıp kameraya bak/, "bakis"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"],
   [/uydurma yazı.* silinemedi/, "yazi"]]; // otonom_yazi.py: silme tutmadı; not sahnesini söylemez

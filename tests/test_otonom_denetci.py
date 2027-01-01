@@ -1720,6 +1720,9 @@ MUFETTIS = "the tax inspector, a tall thin man of forty, wearing a tight brown s
     (BALIKCI, "He waves both arms.", MUFETTIS.replace("brown suit", "blue suit"), []),           # aynı renk: soru iki kişiyi ayıramaz
     (BALIKCI, "He waves both arms.", "the seagull, a white bird with a yellow beak.", []),
     (KADIN_USTA, "She nods.", BEKCI, ["Is the woman in the mustard yellow cardigan wearing a black coat?", "Is the man in the black coat wearing a mustard yellow cardigan?"]),
+    # Paltosunun altında beyaz gömleği olan adama torununun açık mavi gömleği sorulunca doğru kare elendi (cy4ya4ut, 1 Ocak)
+    ("A man in his late sixties, short white hair, wearing a long dark brown wool coat, crisp white shirt underneath. A street.", "He waves both arms.",
+     "the grandson, a boy of about ten, wearing a light blue shirt.", ["Is the boy in the light blue shirt wearing a dark brown coat?"]),
     # Erkek olduğu yalnız mesleğinin adından anlaşılan kahraman
     ("A bicycle repairman of twenty-six with a thin black beard, wearing a mustard yellow shirt. A workshop.", "He waves both arms.", MUFETTIS,
      ["Is the man in the mustard yellow shirt wearing a brown suit?", "Is the man in the brown suit wearing a mustard yellow shirt?"])])
@@ -2700,3 +2703,17 @@ def test_kromdaki_yansima_ayna_prens_de_oglan_cocugudur():
     penguen = "A small emperor penguin with fluffy grey down, a black head and a white face. A vast ice shelf."
     assert not d._baskasi(penguen, "The chick slides down her arm and runs toward its mother.")
     assert d._baskasi(penguen, "The chick runs toward a woman.")
+
+
+def test_kapiyi_itenin_eli_kapida_mi():
+    """cy4ya4ut (1 Ocak): adam açık kemerin önünde torununu itti, kare bütün sorulardan geçti."""
+    bas = "A man in his late sixties, short white hair, wearing a long dark brown wool coat. A street."
+    torun = "the grandson, a boy of about ten, wearing a light blue shirt."
+    yalniz = "He leans hard into the shut wooden castle door, his back to the camera, his shoulder and both palms pressed flat on it. Medium wide shot from behind."
+    ikisi = "The man and the grandson stand side by side right at the shut wooden castle door with their backs to the camera, pushing with all their weight. Medium wide shot from behind."
+    soru = ("itis", "Is the man facing a closed door with his hands on it?", True)
+    assert d.sahne_sorulari(bas, yalniz).count(soru) == 1 and d.sahne_sorulari(bas, ikisi, torun).count(soru) == 1
+    assert d.sahne_sorulari(bas, ikisi, torun, ucuncu="the dog, a brown dog with short fur.").count(soru) == 1
+    assert d.onarim_metni(bas, soru, torun) == ""          # kare baştan çizilir
+    assert d.ESIK["itis"] == 0.70 and not any(q[0] == "itis" for q in d.sahne_sorulari(bas, "He leans against the door and eats an apple. Medium shot."))
+    assert ("itis", "Is the woman facing a closed door with her hands on it?", True) in d.sahne_sorulari("A woman in her forties, wearing a red coat. A street.", yalniz.replace("He", "She").replace("his", "her"))
