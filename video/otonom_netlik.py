@@ -1838,6 +1838,10 @@ def eksik_yan(metin: str) -> str:
         secilen = sorted(uygun, key=lambda a: (a in ayri, -max((n for n in range(i) if a in var[n]), default=-1)))[:gerek] if len(uygun) >= gerek else []
         return [a for a in secilen if a not in var[i]]
 
+    def yeni_hayvan(a: str) -> bool:          # "The grandson feeds a goat. It eats greedily" (kartallı aile, 2 Ocak): "it" kartal değil, az önce gelen keçidir
+        gelenler = " ".join(x[0] for x in re.finditer(r"\b(?:an?|another)\s+(?:[\w-]+\s+){0,2}[\w-]+", sahnede.lower()))
+        return bool(({*re.findall(r"[a-z]+", gelenler)} & _HAYVAN_ADI) - {*re.findall(r"[a-z]+", yanlar[a].lower())})
+
     def canli_o(a: str, olay: str) -> bool:          # "It charges at the two men": saldıran, iki sahne önce görülen gergedandır
         gelecek = i + 1 < len(var) and a in var[i + 1] and hayvan(yanlar[a])          # "They find it between the stones. It cries like a child. ||| The seal slides toward him"
         # "He grabs her arm. It will not move": yürümeyen, iki sahne önceki gezgin robottur
@@ -2136,7 +2140,7 @@ def eksik_yan(metin: str) -> str:
                 gelen = []          # "The boy gives him an apple": zamir zaten sahnede olanı anlatıyor
             if not gelen and not (var[i] and canli_hayvan(yanlar[var[i][0]])):          # "The goat grabs his hat and trots away. ||| The granddaughter chases it down the steps": kovalanan keçi karede yoktu
                 # "A turtle hangs in an old net. ||| He cuts one rope after the other" (dalgıç, 1 Ocak): kurtarılan kaplumbağa karede yoktu
-                gelen = [a for a in eksik if hayvan(yanlar[a]) and (i and a in var[i - 1] and _AGI_KESER.match(olay) and any(_AGDA.search(x) and re.match(
+                gelen = [a for a in eksik if hayvan(yanlar[a]) and not yeni_hayvan(a) and (i and a in var[i - 1] and _AGI_KESER.match(olay) and any(_AGDA.search(x) and re.match(
                     rf"(?:an?|the)\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yanlar[a]))}\b(?!['’])|"
                     rf"it\b", x, re.I) for x in re.split(r"(?<=[.!?])\s+", evvel)) or onunki(olay, onceki, yanlar[a]) or (m := _SAPLANAN.search(onceki)) and re.search(rf"\bthe\s+{m[1]}\b", olay, re.I) and
                                                                     (m[2] or re.search(rf"\b{re.escape(_ad(yanlar[a]))}\b", m[0], re.I)))]
@@ -2189,7 +2193,7 @@ def eksik_yan(metin: str) -> str:
                 r"(?:up\s+)?(?:them\b|both\s+of\s+them)", olay, re.I) and (re.search(r"\bboth\b", olay, re.I) or not _COGUL_ESYA.search(onceki)):
             gelen = [a for a in yanlar if a not in var[i]]
         # "It comes back with a fox and he hugs her", "They lead it over the pass" (kartallı ve katırlı uydurma filmler, 1 Ocak): dede ya da er gelmiş, hayvan gelmemişti
-        if not tek and not adla and not any(canli_hayvan(yanlar[a]) for a in var[i]) and (o := next((a for a in eksik if o_denir(yanlar[a]) and a not in gelen and (
+        if not tek and not adla and not any(canli_hayvan(yanlar[a]) for a in var[i]) and (o := next((a for a in eksik if o_denir(yanlar[a]) and a not in gelen and not yeni_hayvan(a) and (
                 onunki(olay, onceki, yanlar[a]) or canli_o(a, olay) or a in anildi and _HAYVANA_YAPAR.search(olay))), "")):
             gelen, adla = [*gelen, o], o
         # "She listens to its heart with the stethoscope" (doktor ve buzağı), "They crawl behind its warm belly" (kervancı ve deve, 1 Ocak)
@@ -4581,14 +4585,14 @@ def cizilir(metin: str) -> str:
     eski çağın vinci ve iskelesi, caminin kubbesi, "parents" ve "children" diye anılan iki kişi, üçünün birlikte olduğu sahnede anılmayan yan kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu,
     adı geçmeden binilen ya da onarılan eşya, hareketi aynen yapan, orada olmayan birini anan kişi,
     kayıkta geçen filmin dünyası, bezin üstündeki tüy, tahtanın altında kalan bez, "takes them off" ile çıkarılan çizme, "pedals" diye anılan bisiklet, ağacın altında bekleyen, adı yerine görünüşüyle anılan kişi, yapanı yazılmayan iş, sahibi yazılmayan el."""
-    from otonom_edilgen import el_kadar_uzak, etkene, evladin_buyugu, kabiyla_anilan, kardesler, kolun_sahibi, sahibi_gorunen, sozsuz, yasca_buyuk, yasi_cinsi_tutan
+    from otonom_edilgen import el_kadar_uzak, etkene, evladin_buyugu, gelen_hayvan, gerceklesmeyen, kabiyla_anilan, kardesler, kolun_sahibi, obur_kisi, onceki_kopan, sahibi_gorunen, sozsuz, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan
     from otonom_kim import adsiz_kalan, calgisini_yaz, cocuk_takmasi, esya_iziyle, kadraji_say, lakabiyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
 
-    for kural in (evladin_yasi, sonda_takilan, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, kardesler, calgisini_yaz, cinsini_yaz, takma_adiyla, turuyle_anilan,
+    for kural in (evladin_yasi, sonda_takilan, sozsuz, gerceklesmeyen, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, kardesler, calgisini_yaz, cinsini_yaz, takma_adiyla, gelen_hayvan, turuyle_anilan,
                   lakabiyla, sifatiyla, cocuk_takmasi, parcasiyla_anilan, kahramanin_takma_adi, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, yasi_cinsi_tutan, once_gelen, adsiz_kalan, sahnede_kalan, cogulun_esi, kafesteki,
                   cogul_gelen, esyayi_es_adiyla, esya_iziyle,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,
-                  ilk_gorunen, uzakta_oten, olmayan_esya, surulen_arac, esyanin_isi, insansizin_yani, eksik_yan,
+                  ilk_gorunen, uzakta_oten, olmayan_esya, surulen_arac, esyanin_isi, insansizin_yani, eksik_yan, yalniz_zamirli, obur_kisi, onceki_kopan,
                   adsiz_hayvan, anilmayan_yan, hayvanli_ikili, ucu_birden, kadraji_say, onarimi_biten, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, kabiyla_anilan, onu_adlandir, bisikletli, piyanolu, aynilayan, anan, tam_boy,
                   giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, evcil_tasma, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, yerdeki_is, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
