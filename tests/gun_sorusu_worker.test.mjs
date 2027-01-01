@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gunCevabi, gunSorusu } from "../video/telegram/gun_sorusu.js";
+import { kurUnut } from "../video/telegram/kur.js";
 
 const SORULAR = {
   adet: ["bugün kaç video yüklendi", "bugün kaç tane video çıktı", "dün kaç video yaptık", "bu hafta kaç video yayınlandı", "bugün video çıktı mı", "bugün hiç video çıktımı", "bu ay kaç video ürettik", "son 7 günde kaç video bitti", "bugün kaç video yaptın"],
-  harcama: ["bugün ne kadar harcadım", "bu ay kaç para gitti", "bugün kaç dolar harcadık", "dün ne kadar gitti", "bu hafta videolara ne kadar harcadık", "bugün vds'ye ne kadar gitti", "bu ay masrafımız ne kadar"],
+  harcama: ["bugün ne kadar harcadım", "bu ay kaç para gitti", "bugün kaç dolar harcadık", "dün ne kadar gitti", "bu hafta videolara ne kadar harcadık", "bugün vds'ye ne kadar gitti", "bu ay masrafımız ne kadar", "bugün kaç lira harcadık", "bu ay kaç tl gitti"],
   deneme: ["bugünkü deneme ne zaman", "sıradaki deneme kaçta", "bugün deneme var mı", "bugün kaç deneme kaldı", "sonraki deneme videosu saat kaçta"],
   kanal: ["kaç abonem var", "abone arttı mı", "kaç abone olduk", "bugün kaç abone geldi", "toplam kaç izlenme var", "kanalın abone sayısı kaç"],
   izlenen: ["son video kaç izlendi", "en son video ne kadar izlendi", "son yüklenen video kaç kez izlendi"],
@@ -18,13 +19,14 @@ const SORULAR = {
   baglanti: ["youtube bağlantısı koptu mu", "youtube hesabı duruyo mu", "youtube bağlı mı"],
   ulasti: ["instagram'a gitti mi", "youtube'a yüklendi mi", "tiktoka yüklendi mi", "instaya düştü mü", "video yüklendi mi"],
   yaptigi: ["bugün ne yaptın", "bugün kendinde ne düzelttin", "en son hangi hatayı düzelttin", "ne öğrendin bugün", "bu hafta neleri onardın"],
+  kur: ["10 dolar kaç lira", "dolar kaç tl", "dolar kaç", "bir dolar ne kadar", "euro kaç lira oldu", "500 lira kaç dolar eder", "$20 kaç lira", "yüz dolar kaç lira", "5 bin dolar ne kadar", "bakiyem kaç lira", "kaç liram var", "bakiyem tl olarak ne kadar", "bir video kaç lira", "kuyruktakiler kaç lira tutar"],
   acilmadi: ["pod niye açılmadı", "deneme niye olmadı", "bugünkü video niye gecikti", "vds niye hala açılmadı"],
 };
 const BASKA = [
   "bugün kaç video yapabiliriz", "bugün 3 video yap", "bugün video çıksın", "bugün kaç video çıksın", "son videoyu sil", "son videoyu tekrar yükle", "deneme videosu yap", "yeni deneme ne zaman yapalım", "dün sildim videoyu",
   "son videoda kadının kolu iki tane çıkmış", "son videoda hata var", "son video niye izlenmiyor", "son videoda ne anlatıyor", "rakip kanalın kaç abonesi var", "kaç abone lazım para kazanmak için", "bugün kaç para kazandım",
   "bugün kaç balık tuttu", "bugün ne kadar yürüdü balıkçı", "ilk denemede kaç kere düştü çocuk", "bir deneme uçuşu ne zaman kalkıyor", "dün gece kaç saat uyudu", "bugün çamaşır makinesi bitti mi", "bugün siteye kaç kişi girdi", "bugün kaç fotoğraf yüklendi",
-  "videonun sonunda linki göster", "onayla", "onay verdim yayınla", "bitti mi", "yemek hazır mı", "maç bitti mi", "çocuk okuldan onay bekliyor mu", "en son ne dedim", "kedi videosu tiktok'a gitti mi", "çocuk okula gitti mi", "kargo yüklendi mi", "bugün ne yaptın okulda", "ne yaptın sen", "bugün ne yapsak", "çocuk bugün ne öğrendi", "son sahneyi düzelttin mi", "sesi düzelttin mi bugün", "instagram'a at", "otopilot ne işe yarıyor", "otopilotu aç", "YouTube oturumu", "youtube'u bağla", "youtube nasıl bağlanır", "kapı niye açılmadı", "çocuk niye gelmedi", "bugün niye gelmedi okula", "kuyrukta kaç video var", "video ne zaman bitecek", "bugün hava nasıl", "",
+  "videonun sonunda linki göster", "onayla", "onay verdim yayınla", "bitti mi", "yemek hazır mı", "maç bitti mi", "çocuk okuldan onay bekliyor mu", "en son ne dedim", "kedi videosu tiktok'a gitti mi", "çocuk okula gitti mi", "kargo yüklendi mi", "bugün ne yaptın okulda", "ne yaptın sen", "50 dolar ver bana", "dolar biriktiren çocuk", "adam 10 dolar buldu", "10 dolara kaç video çıkar", "kaç lira lazım", "5 liralık simit alan çocuk kaç yaşında", "dolar artar mı", "10 dolar kaç dolar", "sterlin kaç lira", "hikayede kadın kaç dolar buluyor", "iphone kaç dolar", "bugün ne yapsak", "çocuk bugün ne öğrendi", "son sahneyi düzelttin mi", "sesi düzelttin mi bugün", "instagram'a at", "otopilot ne işe yarıyor", "otopilotu aç", "YouTube oturumu", "youtube'u bağla", "youtube nasıl bağlanır", "kapı niye açılmadı", "çocuk niye gelmedi", "bugün niye gelmedi okula", "kuyrukta kaç video var", "video ne zaman bitecek", "bugün hava nasıl", "",
 ];
 
 test("günlük soru türüyle tanınır; iş emri, hikâye cümlesi ve başka nesnenin sorusu tanınmaz", () => {
@@ -122,4 +124,33 @@ test("bugün ne düzelttiği ve ne öğrendiği hata defterinden ve alıştırma
   assert.equal(await sor("ne öğrendin dün", kv, env), "Dün kendi alıştırmamda 2 yeni soruluş öğrendim.");
   assert.match(await sor("bugün ne yaptın", kv, env), /^Bugün 2 video bitti.*Bugün kodumda 1 işi bitirdim/);
   assert.equal(await sor("bugün ne onardın", {}, { CHAT_MEMORY: { get: async () => null } }), "Bugün kodumda bitirdiğim onarım yok.");
+});
+
+test("lira sorusu günün kuruyla yanıtlanır; kur okunamazsa sayı uydurulmaz", async () => {
+  const ag = globalThis.fetch, HESAP = { bakiye: 10, acik: [], usd: 0.5, kuyruk: { adet: 2, usd: 1 } };
+  let istek = 0, yanit = () => Response.json({ date: "2027-01-05", rates: { TRY: 50, EUR: 0.8 } });
+  globalThis.fetch = async (url) => (assert.match(String(url), /^https:\/\/api\.frankfurter\.dev\//), istek++, yanit());
+  try {
+    kurUnut();
+    for (const [soru, cevap] of [
+      ["10 dolar kaç lira", /^10 dolar yaklaşık 500 lira eder\. 1 dolar = 50 lira, Avrupa Merkez Bankası'nın 05\.01 kuru\.$/], ["dolar kaç", /^1 dolar 50 lira \(/], ["4,4 dolar kaç lira", /^4,40 dolar yaklaşık 220 lira/], ["1.500 lira kaç dolar", /^1\.500 lira yaklaşık 30 dolar eder/],
+      ["5 bin dolar ne kadar", /^5\.000 dolar yaklaşık 250\.000 lira/], ["bin lira kaç dolar", /^1\.000 lira yaklaşık 20 dolar/], ["100 euro kaç dolar", /^100 euro yaklaşık 125 dolar eder\. 1 euro = 1,25 dolar/], ["euro kaç lira", /^1 euro 62,50 lira/],
+      ["bakiyem kaç lira", /^RunPod bakiyen \$10\.00 \(yaklaşık 500 lira\)\./], ["bir video kaç lira", /\$0\.50 \(yaklaşık 25 lira\)/], ["kuyruktakiler kaç lira tutar", /2 video toplam \$1\.00 \(yaklaşık 50 lira\)/],
+      ["bugün kaç lira harcadık", /^Bugün 2 videonun çizimine \$1\.00 \(yaklaşık 50 lira\) gitti\. Kur 05\.01 günü 1 dolar = 50 lira\.$/], ["dün kaç lira harcadık", /^Dün 1 videonun çizimine/],
+    ]) assert.match(await sor(soru, {}, {}, HESAP), cevap, soru);
+    assert.equal(istek, 1); // kur altı saat saklanır
+    assert.doesNotMatch(await sor("bugün ne kadar harcadık"), /lira/);
+    assert.equal(await sor("bakiyem kaç lira", {}, {}, { bakiye: 0 }), "RunPod bakiyeni şu an okuyamadım."); // okunamayan bakiye sıfır sanılmaz
+    for (const bozuk of [() => { throw new Error("ağ"); }, () => Response.json({ rates: { TRY: "<b>" } }), () => new Response("bakım", { status: 503 })]) {
+      kurUnut(), (yanit = bozuk);
+      assert.match(await sor("10 dolar kaç lira"), /^Güncel kuru şu an okuyamadım/);
+      assert.match(await sor("bugün kaç lira harcadık"), /\$1\.00 gitti\. Güncel kuru şu an okuyamadım/);
+    }
+    // Ağ susarsa kayıttaki son kur kullanılır, günü yazılır.
+    const CHAT_MEMORY = { get: async () => ({ ts: SIMDI - 30 * SAAT, gun: "2027-01-04", TRY: 49, EUR: 0.8 }), put: async () => {} };
+    assert.match(await sor("10 dolar kaç lira", {}, { CHAT_MEMORY }), /490 lira eder\. .*04\.01 kuru/);
+  } finally {
+    globalThis.fetch = ag;
+    kurUnut();
+  }
 });
