@@ -303,7 +303,7 @@ _SU_BASMAZ = re.compile(r"\b(?:bath ?tubs?|bath ?water|hot tubs?|(?:swimming|the
 _SOKAK_ICI = r"\s*Inside (?:(?!(?:of|secret|hidden|underground|covered|indoor|subterranean|dollhouse)\b)[\w'-]+ ){1,4}"
 _SOKAK_SONU = r"\b(?=\s*(?:$|[,.;]|(?:of|with|where|between|behind|near|beside|at|outside|in)\b))"
 _SOKAKTA = re.compile(rf"{_SOKAK_ICI}(?:alley(?:way)?s?|lanes?|streets?|(?:town |city |village )?squares?|courtyards?|back ?yards?){_SOKAK_SONU}", re.I)
-_GECIT = re.compile(rf"{_SOKAK_ICI}(passage(?:way)?|archway|gateway){_SOKAK_SONU}", re.I)
+_GECIT = re.compile(rf"{_SOKAK_ICI}(?:interior of (?:the |an? )?(?:[\w'-]+ ){{0,3}})?(passage(?:way)?|archway|gateway|gate){_SOKAK_SONU}", re.I)      # açılan kent kapısının içi de sokağa açıktır (cy4ya4ut)
 
 
 # Üstü açık tekne de öyle (yerel_30: "Inside the small round wooden boat" sahnesinde deniz susuyordu). Kamarası, ambarı olan tekne içeridir

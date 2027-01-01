@@ -81,6 +81,9 @@ _BASKA = {"odun": r"\b(?:metal|steel|iron|bronze|glass|stone|marble|concrete|ice
 _YAPI = r"(?:bridges?|arch(?:way|es)?|walls?|towers?|pillars?|columns?|ceiling|roof|vault|dome|ruins?|buildings?|temple|castle|fortress|gate(?:way|house)?|lighthouse|tunnel|passage|structure|battlements?|ledge|cliff|cave|cavern|mine|monument|statue|colossus)"
 _COKER = r"(?:(?:is|are|begins? to|starts? to|suddenly) )?(?:collaps(?:es?|ing)|crumbl(?:es?|ing)|caves? in|caving in|gives? way|giving way|topples?|(?:comes?|coming) (?:crashing |tumbling )?down|(?:crash|fall|tumbl|thunder)(?:e?s)? down)"
 _COKME = re.compile(rf"\b{_YAPI}{_ZARF} {_COKER}\b", re.I)
+# "He feels the gate give way": omuzlanan kapı çökmez, açılır (cy4ya4ut: açılan kent kapısında taş yıkıntısı duyuldu). "The tunnel gives way to a cavern" da yerin değişmesidir
+_ACILAN = re.compile(r"\bgate(?:way|house)?s?(?:\s+\w+ly)? (?:(?:is|are|begins? to|starts? to|suddenly|finally) )?(?:gives? way|giving way)\b|\b(?:gives? way|giving way) to\b"
+                     r"|\b(?:gives? way|giving way)\b(?=[^.;]*\b(?:reveal\w*|opens?|opening|ajar|hidden|secret)\b)", re.I)
 _TAS_YAGAR = re.compile(r"\b(?:stones?|rocks|boulders|blocks|bricks|slabs|masonry|rubble|debris)(?:\s+\w+ly)? (?:(?:is|are) )?(?:(?:crash|tumbl|thunder|rain|fall|hurtl|plummet)(?:es|s|e|ing)?) (?:down|onto|on the ground|from (?:the|above)|around|behind|all around)\b(?!.*\binto the (?:[\w-]+ )?(?:water|river|sea|ocean|lake|waves)\b)", re.I)
 _TASTAN = re.compile(r"\b(?:stone|rocks?|rocky|brick\w*|marble|granite|limestone|sandstone|concrete|masonry|cliff|cave|cavern|boulders?|castle|ruins?)\b", re.I)
 # "The ruler of the castle falls down": düşen kale değil insandır
@@ -130,7 +133,7 @@ def vurulan(eylem: str) -> str | None:
 
 def cokme(eylem: str, film: str) -> bool:
     """Sahnede taştan bir yapı ya da kaya o an çöküyor mu. film: sahnenin tamamı, yapının taş olduğu yer tarifinden de anlaşılır."""
-    return any((_COKME.search(_DUSEN_KISI.sub(" ", c)) or _TAS_YAGAR.search(c)) and not _COKMEZ.search(c) and not _OLMADI.search(c) and _TASTAN.search(film) for c in re.split(r"(?<=[.!?;])\s+", eylem)) and not _BOGUK.search(film)
+    return any((_COKME.search(_ACILAN.sub(" ", _DUSEN_KISI.sub(" ", c))) or _TAS_YAGAR.search(c)) and not _COKMEZ.search(c) and not _OLMADI.search(c) and _TASTAN.search(film) for c in re.split(r"(?<=[.!?;])\s+", eylem)) and not _BOGUK.search(film)
 
 
 def can(eylem: str) -> str | None:
