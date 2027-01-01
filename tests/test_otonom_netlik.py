@@ -1053,3 +1053,12 @@ def test_tanimliksiz_baslayan_giyside_de_ayakkabi_yazilir(giyen, ayak):
 @pytest.mark.parametrize("olay, giyer", [("He falls asleep in the old armchair.", True), ("He sleeps at his desk.", True), ("He sleeps in his bed.", False), ("He is asleep.", False)])
 def test_koltukta_uyuyanin_ayakkabisi_yazilir(olay, giyer):
     assert ("leather shoes" in ayakkabili(f"A man in his 60s, wearing a grey sweater and dark trousers. An old house. {olay}")) is giyer
+
+
+@pytest.mark.parametrize("kisi, ayak", [
+    ("A detective in his mid 40s, wearing {}a long grey trench coat, a dark suit and a grey fedora", "plain black leather shoes, "), ("A woman in her 30s, wearing {}a red evening dress and a white fur stole", "plain black leather shoes, "),
+    ("A hunter in his 40s, wearing {}a fur coat and a cap", "plain brown leather boots, "), ("A man in his 40s, wearing {}a grey diving suit", "")])
+def test_uzun_palto_ve_kurk_etol_ayakkabiyi_bozmaz(kisi, ayak):
+    """Uzun paltolu dedektife ayakkabı yazılmıyor, kürk etollü gece elbisesine çizme yazılıyordu (1 Ocak)."""
+    film = kisi + ". A street. The child sleeps curled up on the last seat."
+    assert ayakkabili(film.format("")) == film.format(ayak)

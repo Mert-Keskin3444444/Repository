@@ -1261,7 +1261,7 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
     if hayvan and yavru and gercek_beden(kim) and not re.search(r"\b(?:mother|father)\b", oteki, re.I) and (tur := _tur(kim)):          # "The mother licks the cub's head": anne, kadın değil parstır
         metin = re.sub(rf"\b(the\s+(?:mother|father))(?!\s+{re.escape(tur)}\b)(?=['’]s\b|\s+(?:\w+ly\s+)?[a-z]+s\b|[,.;])", rf"\1 {tur}", metin, flags=re.I)
     for soz in sozler:
-        belirli = rf"\b(the)\s+{_ES_ONU}{soz}\b(?!\s+(?:elephant|goat|bird|bear|deer|seal|animal|carriage|blanket|bed|seat|chair|clothes|shoes)\b)"
+        belirli = rf"\b(the)\s+{_ES_ONU}{soz}\b(?!\s+(?:{re.escape(m[1].split()[-1])}|elephant|goat|bird|bear|deer|seal|animal|carriage|blanket|bed|seat|chair|clothes|shoes)\b)"
         cogulu = {"child": "children", "baby": "babies", "lady": "ladies", "gentleman": "gentlemen"}.get(soz, f"{soz}s")
         if re.search(rf"\b{soz}\b", m[1], re.I) or len(re.findall(belirli, metin, re.I)) != len(re.findall(rf"\b(?:{soz}|{cogulu})\b", esya.sub(" ", metin), re.I)):
             continue

@@ -115,6 +115,7 @@ def test_bel_ustu_karede_yerde_duran_esyanin_yarim_cumlesi_kalmaz():
     ("the dog, a scruffy brown terrier.", "The hound barks at the hounds.", "The hound barks at the hounds."),
     ("the owl, a big white owl.", "The bird spreads a wing.", "The owl spreads a wing."), ("the owl, a big white owl.", "The bird joins the other birds.", "The bird joins the other birds."),
     ("the granddaughter, a girl of six, wearing a dress.", "He crowns the little princess.", "He crowns the granddaughter."),
+    ("the calf, a newborn brown calf.", "He rubs the newborn calf dry.", "He rubs the newborn calf dry."), ("the calf, a newborn brown calf.", "He rubs the newborn dry.", "He rubs the calf dry."),
     # Başka çocuk, çoğul, hayvan yavrusu ve adın kendisi değişmez
     ("the grandson, a 5-year-old boy, wearing a shirt.", "Another child waves at the child.", "Another child waves at the child."),
     ("the baby, a newborn infant, wrapped in a cloth.", "The children sing to her.", "The children sing to her."),
