@@ -677,3 +677,24 @@ test("filmdeki tek yan hayvan 'the animal' ve 'its tail' ile, tek yan insan 'his
   // "She hugs" ile başlayan sahne marangozun değil kızınındır: kahramanın cinsi filmin "his" sözünden okunur.
   bak([kizi, kopek], { "The animal limps toward him.": "3", "She hugs the animal.": "23", "Its tail sweeps the dust.": "3", "She lifts the hammer.": "2", "His friend waves from the road.": "2" });
 });
+
+test("'a small mother cat' tarifi eksik bir anne sayılmaz, 'the mother bears' annedir (317. deneme)", () => {
+  const kedi = { ad: "the cat", tarif: "a small grey tabby cat with white paws, a striped tail and bright green eyes" };
+  const film = (son) => olc({ ...paket([ILK[0], "He lowers the light toward the moss, back bending", son]), ikinci: kedi, ucuncu: null }, "Yaşlı balıkçı kayalıkta bir kedi bulur").kusurlar;
+  for (const x of ["A small mother cat steps out of the shadows toward him, tail raised", "The father penguin walks past the cat, wings out"]) assert.ok(![TARIFSIZ_UCUNCU, TARIFSIZ_KISI].some((k) => film(x).includes(k)), x);
+  assert.ok([TARIFSIZ_UCUNCU, TARIFSIZ_KISI].some((k) => film("The young mother bears the cat in her arms and walks toward him").includes(k)));
+});
+
+test("kahramanın cinsi ara tanımından, sakalından ve kendi adının öznesinden okunur; yan kişi işinin eş adıyla ve saç rengiyle tanınır (denetimin 308 filmi)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const savasci = { ad: "warrior", tarif: "a tall man of about forty, long black topknot, scarred cheek, wearing dark red lacquered armor" }, kesis = { ad: "monk", tarif: "a thin man of about thirty, shaved head, wearing a black robe and rope belt" };
+  const kiz = { ad: "girl", tarif: "a girl of about eight, two black braids, wearing a yellow dress and sandals" }, kralice = { ad: "empress", tarif: "a tall woman of about thirty, black hair under a gold crown, wearing a purple silk robe" };
+  const yegen = { ad: "niece", tarif: "a girl of about sixteen, long red braid, freckled face, wearing a yellow raincoat" }, kaptan = { ad: "captain", tarif: "a stocky man of about fifty, bald head, wearing a black wool coat and white cap" };
+  bak("A Japanese tea master of seventy-eight, a tiny woman with a white bun, wearing a grey kimono and white socks", [savasci], { "The man in armor bows.": "2", "She pours the tea.": "", "The man takes the bowl with both hands.": "2", "The swordsman lowers his head.": "2", "The warrior's armor stands in the corner.": "" });
+  bak("A Byzantine bell ringer of sixty-six, hunched, half deaf, a grey beard, wearing a brown wool robe", [kesis, kiz], { "The churchman holds the ladder.": "2", "The ringer pulls the rope with his whole weight.": "", "The girl claps.": "3", "She covers her ears.": "3", "The priest nods.": "2", "The priest's letter lies on the step.": "" });
+  bak("A Byzantine mosaic master of sixty-eight, nearly blind, white hair, wearing a grey tunic and leather sandals", [kralice], { "The master feels the wall with his fingertips.": "", "The crowned woman guides it.": "2", "He sets the last gold stone.": "", "She smiles.": "2" });
+  bak("A lighthouse keeper, about sixty, white beard, wearing a navy sweater and rubber boots", [yegen, kaptan], { "The redhead snatches the matches and runs up.": "2", "The red paint peels from the rail.": "", "The keeper throws the rope.": "", "The blonde waves from the pier.": "" });
+  // Eş ad kahramanın kendi işiyse ya da saç rengi ikisinde de varsa söz kimseye yazılmaz.
+  bak("A fisherman, about seventy, white beard, wearing a yellow raincoat", [{ ad: "angler", tarif: "a young man of about twenty, short black hair, wearing a green vest and waders" }], { "The fisherman lowers the net.": "", "The angler laughs.": "2" });
+  bak("A baker, about thirty, a woman with long red hair, wearing a white apron", [yegen], { "The redhead opens the oven.": "", "The girl carries the tray.": "2" });
+});
