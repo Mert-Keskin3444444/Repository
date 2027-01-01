@@ -1455,6 +1455,10 @@ def test_macera_filminde_zamirle_anilan_sahnededir(bas, olaylar, beklenen):
 FENER = ("A lighthouse keeper, a man in his 60s, wearing a navy sweater. A rocky island. Second character: the girl, a ten-year-old girl, wearing a yellow raincoat. "
          "Third character: the puffin, a small puffin with an orange beak.")
 AGAC = ("A boy, eleven years old, wearing an orange T-shirt. A village. Second character: the ranger, a tall woman, wearing a green uniform. Third character: the giraffe, a young giraffe.")
+OLTACI = ("A fisherwoman, 35 years old, wearing yellow oilskins. A boat on a grey sea. Second character: the boy, a shipwrecked boy of eight, wearing a torn white shirt.")
+POSTACI = ("A postman, a man in his 50s, wearing a blue uniform. A snowy road. Second character: the widow, an old woman, wearing a black shawl.")
+NINE = ("A grandmother, 78 years old, wearing a grey dress. A garden. Second character: the granddaughter, a five-year-old girl, wearing a red dress.")
+MAHKUM = ("A prisoner, a man in his 30s, wearing a grey uniform. A cell. Second character: the guard, a heavy man with a beard, wearing a black uniform.")
 KEMANCI = ("A violin maker, a man in his 50s, wearing a leather apron. A workshop. Second character: the girl, a deaf twelve-year-old girl, wearing a green cardigan. "
            "Third character: the mother, a tired woman in her 30s, wearing a nurse uniform.")
 
@@ -1481,10 +1485,20 @@ DALGIC = ("A diver, a woman in her 20s, wearing a black wetsuit. A reef. Second 
             "It pulls free and bends down to him. Its tongue knocks the cap off her head."), ("ranger", "giraffe"), ()),
     (AGAC, ("The ranger looks up at the tree.", "The giraffe walks ahead and looks back. They follow its tracks to the village."), ("ranger", "giraffe"), ()),
     (KEMANCI, ("The girl presses her cheek against the glass.", "She plays with closed eyes while her mother covers her mouth and cries."), ("girl", "mother"), ()),
+    # Tek yan kişili film
+    (OLTACI, ("The boy clings to a plank.", "She leans over the edge and grabs his wrist. He coughs up water."), ("boy",), ()),
+    (OLTACI, ("The boy clings to a plank.", "The sea is calm. She pulls in the net. Water runs over her boots."), (), ("boy",)),
+    (POSTACI, ("The widow waits.", "A small house glows in the dark. He knocks. She opens the door a crack."), ("widow",), ()),
+    (POSTACI, ("The widow waits.", "The fire crackles. She pours him tea and reads the letter aloud."), ("widow",), ()),
+    (POSTACI, ("The widow waits.", "The wind howls. He reads the letter of a girl. His hands shake."), (), ("widow",)),
+    (NINE, ("The granddaughter falls asleep.", "A green tip breaks through. She shakes her grandmother awake. They laugh."), ("granddaughter",), ()),
+    (MAHKUM, ("The guard shines a lamp into his face.", "He lifts the blanket. Their eyes meet. He puts it back and leaves."), ("guard",), ()),
+    (MAHKUM, ("The guard shines a lamp into his face.", "The crowd waits in the yard. They shout. He covers his ears."), (), ("guard",)),
     (KEMANCI, ("The girl presses her cheek against the glass.", "The mother opens the door while he sands the wood."), ("mother",), ("girl",))])
 def test_sonraki_cumlelerde_anilan_da_sahnededir(film, olaylar, olan, olmayan):
     tarif, *yan = re.split(r" (?=(?:Second|Third) character:)", film)
-    metin = " ||| ".join(" ".join([tarif, *(y for y in yan if re.search(rf"\b{re.search(r': the ([\w-]+),', y)[1]}\b", o)), o, "Medium wide shot, eye-level."]) for o in olaylar)
+    adi = re.compile(r": the ([\w-]+),")
+    metin = " ||| ".join(" ".join([tarif, *(y for y in yan if adi.search(y)[1] in re.findall(r"\w+", o)), o, "Medium wide shot, eye-level."]) for o in olaylar)
     son = cizilir(metin).split(" ||| ")[-1]
     assert [a for a in (*olan, *olmayan) if f"character: the {a}," in son] == list(olan)
     assert not olan or son.rindex("character:") < son.index(re.split(r"(?<=[.!?]) ", olaylar[-1])[0][-12:])          # tarif olaydan önce yazılır

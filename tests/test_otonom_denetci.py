@@ -561,6 +561,8 @@ def test_yerinde_duran_kisi():
     assert d.yerinde_duruyor(tilki, "It lifts its head and listens, one paw raised. Leaves rustle behind it.")
     assert not d.yerinde_duruyor(tilki, "It holds the key in its jaws and trots toward the light.")
     assert not d.yerinde_duruyor(bas, "")
+    assert d.yerinde_duruyor(bas, "He leans in, both arms pressing the soaked cloth into the crack of the boat's hull.")          # kayık özne değil (1 Ocak 09:00)
+    assert not d.yerinde_duruyor(bas, "He holds the rail as the boat speeds across the bay.")
     for x in ("She buries her face in the scarf.", "She coils the rope around her wrist, breathing slowly.", "She pauses as she senses a movement in the dark."):
         assert d.yerinde_duruyor(bas, x), x
     for x in ("She buries the box in the sand and runs.", "She twists through the air."):

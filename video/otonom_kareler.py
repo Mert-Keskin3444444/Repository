@@ -1562,6 +1562,9 @@ def onunla(bas: str, yan: str, olay: str) -> bool:
     # "The audience claps, he watches her from behind the curtain" (1 Ocak): salondaki kalabalık, "he" denen hademeyi sahneden düşürüyordu
     resimsiz = re.sub(r"\bthe\s+(?:whole\s+|entire\s+)?(?:audience|crowd|orchestra|class|jury)\b", "it", resimsiz, flags=re.I) if zamir else resimsiz
     yakin = re.sub(r"^it\s[^.]*?\b(?:and|as|while)\s+(?=(?:he|she)\b)", "", olay, flags=re.I)          # "It turns around and disappears, and she lets out her breath": giden jaguardır, rehber oradadır
+    # "She pours him tea and reads the letter aloud": mektup yandaki iştir, çayı veren karededir
+    yakin = re.sub(r"\s+(?:and|while|as)\s+(?:(?:he|she)\s+)?(?:reads|opens|folds|unfolds|takes|holds|unwraps|hides|finds)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?(?:letter|photo\w*|portrait|note|telegram|postcard|picture)\b[^.]*",
+                   "", yakin, flags=re.I)
     return bool(_insan(bas) == _insan(yan) == 1 and (ikili or ustunde or zamir and zamir.search(olay) and (gosterir or not _UZAKTA_ANAR.search(yakin))) and not _baskasi(bas, resimsiz, yan))
 
 
@@ -3320,8 +3323,12 @@ def kaldirdigi_yaz(bas: str, ozel: str, ikinci: str, yakin: bool = False) -> str
     return re.sub(r",(?=\s*[,.;]|$)", "", kalip.sub(yaz, ozel, count=1))
 
 
-_ERIL, _DISIL = (re.compile(rf"\b(?:{x})\b", re.I) for x in (r"m[ae]n|boys?|brother|father|grandfather|husband|son|king|prince|he|his|him|bearded?|moustache|mustache",
-                                                            r"wom[ae]n|girls?|sister|mother|grandmother|wife|daughter|queen|princess|she|hers?"))
+# "A fisherwoman, 35 years old" (uydurma film, 1 Ocak) cinsiyetsiz sayılınca kurtardığı oğlan iki sahnede yoktu
+_ERIL, _DISIL = (re.compile(rf"\b(?:{x})\b", re.I) for x in (r"(?:fisher|fire|police|post|mail|business|sales|sports|cave|crafts|horse|boat|ferry|milk|camera|gentle|herds|hunts|lumber|mountain|noble|sea|swords|"
+                                                            r"watch|work|trades|guards|rifle|"
+                                                            r"night\s*watch)?m[ae]n|(?:cow|school|stable|shepherd|paper|altar)?boys?|(?:step|grand)?(?:brother|father|son)|uncle|nephew|grandpa|husband|king|prince|"
+                                                            r"he|his|him|bearded?|moustache|mustache",
+                                                            r"\w*wom[ae]n|(?:cow|school|flower|shepherd|paper)?girls?|(?:step|grand)?(?:sister|mother|daughter)|aunt|niece|grandma|wife|queen|princess|she|hers?"))
 
 
 _ERKEK_YAKIN = "grandfather|grandpa|granddad|father|dad|papa|uncle|husband|brother|son|grandson"

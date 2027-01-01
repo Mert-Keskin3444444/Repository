@@ -1536,7 +1536,8 @@ def eksik_yan(metin: str) -> str:
         return bool(canli_hayvan(y) or not _insan(y))
 
     tek = len(yanlar) == 1 and hayvan(next(iter(yanlar.values())))          # tek yan karakteri hayvan olan film: yalnız "it" diye anıldığı sahneler
-    if len(yanlar) != 2 and not tek or len(sahneler) < 2:
+    tek_insan = len(yanlar) == 1 and not tek and _insan(next(iter(yanlar.values()))) == 1          # ilk cümlesine otonom_kareler._ikisi_birlikte de bakar, burada bütün cümlelere
+    if len(yanlar) != 2 and not tek and not tek_insan or len(sahneler) < 2:
         return metin
     ortak, bas = yinelenen(sahneler), sahneler[0][0]
     if _insan(bas) != 1:
@@ -1573,8 +1574,12 @@ def eksik_yan(metin: str) -> str:
 
     def annesiyle(a: str, olay: str, i: int) -> bool:          # "She plays while her mother covers her mouth" (usta, sağır kız ve annesi): "she" ne usta ne annedir
         m = re.match(r"(?:[^,.]{0,30},\s+)?(she|he)\b", olay, re.I)
-        return bool(m and cins(yanlar[a]) == (m[1].lower() == "she", m[1].lower() == "he") != cins(bas) and len(var[i]) == 1 and var[i][0] in insan and re.search(
-            rf"\b{'her' if m[1].lower() == 'she' else 'his'}\s+(?:\w+\s+)?{re.escape(_ad(yanlar[var[i][0]]))}\b", olay, re.I))
+        if not m or cins(yanlar[a]) != (m[1].lower() == "she", m[1].lower() == "he"):
+            return False
+        onun = rf"\b{'her' if m[1].lower() == 'she' else 'his'}\s+(?:\w+\s+)?"
+        # "She shakes her grandmother awake" (ninenin filmi): sallayan torunudur
+        return bool(cins(yanlar[a]) != cins(bas) and len(var[i]) == 1 and var[i][0] in insan and re.search(rf"{onun}{re.escape(_ad(yanlar[var[i][0]]))}\b", olay, re.I)
+                    or cins(yanlar[a]) == cins(bas) and re.search(rf"{onun}{re.escape(_ad(bas))}\b(?!['’])", olay, re.I))
 
     def olay_yerleri(c: list[str]) -> list[int]:
         hepsi = [k for k, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third)\s+character:|Key object:|Elsewhere\b", x, re.I)]
@@ -1589,7 +1594,8 @@ def eksik_yan(metin: str) -> str:
         onceki = f"{evvel} {sahnede}".strip()
         okunan = kahramani_zamirle(bas, onceki, *yanlar.values())
         adsiz = re.sub(rf"\b(?:the|an?|his|her)\s+(?:[\w-]+\s+){{0,2}}?(?:{'|'.join(re.escape(_ad(y)) for y in yanlar.values())})\b", "it", re.sub(_GOVDESI, "", sahnede), flags=re.I) if n else ""
-        kalabalik, yabanci = bool(_COGUL_OZNE.search(adsiz) or _COGUL_ESYA.search(adsiz)), bool(n and _baskasi(bas, adsiz, " ".join(yanlar.values())))
+        kalabalik, yabanci = bool(re.search(r"\b(?:crowd|audience|team|family|couple|people|men|women|children|police|army|"
+                                            r"orchestra)\b", adsiz, re.I) or _COGUL_OZNE.search(adsiz) or _COGUL_ESYA.search(adsiz)), bool(n and _baskasi(bas, adsiz, " ".join(yanlar.values())))
         cogul = olay if not n or not var[i] and not kalabalik else ""          # sahnede biri ya da bir sürü anıldıysa "they" odur
         gelen, adla = [], ""
         if yabanci or not eksik:          # "A nurse comes in. She hands him the letter": "she" hemşiredir
@@ -1597,9 +1603,11 @@ def eksik_yan(metin: str) -> str:
         elif tek:
             gelen = [a for a in eksik if onunki(olay, onceki, yanlar[a])]
             adla = gelen[0] if gelen else ""
+        elif tek_insan and _IKISI.match(cogul):
+            gelen = eksik
         elif eksik and (_UCU_DE.search(olay) or (m := _IKISINE.match(cogul)) and not _COGUL_ESYA.search(m[0]) and (len(eksik) == 1 or "both" in m[0].lower() or not _COGUL_ESYA.search(re.sub(_GOVDESI, "", onceki)))):
             gelen = eksik          # "She bows to both of them", "He waves at them" (1 Ocak): kahramanın selamladığı iki yan kişiden biri ya da ikisi karede yoktu
-        elif len(eksik) == 1 and (o := re.match(rf"(?:[^,.]{{0,30}},\s+)?(?:the|his|her)\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yanlar[var[i][0]]))}\s+", cogul, re.I)) and _ONLARA.match(olay[o.end():]) \
+        elif len(eksik) == 1 and var[i] and (o := re.match(rf"(?:[^,.]{{0,30}},\s+)?(?:the|his|her)\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yanlar[var[i][0]]))}\s+", cogul, re.I)) and _ONLARA.match(olay[o.end():]) \
                 and not _COGUL_ESYA.search(re.sub(_GOVDESI, "", re.split(r"\b(?:them|both)\b", olay)[0][o.end():])) and (not re.match(r"(?:\w+ly\s+)?(?:find|catch|see|save|free|drag|pull|push|"
                                                             r"show)", olay[o.end():]) or not _COGUL_ESYA.search(onceki, 4)):
             gelen = eksik
@@ -1620,7 +1628,8 @@ def eksik_yan(metin: str) -> str:
             if len(gelen) == 1 and canli_hayvan(yanlar[gelen[0]]) and onunki(olay, onceki, yanlar[gelen[0]]):
                 adla, gelen = gelen[0], eksik          # kovaladıkları tilkiyse "they" iki insandır
         # "They chase it over the wet cobblestones", "They walk down to the harbor side by side, the parrot on his shoulder" (1 Ocak): hayvan ayrıca anılıyorsa "they" iki insandır
-        elif _IKISI.match(olay) and not kalabalik and len(eksik) == 1 and eksik[0] in insan and canli_hayvan(yanlar[var[i][0]]) and re.search(rf"\bthe\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yanlar[var[i][0]]))}\b|\bits?\b", olay, re.I):
+        elif _IKISI.match(olay) and not kalabalik and len(eksik) == 1 and var[i] and eksik[0] in insan and canli_hayvan(
+                yanlar[var[i][0]]) and re.search(rf"\bthe\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yanlar[var[i][0]]))}\b|\bits?\b", olay, re.I):
             gelen = eksik
         # "The cat sleeps on the dashboard while they drive through the snow": kedi uyurken süren iki insandır, nine karede yoktu
         elif len(eksik) == 1 and eksik[0] in insan and len(var[i]) == 1 and hayvan(yanlar[var[i][0]]) and re.match(rf"the\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yanlar[var[i][0]]))}\b[^.]*\b(?:while|as|and|until|"

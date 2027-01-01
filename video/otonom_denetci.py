@@ -1581,7 +1581,7 @@ _YERINDE_IS = [(re.compile(p, re.I), y) for p, y in (
 _AYAK_ISI = re.compile(r"\s*(?:(?:his|her|its|their|the|both) )?(?:\w+ )?(?:legs?|foot|feet|boots|shoes|knees|hooves|paws|body|wings)\b"
                        r"(?! (?:is|are|\w+ed|dangl|trembl|shak|shiver|tuck|stiff|tens|curl)\w*)", re.I)
 _TASIT = re.compile(r"\b(?:boat|ship|raft|canoe|kayak|train|tram|bus|car|truck|van|taxi|cart|wagon|carriage|sled|sleigh|bike|bicycle|motorcycle|scooter|horse|camel|"
-                    r"elevator|lift|escalator|plane|helicopter|balloon|carousel|swing|rocket|spaceship|submarine)\b", re.I)
+                    r"elevator|lift|escalator|plane|helicopter|balloon|carousel|swing|rocket|spaceship|submarine)\b(?!['’]s\b)", re.I)          # "presses the cloth into the crack of the boat's hull": kayık özne değildir
 _BAGLAC = re.compile(r"(\b(?:as|while|until|before|after|when)\b)|[,;:]|\b(?:and|but|then)\b", re.I)
 _YARDIMCI = set("is are was keeps keep continues continue starts start begins begin tries try to can cannot finally still now both all just only then".split())
 _BAKIS_ISI = re.compile(r"(?:heads|shoulders|hands|faces|eyes|noses|tears) (?:for|to|towards?|through|into|past|along|off|out|up|down|home|the|an?|him|her|it|his|at)\b")
