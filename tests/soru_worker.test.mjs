@@ -342,3 +342,12 @@ test("bluetooth, kumbara, köstebek gibi gündelik meraklar kendi cevabını bul
   // Kaybolan şey, bir kişinin gizemi ve yol sorusu bu cevapları almaz.
   for (const k of ["çocuk neden düştü", "o kapı neden kapalı", "doktor neden beyaz önlük giymedi", "ankaraya tren nasıl gider", "izmirden ankaraya nasıl gidilir", "bu adam neden kayboldu", "yılan kaç metre gider"]) assert.equal(C(k), "", k);
 });
+
+test("beden ve koku soruları cevabını bulur: kaş ne işe yarar, burun neden kanar, çimen neden kokar (65. paket)", () => {
+  const C = (k) => soruBilgisi(k)?.cevap || "";
+  for (const [k, c] of [["burun neden kanar", "öne eğilir"], ["kaş ne işe yarar", "teri"], ["kirpik ne işe yarar", "perde"], ["göbek deliği ne işe yarar", "göbek bağından"], ["apandisit ne işe yarar", "Apandis"], ["kulak kiri ne işe yarar", "daha derine iter"], ["serçe parmak ne işe yarar", "üçte biri"],
+    ["çimen kesilince neden kokar", "uçucu"], ["deniz neden kokar", "yosunlar"], ["yağmur sonrası toprak neden kokar", "Kuru toprakta"], ["kitap neden kokar", "vanilyayı"], ["sarımsak neden kokar", "kükürtlü"], ["ağrı kesici nasıl çalışır", "kana karışıp"], ["kırık nasıl iyileşir", "pıhtı"], ["morluk neden renk değiştirir", "sarı olur"],
+    ["neden gaz çıkarırız", "bakterilerin"], ["kadınların neden sakalı yok", "hormonu"], ["yalan söyleyince burun uzar mı", "Pinokyo"], ["bebekler neden emekler", "dengesi"], ["ten rengi neden farklı", "melanin"]]) assert.ok(C(k).includes(c), `${k}: ${C(k)}`);
+  for (const k of ["kırık kalp nasıl iyileşir", "doğal gaz nasıl çıkarılır", "tencere rengi neden karardı", "kız neden burnunu sildi", "kaşık ne işe yarar", "yalan söyleyen çocuk"]) assert.equal(C(k), "", k);
+  assert.match(C("deniz neden tuzlu"), /tuzunu/); assert.match(C("biber neden acı"), /sinirlerini/); assert.match(C("saç neden dökülür"), /yüz tel/);
+});
