@@ -113,6 +113,13 @@ def test_onceki_cumlede_anilan_giysi(isi, sonra):
     assert ("helmet" in yazilan(isi, "She rides past the glass towers.")[1]) is sonra
 
 
+@pytest.mark.parametrize("isi, kim", [
+    ("She puts the hat on his head.", "?"), ("She wraps the scarf around its neck.", "snowman"), ("He puts the hat on his head.", "grandfather"), ("The snowman puts the hat on its head.", "snowman")])
+def test_kardan_adamin_basi_da_his_olabilir(isi, kim):
+    kisiler = {"grandfather": "The grandfather, a man in his 70s.", "girl": "the girl, a girl about eight.", "snowman": "the snowman, a round snowman with a carrot nose."}
+    assert g.giyim(isi, kisiler)[-1].kimler == [kim]
+
+
 def test_baskasina_giydirilen_onundur():
     isler = ("He puts on the straw hat.", "He puts the straw hat on the boy.", "He looks at the boy and the boy laughs.", "He waves.")
     assert yazilan(*isler, kim=DALGIC, dunya=DENIZ, yan=COCUGU) == ["", "", "The boy wears the straw hat.", ""]

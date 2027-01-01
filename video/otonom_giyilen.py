@@ -100,6 +100,7 @@ _PARMAK = re.compile(r"\b(?:fingers?|fingertips?|fingernails?|palms?|needle|thre
 _ZAMIR = {"he": "he|his|him", "she": "she|hers?"}
 _CIFT = {"goggle", "glasse", "sunglasse", "spectacle"}
 _INSANLAR = "man|woman|boy|girl|child|lady|gentleman|stranger|sailor|soldier|officer|guard|nurse|doctor|teacher|king|queen|prince|princess|clerk|worker|driver|player|rider|passenger|vendor"
+_INSANSI = re.compile(r"(?:snow|scare|tin|gingerbread)|robot|android|statue|mannequin|doll|puppet|alien|ghost|giant|monster|skeleton|golem|toy", re.I)
 _COGULU = re.compile(r"(?:s|scarves)$", re.I)
 
 
@@ -177,6 +178,10 @@ def _kime(m: re.Match, yapan: list[str], kisiler: dict[str, str], yer: str, koya
     zamir = (g.get("iye") or g.get("zamir") or "").lower()
     cins = {"his": "he", "him": "he", "her": "she"}.get(zamir, "")
     uyan = [ad for ad, t in kisiler.items() if not cins or _cinsi(t) in (cins, "")]
+    if cins and any(_cinsi(kisiler[ad]) for ad in uyan):                # sahnede dede de varken "his head" köpeğin başı değildir; kardan adamınki olabilir
+        uyan = [ad for ad in uyan if _cinsi(kisiler[ad]) or _INSANSI.search(ad)]
+    elif zamir == "its":                                                # "She puts the cap on its head": kızın değil, köpeğin başı
+        uyan = [ad for ad in uyan if not _cinsi(kisiler[ad])] or uyan
     oteki = [ad for ad in uyan if ad not in yapan]
     if "zamir" in g or not set(yapan) & set(uyan):
         return oteki if len(oteki) == 1 else None

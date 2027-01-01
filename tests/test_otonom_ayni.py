@@ -309,6 +309,18 @@ def test_ayni_sahnede_geri_giyilen_kasket():
     assert _dede("The wind blows the cap off his head, and the girl puts it back on his head.", "He looks at the sky.", "He smiles at the girl.") == [[], [], []]
 
 
+KOPEK = " Third character: the dog, a shaggy brown dog with floppy ears."
+
+
+@pytest.mark.parametrize("giyer, kimde", [
+    ("The dog leaps onto the platform with the cap in its mouth. She puts the cap on his head, crooked.", []), ("The dog drops the cap at her feet. She picks it up. She puts it back on his head.", []),
+    ("She puts the cap on its head.", [DEDE_KEPSIZ, "The flat gray cap is set on the dog's head."]), ("She puts the cap on the dog's head.", [DEDE_KEPSIZ, "The flat gray cap is set on the dog's head."])])
+def test_sahnede_kopek_de_varken_kasket_kimin_basinda(giyer, kimde):
+    """80. tur: "his head" hem dedeye hem cinsi yazılmayan köpeğe uyuyor, kim olduğu belirsiz kalıyordu. "Its head" kızın başı sanılıyordu."""
+    f = a.giysi_hafizasi(" ||| ".join(DEDE.replace(" {}", KOPEK + " {}").format(x) for x in ("The wind blows the cap off his head.", giyer, "He smiles at the dog.")))
+    assert ekler(f) == [[], kimde, kimde] and a.giysi_hafizasi(f) == f
+
+
 @pytest.mark.parametrize("giyer", ["The boy wraps the coat around the guard's shoulders.", "The guard takes the coat and puts it on.", "The guard wears the coat again."])
 def test_geri_giyilen_palto_cocukta_kalmaz(giyer):
     assert ekler(a.giysi_hafizasi(film(VERIR, giyer, "He smiles at the lost boy."))) == [[], [], []]
