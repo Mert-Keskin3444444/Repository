@@ -108,3 +108,20 @@ test("yeni bilgi soruları ve rekorlar doğru cevabı bulur (45. paket)", () => 
 test("zehir ve kutunun içindeki eşya bilgi sorusu sayılmaz (45. paket)", () => {
   for (const konu of ["zehirli iksir nasıl yapılır", "zehir nasıl yapılır", "kutuda ne var", "Köy neden lanetli"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
 });
+
+test("buluşu ya da ilk anı soran konu doğru günde geçer, adı bilinmeyene ad uydurulmaz; kaybolan eşya buluş sayılmaz (50. paket)", () => {
+  for (const [konu, soz] of [["telefonu kim buldu", /Bell 1876/], ["ilk telefon nasıl icat edildi", /Bell 1876/], ["Ampulü kim icat etti?", /Edison 1879/], ["yazı nasıl bulundu", /Sümerlerde/], ["ilk para nerede basıldı", /Lidyalılar/], ["ateşi kim buldu", /bilinmiyor/], ["tekerlek nasıl bulundu", /Kimin bulduğu bilinmiyor/],
+    ["matbaanın icadı", /Gutenberg/], ["amerikayı kim keşfetti", /Vikingler/], ["roma nasıl yıkıldı", /476/], ["osmanlı nasıl kuruldu", /Söğüt/], ["osmanlının yıkılışı", /1922/], ["ilk uçak", /1903/]]) { const s = soruBilgisi(konu); assert.match(s?.cevap || "", soz, konu); assert.ok(s.bulus, konu); }
+  for (const konu of ["kaybolan parayı kim buldu", "telefonumu kim buldu", "adam telefonu nasıl buldu", "bu fotoğrafı kim çekti", "yerde parayı kim buldu", "bombayı kim buldu", "silahı kim icat etti", "ilk kar", "ilk insan", "ilk kahve", "kutuyu kim buldu"]) assert.ok(!soruBilgisi(konu), konu);
+  for (const konu of ["telefon nasıl çalışır", "kağıt nasıl yapılır", "sabun nasıl temizler", "uçak nasıl uçar"]) assert.ok(!soruBilgisi(konu).bulus, konu);
+  for (const konu of ["roma nasıl kuruldu", "romayı kim kurdu", "romayı kim yaktı", "amerika nasıl kuruldu", "amerika nasıl yıkıldı", "internet nasıl çöktü", "bilgisayar nasıl çöktü", "araba nasıl uçtu", "tren nasıl yakıldı", "ormandaki ateşi kim yaktı", "ormanda ateşi kim yaktı", "köydeki matbaayı kim kurdu", "evdeki camı kim yaptı"]) assert.ok(!soruBilgisi(konu)?.bulus, konu);
+  for (const [konu, soz] of [["romanın çöküşü", /476/], ["romayı kim yıktı", /476/], ["osmanlı nasıl çöktü", /1922/], ["amerika nasıl keşfedildi", /1000 yılı dolayında/], ["internet ne zaman kuruldu", /1969/], ["ilk film ne zaman çekildi", /sinemanın doğum günü/], ["ilk uçak ne zaman uçtu", /1903/], ["ilk ateş nasıl yakıldı", /bilinmiyor/], ["dünyadaki ilk telefonu kim buldu", /Bell/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+  const s = soruBilgisi("telefonu kim buldu");
+  assert.match(soruSatiri(s), /film o günde geçer, kahraman onu yapan ya da gözüyle gören kişidir; .*bugünün eşyası görünmez.*Bell 1876/);
+  for (const n of [1, 2, 3, 4, 5]) assert.match(soruBasamak(n, s), new RegExp(`tam ${n} öğelik dizi; .*son öğe: işin ilk kez olduğu an`));
+});
+
+test("olsaydı ne olurdu sorusu doğru cevaplanır (50. paket)", () => {
+  for (const [konu, soz] of [["dünya dursa ne olurdu", /altı ay gündüz/], ["ay olmasa ne olurdu", /gelgit/], ["güneş sönerse ne olur", /sekiz dakika/], ["okyanusun dibinde ne var", /ışık yoktur/], ["bebek anne karnında nasıl büyür", /göbek bağıyla/], ["parmak izi neden farklı", /ikizlerinde/], ["arılar yok olursa ne olur", /azalır/], ["buzullar erirse ne olur", /altmış metreden/], ["yerçekimi olmasa ne olurdu", /uzaya dağılır/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+  for (const konu of ["annem neden ağlar", "kız neden farklı", "adamın parası olmasa ne olurdu", "ay neden yarım"]) assert.ok(!/gelgit|ikizlerinde/.test(soruBilgisi(konu)?.cevap || ""), konu);
+});

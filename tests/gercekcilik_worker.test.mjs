@@ -1490,3 +1490,14 @@ test("mekân yazısı nesne olarak gelse de okunur: film yersiz ve saatsiz kalma
   assert.equal(nesneli.metin, duz.metin); assert.deepEqual(nesneli.kusurlar, duz.kusurlar); assert.ok(!nesneli.kusurlar.includes("sabit mekân tarifi yok"));
   for (const dunya of [{ ad: "the dunes" }, "", null]) assert.ok(olc(paket({ dunya })).kusurlar.includes("sabit mekân tarifi yok"));
 });
+
+test("ahtapotun kolu kusur değildir, hayvanın tek yazılan gözü çifte döner (50. paket)", () => {
+  const G = (karakter, prompt, konu = "Ahtapot dar delikten geçer") => olc(paket({ karakter, kurgu: { kahraman: "hayvan", amac: "kurtulmak", engel: "dar delik", donus: "sıkışır", final: "açık denize çıkar" } }, { prompt }), "doga", konu);
+  const AHTAPOT = "A young octopus with eight flexible arms, two rows of pale suction cups, and a soft mantle; its skin is mottled sandy brown, featuring a single large, intelligent eye positioned on the side of its head";
+  const x = G(AHTAPOT, "The young octopus grips the jagged stone, pulling its body forward with its eight arms. Wide full-body shot, high-angle.");
+  assert.doesNotMatch(x.kusurlar.join(), /hayvanda insan uzvu/);
+  assert.match(x.metin, /featuring large, intelligent eyes, one on each side of its head/);
+  assert.match(G(AHTAPOT, "The young octopus grips the stone with its human hands. Wide full-body shot.").kusurlar.join(), /hayvanda insan uzvu/);
+  assert.match(G("A grey wolf with long arms and thick fur", "The wolf runs across the snow. Wide full-body shot.", "Kurt karda koşar").kusurlar.join(), /hayvanda insan uzvu/);
+  assert.match(G("A scruffy brown dog with a single amber eye and short fur", "The dog runs across the snow. Wide full-body shot.", "Tek gözlü köpek karda koşar").metin, /a single amber eye/);
+});
