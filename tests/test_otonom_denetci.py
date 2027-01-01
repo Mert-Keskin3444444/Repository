@@ -2793,3 +2793,15 @@ def test_benzerligi_dusuk_kare_denetlenmeden_kalmaz(tmp_path, monkeypatch, olay,
 def test_sahneye_giren_hayvan_ana_karede_olmayandir():
     assert k.giren_hayvan("A boy of ten. A well.", "He pours water over the trembling puppy. Medium shot.") and k.giren_hayvan("A boy of ten. A well.", "Two dogs bark.")
     assert not k.giren_hayvan("A boy of ten. A dog sleeps by the well.", "He pats the dog.") and not k.giren_hayvan("A boy of ten. A well.", "He lifts the bucket.")
+
+
+def test_resim_masasi_kisi_sorusunu_dusurmez():
+    """Porselen ressamı (1 Ocak): "painting table" duvardaki resim sanılınca karede kaç kişi var diye sorulmuyordu."""
+    bas = "A Ming dynasty porcelain painter of nineteen, a slim young man with a topknot, wearing a grey robe and brown cloth shoes. A porcelain workshop. A painting table stands on the left."
+    yan, olay = "the master, an old woman with a bent back and white hair, wearing a dark green robe and brown cloth shoes.", "The painter sits at the painting table. The master stands behind the painter. Medium wide shot."
+    assert any(q[0] == "kisi" for q in d.sahne_sorulari(bas, olay, yan))
+
+
+def test_bronz_hindi_canlidir():
+    """"Bronze turkey" bir hindi soyudur (1 Ocak); "a bronze eagle" heykel kalır."""
+    assert k.canli_hayvan("the turkey, a big bronze turkey with a red wattle.") and not k.canli_hayvan("the eagle, a big bronze eagle with open wings.")
