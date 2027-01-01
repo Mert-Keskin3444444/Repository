@@ -1631,6 +1631,109 @@ def test_inci_avcisi_yalinayaktir():
     assert "barefoot, wearing white shorts" in cizilir(f"{avci} He takes a deep breath and jumps. ||| {avci} He gasps.")
 
 
+def _kisiler(sahne: str) -> list[str]:
+    return re.findall(r"character: the ([\w-]+(?: [\w-]+)?),", sahne)
+
+
+def test_iki_kisi_sozu_ve_adi_sonra_gecen_kisi():
+    """"The two fighters walk out", "He holds the blade at his throat. The emperor lowers his thumb" (1 Ocak): rakip karede yoktu, kılıç imparatorun boğazındaydı."""
+    bas = "A Roman gladiator, a man in his 30s, wearing a leather skirt and sandals. A huge sandy arena."
+    rakip, kral = "Second character: the opponent, a tall man, wearing a bronze helmet.", "Second character: the emperor, a pale old man, wearing a purple toga."
+    film = f"{bas} {rakip} The opponent swings his net. ||| {bas} {kral} He holds the blade at his throat. The emperor lowers his thumb. ||| {bas} {kral} The two fighters walk out side by side. The emperor stands up."
+    _, iki, uc = cizilir(film).split(" ||| ")
+    assert _kisiler(iki) == _kisiler(uc) == ["opponent", "emperor"] and "He holds the blade at the opponent's throat." in iki
+    hoca = "A dance teacher, a woman in her 70s, wearing a black dress. A hall."
+    ogrenci, calan = "Second character: the student, a boy of sixteen, wearing a white shirt.", "Second character: the pianist, a fat man, wearing a brown suit."
+    film = f"{hoca} {ogrenci} The student falls. ||| {hoca} {calan} He jumps. The pianist forgets to play. ||| {hoca} He pulls her into the light."
+    _, iki, uc = cizilir(film).split(" ||| ")
+    assert _kisiler(iki) == ["student", "pianist"] and _kisiler(uc) == ["student"]
+
+
+def test_agacin_altinda_bekleyen_ve_saldiran_hayvan_sahnededir():
+    bas = "A park ranger, a man in his 40s, wearing a khaki uniform. A savanna with one big tree."
+    gergedan, avci = "Second character: the rhino, a young grey rhino.", "Second character: the poacher, a thin man in his 20s, wearing a green jacket."
+    film = (f"{bas} {gergedan} The rhino drinks. ||| {bas} {avci} The poacher raises his rifle. ||| {bas} It charges at the two men. They climb up the same tree. ||| "
+            f"{bas} {gergedan} They sit on the branch until dark. The rhino sleeps below.")
+    son = cizilir(film).split(" ||| ")
+    assert _kisiler(son[2]) == _kisiler(son[3]) == ["rhino", "poacher"] and "The rhino charges at the two men." in son[2]
+    assert "The rhino sleeps on the ground right under the branch." in son[3] and "plain brown leather boots" in son[0]
+    assert "The boy waits below." in cizilir(f"{bas} A kitchen. The boy waits below.")
+
+
+def test_ikisine_birden_sarilan_omza_alinan_ve_ayrica_anilan_hayvan():
+    bas = "A sled driver, a woman in her 30s, wearing a red parka. A frozen river."
+    oglan, kopek = "Second character: the boy, a boy of nine, wearing a blue snowsuit.", "Third character: the dog, a white husky."
+    film = f"{bas} {oglan} {kopek} The boy climbs onto the sled behind the dog. ||| {bas} He opens his eyes and laughs. She hugs them both."
+    assert _kisiler(cizilir(film).split(" ||| ")[-1]) == ["boy", "dog"]
+    arici = "A beekeeper, a man in his 40s, wearing a white suit. A meadow."
+    kiz, ayi = "Second character: the daughter, a girl of six, wearing a yellow dress.", "Second character: the bear, a brown bear cub."
+    film = f"{arici} {kiz} The daughter points at the bushes. ||| {arici} {ayi} The bear sits in the meadow. ||| {arici} They eat bread on the porch. It licks its paws under the table."
+    assert _kisiler(cizilir(film).split(" ||| ")[-1]) == ["daughter", "bear"]
+    kemanci = "A violinist, a young woman, wearing a dark red dress. An old opera house."
+    asker, cocuk = "Second character: the soldier, a young man, wearing a grey uniform.", "Third character: the girl, a girl of seven, wearing a brown coat."
+    film = f"{kemanci} {asker} {cocuk} The girl sits down beside the soldier. ||| {kemanci} She claps, and he lifts her onto his shoulders."
+    son = cizilir(film).split(" ||| ")[-1]
+    assert _kisiler(son) == ["soldier", "girl"] and "he lifts the girl onto his shoulders" in son
+    bekci = "Second character: the guard, a tall man, wearing chainmail and a helmet."
+    oglu = "A baker's son, eleven years old, flour in his hair, wearing a patched tunic and wooden clogs. A walled town."
+    assert "puts it on the boy's head" in cizilir(f"{oglu} {bekci} The guard takes off his helmet and puts it on his head.")
+
+
+def test_adi_gecmeyen_besik_takim_elbise_ve_korna():
+    usta = "A carpenter, a man in his 50s, wearing a plaid shirt and trousers. A small workshop."
+    besik = "Key object: the crib, a small white wooden crib."
+    son = cizilir(f"{usta} {besik} He fits the last bar into the crib. It rocks without a sound. ||| {usta} He sits beside it in the dark. ||| {usta} A tiny hand grips his finger through the bars.").split(" ||| ")
+    assert f"{besik} He sits beside the crib in the dark." in son[1] and "through the bars of the crib." in son[2]
+    terzi, takim = "A tailor, a small man in his 60s, wearing a grey vest over a white shirt. A narrow shop.", "Key object: the suit, a dark green velvet suit."
+    son = cizilir(f"{terzi} {takim} He pins a sleeve of the suit. ||| {terzi} He brushes a thread from the shoulder. He buttons it up. ||| {terzi} He puts it on and bows.").split(" ||| ")
+    assert "He buttons the suit up." in son[1] and f"{takim} He puts the suit on and bows." in son[2]
+    oglan, boynuz = "A shepherd boy, ten years old, wearing a vest. A green mountain.", "Key object: the horn, a curved ram's horn."
+    nine = "Second character: the grandmother, a tiny old woman, wearing a grey dress."
+    son = cizilir(f"{oglan} {boynuz} He blows into the horn. A sheep stares at him. ||| {oglan} {nine} The grandmother takes it from him. ||| {oglan} She calls his name.").split(" ||| ")
+    assert f"{boynuz} The grandmother takes the horn from him." in son[1] and _kisiler(son[2]) == ["grandmother"]
+
+
+def test_iki_sahne_once_gorulen_hayvan_ve_arkadas():
+    """"Fog hides the cliffs. It flies ahead. They row after the sound of its voice" (1 Ocak): kuzgun da kürek çeken kardeş de karede yoktu."""
+    bas = "A Viking girl, thirteen years old, wearing a grey wool dress. A steep fjord."
+    kuzgun, kardes = "Second character: the raven, a black raven.", "Second character: the brother, a boy of eight, wearing a brown tunic."
+    film = (f"{bas} {kuzgun} The raven lands on the mast. ||| {bas} {kardes} The brother leans over the rail. Her own braid touches the water. ||| "
+            f"{bas} Fog hides the cliffs. It flies ahead. They row after the sound of its voice. ||| {bas} They jump into the water.")
+    son = cizilir(film).split(" ||| ")
+    assert _kisiler(son[2]) == ["raven", "brother"] and "The raven flies ahead." in son[2] and _kisiler(son[3]) == ["brother"]
+    kasif = "A polar explorer, a man in his 40s, wearing a thick orange parka. A white plain."
+    dost, ayi = "Second character: the friend, a man in his 40s, wearing a blue parka.", "Second character: the polar bear, a huge polar bear."
+    film = f"{kasif} {dost} The friend pulls the sled. ||| {kasif} The tent glows in the dark. ||| {kasif} {ayi} The polar bear stands in the morning light and looks at them."
+    assert _kisiler(cizilir(film).split(" ||| ")[-1]) == ["friend", "polar bear"]
+    sihirbaz = "A street magician, a young man, wearing a black tailcoat. A square."
+    kiz, tavsan = "Second character: the girl, a girl of five, wearing a green coat.", "Third character: the rabbit, a white rabbit."
+    film = f"{sihirbaz} {kiz} {tavsan} The girl laughs and the rabbit looks out. Her eyes grow round. ||| {sihirbaz} She walks home with it in her arms."
+    son = cizilir(film).split(" ||| ")[-1]
+    assert _kisiler(son) == ["girl", "rabbit"] and "She walks home with the rabbit in her arms." in son
+
+
+def test_surulen_arac_ve_cildin_yapraklari():
+    pilot, ucak = "A pilot, a woman in her 30s, wearing a leather jacket. A small airfield in the desert.", "Key object: the plane, an old yellow biplane."
+    son = cizilir(f"{pilot} {ucak} She kicks the wheel of the plane. ||| {pilot} The propeller blurs. ||| {pilot} She loops over the dunes.").split(" ||| ")
+    assert "The propeller of the plane blurs." in son[1] and f"{ucak} She loops over the dunes in the plane." in son[2]
+    surucu, araba = "A driver, a man in his 30s, wearing a red racing suit. A race track.", "Key object: the car, a low blue race car."
+    son = cizilir(f"{surucu} {araba} He climbs into the car. ||| {surucu} He brakes hard and grins. ||| {surucu} He rides away on a horse.").split(" ||| ")
+    assert "He brakes hard in the car and grins." in son[1] and "car" not in son[2].split("track.")[1]
+    ciltci, kitap = "A bookbinder, a woman in her 50s, wearing a brown apron over a white blouse. A quiet workshop.", "Key object: the book, a thick book with a torn red cover."
+    son = cizilir(f"{ciltci} {kitap} She lifts the cover of the book. ||| {ciltci} She presses gold letters into the new spine. She blows the dust away. ||| "
+                  f"{ciltci} A boy reaches across the counter. She lays it in his hands.").split(" ||| ")
+    assert "into the new spine of the book." in son[1] and "She lays the book in his hands." in son[2]
+
+
+def test_bale_hocasi_ve_uyuyan_bekci_ayakkabilidir():
+    son = cizilir("A ballet teacher, a woman in her 70s, wearing a black dress. A hall. Second character: the student, a boy of sixteen, wearing a white t-shirt and grey leggings. The student falls.")
+    assert "wearing plain black leather shoes, a black dress" in son and "wearing soft white ballet slippers, a white t-shirt" in son
+    assert "barefoot" not in son
+    bekci = "A guard, a tall man, wearing a grey shirt and black trousers."
+    assert "leather" in cizilir(f"{bekci} A gate. He sleeps with his mouth open.")
+    assert "leather" not in cizilir(f"{bekci} A bedroom. He sleeps with his mouth open.")
+
+
 def test_iki_sahnede_yatan_ikinci_gecise_dayanir_guguklu_saat_torunu_dusurmez():
     """"He still lies on the stone" iki sahnede aynen geçince dünya cümlesi sanılıyor, ikinci geçişte (sahne sadeleştirilirken) bir kez daha yazılıyordu (1 Ocak)."""
     bas = "An old man with a beard, wearing a brown cloth. A square."

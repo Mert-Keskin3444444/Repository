@@ -226,9 +226,9 @@ def test_isini_gagasiyla_yapan_kusa_cizilen_cumle_ve_kol_sorulur():
     assert "leans its feathered shoulder against the wooden door" in eylem and "pushes" not in eylem and kol in s
     assert "leans its feathered shoulder" in d.onarim_metni(bas, ("eylem", eylem, True)) and d.onarim_metni(bas, kol) == ""
     assert 0.16 < d.ESIK["kol"] < 0.70                                          # kollu kareler 0,84 ve üstü, kolsuzlar en çok 0,30 verdi
-    for b, o, n in [(bas, "The owl flies over the city and holds a key. Full-body shot, 35mm lens.", son), (bas, "The owl walks along the wall. Full-body shot, 35mm lens.", son),
+    for b, o, sonu in [(bas, "The owl flies over the city and holds a key. Full-body shot, 35mm lens.", son), (bas, "The owl walks along the wall. Full-body shot, 35mm lens.", son),
                     (bas, iten, "2D cartoon animation."), ("A tall man in a grey coat. A street.", "The man pushes the wooden door open. Full-body shot, 35mm lens.", son)]:
-        s = d.sahne_sorulari(b, o, son=n)
+        s = d.sahne_sorulari(b, o, son=sonu)
         assert not any(t == "kol" for t, *_ in s) and ("eylem", d.EYLEM.format(next(iter(d.k.olaylar(o)))), True) in s
     s = d.sahne_sorulari(bas, "The owl waves goodbye to the boy. Full-body shot, 35mm lens.", son=son)          # açtığı kanat da uzuvdur: "kol uzatıyor mu" doğru kuşu eletirdi
     assert not any(t == "kol" for t, *_ in s) and any("stretches one wide wing out to the side" in x for t, x, _ in s if t == "eylem")
@@ -2615,3 +2615,15 @@ def test_yanda_tur_cumlesi_olmayan_hayvan_varken_de_kisiler_sayilir(hayvan):
                                              ("the boy, a ten-year-old boy.", False), ("the wolf, a lean grey wolf.", True)])
 def test_canli_hayvan(tarif, beklenen):
     assert k.canli_hayvan(tarif) is beklenen
+
+
+def test_benzetmedeki_cocuk_ve_kizin_annesi():
+    """"It cries like a child" benzetmedir; "Her mother waves from a small island" on iki yaşındaki kızın kendisi değildir, kişi sayısı sorulmaz (1 Ocak)."""
+    bas = "An old lighthouse keeper, a man of 80, wearing a navy sweater. A rocky island."
+    assert not d._baskasi(bas, "The seal cries like a child.", "the seal, a grey baby seal.")
+    assert d._baskasi(bas, "A child cries.", "the seal, a grey baby seal.")
+    kiz = "A girl of twelve, black bob, wearing a red raincoat. A harbor town."
+    assert d._baskasi(kiz, "Her mother waves from a small island.", "the captain, an old man, wearing a navy coat.")
+    assert d.adindan_cinsi("A medieval baker's son, eleven years old, flour in his brown hair, wearing a patched tunic.") == "boy"
+    usta = "A chess master, a man in his 70s, wearing a grey suit. A smoky café."
+    assert d._baskasi(usta, "He lifts her onto the table and everybody claps.", "the girl, a girl of ten, wearing a sailor dress.")
