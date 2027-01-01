@@ -1,4 +1,5 @@
 """Önceki sahnede giyilen şapka, mont ve ayakkabı karenin metninde ve denetçinin sorularında (otonom_giyilen'in yazdığı "The guard wears the steel helmet.")."""
+import re
 import sys
 from pathlib import Path
 
@@ -290,6 +291,7 @@ def test_ortusu_duzeltilen_hasta_sahnededir():
     ("the fishing net, a torn green fishing net.", "He casts the mended net and it opens.", "the fishing net, a green fishing net, now mended, whole and complete."),
     ("the kite, a red paper kite with a broken wooden frame and a long tail.", "The repaired kite climbs.", "the kite, a red paper kite with a long tail, now mended, whole and complete."),
     ("the vase, a blue porcelain vase with a long crack down one side.", "The mended vase stands on the table.", "the vase, a blue porcelain vase, now mended, whole and complete."),
+    ("the sock, a half-knitted grey wool sock.", "She slips the finished sock onto a small foot.", "the sock, a grey wool sock, now mended, whole and complete."),
     *((x, y, x) for x, y in (("the coat, a small red wool child's coat with one missing button.", "She sews a button onto the coat."), ("the lamp, a brass lamp.", "The repaired lamp glows."),
                              ("the pocket watch, a silver pocket watch with a cracked glass.", "He repairs the pocket watch."), ("", "The repaired lamp glows.")))])
 def test_onarilan_esya_hasarsiz_yazilir(tarif, sahne, yeni):
@@ -314,3 +316,40 @@ def test_tezgahta_onarilan_saz_boylu_boyunca_yatar(olay, var):
     yeni = netlik.masada_calgi(film)
     assert ("The long-necked lute lies full length on the workbench in front of him, its body and its long neck both in the frame." in yeni) == var and netlik.masada_calgi(yeni) == yeni
     assert var or yeni == film
+
+
+@pytest.mark.parametrize("bas, olay, kalan, sozler", [
+    ("A surgeon, a man in his 50s, wearing green scrubs, a white mask and a green cap.", "He pulls down his mask and takes a deep breath.", "wearing green scrubs and a green cap",
+     "He pulls down his white mask and takes a deep breath. The whole face of the surgeon is uncovered"),
+    ("A surgeon, a man in his 50s, tired blue eyes above a white mask, wearing green scrubs.", "He takes off his mask.", "tired blue eyes, wearing green scrubs", "The whole face of the surgeon is uncovered"),
+    ("A surgeon, a woman, grey hair under a green cap, wearing green scrubs and latex gloves.", "She pulls off her gloves and takes off her cap.", "grey hair, wearing green scrubs.", "Both hands of the surgeon are bare. The head"),
+    ("A violinist, a man of sixty, silver hair, dark round glasses, wearing a black tailcoat.", "He takes off his glasses and cries.", "silver hair, wearing a black tailcoat", "eyes and cheeks in plain sight"),
+    ("A welder, a woman, wearing a welding mask and a leather apron.", "She lifts her mask and wipes her face.", "wearing a leather apron", "nose, mouth and cheeks in plain sight")])
+def test_cikan_maske_gozluk_ve_eldiven_tariften_duser(bas, olay, kalan, sozler):
+    """Ameliyattan çıkıp maskesini indiren cerrahın yüzü yine örtülü çiziliyordu (uydurma film, 1 Ocak)."""
+    yeni, soz, _ = k.cikani_yaz(f"{bas} A bright room.", olay)
+    assert kalan in yeni and sozler in soz
+    iki = k.cikani_yaz(f"{bas} A bright room.", "He looks up. The " + k._ad(bas) + " is without the " + ("gloves" if "gloves" in olay else "glasses" if "glasses" in olay else "mask") + ".")[0]
+    assert not re.search(r"\b(?:mask|glasses|gloves)\b", iki)          # sonraki sahneye otonom_ayni.giysi_hafizasi yazar
+
+
+@pytest.mark.parametrize("bas, olay", [("A welder, a woman, wearing a welding mask and a leather apron.", "She lowers her mask and lights the torch."),
+                                       ("A nurse, a woman, wearing blue scrubs and a white mask.", "She pulls up her mask and enters."), ("A nurse, a woman, wearing blue scrubs and a white mask.", "She pulls her mask back on."),
+                                       ("An auctioneer, a man with thick glasses, wearing a purple suit.", "He pushes his glasses up his nose.")])
+def test_takilan_maske_ve_duzeltilen_gozluk_yerinde_kalir(bas, olay):
+    assert k.cikani_yaz(f"{bas} A bright room.", olay)[:2] == (f"{bas} A bright room.", olay)
+
+
+def test_indirilen_maske_sonraki_sahnede_de_yoktur():
+    from otonom_ayni import giysi_hafizasi
+
+    bas = "A surgeon, a man in his 50s, wearing green scrubs, a white mask and white sneakers. A bright operating room."
+    yeni = giysi_hafizasi(" ||| ".join(f"{bas} {x} Medium shot, eye-level." for x in ("He cuts the thread.", "He pulls down his mask and smiles.", "He sits on a bench and looks at his hands.")))
+    assert yeni.split(" ||| ")[2].count("The surgeon is without the mask.") == 1 and "without" not in yeni.split(" ||| ")[0] and giysi_hafizasi(yeni) == yeni
+
+
+def test_baskasinin_ciplak_ayagi_kahramanin_ayakkabisini_dusurmez():
+    """"She slips the finished sock onto a small bare foot" (uydurma film, 1 Ocak): ninenin ayağında ne olduğu yazmıyordu."""
+    bas = "A grandmother, a woman in her 70s, wearing a grey dress. A cottage."
+    assert "wearing plain brown leather shoes, a grey dress" in netlik.cizilir(f"{bas} She slips the sock onto a small bare foot. Medium wide shot, eye-level.")
+    assert "shoes" not in netlik.cizilir(f"{bas} She warms her bare feet by the stove. Medium wide shot, eye-level.")
