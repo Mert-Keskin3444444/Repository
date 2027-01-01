@@ -233,3 +233,11 @@ test("masal ve efsane adları: Karlar Kraliçesi, Köroğlu dağlarda, Thor film
   for (const [konu, iz] of [["Karlar kraliçesi", /crown of clear ice/], ["Güzel ve çirkin", /curved horns/], ["Oz büyücüsü", /faded blue cotton dress/], ["Mowgli ormanda", /black panter|siyah panter/], ["Binbir gece masalı", /embroidered robe/], ["Moby Dick", /carved wood/], ["Arzu ile Kamber", /çeşme başında/], ["Köroğlu dağlarda", /Türk bozkırı/], ["Thor çekicini kaldırır", /film zırhı ve kırmızı pelerin yoktur/], ["Odin", /iki karga/], ["Anubis ruhu tartar", /iki kefeli terazi/], ["Hades'in yanına inen şair", /üç başlı/], ["Loch Ness canavarı", /uzun ince boyunlu/], ["Sisifos kayayı iter", /kaya geri yuvarlanır/]]) assert.match(cagGorunumu(konu), iz, konu);
   for (const konu of ["Köroğlu Dağları'nda kamp yapan aile", "Merlin Monro", "Lokiyi seven köpek", "Thorium reaktörü", "Oda kapısını açan çocuk", "Lokma döken usta", "Karlar içinde yürüyen kız"]) assert.equal(cagGorunumu(konu), "", konu);
 });
+
+test("eski Roma ve ortaçağ köyü: gündelik kişi zırh değil tunik giyer, icadı anan konu icadın yılında geçer; bugünkü Roma ve ilk uçak yolculuğu çağ yazdırmaz (45. paket)", () => {
+  for (const konu of ["Antik Roma'da bir gün", "Eski Roma'da bir fırıncı", "Roma'da bir köle çocuk", "Roma pazarı"]) assert.match(cagGorunumu(konu), /yün tunik/, konu);
+  for (const konu of ["Ortaçağ'da demirci", "Ortaçağ köyünde bir gün", "Ortaçağ'da bir kadın şifacı"]) { assert.match(cagGorunumu(konu), /kaba yün tunik/, konu); assert.doesNotMatch(cagGorunumu(konu), /zincir örgü/, konu); assert.equal(cagYili(konu), 1000, konu); }
+  for (const konu of ["Ortaçağ şövalyesi", "Orta çağda bir kale kuşatması"]) assert.match(cagGorunumu(konu), /zincir örgü/, konu);
+  for (const [konu, iz] of [["Haçlı kuşatması", /Kudüs/], ["Ampulün icadı", /1879/], ["Uçağı icat eden kardeşler", /1903/], ["İlk uçağın icadı", /1903/]]) assert.match(cagGorunumu(konu), iz, konu);
+  for (const konu of ["Roma'da tatil", "Roma'da dondurma yiyen çift", "Romanya'da bir köy", "Roman okuyan kız", "İlk uçak yolculuğum", "Kayıp uçağı bulan çoban", "Ampulü değiştiren adam"]) assert.equal(cagGorunumu(konu), "", konu);
+});

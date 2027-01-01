@@ -2489,6 +2489,17 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   const hep = await uret(["", ODA, ODA]);
   assert.deepEqual(hep.yer, [hep.dunya, oda, hep.dunya]);
   assert.match(hep.metin, /ana mekâna hiç dönmüyor/);
+  // 259. deneme: dışarıda geçen filmde "illuminating the entire shelter" diyen final sığınaktan fırtınanın ortasına taşınmaz (45. paket).
+  const SIGINAK = "Inside the dark metal shelter, made of corrugated iron and rusted beams", COL = "The desolate industrial wasteland features rusted steel structures and crumbling concrete ruins. The dark metal shelter stands on the right";
+  const sonSahne = async (soz) => {
+    const p = { ...paket(3), dunya: COL };
+    p.sahneler = p.sahneler.map((x, i) => ({ ...x, yer: i ? SIGINAK : "", prompt: i === 2 ? `${x.prompt} ${soz}` : x.prompt }));
+    const b = kur({ kv: { wiz_sure: "15" }, groq: () => p });
+    await b.dokun("/uret kapı");
+    return b.kuyruk()[0].sahne_promptlari[2];
+  };
+  assert.match(await sonSahne("Blue light erupts from the box, illuminating the entire shelter."), /Inside the dark metal shelter/);
+  assert.doesNotMatch(await sonSahne(""), /Inside the dark metal shelter/);
   // Suya giren kahraman iskelede çizilmesin diye deniz ayrı yerdir; aynı fırtına orada da görünür. Su altında ve içeride gökyüzü yazılmaz.
   const ISKELE = "A narrow stone harbor pier of wet granite slabs. The open water lies on the left, one brick warehouse stands on the right. Stormy late afternoon, heavy slate-gray clouds, cold diffuse light, a palette of gray, teal and rust";
   const DENIZ = "Elsewhere, out in the rough gray sea below the granite pier wall, steep choppy waves and white foam all around";

@@ -98,3 +98,13 @@ test("başlık filmin cevapladığı soruyu sorar", () => {
   assert.equal(basligiUydur("Dev kayık nasıl çekildi?", ["Çırak kalasları neden yağladı?", "Yağlı kalaslar sayesinde kayık kaydı.", "Hepsi babası içindi."]), "Dev kayık nasıl çekildi?");
   assert.equal(basligiUydur("Küçük çırağın büyük yükü", sozler), "Küçük çırağın büyük yükü");
 });
+
+test("yeni bilgi soruları ve rekorlar doğru cevabı bulur (45. paket)", () => {
+  for (const [konu, iz] of [["baykuş gece nasıl görür", /göz/], ["kaktüs neden dikenli", /diken/], ["devenin hörgücünde ne var", /yağ/], ["devenin kaç hörgücü var", /iki hörgücü/], ["kaktüs çölde nasıl yaşar", /^Kaktüs/], ["soğan neden ağlatır", /gaz/], ["neden esneriz", /./], ["yarasa karanlıkta nasıl uçar", /ses/], ["kurbağalar neden zehirli", /zehrini/], ["buzdolabı nasıl soğutur", /./], ["Ay'daki ayak izleri neden silinmez", /rüzgâr|hava/]])
+    assert.match(soruBilgisi(konu)?.cevap || "", iz, konu);
+  for (const konu of ["dünyanın en küçük ülkesi", "dünyanın en büyük ülkesi", "dünyanın en büyük adası", "dünyanın en büyük çiçeği", "dünyanın en uzun yılanı"]) assert.ok((soruBilgisi(konu)?.cevap || "").length > 20, konu);
+});
+
+test("zehir ve kutunun içindeki eşya bilgi sorusu sayılmaz (45. paket)", () => {
+  for (const konu of ["zehirli iksir nasıl yapılır", "zehir nasıl yapılır", "kutuda ne var", "Köy neden lanetli"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+});
