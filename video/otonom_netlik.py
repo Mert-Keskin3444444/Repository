@@ -176,16 +176,17 @@ _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toe
                          r"judo|karate|sumo|wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal|wheelchair)\b", re.I)
 _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|riders?|knights?|climbers?|mountaineers?|cowboys?|farmers?|shepherds?|pirates?|sailors?|firefighters?|miners?|lumberjacks?|"
                     r"fur|rubber|khaki|parka|(?<!school )"
-                    r"(?<!nurse )(?<!nurse['’]s )(?<!waiter )(?<!waiter['’]s )(?<!maid['’]s )(?<!hotel )(?<!chef['’]s )(?<!cheerleader )(?<!sports )uniform|waterproof|raincoat|snow(?!drop|[- ]white)\w*|blizzard|mud(?!-?brick)\w*|flood(?!light)\w*)\b", re.I)
+                    r"(?<!nurse )(?<!nurse['’]s )(?<!waiter )(?<!waiter['’]s )(?<!maid['’]s )(?<!hotel )(?<!chef['’]s )(?<!cheerleader )(?<!sports )uniform|"
+                    r"waterproof|raincoat|snow(?!drop|[- ]white)\w*|blizzard|mud(?!-?brick)\w*|flood(?!light)\w*)\b", re.I)
 # Eşofmanlı antrenöre, boksöre ve geline kahverengi deri ayakkabı yazılıyordu (film okuması, 1 Ocak): ayakkabı giysinin türüne uyar
 _GIYSIYE_GORE = (
     (re.compile(r"\bboxing\s+(?:[\w-]+\s+)?(?:robe|shorts|trunks|gloves|gear)\b", re.I), "plain black boxing boots"),
     (re.compile(r"\b(?:football|soccer|rugby|baseball)\s+(?:[\w-]+\s+)?(?:uniform|kit|jersey|shorts|strip)\b", re.I), "black cleats"),
     (re.compile(r"\bschool\s+uniform\b", re.I), "plain black leather shoes"),
     (re.compile(r"\b(?:track ?suits?|sweat ?(?:pants|suit)|joggers|leggings|hoodie|(?:gym|athletic|basketball|volleyball|tennis|running|track|cycling|cheerleader|sports?)\s+(?:[\w-]+\s+)?(?:shorts|jersey|shirt|kit|uniform|"
-                r"clothes|outfit|top|jacket|wear)|sportswear|activewear)\b", re.I), "plain white sneakers"),
+                r"clothes|outfit|top|jacket|wear)|sportswear|activewear|t-?shirts?)\b", re.I), "plain white sneakers"),
     (re.compile(r"\b(?:wedding|bridal|bride['’]?s?)\s+(?:dress|gown)\b", re.I), "plain white shoes"),
-    (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|(?:evening|ball|cocktail)\s+(?:dress|gown)|(?:business|three-piece|black|charcoal|formal)\s+(?:[\w-]+\s+)?suit)\b", re.I), "plain black leather shoes"))
+    (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|(?:evening|ball|cocktail|black)\s+(?:[\w-]+\s+)?(?:dress|gown)|(?:business|three-piece|black|charcoal|formal)\s+(?:[\w-]+\s+)?suit)\b", re.I), "plain black leather shoes"))
 
 # "His heavy sandals clicking" (Diyojen provası, 31 Aralık): İskender'in ayağı tarifte yoktu, Diyojen'in çıplak ayağı da kuralı bütün filmde susturuyordu; bir sahnede sandalet,
 # ötekinde çizme çizildi. Tarifteki çıplak ayak yalnız o kişinindir; olayda adı geçen ayakkabı tarife yazılır, İlk Çağ'da sandalet giyilir.
