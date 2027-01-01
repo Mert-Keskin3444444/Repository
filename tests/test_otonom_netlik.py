@@ -1743,3 +1743,121 @@ def test_iki_sahnede_yatan_ikinci_gecise_dayanir_guguklu_saat_torunu_dusurmez():
     torun, saat = "Second character: the grandson, a boy of nine, wearing a grey sweater.", "Key object: the clock, an old wooden cuckoo clock."
     son = cizilir(f"{usta} {torun} {saat} The grandson hands him the clock. ||| {usta} The cuckoo jumps out and they both laugh.").split(" ||| ")[-1]
     assert "character: the grandson," in son and "The little carving of the clock jumps out" in son
+
+
+_ADAM, _KADIN = "A {}, a man in his 50s, wearing a brown wool coat. A wide hall.", "A {}, a woman in her 40s, wearing a dark blue dress. A wide hall."
+
+
+@pytest.mark.parametrize("bas, yanlar, sahneler, kisiler, soz", [
+    # hayvan yalnız uzvuyla, üstünde durduğu yerle ya da işiyle anılıyor (54-59. tur uydurma filmler, 1 Ocak)
+    (_ADAM.format("fisherman"), ["the boy, a boy of nine, wearing a yellow raincoat.", "the dog, a large brown dog."],
+     ["12 The boy holds the dog.", "1 The boy grabs its fur with both hands. He pulls them in."], ["boy", "dog"], ""),
+    (_ADAM.format("shepherd"), ["the lamb, a white lamb.", "the grandfather, a man in his 70s, wearing a felt cloak."],
+     ["1 The lamb bleats.", "2 The grandfather holds him by the ankles. His fingers close around one thin leg."], ["lamb", "grandfather"], "close around the lamb's thin leg."),
+    (_ADAM.format("prince"), ["the turtle, a small green turtle.", "the gardener, an old man, wearing a straw hat."],
+     ["1 The turtle carries a leaf.", "2 The gardener stops his rake. He stands in the mud, and it sits on his palm."], ["turtle", "gardener"], "the turtle sits on his palm"),
+    (_ADAM.format("lumberjack"), ["the squirrel, a red squirrel."], ["1 The squirrel folds its paws.", "0 He walks to the next tree. It is already there."], ["squirrel"], ""),
+    (_ADAM.format("lumberjack"), ["the squirrel, a red squirrel."], ["1 The squirrel folds its paws.", "0 He tries a third tree and it throws a cone at him."], ["squirrel"], "and the squirrel throws a cone"),
+    (_ADAM.format("guard"), ["the sparrow, a brown sparrow."], ["1 The sparrow chirps.", "0 He finds it on the stones with a hanging wing."], ["sparrow"], "He finds the sparrow on the stones"),
+    # bırakılan, araya oturulan, "the guard" diye anılanın karşısındaki, ikisi birden
+    (_KADIN.format("queen"), ["the guard, a tall man, wearing a steel breastplate.", "the boy, a thin boy of eleven, wearing an apron."],
+     ["12 The boy drops the tray. The guard takes him by the collar.", "1 She raises one finger. He lets go."], ["guard", "boy"], ""),
+    (_KADIN.format("queen"), ["the guard, a tall man, wearing a steel breastplate.", "the boy, a thin boy of eleven, wearing an apron."],
+     ["12 The boy looks at the guard.", "1 She breaks the bread. He looks at the guard first. The guard looks up."], ["guard", "boy"], ""),
+    (_KADIN.format("queen"), ["the guard, a tall man, wearing a steel breastplate.", "the boy, a thin boy of eleven, wearing an apron."],
+     ["12 The boy looks at the guard.", "0 She sits on the kitchen floor between them."], ["guard", "boy"], ""),
+    (_KADIN.format("nurse"), ["the soldier, a young man, wearing a khaki uniform.", "the captain, a man in his 50s, wearing a dark coat."],
+     ["12 The soldier salutes the captain.", "2 The bandage falls. The captain salutes them both from the door."], ["soldier", "captain"], ""),
+    (_ADAM.format("sailor"), ["the boy, a boy of seven, wearing red boots.", "the sister, a girl of fourteen, wearing a denim jacket."],
+     ["1 The boy points at his arm.", "2 The sister stands at the door. Neither of them looks up."], ["boy", "sister"], ""),
+    (_ADAM.format("slave"), ["the lion, an old lion.", "the keeper, a broad man, wearing a leather vest."],
+     ["1 The lion lowers its head.", "2 They walk out through the gate. The keeper steps aside."], ["lion", "keeper"], ""),
+    # sahnedeki yabancı karşı cinsten ya da kalabalık: zamir yine yan kişinindir
+    (_ADAM.format("ferryman"), ["the bride, a young woman, wearing a red dress."], ["1 The bride steps into the boat.", "0 The groom waits on the other bank. She jumps before the boat stops."], ["bride"], ""),
+    (_KADIN.format("sculptor"), ["the model, a young man, wearing a white shirt."], ["1 She touches the model.", "0 Visitors walk around it. He stands in the last row."], ["model"], ""),
+    (_ADAM.format("driver"), ["the bride, a young woman, wearing a red dress."], ["1 The bride laughs.", "0 A nurse comes in. She hands him a letter."], [], ""),
+    # yalnız birinde olan özellik, kahramanın adıyla anıldığı sahne, tıraş olan müşteri
+    (_ADAM.format("pianist"), ["the soldier, a young soldier with a bandaged head, wearing a brown uniform."],
+     ["1 The soldier lowers his rifle.", "0 People come out of the ruins. Snow falls on his bandage."], ["soldier"], ""),
+    (_ADAM.format("guard"), ["the prisoner, an old man, wearing a striped shirt."], ["1 The prisoner smiles. The guard watches.", "0 He stands with his open hand. The guard takes off his cap."], ["prisoner"], ""),
+    (_ADAM.format("barber"), ["the giant, a huge man, wearing a checkered shirt."], ["1 The giant sits down.", "0 Foam covers everything but his eyes. It is quiet."], ["giant"], ""),
+    (_ADAM.format("barber"), ["the giant, a huge man, wearing a checkered shirt."], ["1 The giant sits down.", "0 The door opens. He lifts the barber off the ground."], ["giant"], ""),
+    # "it" diye anılan bebek
+    (_ADAM.format("driver"), ["the mother, a woman in her 20s, wearing a green coat.", "the baby, a baby in a yellow snowsuit."],
+     ["12 The mother hands him the baby.", "0 He gives it back to her at the door. It holds on to his finger."], ["mother", "baby"], "The baby holds on to his finger."),
+    # bakışan iki kişi sahnededir: arkadaki kadın eklenmez
+    (_ADAM.format("driver"), ["the woman, a woman in her 20s, wearing a yellow raincoat.", "the policeman, a young policeman, wearing a uniform."],
+     ["1 The woman grips the seat.", "2 The policeman holds a cup.", "0 The two men sit on plastic chairs. They look at each other."], ["policeman"], ""),
+    # kahramanı hayvan ya da robot olan film
+    ("A robot, a small round robot with a copper body. A greenhouse.", ["the girl, a girl of seven, wearing a green sweater."],
+     ["1 The girl waves. It hides behind the pot.", "0 She wipes the glass with her sleeve. It copies her."], ["girl"], ""),
+    ("A monkey, a small brown monkey. A spice market.", ["the merchant, a fat man, wearing a purple robe.", "the thief, a boy of eleven, wearing a green shirt."],
+     ["1 It watches the merchant.", "2 The thief jumps.", "2 He grabs him by the ear. The thief cries."], ["merchant", "thief"], ""),
+    ("A monkey, a small brown monkey. A spice market.", ["the merchant, a fat man, wearing a purple robe.", "the thief, a boy of eleven, wearing a green shirt."],
+     ["1 It watches the merchant.", "2 The thief jumps.", "0 It puts the coin into his hand."], ["thief"], ""),
+])
+def test_son_sahnede_kim_var(bas, yanlar, sahneler, kisiler, soz):
+    """Adı geçmeden olayda bulunan kişi ve hayvan karede yazılır; sahnenin başındaki rakamlar orada adı geçen yan kişilerdir."""
+    film = []
+    for s in sahneler:
+        sira, olay = s.split(" ", 1)
+        tarifler = [yanlar[int(x) - 1] for x in sira if x != "0"]
+        film.append(" ".join([bas, *(f"{a} character: {t}" for a, t in zip(("Second", "Third"), tarifler)), olay]))
+    son = cizilir(" ||| ".join(film))
+    assert _kisiler(son.split(" ||| ")[-1]) == kisiler and soz in son and cizilir(son) == son
+
+
+def test_biri_ve_otekisi_adiyla_yazilir():
+    bas = "A juggler, a woman in her 20s, wearing a yellow vest. A big circus tent."
+    fok = "Second character: the seal, a shiny black seal."
+    son = cizilir(f"{bas} She drops all five balls at once. ||| {bas} {fok} The seal catches one on its nose. She throws it another. It catches that one too.").split(" ||| ")[-1]
+    assert "The seal catches one ball on its nose. She throws it another ball. It catches that one too." in son
+    balikci, kiz = "A fisherman, a man in his 70s, wearing a blue shirt. A harbor.", "Second character: the granddaughter, a girl of six, wearing a red dress."
+    pelikan = "Second character: the pelican, a white pelican."
+    son = cizilir(f"{balikci} {pelikan} The pelican steals a fish from his basket. He shakes his fist. ||| {balikci} {kiz} The granddaughter holds out another one by the tail. She hides it behind her back.").split(" ||| ")[-1]
+    assert "holds out another fish by the tail. She hides it behind her back." in son
+    terzi = "A tailor, a woman in her 30s, wearing a dark red dress. An attic room."
+    son = cizilir(f"{terzi} She threads the needle. ||| {terzi} Gold buttons lie in a row on the table. She picks one and holds it against the cloth.").split(" ||| ")[-1]
+    assert "She picks one button and holds it" in son
+    assert "one by one" in cizilir(f"{terzi} She drops all five balls. ||| {terzi} She picks them up one by one.")
+
+
+def test_ayni_sahnede_hem_bekleyip_hem_giden_hayvan():
+    bas, keci = "A mountain guide, a woman in her 40s, wearing a red jacket. A snowy pass.", "Second character: the goat, a white goat."
+    son = cizilir(f"{bas} {keci} The goat waits at every bend. At the last one it is gone. ||| {bas} She looks around.")
+    assert "gone" not in son and "The goat waits at every bend." in son
+    assert "The goat is gone." in cizilir(f"{bas} {keci} The goat is gone. ||| {bas} She looks around.")
+
+
+def test_parcasiyla_ve_isiyle_anilan_ana_esya():
+    usta = "A watch repairer, a man in his 70s, wearing a grey waistcoat. A tiny shop."
+    saat = "Key object: the watch, a round silver pocket watch."
+    son = cizilir(f"{usta} {saat} He opens the watch. ||| {usta} His tweezers lift a wheel. ||| {usta} He winds the crown between two fingers. ||| {usta} The hands begin to move. ||| {usta} He holds it to his ear.").split(" ||| ")
+    assert f"{saat} He winds the crown of the watch" in son[2] and "The hands of the watch begin to move." in son[3] and "He holds the watch to his ear." in son[4]
+    kanat = "Key object: the wings, a pair of homemade wings."
+    kiz = "An inventor, a girl of eleven, wearing blue overalls. A barn."
+    son = cizilir(f"{kiz} {kanat} She straps the wings to her back. ||| {kiz} She jumps. Her shadow slides over the hay. ||| {kiz} She lies in the haystack.").split(" ||| ")
+    assert f"{kanat} She jumps with the wings on her back." in son[1] and "wings" not in son[2]
+    kunduraci, pabuc = "A shoemaker, a young man, wearing a brown apron. A narrow street.", "Key object: the shoes, a pair of red dancing shoes."
+    dansci = "Second character: the dancer, a woman in her 20s, wearing a pink coat."
+    son = cizilir(f"{kunduraci} {dansci} {pabuc} The dancer hands him the shoes. ||| {kunduraci} She slips one foot into the shoe.").split(" ||| ")[-1]
+    assert _kisiler(son) == ["dancer"] and pabuc in son
+    kemanci, keman = "A violin maker, a man in his 60s, wearing a green apron. A workshop.", "Key object: the violin, a dark red violin."
+    son = cizilir(f"{kemanci} {keman} He planes the top of the violin. ||| {kemanci} He brushes the varnish on in long strokes. ||| {kemanci} He tucks it under his chin.").split(" ||| ")
+    assert "He brushes the varnish onto the violin in long strokes." in son[1] and "He tucks the violin under his chin." in son[2]
+    mumcu, mum = "A candle maker, a man in his 50s, wearing an apron. A cellar.", "Key object: the candle, a tall beeswax candle."
+    assert f"{mum} The candle grows thicker" in cizilir(f"{mumcu} He dips the wick into the hot wax. ||| {mumcu} It grows thicker with every dip. ||| {mumcu} {mum} He smells the candle.")
+    firinci, somun = "A baker, a woman in her 60s, wearing a white apron. A bakery.", "Key object: the loaf, a round dark loaf."
+    son = cizilir(f"{firinci} Her knuckles push into the dough. ||| {firinci} She shapes it into a ball. ||| {firinci} She slashes a cross into the top. ||| {firinci} {somun} She breaks the loaf open.").split(" ||| ")
+    assert "She shapes the dough into a ball." in son[1] and "into the top of the loaf." in son[2]
+    copcu, supurge = "A street cleaner, an old man, wearing an orange vest. A wide boulevard.", "Key object: the broom, a long broom."
+    assert "He sweeps yellow leaves into a pile with the broom." in cizilir(f"{copcu} He sweeps yellow leaves into a pile. ||| {copcu} {supurge} He leans on the broom.")
+    assert "with the broom" not in cizilir(f"{copcu} He sweeps yellow leaves into a pile. ||| {copcu} {supurge} He finds the broom.")
+
+
+def test_it_salyangozun_kendisiyse_esya_yazilmaz_bas_asagi_mektup():
+    salyangoz, bahcivan = "A snail, a tiny snail with a cracked shell. A garden.", "Second character: the gardener, an old woman, wearing a green raincoat."
+    son = cizilir(f"{salyangoz} {bahcivan} The gardener lifts a cabbage leaf and finds it. ||| {salyangoz} {bahcivan} She carries it past the fence.").split(" ||| ")[-1]
+    assert "She carries it past the fence." in son
+    hemsire, asker = "A nurse, a woman in her 30s, wearing a white dress. A tent.", "Second character: the soldier, a young man, wearing a khaki uniform."
+    assert "upside to" not in cizilir(f"{hemsire} {asker} The soldier holds a letter upside down. ||| {hemsire} {asker} She reads it to him.")
