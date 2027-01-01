@@ -2071,7 +2071,7 @@ const kuyuDibi = (yer, dunya) => {
 // "Inside the village square, at dawn" (28. deneme): meydanın, sokağın, tarlanın içi oda değildir; "Inside" yazınca göğü ve havası kaybolur.
 const INSIDE_ACIK = K.i`^Inside\s+(?=(?:the|an?)\s+(?:(?!(?:of|in|at|with|near|by|under|beside|behind|above|below|covered|indoor|enclosed|glass|domed|roofed|tented)\b)[\w'’-]+\s+){0,4}(?:square|plaza|courtyard|street|field|meadow|garden|orchard|vineyard|forest|woods|farmyard|yard|park|harbou?r|beach|valley|desert|village|town|playground|stadium|amphitheat(?:er|re)|cemetery|graveyard|corral|sheepfold|paddock|pen|(?:earthen|mud|clay|sand|gravel|adobe)\s+pit|crater|quarry|trench|canyon|ravine)(?=\s*(?:,|$)|\s+(?:at|in|under|with|during|near)\b))`;
 const DISARI_SOZU = K.gi`\b(?:lake|river|sea|ocean|shore|beach|pier|dock|harbou?r|road|street|field|meadow|forest|hill|mountain|garden|orchard|desert|snow|stream|creek|pond|bridge|cliff)\b`;
-const OLAYIN_YERI = tembel(() => new RegExp(`^Elsewhere, on the (?:street in front|main street) of the |${OLAY_YERI_YAZILI.source}`)); // kapininOnu ile kasabayaVaran (anlasilir.js) yazar: olayın kendi yeridir, ana mekâna çekilmez
+const OLAYIN_YERI = tembel(() => new RegExp(`^Elsewhere, on the (?:(?:street in front|main street) of|front doorstep outside) the |${OLAY_YERI_YAZILI.source}`)); // kapininOnu ile kasabayaVaran (anlasilir.js) yazar: olayın kendi yeridir, ana mekâna çekilmez
 function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   if (hepAyniYer(sahneler, dunya)) return { yerler: sahneler.map(() => ""), anaYok: false };
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.
@@ -2096,6 +2096,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   const kelimeler = (x) => new Set(x.toLowerCase().match(/[a-z]{3,}/g) || []);
   const bilinen = [], ilkYer = ilkininYeri(sahneler, dunya);
   const yerler = sahneler.map((x, i) => {
+    if (/^Elsewhere, on the front doorstep outside the house$/.test(tekSatir(x?.yer))) return tekSatir(x.yer); // kapiyiCalan (anlasilir.js) yazar
     if ((ilkYer && tekSatir(x?.yer).toLowerCase() === ilkYer) || kapisiniIten(sahneler, i, dunya)) return "";
     const dip = i && kuyuDibi(tekSatir(x?.yer), dunya);
     if (dip) return dip;
