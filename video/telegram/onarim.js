@@ -478,10 +478,10 @@ export function nedenYazisi(k) {
 }
 export const isAdi = (k) => ({ istek: "🧬 ", yanlis: "🔎 " }[k.ad] || "🔧 ") + e(kisa(yeri(k), 80));
 
-const YAPAMADIGIN = /(?:yapama|becereme|düzelteme|onarama|çözeme|halledeme|bitireme|başarama|tamamlayama)d[ıi](?:[ğg][ıi]n|kler[ıi]n|klar[ıi]n|[ğg][ıi] (?:i[şs]|şey))|yapamad[ıi]m\s*["”']*\s*(?:dedi[ğg]in|diye|yazan|olan|sat[ıi]r|denen|[ıi]şler)|yar[ıi]m b[ıi]rakt[ıi](?:[ğg][ıi]n|klar[ıi]n)|hata defter\p{L}* (?:\p{L}+ )?(?:düzelt|onar|temizle|bitir|hallet)|başar[ıi]s[ıi]z (?:olan(?:lar)?\p{L}* )?i[şs]ler/u;
-const YAPAMADIN = /(?:neyi|neleri|neden|niye|ni[çc]in)\s(?:\p{L}+\s)?(?:yapama|düzelteme|onarama|çözeme)d[ıi]n(?!\p{L})/u;
-const NEDEN_SORUSU = /(?<!\p{L})(?:neden|niye|ni[çc]in|sebeb\p{L}*|ne yüzünden|neymiş|neler|hangi\p{L}*)(?!\p{L})|\?\s*$/u;
-const KENDINI_ONAR = /^(?:(?:hadi|lan|ya|artık|git|şimdi|sen|önce|bi|bir)\s+)*(?:kendini|kendi kendini|botu)\s+(?:bi\s+|bir\s+)?(?:onar|tamir et|düzelt|toparla)(?!\p{L}*(?:m[ıi]|bil))\p{L}*[\s.!]*$/u;
+const YAPAMADIGIN = /(?:yapama|becereme|düzelteme|onarama|çözeme|halledeme|bitireme|başarama|tamamlayama)d[ıi](?:[ğg][ıi]n|kler[ıi]n|klar[ıi]n|[ğg][ıi] (?:i[şs]|şey))|yapamad[ıi]m\s*["”']*\s*(?:dedi[ğg]in|diye|yazan|olan|sat[ıi]r|denen|[ıi]şler)|yar[ıi]m b[ıi]rakt[ıi](?:[ğg][ıi]n|klar[ıi]n)|hata defter[a-zA-ZÀ-ɏ]* (?:[a-zA-ZÀ-ɏ]+ )?(?:düzelt|onar|temizle|bitir|hallet)|başar[ıi]s[ıi]z (?:olan(?:lar)?[a-zA-ZÀ-ɏ]* )?i[şs]ler/u;
+const YAPAMADIN = /(?:neyi|neleri|neden|niye|ni[çc]in)\s(?:[a-zA-ZÀ-ɏ]+\s)?(?:yapama|düzelteme|onarama|çözeme)d[ıi]n(?![a-zA-ZÀ-ɏ])/u;
+const NEDEN_SORUSU = /(?<![a-zA-ZÀ-ɏ])(?:neden|niye|ni[çc]in|sebeb[a-zA-ZÀ-ɏ]*|ne yüzünden|neymiş|neler|hangi[a-zA-ZÀ-ɏ]*)(?![a-zA-ZÀ-ɏ])|\?\s*$/u;
+const KENDINI_ONAR = /^(?:(?:hadi|lan|ya|artık|git|şimdi|sen|önce|bi|bir)\s+)*(?:kendini|kendi kendini|botu)\s+(?:bi\s+|bir\s+)?(?:onar|tamir et|düzelt|toparla)(?![a-zA-ZÀ-ɏ]*(?:m[ıi]|bil))[a-zA-ZÀ-ɏ]*[\s.!]*$/u;
 /** Mert botun yapamadığı kendi işlerinden söz ediyorsa çalışacak komut, değilse "". Videosu yapılamayan iş buraya girmez. */
 export function onarimSozu(metin) {
   const x = String(metin).toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();

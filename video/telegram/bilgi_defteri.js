@@ -44,7 +44,7 @@ export const BILGI = [
     "Sahne tarifi uzun ve çok işli olunca model hareketi yavaşlatır. Bu yüzden her sahneye tek ve bütün bedenle yapılan bir iş yazılır, harekete giden metin kısa tutulur. Yine de yavaş gelen sahneyi numarasıyla yazarsan kaydeder, sonrakilerde düzeltirim."],
   ["4k mı 1080p mi yapmalı | hangi kalite daha iyi | 4k fark eder mi | telefonda 4k belli olur mu | 720p yeter mi | kalite seçmede ne önerirsin | 1080 mi 4k mı | 1080 mi 4k mı seçeyim | 720 mi 1080 mi | 4k niye yok | 4k yapabiliyor muyuz | 4k seçebilir miyim",
     "720p, 1080p ve 4K seçilebilir, hepsi 60 karedir. Shorts telefonda izlenir, orada 1080p ile 4K arasındaki fark çok az görünür; 4K üretimi ve yüklemeyi uzatır. Önerim: Shorts için 1080p, büyük ekranda izlenecek yatay video için 4K. 720p en hızlısıdır, deneme için uygundur.",
-    /(?<!\p{L})4k\s+(?:ni[yç]e|neden)\s+(?:yok|olmuyor?)(?!\p{L})/iu],
+    /(?<![a-zA-ZÀ-ɏ])4k\s+(?:ni[yç]e|neden)\s+(?:yok|olmuyor?)(?![a-zA-ZÀ-ɏ])/iu],
   ["dikey mi yatay mı daha iyi | shorts mu normal video mu | hangisi daha çok izlenir | short mu yapalım uzun mu | shorts mu yatay mı | dikey mi olsun yatay mı sence",
     "Yeni kanal için Shorts daha hızlı izleyici bulur, çünkü YouTube onu takip etmeyenlere de gösterir. Yatay video aramadan ve öneriden yavaş büyür ama izlenme saati biriktirir; Shorts'un süresi o saate sayılmaz. 30 saniyelik videoda önerim Shorts, uzun film için yatay."],
   ["senaryoyu nasıl yazıyorsun | hikayeyi kim yazıyor | senaryo neye göre çıkıyor | senaryo neden saçma oldu | hikaye mantıksız niye",
@@ -99,14 +99,14 @@ export const BILGI = [
     "Hayvan, oyuncak, çizim ya da ürün fotoğrafından olur; gerçek insan görünen fotoğraftan (sen, ailen, bir ünlü) olmaz. Fotoğrafı sohbete at: kahraman olarak saklanır ve videolarda ona bakılarak çizilir. Net, tek ve önden çekilmiş fotoğraf en iyi sonucu verir."],
   ["yapay zeka yoğun diyor neden | neden cevap vermedin | niye geç cevap yazıyorsun | hakkın bitti ne demek | günlük hak ne",
     "Konuşurken ve senaryo yazarken ücretsiz yapay zekâ kullanırım; onun dakikalık ve günlük hakkı var. Dolunca sıradaki modele geçerim, hepsi doluysa kısa süre bekletirim. Video üretimi bundan etkilenmez, çünkü o podda çalışır. Ekranlar, düğmeler ve kayıttan yanıtladığım sorular (kaç video çıktı, harcama, pod, sıra) her zaman çalışır.",
-    /^(?![^]*(?:yorum|izleyici|takip[cç]i))[^]*(?<!\p{L})(?:ni[yç]e|neden)\s+(?:bana\s+)?(?:(?:ge[cç]\s+)?(?:cevap|yan[ıi]t)\s+(?:ver(?:m[iı]|i)yor?s?[uü]n|vermedin|yazm[ıi]yor?s?[uü]n)|yazm[ıi]yor?s?[uü]n|sustun)(?!\p{L})/iu],
+    /^(?![^]*(?:yorum|izleyici|takip[cç]i))[^]*(?<![a-zA-ZÀ-ɏ])(?:ni[yç]e|neden)\s+(?:bana\s+)?(?:(?:ge[cç]\s+)?(?:cevap|yan[ıi]t)\s+(?:ver(?:m[iı]|i)yor?s?[uü]n|vermedin|yazm[ıi]yor?s?[uü]n)|yazm[ıi]yor?s?[uü]n|sustun)(?![a-zA-ZÀ-ɏ])/iu],
   ["sen nerede çalışıyorsun | bilgisayarım kapalıyken çalışır mısın | telefonum kapalıyken devam eder misin | seni kim ayakta tutuyor | sen kapanırsan ne olur",
     "Cloudflare'in sunucularında çalışırım; telefonun ve bilgisayarın kapalıyken de sürerim. 15 dakikada bir kendi işlerime bakarım. Yeni sürümüm bozuk çıkarsa kendiliğinden eskisine dönerim, tamamen susarsam dışarıdaki nöbetçi beni yeniden uyandırır. Ayarların her pazar yedeklenir."],
 
   // Botun kodu ve onarımı
   ["hatanı nasıl düzeltiyorsun | kendi kodunu nasıl onarıyorsun | kendini nasıl tamir ediyorsun | bozulunca ne yapıyorsun | kod yazabiliyor musun gerçekten",
     "Hata olunca o anki dokunuşu ve hata yerini saklarım. Onarıcım kodumun kopyasında aynı ekranı yeniden açar, hatayı kendi gözüyle görür, düzeltmeyi yazar, sonra aynı ekranı ve bütün testleri koşar; ikinci bir model değişikliği okur. Hepsi geçerse yeni sürüm yayına girer ve sana yazarım, beğenmezsen Geri Al dersin. Pod açma, para, anahtar, giriş ve yayın koduna kendim dokunamam.",
-    /(?<!\p{L})kend(?:i|ini)\s+(?:(?:kendini|kodunu|hatan[ıi]|hatalar[ıi]n[ıi]|nas[ıi]l|ger[cç]ekten)\s+){0,2}(?:d[uü]zelt|onar|tamir\s+ed)\p{L}*(?:s[uü]n|\s+m[ıiuü]s[ıiuü]n)(?!\p{L})/iu],
+    /(?<![a-zA-ZÀ-ɏ])kend(?:i|ini)\s+(?:(?:kendini|kodunu|hatan[ıi]|hatalar[ıi]n[ıi]|nas[ıi]l|ger[cç]ekten)\s+){0,2}(?:d[uü]zelt|onar|tamir\s+ed)[a-zA-ZÀ-ɏ]*(?:s[uü]n|\s+m[ıiuü]s[ıiuü]n)(?![a-zA-ZÀ-ɏ])/iu],
   ["sana yeni özellik ekletebilir miyim | istediğim şeyi kendine ekler misin | kendini nasıl geliştiriyorsun | yeni bir şey öğrenebiliyor musun",
     "Ne istediğini düz yazıyla yaz, kendi koduma eklemeyi denerim: önce küçük parçalara bölerim, yazarım, kopyamda denerim, testler geçerse yayınlarım. Olmazsa gece bir daha denerim, yine olmazsa dürüstçe söylerim. Para, yayın, silme ve giriş işlerine dokunan istekleri kendim yazamam."],
   ["kuyruk nerede tutuluyor | kuyruğu nasıl okuyorsun kodunda | kayıtların nerede | verileri nerede saklıyorsun | veritabanın var mı",
@@ -127,7 +127,7 @@ export const BILGI = [
     "Mert'in video botuyum: senaryo yazar, video üretir, yayınlar, sayıları okur, kendi hatamı onarırım. Claude ya da ChatGPT değilim, daha küçük ve ücretsiz bir modelle düşünürüm. Eksiğimi ekibin yazdığı bilgi defteri, sözlük ve denetimlerle kapatırım; emin olmadığım yerde bunu söylerim."],
 ];
 
-const SORU = /[?]|(?<!\p{L})(?:ni[yç]e|neden|nas[ıi]l|ne(?:dir|ler|yi|ye|rede\p{L}*|reden|rden|rde)?|ka[cç]\p{L}*|hangi\p{L}*|kim\p{L}*|anlat\p{L}*|a[çc][ıi]kla\p{L}*|[öo][ğg]ret\p{L}*|bilgi|merak|fark\p{L}*|[öo]neri\p{L}*|[öo]nemli|sence|m[ıiuü](?:s[ıiuü]n|y[ıiuü][mz]|y[dm]\p{L}+)?|ol(?:ur|sa|maz)|yapam\p{L}+|yapsam|ats[ae]\p{L}*|laz[ıi]m|\p{L}*(?:[ıiuü]yor?|ol[ua]r|bil[ıi]r|var|yok)m[ıiuü](?:s[ıiuü]n|y[ıiuü][mz])?)(?!\p{L})/iu; // son parça bitişik yazılan soru eki: "alıyomusun", "olurmu"
+const SORU = /[?]|(?<![a-zA-ZÀ-ɏ])(?:ni[yç]e|neden|nas[ıi]l|ne(?:dir|ler|yi|ye|rede[a-zA-ZÀ-ɏ]*|reden|rden|rde)?|ka[cç][a-zA-ZÀ-ɏ]*|hangi[a-zA-ZÀ-ɏ]*|kim[a-zA-ZÀ-ɏ]*|anlat[a-zA-ZÀ-ɏ]*|a[çc][ıi]kla[a-zA-ZÀ-ɏ]*|[öo][ğg]ret[a-zA-ZÀ-ɏ]*|bilgi|merak|fark[a-zA-ZÀ-ɏ]*|[öo]neri[a-zA-ZÀ-ɏ]*|[öo]nemli|sence|m[ıiuü](?:s[ıiuü]n|y[ıiuü][mz]|y[dm][a-zA-ZÀ-ɏ]+)?|ol(?:ur|sa|maz)|yapam[a-zA-ZÀ-ɏ]+|yapsam|ats[ae][a-zA-ZÀ-ɏ]*|laz[ıi]m|[a-zA-ZÀ-ɏ]*(?:[ıiuü]yor?|ol[ua]r|bil[ıi]r|var|yok)m[ıiuü](?:s[ıiuü]n|y[ıiuü][mz])?)(?![a-zA-ZÀ-ɏ])/iu; // son parça bitişik yazılan soru eki: "alıyomusun", "olurmu"
 const ara = dizinKur(BILGI, 30);
 const EN_AZ = 0.45, YAKIN = 0.8; // ikinci bilgi, birincinin en az bu payı kadar benziyorsa eklenir
 
@@ -175,8 +175,8 @@ export function konuOku(cevap) {
 /** Emin olunan benzerlik; altındaki eşleşmeyi yapay zekâ da onaylar. */
 export const KESIN = 0.7;
 /** Konusu yapay zekâya sorulacak söz mü? Rica eden ("kapatabilir misin"), tek videoyu, o anki hâli ya da sahneyi soran ve bir iki sözlük mesaj değil. */
-const RICA = /(?<!\p{L})\p{L}+(?:[aeıiuü]r|[ae]bil[ıi]r)\s?m[ıi]s[ıi]n(?:[ıi]z)?(?!\p{L})/iu, TEK_VIDEO = /(?<!\p{L})(?:bu|[sş]u|o|son(?:uncu)?|ilk|[oö]nceki|\d+\.?)\s+(?:video|sahne|klip|ba[sş]l[ıi]|i[sş](?!\p{L}))|(?<!\p{L})(?:hikaye|hik[aâ]ye)(?:de|deki|nin)(?!\p{L})/iu;
-const ANLIK = /(?<!\p{L})(?:s[ıi]rada|kuyrukta|bakiye\p{L}*|[sş]u ?an|[sş]imdi|bug[uü]n|d[uü]n|yar[ıi]n|demin|az [oö]nce)(?!\p{L})/iu;
+const RICA = /(?<![a-zA-ZÀ-ɏ])[a-zA-ZÀ-ɏ]+(?:[aeıiuü]r|[ae]bil[ıi]r)\s?m[ıi]s[ıi]n(?:[ıi]z)?(?![a-zA-ZÀ-ɏ])/iu, TEK_VIDEO = /(?<![a-zA-ZÀ-ɏ])(?:bu|[sş]u|o|son(?:uncu)?|ilk|[oö]nceki|\d+\.?)\s+(?:video|sahne|klip|ba[sş]l[ıi]|i[sş](?![a-zA-ZÀ-ɏ]))|(?<![a-zA-ZÀ-ɏ])(?:hikaye|hik[aâ]ye)(?:de|deki|nin)(?![a-zA-ZÀ-ɏ])/iu;
+const ANLIK = /(?<![a-zA-ZÀ-ɏ])(?:s[ıi]rada|kuyrukta|bakiye[a-zA-ZÀ-ɏ]*|[sş]u ?an|[sş]imdi|bug[uü]n|d[uü]n|yar[ıi]n|demin|az [oö]nce)(?![a-zA-ZÀ-ɏ])/iu;
 export const konuSorulur = (metin) => SORU.test(metin) && !ANLIK.test(metin) && !RICA.test(metin) && !TEK_VIDEO.test(metin) && metin.trim().split(/\s+/).length >= 3 && metin.length <= 160;
 const maddeler = (l) => l.map((x) => `- ${x.karsilik}`).join("\n");
 

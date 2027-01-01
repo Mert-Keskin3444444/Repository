@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, hep_birlikte, ikiye_bolen, yatik_merdiven  # noqa: E402
+from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, eksik_yan, hep_birlikte, ikiye_bolen, yatik_merdiven  # noqa: E402
 from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -1148,3 +1148,139 @@ def test_sahadaki_ve_tapinaktaki_ayakkabi(film, ayak):
     """Kalecinin dalışı yüzme sanılıyor, iki çocuk da ayakkabısız kalıyordu; keşişe deri ayakkabı yazılıyordu (uydurma filmler, 1 Ocak)."""
     yeni = cizilir(f"{film} Wide full-body shot, eye-level.")
     assert f"wearing {ayak}," in yeni if ayak else not re.search(r"shoes|boots|sandals|cleats", yeni)
+
+
+_LIMAN = "An old fisherman, a man of 70, white beard, wearing a blue coat and grey trousers. A stone harbor. {} Medium wide shot, eye-level."
+_KIZ_TARIF, _KOPEK_TARIF = "the girl, a girl of nine, long black hair, wearing a yellow dress.", "the dog, a small white terrier."
+_FIRINCI_TARIF = "the baker, a large man with a brown beard, wearing a white apron and dark trousers."
+
+
+@pytest.mark.parametrize("oteki,once,sahne,beklenen", [
+    (_KOPEK_TARIF, "1 The girl waves.", "2 The dog finds them asleep in the boat.", "12"),
+    (_KOPEK_TARIF, "12 The girl drops his keys in the snow near the dog.", "2 The dog finds them under the bench.", "2"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 The dog buries the bones and sits on them.", "2"),
+    (_KOPEK_TARIF, "12 The girl pets the dog.", " They walk home along the pier.", "12"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 They sit on the pier and the dog sleeps.", "12"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 They run along the pier.", "2"),
+    (_FIRINCI_TARIF, "12 The girl hides behind the baker.", " He hands her a warm bun.", "1"),
+    (_FIRINCI_TARIF, "12 The girl hides behind the baker.", "2 The baker gives her a bun.", "12"),
+    (_FIRINCI_TARIF, "12 The girl hides behind the baker.", "2 The baker gives him a bun.", "2"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker brings bread and the three of them eat.", "12"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker shows him the three loaves of bread.", "2"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker lifts two loaves and carries them to the cart.", "2"),
+    (_FIRINCI_TARIF, "12 The girl hides.", " He holds her photo and cries.", ""),
+    (_KOPEK_TARIF, "2 The dog grabs his hat and runs away.", "1 The girl chases it down the steps.", "12"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker hugs both of them on the hilltop.", "12"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker waves with both hands.", "2"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 The dog drops the map on his head and they laugh.", "12"),
+    (_KOPEK_TARIF, "2 The dog finds a bone.", "1 The girl picks it up.", "1"),
+    (_KOPEK_TARIF, "2 The dog sits down.", "1 The girl whispers in its ear and gives it a piece of bread.", "12"),
+    (_KOPEK_TARIF, "2 The dog stops.", "1 The girl carries it in her arms.", "12"),
+    (_KOPEK_TARIF, "2 The dog drops a bone.", "1 The girl carries it home.", "1"),
+    (_KOPEK_TARIF, "2 The dog limps.", "1 The girl walks beside it.", "12"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 They walk down the pier, the dog at their feet.", "12"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 He shows her the photo and the dog barks.", "12"),
+    (_FIRINCI_TARIF, "12 The girl hides behind the baker.", " He hands the letter to her and she reads it.", "1"),
+    ("the baby, a baby wrapped in a white cloth.", "12 The girl hands the baby to him.", "2 He holds the baby and smiles, she stands beside him.", "12"),
+])
+def test_uc_karakterli_filmde_zamirle_anilan_sahneye_yazilir(oteki, once, sahne, beklenen):
+    """"The dog leads them to the garden": iki yan karakterli filmde adı geçmeyen çocuk karede yoktu (üç karakterli uydurma filmler, 1 Ocak)."""
+    def yaz(x):
+        kim, olay = x.split(" ", 1)
+        return _LIMAN.format(" ".join([f"{sira} character: {t}" for sira, t in zip(("Second", "Third"), [t for no, t in (("1", _KIZ_TARIF), ("2", oteki)) if no in kim])] + [olay]))
+
+    yeni = eksik_yan(" ||| ".join(map(yaz, (once, sahne))))
+    son = yeni.split(" ||| ")[1]
+    assert "".join(no for no, t in (("1", _KIZ_TARIF), ("2", oteki)) if t in son) == beklenen
+    assert son.count("Second character:") == bool(beklenen) and son.count("Third character:") == (len(beklenen) == 2) and eksik_yan(yeni) == yeni
+
+
+def test_kovalanan_hayvanin_ardindaki_iki_insan_sahnededir():
+    """"The fox snatches the map. ||| They chase it": kovalayan iki insan, tilki ise kaçandır; kardeş karede yoktu (uydurma film, 1 Ocak)."""
+    s = [_LIMAN.format(f"Second character: {_KOPEK_TARIF} The dog snatches his hat and runs up the stairs."), _LIMAN.format("They chase it over the wet stones."),
+         _LIMAN.format(f"Second character: {_KIZ_TARIF} The girl laughs.")]
+    son = eksik_yan(" ||| ".join(s)).split(" ||| ")[1]
+    assert _KOPEK_TARIF in son and _KIZ_TARIF in son and "They chase the dog over the wet stones." in son
+
+
+@pytest.mark.parametrize("yan, sahneler, sonuc", [
+    ("the foal, a newborn brown foal.", ["The foal falls into the straw.", "He strokes its wet neck and lifts it on its feet."], "He strokes the foal's wet neck and lifts it on its feet."),
+    ("the monster, a small furry purple monster with one eye.", ["The monster blinks at him.", "He offers it a cookie.", "It eats the cookie and purrs."], "The monster eats the cookie and purrs."),
+    ("the lamb, a small white lamb.", ["The lamb bleats.", "He opens the box and looks into it."], ""),
+    ("the girl, a girl of five.", ["The girl waves.", "He strokes its neck."], "")])
+def test_tek_hayvanli_filmde_it_diye_anilan_hayvan_yazilir(yan, sahneler, sonuc):
+    """"He strokes its wet neck" (tay), "It eats the cookie" (canavar): yalnız zamirle anılan hayvan karede yoktu (uydurma filmler, 1 Ocak)."""
+    once = [_LIMAN.format(f"Second character: {yan} {sahneler[0]}"), *map(_LIMAN.format, sahneler[1:])]
+    son = eksik_yan(" ||| ".join(once)).split(" ||| ")[-1]
+    assert (yan in son and sonuc in son) if sonuc else son == once[-1]
+
+
+def _uclu(bas, yanlar, sahneler):
+    """sahneler: (olay, yazılı yan kişilerin sırası); dönen: sahnede tarifi olan yan kişilerin sırası ve olay."""
+    metin = " ||| ".join(f"{bas} A hall. " + "".join(f"{'Third' if s else 'Second'} character: {yanlar[s]} " for s in kim) + f"{olay} Medium shot, eye-level." for olay, kim in sahneler)
+    return [("".join(str(j) for j, y in enumerate(yanlar) if y in x), x) for x in eksik_yan(metin).split(" ||| ")]
+
+
+def test_uc_kisilik_filmde_zamirle_anilan_oteki_kisi_sahnededir():
+    """Tarih konulu uydurma filmler (1 Ocak): "lets him touch his sword", "bows to both of them", "sees her bleeding feet" diyen sahnelerde anılan kişi karede yoktu."""
+    viking = ("A Viking mother, a woman in her 30s, wearing a fur cloak.", ("the son, a boy of eight, wearing a grey tunic.", "the chief, a huge man with a grey beard, wearing chainmail."))
+    assert [x[0] for x in _uclu(*viking, [("The son shows the axe to the chief.", (0, 1)), ("The chief kneels and lets him touch his real sword.", (1,)), ("The chief scratches his beard.", (1,)),
+                                          ("The chief lifts him onto his shoulders.", (1,)), ("She smiles at them.", ()), ("The son hugs her.", (0,)), ("The chief gives her a fish.", (1,))])] == ["01", "01", "1", "01", "01", "0", "1"]
+    asker = ("An old soldier, a man in his 90s, wearing a beret.", ("the great-grandson, a boy of seven, wearing a grey coat.", "the nurse, a woman in her 40s, wearing a white uniform."))
+    assert [x[0] for x in _uclu(*asker, [("The great-grandson lays a flower on the stone.", (0,)), ("He gives him the harmonica and the nurse wipes her eyes.", (1,)), ("The nurse gives him a pill.", (1,)),
+                                         ("He waves at both of them.", ())])] == ["0", "01", "1", "01"]
+    tuccar = ("A silk merchant, a man in his 50s, wearing a blue silk robe.", ("the thief, a girl of twelve, wearing a torn brown dress.", "the guard, a tall man with a scar, wearing leather armor."))
+    assert [x[0] for x in _uclu(*tuccar, [("The guard catches the thief.", (0, 1)), ("He sees her bleeding feet and sends the guard away.", (1,)), ("The guard bows to him.", (1,)), ("He remembers her photo.", ())])] == ["01", "01", "1", ""]
+    kiz = ("A samurai's daughter, a girl of eleven, wearing a pink kimono.", ("the father, a man in his 40s, wearing a dark blue kimono.", "the grandmother, an old woman with white hair, wearing a purple kimono."))
+    assert [x[0] for x in _uclu(*kiz, [("The father takes her hands.", (0,)), ("She bows to both of them under the falling petals.", ()), ("The grandmother pours tea for them.", (1,)), ("The grandmother gives her a fan.", (1,))])] \
+        == ["0", "01", "01", "1"]
+
+
+def test_uc_kisilik_filmde_zamirle_anilan_robot_ve_aslan_sahnededir():
+    mucit = ("An inventor, a man in his 60s, wearing a brown coat.", ("the daughter, a young woman with a long braid, wearing a white blouse.", "the robot, a small brass robot with round blue eyes."))
+    yeni = _uclu(*mucit, [("The robot opens its eyes and raises its hand.", (1,)), ("The daughter shakes its hand and it bows.", (0,)), ("It carries a tea tray to them and they applaud.", ()), ("He repairs its arm.", ())])
+    assert [x[0] for x in yeni] == ["1", "01", "01", "1"] and "shakes the robot's hand" in yeni[1][1] and "The robot carries a tea tray to them" in yeni[2][1] and "repairs the robot's arm" in yeni[3][1]
+    gladyator = ("A gladiator, a man in his 30s, wearing a leather skirt and a bronze shoulder guard.", ("the boy, a slave boy of ten, wearing a rough brown tunic.", "the lion, a huge male lion with a dark mane."))
+    yeni = _uclu(*gladyator, [("The lion circles him and roars.", (1,)), ("He sees a thorn in its paw and drops his sword.", ()), ("He pulls out the thorn while the boy holds his breath.", (0,)),
+                              ("The lion lies down beside them and the crowd falls silent.", (1,)), ("He opens the gate.", ())])
+    assert [x[0] for x in yeni] == ["1", "1", "01", "01", ""] and "a thorn in the lion's paw" in yeni[1][1]
+
+
+@pytest.mark.parametrize("metin, soz", [
+    ("A king, a small boy of nine, wearing a golden crown, a red velvet robe and white tights. A huge throne room. He laughs.", "wearing plain brown leather shoes, a golden crown"),
+    ("A pharaoh's scribe, a man in his 40s, wearing a white linen kilt and a gold collar. A pyramid. He writes.", "wearing plain brown leather sandals, a white linen kilt"),
+    ("A piper, a man in his 50s, wearing a tartan kilt and a white shirt. A castle yard. He plays.", "wearing cream wool knee socks and black leather shoes, a tartan kilt"),
+    ("A guard, a tall man with a scar, wearing leather armor. A market. He stands.", "wearing plain brown leather shoes, leather armor"),
+    ("An inventor, a man in his 60s, wearing goggles on his forehead, a brown coat and grey trousers. An attic. He smiles.", "wearing plain brown leather shoes, goggles on his forehead"),
+    ("A baker, a fat man in his 50s, wearing a white apron and a cloth cap. A narrow street. He smiles.", "wearing plain brown leather shoes, a white apron"),
+    ("A beggar, an old woman, wearing ragged grey clothes. A narrow street. She smiles.", "wearing plain brown leather shoes, ragged grey clothes"),
+    ("A Mongol girl, a girl of thirteen, wearing a blue deel. The steppe. She smiles.", "wearing plain brown leather boots, a blue deel"),
+    ("An architect, an old man, wearing a long white robe. A dusty pyramid building site. He shapes the model from mud.", "wearing plain brown leather sandals, a long white robe"),
+    ("A senator, an old man, wearing a white toga. An ancient Roman forum. He speaks.", "wearing plain brown leather sandals, a white toga"),
+    ("A shepherd boy, a boy of ten, wearing a brown tunic. A hill at night. He sleeps by the fire.", "leather boots, a brown tunic")])
+def test_taytli_kral_ve_zirhli_muhafizin_ayakkabisi_yazilir(metin, soz):
+    assert soz in cizilir(metin)
+
+
+def test_kanayan_ayakli_hirsiz_yalinayaktir_tuccar_degil():
+    metin = ("A silk merchant, a man in his 50s, wearing a blue silk robe and a white turban. A caravan camp at night. Second character: the thief, a girl of twelve, wearing a torn brown dress. He sees her bleeding feet. ||| "
+             "A silk merchant, a man in his 50s, wearing a blue silk robe and a white turban. A caravan camp at night. Second character: the thief, a girl of twelve, wearing a torn brown dress. She sleeps by the fire wrapped in the silk.")
+    yeni = cizilir(metin)
+    assert yeni.count("the thief, a girl of twelve, barefoot, wearing") == 2 and yeni.count("wearing plain brown leather sandals, a blue silk robe") == 2
+
+
+def test_tarihi_filmde_kartal_katir_ve_ikinci_kisi_sahnededir():
+    """"ties its hood", "throws it into the sky", "puts it on his shoulders", "wraps them both in his coat" (uydurma filmler, 1 Ocak): kartal, katır, titreyen er ve köpek karede yoktu."""
+    kartal = ("A Mongol girl, a girl of thirteen, wearing a blue deel and a fur hat.", ("the eagle, a huge golden eagle.", "the grandfather, an old man with a wrinkled face, wearing a brown deel."))
+    yeni = _uclu(*kartal, [("The eagle lands on her arm.", (0,)), ("The grandfather laughs and ties its hood.", (1,)), ("She throws it into the sky.", ()), ("It comes back with a fox and he hugs her.", ())])
+    assert [x[0] for x in yeni] == ["0", "01", "0", "01"] and "ties the eagle's hood" in yeni[1][1] and "The eagle comes back" in yeni[3][1]
+    katir = ("A centurion, a man in his 40s, wearing a red cape and bronze armor.", ("the recruit, a boy of sixteen, wearing a brown tunic.", "the mule, a grey mule loaded with sacks."))
+    yeni = _uclu(*katir, [("The mule refuses to move.", (1,)), ("The recruit pulls its rope and slips in the snow.", (0,)), ("He takes off his cape and puts it on his shoulders.", ()), ("They lead it over the pass at dawn.", ())])
+    assert [x[0] for x in yeni] == ["1", "01", "0", "01"] and "puts it on the recruit's shoulders" in yeni[2][1]
+    yetim = ("An orphan, a girl of eight, wearing a torn grey dress.", ("the lamplighter, a tall thin man, wearing a long black coat.", "the dog, a scruffy white terrier."))
+    assert [x[0] for x in _uclu(*yetim, [("The lamplighter greets her.", (0,)), ("The dog barks at their shadows.", (1,)), ("He wraps them both in his coat.", ())])] == ["0", "1", "01"]
+    firinci = ("A baker, a fat man in his 50s, wearing a white apron.", ("the beggar, an old woman with one tooth, wearing ragged grey clothes.", "the knight, a young man in shining armor."))
+    assert [x[0] for x in _uclu(*firinci, [("The beggar stares at the bread.", (0,)), ("The knight pushes her aside.", (1,)), ("He gives her the bread and glares at him.", (0,)), ("The knight kneels and kisses her hand.", (1,))])] \
+        == ["0", "01", "01", "01"]
+    kole = ("A slave boy, a boy of twelve, wearing a dirty loincloth.", ("the overseer, a big man with a whip, wearing a white kilt.", "the architect, an old man with a walking stick, wearing a long white robe."))
+    assert [x[0] for x in _uclu(*kole, [("The overseer raises his whip.", (0,)), ("The architect grabs his arm and stops him.", (1,)), ("The architect shows him the plans.", (1,))])] == ["0", "01", "1"]

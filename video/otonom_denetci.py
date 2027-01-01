@@ -272,7 +272,7 @@ _KISI_ADI = (rf"{_KISI_DEGIL}(?:(?:{_INSANLAR})s?|{_MESLEK}|strangers?|figures?|
              r"bab(?:y|ies)|toddlers?|ghosts?|(?:his|her|its) double|clones?|saints?|angels?|superhero\w*|someone|somebody|others|two of them|"
              r"famil(?:y|ies)|couples?|teams?|gangs?|squads?|choirs?|orchestras?|infantry|police|audience|elderly|homeless|"
              r"zombies?|vampires?|mumm(?:y|ies)|wer(?:ewolf|ewolves)|genies?|mermaids?|el(?:f|ves)|dwar(?:f|ves)|fair(?:y|ies)|ogres?|trolls?|"
-             r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo(?!real)\w*|paintings?|painted faces?|"
+             r"mannequins?|scarecrows?|suits? of armou?r|mirror\w*|statues?|sculptures?|murals?|billboards?|portraits?|photo(?!real)\w*|paintings?|(?<!a )(?<!his )(?<!her )painted faces?|"
              r"posters?)")
 # "A grey messenger bag", "a cowboy hat": sözcük kişiyi değil eşyayı anlatır. Kurye bu yüzden insan sayılmıyor, elleri hiç sorulmuyordu.
 _ESYASI = (r"(?!\s+(?:style\s+)?(?:bags?|satchels?|backpacks?|hats?|caps?|berets?|helmets?|boots?|shoes?|sandals?|gloves?|gauntlets?|coats?|jackets?|sweaters?|jumpers?|shirts?|"
@@ -339,7 +339,9 @@ def _esyasiz(ozel: str) -> str:
 # biri var sanılınca kahramanın elleri ve kişi sayısı bütün filmde sorulmuyordu. "With his friend Tom", "with a boy next to him" yine sayılır.
 _NITELER = (r"(?!-(?!in-law)\w|\s+(?!(?:and|or|who|whom|whose|that|which|in|on|at|with|without|by|to|from|of|for|under|over|beside|behind|near|nearby|next|close|along|alongside|aboard|"
             r"around|inside|outside|as|is|are|was|asleep|awake|alone|half|just|always|still|far|up|down|\w+ing|\w+ed|\w+ly)\b)(?-i:[a-z])\w*)")
-_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w){_NITELER}{_ESYASI}", re.I)
+# "wearing a leather skirt and a bronze shoulder guard" (uydurma film, 1 Ocak): omuzluk muhafız sanılıyor, gladyatör insan sayılmıyor, kişi, el ve ayak soruları hiç sorulmuyordu
+_KORUYUCU = r"(?:shoulder|mouth|shin|wrist|arm|forearm|knee|elbow|neck|nose|chin|leg|shoulder|chest|body|cheek)[- ]guards?"
+_YANINDA = re.compile(rf"\b(?:and|with|holding|carrying|hugging|beside)\s+(?:his|her|an?|the)\s+(?!(?:[\w-]+\s+){{0,2}}{_KORUYUCU}\b)(?:[\w-]+\s+){{0,2}}{_KISI_ADI}\b(?!['’]s?\s+\w){_NITELER}{_ESYASI}", re.I)
 
 
 # "A horse rider in his forties" insan sayılmıyor, elleri, kişi sayısı ve giysisi hiç sorulmuyordu. Bu adlar yalnız kahramanın kendisi için: sahne
@@ -471,6 +473,18 @@ _IKISI_DE = re.compile(r"(^|[.!?]\s+)the two (?:[\w-]+ ){0,2}?([a-z]+)s(?=\s+(?:
 _IKILININ_ADI = {"friend", "companion", "partner", "lover", "stranger", "traveler", "traveller", "figure", "rival", "neighbor", "neighbour"}
 
 
+def _yasi_ters(ilk: str, ikinci: str, once: str) -> bool:
+    """"The young man hugs him" (uydurma film, 1 Ocak): altmış yaşındaki kahramanın filminde "the young man" kahraman sayılıyor, denetçi iki kişilik karede "tam bir kişi" arıyordu."""
+    s = re.search(r"\b(young|old|elderly|aged)\s+$", once, re.I)
+    if not s or re.search(r"\b(?:young|old|elderly|aged|teen\w*)\b", (k._cumleler(ikinci) or [""])[0], re.I):
+        return False
+    genc = s[1].lower() == "young"
+    yas = re.search(r"\b(?:of\s+|in\s+(?:his|her)\s+(?:early\s+|mid-?\s?|late\s+)?|aged?\s+|,\s*)(\d{2})\b|\b(\d{2})[- ]year[- ]old\b", ilk, re.I)
+    if yas:
+        return int(yas[1] or yas[2]) >= 50 if genc else int(yas[1] or yas[2]) < 40
+    return bool(re.search(r"\b(?:old|elderly|aged|grand(?:father|mother|pa|ma))\b" if genc else r"\b(?:young|teen\w*)\b", ilk, re.I))
+
+
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
@@ -514,7 +528,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
                             (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
     return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or yer and _KALABALIK_YER.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
-                or any(m[0].lower() not in adlar or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
+                or any(m[0].lower() not in adlar or _yasi_ters(ilk, ikinci, ozel[:m.start()]) or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
                        for m in _BASKA_KISI.finditer(ozel)))        # "carries an old man" kahraman olan "man" değildir
 
 
@@ -524,6 +538,8 @@ _ELLI_HAYVAN = re.compile(r"\b(?:monkeys?|baboons?|apes?|gorillas?|chimp\w*|oran
 
 def _pati_var(bas: str, ozel: str) -> bool:
     metin = _HAYVAN_FIIL.sub(" ", _biblosuz(f"{bas} {ozel}"))          # "he ducks under the beam, bears the weight"
+    metin = re.sub(r"\b(?:camel|horse|dog|donkey|mule|elephant|cat|lion|reindeer|goat|cattle|sheep)[- ](?:driver|trainer|breeder|"
+                   r"seller|catcher|tamer|merchant|walker|doctor|dealer)s?\b", " ", metin, flags=re.I)
     return bool(_PATILI.search(metin) or k.SURU.search(metin))
 
 
@@ -1181,12 +1197,15 @@ def _gozden_kayip(metin: str, nesne: str) -> bool:
     """Eşya bu olayda kaybolmuş, saklanmış ya da kırılmış mı? Söz eşyanın geçtiği yan cümlede aranır: "his mouth falling open", "her lips moving without a pause",
     "he sinks down on the step" yüzünden beş gerçek senaryoda görünen eşya ya da ikizi hiç sorulmuyordu. Boş kap, kırık fener ve damla yine görünür."""
     ad = rf"{re.escape(k._adi(nesne))}(?:e?s)?"
+    tam_ad = re.escape(re.sub(r"^(?:the|an?|his|her)\s+", "", nesne.split(",")[0].strip(" ."), flags=re.I))
     for yan in re.split(r"[,;.]|\b(?:and|while|as|then|but|before|until)\b", metin):
         onunla = re.search(rf"\b{ad}\b", yan, re.I)
-        yan = re.sub(rf"\b(?:broken|empty|torn|burning)\s+(?=(?:[\w-]+\s+){{0,2}}?(?:{ad}|rope|string|strap|chain|ribbon)\b)|\bdrops?\s+of\b|\b(?:throw|toss|hurl|drop)\w*\s+\w+sel(?:f|ves)\b", "", yan, flags=re.I)
+        yan = re.sub(rf"\b(?:broken|empty|torn|burning)\s+(?=(?:[\w-]+\s+){{0,4}}?(?:{ad}|rope|string|strap|chain|ribbon)\b)|\bdrops?\s+of\b|\b(?:throw|toss|hurl|drop)\w*\s+\w+sel(?:f|ves)\b", "", yan, flags=re.I)
         yan = re.sub(r"\bburn\w*", "", yan, flags=re.I) if _ISIK_ESYA.search(ad) else yan          # yanan fener görünür
         if re.match(rf"\s*(?:he|she|the\s+(?!{ad}\b)[\w-]+)\s+(?:drops?|falls?|slips?)\s+(?:in|into|down|onto|over)\b.*\bon\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,2}}?{ad}\b", yan, re.I):
             continue            # "She drops into the bowl on the skateboard" (1 Ocak): inen kendisidir, kaykay altındadır
+        # "He opens the pocket watch", "ties the sapling with a strip of cloth torn from his shirt" (1 Ocak): eşyanın kendi adı ve başka şeyin yırtığı onu gizlemez
+        yan = re.sub(rf"\b{tam_ad}\b|\btorn\s+from\b", "", yan, flags=re.I)
         if (onunla or re.match(r"\s*(?:it|which)\b", yan, re.I)) and _YOK.search(yan):
             return True
     return False
@@ -1313,7 +1332,7 @@ _INSANSI = re.compile(r"\b(?:human\w*|androids?|droids?|life-sized|puppet|marion
 def _isi_var(ozel: str, yan: str) -> bool:
     """Yan karakterin olayda kendi işi var mı: "The hunter kneels ...", "... while the wolf growls"."""
     adi = f"(?:{'|'.join(map(re.escape, k.adlari(yan)))})"
-    isi = re.compile(rf"^(?:the\s+)?(?:[\w-]+\s+){{0,2}}?{adi}\b|\b(?:and|while|as)\s+the\s+(?:[\w-]+\s+){{0,2}}?{adi}\b", re.I)
+    isi = re.compile(rf"^(?:(?:the|an?)\s+)?(?:[\w-]+\s+){{0,2}}?{adi}\b|\b(?:and|while|as)\s+the\s+(?:[\w-]+\s+){{0,2}}?{adi}\b", re.I)
     return any(isi.search(o) for o in k.olaylar(ozel))
 
 
