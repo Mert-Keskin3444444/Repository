@@ -1427,7 +1427,7 @@ _BEDEN_SOZU = (r"(?:[\w-]+\s+){0,2}?(?:hands?|fingers?|palms?|arms?|shoulders?|f
            r"(?!['’])")
 _ONA = {(True, False, False, True): re.compile(rf"\b(?:he|him)\b|\bhis\s+{_BEDEN_SOZU}|\b(?:over|around|against|on|in|into|under|beside|touching|holding)\s+his(?=\s*[.,;]|\s+(?:on|in|and|as|while)\b)", re.I),
         (False, True, True, False): re.compile(rf"\bshe\b|\bher\s+{_BEDEN_SOZU}|"
-                                               r"\bher(?=\s*(?:[.,;!]|$)|\s+(?:an?|the|to|in|on|with|from|up|down|by|into|onto|and|as|while|through|toward|towards|across|over|his|around|back|off|out|close|tightly|"
+                                               r"\bher(?=\s*(?:[.,;!]|$)|\s+(?:an?|the|to|at|in|on|with|from|up|down|by|into|onto|and|as|while|through|toward|towards|across|over|his|around|back|off|out|close|tightly|"
                                                r"gently|home|away|aside|forward|along|inside|outside|ashore|upright|awake|high|"
                                                r"until|so|before|after|for|about|near|beside|behind|under|past|against|because|if|what|where|why|when|how|who|that|but|alone|softly|slowly|quietly|carefully|all|some|one|two|this|his)\b)|"
                                                # "He pours her tea from the thermos" (kamyoncu ve otostopçu, 1 Ocak): "her tea" kızın çayı sanılıyordu, kız karede yoktu
@@ -1502,6 +1502,10 @@ def onunki(olay: str, onceki: str, yan: str) -> bool:
                            r"(?!['’](?!s?\s+(?:[\w-]+\s+)?(?:head|neck|legs?|paws?|wings?|tail|eyes?|ears?|back|beak|trunk|horns?|fur|mane|nose|mouth|side|belly)\b))", onceki, re.I))
     if not son:
         return False
+    # "The pelican steals a fish. ||| The granddaughter holds out another fish. She hides it behind her back" (1 Ocak): saklanan pelikan değil uzattığı balıktır
+    if re.search(r"\b(?:holds\s+(?:out|up)|picks\s+up|pulls\s+out|takes\s+out)\s+(?:another|an?|one)\s+", onceki[son[-1].end():], re.I) and re.match(
+            r"(?:he|she)\s+(?:\w+ly\s+)?(?:hides|drops|throws|eats|puts|keeps|swallows|breaks|lowers)\s+it\b", olay, re.I):
+        return False
     # "She opens her hands, and it flutters up to the window" (martı yavrulu uydurma film, 1 Ocak): yan cümlenin öznesi de odur, araya başka eşya girmediyse
     yarisi = re.search(r",?\s+(?:and|as|but|until|while|then)\s+(it\s.*)", olay, re.I)
     if yarisi and not re.search(r"\b(?:the|an?|his|her|its)\s+(?!(?:[\w-]+\s+)?(?:hands?|arms?|fingers?|palms?|eyes|head|fists?|lap|shoulders?|face|mouth)\b)\w+", olay[:yarisi.start()], re.I) and _ONA_VERIR.search(yarisi[1]):
@@ -1512,7 +1516,7 @@ def onunki(olay: str, onceki: str, yan: str) -> bool:
         return True
     return bool(_ONU_SEVER.search(olay) or _ONA_VERIR.search(olay) or _ONU_TASIR.search(olay) and not re.search(          # "takes off his cape and puts it on ...": "it" pelerindir
         r"\b(?:takes|removes|picks|grabs|unfastens|unties|pulls|finds|opens)\b[^.]*\b(?:his|her|the|an?)\s+[\w-]+[^.]*\band\b[^.]*\bit\b", olay, re.I) and not re.search(
-        r"\b(?:the|an?|his|her|its)\s+\w+", re.sub(r"\b(?:out\s+of|from|into|onto|in|on|under|behind|over|at|to|through|near|across|down|up|off|between)\s+(?:the|an?|his|her|its)\s+\w+", " ", re.sub(
+        r"\b(?:the|an?|his|her|its|another)\s+\w+", re.sub(r"\b(?:out\s+of|from|into|onto|in|on|under|behind|over|at|to|through|near|across|down|up|off|between)\s+(?:the|an?|his|her|its)\s+\w+", " ", re.sub(
             r"\b(?:his|her|its)\s+(?:[\w-]+\s+)?(?:eyes?|nose|ears?|tail|paws?|head|mouth|hands?|fingers?|face|lips|cheeks?|heart|breath|arms?|knees?|feet)\b", " ", onceki[son[-1].end():], flags=re.I), flags=re.I), re.I))
 
 
@@ -3338,8 +3342,11 @@ def kaldirdigi_yaz(bas: str, ozel: str, ikinci: str, yakin: bool = False) -> str
 _ERIL, _DISIL = (re.compile(rf"\b(?:{x})\b", re.I) for x in (r"(?:fisher|fire|police|post|mail|business|sales|sports|cave|crafts|horse|boat|ferry|milk|camera|gentle|herds|hunts|lumber|mountain|noble|sea|swords|"
                                                             r"watch|work|trades|guards|rifle|"
                                                             r"night\s*watch)?m[ae]n|(?:cow|school|stable|shepherd|paper|altar)?boys?|(?:step|grand)?(?:brother|father|son)|uncle|nephew|grandpa|husband|king|prince|"
+                                                            r"(?:bride)?groom|emperor|sultan|monk|waiter|wizard|duke|"
                                                             r"he|his|him|bearded?|moustache|mustache",
-                                                            r"\w*wom[ae]n|(?:cow|school|flower|shepherd|paper)?girls?|(?:step|grand)?(?:sister|mother|daughter)|aunt|niece|grandma|wife|queen|princess|she|hers?"))
+                                                            r"\w*wom[ae]n|(?:cow|school|flower|shepherd|paper)?girls?|(?:step|grand)?(?:sister|mother|daughter)|aunt|niece|grandma|wife|queen|princess|bride|empress|"
+                                                            r"nun|waitress|actress|witch|ballerina|duchess|lady|"
+                                                            r"seamstress|midwife|she|hers?"))
 
 
 _ERKEK_YAKIN = "grandfather|grandpa|granddad|father|dad|papa|uncle|husband|brother|son|grandson"
