@@ -1150,9 +1150,11 @@ _CEKIM_CUMLESI = re.compile(r"(?![^,.]*(?:\b(?:film|movie|documentary|photograph
 
 # "Two thick hemp ropes are stretched level across the canyon" dünya cümlesi olunca ana karede adam kayada durdu, halatlar arkasından geçti; o duruş ilk sahneye kopyalandı,
 # ikincide de üç halat oldu (223. prova, 1 Ocak). Üstünden geçilen halat yerin eşyası değil olayındır: kendi sahnesine yazılır, o sahne ana kareye değil yandan çizilen yere bakar.
-_GERILI_HALAT = re.compile(r"^(?:(?:an?|the|one|two|both)\s+)?(?:(?!bridge\b)[\w-]+,?\s+){0,5}?(?:ropes?|cables?|wires?|tightrope)\s+(?:(?:is|are|has\s+been)\s+)?(?:\w+ly\s+)?(?:stretch(?:es|ed)?|strung|spans?|tied|runs?|lies|reach(?:es)?)\b"
+_GERILI_HALAT = re.compile(r"^(?:(?:an?|the|one|two|both)\s+)?(?:(?!bridge\b)[\w-]+,?\s+){0,5}?(?:ropes?|cables?|wires?|tightrope)\s+(?:(?:is|are|has\s+been)\s+)?(?:\w+ly\s+)?"
+                           r"(?:stretch(?:es|ed)?|strung|spans?|tied|runs?|lies|reach(?:es)?)\b"
                            r"[^.]*\b(?:across|over|between|above)\b", re.I)
-_HALATTA = re.compile(r"(?:^|(?<=[.!?]\s))(?:He|She|His|Her|Both)\b[^.!?]*?\b(?:boots|feet|shoes|sandals|ankles|legs|walk\w*|cross\w*|hang\w*|balanc\w*|stand\w*|step\w*|shuffl\w*|crawl\w*|slid\w*|inch\w*|edg\w*)\b[^.,;]{0,40}?\b(?:on|along|under|beneath|from)\s+"
+_HALATTA = re.compile(r"(?:^|(?<=[.!?]\s))(?:He|She|His|Her|Both)\b[^.!?]*?\b(?:boots|feet|shoes|sandals|ankles|legs|walk\w*|cross\w*|hang\w*|balanc\w*|stand\w*|step\w*|"
+                      r"shuffl\w*|crawl\w*|slid\w*|inch\w*|edg\w*)\b[^.,;]{0,40}?\b(?:on|along|under|beneath|from)\s+"
                       r"(?:the|a|one|two)\s+(?:(?!bridge\b)[\w-]+\s+){0,2}?(?:ropes?|cables?|wire|tightrope)\b(?!\s+(?:bridge|ladder|railing))", re.I)
 
 
