@@ -4314,6 +4314,7 @@ def test_esyanin_ve_ikinci_kisinin_gorselinde_filmin_manzarasi_yok():
     ("the bowl, a black ceramic bowl", "He sets the bowl in front of the customer."), ("the watering can, a dented green watering can", "He waters a small sunflower."),
     ("the newspapers, a bundle of folded newspapers", "He waves a newspaper and shouts to the passers-by."),
     ("the brush, a round black chimney brush on a long stick", "He pulls the brush out of a chimney."),
+    ("the harpoon, a long bone harpoon", "He crouches over a hole in the ice with the harpoon raised."),
     ("the sword, a short straight sword", "He draws the sword from his back."), ("the dice, two red dice", "He blows on the dice and throws them on the table."),
     ("the teapot, a black iron teapot", "He kneels and pours green tea from the teapot into a small cup."), ("the ball, a ball made of rags and string", "He kicks the ball hard with his bare foot."),
 ])

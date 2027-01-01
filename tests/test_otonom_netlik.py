@@ -938,3 +938,18 @@ def test_projektor_sel_degildir_ve_kayikta_balik_ceken_kayigin_disina_konmaz():
         film = f"An old man in his 70s, wearing a yellow coat. {olay} Medium wide shot, eye-level."
         assert agir_is(film) == film
     assert "outside the cart" in agir_is("An old man in his 70s, wearing a yellow coat. He pushes the back of the cart. Medium wide shot, eye-level.")
+
+
+@pytest.mark.parametrize("giysi, beklenen", [
+    ("a black tailcoat, a white shirt and a top hat", "plain black trousers, a black tailcoat"), ("a white shirt, a checkered cloth around his waist and worn sandals", "wearing a white shirt, a checkered cloth"),
+    ("a fur parka, fur trousers and sealskin boots", "fur trousers and brown sealskin boots")])
+def test_fraginin_pantolonu_siyah_beldeki_ortu_alt_giysidir(giysi, beklenen):
+    assert beklenen in cizilir(f"A man in his 40s, short beard, wearing {giysi}. A street. He walks.")
+
+
+def test_yukari_kaldirilan_fener_sapindan_tutulur():
+    """Fenerli kervancı provası (1 Ocak): yanan fener havada avucun üstünde, tabanından duruyordu."""
+    assert "He holds the single lantern high by its top handle, the light blazing." in cizilir("A man in his 70s. Dunes. He holds the single lantern high, the light blazing.")
+    for ayni in ("He holds the lantern high by its handle.", "He holds the lantern close to his chest.", "He raises the red flag high."):
+        assert "top handle" not in cizilir(f"A man in his 70s. Dunes. {ayni}")
+

@@ -3060,8 +3060,9 @@ _ACAR = r"(?:open|unfold|unroll)(?:s|ing)?"  # sandık, kutu açılınca yerinde
 _ELDE_ISLER = (r"(?:(?:knead|mend|knit|braid|mold|mould|sew|stitch|embroider|fold|peel|whittle|weave|knot|untie|tie|polish|darn|crochet|carve|shape|shake|wrap|haul|hug|spread|play|hide|tuck|slip|drop|seal)(?:e?s)?|"
                r"(?:knead|mend|knitt|braid|mold|mould|sew|stitch|embroider|fold|peel|whittl|weav|knott|unty|ty|polish|darn|crochet|carv|shap|shak|wrapp|haul|hugg|spread|play|hid|tuck|slipp|dropp|seal)ing)")
 # "He plays a gentle lullaby, the violin tucked under his chin" (221. deneme): fiil eşyanın önünde değil, keman yine eldedir
-_ELINDE_DURUR = (r"(?:is\s+)?(?:tucked|held|cradled|clutched|gripped|clasped|pressed|balanced|nestled|squeezed)\s+(?:\w+ly\s+)?(?:under|in|against|between|on|at|to)\s+(?:his|her|their|both|one)\s+"
-                 r"(?:\w+\s+)?(?:chin|arms?|hands?|palms?|fingers?|fingertips|lap|chest|fists?|knees|teeth|lips|cheek|ear)\b")
+_ELINDE_DURUR = (r"(?:(?:is\s+)?(?:tucked|held|cradled|clutched|gripped|clasped|pressed|balanced|nestled|squeezed)\s+(?:\w+ly\s+)?(?:under|in|against|between|on|at|to)\s+(?:his|her|their|both|one)\s+"
+                 r"(?:\w+\s+)?(?:chin|arms?|hands?|palms?|fingers?|fingertips|lap|chest|fists?|knees|teeth|lips|cheek|ear)\b"
+                 r"|(?:raised|lifted|drawn|aimed|ready|poised)(?=\s*(?:[,.;]|$|above\b|over\b|high\b|in\b|like\b)|\s+and\b))")
 _ACILAN = {"umbrella", "parasol", "fan", "letter", "envelope", "note", "map", "scroll", "locket", "book", "diary", "notebook", "newspaper"}
 _GIYILI = re.compile(r"\b(?:around|on|over|across|in)\s+(?:his|her|its|their)\s+(?:neck|fingers?|wrists?|head|back|shoulders?|chest|waist|ears?|hair|feet)\b", re.I)
 # Elle tutulur ama yerinden oynamaz; büyük eşya da taşınmaz
