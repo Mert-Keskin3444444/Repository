@@ -1170,6 +1170,9 @@ _FIRINCI_TARIF = "the baker, a large man with a brown beard, wearing a white apr
     (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker lifts two loaves and carries them to the cart.", "2"),
     (_FIRINCI_TARIF, "12 The girl hides.", " He holds her photo and cries.", ""),
     (_KOPEK_TARIF, "2 The dog grabs his hat and runs away.", "1 The girl chases it down the steps.", "12"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker hugs both of them on the hilltop.", "12"),
+    (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker waves with both hands.", "2"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 The dog drops the map on his head and they laugh.", "12"),
     (_KOPEK_TARIF, "2 The dog finds a bone.", "1 The girl picks it up.", "1"),
     ("the baby, a baby wrapped in a white cloth.", "12 The girl hands the baby to him.", "2 He holds the baby and smiles, she stands beside him.", "12"),
 ])

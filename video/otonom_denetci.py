@@ -471,6 +471,18 @@ _IKISI_DE = re.compile(r"(^|[.!?]\s+)the two (?:[\w-]+ ){0,2}?([a-z]+)s(?=\s+(?:
 _IKILININ_ADI = {"friend", "companion", "partner", "lover", "stranger", "traveler", "traveller", "figure", "rival", "neighbor", "neighbour"}
 
 
+def _yasi_ters(ilk: str, ikinci: str, once: str) -> bool:
+    """"The young man hugs him" (uydurma film, 1 Ocak): altmış yaşındaki kahramanın filminde "the young man" kahraman sayılıyor, denetçi iki kişilik karede "tam bir kişi" arıyordu."""
+    s = re.search(r"\b(young|old|elderly|aged)\s+$", once, re.I)
+    if not s or re.search(r"\b(?:young|old|elderly|aged|teen\w*)\b", (k._cumleler(ikinci) or [""])[0], re.I):
+        return False
+    genc = s[1].lower() == "young"
+    yas = re.search(r"\b(?:of\s+|in\s+(?:his|her)\s+(?:early\s+|mid-?\s?|late\s+)?|aged?\s+|,\s*)(\d{2})\b|\b(\d{2})[- ]year[- ]old\b", ilk, re.I)
+    if yas:
+        return int(yas[1] or yas[2]) >= 50 if genc else int(yas[1] or yas[2]) < 40
+    return bool(re.search(r"\b(?:old|elderly|aged|grand(?:father|mother|pa|ma))\b" if genc else r"\b(?:young|teen\w*)\b", ilk, re.I))
+
+
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
@@ -514,7 +526,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
                             (kadin and not erkek and re.search(r"\b(?:he|him|his)\b", ozel, re.I)))
     return bool(zamir or k.INSANLAR.search(f"{ozel} {dunya}") or yer and _KALABALIK_YER.search(f"{ozel} {dunya}") or _BASKA_KISI.search(dunya)
-                or any(m[0].lower() not in adlar or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
+                or any(m[0].lower() not in adlar or _yasi_ters(ilk, ikinci, ozel[:m.start()]) or re.search(r"\b(?:an|a|another)\s+(?:[\w-]+\s+){0,2}$", ozel[:m.start()], re.I)
                        for m in _BASKA_KISI.finditer(ozel)))        # "carries an old man" kahraman olan "man" değildir
 
 
@@ -524,6 +536,8 @@ _ELLI_HAYVAN = re.compile(r"\b(?:monkeys?|baboons?|apes?|gorillas?|chimp\w*|oran
 
 def _pati_var(bas: str, ozel: str) -> bool:
     metin = _HAYVAN_FIIL.sub(" ", _biblosuz(f"{bas} {ozel}"))          # "he ducks under the beam, bears the weight"
+    metin = re.sub(r"\b(?:camel|horse|dog|donkey|mule|elephant|cat|lion|reindeer|goat|cattle|sheep)[- ](?:driver|trainer|breeder|"
+                   r"seller|catcher|tamer|merchant|walker|doctor|dealer)s?\b", " ", metin, flags=re.I)
     return bool(_PATILI.search(metin) or k.SURU.search(metin))
 
 
