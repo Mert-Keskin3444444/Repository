@@ -175,7 +175,7 @@ HAYVANLAR = (
      "albatross emu quail pheasant wren bird songbird parakeet osprey blackbird bluebird cockatoo cockatiel budgie lovebird goldfinch kestrel hoopoe condor puffin partridge "
      "cuckoo starling jackdaw egret ibis cormorant buzzard hornbill turkey "
      "shoebill cassowary gander loon grouse spoonbill oystercatcher curlew lapwing sandpiper tern gannet quetzal oriole mynah myna lyrebird roadrunner bullfinch chaffinch nuthatch thrush plover lorikeet"),
-    ("fur", ", standing on all fours", "wolf fox dog puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
+    ("fur", ", standing on all fours", "wolf fox dog sheepdog wolfdog bulldog puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
      "doe fawn rabbit hare mouse rat squirrel hedgehog leopard panther cheetah lynx badger otter raccoon goat sheep ram lamb cow bull "
      "bison camel donkey hyena jackal coyote husky moose elk pony mule llama alpaca buffalo reindeer antelope gazelle calf hamster gerbil chipmunk weasel ferret skunk "
      "beaver poodle terrier corgi jaguar cougar puma dingo ewe ox yak wombat meerkat mongoose opossum possum anteater platypus "
@@ -193,10 +193,14 @@ _CINSI = r"(?:(?:golden|labrador|flat-coated)\s+)?retriever|labrador|(?:border\s
          r"deerhound|basset|kangal|mongrel|mutt|rottweiler|bulldog|chihuahua|malamute|samoyed|whippet|schnauzer|doberman|pinscher|mastiff|pomeranian|weimaraner|vizsla|malinois|" \
          r"sheepdog|wolfdog|pug(?!\s+nose)|akita|shiba(?:\s+inu)?|pit\s?bull|great\s+dane|(?:saint|st\.?)\s+bernard|(?:irish|english|gordon)\s+setter|" \
          r"(?:german|belgian|dutch|australian|anatolian)\s+shepherd|(?<=\bold\s)hound|(?<=\bhunting\s)hound"
+# "A young Anatolian shepherd of nineteen, thin black mustache, wearing a felt cloak" (yayladaki çoban, 1 Ocak): çoban köpek sanılıp "The dog dog plays the flute" yazılıyordu
+_INSAN_COBAN = re.compile(r"\b(?:german|belgian|dutch|australian|anatolian)\s+shepherd\b[^.]*?\b(?:shirt|trousers|pants|robe|tunic|cloak|dress|skirt|sandals|shoes|jeans|sweater|jacket|apron|beard(?:ed)?|"
+                          r"mou?stached?|braids?|hands?|turban|headscarf|kepenek|(?:early|mid|late)?[\s-]*(?:teens|twenties|thirties|forties|fifties|sixties|seventies|eighties)|"
+                          r"of\s+(?:about\s+)?(?:ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:-\w+)?|[1-9]\d))\b", re.I)
 _CINS_ARDI = (r"(?=\s*(?:[,.;!?]|$|['’]s\b)|\s+(?:with|who|that|which|whose|named|called|is|was|has|and|or|but|as|while|in|on|at|from|of|to|into|onto|under|over|beside|behind|near|through|across|"
               r"along|against|wearing|(?:\w+ly\s+)?\w*[^\Ws]s)\b)")
 CINSLER = (
-    (re.compile(rf"\b({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),
+    (re.compile(rf"\b(?<!\bin\s)(?<!\bnear\s)(?<!\bof\s)(?<!\bfrom\s)(?<!\boutside\s)({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),           # "a village near Akita" kenttir
     (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|(?<!\bthe\s)tomcat|maine\s+coon|ragdoll\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears|purrs?)\b)|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|"
                 rf"ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
     (re.compile(rf"\b((?:barn|tree|cliff)\s+swallow|(?:blue|steller['’]?s)\s+jay|(?:sky|wood|meadow)?lark){_CINS_ARDI}", re.I), r"\1 bird"),
@@ -210,8 +214,9 @@ CINSLER = (
 
 def turunu_yaz(metin: str) -> str:
     """"A golden retriever with ..." -> "A golden retriever dog with ...", "The tabby's ears" -> "The tabby cat's ears"."""
+    insan = _INSAN_COBAN.search(metin)
     for kalip, yerine in CINSLER:
-        metin = kalip.sub(yerine, metin)
+        metin = kalip.sub(lambda m, y=yerine: m[0] if insan and m[0].lower().endswith("shepherd") else m.expand(y) if isinstance(y, str) else y(m), metin)
     for ad, tur in re.findall(r"\w (shepherd|setter|dane|swallow|jay) (dog|bird)\b", metin, re.I):         # tarifte "A German shepherd dog", olayda "The shepherd"
         metin = re.sub(rf"\b(the {ad})\b(?! {tur}\b)", rf"\1 {tur}", metin, flags=re.I)
     return metin
@@ -1294,7 +1299,8 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
         yavru = _ad(ikinci) in YAVRU | {"lamb", "foal", "kitten", "puppy", "piglet", "fawn", "gosling", "joey"} or re.search(r"\b(?:baby|newborn|new-born)\b", tarif, re.I)
         sozler = [y for x in _HAYVAN_ESI if x[0] == _ad(ikinci) for y in x[1:] if not re.search(rf"\b{y}s?\b", oteki.replace(tarif, " "), re.I)
                   and (y not in _YAVRU_ADI or x[0] in _YAVRU_ADI or not re.search(rf"\b{x[0]}\b", metin, re.I))]           # "the pup wags its tail" filmin tek köpeğidir, "the cub hides behind the bear" ayrı bir yavrudur
-        sozler += ["baby", "newborn", "infant", "little one"] * bool(yavru and not bebek(oteki) and not cocuk) + ["animal", "creature"] * (not canli_hayvan(oteki))
+        sozler += ["baby", "newborn", "infant", "little one"] * bool(yavru and not bebek(oteki) and not cocuk) + ["animal", "creature"] * (not any(
+            canli_hayvan(x) for x in (oteki, kim, *re.findall(r"(?:Second|Third) character:([^.]*)", metin)) if x.strip() != tarif.rstrip(". ")))
     elif _insan(ikinci) != 1:
         sozler = ["machine"] + [r"(?:mechanical|metal|robot|robotic|little)\s+dog"] * bool(re.search(r"\b(?:robot|mechanical)\s+dog\b", tarif, re.I) and not re.search(r"\bdogs?\b", oteki.replace(tarif.rstrip(". "), " "), re.I))
     elif bebek(tarif):
@@ -2283,7 +2289,8 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "blacksmith smith craftsman", "soldier veteran warrior fighter",
                                    "king ruler monarch sovereign", "queen ruler monarch sovereign", "pupil student schoolboy schoolgirl",
                                    "emperor ruler monarch sovereign", "sultan ruler", "scholar academic",
-                                   "pasha nobleman governor ruler lord", "vizier nobleman minister", "lord nobleman", "governor nobleman ruler official", "duke nobleman", "warrior fighter", 
+                                   "pasha nobleman governor ruler lord", "vizier nobleman minister", "lord nobleman", "noble lord nobleman", "nobleman lord noble", "senator politician statesman",
+                                   "charioteer soldier driver warrior", "ronin swordsman warrior samurai", "smuggler criminal outlaw crook", "thief crook", "governor nobleman ruler official", "duke nobleman", "warrior fighter", 
                                    "gladiator fighter warrior", "guard sentry watchman guardsman soldier warrior", "architect builder", "slave rower oarsman prisoner captive", "messenger runner courier",
                                    "leader caravaneer caravanner guide",
                                    "monk friar scribe brother", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan craftswoman artist",
@@ -2297,7 +2304,8 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "general commander warlord soldier warrior officer fighter", "abbess nun sister", "abbot monk priest", "guide boatman ferryman climber mountaineer", "rescuer climber mountaineer",
                                    "founder bellmaker metalworker craftsman", "restorer watchmaker clockmaker craftswoman", "photographer cameraman camerawoman reporter",
                                    "baker cook", "jester fool clown", "stonemason mason carver sculptor stonecutter",
-                                   "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer",
+                                   "violinist musician busker fiddler", "pianist musician", "guitarist musician busker", "musician busker", "accordionist musician busker",
+                                   "jarl chieftain warlord chief nobleman", "chieftain chief warlord jarl", "chief chieftain warlord", "farmer villager", "clown performer entertainer", "acrobat performer",
                                    "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
                                    "veterinarian vet", "ranger warden gamekeeper boatman", "prince ruler highness", "princess ruler highness", "dancer performer", "thief burglar robber", "pickpocket thief",
                                    "detective inspector investigator", "lumberjack woodcutter logger",

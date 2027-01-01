@@ -316,3 +316,117 @@ def test_sakalli_kahramanin_yanindaki_kiz_zamirle_de_karededir():
     kral = "the king, a broad man in his forties with an oiled black beard, wearing a purple robe and sandals."
     film = f"{usta} Second character: {kiz} The slave girl holds the die. ||| {usta} Second character: {kral} She strikes once with all her strength. The king bends down."
     assert "character: the slave girl, a girl of twelve" in cizilir(film).split(" ||| ")[1]
+
+
+def _lakapli(*sahneler: str) -> list[str]:
+    from otonom_kim import lakabiyla
+
+    return lakabiyla(" ||| ".join(sahneler)).split(" ||| ")
+
+
+def test_hayvan_ve_robot_lakabiyla_da_karededir():
+    """Kirpi, köstebek ve baykuş; istasyondaki robot (1 Ocak): "The feathered lady dives", "The blind fellow crawls", "The bot tilts its head" sahnelerinde o karakter karede yoktu."""
+    bas = "A cartoon hedgehog with a round belly and brown spines, wearing a green scarf and red boots. A mushroom village."
+    mole, owl = "the mole, a small grey mole with thick round glasses, wearing a blue vest.", "the owl, a plump brown owl with huge orange eyes and a purple hat."
+    son = _lakapli(f"{bas} Second character: {mole} Third character: {owl} The mole waves at the owl.", f"{bas} Second character: {owl} The blind fellow crawls. The spiny friend hangs by his scarf. The owl looks.",
+                   f"{bas} Second character: {mole} The feathered lady dives. The mole claps.")
+    assert "The mole crawls. The hedgehog hangs" in son[1] and f"Third character: {mole}" in son[1] and "The owl dives." in son[2] and f"Third character: {owl}" in son[2]
+    kadin, robot = "An astronaut in her forties, short brown hair, wearing a white spacesuit. A space station.", "Second character: the robot, a round white robot with a single blue eye and two thin arms."
+    son = _lakapli(f"{kadin} {robot} The robot shines its light.", f"{kadin} She holds it up to the blue eye. The bot tilts its head.", f"{kadin} She opens the machine room.")
+    assert robot in son[1] and "The robot tilts its head." in son[1] and "machine room" in son[2] and robot not in son[2]
+
+
+def test_iki_hayvanli_filmde_genel_ad_ve_boy():
+    """Kuzuyu kurtaran çoban (1 Ocak): "The dog lifts its ears" çoban köpeği, "The guardian licks" yine o, "The tiny animal" kuzudur."""
+    bas = "A shepherd of nineteen, thin black mustache, wearing a felt cloak, black trousers and brown sandals. A rocky pasture."
+    kuzu, kopek = "Second character: the lamb, a newborn white lamb with a black nose.", "Third character: the sheepdog, a big cream sheepdog with a spiked collar."
+    son = _lakapli(f"{bas} The dog lifts its ears.", f"{bas} {kuzu} {kopek} The tiny animal does not move. The sheepdog waits.", f"{bas} {kuzu} The guardian licks the lamb.")
+    assert "character: the sheepdog" in son[0] and "The sheepdog lifts" in son[0] and "The lamb does not move." in son[1] and "The sheepdog licks" in son[2]
+    son = _lakapli(f"{bas} {kuzu} {kopek} The dog barks.", f"{bas} {kuzu} Another dog barks. The dog runs.")          # filmde başka köpek var
+    assert "The dog barks." in son[0] and "The dog runs." in son[1]
+
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("A young Anatolian shepherd of nineteen, thin black mustache, wearing a felt cloak. The Anatolian shepherd plays.", None),
+    ("An Australian shepherd in his fifties with a grey beard. A dry farm.", None),
+    ("A snowy village near Akita, Japan.", None),
+    ("A pasture outside Kangal in Sivas.", None),
+    ("A German shepherd with a red collar. The shepherd barks.", "A German shepherd dog with a red collar. The shepherd dog barks."),
+    ("An akita with a curled tail.", "An akita dog with a curled tail."),
+])
+def test_coban_kopek_sanilmaz(metin, beklenen):
+    """Yayladaki Anadolulu genç çoban (1 Ocak) çoban köpeği cinsi sanılıp "The dog dog plays the flute" diye köpek çiziliyordu."""
+    from otonom_kareler import canli_hayvan, turunu_yaz
+
+    assert turunu_yaz(metin) == (beklenen or metin)
+    assert canli_hayvan(turunu_yaz(metin).split(". ")[0]) == ("collar" in metin or "tail" in metin)
+
+
+def test_metrodaki_kemanci_anne_ve_kizi():
+    """Metroda keman çalan (1 Ocak): tarifinde cinsi yazmayan kahraman "he" diye anılır, "The woman" yolcudur; "The mother" iki yaşındakinin annesi, "The busker" kemancıdır."""
+    bas = "A subway violinist of fifty-eight, unshaven, grey ponytail, wearing a long black coat and worn brown shoes. An underground station."
+    yolcu, kiz = "the commuter, a tired woman in her thirties with short blond hair, wearing a beige trench coat and white sneakers.", "the toddler, a two-year-old girl with curly hair, wearing a yellow raincoat and green boots."
+    assert _tarihi(bas, [yolcu, kiz], "The commuter and the toddler stop.", "The toddler sits down. The woman turns around in panic.", "The toddler copies him. The mother lowers her phone.")[1:] == [
+        f"Second character: {kiz} Third character: {yolcu} The toddler sits down. The commuter turns around in panic.", f"Second character: {kiz} Third character: {yolcu} The toddler copies him. The commuter lowers her phone."]
+    son = _ic(f"{bas} Second character: {kiz} The violinist plays. The toddler claps. ||| {bas} Second character: {kiz} The busker crouches and plucks one string for her. The toddler laughs.")
+    assert "The violinist crouches" in son[1] or "The busker crouches" in son[1]
+
+
+def test_yasli_hasta_ve_tek_gozlu():
+    """Gece nöbetindeki hemşire ve mızıka çalan doksanındaki hasta, Viking gemi ustası (1 Ocak)."""
+    bas = "An ICU nurse of thirty-five, hair in a loose bun, wearing light green scrubs and white clogs. A hospital room at night."
+    hasta = "Second character: the patient, a frail woman of ninety with thin white hair, wearing a pale blue hospital gown."
+    assert _film(bas, hasta, "The grandmother plays very quietly.", "The grandmother clock ticks.") == ["The patient plays very quietly.", "The grandmother clock ticks."]
+    bas = "A boy of nine, a Viking shipbuilder's grandson, wild red hair, wearing a grey wool tunic and brown leather shoes. A fjord beach."
+    usta = "Second character: the shipbuilder, an old man with a braided white beard and one blind eye, wearing a leather apron and boots."
+    jarl = "Third character: the jarl, a tall man in his thirties with a wolf pelt on his shoulders, wearing chain mail and high boots."
+    assert _film(bas, f"{usta} {jarl}", "The one-eyed man lifts his grandson.") == ["The shipbuilder lifts his grandson."]
+
+
+def test_saglam_cumlesi_ikinci_kez_yazilmaz():
+    from otonom_kim import onarimi_biten
+
+    bas, ucurtma = "A kite maker of seventy, white beard, wearing a grey vest and brown shoes. A workshop.", "Key object: the kite, a red paper kite with a torn corner."
+    bir = onarimi_biten(f"{bas} {ucurtma} He patches the hole in the kite. ||| {bas} {ucurtma} He ties a tail to the kite. The tail waves.")
+    assert bir.count("The kite is whole again.") == 1 and onarimi_biten(bir) == bir
+
+
+def test_hasta_soluk_olan_ve_sakalli_usta():
+    """Kayseri darüşşifası ve Hattuşa arabacısı (1 Ocak): "The patient's finger twitches", "The pale one whispers", "The bearded craftsman clenches his jaw" sahnelerinde o kişi karede yoktu."""
+    bas = "An old Seljuk physician of seventy-six, a white goatee, wearing a dark green robe, a white turban and brown shoes. A stone hospital in Kayseri."
+    kiz, asker = "the singer, a shy girl of fourteen with a headscarf, wearing a plain blue dress.", "the soldier, a pale man in his twenties with empty eyes, wearing a grey nightshirt."
+    son = _tarihi(bas, [kiz, asker], "The physician feels the soldier's pulse.", "The singer tries again. The patient's finger twitches.", "The singer runs to the door. The pale one whispers a word. The pale one of the jars glows.")
+    assert f"Third character: {asker}" in son[1] and "The soldier's finger twitches." in son[1] and "The soldier whispers a word. The pale one of the jars glows." in son[2]
+    bas = "A boy of eleven, a Hittite chariot maker's nephew, thin, ears that stick out, wearing a short brown tunic and brown sandals. A walled courtyard."
+    amca, asker = "the uncle, a huge man in his fifties with a curly black beard, wearing a leather apron and a wool kilt.", "the charioteer, a young man with a shaved chin and a long braid, wearing bronze armor and high boots."
+    son = _tarihi(bas, [amca, asker], "The uncle bends the rim. The charioteer waits.", "The charioteer spins the wheel. The bearded craftsman clenches his jaw.")
+    assert "The uncle clenches his jaw." in son[1] and f"Third character: {amca}" in son[1]
+
+
+def test_cadirin_altindan_uzanan_el_hirsizindir():
+    bas = "A Silk Road cook of fifty-five, round, gold earring, wearing a striped robe, a white apron and brown slippers. A caravan camp."
+    hirsiz = "the thief, a skinny boy of nine with dusty black hair, wearing a torn brown shirt and short trousers."
+    son = _tarihi(bas, [hirsiz], "The cook tastes the soup. A small hand reaches under the tent. Medium wide shot, eye-level, both of them whole in the frame.", "The thief kicks him in the belly.")
+    assert son[0].startswith(f"Second character: {hirsiz} The cook tastes the soup. The thief's small hand reaches under the tent.")
+    son = _tarihi(bas, [hirsiz], "The cook tastes the soup. A small hand reaches under the tent. Medium shot, eye-level.", "The thief kicks him in the belly.")
+    assert "the thief" not in son[0]          # çekimde yalnız el görünecek
+
+
+@pytest.mark.parametrize("olay", ["The mother glues a feather to the shield. Her daughter blows on it. The wind steals three feathers. The girl chases them along the edge of the roof.",
+                                  "The girl looks through the sights. The mother holds the other end."])
+def test_iki_kisilik_cekimde_gelmemis_kisi_cizilmez(olay):
+    """Tüy işleyen kız ve su kemeri (1 Ocak): "three feathers", "them", "the other end" kişi sanılıp daha gelmemiş soylu ilk sahnede de çiziliyordu."""
+    bas = "A girl of ten, a feather worker's daughter, short black bangs, wearing a white cotton dress and brown sandals. A rooftop workshop."
+    anne, soylu = "Second character: the mother, a woman in her thirties with long black hair, wearing a yellow blouse, a long skirt and sandals.", "Third character: the noble, a proud man in his forties, wearing a white cloak and sandals."
+    ikili, uclu = "Medium wide shot, eye-level, both of them whole in the frame.", "Medium wide shot, eye-level, all three whole in the frame."
+    son = cizilir(f"{bas} {anne} {soylu} {olay} {ikili} ||| {bas} {anne} {soylu} The noble counts on his fingers. The mother waits. The girl smiles. {uclu}").split(" ||| ")
+    assert "the noble" not in son[0] and "the noble" in son[1]
+
+
+def test_kirpi_kostebegin_kapisini_calarken_baykus_yoktur():
+    bas = "A cartoon hedgehog with a round belly and brown spines, wearing a green scarf and red boots. A mushroom village in an autumn forest."
+    mole, owl = "the mole, a small grey mole with thick round glasses, wearing a blue vest.", "the owl, a plump brown owl with huge orange eyes and a purple hat."
+    ikili, uclu = "Medium wide shot, eye-level, both of them whole in the frame.", "Medium wide shot, eye-level, all three whole in the frame."
+    son = cizilir(f"{bas} Second character: {mole} Third character: {owl} The hedgehog knocks on the mole's door. The mole cleans his glasses. {ikili} ||| "
+                  f"{bas} Second character: {mole} Third character: {owl} The owl dives. The mole hugs the hedgehog. {uclu}").split(" ||| ")
+    assert "the owl" not in son[0] and "the mole" in son[0] and "the owl" in son[1]

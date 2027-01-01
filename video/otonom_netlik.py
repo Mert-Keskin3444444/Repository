@@ -3350,8 +3350,10 @@ _ISKELE = re.compile(r"(?<![\w-])((?:an?\s+)?)(?:(?:rough|tall|simple|high|ricke
 _CAMI = re.compile(r"\b((?:an?|the)\s+(?:[\w-]+,?\s+){0,4}?mosque)\b(?![-'’]|\s+(?:courtyard|wall|walls|door|gate|garden|hall|interior|floor|carpet|window|windows|steps|dome|entrance|lamp|yard|school|library|square)\b)", re.I)
 
 
-_COK_KISI = re.compile(r"\b(?:they|them|their|theirs|themselves|both(?!\s+(?:[\w-]+\s+)?(?:hands|arms|feet|eyes|sides|ends|palms|knees|legs|cheeks|ears|fists|thumbs|elbows|sleeves|boots|oars)\b)|three|everyone|"
-                       r"everybody|all(?!\s+(?:of\s+)?the\s+(?!(?:guests|villagers|sailors|soldiers|others|kids|boys|girls|brothers|sisters|workers|monks|guards|dancers)\b)[a-z]+s\b)|others?|"
+_COK_KISI = re.compile(r"\b(?:they|them|their|theirs|themselves|both(?!\s+(?:[\w-]+\s+)?(?:hands|arms|feet|eyes|sides|ends|palms|knees|legs|cheeks|ears|fists|thumbs|elbows|sleeves|boots|oars)\b)|"
+                       r"three(?!\s+(?:[\w-]+\s+)?(?!(?:guests|villagers|sailors|soldiers|others|kids|boys|girls|brothers|sisters|workers|monks|guards|dancers|friends|figures|strangers|riders|hunters|travell?ers)\b)[a-z]+s\b)|everyone|"
+                       r"everybody|all(?!\s+(?:of\s+)?the\s+(?!(?:guests|villagers|sailors|soldiers|others|kids|boys|girls|brothers|sisters|workers|monks|guards|dancers)\b)[a-z]+s\b)|others|"
+                       r"other(?!\s+(?:end|side|half|edge|corner|way|hand|arm|foot|leg|knee|shoulder|cheek|ear|eye|shoe|boot|glove|sleeve|pocket|bank|shore|direction|room|bowl|cup|plate|piece|wing|rope|oar|wheel|wall)\b)|"
                        r"(?<!hands )(?<!gloves )(?<!palms )(?<!edges )(?<!pieces )(?<!shards )"
                        r"(?<!fingers )(?<!lips )(?<!knees )(?<!hooves )(?<!halves )(?<!parts )(?<!ends )(?<!boards )(?<!teeth )together|someone|somebody|anyone|group|family|crowd|trio|men|women|people|friends)\b", re.I)
 
@@ -3391,6 +3393,9 @@ def anilmayan_yan(metin: str) -> str:
         isi_ = re.findall(r"[a-z]{3,}", re.sub(r"\s+(?:boy|girl|man|woman)$", "", re.split(r"[,.]|\s(?:of|in|with|who|about|aged)\s", bas)[0].lower()))[-1:]
         isiyle = re.compile(rf"\b{isi_[0] if isi_ and re.fullmatch(f'(?:{_MESLEK}|{_INSANLAR})', isi_[0]) else '-'}\b", re.I)          # "a glassblower's apprentice boy": çırak
         # "The leader pulls the camel through the portal. Snow swirls in behind them": ikisi de adıyla geçtiyse "them" onlardır
+        # "The wind steals three feathers. The girl chases them along the edge of the roof" (tüy işleyen kız, 1 Ocak): "them" eşyadır
+        olay = re.sub(r"(\b(?:two|three|four|five|some|many|several|a\s+few)\s+(?:[\w-]+\s+)?(?!(?:guests|villagers|sailors|soldiers|others|kids|boys|girls|brothers|sisters|workers|monks|guards|dancers|friends|figures|strangers|"
+                      r"riders|hunters|travell?ers)\b)[a-z]+s\.\s+[A-Z][^.]*?\b)them\b", r"\1it", olay)
         cok = _COK_KISI.search(olay)
         # "The two of them kneel by the tub. The mother tucks a strand behind the kid's ear" (Sur'daki boyacının kızı, 1 Ocak): ikisi sonra adıyla geçenlerdir
         once = olay if cok and re.search(r"\b(?:the\s+two|both)\s+of\s+$", olay[:cok.start()], re.I) else olay[:cok.start()] if cok else ""
@@ -3471,7 +3476,15 @@ def hayvanli_ikili(metin: str) -> str:
     for c in sahneler:
         yan = [(k, m[1]) for k, x in enumerate(c) if (m := _YAN_TARIFI.match(x))]
         kisi = [(k, t) for k, t in yan if _insan(t) == 1 and not canli_hayvan(t)]
+        hayvan = [(k, t) for k, t in yan if _insan(t) != 1 or canli_hayvan(t)]
         olay = " ".join(x for x in c if x not in ortak and not re.match(r"(?:Second|Third)\s+character:|Key object:|Elsewhere\b", x, re.I) and not re.search(r"\b(?:shot|close-up)\b", x, re.I))
+        # "The hedgehog knocks on the mole's door" (köstebek, kirpi ve baykuş, 1 Ocak): çekim iki kişi sayıyor, adı geçmeyen baykuş ilk sahnede de çiziliyordu
+        olan = [(k, t) for k, t in hayvan if re.search(rf"\b{re.escape(t.split(',')[0][4:])}\b", olay, re.I)] if len(hayvan) == 2 else []
+        if len(olan) == 1 and re.search(r"\bboth\s+of\s+them\b", " ".join(c), re.I) and re.search(rf"\b{re.escape(_ad(bas))}\b", olay, re.I) and not _COK_KISI.search(olay) and not re.search(
+                r"\bthe\s+(?:[\w-]+\s+)?(?:lady|gentleman|friend|fellow|one|guy|bird|animal|creature|beast|companion|neighbou?r|guest|stranger|hero)\b", olay, re.I):
+            del c[next(k for k, t in hayvan if t != olan[0][1])]
+            c[:] = [re.sub(r"^Third(?=\s+character:)", "Second", x) for x in c]
+            continue
         if len(yan) != 2 or len(kisi) != 1 or not re.search(r"\bboth\s+of\s+them\b", " ".join(c), re.I) or not all(re.search(rf"\b{re.escape(_ad(y))}\b", olay, re.I) for y in (bas, *(t for _, t in yan if t != kisi[0][1]))):
             continue
         if re.search(rf"\b(?:{_MESLEK}|{_INSANLAR}|man|woman|boy|girl|child|lady|hand|hands|fingers?|{re.escape(_ad(kisi[0][1]))}|someone|somebody|voice|figure|stranger)\b", olay, re.I) or _BASKA_KISI.search(olay) or re.search(
@@ -4352,9 +4365,9 @@ def cizilir(metin: str) -> str:
     eski çağın vinci ve iskelesi, caminin kubbesi, "parents" ve "children" diye anılan iki kişi, üçünün birlikte olduğu sahnede anılmayan yan kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu,
     adı geçmeden binilen ya da onarılan eşya, hareketi aynen yapan, orada olmayan birini anan kişi,
     kayıkta geçen filmin dünyası, bezin üstündeki tüy, tahtanın altında kalan bez, "takes them off" ile çıkarılan çizme, "pedals" diye anılan bisiklet, ağacın altında bekleyen, adı yerine görünüşüyle anılan kişi."""
-    from otonom_kim import kadraji_say, onarimi_biten, once_gelen, tarifiyle_anilan
+    from otonom_kim import kadraji_say, lakabiyla, onarimi_biten, once_gelen, tarifiyle_anilan
 
-    for kural in (evladin_yasi, cinsini_yaz, takma_adiyla, turuyle_anilan, kahramanin_takma_adi, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, once_gelen, cogul_gelen, esyayi_es_adiyla,
+    for kural in (evladin_yasi, cinsini_yaz, takma_adiyla, turuyle_anilan, lakabiyla, kahramanin_takma_adi, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, once_gelen, cogul_gelen, esyayi_es_adiyla,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,
                   ilk_gorunen, uzakta_oten, olmayan_esya, surulen_arac, esyanin_isi, insansizin_yani, eksik_yan,
                   adsiz_hayvan, anilmayan_yan, hayvanli_ikili, kadraji_say, onarimi_biten, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, onu_adlandir, bisikletli, piyanolu, aynilayan, anan, tam_boy,
