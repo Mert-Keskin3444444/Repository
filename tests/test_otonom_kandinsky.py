@@ -420,6 +420,21 @@ def test_mekan_cumlesi_her_sahnede_bir_kez_ve_kamera_gezdirilmez(tmp_path):
         assert i["metin"].replace(k.NET + yuz + k.MEKAN, "") == m.replace(h.KAMERA_TEMPO, "") + k.SESSIZ        # yer tarifi yok: tam metin de aynıdır
 
 
+@pytest.mark.parametrize("eylem, oynar", [
+    ("The stone shudders slightly under his weight, dust drifting from the cracks.", "stone shudders slightly"),
+    ("He finally feels the gate give way, his shoulders relax.", "gate swings open"), ("The heavy door groans and shifts in its frame.", "door shifts"),
+    ("She pushes the heavy front door open with her shoulder.", "door opens"), ("He runs as shutters swing open one after another.", "shutters swing open"),
+    ("The bridge begins to crumble.", "bridge begins to crumble"), ("The beam gives way.", "beam gives way"),
+    ("He heaves the stone slab upward.", "slab moves"), ("She opens the wooden door.", "door moves"), ("He pulls the rear door of the taxi open.", "door moves"), ("He opens the curtains.", "curtains move"),
+    *[(x, "") for x in ("The door does not open.", "It looks as if the wall falls.", "He walks toward the open door.", "The gate now stands ajar.", "He opens the box.", "He turns the door handle.",
+                        "He leans against the wall.", "The camera pulls back as the door opens.", "The storm wall rolls over the plain.", "He pushes his grandson forward.", "Waves roll over the stones.")]])
+def test_oynayan_kapi_yer_sabit_sozunden_ayri_tutulur(tmp_path, eylem, oynar):
+    """Klip metni "arkadaki her şey olduğu yerde kalır" deyince omuzla itilen kapı hiç kıpırdamadı (1 Ocak, cy4ya4ut)."""
+    assert k.oynayan(eylem) == oynar
+    m = _metinler(tmp_path, [f"{eylem} Medium shot, eye-level."])[0]
+    assert m.count("The place never changes") == 1 and (k.OYNAYAN.format(oynar) in m if oynar else k.MEKAN in m)
+
+
 class _Tensor:
     """torch gerektirmeyen (3, T, H, W) sahte çıktı."""
     def __init__(self, d): self.d = d

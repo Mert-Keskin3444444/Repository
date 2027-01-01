@@ -35,6 +35,16 @@ RESIM_YOLU = "tail_cond_first_frame"
 # Bu sözde eşya adı geçmez: "every building, door and object" yazınca boş buğday tarlasının iki kenarından evler girdi. Söz çıkıp
 # dünya tarifi tam yazılınca aynı kare ve tohumla ev kalmadı (25 Aralık).
 MEKAN = " The place never changes: everything in the background stays exactly where it is and looks the same from start to end."
+# O sahnede kapı açılıyor, taş kayıyor, köprü çöküyorsa bu söz olayın tersini söylüyordu: omuzla itilen kapı iki sahnede de, boşalan kiriş son sahnede hiç
+# kıpırdamadı (1 Ocak, cy4ya4ut; 31 Aralık, b5t229ac). Kıpırdayan şey ayrı tutulur; adı olayda zaten geçtiği için kareye yeni eşya girmez.
+OYNAYAN = " The place never changes: only the {}, everything else in the background stays exactly where it is and looks the same from start to end."
+_KAPI = r"(?:gates?|doors?|hatch(?:es)?|trapdoors?|shutters?|windows?|drawbridge|portcullis|curtains)"
+_YAPI = (rf"(?:{_KAPI}|boulders?|rocks?|stones?|slabs?|walls?|ceiling|roof|bridge|pillars?|columns?|beams?|planks?|logs?|trees?|branch(?:es)?|ice|cliff|ledge|scaffold(?:ing)?|fence|statues?|tower|lighthouse|house|building|"
+         r"barricade|panel|vault|portal|dam)")
+_OYNAR = re.compile(rf"(?<![\w’'-])(?<!storm )(?<!dust )(?<!sand )(?<!fire )(?<!water )({_YAPI}) (?:(?:now|then|\w+ly) )?(?:(?:groan|creak|rumble)s? and )?((?:(?:begins?|starts?) to )?(?:(?:shudder|swing|open|move|slide|shift|crack|crumble|collapse|fall|budge|split|burst|shatter|roll|"
+                    r"rise|tilt|topple|part|snap|break|splinter|close|slam|shake|tremble|vibrate|rattle|cave)s?|gives? way)(?: (?:open|aside|apart|away|inward|outward|shut|loose|down|upward|slightly|slowly))?)(?![\w’'-])", re.I)
+_OYNATIR = re.compile(rf"\b(?:(?:opens?|closes|shuts|slams|unlatches|unbars) (?:the|an?|his|her|their) (?:[\w’'-]+ ){{0,4}}?({_KAPI})(?![\w’'-]| (?:handle|knob|frame|lock|latch|lever))|"
+                      rf"(?:push|pull|shove|heave|force|prie|pry|drag|roll|swing|slide|kick|lift|haul|wrench|lever|throw|crank|winch)(?:s|es)? (?:the|an?|his|her|their) (?:[\w’'-]+ ){{0,4}}({_YAPI}) (?:of the \w+ )?(?:\w+ly |wide |halfway )?(?:open|shut|aside|apart|away|back|over|up|upward|upright|down|loose|closed)\b)", re.I)
 # Her klip net başlayıp hareket edince kenarlarının yarısını yitiriyordu (Çakıl: 83'ten 34'e, 26 Aralık). Beden parçası adı geçmez: olmayan
 # eli çizdirmesin.
 NET = " Every movement stays crisp and finely detailed from frame to frame."
@@ -246,6 +256,27 @@ def genis_kalan(sahneler: list[str], kilitli: set[str]) -> dict[str, str]:
     return sonuc
 
 
+def oynayan(eylem: str) -> str:
+    """Olayda yerinden oynayan kapı, taş, köprü: "gate gives way", "shutters swing open", "door moves"; yoksa "". Kişinin elinde taşıdığı eşya yerin parçası değildir."""
+    import otonom_hareket as h
+
+    for c in h._cumleler(eylem):
+        if h._KAMERA.search(c):
+            continue
+        for m in _OYNAR.finditer(c):
+            if not re.search(r"\b(?:as if|as though|like|no|not|never|whether|before|until)\b[^,;]*$", c[:m.start()], re.I):
+                ad, oynar = m[1].lower(), m[2].lower()
+                if re.fullmatch("gives? way", oynar) and re.fullmatch(_KAPI, ad):
+                    oynar = "swing open"
+                if not ad.endswith("s"):                    # "feels the gate give way", "pushes the door open": yalın fiil çekimlenir
+                    oynar = re.sub(r"^(\w*[^\Ws])(?= |$)", r"\1s", oynar)
+                return f"{ad} {oynar}"
+        if m := _OYNATIR.search(c):
+            ad = (m[1] or m[2]).lower()
+            return f"{ad} move{'' if ad.endswith('s') else 's'}"
+    return ""
+
+
 def bakisli(kadraj: str, eylem: str) -> str:
     """Kadraj cümlesine yüzün döndüğü yer: "His eyes stay on ..." yazan 9 sahnenin 5'inde kişi yine de 3 saniyeden uzun kameraya baktı (31 Aralık, denetimin ölçümü).
     Kadraj cümlesi olmayan (kamerası yürüyen, geniş) sahnede yüzün yönü ayrı cümledir: kalası uzatan adam orada da üç saniye kameraya baktı (bipddbg3)."""
@@ -357,6 +388,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
                        + kati(m.split(MEKAN)[0])) + MEKAN, 1)
              for m, p, k in zip(metin, promptlar, konusan)]       # konuşanın bakışını konuşma metni yazar
     olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]
+    metin = [m.replace(MEKAN, OYNAYAN.format(x), 1) if (x := oynayan(o)) else m for m, o in zip(metin, olay)]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
