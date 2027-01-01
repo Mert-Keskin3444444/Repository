@@ -474,6 +474,29 @@ def test_kanadi_belli_ya_da_acik_kapiya_dokunulmaz(dunya, isler):
     assert not [s for s in _kapi(*isler, dunya=dunya) if "oak" in s]
 
 
+DURUS = "facing the wood with both palms flat on it, seen from behind at an angle"
+
+
+def test_nesnesi_yazilmayan_itis_onceki_kapiyadir():
+    """cy4ya4ut'un ikinci sahnesi: "his book sliding down his shoulder as he leans harder" kitapla yürüyen adam çizdirdi."""
+    f = _kapi("He thrusts his shoulder against the massive stone gate.", "He leans harder, jaw set.", "He pushes harder and the gate swings open.", "He leans harder on his cane.")
+    assert f"He leans harder against the shut oak doors of the massive stone gate, jaw set, {DURUS}." in f[1]
+    assert f"He pushes harder against the oak doors of the massive stone gate, {DURUS}, and one of the two dark oak doors with black iron bands in the arch of the gate now stands ajar." in f[2]
+    assert "He leans harder on his cane." in f[3]
+
+
+def test_kapatilan_kapi_once_aciktir():
+    """Hitit kapısı (denetimin 84. turu): "He pushes the gate shut" önceden kapalı yazılıyordu."""
+    f = _kapi("He looks at the hill.", "He pushes the gate shut with his shoulder.", "He pushes the gate closed again.", "He smiles.")
+    assert f"{ACIK} stands open." in f[0] and all(ACIK not in s for s in f[1:])
+    assert f"He pushes the last open oak door of the gate shut with his shoulder, {DURUS}." in f[1] and "He pushes the oak doors of the gate closed again" in f[2]
+
+
+def test_acilip_kapanan_kapi():
+    f = _kapi("He pushes the gate open.", "He waits.", "The gate slams shut in the wind.", "He smiles.")
+    assert f"{ACIK} now stands ajar." in f[0] and f"{ACIK} stands open." in f[1] and "The last open oak door of the gate slams shut in the wind. Medium" in f[2] and ACIK not in f[2] + f[3]
+
+
 @pytest.mark.parametrize("bekler", ["The gate will not open.", "The gate never opens.", "He pushes, but the gate does not open."])
 def test_acilmayan_kapi_acik_yazilmaz(bekler):
     assert not [s for s in _kapi("He leans against the gate.", bekler, "He sits down.") if ACIK in s]
