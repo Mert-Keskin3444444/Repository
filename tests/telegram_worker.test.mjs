@@ -1390,6 +1390,9 @@ test("kapak yazısı boş kalırsa yalnız o istenir; söz zaten düzeltiliyorsa
   assert.equal(duz.kapak.length, 1);
   assert.equal((await calistir({ ...paket(3), kapak: "KAPI VE IŞIK" }, { kapak: "IŞIK VE KAPI" })).is.kapak, "KAPI VE IŞIK");
   assert.equal((await calistir({ ...paket(3), kapak: "BEKÇİ VE KAPI" }, {})).kapak.length, 0);
+  // "Kuyu İpiyle Sürükleme" (1 Ocak 21:00 videosu) işin adıdır, yenisi istenir; "IŞIKLA OYNAMA" uyarıdır.
+  assert.equal((await calistir({ ...paket(3), kapak: "Kapı Işığıyla Sürükleme" }, { kapak: "KAPIYI AÇMA!" })).is.kapak, "KAPIYI AÇMA!");
+  assert.equal((await calistir({ ...paket(3), kapak: "IŞIKLA OYNAMA" }, {})).kapak.length, 0);
   // Kapağı olan paket bu isteği hiç atmaz.
   assert.equal((await calistir(paket(3), {})).kapak.length, 0);
   // "Bahçıvan söğüt dallarından küçük bir sepet örüyor" kareyi düz anlatır: yenisi istenir, kapağa dokunulmaz. Yanıt da düzse ya da finali söylüyorsa eski başlık kalır.
