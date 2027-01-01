@@ -10,8 +10,8 @@ import { TARZLAR } from "../video/telegram/tarz.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `gercekcilik_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, konununAraci, paketDogrula, sesKusurlari };\n");
-const { goruntuIstegi, konununAraci, paketDogrula, sesKusurlari } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, hikayeIstegi, konununAraci, paketDogrula, sesKusurlari };\n");
+const { goruntuIstegi, hikayeIstegi, konununAraci, paketDogrula, sesKusurlari } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const ADAM = "A lean man in his early forties with short dark hair, brown eyes, a vivid crimson wool scarf, a sand-colored linen coat, dark trousers and worn leather boots";
 const DUNYA = "Endless dunes of cracked ochre sand stretch under a blazing orange sky, a dry clay basin lies on the left, a weathered wooden crate stands on the right, midday heat haze";
@@ -1537,4 +1537,40 @@ test("keman ustası keman değildir: ustanın yaptığı eşyanın tarifi her sa
   assert.match(yaz("A bell founder in his fifties, lean build, grey beard, wearing a brown leather apron over a white linen shirt and dark trousers", "the bell", "a large bronze bell with a cracked rim and a thick iron clapper", "He lifts the bell from the bench with both hands. Medium wide shot, 35mm lens"), /Key object: the bell, a large bronze bell/);
   // Kahramanın kendisi olan şey ayrıca eşya diye yazılmaz.
   assert.doesNotMatch(yaz("A small robot with a dented brass body, round glass eyes and thin jointed arms, rusted at the shoulders", "the robot", "a small brass robot with round glass eyes and thin jointed arms", "The robot lifts a cup from the bench. Medium wide shot, 35mm lens"), /Key object: the robot/);
+});
+
+test("302. deneme: bakılan hayvan karaltı değil kendisi çizilir; hayvanı soran konuda kahraman o hayvandır", () => {
+  const sahne = (olay, prompt) => olc(paket({}, { olay, prompt: `${prompt} His boots sink into the sand. Medium wide shot, 35mm lens.` })).metin;
+  assert.match(sahne("Göçebe uzaktaki zürafayı izler.", "He kneels low, eyes fixed on the distant silhouette."), /eyes fixed on the distant giraffe\./);
+  assert.match(sahne("Göçebe kaçan tilkiyi takip eder.", "He runs after a fleeing orange shape."), /a fleeing orange fox\./);
+  // hayvan zaten karedeyse, iki hayvan varsa, olay gölgeyi anlatıyorsa ya da karaltı bir kişininse dokunulmaz
+  for (const [olay, prompt] of [["Göçebe zürafayı izler.", "He watches the giraffe, a tall silhouette in the haze."], ["Göçebe tilkiyi ve kurdu izler.", "He kneels, eyes fixed on the distant shape."], ["Göçebe çadıra düşen ayı gölgesini izler.", "He holds his breath, eyes fixed on the dark shape."], ["Göçebe uzaktaki adamı izler.", "He kneels, eyes fixed on the distant figure."]]) assert.ok(!/distant (?:fox|wolf)|dark bear|tall giraffe/.test(sahne(olay, prompt)), olay);
+  const istek = (konu, tarz = "sinematik") => hikayeIstegi(konu, TARZLAR[tarz], { sahne: 3 }, [], "");
+  assert.doesNotMatch(istek("mısırlılar kediye neden tapardı"), /sorulan hayvanın kendisidir/);
+  for (const konu of ["zürafa nasıl uyur", "balık uyur mu", "köpekbalığı uyur mu", "en zehirli yılan"]) assert.match(istek(konu), /Kahraman sorulan hayvanın kendisidir/, konu);
+  for (const konu of ["kediler neden mırlar", "sivrisinek neden ısırır", "örümcek ağı ne kadar sağlam", "gökyüzü neden mavi"]) assert.match(istek(konu), /Kahraman bunu merak edip deneyen ya da gözleyen biridir/, konu);
+});
+
+test("303. deneme: devenin taşıdığı tulum onun sırtında çizilir, yerde ikizi durmaz; deve ayağıyla göründüğü karede de tarifini alır", () => {
+  const p = paket({ karakter: "A 10-year-old boy with sun-browned skin, dark messy hair, intense amber eyes, a dusty teal linen shirt, ochre cotton trousers and worn brown leather sandals",
+    dunya: "The vast desert with endless yellow sand dunes under a pale grey sky. The heavy water skin lies on the left, the camel stands on the right. Thick airborne grit blurs the horizon.",
+    nesne: { ad: "the heavy water skin", tarif: "a large, bulging tan leather pouch with thick dark straps" } });
+  p.sahneler = [["Çocuk, devenin sırtındaki sallanan su tulumuna doğru koşar.", "He runs through the yellow sand toward the heavy water skin. The camel's large, wide feet kick up dust behind him. Medium wide shot, 35mm lens."],
+    ["Çocuk tulumu sıkıca tutar.", "He clings to the heavy water skin with both hands. The camel's long, thick eyelashes flutter in the dust. Waist-up medium shot, 35mm lens."],
+    ["Çocuk devenin boynuna sokulur.", "He buries his face into the camel's neck. The camel moves forward with steady steps. Medium wide shot, 35mm lens."]].map(([olay, prompt]) => ({ ...p.sahneler[0], olay, prompt }));
+  const { metin, sahneler } = olc(p, "macera", "deve ile çocuk");
+  assert.match(sahneler[0].prompt, /toward the camel\. The camel stands whole in the frame, the heavy waterskin strapped across its back\./);
+  assert.doesNotMatch(metin, /water ?skin lies on the left/);
+  for (const s of sahneler) assert.match(s.prompt, /Second character: the camel, a tall camel/);
+  for (const s of sahneler.slice(0, 2)) assert.match(s.prompt, /Key object: the heavy waterskin, a large/);
+  assert.match(sahneler[1].prompt, /clings to the heavy waterskin/);
+});
+
+test("1 Ocak videoları: her videoya uyan ikinci söz, inen tehlike ve sulanan merdiven söz kusurudur; amacı söyleyen soru değildir", () => {
+  const k = (...soz) => JSON.stringify(sesKusurlari(soz, "sinematik", undefined, "Küçük kız donmuş kapıyı açmaya çalışır")), ILK = "Kapı buz tutmuştu, içeride ateş sönmek üzereydi!", SON = "Kapıyı açan, kardeşinin içeriden ittiği kürekti.";
+  for (const x of ["Peki, neden bu kırık parçayı bu kadar büyük bir titizlikle onarıyor?", "Peki, bu yaşlı adam neden bu kadar büyük bir riski göze aldı?", "Ama bu kadar titiz çalışmasının sebebi neydi?"]) assert.match(k(ILK, x, SON), /her videoya uyan soru/, x);
+  for (const x of ["Kardeşi donmadan bu buzlu kapı açılabilir mi?", "Teknesini batmaktan kurtarmak için neden bu kadar acele ediyordu?", "Peki, köpek neden her ışık huzmesinden kaçıyordu?", "Böyle karanlık bir gecede küçük baykuş neden bir an bile durmadı?", "Tuzlu su bu kadar soğukta neden donmuyor, yoksa yanılıyor mu?"]) assert.doesNotMatch(k(ILK, x, SON), /her videoya uyan soru/, x);
+  assert.match(k("Suyun bulanması merdiveni gizler, ama asıl tehlike dibe iner.", "Kardeşi donmadan bu buzlu kapı açılabilir mi?", SON), /anlamı olmayan iş/);
+  assert.match(k(ILK, "Kardeşi donmadan bu buzlu kapı açılabilir mi?", "Çocuk, ıslak ipiyle susuz kalmış köpeği serinletiyor!"), /anlamı olmayan iş/);
+  for (const x of ["Tehlike her adımda biraz daha büyüyor, yol ise bitmiyordu!", "Korku içine işlemişti, yine de merdivenden aşağı indi!"]) assert.doesNotMatch(k(x, "Kardeşi donmadan bu buzlu kapı açılabilir mi?", SON), /anlamı olmayan iş/, x);
 });

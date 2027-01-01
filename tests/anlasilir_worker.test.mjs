@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { soyutlar } from "../video/telegram/deyim.js";
-import { halDegisen as hali, yanlisiGizli, oturanKarede, uzatanVerir, hayaletGulus, hatirlananYabanci, varisYeri, disaridaKalan, kardesBenzer, bakanBuyuk, KAMERA_OZNE, tekTezgah, gozundekiBuyutec, sokakPencerede, kizaranYuz, ahizeTutan, varisYok, cebeKoyan, icerdekiPosta, yaslananKahraman, yabanciSon, izleyicisiz, otekininCekimi, sirGecmeyen, varlikKarede, yanOdada, yaratikGovdesi, ortadaYazan, gomulenKap, ayrilikYasi, bedeniEsya, olayinEsyasi, mekandakiEsya, ucluKonu, ucuBirlikte, ortadaBeliren, acilanKapi, yaslandigi, sonBakis, yoktanGelen, turkceGiysi, parlayanGoz, sonukIsik, gorunmeyenYakis, oyuncakCikan, elindekiniArayan, getirilmeyen, minikCanli, yerdekiElde, kucagindakineGiden, tasitaBinen, dokuElde, sertOrtu, otekiYok, zamirdenAda, kucukSaat, gozlukTarifte, mutfaktaGecen, kullanirkenElde, bilinenSon, sargiliHayvan, yumakHalkasi, bagiGorunur, sizintidaCanli, sondaCanli, kolAgziIzi, tuysuzEsya, suCekilmez, saklananDegisir, yaklasanYagis, anlikTarif, omuzdakiCanli, cocukluktanHayvan, yoldasaKarsi, yiyecektenKagit, hamurElde, ustuneBasilan, saplananHayvan, kacakArac, gelenKadrajda, gorunmeyenAmac, hayvaniTarifle as atiTarifle, ayagindakiniDiken, cocukBoyu, yoldasBastan, butunCalgi, donenKamera, akanEsya, tekereIten, firinaGiren, bekleyenCocuk, sudaSuren, kurekIkiElle, kolKumasi, duraninHayvani, sutunIple, gorunenIp, kalabalikEli, agIgnesi, dizindeKalir, tekEsya, binilenEsya, sonundaSaglam, pesindekiSuru, yolUzanir, ayriCanli, bagliEsya, buzdaKalan, gozleGorulen, halattaAsili, devralanTutar, kolayDegil, dizdekiEsya, calgiCenede, eldekiDurmaz as eldekiKalkar, halDegisen as halDonen, dikDuran, sandalyeMasasi, dalanKus, iciSonraAcilir, sargiliUcus, yerindeYon, suyunBoyu, gogeBakan, sahipsizEl, yanindakiKisi, elleTutulan, suCanlisi, hayvanKahraman, iceriGiren, OLAY_YERI_YAZILI, engelineAykiri, deriToynak, kimlerKadrajda, olaniSoran, sureliGecmis, durmayanSoru, giysiYokSoz, olayinYeri, ondaliksiz, turu, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan, turkceEsya } from "../video/telegram/anlasilir.js";
-import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
+import { belirenCanli, ipleCeker, tarifteYer, bosKapDolu, tarifsizEsya, esyayaCan, halDegisen as hali, yanlisiGizli, oturanKarede, uzatanVerir, hayaletGulus, hatirlananYabanci, varisYeri, disaridaKalan, kardesBenzer, bakanBuyuk, KAMERA_OZNE, tekTezgah, gozundekiBuyutec, sokakPencerede, kizaranYuz, ahizeTutan, varisYok, cebeKoyan, icerdekiPosta, yaslananKahraman, yabanciSon, izleyicisiz, otekininCekimi, sirGecmeyen, varlikKarede, yanOdada, yaratikGovdesi, ortadaYazan, gomulenKap, ayrilikYasi, bedeniEsya, olayinEsyasi, mekandakiEsya, ucluKonu, ucuBirlikte, ortadaBeliren, acilanKapi, yaslandigi, sonBakis, yoktanGelen, turkceGiysi, parlayanGoz, sonukIsik, gorunmeyenYakis, oyuncakCikan, elindekiniArayan, getirilmeyen, minikCanli, yerdekiElde, kucagindakineGiden, tasitaBinen, dokuElde, sertOrtu, otekiYok, zamirdenAda, kucukSaat, gozlukTarifte, mutfaktaGecen, kullanirkenElde, bilinenSon, sargiliHayvan, yumakHalkasi, bagiGorunur, sizintidaCanli, sondaCanli, kolAgziIzi, tuysuzEsya, suCekilmez, saklananDegisir, yaklasanYagis, anlikTarif, omuzdakiCanli, cocukluktanHayvan, yoldasaKarsi, yiyecektenKagit, hamurElde, ustuneBasilan, saplananHayvan, kacakArac, gelenKadrajda, gorunmeyenAmac, hayvaniTarifle as atiTarifle, ayagindakiniDiken, cocukBoyu, yoldasBastan, butunCalgi, donenKamera, akanEsya, tekereIten, firinaGiren, bekleyenCocuk, sudaSuren, kurekIkiElle, kolKumasi, duraninHayvani, sutunIple, gorunenIp, kalabalikEli, agIgnesi, dizindeKalir, tekEsya, binilenEsya, sonundaSaglam, pesindekiSuru, yolUzanir, ayriCanli, bagliEsya, buzdaKalan, gozleGorulen, halattaAsili, devralanTutar, kolayDegil, dizdekiEsya, calgiCenede, eldekiDurmaz as eldekiKalkar, halDegisen as halDonen, dikDuran, sandalyeMasasi, dalanKus, iciSonraAcilir, sargiliUcus, yerindeYon, suyunBoyu, gogeBakan, sahipsizEl, yanindakiKisi, elleTutulan, suCanlisi, hayvanKahraman, iceriGiren, OLAY_YERI_YAZILI, engelineAykiri, deriToynak, kimlerKadrajda, olaniSoran, sureliGecmis, durmayanSoru, giysiYokSoz, olayinYeri, ondaliksiz, turu, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan, turkceEsya } from "../video/telegram/anlasilir.js";
+import { cizgiTohumu, cocugunIsi, DOGA_ANLARI, hamleCekirdegi, HAMLELER, karisikKonu, konuSade, sacmaKonu, tohumKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const islemciMs = () => process.cpuUsage().user / 1000; // duvar saati değil işlemci süresi: dolu makinede boşuna kalmasın
 
@@ -3526,4 +3526,98 @@ test("300. deneme: pişmanlık filminde kahramanın yanlışı söylenir", () =>
   for (const konu of ["pişmanlık", "pişman olan adam", "vicdan azabı"]) assert.equal(yanlisiGizli(konu, gizli), true, konu);
   for (const soz of ["Yıllar önce öfkeyle kırdığı kutuydu bu.", "Kovduğu dostundan özür diledi.", "Babasına söylediği yalanı unutmamıştı.", "Keşke o gün gitmeseydi."]) assert.equal(yanlisiGizli("pişmanlık", [...gizli.slice(0, 2), { olay: "Adam bekler.", seslendirme: soz }]), false, soz);
   for (const konu of ["marangoz", "babasının kutusunu onaran adam", "pişmaniye yapan usta"]) assert.equal(yanlisiGizli(konu, gizli), false, konu);
+});
+
+test("301. deneme: birden çok sahnede geçen tarifsiz eşya her sahnede aynı sözle yazılır", () => {
+  const p = (...x) => ({ karakter: "A man in his 30s wearing a charcoal shirt.", nesne: { ad: "the baby monitor", tarif: "a small cream-colored plastic baby monitor" }, dunya: "Interior of a workshop. The sand hourglass stands on the right.", sahneler: x.map((prompt) => ({ olay: "Tamirci kum saatine bakar.", prompt })) });
+  const y = tarifsizEsya(p("He presses his fingers against the sand of the sand hourglass.", "He holds the cracked glass of the sand hourglass. The sand hourglass leaks."), "geri sayım");
+  assert.match(y.dunya, /The hand-sized dark wood-framed sand hourglass stands/);
+  assert.equal(y.sahneler[1].prompt, "He holds the cracked glass of the hand-sized dark wood-framed sand hourglass. The sand hourglass leaks.");
+  assert.match(tarifsizEsya(p("Light falls from a single lantern.", "He lifts the lantern and the lantern light moves.")).sahneler[0].prompt, /a single dented dark green metal lantern/);
+  // tarif edilmiş, rengi konuda söylenmiş, tek sahnede geçen ve asıl eşya olan şeye dokunulmaz
+  for (const [q, konu] of [[p("He holds the brass hourglass.", "He turns the hourglass."), ""], [{ ...p("He lifts the suitcase.", "He opens the suitcase."), dunya: "A street." }, "kırmızı bavul"], [{ ...p("He lifts the suitcase.", "He waits."), dunya: "A street." }, ""], [{ ...p("He holds the lantern.", "He lifts the lantern."), dunya: "A street.", nesne: { ad: "the lantern", tarif: "an old lantern" } }, ""]])
+    assert.deepEqual(tarifsizEsya(q, konu), q);
+});
+
+test("301. deneme: son söz eşyaya yapamayacağı bir iş yüklemez", () => {
+  const s = (soz) => [{ olay: "a", seslendirme: "b" }, { olay: "c", seslendirme: soz }];
+  const kotu = "Bu kum saati bir bebeğin kalp atışını ölçüyordu.";
+  assert.equal(esyayaCan("geri sayım", {}, s(kotu)), kotu);
+  assert.equal(esyayaCan("geri sayım", { final: "Aslında ayna herkesin ömrünü sayıyordu" }, s("Ayna kırıldı.")), "Aslında ayna herkesin ömrünü sayıyordu");
+  for (const soz of ["Kum saati ilacın süresini tutuyordu.", "Saat babasının son nefesinde durmuştu.", "Hemşire kalp atışını sayıyordu, saat elindeydi.", "Radyo hayatını değiştirdi.", "Kutuda annesinin mektubu vardı."]) assert.equal(esyayaCan("geri sayım", {}, s(soz)), "", soz);
+  assert.equal(esyayaCan("büyülü saat", {}, s(kotu)), "");
+});
+
+test("302. deneme: ses sözü karede görünen harekete döner, kuyruktaki ses düşer", () => {
+  const y = (c) => sessiz({ sahneler: [{ prompt: `He kneels by the chest. ${c} His eyes stay on the lock. Medium shot, 35mm lens.` }] }).sahneler[0].prompt.replace("He kneels by the chest. ", "").replace(" His eyes stay on the lock. Medium shot, 35mm lens.", "");
+  for (const [once, sonra] of [["The needle pierces the cloth with a rhythmic, soft thud.", "The needle pierces the cloth."], ["The bellows drop, creating a hollow thud.", "The bellows drop, creating a hollow thud."], ["It taps the glass rhythmically with its snout, creating a hollow thud.", "It taps the glass rhythmically with its snout."],
+    ["The leather creaks softly under his touch.", "The leather bends softly under his touch."], ["The ladder creaks under her small frame.", "The ladder strains under her small frame."], ["The metal door creaks and resists her pull.", "The metal door resists her pull."], ["The door creaks on its metal hinges.", "The door moves on its metal hinges."],
+    ["The tall grass rustles slightly against his jacket.", "The tall grass sways slightly against his jacket."], ["He runs, his boots thudding against the gravel.", "He runs, his boots pounding against the gravel."], ["The cat climbs, its claws clicking softly on the oak.", "The cat climbs, its claws tapping softly on the oak."],
+    ["The heavy iron switch clicks firmly into place.", "The heavy iron switch locks firmly into place."], ["The thread creaks under the tension, straining against the leather.", "The thread strains under the tension, pulling against the leather."],
+    // insanın inlemesi, kırığın izi ve ses olmayan söz durur
+    ["He groans under the weight.", "He groans under the weight."], ["The axe lands with a deep crack in the trunk.", "The axe lands with a deep crack in the trunk."], ["The lid opens with a slow pull.", "The lid opens with a slow pull."]]) assert.equal(y(once), sonra, once);
+  assert.doesNotMatch(sessiz({ sahneler: [{ prompt: "The giraffe walks through the grass. Each step creates a soft thud in the quiet grass. Its neck sways. Its ears twitch. Wide shot." }] }).sahneler[0].prompt, /thud|Each step/);
+});
+
+test("1 Ocak 21:00 videosu (dazzpn08): botun yazdığı konuda fiil nesnesine uymuyorsa aday sayılmaz", () => {
+  for (const x of [
+    "10 yaşındaki kuyu kazıcısı, kuyunun dibindeki merdiveni ipiyle sular.", "Genç bir balıkçı, sahilde kırık kapıyı kovayla suluyor.", "Yaşlı bir adam, bahçede eski saatini besler.", "Küçük çoban, köprüyü elleriyle emzirir.",
+    "Genç bir bahçıvan, kuruyan fidanı çekiciyle sular.", "Yaşlı bir aşçı, mutfakta çekici tencerede haşlar.", "Bir adam, kampta buzu kibritle yakar.", "Genç veteriner, ahırda yaralı atı tamir eder.", "Çocuk, ıslak ipiyle susuz kalmış köpeği serinletiyor!",
+  ]) { assert.ok(sacmaKonu(x), x); assert.equal(konuSade(x), "", x); }
+  for (const x of [
+    "Yaşlı bahçıvan, serada kuruyan çiçekleri kovayla sular.", "Çoban, dere kenarında atını sular.", "Yaşlı bir kadın, kulübede sobayı odunla besler.", "Küçük kız, kuyudan çektiği kovayla fidanı sular.", "İtfaiyeci, yanan kapıyı baltayla kırar.",
+    "Genç terzi, kopan düğmeyi iğneyle diker.", "Denizci, yırtılan yelkeni iğneyle diker.", "Yaşlı bir kadın, feneri yakar.", "Genç veteriner, yaralı atı iyileştirir.", "Çiftçi, tarlayı sular altında bırakan kapıyı kapatır.", "Köprüyü sular bastığında kurye karşıya geçer.",
+    "Kadın, merdiveni çıkıp saksıdaki çiçeği sular.", "Adam kovayı doldurup bahçeyi sular.", "Bekçi, feneriyle yolu bulup bahçeyi sular.", "Genç kız, bıçağıyla kestiği hortumla bahçeyi sular.", "Denizci, baltayla buzu kırıp atını sular.", "Yaşlı kadın ipi çekip kovadaki suyla atını sular.",
+  ]) assert.equal(konuSade(x), x, x);
+  // Çizilen dünyada rüzgâr dikilir, gerçek görünen filmde dikilmez.
+  const RUZGAR = "Yaşlı terzi, atölyesinde rüzgârı iğneyle diker.";
+  assert.equal(konuSade(RUZGAR), "");
+  assert.equal(konuSade(RUZGAR, true), RUZGAR);
+  // Elle yazılan gerçek yöntemlerin ve tohumların hiçbiri elenmez.
+  for (const x of [...HAMLELER, ...DOGA_ANLARI, ...Array.from({ length: 300 }, tohumKonu)]) assert.ok(!sacmaKonu(x), x);
+  for (let i = 0; i < 100; i++) { const x = cizgiTohumu(); assert.ok(!sacmaKonu(x, true), x); }
+});
+
+test("1 Ocak 21:00 videosu: botun konusunda tehlikeli işi çocuk yapmaz, zanaatta çocuk çıraktır", () => {
+  assert.equal(konuSade("10 yaşındaki kuyu kazıcısı, kuyunun dibindeki taşı iple çeker."), "35 yaşındaki kuyu kazıcısı, kuyunun dibindeki taşı iple çeker.");
+  assert.equal(cocugunIsi("15 yaşındaki genç madenci Ali, lambasını yakar."), "22 yaşındaki genç madenci Ali, lambasını yakar.");
+  assert.equal(cocugunIsi("9 yaşındaki değirmenci, taşan dereyi un çuvallarıyla durdurur."), "9 yaşındaki değirmenci çırağı, taşan dereyi un çuvallarıyla durdurur.");
+  for (const x of ["On iki yaşındaki demirci çırağı, ocağı körükle canlandırır.", "8 yaşındaki çoban, koyununu bulur.", "12 yaşında bir balıkçı ağını onarır", "10 yaşındaki itfaiyecinin kızı, kediyi kurtarır.", "45 yaşındaki madenci tüneli açar.", "Emekli bir itfaiyeci, 10 yaşındaki torununu kurtarır."]) assert.equal(cocugunIsi(x), x);
+});
+
+test("1 Ocak 21:00 videosu: çekilen ip ve inen kova mekânda ikinci kez durmaz, tarifinde yerde yatmaz", () => {
+  const NESNE = { ad: "the rope", tarif: "a thick natural hemp rope, frayed at the ends, dark brown, coiled loosely on the stone floor" };
+  const DUNYA = "Interior of a stone well chamber, damp earthen floor, rough stone walls painted in muted earth tones. The wooden bucket hangs from a rope at the mouth, the rope lies coiled on the left, the stone steps lead up on the right.";
+  const CEKER = "He lifts the wooden bucket with both arms, pulling the hemp rope upward as muddy water sloshes inside.";
+  const p = { karakter: "A boy of ten", dunya: DUNYA, nesne: NESNE, sahneler: [{ prompt: CEKER }] };
+  assert.equal(tarifteYer(p).nesne.tarif, "a thick natural hemp rope, frayed at the ends, dark brown");
+  assert.doesNotMatch(mekandakiEsya(p).dunya, /bucket|rope/);
+  assert.match(mekandakiEsya(p).dunya, /stone steps lead up on the right/);
+  const bakar = { ...p, sahneler: [{ prompt: "He looks at the rope beside the wall." }] };
+  assert.equal(tarifteYer(bakar), bakar, "ele alınmayan eşya durduğu yerde kalır");
+  assert.equal(mekandakiEsya(bakar), bakar);
+  assert.match(mekandakiEsya({ ...p, sahneler: [{ prompt: "The hemp rope slides smoothly through his fingers." }] }).dunya, /bucket hangs from a rope/);
+});
+
+test("1 Ocak 21:00 videosu: su döktüğü karede kap boş yazılmaz; dökülüp boşalan kap boş kalır", () => {
+  const K = (prompt) => bosKapDolu({ karakter: "A boy", sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(K("He guides the empty bucket toward the trembling puppy. He gently tips the bucket, letting a cool stream flow over the animal."), "He guides the full bucket toward the trembling puppy. He gently tips the bucket, letting a cool stream flow over the animal.");
+  for (const x of ["He tips the bucket and a stream of water falls. The empty bucket swings.", "He lifts the empty bucket, dips it in the river and pours the water on the fire.", "He holds the empty cup while rain pours over the roof.", "The bucket is now empty, and he lowers it into the well."]) assert.equal(K(x), x);
+});
+
+test("1 Ocak 21:00 videosu: iki kol hem kovayı hem ipi tutmaz, ip çekilir kova ucunda yükselir", () => {
+  const C = (prompt) => ipleCeker({ karakter: "A boy", sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(C("He lifts the wooden bucket with both arms, pulling the hemp rope upward as muddy water sloshes inside."), "He pulls the hemp rope upward hand over hand, the wooden bucket rising at its end as muddy water sloshes inside.");
+  for (const x of ["He lifts the wooden bucket with both hands and pours it out.", "He holds the lantern with one hand, pulling the rope with the other.", "He pulls the rope with both hands, the bucket rising."]) assert.equal(C(x), x);
+});
+
+test("1 Ocak 21:00 videosu: son olayda beliren hayvan ya da çocuk önceden bir iz bırakır", () => {
+  const S = (...x) => x.map((olay) => ({ olay, seslendirme: "" }));
+  const KUYU = ["Çocuk ipi yukarı çeker ve çamurlu su basamaklara sıçrar.", "Çocuk boş kovayı ipiyle kuyunun karanlık dibine sarkıtır.", "Çocuk eğilip kovadaki suyu dipteki titreyen yavru köpeğin üstüne döker."];
+  assert.equal(belirenCanli("Küçük kuyucu kovayı kuyuya indirir", { ipucu: "ıslak ip" }, S(...KUYU)), "yavru");
+  assert.equal(belirenCanli("Kenan çatıyı baltayla deler", { ipucu: "ağır çelik balta" }, S("Kenan tavana sert bir darbe indirir.", "Kenan ahşap tavanı parçalar.", "Kenan boşluktaki küçük köpeği yakalayıp aşağı çeker.")), "köpeği");
+  assert.equal(belirenCanli("Küçük kuyucu kovayı kuyuya indirir", { ipucu: "kuyudan gelen inilti" }, S(...KUYU)), "", "ipucu iniltiyse sürprizdir");
+  assert.equal(belirenCanli("Yaşlı kadın ekmek yoğurur", { ipucu: "un" }, S("Kadın hamuru yoğurur.", "Kapının ardından bir kıpırtı gelir.", "Kapıda bir kedi belirir.")), "");
+  assert.equal(belirenCanli("Çoban kaybolan kuzusunu arar", { ipucu: "çan" }, S("Çoban yamaca tırmanır.", "Çoban kayayı iter.", "Çoban kuzuyu kucaklar.")), "", "konunun söylediği canlı");
+  assert.equal(belirenCanli("Usta köprüyü onarır", { ipucu: "halat" }, S("Usta halatı gerer.", "Usta kalası çakar.", "Usta köprüden kurtulan kızağı iter.")), "");
 });

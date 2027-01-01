@@ -1348,3 +1348,10 @@ test("57. paket: kendi satırı olmayan gündelik, gizem ve yolculuk konuları s
   for (const konu of ["oyuncakla konuşan çocuk", "iddia ederim ki dünya düz", "çalınan kapı", "kapım çalındı", "siyah beyaz kedi", "yarı açık pencere", "aralık ayı", "sütü taşıyan çocuk", "taş taşıyan adam", "elektrik mühendisi", "öldü sandığı dedesi", "denizde anahtar bulan çocuk", "koyun tekneye bindi", "sinekler tatlıya kondu"])
     assert.doesNotMatch(konununIsi(konu) || "-", /porselendir|el sıkışır|yeri boştur|siyah beyazdır|bir karış aralık|Kapak titreyerek|sokak sokak|demir köşeli koyu|halkası yonca|Koy üç yanı|Sinek tırnak/, konu);
 });
+
+test("denetim notu: yalın satır yalnız kişinin işinde verilir; eşyanın, suyun ve hayvanın işinde verilmez", () => {
+  for (const konu of ["Titreyen köprü", "Isınan gezegen", "Düşünen taş", "Ter döken buz", "Terleyen pencere", "Yük taşıyan gemi", "Kömür taşıyan tren", "Park eden uzay gemisi", "Sandalı iten dalga", "Kapıya vuran rüzgar", "Çatıya çıkan su", "Dereden geçen koyunlar",
+    "Çocuk düşen kuşu kurtarır", "Kız kaçan keçiyi yakalar", "Çocuk tırmanan örümceği izler", "Testere balığı", "Sunucu odasında yangın", "Sunucu çöktü", "Gemi yük taşıyor", "Köprü titriyor", "Dalga sandalı itiyor", "Düşen kuşu kurtaran çocuk"]) assert.equal(konununIsi(konu), "", konu);
+  for (const [konu, soz] of [["titreyen küçük çocuk", /^Üşüyenin/], ["adam terliyor", /^Ter önce/], ["yük taşıyan yaşlı hamal", /^Yük sırtın/], ["yük taşıyor", /^Yük sırtın/], ["park eden araba", /^Araç iki/], ["bekleyen köpek", /^Bekleyen/], ["düşünen adam", /^Düşünen/], ["kapıyı kıran itfaiyeci", /^Kapı ahşap/],
+    ["testereyle tahta kesen usta", /^Tahta tezgâha/], ["dereyi geçen asker", /^Geçen kişi/], ["haber okuyan kadın", /^Sunucu kavisli/], ["çocuk düştü", /^Düşüşün/], ["adam polisten kaçıyor", /^Kaçan/]]) assert.match(yalinIs(konu), soz, konu);
+});

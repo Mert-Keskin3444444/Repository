@@ -1034,7 +1034,7 @@ test("bütün sahneler tek vakitte çizilir: çelişen söz yeniden yazdırılma
   // Cümle atılmaz, yalnız zaman sözü çıkar: iş kaybolmaz
   x = await uret("", `${ORMAN} at dusk`, ["", "He climbs the wet stairs at midnight and lifts the lantern.", "In the early morning, he knocks on the stone door."]);
   assert.ok(x.vakitler.every((v) => String(v) === "dusk"), JSON.stringify(x.vakitler));
-  assert.match(x.is.sahne_promptlari[1], /climbs the wet stairs and lifts the lantern/);
+  assert.match(x.is.sahne_promptlari[1], /climbs the wet stairs and lifts the (?:dented dark green metal )?lantern/);
   assert.match(x.is.sahne_promptlari[2], /He knocks on the stone door/);
   // Neon stilin görsel cümlesi "night city" der, alacakaranlık yazılan dünya ona uyar
   x = await uret("neon", "A narrow city street at dusk with wet asphalt, closed shops with steel shutters and glowing signs, light rain and low clouds", ["", "", ""]);
@@ -1390,6 +1390,9 @@ test("kapak yazısı boş kalırsa yalnız o istenir; söz zaten düzeltiliyorsa
   assert.equal(duz.kapak.length, 1);
   assert.equal((await calistir({ ...paket(3), kapak: "KAPI VE IŞIK" }, { kapak: "IŞIK VE KAPI" })).is.kapak, "KAPI VE IŞIK");
   assert.equal((await calistir({ ...paket(3), kapak: "BEKÇİ VE KAPI" }, {})).kapak.length, 0);
+  // "Kuyu İpiyle Sürükleme" (1 Ocak 21:00 videosu) işin adıdır, yenisi istenir; "IŞIKLA OYNAMA" uyarıdır.
+  assert.equal((await calistir({ ...paket(3), kapak: "Kapı Işığıyla Sürükleme" }, { kapak: "KAPIYI AÇMA!" })).is.kapak, "KAPIYI AÇMA!");
+  assert.equal((await calistir({ ...paket(3), kapak: "IŞIKLA OYNAMA" }, {})).kapak.length, 0);
   // Kapağı olan paket bu isteği hiç atmaz.
   assert.equal((await calistir(paket(3), {})).kapak.length, 0);
   // "Bahçıvan söğüt dallarından küçük bir sepet örüyor" kareyi düz anlatır: yenisi istenir, kapağa dokunulmaz. Yanıt da düzse ya da finali söylüyorsa eski başlık kalır.
