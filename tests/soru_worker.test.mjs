@@ -31,7 +31,7 @@ test("sıralama konusunda birinci doğrudur", () => {
 });
 
 test("bilinmeyen genel soru uydurulmaz, bilinmeyen diye söylenir", () => {
-  for (const konu of ["dikiş makinesi nasıl çalışır", "karga nasıl ceviz kırar", "su neden buharlaşır"]) assert.equal(soruBilgisi(konu)?.cevap, "", konu);
+  for (const konu of ["dikiş makinesi nasıl çalışır", "çan neden çınlar", "su neden buharlaşır"]) assert.equal(soruBilgisi(konu)?.cevap, "", konu);
   assert.match(soruSatiri(soruBilgisi("dikiş makinesi nasıl çalışır")), /ders kitaplarında yazan sebeptir; kesin bilinmiyorsa öyle söylenir/);
 });
 
@@ -341,6 +341,22 @@ test("bluetooth, kumbara, köstebek gibi gündelik meraklar kendi cevabını bul
     ["balon helyum neden sesi inceltir", "Solumak tehlikelidir"], ["elektrik süpürgesi nasıl çalışır", "pervane"], ["yoğurt nasıl olur", "bakteriler"], ["solucan ikiye bölünürse ne olur", "İki solucan olmaz"], ["buzda neden kayarız", "taneci"], ["çay neden ince belli bardakta", "İnce bel"], ["yılan nasıl sürünür", "pul"]]) assert.ok(C(k).includes(c), `${k}: ${C(k)}`);
   // Kaybolan şey, bir kişinin gizemi ve yol sorusu bu cevapları almaz.
   for (const k of ["çocuk neden düştü", "o kapı neden kapalı", "doktor neden beyaz önlük giymedi", "ankaraya tren nasıl gider", "izmirden ankaraya nasıl gidilir", "bu adam neden kayboldu", "yılan kaç metre gider"]) assert.equal(C(k), "", k);
+});
+
+test("spor, okul, trafik, alet ve uzay soruları cevabını bulur; polis arabası kişi, emniyet kemeri kilit, yolun çizgisi kayıp eşya sayılmaz (65. paket)", () => {
+  for (const [k, soz] of [["mezar taşları neden beyaz", "mermer"], ["baş ağrısı neden olur", "zarlar"], ["başımız neden ağrır", "ağrı"], ["migren neden tutar", "parlak ışık"], ["yolda neden sarı çizgi var", "park yasağını"], ["ışık neden kırılır", "kaşığın"], ["tükenmez kalem nasıl yazar", "bilye"], ["kurşun kalem nasıl yazar", "grafit"], ["tuvalet sifonu nasıl çalışır", "şamandıra"], ["atm parayı nasıl sayar", "merdane"], ["metal dedektörü nasıl çalışır", "mıknatıs"], ["alkolmetre nasıl çalışır", "Ciğerden"],
+    ["tansiyon aleti nasıl çalışır", "kuşak"], ["röntgen nasıl çekilir", "beyaz"], ["dürbün nasıl yaklaştırır", "mercek"], ["telsiz nasıl çalışır", "radyo"], ["internet nerede duruyor", "bilgisayarlardadır"], ["uydu neden düşmez", "hep düşer"], ["roket uzayda nasıl ilerler", "balonun"], ["uzayda yemek nasıl yenir", "lavaş"], ["futbol topu neden siyah beyaz", "1970"], ["ofsayt nedir", "sondan ikinci"], ["kırmızı kart nereden çıktı", "Aston"], ["maraton neden 42 kilometre", "1908"], ["tenis topu neden sarı", "1972"], ["golf topu neden çukurlu", "hava katı"],
+    ["dalgıç neden yavaş çıkar", "vurgun"], ["dalgıçlar neden geriye doğru atlar", "tüp"], ["satrançta vezir neden güçlü", "kraliçe"], ["domino taşları neden devrilir", "enerji"], ["tahta neden yeşil", "emaye"], ["artık yıl nedir", "altı saate"], ["polis arabası neden mavi ışık yakar", "Mavi"], ["ambulans yazısı neden ters", "aynasında"], ["taksiler neden sarı", "Amerika"], ["plaka 34 neden istanbul", "alfabe"], ["emniyet kemeri nasıl kilitlenir", "makara"], ["hava yastığı nasıl açılır", "algılayıcı"], ["turbo nedir", "pervane"], ["neden kışın lastik değişir", "yedi derecenin"],
+    ["benzin mazot farkı", "buji"], ["vinç neden devrilmez", "beton"], ["elektrik neden çarpar", "şalter"], ["sigorta neden atar", "devreyi"], ["priz neden iki delikli", "devre"]]) assert.match(soruBilgisi(k)?.cevap || "", new RegExp(soz), k);
+  // Kişi, kilit, içki ve yoldaki olay yine hikâyedir.
+  for (const k of ["polis neden ağlıyor", "kapının kilidi nasıl açılır", "alkol nasıl içilir", "yolda neden kimse yok", "dalgıç neden çıkmadı", "taksi neden durdu", "vinç neden yıkıldı", "lastik neden patladı", "lamba neden titredi", "elektrik neden kesildi"]) assert.ok(!soruBilgisi(k)?.cevap, `${k}: ${soruBilgisi(k)?.cevap}`);
+});
+
+test("yirmi altı hayvan sorusu daha doğru cevabını bulur; tek hayvanın başına gelen olay hikâyedir (65. paket)", () => {
+  for (const [k, soz] of [["kaplan neden çizgili", "geyik|Geyik"], ["denizanası beyni var mı", "sinir ağıyla"], ["kedi sütü sever mi", "süt şekerini"], ["kedi neden mırıldanır", "gırtlak"], ["köpek neden kemik gömer", "kurt"], ["inek neden 4 mideli", "dört odalıdır"], ["eşek neden anırır", "haberleş"], ["keçi neden kağıt yer", "dudağıyla"], ["leylek neden tek ayak üstünde durur", "ısı kaçar"], ["cırcır böceği neden öter", "erkektir"], ["salyangoz neden yavaş", "dalgalar"], ["martı neden simit yer", "kolay av"],
+    ["güvercin neden kafasını sallar", "sabitler"], ["karga ceviz nasıl kırar", "yüksekten"], ["serçe neden zıplar", "iki ayağıyla"], ["saksağan parlak şey çalar mı", "denemelerde"], ["goril neden göğsüne vurur", "kilometreye"], ["maymun muz sever mi", "yabani muz"], ["tilki neden kurnaz", "Masallar"], ["tavşan havuç sever mi", "ot ve yaprak"], ["sincap fındığını nasıl bulur", "orman diker"], ["kunduz neden baraj yapar", "gölet"], ["gergedan boynuzu neden var", "tırnağımızdaki"], ["hamster neden çarkta koşar", "kilometrelerce"],
+    ["akvaryum balığı neden ölür", "fanusta"], ["denizyıldızı kolu çıkar mı", "yenisi"], ["kirpi balığı neden şişer", "su doldurup"]]) assert.match(soruBilgisi(k)?.cevap || "", new RegExp(soz), k);
+  for (const k of ["kedim sütü neden döktü", "eşek neden gitmedi", "karga yüzüğü nereye sakladı", "tilki neden ağlıyor", "goril kafesten nasıl kaçtı"]) assert.ok(!soruBilgisi(k)?.cevap, `${k}: ${soruBilgisi(k)?.cevap}`);
 });
 
 test("beden ve koku soruları cevabını bulur: kaş ne işe yarar, burun neden kanar, çimen neden kokar (65. paket)", () => {
