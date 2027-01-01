@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "video"))
 
 import otonom_kareler as k  # noqa: E402
 from otonom_denetci import _insan  # noqa: E402
-from otonom_edilgen import el_kadar_uzak, etkene, gerceklesmeyen, kolun_sahibi, sozsuz  # noqa: E402
+from otonom_edilgen import el_kadar_uzak, etkene, gerceklesmeyen, kolun_sahibi, repligi_sil, sozsuz  # noqa: E402
 from otonom_netlik import cizilir  # noqa: E402
 
 KADRAJ = "Medium wide shot, eye-level, gentle push-in."
@@ -278,3 +278,123 @@ def test_yasli_el_sahnede_olmayan_yaslinindir():
     yan = "the patient, a frail man of about ninety with sunken cheeks, wearing a light blue hospital gown."
     film = cizilir(f"{bas} Second character: {yan} The patient stares at the ceiling. Medium shot, eye-level, static. ||| {bas} A bony hand reaches out. Now it is the clown who cannot stop laughing. Medium shot, side view, static.")
     assert "The patient's bony hand reaches out." in film and "the clown is laughing" in film and film.count("Second character: the patient") == 2
+
+
+CASUS = "the spy, a thin man of about forty with a pointed beard, wearing a long black cloak, a grey turban and brown boots."
+KAHVECI = "An Ottoman coffee roaster named Hasan, about fifty-two, a thick black moustache, wearing a dark red fez, a striped vest, dark blue trousers and black shoes. A narrow coffeehouse, copper pots."
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ('"One coffee, without sugar," whispers the spy. He waits.', "The spy whispers. He waits."),
+    ("'One coffee, without sugar,' whispers the spy. He waits.", "The spy whispers. He waits."),
+    ('The cloak hangs on the hook. "More coffee, gentlemen?" asks Hasan with a smile.', "The cloak hangs on the hook. Hasan speaks with a smile."),
+    ('"Don\'t move. It is hot," he says softly.', "He speaks softly."),
+    ("'Don't move. It's hot,' he says softly.", "He speaks softly."),
+    ('The lamp goes out. "Papa!" The spy lies on the floor.', "The lamp goes out. The spy lies on the floor."),
+    ('He shouts "Run!" and pulls him up.', "He shouts and pulls him up."),
+    ('He says to the spy: "Drink." The spy smiles.', "He speaks to the spy. The spy smiles."),
+    ("The sign says 'OPEN!' above the door. He waits.", "The sign says 'OPEN!' above the door. He waits."),
+    ("The spy's cup and Hasan's pot are empty. He waits.", "The spy's cup and Hasan's pot are empty. He waits."),
+])
+def test_tirnaktaki_soz_kareye_yazilmaz(once, sonra):
+    """Görüntü modeli tırnak içindeki sözü kareye yazı diye çizer (126. tur, 2 Ocak); bot çift tırnağı tek tırnağa çeviriyor, ikisi de tanınır."""
+    metin = f"{KAHVECI} {once} Medium shot, eye-level, static."
+    assert repligi_sil(metin) == f"{KAHVECI} {sonra} Medium shot, eye-level, static."
+    assert repligi_sil(repligi_sil(metin)) == repligi_sil(metin)
+
+
+@pytest.mark.parametrize("bos", [
+    "Who keeps stealing the cups?", "Weeks pass.", "A hundred days later.", "The old horse did not survive the night.", "Nobody has ordered it like that since the war.", "What comes out sounds like a cat in a washing machine.",
+])
+def test_cizilemeyen_cumle_duser(bos):
+    film = cizilir(f"{KAHVECI} He pours the coffee. Medium shot, eye-level, static. ||| {KAHVECI} {bos} He wipes the table. Medium shot, side view, static.")
+    assert bos not in film and "He wipes the table." in film
+
+
+ASCININ_FOKU = "the seal, a fat grey seal with long whiskers and dark eyes."
+GEMI_ASCISI = "A Viking cook named Gunnar, about forty-eight, a braided blond beard, wearing a brown leather apron, a grey tunic, dark blue trousers and brown boots. The deck of a longship at sea, grey waves."
+
+
+def test_hirsiz_filmin_tek_hayvanidir():
+    film = cizilir(f"{GEMI_ASCISI} Second character: {ASCININ_FOKU} Cook and thief look at each other. Medium shot, side view, static. ||| {GEMI_ASCISI} He slides a bowl across the deck, and the thief claps with both flippers. "
+                   "Medium wide shot, eye-level, both of them whole in the frame.")
+    assert "The cook and the seal look at each other." in film and "the seal claps with both flippers" in film and film.count("Second character: the seal") == 2
+
+
+def test_kurku_tutulan_hayvan_karededir():
+    bas = "A bus driver named Tenzin, about fifty-five, grey stubble, wearing a red wool hat, a brown sheepskin jacket, dark blue trousers and brown boots. A narrow dirt road above a deep gorge, snow peaks."
+    keci = "the goat, a stubborn white goat with a bell and one broken horn."
+    film = cizilir(f"{bas} Second character: {keci} The goat stands on the road. Medium shot, eye-level, static. ||| {bas} Dust swallows the road exactly where the bus would have been. His hand searches for the white fur and clings to it. Wide shot, side view, static.")
+    assert "Dust swallows the road. His hand clings to the goat." in film and film.count("Second character: the goat") == 2
+
+
+def test_yasli_gozler_ninenindir_kucuk_kiz_kahramandir():
+    bas = "A lighthouse keeper's daughter named Maren, about ten, freckles, two messy blond braids, wearing a yellow raincoat, a blue wool dress and green rubber boots. An old lighthouse at night, a huge glass lens."
+    nine = "the grandmother, a tiny woman of about eighty-five, wearing a white headscarf, a black dress and grey wool socks."
+    film = cizilir(f"{bas} Second character: {nine} The grandmother lights the stove. Medium shot, eye-level, static. ||| {bas} Up in the tower a small girl swings a lamp. Wide shot, side view, static. ||| "
+                   f"{bas} A ship turns. Old eyes follow it through the window. Wide shot, eye-level, static.")
+    assert "Up in the tower the daughter swings a lamp." in film and "The grandmother's old eyes follow it" in film and film.count("Second character: the grandmother") == 2
+    gelen = cizilir(f"{bas} She trims the lamp. Medium shot, eye-level, static. ||| {bas} A small girl comes up the stairs. Wide shot, side view, static.")
+    assert "A small girl comes up the stairs." in gelen
+
+
+@pytest.mark.parametrize("tarif, yas", [
+    ("A lighthouse keeper's daughter named Maren, about ten, freckles", 10), ("A sweeper named Karl, about seventy-four, bald", 75), ("a boy about eight months old, chubby", 1), ("a woman of about twenty-two, pale", 22),
+    ("A dwarf king named Borin, about one hundred and fifty, a red beard", 100), ("A wolf, about two meters long", 40),
+])
+def test_yas_about_ile_yazilinca_da_okunur(tarif, yas):
+    from otonom_kim import _yasi_kac
+    assert _yasi_kac(tarif) == yas
+
+
+def test_kahramanin_cinsinden_olmayan_zamir_yan_kisinindir():
+    """Trapezci ve eşi, İnuit dede ve torunu (127. tur, 2 Ocak): adı geçmeyen kişinin tarifi sahneye gelmiyordu."""
+    bas = "A trapeze artist named Irina, about twenty-nine, a platinum blonde bob, wearing a silver leotard and white tights. A big circus tent, ropes, spotlights."
+    es = "the partner, a muscular man of about thirty-two with black curly hair, wearing a silver vest and white tights."
+    film = cizilir(f"{bas} Second character: {es} The partner swings upside down. Medium shot, side view, static. ||| {bas} She lets go. Medium shot, side view, static. ||| "
+                   f"{bas} His grip slips from her wrists to her fingers. Below them, two thousand people begin to breathe again. Wide shot, low angle, static.")
+    assert "The partner's grip slips from her wrists" in film and film.count("Second character: the partner") == 2
+    giden = cizilir(f"{bas} Second character: {es} The partner swings upside down. Medium shot, side view, static. ||| {bas} She lets go. Medium shot, side view, static. ||| {bas} When he is gone she sits down. Wide shot, low angle, static.")
+    assert giden.count("Second character: the partner") == 1
+
+
+def test_kisinin_anildigi_tek_cumle_dusmez():
+    bas = "A court jester, a small man of about forty with a painted face, wearing a red and yellow costume and curled red shoes. A throne room, stone columns."
+    sehzade = "the prince, a boy of nine with pale cheeks, wearing a white tunic and brown shoes."
+    film = cizilir(f"{bas} Second character: {sehzade} The prince has not laughed for a year. The jester falls over his own feet. Medium shot, side view, static. ||| {bas} The jester has not slept for three nights. The jester rubs his eyes. Medium shot, side view, static.")
+    assert "Second character: the prince" in film and "The prince has not laughed for a year." in film and "has not slept" not in film
+
+
+def test_something_white_filmin_hayvanidir():
+    bas = "A mountain guide named Ana, about thirty, short red hair, wearing a green jacket, dark blue trousers and brown boots. A flat field of ice under a violet sky."
+    ayi = "the bear, a huge white polar bear with a scar on its nose."
+    film = cizilir(f"{bas} Something white stands behind her. Wide shot, eye-level, static. ||| {bas} Second character: {ayi} The bear sniffs the air. Medium shot, side view, static. ||| {bas} Something orange flies past. Wide shot, eye-level, static.")
+    assert "The bear stands behind her." in film and film.count("Second character: the bear") == 2 and "Something orange flies past." in film
+
+
+def test_hayvan_kahramanin_yanindaki_de_karededir():
+    aslan = "An old lion with a grey-streaked mane, a torn left ear. A dry savannah at dusk, cracked earth."
+    film = cizilir(f"{aslan} Second character: the hare, a small brown hare with very long ears and a white tail. A hare hops up to his paws. Medium shot, side view, static. ||| "
+                   f"{aslan} The king has not eaten for nine days. Two heads bend over the same puddle. The smaller one drinks first. Medium wide shot, eye-level, both of them whole in the frame.")
+    assert "The hare drinks first." in film and film.count("Second character: the hare") == 2 and "has not eaten" not in film
+
+
+def test_donen_guvercin_ve_ucuncu_yolcu_ana_esyadir():
+    bas = "A garbage truck driver named Rosa, about forty-six, a black ponytail, wearing an orange jacket, grey trousers and black boots. A wet city street, street lamps."
+    film = cizilir(f"{bas} Key object: the teddy bear, an old brown teddy bear with one button eye. She wipes the teddy bear. Medium shot, side view, static. ||| {bas} From now on the truck has a third passenger, tied to the grille. Medium shot, eye-level, static.")
+    assert "the truck has the teddy bear, tied to the grille" in film and film.count("Key object: the teddy bear") == 2
+    film = cizilir(f"{bas} Key object: the pigeon, a white pigeon with feathered feet. The pigeon sleeps in her hands. Medium shot, side view, static. ||| {bas} One comes back, circles twice and lands on her head. Medium shot, eye-level, static.")
+    assert "The pigeon comes back, circles twice" in film and film.count("Key object: the pigeon") == 2
+
+
+def test_farenin_yirtik_paltosu_post_degildir():
+    assert "its coat torn from collar to hem" in k.benzetmesiz("The mouse bursts in, its coat torn from collar to hem.") and "its wet fur" in k.benzetmesiz("The mouse shakes its wet coat.")
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("He throws his head back and laughs like a little boy.", "He throws his head back and laughs."), ("She sleeps like a baby while the rain falls.", "She sleeps while the rain falls."),
+    ("They giggle like children, covered in dust.", "They giggle, covered in dust."), ("He looks like a king.", "He looks like a king."), ("She is dressed like a boy.", "She is dressed like a boy."),
+    ("He raises the broom like a sword.", "He raises the broom like a sword."), ("It cries like a child's toy.", "It cries like a child's toy."),
+])
+def test_kisiye_benzetme_kisiyi_degistirmez(once, sonra):
+    assert k.benzetmesiz(once) == sonra
