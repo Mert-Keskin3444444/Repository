@@ -4311,6 +4311,8 @@ def test_esyanin_ve_ikinci_kisinin_gorselinde_filmin_manzarasi_yok():
     ("the doll, an old rag doll with yarn hair", "He sits down and stuffs white cotton into the torn side of the doll."),
     ("the radio, an old wooden radio", "He unscrews the back of the old radio."),
     ("the letter, a small folded yellow letter", "He hides the letter inside the dough."),
+    ("the bowl, a black ceramic bowl", "He sets the bowl in front of the customer."), ("the watering can, a dented green watering can", "He waters a small sunflower."),
+    ("the newspapers, a bundle of folded newspapers", "He waves a newspaper and shouts to the passers-by."),
 ])
 def test_ustunde_calisilan_esya_ana_kareye_konmaz(nesne, olay):  # 1 Ocak: el işi yapılan hamur gibi, ana karedeki ikincisi sahneye kopyalanmasın
     assert k.elde_tasinir("An old man in his late 60s, short white beard, wearing a brown wool sweater. A small village workshop with stone walls.", [olay, "He smiles."], nesne)
@@ -4321,6 +4323,7 @@ def test_ustunde_calisilan_esya_ana_kareye_konmaz(nesne, olay):  # 1 Ocak: el i�
     ("the mirror, a tall silver mirror", "He pulls the boy away from the mirror."), ("the box, a large wooden box", "He pushes the box across the floor."),
     ("the carpet, a red wool carpet", "He knots new red wool into the burned hole of the carpet."), ("the cane, a dark walnut cane", "He leans on the cane."),
     ("the lantern, a small brass lantern", "He wipes his hands and walks past the lantern."),
+    ("the watering can, a green watering can", "He looks at the water in the pond."), ("the newspapers, a bundle of folded newspapers", "He sits beside a stack of old newspapers."),
 ])
 def test_yerinde_duran_esya_ana_karede_kalir(nesne, olay):
     assert not k.elde_tasinir("An old man in his late 60s, short white beard, wearing a brown wool sweater. A small village workshop with stone walls.", [olay, "He smiles."], nesne)

@@ -3102,7 +3102,7 @@ _TEZGAH_ESYASI = re.compile(r"\b(?:cane|walking stick|crutch|umbrella|parasol|ki
 # "He shaves the old man's cheek with the razor", "She puts the lamp on the sill": alet eldedir, yeri değişen eşya da ana karedeki yerinde durmaz
 _ALET_ESYA = re.compile(r"\b(?:knife|dagger|razor|shovel|spade|hoe|rake|pickaxe|axe|hatchet|hammer|mallet|saw|chisel|file|scissors|shears|pliers|wrench|screwdriver|needle|(?:paint)?brush|pen|pencil|quill|broom|"
                         r"comb|spoon|ladle|key|cane|stick|flashlight|torch|lantern|oar|paddle|fishing rod|whip|sword|bow|hose|bucket|cloth|towel|rag)$", re.I)
-_YERI_DEGISIR = r"(?:(?:put|plac|lay|hang|bring|hand|offer|deliver)(?:e?s|ing)|putting)"
+_YERI_DEGISIR = r"(?:(?:put|plac|lay|hang|bring|hand|offer|deliver|set|serv|wav)(?:e?s|ing)|putting|setting)"
 _ASILI_ESYA = re.compile(r"\b(?:wall|grandfather|longcase|tower|station|hanging|street|ceiling|floor|mounted|phone|sand|window|post|mail|letter)\b", re.I)
 
 
@@ -3143,7 +3143,12 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
         return True
     if _ALET_ESYA.search(_ad_obegi(nesne)) and any(re.search(rf"^(?:He|She)\b[^.;]*?\bwith\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_adi(nesne))}\b(?!-)", c, re.I) for o in ozel for c in olaylar(o)):
         return True
-    return any(re.search(rf"\b{re.escape(_adi(nesne))}\s+{_ELINDE_DURUR}", o, re.I) for o in ozel) or _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}|{_YERI_DEGISIR}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
+    if re.search(r"\bwatering can\b", _ad_obegi(nesne), re.I) and any(re.search(r"\bwater(?:s|ing)\b(?!\s+can\b)", c, re.I) for o in ozel for c in olaylar(o)):
+        return True
+    ad = _adi(nesne)
+    tekil = re.sub(rf"\b{re.escape(ad)}\b", ad[:-1], nesne) if re.search(r"[^s]s$", ad) else ""       # "the newspapers, a bundle ...": "He waves a newspaper"
+    return any(re.search(rf"\b{re.escape(ad)}\s+{_ELINDE_DURUR}", o, re.I) for o in ozel) \
+        or any(_ele_alinir(n, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}|{_YERI_DEGISIR}{f'|{_ACAR}' if _adi(n) in _ACILAN else ''})") for n in (nesne, tekil) if n)
 
 
 # "The hanging stone, ... dangling from the bridge's central arch": taşın portresi ipte asılı çizildi, onu eline alan adamın karelerinde ip ve
