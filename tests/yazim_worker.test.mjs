@@ -1,7 +1,7 @@
 // "cocuk ucurtma ucuruyo" yazılsa da konu tanınır. Harf tamamlanır, sözcük değişmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duzgunYaz, ekUyumu, harfFazlasi, konusmaDili } from "../video/telegram/yazim.js";
+import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili } from "../video/telegram/yazim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 import { ozgunAd } from "../video/telegram/taninan.js";
 
@@ -57,4 +57,40 @@ test("konunun sözcüğüne karışan fazla harf atılır, bilinen sözcüğe do
   const q = harfFazlasi(p, "Kaptan geminin dümenini torununa bırakıyor");
   assert.equal(q.sahneler[1].olay, "Kaptan ellerini dümenden çeker."); assert.equal(q.sahneler[1].seslendirme, "Dümen artık torununundu."); assert.equal(q.sahneler[0], q.sahneler[0]); assert.equal(q.baslik, p.baslik);
   for (const [konu, olay] of [["Avcı kapanı kuruyor", "Avcı kaplanı görür."], ["Kız kalemini arıyor", "Kız kalemliği açar."], ["Çoban sürüsünü arıyor", "Çoban sürgüyü çeker."], ["Balıkçı ağını topluyor", "Rüzgârın sesi sislerin içinden gelir."]]) { const x = { sahneler: [{ olay, seslendirme: olay }] }; assert.equal(harfFazlasi(x, konu).sahneler[0].olay, olay, konu); }
+});
+
+test("buzdaki delik karanlıktır, uzaydaki kara deliktir", () => {
+  const p = { baslik: "Kara delikten çıkan köpek", kapak: "KARA DELİK!", ilk_yorum: "O kara delikten çıkar mıydı?", sahneler: [{ olay: "Köpek buzdaki kara deliğe düşer.", seslendirme: "Kara delik büyüyordu!" }] };
+  const q = karaDelik(p, "Göl buzunda kalan köpek");
+  assert.equal(q.baslik, "Karanlık delikten çıkan köpek"); assert.equal(q.kapak, "KARANLIK DELİK!"); assert.equal(q.ilk_yorum, "O karanlık delikten çıkar mıydı?");
+  assert.equal(q.sahneler[0].olay, "Köpek buzdaki karanlık deliğe düşer."); assert.equal(q.sahneler[0].seslendirme, "Karanlık delik büyüyordu!");
+  assert.equal(karaDelik(p, "Uzayda kara deliğe yaklaşan gemi"), p);
+  assert.equal(karaDelik({ ...p, sahneler: [{ olay: "Astronot kara deliği izler." }] }, "Son görev").baslik, p.baslik);
+});
+
+test("yarım yazılmış harf tamamlanır, doğru yazılmış söze dokunulmaz; her, at, is yabancı dil değildir", () => {
+  for (const [a, b] of [["yagmurda aglayan kadın", "yağmurda ağlayan kadın"], ["kopeğimi cok özledim", "köpeğimi çok özledim"], ["karisini kaybeden adam her sabah cay demliyor", "karısını kaybeden adam her sabah çay demliyor"], ["yarali at kacti", "yaralı at kaçtı"], ["is yerinde uyuyan adam", "iş yerinde uyuyan adam"], ["gol buzunda kalan kopek", "göl buzunda kalan köpek"], ["gol atan cocuk", "gol atan çocuk"], ["kor adamin ruyasi", "kör adamın rüyası"],
+    ["kor atesin basinda oturan coban", "kor ateşin başında oturan çoban"], ["terk edilmis koy", "terk edilmiş köy"], ["sakin bir koy", "sakin bir koy"], ["hic yaslanmayan kral", "hiç yaşlanmayan kral"], ["duvara yaslanan adam", "duvara yaslanan adam"], ["Omer dedenin saati", "Ömer dedenin saati"], ["hergun ayni bankta oturan adam", "her gün aynı bankta oturan adam"]]) assert.equal(duzgunYaz(a), b, a);
+  for (const x of ["Yaşlı balıkçı sakat martıyı iyileştirir", "Dişini çeken dişçi", "Ciğerini kediye veren kasap", "Kristal kadehi taşıyan garson", "Olumsuz yanıtı bekleyen genç kız", "Ayşe ile Cem'in düğünü", "Küçük Can denizde kaybolur", "Askıya alınan şapka", "Kırık metalin sesini duyan usta", "the last tree on earth", "a man and a dog", "an old man at the lighthouse", "Sıcak çorba", "Çabucak büyüyen fidan", "Kucağında bebeğiyle koşan anne"]) assert.equal(duzgunYaz(x), x, x);
+});
+
+test("doğru yazılmış konu bozulmaz: iki okunuşu olan söz Türkçe harfli konuda yazıldığı gibi kalır (977 denetimi)", () => {
+  for (const k of ["yas tutan kadının ağıdı", "duş alan şoför", "mesela küçük bir kız", "haziran gecesi ışık", "garanti isteyen müşteri", "gecikmiş tren ve çocuk", "mandalina satan çocuk", "kul hakkı yiyen müdür", "kir içindeki küçük kız", "organik ürün satan çiftçi", "yavrucak annesine koşuyor", "hac yolundaki yaşlı çift", "köyde karantina günü"]) assert.equal(duzgunYaz(k), k);
+  for (const [k, y] of [["haziran aksami", "haziran akşamı"], ["dus alan adam", "duş alan adam"], ["dus goren adam", "düş gören adam"], ["yas tutan adam", "yas tutan adam"], ["yasli adam", "yaşlı adam"], ["koye dondu", "köye döndü"], ["gol dondu", "göl dondu"], ["babasi olmus cocuk", "babası ölmüş çocuk"], ["kizin hayati degisir", "kızın hayatı değişir"], ["hac yolculugu", "hac yolculuğu"], ["ucuz otel", "ucuz otel"], ["polis uniformasi", "polis üniforması"], ["cabucak kosan cocuk", "çabucak koşan çocuk"], ["elini ari soktu", "elini arı soktu"]]) assert.equal(duzgunYaz(k), y);
+});
+
+test("konuşma dilindeki gelecek zaman eylemin ünlüsünü yutmaz (977 denetimi)", () => {
+  for (const [k, y] of [["başlıcak dedi", "başlayacak dedi"], ["ağlıcak gibi", "ağlayacak gibi"], ["dinlicek kimse", "dinleyecek kimse"], ["oynıcak çocuk", "oynayacak çocuk"], ["okucak kız", "okuyacak kız"], ["yürücek yol", "yürüyecek yol"], ["görücek gün", "görecek gün"], ["gidicem köye", "gideceğim köye"], ["yapıcaz çocuklar", "yapacağız çocuklar"], ["öğretcem sana", "öğreteceğim sana"], ["aglicak gibi duran kiz", "ağlayacak gibi duran kız"]]) assert.equal(duzgunYaz(k), y);
+  for (const k of ["sıcak çorba", "hocam çok güzel", "kucağında çocuk", "kızcağız üşüdü", "periyodu uzun yıldız"]) assert.equal(duzgunYaz(k), k);
+});
+
+test("iste- kökü bozulmaz, iki okunuşlu söz ek alınca da yazıldığı gibi kalır, -sın eki -şın olmaz (977 denetimi, ikinci tur)", () => {
+  for (const [k, y] of [["sorun istemiyorum", "sorun istemiyorum"], ["bunu istemeyen cocuk", "bunu istemeyen çocuk"], ["isteyen adam", "isteyen adam"], ["iste o kadin", "işte o kadın"], ["kopyalıcam", "kopyalayacağım"], ["yakalıcak", "yakalayacak"], ["kalıcam burada çocuk", "kalacağım burada çocuk"]]) assert.equal(duzgunYaz(k), y);
+  for (const k of ["yasalar çok değişti", "yasaya karşı gelen kadın", "maliye müfettişi şaşırdı", "buyurun küçük hanım", "ahiret düşüncesi", "köyün doğusunda", "sen uzmanısın", "sen dostusun gözüm", "editörüsün", "senaristisin güzel", "işi aksamada çözen şef"]) assert.equal(duzgunYaz(k), k);
+  assert.equal(duzgunYaz("kirmizi çiçek"), "kırmızı çiçek");
+});
+
+test("uzun ve tekrarlı söz yazım kuralını kilitlemez; harfsiz yasa, maliye, buyurun bozulmaz (977 denetimi, üçüncü tur)", () => {
+  const bas = process.hrtime.bigint(); for (const x of ["İ", "a", "ılı", "ıc"]) duzgunYaz(x.repeat(6000)); assert.ok(Number(process.hrtime.bigint() - bas) / 1e6 < 400);
+  for (const [k, y] of [["yasalar cok degisti", "yasalar çok değişti"], ["maliye mufettisi", "maliye müfettişi"], ["buyurun kucuk hanim", "buyurun küçük hanım"], ["yasayan olu", "yaşayan ölü"], ["baslicaklar", "başlayacaklar"], ["okuyucaz", "okuyacağız"], ["cocuk yavrucak", "çocuk yavrucak"]]) assert.equal(duzgunYaz(k), y);
 });

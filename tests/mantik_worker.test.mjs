@@ -125,7 +125,7 @@ test("hikâyeyi okuyan hakem kusur bulmasa da kimyasalı ve filmde olmayan soruy
     { olay: "Demirci şişeyi beze sarıp ocağa yürür.", seslendirme: SOZLER[0] }, { olay: "Şişeyi ocağın demirine vurup kırar.", seslendirme: SOZLER[1] },
     { olay: "Kırık şişeden kalanı tencereye döker.", seslendirme: "Kükürt, tenceredeki o şifalı karışımı kaynatmak için tek çareydi." },
   ] };
-  const [okunan, [istek]] = await groqla(hakem, () => hikayeOku(ENV(), "Yaşlı demirci ocağını söndürmemeye çalışır", hikaye, "duygu", [], 9000));
+  const [okunan, [istek]] = await groqla(hakem, () => hikayeOku(ENV(), "Yaşlı usta ocağını söndürmemeye çalışır", hikaye, "duygu", [], 9000));
   assert.deepEqual(okunan.kusurlar, ["olmaz", "soru"]);
   assert.match(okunan.notlar[0], /Bu kimyasal zehirdir/);
   assert.match(okunan.notlar[1], /neden "fırlattı" diye soruyor/);
@@ -141,7 +141,7 @@ test("hikâyeyi okuyan hakem kusur bulmasa da kimyasalı ve filmde olmayan soruy
   assert.match(cati.notlar[0], /böyle bir yer yok/);
   const kare = (konu) => goruntuIstegi(konu, { kurgu: { kahraman: "adam" }, sahneler: Array(3).fill({ olay: "Adam ilerler.", seslendirme: "Adam ilerledi!" }) }, TARZLAR.duygu, { sahne: 3, sure: 15, yayin: "short" });
   assert.match(kare(BUZ), /Konudaki iş buysa karede böyle durur, prompt'lar buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: Merdiven dik durmaz/);
-  assert.doesNotMatch(kare("Yaşlı demirci ocağını söndürmemeye çalışır"), /buysa karede/);
+  assert.doesNotMatch(kare("Yaşlı usta ocağını söndürmemeye çalışır"), /buysa karede/);
 });
 
 test("yazarın yazdığı deneme konusu editörden geçer: dört aday yazılır, sağlamı seçilir; zehirli konu adaya giremez, acelede tek konu yazılır", async () => {

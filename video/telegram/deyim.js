@@ -122,7 +122,7 @@ export const soyutlar = (konu) => {
 /** Hikâye yazarına. */
 export const soyutSatiri = (konu, sec = (d) => d[Math.floor(Math.random() * d.length)]) => {
   const x = soyutlar(konu);
-  return x.length ? `Konu yalnız bir duygunun adıdır; onu sen tek, somut ve gözle görülen bir olaya çevir. ${x.map((y) => y.ilke).join(" ")} Bu türden bir iş örneği: ${sec(x.at(-1).isler)}. Örneği aynen yazma, kahramanına uyan başka bir iş kur. Duygunun adı olaylarda ve sözlerde geçmez, yalnız başlıkta geçebilir.\n` : "";
+  return x.length ? `Konu yalnız bir duygunun adıdır; onu sen tek, somut ve gözle görülen bir olaya çevir. ${x.map((y) => y.ilke).join(" ")} Bu türden bir iş örneği: ${sec(x.at(-1).isler)}. Örneği aynen yazma, kahramanına uyan başka bir iş kur. Kimse kendi bedeninden ya da takma uzvundan parça kesip vermez; verilen, vazgeçilen şey elde tutulan bir eşyadır. Duygunun adı olaylarda ve sözlerde geçmez, yalnız başlıkta geçebilir.\n` : "";
 };
 /** "Düğümleri kan ter içinde çözer": olay cümlesindeki kan, karede yara olur. Yalnız olay değişir, söz kalır. */
 export const kansizTer = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.olay === "string" ? { ...x, olay: x.olay.replace(/(?<!\p{L})kan(\s+ter\s+içinde)/giu, (y, k) => (y[0] === "K" ? k.trim().replace(/^t/, "T") : k.trim())) } : x)) } : p);
