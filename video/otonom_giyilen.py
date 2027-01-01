@@ -59,6 +59,7 @@ _YALIN = "|".join([*_TAKMAK, *_ALMAK, "don", "wear", "button", "zip", "help", "d
 _BIRI = r"(?:(?P<{0}kendi>himself|herself|itself|themselves)|(?P<{0}zamir>him|her|them)|(?P<{0}kisi>(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?[\w-]+))"
 _ICINE = (_cekimler("step", "climb", "slip", "slide", "push", "shrug", "get", "wriggle", "squeeze", "change", "struggle", "pull", "zip")
           + r"\s+(?:(?:(?:him|her|it)self|(?:his|her|its|their)\s+(?:[\w-]+\s+)?(?:foot|feet|hands?|arms?))\s+)?(?:back\s+)?into")
+_DISINA = r"\b(?:steps?|stepping|climbs?|climbing|slips?|slipping|wriggles?)\s+out\s+of"
 _KENDI_GIYER = [re.compile(x + r"\s*$", re.I) for x in (
     rf"{_TAKAR}\s+(?:back\s+)?on(?:\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){{1,4}}and)?",        # "puts on a fake beard and a wide black hat"
     _cekimler("don"), r"(?:\b(?:is|are)\s+(?:now\s+|still\s+)?)?\b(?:wears?|wearing)",
@@ -78,7 +79,7 @@ _USTUNE = re.compile(
     r"\s+(?:(?:back|down|up|low|tight|tightly|snugly|firmly|gently|carefully|slowly|warmly)\s+){0,2}(?:on|onto|over|around|about|across)\s+(?:(?P<iye>his|her|its|their)\s+(?P<oz>own\s+)?(?:(?!and\b)\w+\s+){0,2}?(?P<beden>\w+)|"
     r"(?P<sahip>(?:(?:the|his|her|their)\s+)?(?:[\w-]+\s+){0,3}?[\w-]+)['’]s\s+(?:\w+\s+){0,2}?(?P<beden2>\w+)|(?P<kendi>himself|herself|itself|themselves)|(?P<zamir>him|her|them)|(?P<kisi>the\s+(?:[\w-]+\s+){0,3}?[\w-]+))"
     r"(?=\s*[,.;!]|\s*$|\s+(?:and|as|while|with|before|then|to|in|at|until|so|against|from|under)\b)", re.I)
-_CIKAN_FIIL = re.compile(rf"(?:(?:{_TAKAR}|{_ALIR})(?:\s+(?:up|off|back|out\s+of|down))?(?:\s+(?:him|her|them|the\s+(?:[\w-]+\s+){{0,2}}?[\w-]+))?|\b(?:steps?|stepping|climbs?|climbing|slips?|wriggles?)\s+out\s+of|\bwithout)\s*$", re.I)
+_CIKAN_FIIL = re.compile(rf"(?:(?:{_TAKAR}|{_ALIR})(?:\s+(?:up|off|back|out\s+of|down))?(?:\s+(?:him|her|them|the\s+(?:[\w-]+\s+){{0,2}}?[\w-]+))?|{_DISINA}|\bwithout)\s*$", re.I)
 _BASTIRIR = re.compile(_cekimler("hold", "clutch", "press", "push", "pull", "tug", "slide") + r"\s*$", re.I)           # "holds her hat against the wind": başındadır
 _TUTAR = re.compile(rf"(?:{_cekimler('hold', 'clutch', 'grip', 'press', 'push', 'adjust')})(?:\s+(?:up|back))?\s*$", re.I)
 _YERINDE = re.compile(r"\s+(?:(?:down|tight)\b|in\s+place\b|(?:on|onto|to|against|over)\s+(?:his|her|its|the)\s+(?:head|face|hair|ears|shoulders)\b|(?:against|in)\s+the\s+(?:wind|gale|storm|rain))", re.I)
@@ -114,7 +115,7 @@ def _acik(metin: str, cogullar: str = "", adlar: str = "", onceki: str = "") -> 
         metin = re.sub(rf"(\b(?:they|both|and|then{cogullar})\s+|,\s+)((?:(?:both|\w+ly|then)\s+)?)({_YALIN})\b", lambda m: m[1] + m[2] + _genis(m[3]), metin, flags=re.I)
     metin = f"{onceki} {metin}".strip()
     parcalar, bas = [], len(metin) - len(metin[len(onceki):].lstrip()) if onceki else 0
-    for m in re.compile(rf"(?:(?:{_TAKAR}|{_ALIR})\s+(?:on\s+|off\s+)?|{_ICINE}\s+)(?P<onu>it|them)\b(?!\s+(?:slow(?:ly)?|easy|all|in)\b)", re.I).finditer(metin, bas):
+    for m in re.compile(rf"(?:(?:{_TAKAR}|{_ALIR})\s+(?:on\s+|off\s+)?|{_ICINE}\s+|{_DISINA}\s+)(?P<onu>it|them)\b(?!\s+(?:slow(?:ly)?|easy|all|in)\b)", re.I).finditer(metin, bas):
         anilan = [*_GIYSI.finditer(metin, 0, m.start())]
         son = anilan[-1:]
         while m["onu"].lower() == "them" and son and len(son) < len(anilan) and re.fullmatch(r"\s*(?:,\s*(?:and\s+)?|and\s+)", metin[anilan[-len(son) - 1].end():son[0].start()], re.I):
@@ -214,12 +215,16 @@ def _sifati(m: re.Match) -> str:
     return re.sub(r"\b(?:same|other|second|first|last|matching)\s+", "", f"{m['nasil'] or m['sade'] or ''}", flags=re.I).strip()
 
 
-def giyim(ozel: str, kisiler: dict[str, str]) -> list[Giyim]:
-    """Sahnede sırasıyla giyilenler ve çıkanlar."""
+# Önceki sahnedeki giysiye bakan zamir: "gives them to the merchant. ||| The merchant puts them on." Yalnız giyme ve çıkarma sözünde, "He grabs it" başka bir şeydir
+_DUNKU = re.compile(rf"\b(?:it|them)\s+(?:back\s+)?(?:on|off){_DURUR}|\b(?:into|out\s+of)\s+(?:it|them)\b", re.I)
+
+
+def giyim(ozel: str, kisiler: dict[str, str], dun: str = "") -> list[Giyim]:
+    """Sahnede sırasıyla giyilenler ve çıkanlar. dun: önceki sahnelerde adı geçen son giysi, "the cap"."""
     isler, cogullar, adlar = [], "".join(f"|{_adlari(ad, t)}" for ad, t in kisiler.items() if cogul(t)), "|".join(_adlari(ad, t) for ad, t in kisiler.items())
     onceki = daha_once = ""
     for cumle in _cumleler(ozel):
-        c = _acik(cumle, cogullar, adlar, f"{daha_once} {onceki}".strip())          # "The guard takes off his cap. The boy laughs. He puts it back on."
+        c = _acik(cumle, cogullar, adlar, f"{f'{dun}.' if dun and _DUNKU.search(cumle) else ''} {daha_once} {onceki}".strip())          # "The guard takes off his cap. The boy laughs. He puts it back on."
         gruplar: list[list[re.Match]] = []
         for m in _GIYSI.finditer(c):                    # "the helmet and the gloves" tek iştir
             if gruplar and re.fullmatch(r"\s*(?:,\s*(?:and\s+)?|and\s+)?", c[gruplar[-1][-1].end():m.start()], re.I):
@@ -323,6 +328,7 @@ def giyilen_hafizasi(prompt: str) -> str:
     nesneler = list(dict.fromkeys(m[0].strip() for s in sahneler if (m := NESNE.search(s))))
     ustunde: dict[str, dict[str, tuple[str, str, str, str]]] = {}      # kişi -> giysi ("helmet") -> (yeri, yazıldığı ad, giyildiği mekân, tek eldivenin eli)
     sifatlar: dict[str, list[str]] = {}
+    dun = ""
     for i, o in enumerate(ozel):
         kisiler = {_ad(t): t for t in (kahraman, ikinciler[i], ucunculer[i]) if t and _ad(t)}
         if len(kisiler) < sum(map(bool, (kahraman, ikinciler[i], ucunculer[i]))):
@@ -338,7 +344,7 @@ def giyilen_hafizasi(prompt: str) -> str:
                     ustunde[ad] = {x: y for x, y in ustunde.get(ad, {}).items() if not _YUZU_ORTER.search(x)}
         for ad in kisiler:
             ustunde[ad] = {x: y for x, y in ustunde.get(ad, {}).items() if not (_EVDE.search(yerler[i]) and y[2] != yerler[i] and _YUZU_ORTER.search(x)) and not (x == "blanket" and _HIZLI.search(o))}
-        isler, anilan = giyim(o, kisiler), {_teki(m["ne"]) for m in _GIYSI.finditer(o)}
+        isler, anilan = giyim(o, kisiler, dun), {_teki(m["ne"]) for m in _GIYSI.finditer(o)}
         no = _kadraj_no(tek_olcek(o, kahraman), kahraman)
         for ad, tarif in kisiler.items() if no != AYRINTI and not _ONCE.search(o) else ():
             burada = ad != _ad(kahraman) or re.search(rf"\b(?:{_adlari(ad, tarif)}|{_ZAMIR.get(_cinsi(tarif), 'it|its|they|their|them')})\b", o, re.I)
@@ -360,6 +366,7 @@ def giyilen_hafizasi(prompt: str) -> str:
                 metin = _ana_esya_yaz(metin, o, esya)
             if len(metin) <= EN_UZUN:
                 yeni[i] = metin
+        dun = next((f"the {m['ne']}" for m in reversed([*_GIYSI.finditer(o)])), dun)
         if _ONCE.search(o):                                             # geçmişte giydiği bugün üstünde değildir
             continue
         for m in _GIYSI.finditer(o):

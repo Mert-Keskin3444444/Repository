@@ -82,12 +82,13 @@ _GIYER = re.compile(r"The (?P<kim>[\w'’-]+(?: [\w'’-]+)??) wears the (?:[\w'
 def _takan(ozel: str, ad: str, sahibi: str, kisiler: dict[str, str], alan: str = "") -> str:
     """Çıkmış giysiyi bu sahnenin sonunda başında ya da üstünde taşıyan kişi: "She puts the cap on his head", "The guard puts the coat back on". Kimse giymediyse boş."""
     from otonom_denetci import _RENK
-    from otonom_giyilen import _adlari, _cinsi, _eline_alan, giyim
+    from otonom_giyilen import _DUNKU, _adlari, _cinsi, _eline_alan, giyim
 
-    if not re.search(rf"\b(?:{ad}|{ad[-4:]})\b", ozel, re.I):
+    dun = f"the {ad}"
+    if not re.search(rf"\b(?:{ad}|{ad[-4:]})\b", ozel, re.I) and not _DUNKU.search(ozel):
         return ""
     cumleler, ayni = _cumleler(ozel), lambda y: bool(y.ne) and (ad == y.ne or ad.endswith(y.ne))
-    isler = [y for y in giyim(ozel, kisiler) if ayni(y)]
+    isler = [y for y in giyim(ozel, kisiler, dun) if ayni(y)]
     if not isler or not isler[-1].giydi:
         return ""
     son = isler[-1]
@@ -97,12 +98,19 @@ def _takan(ozel: str, ad: str, sahibi: str, kisiler: dict[str, str], alan: str =
     if tarifte and renk - tarifte or kim != sahibi and re.search(rf"\b(?:an?|another|(?:his|her)\s+own)\s+(?:[\w-]+\s+){{0,4}}?{ad}\b", ozel, re.I):
         return ""
     # "She puts the cap on his head. The wind blows it off again."
-    n = next((n for n in range(1, len(cumleler)) if sum(map(ayni, giyim(" ".join(cumleler[:n]), kisiler))) >= len(isler)), len(cumleler))
+    n = next((n for n in range(1, len(cumleler)) if sum(map(ayni, giyim(" ".join(cumleler[:n]), kisiler, dun))) >= len(isler)), len(cumleler))
     # "The merchant sets the sandals in front of the small feet. He puts them on": tüccar da çocuk da erkekse, kimseye verilmemiş sandalı sahibi giyer (Timbuktu, 95. tur).
-    # "The merchant picks up the sandals. He puts them on": eline alan giyer
-    if kim and kim != sahibi and son.kimler == son.yapan and _cinsi(kisiler[sahibi]) in ("", _cinsi(kisiler[kim])) and re.search(r"\b(?:he|she)\b", c := cumleler[n - 1], re.I) \
-            and not re.search(rf"\b(?:{_adlari(kim, kisiler[kim])})\b", c, re.I) and not (n > 1 and _eline_alan(c, cumleler[n - 2], ad, kim, kisiler)) and not {alan, _alan(ozel, ad, sahibi, kisiler)} & (set(kisiler) - {sahibi}):
-        kim = sahibi
+    # "The merchant picks up the sandals. He puts them on": eline alan giyer. "The desert man sets the sandals down. He puts them on": önüne koyan tanınmasa da giymez
+    c, once = cumleler[n - 1], cumleler[n - 2] if n > 1 else ""
+    zamir = re.search(r"\b(he|she)\b", c, re.I)
+    if son.kimler == son.yapan and zamir and not any(re.search(rf"\b(?:{_adlari(k, t)})\b", c, re.I) for k, t in kisiler.items()):
+        uyar = [k for k, t in kisiler.items() if _cinsi(t) in ("", zamir[1].lower())]
+        verilen = next((k for k in (_alan(ozel, ad, sahibi, kisiler), alan) if k in uyar and k != sahibi), "")
+        if verilen and not re.search(r"\bback\b|\bagain\b", c, re.I):                # "gives them to the merchant. ||| He puts them on": alan giyer; "puts it back on" sahibidir
+            kim = verilen
+        elif not verilen and kim != sahibi and sahibi in uyar and (not _eline_alan(c, once, ad, kim, kisiler) if kim else re.search(
+                rf"\b(?:sets?|puts?|plac(?:es?|ing)|lays?|holds?\s+out|offers?|slides?|pushes|brings?|returns?|drops?|leaves?|hands?|gives?)\b[^.]*\b(?:{ad}|them|it)\b", once, re.I)):
+            kim = sahibi
     return "" if ad in cikardigi(kisiler[sahibi], " ".join(t for k, t in kisiler.items() if k != sahibi), " ".join(cumleler[n:])) else kim
 
 
@@ -149,9 +157,12 @@ def _giysiler(prompt: str) -> str:
     kahraman, _, ozel, son, _ = yerlere_ayir(sahneler)
     if not kahraman:
         return prompt
+    from otonom_giyilen import _GIYSI, _TAKILAN, _gorunur, giyim
+
     ikinciler, ucunculer = ikinci_ayir(sahneler)[1], ucuncu_ayir(sahneler)[1]
     cikan: dict[tuple[str, str], str] = {}          # (sahibi, giysi) -> alan kişi ya da ""
     sozu: dict[tuple[str, str], str] = {}
+    takti: set[tuple[str, str]] = set()             # alan onu yalnız elinde tutmuyor, giydi
     for i, o in enumerate(ozel):
         kisiler = {_ad(t): t for t in (kahraman, ikinciler[i], ucunculer[i]) if t and _ad(t)}
         burada = {(ad, x) for ad, t in kisiler.items() for x in cikardigi(t, " ".join(y for z, y in kisiler.items() if z != ad), o)}
@@ -171,6 +182,9 @@ def _giysiler(prompt: str) -> str:
                 continue
             if ayrinti:
                 continue
+            # "The boy slips out of it.": alan da çıkardı, artık kimsenin üstünde değil
+            if not takan and alan in kisiler and re.search(r"\b(?:off|out\s+of|remov\w+|sheds?)\b", o, re.I) and (z := [y for y in giyim(o, kisiler, f"the {x}") if y.ne and x.endswith(y.ne)]) and not z[-1].giydi and alan in z[-1].kimler:
+                cikan[sahibi, x] = alan = ""
             if sahibi in kisiler:
                 sahneler[i] = _ekle(sahneler[i], son, f"The {sahibi} is without the {x}.")
             if takan:
@@ -179,6 +193,12 @@ def _giysiler(prompt: str) -> str:
                 # Giyilenler hafızasının "The girl wears the cap." cümlesi aynı kasketi ikinci kez, tarifsiz söyler
                 giyer, sozlu = (lambda c: (m := _GIYER.fullmatch(c)) and m["kim"] == alan and m["ne"].lower() == x), re.fullmatch(f"{_BASLIK_ADI}|{_MONT_ADI}", x, re.I)
                 sahneler[i] = " ".join(c if not giyer(c) else f"The {alan} wears the {sozu[sahibi, x]}." for c in _cumleler(sahneler[i]) if not (sozlu and giyer(c)))
+                if takan:
+                    takti.add((sahibi, x))
+                elif not sozlu and (sahibi, x) in takti and (m := _GIYSI.search(f"the {x}")) and _gorunur(next(y for y in _TAKILAN if m[y]), _kadraj_no(tek_olcek(o, kahraman), kahraman), o):
+                    onsuz = f"The {sahibi} is without the {x}."
+                    for c in (f"The {alan} wears the {sozu[sahibi, x]}.", onsuz):          # ikinci çağrıda da aynı sıra
+                        sahneler[i] = _ekle(" ".join(y for y in _cumleler(sahneler[i]) if y != onsuz), son, c)
                 if sozlu:                                                   # sandal omza sarılmaz: onun cümlesi "wears" olarak kalır
                     sahneler[i] = _ekle(sahneler[i], son, GIYDI[not re.fullmatch(_BASLIK_ADI, x, re.I)].format(giysi=sozu[sahibi, x], kim=alan))
         for sahibi, x in burada:
