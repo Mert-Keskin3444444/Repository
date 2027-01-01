@@ -574,6 +574,9 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   for (const x of ["He opens the small wooden box on the stone pedestal, his expression softening into realization", "He kneels in the deep snow, digging with both hands"]) assert.match(yaz(x, YURUYUS).metin, /whole face(?: and both hands in the frame)?, gentle push-in\.|gentle push-in, (?:the whole face and both hands|him and the boy both whole) in the frame\./, x);
   for (const x of ["He heaves his entire weight against the ancient column from left to right, shoulders straining", "He kneels on the wooden boat, pulling the boy close with one arm", "He settles back as the lamp glows, shoulders dropping", "He pulls his wool cap off and bows his head", "He holds the glowing crystal in both hands, leaning toward the massive head", "He leans over the sleeping baby, breath held"]) assert.match(yaz(x, YURUYUS).metin, /whole face(?: and both hands in the frame)?, gentle push-in\.|gentle push-in, (?:the whole face and both hands|him and the boy both whole) in the frame\./, x);
   for (const x of ["He leans his shoulder into the wind and walks along the ridge", "He pulls the scarf close to his chin, boots digging into the mud", "He sits back on the horse as it trots along the shore", "He sinks into the water and swims toward the raft", "He grips the reins, leaning forward as the horse tears across the plain", "He leans down over the handlebars, legs pumping", "He holds the lamp high, bending low as he moves down the tunnel"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
+  // Diz çökenin yönü elindeki işindir (244. deneme): "toward the path" onu yürütmez. Kızakta diz çöken, kalkıp koşan yol alır.
+  assert.doesNotMatch(yaz("He kneels in the thick sludge, placing the wooden pieces one by one in front of the boy from right to left toward the path", YURUYUS).metin, /walking speed/);
+  for (const x of ["He kneels on the sled, sliding down toward the village", "He kneels, then rises and walks toward the gate", "He kneels at the door. He runs toward the gate"]) assert.match(yaz(x, YURUYUS).metin, /walking speed/, x);
   for (const x of ["He opens the wooden door and steps into the hall", "He opens the umbrella as the crowd surges", "He opens his arms and heads for the finish line", "He sits on the horse, crossing the shallow river", "He sits on the wooden raft, both hands on the pole", "He looks at the folded map, brows tight", "He kneels, then crawls under the beam"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   assert.match(yaz("He pulls the loaded sled along the ridge, legs driving", { kamera: YURUYUS.kamera.replace("walking", "pulling") }).metin, /in front of him at walking speed/);
   assert.match(yaz("He rolls out dough on the wooden counter, flour puffing", { kamera: YURUYUS.kamera.replace("walking", "working") }).metin, /showing the whole face, gentle push-in|shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
@@ -790,6 +793,8 @@ test("sözlerin genç dediği kahraman kırkına yakın çizilmez, dev kumaşa k
   assert.match(yaz("genç terzi", { karakter: TERZI.replace("short dark hair", "short grey hair") }), /in his late 30s/);
   // 199. deneme: "Genç saat ustası" kırlaşan şakaklı bir adamdı.
   for (const k of ["Genç saat ustası", "genç köy öğretmeni", "genç balık satıcısı", "genç arkeolog"]) assert.match(yaz(k, { karakter: TERZI.replace("short dark hair", "short dark hair with slight graying at temples") }), /in his mid 20s[^.]*short dark hair(?=,)/, k);
+  for (const k of ["genç dağ rehberi", "genç öğretmen", "genç bir berber", "genç çoban", "Genç mucit Ali"]) assert.match(yaz(k), /in his mid 20s/, k); // 244. deneme
+  assert.match(yaz("Genç mucit Nikola Tesla"), /A man in his (?!mid 20s)/); // adı soyadı belli kişi kendi yaşındadır
   assert.match(yaz("genç kızın ustası"), /in his late 30s/);
   assert.match(yaz("genç terzi", { karakter: TERZI.replace("late 30s", "early 30s") }), /in his early 30s, lean build, weathered face/);
   assert.match(yaz("genç terzi"), /a colossal, billowing sheet of lavender silk, incredibly lightweight, catching the wind/);
@@ -1365,4 +1370,10 @@ test("dünyanın söylediği yer sahnede bir daha yazılmaz, kapalı gökten alt
   assert.ok(/soft pale rays hitting the floor/.test(m) && !/golden rays/.test(m), m.slice(0, 900));
   assert.ok(/The flour jar is on the left\./.test(dene("The stone stove stands on the right, the flour jar on the left.", D)));
   assert.ok(/soft golden rays hitting the floor/.test(dene("She waits.", D.replace("gray sky visible outside", "sunset outside"))));
+});
+
+test("finalde işi yapan hayvan sahneyi açar, kahraman ona bakar; yalnız yüzü anlatan cümle öne geçmez (244. deneme, 40. paket)", () => {
+  const son = (prompt) => { const p = paket({ karakter: "A man in his mid 20s, lean build, hazel eyes, short dark hair, wearing a moss green canvas jacket, dark trousers and brown boots", ikinci: { ad: "the donkey", tarif: "a small donkey with a grey coat, long ears and a white muzzle" } }, { prompt }); return olc(p).metin; };
+  assert.match(son("The donkey steps onto the wooden planks, lifting its hooves from the mud. His face relaxes into a relieved smile. Medium wide shot, eye-level."), /He watches as the donkey steps onto the wooden planks, lifting its hooves from the mud\. His face relaxes/);
+  assert.match(son("The donkey stands in the yard. He strokes its neck with one hand. Medium wide shot, eye-level."), /He strokes its neck with one hand\. The donkey stands in the yard/);
 });
