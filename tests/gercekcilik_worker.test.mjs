@@ -1220,6 +1220,13 @@ test("aynı sahnede kendi işini yapan ikinci kişi ve asıl olay yüz çekimind
   assert.match(orta("He tightens the small bolts on the brass lamp", null, KAMERASIZ), /Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame/);
 });
 
+test("eşyayı kahramana tutan çocuk yüz çekiminde kadraj dışında kalmaz (35. deneme)", () => {
+  const KIZ = { ad: "the girl", tarif: "a young girl around eight, braided auburn hair, wearing a green wool dress and brown boots" };
+  const film = (ilk) => olc({ ...paket({ dunya: "A dry open yard under a pale overcast sky. The stone pen stands on the left, the low wall stands on the right.", ikinci: KIZ }), sahneler: ["He sits on the low wall, breathing slowly", "He stares at the horizon", "He sits down, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: i === 1 ? `${ilk}. The dust drifts in the light. Close-up of the face, 50mm lens` : `${x}. Medium wide shot, 50mm lens` })) }, "tarih", "Dede torununun getirdiği kuşa bakar").sahneler[1].prompt;
+  for (const x of ["He tilts his head as the girl holds up a small wooden bird", "He smiles while the girl shows him the old map"]) assert.match(film(x), /both faces in the frame/, x);
+  assert.match(film("He stares at the wall as the girl sleeps far behind"), /Close-up of the face/);
+});
+
 test("götürülen sürü ve taş yandan görünür, ayağın dibindeki iş bel üstünde kesilmez, dev eşya ve üçüncü kişi geniş çekim ister", () => {
   const KOMSU = { ad: "the neighbor", tarif: "a middle-aged man, short grey hair, wearing a blue linen tunic and brown trousers" }, KIZ = { ad: "the second neighbor", tarif: "a young woman, braided auburn hair, wearing a green wool shawl and a tan skirt" };
   const film = (ilk, { ikinci = null, ucuncu = null, sira = 0, kamera = "" } = {}) => olc({ ...paket({ dunya: "A dry open yard under a pale overcast sky. The stone pen stands on the left, the low wall stands on the right.", ikinci, ucuncu }), sahneler: ["He sits on the low wall, breathing slowly", "He stares at the horizon", "He sits down, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: i === sira ? `${ilk}. The dust drifts in the light${kamera}` : `${x}. Medium wide shot, 50mm lens` })) }, "tarih", "Çoban sürüyü ağıla sokar").sahneler[sira].prompt;

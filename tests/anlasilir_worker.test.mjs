@@ -2422,3 +2422,35 @@ test("sırttaki yük indirilene kadar sırttadır, asma köprüde eller korkuluk
   const k = ayniKopru({ dunya: "A snowy valley with a village.", sahneler: [{ prompt: "She walks across the swaying rope bridge." }, { yer: "the rope bridge suspended over the canyon", prompt: "She lunges forward. The dark canyon abyss looms behind her." }, { prompt: "She reaches the solid ground." }] }).sahneler;
   assert.equal(k[0].yer, "the rope bridge suspended over the canyon"); assert.equal(k[1].prompt, "She lunges forward. The dark canyon abyss drops away far below her."); assert.equal(k[2].yer, undefined);
 });
+
+test("yardım edenin ya da peşinden koşanın sahnesinde kahraman da görünür (22 ve 12. denemeler)", async () => {
+  const { unutulanKahraman } = await import("../video/telegram/anlasilir.js");
+  const f = (karakter, ad, esya, olay, prompt) => unutulanKahraman({ karakter, ikinci: { ad, tarif: "a boy" }, nesne: { ad: esya }, sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  const KAM = " Medium wide shot, eye-level, gentle push-in, the whole figure in the frame.";
+  assert.equal(f("A woman in her 30s", "the neighbor boy", "the silver platter", "Komşu çocuk koşup tepsinin öbür ucunu tutar.", "The neighbor boy uses both hands to steady the silver platter from the opposite side." + KAM),
+    "The neighbor boy uses both hands to steady the silver platter from the opposite side. She holds the near side of the platter, face to face with the neighbor boy. Medium wide shot, eye-level, gentle push-in, her and the neighbor boy both whole in the frame.");
+  assert.equal(f("An elderly man", "the girl", "the red bicycle", "Dede arkasından koşar.", "The girl pedals the red bicycle down the lane." + KAM),
+    "The girl pedals the red bicycle down the lane. He runs after the girl a few steps behind, his whole body in the frame. Medium wide tracking shot from the side, moving beside them at running speed, eye-level, both of them whole in the frame.");
+  // Kahraman zaten anılıyorsa, ikinci kişi tek başınaysa ya da sahne kahramanınsa dokunulmaz.
+  for (const [k, ad, e, o, m] of [["A woman", "the neighbor boy", "the silver platter", "Çocuk tepsiyi tutar.", "The neighbor boy steadies the silver platter from the opposite side as she smiles."], ["A woman", "the neighbor boy", "the silver platter", "Çocuk bekler.", "The neighbor boy waits at the gate."], ["An elderly man", "the girl", "the red bicycle", "Dede arkasından koşar.", "He runs down the lane after the red bicycle."], ["A dog", "the boy", "the ball", "Köpek peşinden koşar.", "The boy throws the ball."]]) assert.equal(f(k, ad, e, o, m), m);
+});
+
+test("odanın içinde sis olmaz, ışık kapıyı titretmez, palto ışık saçmaz; tünelin, hayaletin sisi kalır (26, 33, 82. denemeler)", async () => {
+  const { odadaSisOlmaz } = await import("../video/telegram/anlasilir.js");
+  const f = (dunya, prompt, konu = "Hemşire gece koridorda ses duyuyor", yer = "") => { const r = odadaSisOlmaz({ dunya, sahneler: [{ olay: "Hemşire yürür.", prompt, yer }] }, konu); return [r.dunya, r.sahneler[0].prompt]; };
+  assert.deepEqual(f("Interior of a dark hospital corridor with green tiles, drifting mist in the air. Night.", "She walks along the corridor. The flashlight beam cuts through the drifting mist. Thin mist swirls around her feet."),
+    ["Interior of a dark hospital corridor with green tiles. Night.", "She walks along the corridor. The flashlight beam cuts through the dark."]);
+  for (const [d, m, k] of [["Interior of an old railway tunnel, drifting mist in the air.", "He walks through the mist."], ["Interior of a hospital corridor, drifting mist in the air.", "She walks through the mist.", "Hemşire hayaletle karşılaşıyor"], ["A misty hospital garden, thin mist over the grass.", "She walks through the mist."], ["Interior of a hospital corridor at night.", "She walks along the corridor."]]) assert.deepEqual(f(d, m, k), [d, m]);
+  // Dışarıda geçen sahnenin sisi kalır.
+  assert.equal(f("Interior of a hospital room, thin mist in the air.", "She walks through the mist.", undefined, "Elsewhere, in the foggy garden")[1], "She walks through the mist.");
+  assert.equal(f("Interior of a hospital corridor at night.", "He carries the baby to the door. The heavy doors vibrate from the light's impact. A warm glow emanates from the coat's folds. He breathes hard. Medium wide shot, eye-level.")[1], "He carries the baby to the door. He breathes hard. Medium wide shot, eye-level.");
+  const sihirli = "He carries the baby to the door. A warm glow emanates from the coat's folds. He breathes hard. Medium wide shot, eye-level.";
+  assert.equal(f("Interior of a hospital corridor at night.", sihirli, "Işık saçan bebek")[1], sihirli);
+});
+
+test("köprüden taş düşerken kahraman köprüdedir, havanın ortasında değil; atlayan ve uçan havada kalır (44. deneme)", async () => {
+  const { havadaYer } = await import("../video/telegram/anlasilir.js");
+  const f = (yer, prompt) => havadaYer({ sahneler: [{ yer: "", prompt: "x" }, { yer, prompt }] }).sahneler[1].yer;
+  assert.equal(f("Elsewhere, in open air between the stone blocks", "He stands right there. A heavy grey stone falls rapidly into the misty gorge. The stone tumbles through the air."), "");
+  for (const [y, m] of [["Elsewhere, in open air between the bridge gap", "He leaps across the gap with both arms wide."], ["Elsewhere, in open air between the two cliffs", "She hangs from the rope with both hands."], ["Elsewhere, in open air above the palace garden", "The sheep stands inside the basket as it rises."], ["Elsewhere, in open air beside the steaming tracks", "The dog runs beside the rails."], ["Elsewhere, on the far bank", "He stands still."]]) assert.equal(f(y, m), y);
+});

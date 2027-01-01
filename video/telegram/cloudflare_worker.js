@@ -1889,7 +1889,7 @@ const yonEkle = (metin, dunya) =>
 // Korku senaryosunun ilk sahnesi "He runs up the steep wooden stairs", dünyası kulübenin odasıydı: gerçek görüntü modeli merdiveni hiç
 // çizmedi, adam odada dizini kaldırdı. Yazar o sahneye merdiven boşluğunu yer diye yazmıştı ama ilk sahnenin yer alanı okunmuyordu.
 // "on the rooftop structure" çatı değildir: yapı adından sonra başka ad gelmez.
-const YAPI = /\b(?:up|down|on|onto|across|over|along|through|inside|into|in)\s+(?:the|an?|his|her|its)\s+(?:[\w-]+\s+){0,3}?(stairs?|staircases?|stairwell|steps|bridge|roof(?:top)?s?|elevator|lift|tunnel|balcony|corridor|hallway)(?=[,.]|$|\s+(?:as|and|while|with|towards?|in|of|to|that|by|at|under|behind|past|before|after|two|one|three|step)\b)/i;
+const YAPI = /\b(?:up|down|on|onto|across|over|along|through|inside|into|in)\s+(?:the|an?|his|her|its)\s+(?:[\w-]+\s+){0,3}?(stairs?|staircases?|stairwell|steps|bridge|roof(?:top)?s?|elevator|lift|tunnel|balcony|corridor|hallway)(?=[,.]|$|\s+(?:as|and|while|with|towards?|from|in|of|to|that|by|at|under|behind|past|before|after|two|one|three|step)\b)/i;
 // [eylemdeki ad, tarifte onu anlatan adlar]: "long white corridors", "a stone stairway", "a mine passage" o yapıyı zaten anlatır.
 const YAPI_ESI = [
   ["stairs?|staircases?|stairwell|steps", "stairs?|stair(?:case|way|well)s?|steps"],
@@ -2776,7 +2776,7 @@ const yanindakiKadraj = (metin, kisiler, onu = "") => {
     const sarar = var_(`${kim}[^.;]{0,80}?\\b(?:wrap|drap|tuck)\\w*\\s[^.;]{0,60}?\\baround\\s+${o}`) || var_(`${kim}[^.;]{0,80}?\\b(?:(?:strok|hug|cradl|embrac|pat(?=s|ting)|feed|comfort|kiss|sooth)\\w*\\s+${o}|(?:hold|pull|draw)(?:s|ing)\\s+${o}\\s+(?:close|tight))`);
     const yaninda = var_(`\\b${o}\\s+(?:[\\w-]+\\s+){0,4}?(?:beside|next\\s+to|close\\s+to)\\s+(?:him|her)\\b`);
     const basinda = var_(`\\b(?:he|she)\\s+(?:leans?|bends?|crouch\\w*|kneels?)\\s+(?:\\w+ly\\s+|down\\s+)?(?:over|beside)\\s+${onun}`); // "She leans over the dragon's wounded wing"
-    const insanla = insan && (yaninda || var_(`\\b(?:he|she)\\s+(?:leans?|bends?)\\s+(?:\\w+ly\\s+|down\\s+|closer?\\s+){0,2}(?:over|towards?|to)\\s+${o}`) || var_(`${kim}[^.;]{0,80}?\\b(?:offer(?:s|ing)|hand(?:s|ing)|giv(?:es|ing)|hold(?:s|ing)\\s+out|show(?:s|ing))\\s[^.;]{0,60}?\\bto\\s+${o}`) || var_(`^(?:He|She|The\\s+[\\w-]+)\\s+and\\s+${o}`)
+    const insanla = insan && (yaninda || var_(`\\b(?:he|she)\\s+(?:leans?|bends?)\\s+(?:\\w+ly\\s+|down\\s+|closer?\\s+){0,2}(?:over|towards?|to)\\s+${o}`) || var_(`${kim}[^.;]{0,80}?\\b(?:offer(?:s|ing)|hand(?:s|ing)|giv(?:es|ing)|hold(?:s|ing)\\s+out|show(?:s|ing))\\s[^.;]{0,60}?\\bto\\s+${o}`) || var_(`^(?:He|She|The\\s+[\\w-]+)\\s+and\\s+${o}`) || var_(`\\b(?:as|while)\\s+${o}\\s+(?:holds?|shows?|lifts?|raises?|offers?|hands?)\\b`)
       || var_(`${kim}[^.;]{0,80}?\\b(?:near|to|against|on|toward)\\s+${onun}\\s+(?:[\\w-]+\\s+)?(?:face|mouth|lips|shoulders?|chest|hands?|forehead|cheek)\\b`) || (onu && !new RegExp(`^${onu === "her" ? "She" : "He"}\\b[^.;]*\\btowards?\\s+${onu}\\b`).test(metin) && var_(`^${onu === "her" ? "She" : "He"}\\s+(?:reach|lean|bend|kneel)\\w*\\s+(?:\\w+ly\\s+|down\\s+)?(?:towards?|over|beside)\\s+${onu === "her" ? "him" : "her"}\\b`)));
     // Aynı sahnede kendi işini yapan ikinci kişi ("The fox struggles against the wire") de görünür. Sahne yalnız onunsa yüz çekimi onundur, uzaktaki kişi kadraja alınmaz.
     const oznesi = (x) => new RegExp(`^${o}\\s+(?!(?:is|was)\\s)[a-z]+s\\b`, "i").test(x) && !UZAKTA.test(x), basta = oznesi(c[0]);
