@@ -693,6 +693,20 @@ def test_yerinde_durani_izleyen_kamera_kilitlenir(tmp_path):
     assert "locked on a tripod" not in m[1] and "tracking shot follows" in m[1]
 
 
+def test_yerinde_calisana_yaklasan_kamera_kilitlenir(tmp_path):
+    """Bot yerinde çalışana "gentle push-in, the whole face and both hands in the frame" yazar; model 1,2 saniyede boydan bele indi, başın üstü kesildi
+    (1 Ocak, clbi6f7x). Yürüyende ve kadraj sözü olmayan yaklaşmada kamera yazıldığı gibi kalır."""
+    kadraj = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame."
+    egilen, diz, yuruyen = (f"{x} {kadraj}" for x in ("He lunges forward, both hands pressing the soaked cloth into the crack.", "He kneels beside the crate and ties the rope around it.",
+                                                       "He walks along the dock toward the boat."))
+    genis = "He stands by the crate and holds the rope. Wide full-body shot, slow push-in."
+    m = _metinler(tmp_path, [egilen, diz, yuruyen, genis])
+    assert all("Medium wide shot, eye-level, static camera locked on a tripod." in x and "push-in" not in x for x in m[:2])
+    assert "The framing never changes: the face, turned toward the work, and both hands stay in view from start to end." in m[0]
+    assert "The framing never changes" not in m[1]                    # diz çökenin başı aşağı iner
+    assert kadraj in m[2] and "push-in" in m[3] and "locked on a tripod" not in m[2] + m[3]
+
+
 def test_iki_kisi_ve_insan_olmayan_kahramanin_kadraji():
     ikili = f"{KENAN} Second character: Mira, a five-year-old girl in a red sweater. He hugs the girl. Close-up shot. Film look."
     tek = f"{KENAN} He runs. Wide shot. Film look."
