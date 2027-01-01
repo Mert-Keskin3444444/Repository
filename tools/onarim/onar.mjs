@@ -216,9 +216,13 @@ else if (hata?.tara) {
   // Kendi aradığı hatanın kaseti saklanmaz, örnek kayıttan yeniden kurulur.
   const kaset = await yenidenBul(dosyalariOku(`${DEPO}video/telegram`), hata.tara);
   if (kaset) await isle(hata, "hata", (x) => hataOnar({ ...x, kaset, kendi: true }));
-  else await sonuc(hata.imza, "duzelmis", { not: "Bu hata artık çıkmıyor." });
+  else {
+    console.log("Kendi bulduğum hata artık çıkmıyor, defterde kapattım.");
+    await sonuc(hata.imza, "duzelmis", { not: "Bu hata artık çıkmıyor." });
+  }
 } else if (hata) {
   const r = await uc(`/onarim/kaset?imza=${hata.imza}`).catch(() => null);
+  if (!r?.ok) console.log(r?.status === 404 ? "Hatanın ayrıntısı saklanamamış, yeniden kuramadım." : `Hatanın kaydı okunamadı (${r?.status || "ağ kesik"}), sonra yeniden bakacağım.`); // sessiz biten çalışmanın nedeni günlükten okunsun
   if (r?.status === 404) await sonuc(hata.imza, "birakildi", { not: "Hatanın ayrıntısı saklanamamış, yeniden kuramadım." });
   else if (r?.ok) {
     const kaset = await r.json();

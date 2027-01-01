@@ -226,6 +226,19 @@ test("yapamadığı işi bırakmaz: gece, önceki nedenleri ve kendi eski onarı
   assert.match(s.soylenen, /Bir hatamı kendim onardım/);
 });
 
+test("yapay zekâya sorulmadan kapanan iş günlükte de görünür: çalışma sessiz bitmez", async () => {
+  kaynakKoy(saglam[DOSYA]);
+  const is = { imza: "h1", ad: "TypeError", yer: "/kuyruk", durum: "birakildi", gece: true, yine: 1, degisti: Date.now() - 5 * 3600000 };
+  defterYaz([is]); // kaydı süresi dolup silinmiş
+  const kayitsiz = await onarici("onar.mjs", { GECE_SAATI: "0" });
+  assert.match(kayitsiz.cikti, /yeniden deniyorum\.\nHatanın ayrıntısı saklanamamış/);
+  assert.deepEqual([deftere()[0].durum, deftere()[0].gece], ["birakildi", undefined]);
+  defterYaz([{ ...is, kendi: true, tara: { dokun: "/kuyruk", ad: "yok" } }]); // ekran artık sorunsuz açılıyor
+  const duzelmis = await onarici("onar.mjs", { GECE_SAATI: "0" });
+  assert.match(duzelmis.cikti, /yeniden deniyorum\.\nKendi bulduğum hata artık çıkmıyor/);
+  assert.equal(deftere()[0].durum, "duzelmis");
+});
+
 test("istenen özellik yazılır: ikinci model beğenmezse yeniden yazılır, yapay zekâ susarsa istek sırada kalır", async () => {
   kaynakKoy(saglam[DOSYA]);
   kuyrukVer((x) => x);
