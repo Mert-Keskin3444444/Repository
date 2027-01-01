@@ -2,7 +2,7 @@
 // düğmelerine basılır, saati gelmiş gibi çalıştırılır, sonucu başka bir model okur. Listeye kaydı ve silinmesi burada, yapay zekâsız yapılır.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { denemeOku, metinleri } from "./gelistir.mjs";
+import { beklenenGeldi, denemeOku, metinleri } from "./gelistir.mjs";
 import { aciklama, DENEME_HAKKI, kopyada, oynat, yanYana } from "./is.mjs";
 import { hazirAdaylar, kapanis } from "./hazir_yama.mjs";
 import { fazlaIs, KENDI_DOSYA, OZELLIK_SINIRI, ozellikAlani, ozellikKusuru } from "./kapi.mjs";
@@ -47,9 +47,9 @@ KOD:
 the whole file, at most ${OZELLIK_SINIRI.satir - 40} lines
 \`\`\`
 DENEME: {"dokun":"/komut"}
-BEKLENEN: a short exact piece of text that the last step shows
+BEKLENEN: a short exact piece of text, copied from your code, that the last step shows
 Rules:
-- DENEME lines are 1 to 5 steps in order that prove the feature on sample data: {"dokun":"/komut ekle"} presses a button, {"yaz":"text"} answers the last question, {"zaman":"09:00"} runs zaman at that time. The steps must reach the thing the owner asked for.
+- DENEME lines are 1 to 5 steps in order that prove the feature on sample data: {"dokun":"/komut ekle"} presses a button, {"yaz":"text"} answers the last question and comes right after the button that asks it, {"zaman":"09:00"} runs zaman at that time. The steps must reach the thing the owner asked for.
 - Do what the owner wants, nothing more. Records and lists may be empty: say so in a plain sentence. Never throw.
 - No import, fetch, links, timers, while loops, console, eval. The feature cannot start or stop pods, spend money, publish or delete videos: never promise it.
 - The code is public: never write names, phone numbers, addresses or other personal details from the wish into it; let the owner type them with b.sor and keep them in the record.
@@ -92,8 +92,20 @@ function yanitOku(metin) {
 const YANIT_YZ = { url: "https://api.groq.com/openai/v1/chat/completions", metot: "POST", durum: 200, govde: JSON.stringify({ choices: [{ message: { content: '{"metin":"Örnek yapay zekâ yazısı"}' } }] }) };
 const ARAMA = { url: "https://html.duckduckgo.com/html/", metot: "GET", durum: 200, govde: ["Birinci örnek arama sonucu", "İkinci örnek arama sonucu", "Üçüncü örnek arama sonucu"].map((x) => `<a class="result__snippet" href="#">${x}</a>`).join("\n") };
 const kasetKur = (adimlar) => ({ ...ornekKaset({ dokun: "/ozellikler" }), veri: adimlar.map((x) => (x.zaman ? { zaman: x.zaman } : guncelleme(x))), ag: [...Array(4).fill(YANIT_YZ), ...Array(4).fill(ARAMA), ...ornekKaset({ dokun: "/ozellikler" }).ag] });
-const gorunen = (s) => s.mesajlar.map((m) => `${m.metin.replace(/<[^>]+>/g, "")}\n${m.tuslar.map((t) => t.yazi).join("\n")}`).join("\n");
+const mesaji = (m) => `${m.metin.replace(/<[^>]+>/g, "")}\n${m.tuslar.map((t) => t.yazi).join("\n")}`, gorunen = (s) => s.mesajlar.map(mesaji).join("\n");
+const duz = (x) => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").toLocaleLowerCase("tr").trim(), sayisiz = (x) => duz(x).replace(/\d+/g, "#");
+const islevVar = (kod, islev) => new RegExp(`(?:^|[{,])\\s*(?:async\\s+)?${islev}\\s*[(:]`, "m").test(kod), ilkSaati = (kod) => kod.match(/saatler:\s*\[\s*["'](\d\d:\d\d)/)?.[1];
+/** BEKLENEN yazı göründü mü? 2: aynen. 1: sayısı başka, yeri boş bırakılmış, sözleri başka sırada ya da hiç yazılmamış: kararı ikinci model verir. 0: görünmedi. */
+function geldiMi(beklenen, yazi) {
+  if (!beklenen) return 1;
+  const geldi = beklenenGeldi(beklenen, "", yazi);
+  if (geldi === "yeni" || duz(yazi).includes(duz(beklenen))) return 2;
+  if (geldi || sayisiz(yazi).includes(sayisiz(beklenen))) return 1;
+  const sozler = (x) => duz(x).match(/\p{L}{3,}/gu) || [], aranan = sozler(beklenen).map((x) => x.slice(0, 5));
+  return aranan.length > 1 && yazi.split("\n").map(sozler).some((l) => aranan.every((x) => l.some((y) => y.startsWith(x)))) ? 1 : 0;
+}
 
+const SORUSUZ = '{"yaz"} adımındaki yazı özelliğe ulaşmadı';
 function kusuru(s, ne) {
   if (s.cokme) return `${ne}: bot açılmıyor: ${s.cokme}`;
   if (s.hatalar.length) return `${ne} hata verdi: ${s.hatalar[0].ad}: ${s.hatalar[0].mesaj}`;
@@ -102,7 +114,7 @@ function kusuru(s, ne) {
   // Yapay zekâya soru sormak serbesttir; b'nin başka bir şey değiştirmesi zaten olanaksızdır, burada ikinci kez bakılır.
   const yasak = fazlaIs([], s.etkiler, "istek").find((x) => !/^dis:POST https:\/\/api\.groq\.com\//.test(x));
   // Özellik kendisi sohbet kaydına yazamaz: soru sorulmadan yazılan yazı botun sohbetine düşmüştür.
-  if (yasak?.startsWith("kv:chat:")) return `${ne}: {"yaz"} adımındaki yazı özelliğe ulaşmadı, çünkü önceki adımda b.sor ile soru sorulmamış. Önce b.sor çağıran düğmeye bas ya da {"yaz"} adımını çıkar`;
+  if (yasak?.startsWith("kv:chat:")) return `${ne}: ${SORUSUZ}, çünkü önceki adımda b.sor ile soru sorulmamış. Önce b.sor çağıran düğmeye bas ya da {"yaz"} adımını çıkar`;
   return yasak ? `${ne}: yasak iş: ${yasak}` : "";
 }
 
@@ -122,31 +134,59 @@ async function ornekVeri(dosyalar) {
   return m ? Object.entries(JSON.parse(m)).map(([ad, v]) => `${ad} = ${JSON.stringify(v)}`).join("\n") : "";
 }
 
-/** Yeni özellik gerçekten kullanılır: boş kayıtla açılır, DENEME adımları yapılır, çıkan her düğmeye basılır. Sorunsuzsa { mesajlar }, değilse { hata }. */
+/**
+ * Küçük model kodu doğru yazıp deneme adımını unutur: soruyu yanıtsız bırakır, sorulmadan yazar, kaydı yaptırıp ekranı açmaz. Eksik adım burada konur, dosya
+ * yeniden yazdırılmaz. s: yazdığı adımların sonucu. Dönen: { adimlar, s } ya da null; yazdığından iyisi yoksa kendi adımları kalır.
+ */
+async function adimTamamla(oyna, komut, kod, { adimlar, beklenen }, s) {
+  const kusur = kusuru(s, "Deneme"), puan = (x) => (kusuru(x, "") ? -1 : geldiMi(beklenen, gorunen(x))), acik = (x) => x.mesajlar.at(-1)?.soru;
+  if (puan(s) === 2 || (kusur && !kusur.includes(SORUSUZ))) return null;
+  const i = adimlar.findIndex((x) => x.yaz), once = i < 0 ? adimlar : adimlar.slice(0, i), yollar = kusur ? [] : [adimlar];
+  if (islevVar(kod, "yanit") && (kusur || i < 0)) {
+    const ekran = await oyna(once.length ? once : [{ dokun: komut }]), tuslar = [...new Set(ekran.mesajlar.flatMap((m) => m.tuslar.map((t) => t.komut)).filter((k) => k.startsWith(`${komut} `)))].slice(0, 8);
+    const soran = await yanYana(tuslar, async (dokun) => acik(await oyna([...once, { dokun }])) && dokun);
+    yollar.push(...soran.filter(Boolean).slice(0, 3).map((dokun) => [...once, { dokun }, ...(i < 0 ? [] : adimlar.slice(i))]));
+  }
+  const ekler = [{ dokun: komut }, ...(islevVar(kod, "zaman") && !adimlar.some((x) => x.zaman) ? [{ zaman: ilkSaati(kod) || "09:00" }] : [])];
+  const sonuclar = await yanYana(yollar, async (yol) => {
+    let son = await oyna(yol);
+    for (let k = 0; k < 2 && acik(son) && [0, 1].includes(puan(son)); k++) son = await oyna((yol = [...yol, { yaz: acik(son) }]));
+    for (const ek of [0, 1].includes(puan(son)) ? ekler : []) {
+      const sonra = await oyna([...yol, ek]);
+      if (puan(sonra) > puan(son)) return { adimlar: [...yol, ek], s: sonra };
+    }
+    return { adimlar: yol, s: son };
+  });
+  const iyi = sonuclar.sort((a, b) => puan(b.s) - puan(a.s))[0];
+  return iyi && puan(iyi.s) > puan(s) ? iyi : null;
+}
+
+/** Yeni özellik gerçekten kullanılır: boş kayıtla açılır, DENEME adımları yapılır, çıkan her düğmeye basılır. Sorunsuzsa { mesajlar, adimlar }, değilse { hata }. */
 async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
-  const [liste, ilk, son] = await Promise.all([[{ dokun: "/ozellikler" }], [{ dokun: komut }], adimlar].map((a) => oynat(klasor, kasetKur(a))));
+  const oyna = (a) => oynat(klasor, kasetKur(a));
+  let [liste, ilk, son] = await Promise.all([[{ dokun: "/ozellikler" }], [{ dokun: komut }], adimlar].map(oyna));
   /** iz: hatanın yeri; eldenDuzelt oradan başlar. */
   const bak = (s, ne) => { const hata = kusuru(s, ne); return hata && { hata, iz: s.hatalar[0] || s.mesajlar.filter((m) => m.kusur && !/^Hata:/.test(m.metin)).map((m) => ({ ad: "EkranKusuru", mesaj: m.kusur, bozuk: m.bozuk }))[0] }; };
+  const tam = !bak(liste, "") && !bak(ilk, "") && (await adimTamamla(oyna, komut, kod, { adimlar, beklenen }, son));
+  if (tam) ({ adimlar, s: son } = tam);
   const acilis = bak(liste, "Özellikler listesi") || bak(ilk, "Boş kayıtla açılış") || bak(son, "Deneme");
   if (acilis) return acilis;
   if (!ilk.mesajlar.length) return { hata: `${komut} hiçbir şey göstermiyor` };
-  const duz = (x) => x.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").toLocaleLowerCase("tr").trim(), sayisiz = (x) => duz(x).replace(/\d+/g, "#");
-  const sayiFarki = !beklenen || !duz(gorunen(son)).includes(duz(beklenen));
-  if (sayiFarki && !sayisiz(gorunen(son)).includes(sayisiz(beklenen))) return { hata: `BEKLENEN yazı denemede görünmüyor. Görünenler:\n${gorunen(son).slice(0, 900) || "hiç mesaj yok"}` };
+  const geldi = geldiMi(beklenen, gorunen(son)), sayiFarki = geldi === 1;
+  if (!geldi) return { hata: `BEKLENEN yazı denemede görünmüyor: "${beklenen.slice(0, 80)}". En son görünen:\n${son.mesajlar.length ? mesaji(son.mesajlar.at(-1)).slice(0, 400) : "hiç mesaj yok"}\nBütün adımlarda görünenler:\n${gorunen(son).slice(0, 900)}` };
   const tuslar = [...new Set([...ilk.mesajlar, ...son.mesajlar].flatMap((m) => m.tuslar.map((t) => t.komut)).filter((k) => k.startsWith(`${komut} `)))].slice(0, 12);
   // Modelin denemediği yanıt ve saat burada denenir: soru soran düğmeye basılıp örneği yazılır, saati geldi sayılır.
-  const varMi = (islev) => new RegExp(`(?:^|[{,])\\s*(?:async\\s+)?${islev}\\s*[(:]`, "m").test(kod);
   const basilan = await yanYana(tuslar, async (dokun) => {
     const s = await oynat(klasor, kasetKur([...adimlar, { dokun }])), soru = s.mesajlar.at(-1)?.soru;
     return { soru, ...(bak(s, `"${dokun}" düğmesi`) || (soru && bak(await oynat(klasor, kasetKur([...adimlar, { dokun }, { yaz: soru }])), `"${dokun}" sorusuna "${soru}" yanıtı`))) };
   });
-  if (varMi("yanit") && !adimlar.some((x) => x.yaz) && !basilan.some((x) => x.soru)) return { hata: "yanit işlevi var ama hiçbir düğme b.sor ile soru sormuyor. İstek yazı girmeyi gerektirmiyorsa yanit işlevini sil, gerektiriyorsa ekrana b.sor çağıran bir düğme ekle" };
-  if (varMi("zaman") && !adimlar.some((x) => x.zaman)) {
-    const saat = kod.match(/saatler:\s*\[\s*["'](\d\d:\d\d)/)?.[1] || "09:00";
+  if (islevVar(kod, "yanit") && !adimlar.some((x) => x.yaz) && !basilan.some((x) => x.soru)) return { hata: "yanit işlevi var ama hiçbir düğme b.sor ile soru sormuyor. İstek yazı girmeyi gerektirmiyorsa yanit işlevini sil, gerektiriyorsa ekrana b.sor çağıran bir düğme ekle" };
+  if (islevVar(kod, "zaman") && !adimlar.some((x) => x.zaman)) {
+    const saat = ilkSaati(kod) || "09:00";
     basilan.push(bak(await oynat(klasor, kasetKur([...adimlar, { zaman: saat }])), `${saat} olunca`) || {});
   }
   const kirik = basilan.find((x) => x.hata);
-  return kirik || { mesajlar: [...ilk.mesajlar, ...son.mesajlar], sayiFarki };
+  return kirik || { mesajlar: [...ilk.mesajlar, ...son.mesajlar], sayiFarki, adimlar };
 }
 
 /** Hiçbir düğme yazı sormuyorsa yanit işlevi boşa durur: silinir. */
@@ -190,7 +230,7 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler, gec
         gecmis,
         eski ? `Change this existing feature, keep everything else in it, keep komut and old records working. CURRENT FILE:\n${eskiKod}` : `Commands already used, choose another: ${olan.map((x) => x.komut).join(" ")}`,
         `SAMPLE DATA your DENEME steps run on (the record starts empty):\n${veri}`,
-        once?.kesik ? `YOUR LAST ANSWER WAS CUT OFF: it was too long. Write a much shorter file.` : once ? `YOUR LAST ANSWER FAILED: ${once.neden}\n${once.neden.startsWith("BEKLENEN") ? "If the code is right, send only the corrected DENEME and BEKLENEN lines without the file. If the code is wrong, send the whole corrected answer." : "Send the whole corrected answer."} It was:\n${once.yama.slice(0, 7000)}` : eski ? "" : `EXAMPLE FILE. It is another feature that the bot already has: write a different file, with its own komut and ad named after the wish:\n${ORNEK}\nIts test was:\n${ORNEK_DENEMESI}`,
+        once?.kesik ? `YOUR LAST ANSWER WAS CUT OFF: it was too long. Write a much shorter file.` : once ? `YOUR LAST ANSWER FAILED: ${once.neden}\n${once.neden.startsWith("BEKLENEN") ? "If the code is right, send only the corrected DENEME and BEKLENEN lines without the file, BEKLENEN copied letter by letter from what was shown last. If the code is wrong, send the whole corrected answer." : "Send the whole corrected answer."} It was:\n${once.yama.slice(0, 7000)}` : eski ? "" : `EXAMPLE FILE. It is another feature that the bot already has: write a different file, with its own komut and ad named after the wish:\n${ORNEK}\nIts test was:\n${ORNEK_DENEMESI}`,
       ].filter(Boolean).join("\n\n") },
     ], { uzun: true });
     if (!metin) return { durum: "ertele", not: hata, denemeler };
@@ -211,7 +251,7 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler, gec
       komut = yeni;
     }
     const kimlik = komut.slice(1), dosya = `ozellik_${kimlik}.js`, adi = ozellikAlani(y.kod, "ad");
-    const saat = y.kod.match(/saatler:\s*\[\s*["'](\d\d:\d\d)/)?.[1];
+    const saat = ilkSaati(y.kod);
     if (!y.adimlar.length) y.adimlar = [{ dokun: komut }, ...(saat ? [{ zaman: saat }] : [])];
     const sonuc = await (async () => {
       if (!y.kod) return { hata: kesik ? "Yanıt yarıda kesildi: dosya çok uzun, daha kısa yaz" : "Yanıtta KOD bloğu yok" };
@@ -230,6 +270,7 @@ export async function ozellikYaz({ dosyalar, istek, eski = "", sor, testler, gec
         const duzelen = d.hata && (await eldenDuzelt({ dosyalar, yeni, dosya, komut, y, d }));
         if (duzelen) (d = duzelen.d), (yeni[dosya] = y.kod = duzelen.kod);
         if (d.hata) return { hata: d.hata };
+        y.adimlar = d.adimlar;
         if (d.sayiFarki) {
           const hesap = await sor([{ role: "system", content: HESAP }, { role: "user", content: `WISH: ${istek}\n\nSAMPLE DATA:\n${veri}\n\nSTEPS: ${y.adimlar.map((x) => JSON.stringify(x)).join(" ")}\n\nSCREEN:\n${metinleri(d.mesajlar)}\n\nEXPECTED BY THE AUTHOR: ${y.beklenen || "not given"}` }]);
           if (!/^\W*EKRAN\W*$/im.test(hesap.metin || "") || /YANLIS:/.test(hesap.metin)) return { hata: `BEKLENEN sayılar ekrandakinden farklı. ${(hesap.metin || "").match(/YANLIS:.*/)?.[0].slice(0, 250) || ""} Görünenler:\n${metinleri(d.mesajlar).slice(0, 700)}` };
