@@ -1195,7 +1195,9 @@ def son_is(cumle: str) -> str:
     return f"{m[1].strip()} {m[3]}" if m else ""
 
 
-# Karede görünmeyen söz: "the sick child", "carefully", "in sudden realization", "producing a resonant note". Kare bunları gösteremez, soru yine de onları arar.
+# Karede görünmeyen söz: "the sick child", "carefully", "in sudden realization", "producing a resonant note". Kare bunları gösteremez, soru yine de onları arar:
+# doğru kareler 0,10 ve 0,16 alıp geri çevriliyordu, söz çıkınca 0,65 ve 0,80; başka sahnenin karesi 27 çiftte eşiğin altında kaldı. İlk virgülde kesmek denendi,
+# yanlış kareye 0,97 verdi. Kısa kalan cümle ("He watches the descent.") her kareye uyar, sorulmaz (1 Ocak).
 _GORUNMEZ_SIFAT = re.compile(r"\b(?:sick|ill|lost|stray|lonely|brave|curious|kind|poor|tired|weary|exhausted|hungry|faithful|loyal|beloved|missing|orphaned|worried|anxious|grateful)\s+(?=[a-z])", re.I)
 _GORUNMEZ_ZARF = re.compile(
     r"\s+(?:very\s+)?(?:carefully|gently|slowly|quickly|rapidly|frantically|proudly|rhythmically|precariously|powerfully|violently|heavily|firmly|tightly|slightly|softly|steadily|deeply|sharply|suddenly|"
@@ -1210,9 +1212,9 @@ _GORUNMEZ_KUYRUK = re.compile(
 
 
 def yalin_is(cumle: str) -> str:
-    """Olay cümlesinin karede görünen hâli; görünmeyen sözü yoksa "". """
+    """Olay cümlesinin karede görünen hâli; görünmeyen sözü yoksa ya da çıkınca geriye bir şey kalmıyorsa ""."""
     c = _GORUNMEZ_SIFAT.sub("", _GORUNMEZ_ZARF.sub("", _GORUNMEZ_DUYGU.sub("", _GORUNMEZ_KUYRUK.sub("", cumle))))
-    return "" if c == cumle else re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", c)).strip()
+    return "" if c == cumle or len(c.split()) < 6 else re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", c)).strip()
 
 
 def baska_soz(cumle: str) -> list[str]:
