@@ -149,7 +149,9 @@ test("kişi yaşını ve cinsini söyleyen sözden de tanınır; sahiplik sözü
   const KAPTAN = "A ferry captain in her forties, a strong woman with short curly red hair and green eyes, wearing a navy wool captain's coat with brass buttons, dark grey trousers and black rubber boots";
   const OGUL = { ad: "her son", tarif: "a thin boy of eleven with straight black hair, a grey hooded sweatshirt, an orange life vest, blue jeans and black sneakers" };
   const NINE = { ad: "the grandmother", tarif: "a small old woman of seventy-five with white hair in a bun, round glasses, a purple cardigan and a long brown skirt" };
-  const kaptan = olc(paket(["She pulls the boy away from the broken railing with both arms, back bending", "She kneels in front of the old woman and wraps a blanket around her shoulders", "The woman turns the big wooden wheel with both hands, shoulders leaning in", "She sits on the bench with her son asleep against her shoulder, hand on his hair"], { karakter: KAPTAN, ikinci: OGUL, ucuncu: NINE }));
+  const kaptanli = paket(["She pulls the boy away from the broken railing with both arms, back bending", "She kneels in front of the old woman and wraps a blanket around her shoulders", "The woman turns the big wooden wheel with both hands, shoulders leaning in", "She sits on the bench with her son asleep against her shoulder, hand on his hair"], { karakter: KAPTAN, ikinci: OGUL, ucuncu: NINE });
+  // Ortak fiziği balıkçının filmi için yazılmıştı: kadın kaptanda "His jaw" ikinci kişiyi, oğlunu anlatırdı.
+  const kaptan = olc({ ...kaptanli, sahneler: kaptanli.sahneler.map((x) => ({ ...x, prompt: x.prompt.replace("His jaw is set and his eyes", "Her jaw is set and her eyes") })) });
   assert.deepEqual(yanlari(kaptan), ["son", "grandmother", "", "son"]);
   assert.ok(![IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU].some((k) => kaptan.kusurlar.includes(k)), kaptan.kusurlar.join());
   // Kahramanın cinsi tarifinde değil sahnelerinde yazılı.
@@ -627,4 +629,40 @@ test("yan hayvan türüyle anılınca da odur: frigatebird, the bird, the black 
   // Öteki kişi de kuşsa "the bird" ikisinden hangisi belli değildir.
   const iki = yanKisiler({ ikinci: { ad: "the crow", tarif: "a small black crow with glossy feathers, a bent left wing and bright black eyes" }, ucuncu: KUS }, BALIKCI, []);
   assert.ok(!iki.ikinci.geciyor("The bird lands on the rail.") && !iki.ucuncu.geciyor("The bird lands on the rail."));
+});
+
+test("adıyla anılmayan yan kişi de tanınır: zamiri, çoğulu, sıfatı ve giysisiyle; tarifi filmin hiçbir sahnesinden düşmez (denetimin 121 ve 122. turu)", () => {
+  const CAYCI = "A tea picker, about sixty-two, sun-browned wrinkled face, wearing a flowered headscarf and a purple cardigan";
+  const MAGARA = "A cave explorer, about thirty-four, short brown hair, wearing a red climbing helmet and a grey overall";
+  const USTA = "A Roman mosaic layer, about thirty-nine, short curly dark hair, wearing a beige tunic and leather sandals";
+  const FOTO = "A wedding photographer, about thirty-two, short platinum hair, red glasses, wearing a black blazer and grey trousers";
+  const KOPRU = "An Inca bridge builder, about forty, long black hair, wearing a red and yellow woven tunic and grass sandals";
+  const torun = { ad: "grandson", tarif: "a boy of about fifteen, lanky, black hair, wearing a black hoodie, blue jeans and white sneakers" };
+  const mahsur = { ad: "trapped man", tarif: "a stocky man of about fifty, grey beard, blue eyes, wearing a torn green jacket, black trousers and one black boot" };
+  const senator = { ad: "senator", tarif: "a heavy man of about sixty, bald head, double chin, wearing a white toga and red leather shoes" }, kole = { ad: "slave girl", tarif: "a thin girl of about twelve, tangled brown hair, wearing a torn grey tunic, barefoot" };
+  const damat = { ad: "groom", tarif: "a tall man of about thirty, neat black hair, clean-shaven, wearing a navy suit and brown shoes" }, nine = { ad: "grandmother", tarif: "a tiny woman of about eighty-five, silver curls, wrinkled face, wearing a lilac dress and white shoes" };
+  const kardes = { ad: "brother", tarif: "a younger man of about twenty-five, short black hair, a scar across his nose, wearing a brown woven tunic and grass sandals" }, lama = { ad: "llama", tarif: "a white llama with brown ears, a red tassel on each ear, a pack of rope on its back" };
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  bak(CAYCI, [torun], {
+    "Her hands snip the leaves. The teenager leans against the hut.": "2", "The basket tumbles downhill. He sprints after the basket and throws himself on it.": "2", "She ties her apron around his waist, chuckling.": "2",
+    "The teen shrugs.": "2", "The youngster shrugs.": "2", "The lad runs.": "2", "The youth runs.": "2", "She hands him the basket.": "2", "They sit side by side on the wall.": "2", "She laughs and he shrugs.": "2",
+    // Onun orada olmadığı sahneler
+    "She fills the basket with leaves.": "", "She reads his letter under the lamp.": "", "The dog wags his tail.": "", "An old vendor lifts his cap.": "", "She holds a photo of him, his smile faded.": "", "She waits for him at the gate.": "",
+    "She remembers a song from her youth.": "", "The villagers clap. They laugh.": "", "Two women cross the road.": "", "His jacket hangs on the nail.": "", "The child shoe lies on the step.": "", "The waves rise, they crash on the rocks.": "",
+  });
+  bak(MAGARA, [mahsur], {
+    "The trapped man's boot is stuck fast. He cuts the laces.": "2", "Both men collapse at the foot of the ladder.": "2", "The two men sit down.": "2", "The bearded one raises his foot.": "2", "The older man lifts his head.": "2", "The two of them climb toward the light.": "2",
+    "The trapped man's jacket lies on the rock.": "", "He tightens the rope around his waist.": "", "The men on the surface pull the cable.": "", "The red one falls from the shelf.": "",
+  });
+  bak(USTA, [senator, kole], { "The girl sets the tile. The senator's anger drains away; he kneels beside them.": "23", "The senator's smile fades.": "2", "The senator's toga brushes the wet floor.": "2", "The senator's letter lies on the table.": "", "The bald man points at the floor.": "2" });
+  bak(FOTO, [damat, nine], { "The groom laughs. She lowers the camera.": "2", "The old lady and the young man dance alone under the bulbs.": "23", "The young man dances.": "2", "The old lady dances.": "3", "The elderly woman smiles at the young man.": "23", "She checks the lens with a soft cloth.": "" });
+  bak(KOPRU, [kardes, lama], { "The brothers lie on their backs. The llama spits.": "23", "The two brothers hug.": "2", "The younger one wraps the rope around the post.": "2", "The younger brother wraps the rope.": "2", "He twists the grass between his palms.": "" });
+  bak(KOPRU, [kardes], { "The brothers lie on their backs.": "2", "The younger one wraps the rope.": "2", "The younger man ties the knot.": "2", "The older one holds the post.": "" });
+  // Yaşı ikiyle biten kahraman iki kişi değildir; "two braids" da öyle.
+  assert.deepEqual([yasAraligi(FOTO), yasAraligi("a boy, about eight, with freckles"), yasAraligi("A woman, 45, with grey hair"), yasAraligi("a girl with two braids, three freckles on her nose")], [[32, 32], [8, 8], [45, 45], null]);
+  // Hiçbir sahnede anılmayan kişi: kayanın ardından uzanan el onundur; fotoğraftaki rahmetli eş hiçbir sahneye konmaz.
+  const el = ["A pale hand waves weakly from behind the broken rock.", "He crawls through the narrow gap.", "He climbs the ladder toward the light."];
+  const gizli = yanKisiler({ ikinci: mahsur }, MAGARA, el).ikinci, rahmetli = yanKisiler({ ikinci: { ad: "late wife", tarif: "a woman with soft wavy chestnut hair and a gentle smile, seen only in a small faded photograph" } }, MAGARA, el).ikinci;
+  assert.deepEqual(el.map((x) => gizli.geciyor(x)), [true, false, false]);
+  assert.ok(!el.some((x) => rahmetli.geciyor(x)));
 });
