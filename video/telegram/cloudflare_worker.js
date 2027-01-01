@@ -2136,6 +2136,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
     // "Kayık gölün suyuna kavuşunca" (226. deneme): atölyede başlayıp göl kıyısında biten filmin finali, kayıkla birlikte atölyenin içine çekilmişti. Dışarının suyunu, yolunu anan sahne odaya konmaz.
     const disarida = !kapali(dunya.split(/[.;]/)[0]) || (DIS_YER.exec(yerMetni(dunya)) || []).some((k) => sonAdi(k, yerMetni(dunya))), kalir = (y, i) => {
       if (/^Elsewhere, at the bottom of the deep \w+ well/.test(y) || OLAYIN_YERI.test(y)) return true;
+      if (/\bmoat\b/i.test(y) && /\bmoat\b/i.test(sahneler[i].prompt)) return true; // surdan düşen anahtar hendektedir, avluya geri konmaz (271. deneme)
       // "Waist-deep in the water, he holds the golden vase" (91. deneme): güverteden denize atlayan, final diye beline kadar suyla güverteye konmaz.
       if (denizde(i)) return true;
       if (acikHava(y, i)) return true;

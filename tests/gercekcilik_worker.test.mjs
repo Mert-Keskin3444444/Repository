@@ -1410,6 +1410,20 @@ test("dışarıda bulunan eşya içerinin dünyasına yazılmaz; baştan görün
   for (const [ilk, son] of [["The small lantern glows beside his sleeping bag", "Dağcı çadırın hemen dışındaki tilkiyi görür."], ["He holds his breath inside the sleeping bag", "Dağcı küçük feneri yakar."]]) assert.match(film([ilk, "He pulls the zipper downward with trembling fingers", SON], son), /small lantern lies on the left/, son);
 });
 
+test("surun üstündeki nöbetçi avluda durmaz, hendeğe düşen anahtarın yanında beline kadar çizilmez, anahtar el boyundadır (271. deneme)", () => {
+  const film = (olaylar, istemler, yerler = ["", "", "Elsewhere, in the dark moat below the rampart"], konu = "Nöbetçi kalenin kapısını kilitler, anahtarı surlardan düşürür") => olc({ ...paket({ dunya: "A stone castle courtyard, grey granite walls and uneven cobblestone floor. The castle gate stands on the right, the rampart stands on the left. Overcast grey sky, dim daylight.", nesne: { ad: "the key", tarif: "a massive iron key, arm-long, heavy and pitted with rust, dark grey metal" } }), sahneler: istemler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, olay: olaylar[i], prompt: x })) }, "tarih", konu);
+  const KAPI = "He slams the heavy wooden castle gate shut with both arms. Medium wide shot, eye-level.", SUR = "He leans against the stone teeth, eyes wide. The massive iron key slips from his trembling fingers. Waist-up medium shot, eye-level.", HENDEK = "The key falls through the air and strikes the stone wall. He watches from above, shoulders sagging in despair. The heavy iron key splashes into the murky moat. Waist-up medium shot, eye-level, tracking shot moving down toward the water, deep focus.";
+  const r = film(["Nöbetçi kapıyı kapatır.", "Nöbetçi surun taş dişleri arasında dururken kemerindeki halkaya bakar.", "Demir anahtar karanlık hendeğe yuvarlanır."], [KAPI, SUR, HENDEK]).sahneler.map((x) => x.prompt);
+  assert.match(r[1], /on top of the high stone rampart, between its stone teeth/);
+  assert.match(r[1], /hand-long iron key slips/);
+  assert.match(r[2], /in the dark moat below the rampart/);
+  assert.match(r[2], /High above, he leans over the edge, small against the sky\..*Low-angle wide shot, static camera, the high edge and the dark water below both in the frame/);
+  assert.ok(!r.some((x) => /massive iron key|arm-long|watches from above|Waist-up medium shot, eye-level, tracking/.test(x)));
+  // Surlara aşağıdan bakan nöbetçi avludadır; konu dev bir anahtar istiyorsa boyu kalır.
+  assert.doesNotMatch(film(["Nöbetçi kapıyı kapatır.", "Nöbetçi avludan surlara doğru bakar.", "Demir anahtar karanlık hendeğe yuvarlanır."], [KAPI, SUR, HENDEK]).sahneler[1].prompt, /on top of the high stone rampart/);
+  assert.match(film(["Nöbetçi kapıyı kapatır.", "Nöbetçi avluda durur.", "Anahtar hendeğe düşer."], [KAPI, SUR, HENDEK], undefined, "Dev anahtarı taşıyan nöbetçi").sahneler[1].prompt, /massive iron key/);
+});
+
 test("bel planında iş yapan iki kişinin ikisi de karededir; sürünen ve uzaktaki kişide çekim açılır, yalnız kişide kalır (269. deneme)", () => {
   const COCUK = { ad: "the little boy", tarif: "a 6-year-old boy, messy dark hair, pale face, wearing a faded blue cotton shirt and grey linen shorts" }, HEYKEL = { ad: "the statue man", tarif: "an adult man coated in thick matte grey stone paint, grey coat and grey trousers" }, KOMSU = { ad: "the old neighbor", tarif: "an elderly man in his 70s, thin white hair, wearing a grey wool cardigan and brown trousers" };
   const son = (is, ikinci = null, kamera = "Waist-up medium shot, 50mm lens") => olc({ ...paket({ dunya: "Interior of a rustic stone cottage, earthen floor. The wooden table stands on the right, the hearth lies on the left. Warm lamp light.", ikinci }), sahneler: ["He walks into the cottage, snow on his shoulders", "He rubs his hands by the hearth", is].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. ${i === 2 ? kamera : "Medium wide shot, 50mm lens"}` })) }, "duygu", "Yorgun bir öğretmen küçük çocuğa bakar").sahneler[2].prompt;
