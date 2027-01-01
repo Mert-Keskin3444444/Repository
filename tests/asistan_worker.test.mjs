@@ -7,6 +7,7 @@ import { asistanZamanlayici, istenenSahneler, kimliksiz, kodlu, soylenenSira, ya
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
+import { izleyiciSorusu } from "../video/telegram/izleyici.js";
 import { ORNEK_SOZLER } from "../video/telegram/soz_defteri.js";
 
 const { default: worker, SenaryoYazari, OrtakDeger } = await import("../video/telegram/cloudflare_worker.js");
@@ -1492,4 +1493,35 @@ test("iki videoya iki saat söylenirse her biri kendi saatinde çıkar, birer sa
   await c.yaz("sabah 6 da uyanan balıkçı, gece 11 de eve dönen balıkçı hikayesi yap youtube da paylaş");
   assert.doesNotMatch(c.metinler(), /🗓|gizli kalır/);
   assert.ok(!c.kuyruk()[0]?.yayin_ani);
+});
+
+test("kimlerin izlediği sorusuna YouTube raporundaki sayıyla yanıt verilir, yapay zekâya sorulmaz", async () => {
+  const sor = async (soz, { satirlar = {}, durum = 200, kv = {}, ytKapali = false, yanitlar = [] } = {}) => {
+    const b = kur({ kv, ytKapali, yanitlar }), eski = globalThis.fetch, istenen = [];
+    globalThis.fetch = async (url, init) => {
+      if (!String(url).includes("youtubeanalytics")) return eski(url, init);
+      const q = new URL(String(url)).searchParams;
+      istenen.push(q.get("dimensions"));
+      return Response.json(durum === 200 ? { rows: satirlar[q.get("dimensions")] } : { error: {} }, { status: durum });
+    };
+    await b.yaz(soz);
+    return { b, istenen, yazi: b.metinler() };
+  };
+  const ulke = { country: [["TR", 1204], ["US", 210], ["DE", 95], ["ZZ", 30]] }, kisi = { "ageGroup,gender": [["age25-34", "male", 60], ["age18-24", "female", 40]] };
+  const x = await sor("hangi ülkeden izliyolar", { satirlar: ulke });
+  assert.equal(x.yazi, "Son 90 günde ülkesi belli 1.509 izlenme var: Türkiye %80, Amerika %14, Almanya %6.");
+  assert.deepEqual([x.b.kayit.ai.length, x.istenen], [0, ["country"]]);
+  const hepsi = await sor("bizi kimler izliyo", { satirlar: { ...ulke, ...kisi } });
+  assert.match(hepsi.yazi, /Türkiye %80.*yaşı: 25-34 %60, 18-24 %40\. Cinsiyet: erkek %60, kadın %40\./);
+  // Sayı yoksa uydurulmaz; rapor ya da oturum okunamadıysa nedeni yazılır
+  assert.match((await sor("hangi ülkeden izliyolar", { satirlar: {} })).yazi, /ülke vermiyor, izlenme azken/);
+  assert.match((await sor("hangi ülkeden izliyolar", { durum: 500 })).yazi, /biraz sonra yine sor/);
+  assert.match((await sor("hangi ülkeden izliyolar", { durum: 403, kv: { koc: { hata: "izin" } } })).yazi, /İzni eksik; nedeni ve düğmesi \/kazanc/);
+  assert.match((await sor("hangi ülkeden izliyolar", { ytKapali: true })).yazi, /YouTube oturumu açılmadı/);
+  // Yanında fikir de isterse sayılar yapay zekâya verilir; yorum ve sahne sözü rapora gitmez
+  const fikir = await sor("hangi ülkeden izliyolar ona göre ne çeksem", { satirlar: ulke, yanitlar: ["Türkiye önde, köy hikâyesi çek."] });
+  assert.match(JSON.stringify(fikir.b.kayit.ai[0].messages), /Türkiye %80/);
+  for (const soz of ["nerden bakıyolar videolara", "türkiyeden mi izliyolar", "kitlemiz kim", "yaş kaç izleyenlerin", "izleyenler erkekmi kadınmı", "abonelerim nereli"]) assert.ok(izleyiciSorusu(soz), soz);
+  for (const soz of ["yabancı biri evi izliyor", "bi uzaylı hangi ülkeye ineceğini izliyor", "telefondan mı izliyolar", "kim izlicek bunu", "kaç kişi izledi", "kız mı oynasın"]) assert.equal(izleyiciSorusu(soz), null, soz);
+  for (const soz of ["izleyenler ne yazmış", "kadın denizi izliyor gemi yaklaşıyor", "videoyu nereden izlicem"]) assert.deepEqual((await sor(soz, { yanitlar: ["Tamam."] })).istenen, [], soz);
 });
