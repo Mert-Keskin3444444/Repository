@@ -4554,7 +4554,7 @@ _ASILI_KALIR = {"door", "gate", "flag", "rope", "net", "table", "bench", "map"}
 # "The wooden bucket hangs from a rope at the mouth, the rope lies coiled on the left, the stone steps lead up on the right.": her virgülden sonrası ayrı bir cümledir
 _YENI_YER = re.compile(r",\s+(?:and\s+)?(?=(?:the|an?)\s+(?:[\w-]+\s+){1,4}?(?:lies?|leads?|stands?|rests?|sits?|hangs?|leans?|rises?|waits?|glows?|burns?|stretch(?:es)?|spans?|is|are)\b)", re.I)
 _ELINDE_IS = (r"\b(?:steadi|steady|hold|grip|grasp|clutch|carr[iy]|lift|rais|push|pull|drag|shov|set|plac|lay|lower|heav|turn|swing|slid|adjust|position|balanc|roll|hoist|haul|shift|mov|grab|"
-          r"pick|catch|clasp|cradl|hug|tak|bring|wield|lean|prop|guid|tip|tilt|pour|empt)[a-z]{0,4}\s+"
+          r"pick|catch|clasp|cradl|hug|tak|bring|wield|lean|prop|guid|tip|tilt|pour|empt|dip|dump|dangl)[a-z]{0,4}\s+"
           r"(?:(?:up|down|on|onto|at|against|out)\s+)?(?:the|his|her|its|their|a|an)\s+(?:(?!(?:and|with|of|to|from|on|in|at|over|by|near|beside|under|across)\b)"
           r"[\w-]+,?\s+){0,3}?%s\b(?!['’-])")
 _BOSLUK = r"\b(?:gap|ravine|chasm|gorge|canyon|crevasse|crevice|abyss|ditch|trench|pit|stream|river|creek|brook)\b"
@@ -4568,7 +4568,9 @@ def elindeki_esya(bas: str, ozel: str, ana: bool = False) -> str:
         """Yerini söyleyen parçanın yeni hâli; değişmiyorsa None."""
         m = _MEKANDA_DURAN.match(x)
         ad = m[1].lower() if m else ""
-        if (not m or "hang" in m[2].lower() and ad in _ASILI_KALIR or not re.search(_ELINDE_IS % ad, ozel, re.I)
+        # "the bucket now empty, and lets it descend": ipinden salınan kova da eldedir
+        if (not m or "hang" in m[2].lower() and ad in _ASILI_KALIR
+                or not re.search(rf"{_ELINDE_IS % ad}|\b{ad}\b[^.!?]*\blets?\s+it\s+(?:\w+ly\s+)?(?:descend|down|drop|fall|go|slide)\b", ozel, re.I)
                 or re.search(rf"\b(?:another|second|other)\s+(?:[\w-]+\s+){{0,2}}?{ad}\b", ozel, re.I)):
             return None
         bosluk = re.search(rf"\b(?:across|over|above)\s+(?:the|an?)\s+(?:[\w-]+\s+){{0,2}}?({_BOSLUK})", m[3], re.I)
@@ -4586,6 +4588,19 @@ def elindeki_esya(bas: str, ozel: str, ana: bool = False) -> str:
         return "".join(f"{m[1]}{x[:1].upper()}{x[1:]}{m[3]}" for x in ([duran] if duran else []) + acilan)
     ilk, *kalan = re.split(r"(?<=[.!?])(?=\s)", bas, maxsplit=1)
     return ilk + re.sub(r"(\s*)([^.!?]+)([.!?])", yaz, kalan[0]) if kalan else bas
+
+
+def askidan_alinan(bas: str, kalan: str, ozel: str) -> str:
+    """Asılı durduğu yerden ele geçen eşya karede bir tanedir. Mekân cümlesi düşse de örnek görselde asılı duran kova çizilmeye devam etti; bu sözle üç çizimin üçünde tek
+    kova kaldı, poddaki ana karenin yerdeki fazla kovası da silindi (21:00 videosu, 1 Ocak; Tutarlılık'ın denemesi). kalan: yeri söylenmeyen ortak metin."""
+    from otonom_denetci import adindan_cinsi
+
+    inen = [m[1].lower() for m in re.finditer(rf"\bthe\s+((?:(?!(?:and|of|in|on|at|to|from|with)\b)[\w-]+\s+){{0,3}}?{_ELDEKI_ESYA})\s+(?:hangs|dangles|is\s+hanging)\b", bas, re.I) if m[0].lower() not in kalan.lower()]
+    cumleler = _cumleler(ozel) if inen else []
+    if not cumleler:
+        return ozel
+    onun = {"man": "his", "boy": "his", "woman": "her", "girl": "her"}.get(adindan_cinsi(bas), "the character's")
+    return " ".join([cumleler[0], f"The frame shows one single {inen[0]}, the one in {onun} hands; the place where it hung is empty.", *cumleler[1:]])
 
 
 def _dusecek(ortak: list[str], ozel: str, yerin_basi: str = "") -> tuple[int, bool]:
@@ -5315,7 +5330,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
     kahramanın genel tarifi ve anılmayan mekân ayrıntısı düşer (referans görsel gösteriyor), sahnenin doku ve ön plan cümleleri
     düşer, en son kahramanın göz, saç ve giysisi."""
-    ozel, bas = tek_olcek(ozel, bas), elindeki_esya(biten_yapi(bas, ozel), ozel)
+    ozel, asil = tek_olcek(ozel, bas), biten_yapi(bas, ozel)
+    bas = elindeki_esya(asil, ozel)
+    ozel = askidan_alinan(asil, bas, ozel)
     nesne = onarilmis(nesne, ozel)
     no, olcek = _kadraj_no(ozel, bas), kadraj(ozel, bas)
     if no == 0:

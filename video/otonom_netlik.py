@@ -687,6 +687,42 @@ def hayvanla_yuz_yuze(metin: str) -> str:
     return "|||".join(map(sahne, metin.split("|||"))) if _HAYVAN_IKINCI.search(metin) else metin
 
 
+# "He gently tips the bucket, letting a cool stream flow over the animal ... A waist-up medium shot" (kovalı çocuk, 1 Ocak 21:00): yerdeki köpek "everything below the chest is outside the frame"
+# denen karede istendi. "The cat drags the bowl across the tiles", "the dog lies at his feet" de öyledir. Yerde olup biten iş baştan ayağa çekimle görünür; diz çökenin yanındaki zaten kadrajdadır.
+_BEL_USTU = re.compile(r"\b(?:an?\s+|the\s+)?(?:(?:waist|chest)[- ]up(?:\s+medium)?(?:\s+shot)?|medium(?:\s+close-?up)?\s+shot|medium\s+close-?up|(?:tight\s+|close\s+)shot|close-?up(?:\s+shot)?)\b(?!\s+(?:of|on)\b)", re.I)
+_YUKARIDA = re.compile(r"\b(?:(?:in|into|from|on|onto|against)\s+(?:his|her|their|the\s+[\w-]+['’]s)\s+(?:[\w-]+\s+)?(?:arms?|lap|shoulders?|chest|palms?|hands?|knees?|head|neck|back|coat|jacket|hat|pocket)|kneels?|kneeling|crouch\w*|"
+                       r"squat\w*|(?:he|she)\s+(?:sits|lies)|sitting|seated|(?:on|onto|in|into|from)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?(?:table|desk|counter|bench|bed|couch|sofa|armchair|chair|shelf|windowsill|sill|roof|branch|tree|saddle|cage|perch|piano|"
+                       r"water|sea|lake|river|pool)|"
+                       r"cradl\w+|hugs?|hugging|embrac\w+|carr(?:y|ies|ying)|picks?\s+up|scoops?)\b", re.I)
+
+
+def yerdeki_is(metin: str) -> str:
+    """Yerdeki hayvanla geçen olay bel üstü çekimle istenmişse baştan ayağa çekilir."""
+    from otonom_denetci import _insan
+    from otonom_kareler import _HAYVAN_ADI, _KUS_ADI, KAMERA
+
+    hayvan = rf"(?:{'|'.join(sorted(map(re.escape, _HAYVAN_ADI - _KUS_ADI), key=len, reverse=True))}|puppy|animal|creature|beast)"
+    yerde = re.compile(
+        rf"\b{hayvan}\b(?!['’-])(?:,[^,.;]*,)?\s+(?:\w+ly\s+)?(?:lies|sleeps|waits|stands|drags|walks|trots|runs|steps|limps|approaches|crosses|follows|circles|sniffs|shivers|trembles|curls|rolls)\b(?:[^.;]*\b(?:at\s+(?:his|her)\s+feet|"
+        rf"(?:across|over|on|along)\s+the\s+(?:[\w-]+\s+){{0,2}}?(?:floor|ground|tiles|carpet|rug|cobblestones|pavement|planks?|snow|sand|grass|stones|mud)))\b|"
+        rf"\b(?:tips|tilts|pours|empties|sprinkles|splashes)\b[^.;]*\b(?:over|onto|on)\s+the\s+(?:[\w-]+\s+){{0,2}}?{hayvan}\b|"
+        rf"\b(?:bends|leans|reaches|lowers)\b[^.;]*\b(?:down|toward|towards|to)\b[^.;]*\bthe\s+(?:[\w-]+\s+){{0,2}}?{hayvan}\b[^.;]*\b(?:at\s+the\s+bottom|at\s+(?:his|her)\s+feet|on\s+the\s+(?:[\w-]+\s+)?(?:floor|ground|stones))\b", re.I)
+    sahneler = metin.split("|||")
+    if not _insan(re.split(r"(?<=[.!?])\s+", sahneler[0].strip())[0]) or not yerde.search(metin):
+        return metin
+    ayri = [re.split(r"(?<=[.!?])\s+", x) for x in sahneler]
+    ortak = yinelenen([[c.strip() for c in x] for x in ayri])
+    for i, cumleler in enumerate(ayri):
+        olay = " ".join(c for c in cumleler if c.strip() not in ortak and not KAMERA.search(c) and not _YAN_TARIFI.match(c))
+        if not yerde.search(olay) or _YUKARIDA.search(olay):
+            continue
+        j = next((j for j, c in enumerate(cumleler) if KAMERA.search(c)), None)
+        if j is not None and (m := _BEL_USTU.search(cumleler[j])):
+            cumleler[j] = f"{cumleler[j][:m.start()]}{'A' if m[0][0].isupper() else 'a'} full-body shot{cumleler[j][m.end():]}"
+            sahneler[i] = " ".join(cumleler)
+    return "|||".join(sahneler)
+
+
 # "A 6-month-old baby wrapped in a yellow blanket": giysisi yazılmayan bebek çıplak omuzlu, battaniyesi pantolon ve terlik olarak çizildi (31 Aralık, bebek provası).
 _KUNDAK = re.compile(r"\b(?P<kim>(?:baby|infant|newborn)(?:\s+(?:boy|girl))?)(?P<bag>,?(?:\s+(?:is|lies|sleeps))?)\s+(?:\w+ly\s+)?(?:wrapped|swaddled|bundled)(?:\s+up)?\s+in\s+"
                      r"(?P<ne>an?\s+(?:(?!(?:and|or|with|in|of)\b)[\w-]+\s+){0,4}?blanket)\b(?=\s*(?:[,.;]|$)|\s+(?:and(?!\s+(?:an?|the|his|her)\b)|in|on|as|while)\b)", re.I)
@@ -2770,7 +2806,7 @@ def onu_adlandir(metin: str) -> str:
         ozne = re.search(r"\b(?:push|press|dig|sink|plunge|work)(?:es|s)?\s+into\s+the\s+(?:[\w-]+\s+)?([a-z]+)\b", onceki, re.I) or ozne
         surekli = {y for y in once[-1] if sum(y in a for a in once) > 1}
         secim = ozne[1].lower() if ozne and ozne[1].lower() in once[-1] else next(iter(surekli)) if len(surekli) == 1 else (tek := {y for y in _adaylar(onceki) if y in once[-1]}) and len(tek) == 1 and next(iter(tek)) or ""
-        if not secim or secim == esya or re.search(rf"\b{re.escape(secim)}\b", c[k], re.I):
+        if not secim or re.search(rf"\b{re.escape(secim)}\b", c[k], re.I):
             continue
         # "The gladiator fills the whole counter. ||| He eats it slowly" (Pompeii'deki fırıncının kızı, 1 Ocak): yenen tezgâh değil, koparılan ekmektir
         if re.search(r"\b(?:eats|bites|chews|swallows|nibbles|tastes|devours|drinks|sips)\s+(?:into\s+)?it\b", c[k], re.I) and not re.fullmatch(rf"{_YIYECEK}|water|milk|tea|coffee|juice|wine", secim, re.I):
@@ -4434,7 +4470,7 @@ def cizilir(metin: str) -> str:
                   ilk_gorunen, uzakta_oten, olmayan_esya, surulen_arac, esyanin_isi, insansizin_yani, eksik_yan,
                   adsiz_hayvan, anilmayan_yan, hayvanli_ikili, ucu_birden, kadraji_say, onarimi_biten, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, onu_adlandir, bisikletli, piyanolu, aynilayan, anan, tam_boy,
                   giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, evcil_tasma, boynuzlu,
-                  renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
+                  renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, yerdeki_is, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, masada_calgi, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
                   kapiyi_iter, ahsap_vinc, kubbeli_cami, yazisiz_kapak, yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde):
         metin = _isi_ortulu(kural, metin) if kural in (esyayi_es_adiyla, anilmayan_esya, belirtisiyle, ilk_gorunen, olmayan_esya, esyanin_isi, onu_adlandir) else kural(metin)

@@ -4127,6 +4127,16 @@ def test_elindeki_esyanin_yeri_cumlenin_ortasindan_kesilmez(olay, kalan):
     assert k.elindeki_esya(_KUYU_YERI, olay, True) == _KUYU_YERI
 
 
+@pytest.mark.parametrize("olay, tek", [
+    ("He lifts the wooden bucket with both arms. Water drips.", True), ("He steadies himself on the ledge, the bucket now empty, and lets it descend.", True), ("He pulls the rope.", False), ("He looks at the bucket.", False)])
+def test_askidan_alinan_kova_karede_tek_kalir(olay, tek):
+    """21:00 videosu (1 Ocak): yer cümlesi düşse de ana karede asılı duran kova, elindekinin yanında bir daha çizildi."""
+    kare = k.sahne_promptu(_KUYU_YERI, f"{olay} Medium wide shot, eye level.", "Real film frame.")
+    ilk = re.split(r"(?<=[.])\s", olay)[0]
+    assert (f"{ilk} The frame shows one single wooden bucket, the one in his hands; the place where it hung is empty." in kare) is tek
+    assert ("The wooden bucket hangs" in kare) is not tek
+
+
 def test_asili_duran_kapi_ve_ip_yerinde_kalir():
     yer = "A man. The heavy rope hangs from the beam. The old lantern hangs from a hook by the door. The gate hangs on its hinges."
     assert k.elindeki_esya(yer, "He pulls the rope and pushes the gate.") == yer
