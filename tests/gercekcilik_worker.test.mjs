@@ -1309,6 +1309,7 @@ test("yazarın ezberden yazdığı takip çekimi, yerinde çalışan kişinin ö
   for (const x of ["He pulls the torn net taut with one hand, knotting the twine with the other", "He kneads the dough vigorously on the wooden table, his shoulders heaving", "He hauls the thick rope hand over hand, shoulders heaving", "He settles the final gear into place, and the clock starts ticking"]) { const y = yaz(x); assert.ok(!/tracking/i.test(y) && /eye-level, gentle push-in, the whole face and both hands in the frame\./.test(y), y); }
   assert.ok(!/tracking/i.test(yaz("He pulls the knife back, his shoulders dropping", { kamera: "Waist-up medium shot, 50mm lens, tracking shot moving back in front of him" })));
   for (const x of ["He runs across the clay toward the crate", "He drives the vintage tractor through the deep snow", "He rows the small wooden boat through crashing waves", "He descends the stone stairs rapidly, boots striking the hard steps"]) assert.match(yaz(x), /tracking/i, x);
+  for (const x of ["He wanders through the ruined hall", "He makes his way through the crowd", "He heads toward the lit window", "He carries the sack up the stone stairs"]) assert.match(yaz(x), /tracking shot/i, x); // denetim, #991
   assert.match(yaz("He darts between the grey trees", { kamera: "Three-quarter front tracking shot showing the whole face, moving back in front of him at running speed" }), /at running speed/);
   assert.match(yaz("He kneads the dough on the wooden table", { konu: "Kamera ustanın önünde dolaşsın, hamur yoğursun" }), /tracking shot/i);
 });
