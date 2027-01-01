@@ -695,6 +695,30 @@ def test_yakin_planda_kadrajda_ne_kaldigi_yazilir(tmp_path):
     assert ["boots" in x for x in m[:4]] == [False, False, False, True] and all(x.count(k.MEKAN) == 1 for x in m)
 
 
+def test_ilk_karede_bacagi_gorunenin_pantolonu_ve_botu_yazilir(tmp_path, monkeypatch):
+    """dazzpn08'in 3. klibi (1 Ocak): kamera "waist-up" diyordu, kare çocuğu ayağına kadar gösteriyordu. Metinden düşen botun yerine çıplak ayak çıktı."""
+    sorulan = []
+    monkeypatch.setattr(k, "bacagi_gorunen", lambda kareler: sorulan.append(kareler) or {x for x in kareler if x.endswith("kare2.png")})
+    m = _metinler(tmp_path, ["He walks to the window. Wide shot.", "He holds the rope. Waist-up medium shot.", "He ties the rope. Waist-up medium shot."])
+    assert sorulan == [[str(tmp_path / "kare1.png"), str(tmp_path / "kare2.png")]]              # geniş sahne zaten tam yazılır, sorulmaz
+    assert ["denim trousers, and brown leather work boots" in x for x in m] == [True, False, True]
+    assert ["framing never changes" in x for x in m] == [False, True, True]                     # yüz yine kadrajda kalır
+
+
+def test_bacak_olcusu_yuzun_altinda_kalan_yere_bakar(monkeypatch, capfd):
+    import otonom_yuz
+    cagri = []
+
+    def calistir(cmd, **_):
+        cagri.append(cmd)
+        return types.SimpleNamespace(returncode=0, stdout="uyarı satırı\n[6.3, 3.3, null]\n", stderr="")
+    monkeypatch.setattr(k.subprocess, "run", calistir)
+    assert k.bacagi_gorunen(["a", "b", "c"]) == {"a"} and cagri == [[k.goren_python(), otonom_yuz.__file__, "a", "b", "c"]]
+    assert k.bacagi_gorunen([]) == set() and len(cagri) == 1
+    monkeypatch.setattr(k.subprocess, "run", lambda *_, **__: types.SimpleNamespace(returncode=1, stdout="", stderr="iz\nModuleNotFoundError: cv2"))
+    assert k.bacagi_gorunen(["a"]) == set() and "ModuleNotFoundError: cv2" in capfd.readouterr().out         # ölçü düşerse video sürer
+
+
 @pytest.mark.parametrize("kamera", ["Waist-up medium shot", "Close-up shot"])
 def test_iki_elle_is_yapanin_elleri_klip_boyunca_kadrajda(tmp_path, kamera):
     """Bot kamerasız sahneye bu cümleyi yazar; klip metni yalnız yüzü ve göğsü sayınca el klibin içinde kadrajdan çıkabilirdi."""

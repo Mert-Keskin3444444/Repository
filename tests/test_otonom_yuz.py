@@ -23,6 +23,18 @@ def test_iz_ilk_yuzde_kalir_ve_ziplamaz():
     assert y.yuz_izi([[], [(50, 50, 40)]]) == {} and y.yuz_izi([]) == {}
 
 
+def test_yuz_alti_en_buyuk_yuzden_olculur(monkeypatch, tmp_path):
+    yollar = [str(tmp_path / f"{i}.png") for i in range(2)]
+    for yol in yollar:
+        cv2.imwrite(yol, _kareler(1)[0])                                    # 192x320
+    bulgu = iter([np.float32([[10, 250, 15, 20], [50, 40, 30, 40]]), None])
+    monkeypatch.setattr(y, "bulucu_yolu", lambda: "x")
+    monkeypatch.setattr(cv2.FaceDetectorYN, "create", lambda *_: type("B", (), {"detect": lambda self, k: (1, next(bulgu))})())
+    assert y.yuz_alti(yollar) == [6.0, None]                                # (320 - 80) / 40
+    with pytest.raises(AttributeError):
+        y.yuz_alti([str(tmp_path / "yok.png")])
+
+
 def test_yuz_kaybolunca_onarim_yumusakca_birakilir():
     yol, guc = y.yol_ve_guc({i: (50 + i, 60, 40) for i in range(20)}, 60)
     assert guc[10] > 0.99 and guc[40] == 0 and 0 < guc[20] < 0.95

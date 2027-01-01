@@ -59,6 +59,10 @@ SIRTTAN = " The viewpoint stays behind the main character from start to end: the
 # Yakın planda kadrajın içinde ne kaldığı söylenir. "Static camera locked on a tripod" yazdığı hâlde, metin kadrajda olmayan pantolonu ve botları anlattığı
 # için görüntü 1,2 saniyede yüzden bacaklara indi (31 Aralık, b5t229ac): alt giysi metinden çıktı, yerine kalan yazıldı.
 KADRAJDA = " The framing never changes: {} stay in view from start to end."
+# Kamera "waist-up" derken ilk kare kişiyi çoğu kez ayağına kadar gösteriyor: 24 Aralık - 1 Ocak arası 15 yakın sahnenin 14'ünde öyleydi. Pantolonu ve botu
+# metinden düşünce model onları uydurdu: bot giyen çocuğun kovanın altından çıplak ayağı çıktı (1 Ocak, dazzpn08, 12,2. saniye). Çeneden karenin altına
+# belden yukarı çekimde en çok 3 yüz boyu kalır, diz 6, ayak 8 yüz boyu aşağıdadır.
+BACAK = 4.5
 # Kadraj sonradan açılıyorsa alt giysi yazılır; kişi dönüyor, uzaklaşıyor ya da eğiliyorsa yüzünün kalacağı söylenmez
 _ACILAN = re.compile(r"\b(?:pull(?:s|ing)?[- ](?:back|out|away)|zoom(?:s|ing)?[- ]out|widen\w*|reveal\w*|tilt\w* (?:down|up)|crane\w* (?:up|down)|pan(?:s|ning)?\b|orbit\w*|circl\w*)\b", re.I)
 _AYRILIR = re.compile(r"\b(?:turn(?:s|ing)? (?:away|a?round|back)|(?:walk|run|sprint|swim|rid|driv|march|stride|rush|rac|sail|fly|crawl|climb)\w* (?:away|off|out|past)|out of (?:the )?(?:frame|shot|view|sight)|"
@@ -248,6 +252,22 @@ def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
     return sonuc
 
 
+def bacagi_gorunen(kareler: list[str]) -> set[str]:
+    """İlk karesinde bacakları da görünen resimler: yüzün altında en az BACAK yüz boyu yer var. Ölçülemezse boş."""
+    import otonom_yuz
+
+    if not kareler:
+        return set()
+    try:
+        r = subprocess.run([goren_python(), os.path.abspath(otonom_yuz.__file__), *kareler], capture_output=True, text=True, timeout=120)
+        if r.returncode:
+            raise RuntimeError((r.stderr.strip().splitlines() or [f"{r.returncode} koduyla düştü"])[-1][:200])
+        return {k for k, x in zip(kareler, json.loads(r.stdout.strip().splitlines()[-1])) if x is not None and x >= BACAK}
+    except Exception as exc:
+        print(f"[otonom_kandinsky] karede bacak görünüyor mu ölçülemedi: {type(exc).__name__}: {exc}", flush=True)
+        return set()
+
+
 def genis_kalan(sahneler: list[str], kilitli: set[str]) -> dict[str, str]:
     """{kamerası yaklaşmasın diye kilitlenen geniş sahne: kadrajda neyin kaldığı}. Kilit, botun "the whole face and both hands in the frame" sözünü de siler."""
     import otonom_hareket as h
@@ -383,6 +403,9 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     duran = duran_yakin(promptlar)
     yakin = yakin_kalan(promptlar, duran)
     kadrajda = {**genis_kalan(promptlar, duran), **yakin}
+    kare = {p: cizim["kareler"][s] for p, s in zip(promptlar, sahne)}
+    gorunen = bacagi_gorunen([kare[p] for p in yakin])
+    yakin = {p: x for p, x in yakin.items() if kare[p] not in gorunen}
     kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan, donuk=donuk, konusan={p for p, k in zip(promptlar, konusan) if k}, yakin=yakin, kilitli=duran)
                  for t in (False, True))
     ilk = [cizim["kareler"][s] for s in sahne]
