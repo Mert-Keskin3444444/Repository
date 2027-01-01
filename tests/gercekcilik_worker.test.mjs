@@ -1523,3 +1523,12 @@ test("yazıyla yazılan yaş okunur: çocuk imparator yetişkin çizilmez, sand�
   const DOLAP = { nesne: { ad: "the wooden wardrobe", tarif: "a man-high wooden wardrobe with rusted iron edges and a broken door" } };
   assert.match(olc(paket(DOLAP), "tarih", "Adam dolabı açar").metin + olc(paket({ ...DOLAP }, { prompt: "He opens the wooden wardrobe with both hands. Medium wide shot, 35mm lens" }), "tarih", "Adam dolabı açar").metin, /a man-high wooden wardrobe/);
 });
+
+test("keman ustası keman değildir: ustanın yaptığı eşyanın tarifi her sahneye yazılır (denetimin bulduğu kusur, 52. paket)", () => {
+  const yaz = (karakter, ad, tarif, prompt) => olc(paket({ karakter, nesne: { ad, tarif } }, { prompt }), "duygu", "Usta eserini bitirir").metin;
+  const KEMAN = ["the violin", "a dark red violin with a cracked spruce top and a worn ebony fingerboard", "He lifts the violin from the bench with both hands. Medium wide shot, 35mm lens"];
+  assert.match(yaz("A violin maker in his fifties, lean build, grey beard, wearing a brown leather apron over a white linen shirt and dark trousers", ...KEMAN), /Key object: the violin, a dark red violin with a cracked spruce top/);
+  assert.match(yaz("A kite maker in his fifties, lean build, grey beard, wearing a brown leather apron over a white linen shirt and dark trousers", "the kite", "a large red silk kite with a bamboo frame and a long blue tail", "He lifts the kite from the bench with both hands. Medium wide shot, 35mm lens"), /Key object: the kite, a large red silk kite/);
+  // Kahramanın kendisi olan şey ayrıca eşya diye yazılmaz.
+  assert.doesNotMatch(yaz("A small robot with a dented brass body, round glass eyes and thin jointed arms, rusted at the shoulders", "the robot", "a small brass robot with round glass eyes and thin jointed arms", "The robot lifts a cup from the bench. Medium wide shot, 35mm lens"), /Key object: the robot/);
+});

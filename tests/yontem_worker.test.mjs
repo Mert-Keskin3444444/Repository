@@ -1210,7 +1210,8 @@ test("uzun cümleyle yazılan konular: satırı olmayan konu kalmasın, eski sat
   for (const [konu, bas] of [["saatin içinde yaşayan usta", "Oda dev dişlilerin"], ["sesleri gören çocuk", "Her ses havada"], ["dilenci zengin çıkar", "Dilenci duvar dibinde"], ["usta döner keser", "Et, dik duran"]]) assert.ok(konununYontemi(konu).startsWith(bas), konu);
 });
 
-test("trol teknesi canavar değildir, orka balığın değil orkanın satırını alır (52. paket)", () => {
+test("trol teknesi canavar değildir, orka balığın değil orkanın satırını alır (52. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
   assert.ok(konununYontemi("Trol teknesi ağını çeker").startsWith("Ağ suyun içinden")); assert.ok(konununYontemi("trol köprünün altında yaşar").startsWith("Canavarın tek"));
   assert.ok(konununYontemi("Orka yavrusunu kurtarır").startsWith("Orkanın sırtı")); assert.ok(konununYontemi("orkestra şefi sahneye çıkar").startsWith("Şef orkestraya"));
 });
