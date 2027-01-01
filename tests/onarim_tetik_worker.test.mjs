@@ -69,7 +69,7 @@ test("internet araması günde bir kez denenir, kaç sonuç geldiği yazılır; 
   await onarimNobeti(b.o);
   await onarimNobeti(b.o);
   assert.equal(arandi, 1);
-  assert.equal(olcum().n, 2);
+  assert.deepEqual([olcum().n, olcum().yedek, olcum().hava, olcum().deprem], [2, 0, 0, 0]); // bu denemede öteki kaynaklar yanıt vermiyor
   b.kayit.set("arama_olcumu", JSON.stringify({ gun: "2026-01-01", n: 2 }));
   sonuc = () => "";
   await onarimNobeti(b.o);
@@ -77,5 +77,5 @@ test("internet araması günde bir kez denenir, kaç sonuç geldiği yazılır; 
   b.kayit.set("arama_olcumu", JSON.stringify({ gun: "2026-01-01", n: 2 }));
   sonuc = () => { throw new Error("ağ"); };
   await onarimNobeti(b.o);
-  assert.equal(olcum().gun, "2026-01-01");
+  assert.deepEqual([olcum().gun > "2026-01-01", olcum().n], [true, 0]);
 });

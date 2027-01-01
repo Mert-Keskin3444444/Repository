@@ -24,6 +24,7 @@ test("başka türlü sorulan soru da doğru bilgiyi bulur", () => {
     ["youtube ne zaman para vercek bana", "youtube ne zaman"], ["tiktoka niye direk atamıyosun", "tiktok nasıl"], ["seri üretimle otopilot aynı şey mi", "otopilot ne"],
     ["altyazı niye kayık çıkıyo", "altyazı niye"], ["ses niye robot gibi çıkıyo", "ses niye robot"], ["ses niye kısık çıkıyo", "ses niye kısık"], ["noldu niye cevap vermiyosun", "yapay zeka yoğun"], ["niye geç cevap veriyosun", "yapay zeka yoğun"], ["yorumlara neden cevap vermiyosun", "yorumlara sen"], ["yedek alıyomusun sen", "yedek alıyor"], ["kendi sesimi eklesem olurmu", "kendi sesimi"], ["sessiz saat ne işe yarıyo", "sessiz saat"],
     ["disk parası niye yazıyo", "pod saatlik"], ["4k niye yok", "4k mı"], ["müzik nerden geliyo", "kendi müziğimi"], ["kendi sesimi kullanabilir miyim", "kendi sesimi"],
+    ["internetten araştırabiliyo musun", "internete bak"], ["hava durumuna bakabilir misin", "internete bak"], ["haberleri biliyo musun", "internete bak"],
     ["videoyu sonradan düzeltebilir miyim", "bitmiş videoyu"], ["dizi yapabiliyo muyuz", "dizi nasıl"],
   ]) assert.equal(bilgiBul(soru)[0]?.karsilik, satiri(soz), soru);
 });

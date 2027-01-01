@@ -123,6 +123,8 @@ export const BILGI = [
     "Her videonun sesi bitişte aynı yüksekliğe (-14 LUFS) getirilir; ölçülemezse olduğu gibi kalır. Kısık gelen videoda önce telefonun ve uygulamanın sesine bak, yine kısıksa hangi video olduğunu yaz, kusur olarak kaydederim."],
   ["altyazı niye kayık | altyazı sesle aynı gitmiyor niye | altyazılar nasıl hizalanıyor | altyazı neden geç geliyor",
     "Altyazı sesin kendisine hizalanır: her kelime söylendiği anda yanar. Ses dinlenemezse kelimeler harf uzunluğuna göre dağıtılır, o zaman küçük kaymalar olabilir. Hangi videoda kaydığını yazarsan kusur olarak kaydederim."],
+  ["internete bakabiliyor musun | internetten araştırma yapabiliyor musun | güncel haberleri biliyor musun | hava durumuna bakabiliyor musun | maç sonuçlarını biliyor musun | güncel bilgiyi nereden alıyorsun | depremleri nereden öğreniyorsun",
+    "Evet, internete bakabiliyorum. Hava durumunu saatlik tahminden, depremleri AFAD'ın listesinden, dolar ve euroyu Avrupa Merkez Bankası'nın kurundan yazarım. Fiyat, maç, haber, kişi ve yer sorularında Vikipedi'ye ve haberlere bakarım. Bulduklarımda olmayan sayıyı yazmam, bulamadığımı söylerim. Düz yazman yeter, örneğin \"yarın Ankara'da hava nasıl\"."],
   ["claude gibi olabilir misin | chatgpt misin sen | sen kimsin | sen gerçek yapay zeka mısın | ne kadar akıllısın | neler yapabilirsin",
     "Mert'in video botuyum: senaryo yazar, video üretir, yayınlar, sayıları okur, kendi hatamı onarırım. Claude ya da ChatGPT değilim, daha küçük ve ücretsiz bir modelle düşünürüm. Eksiğimi ekibin yazdığı bilgi defteri, sözlük ve denetimlerle kapatırım; emin olmadığım yerde bunu söylerim."],
 ];
