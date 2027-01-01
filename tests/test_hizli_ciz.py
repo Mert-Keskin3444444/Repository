@@ -274,6 +274,55 @@ def test_sure_yetmezse_onemsiz_bolum_butunuyle_atlanir(plan, cizici):
     assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.kod == 1        # metin kodu saklandı, model yeniden yüklenmedi
 
 
+@pytest.mark.parametrize("ikinci_tutar", [True, False])
+def test_tutmayan_cizim_ikinci_ornekle_bir_kez_daha_denenir(plan, cizici, monkeypatch, capsys, ikinci_tutar):
+    """21:00 videosunda (31 Aralık) 250 çizimin 41'i girdisine benzemediği için atıldı, o eller bulanık kaldı."""
+    klasor, _, bolumler = plan
+    ad, kotu = bolumler[0]["resimler"][0], []
+    yedek = np.full((h.BOLME, h.BOLME, 3), (10, 200, 90), np.uint8)
+    cv2.imwrite(str(klasor / ("y_" + ad)), yedek)
+    kare, duz = sys.modules["otonom_kareler"], sys.modules["otonom_kareler"].ciz
+    ilk_girdi = cv2.imread(str(klasor / ("g_" + ad)))
+
+    def ciz(boru, kod, w, yuk, tohum, cihaz, referanslar):
+        o = duz(boru, kod, w, yuk, tohum, cihaz, referanslar)
+        ikinci = np.asarray(referanslar[0])[5, 5].tolist() == [90, 200, 10]
+        if not kotu or ikinci and not ikinci_tutar:
+            kotu.append(1)
+            return o.rotate(180)
+        return o
+    monkeypatch.setattr(kare, "ciz", ciz)
+    toplam = sum(len(b["resimler"]) for b in bolumler)
+    assert h.ciz(str(klasor), "cpu", 1e6) == (2, 0) and cizici.resim == toplam + 1
+    assert f"{ad} ikinci örnekle yeniden çizildi" in capsys.readouterr().out
+    g, o = (cv2.imread(str(klasor / (on + ad))) for on in ("g_", "o_"))
+    assert (g[:h.BOLME, :h.BOLME] == (yedek if ikinci_tutar else ilk_girdi[:h.BOLME, :h.BOLME])).all()
+    assert (g[h.BOLME:] == ilk_girdi[h.BOLME:]).all() and (h.uyum(o[h.BOLME:], g[h.BOLME:]) > h.UYUM) == ikinci_tutar
+    assert cv2.imread(str(klasor / ("hizli_" + ad))).shape == (6 * h.BOLME, 2 * h.BOLME, 3)
+
+
+def test_ikinci_ornek_sure_bitince_denenmez(plan, cizici, monkeypatch):
+    klasor, _, bolumler = plan
+    toplam, kare = sum(len(b["resimler"]) for b in bolumler), sys.modules["otonom_kareler"]
+    duz = kare.ciz
+    monkeypatch.setattr(kare, "ciz", lambda *a: duz(*a).rotate(180))
+    h.ciz(str(klasor), "cpu", 10 * toplam + 10)
+    assert cizici.resim == toplam + 1
+
+
+def test_ikinci_ornek_ilkinden_baska_yerdir(plan):
+    """Plan her üçlüye, varsa, ona en çok benzeyen ve ondan net başka bir yer yazar; resmi yanına kaydedilir."""
+    klasor, kareler, bolumler = plan
+    for b in bolumler:
+        assert len(b["yedekler"]) == len(b["ornekler"])
+        for ad, ornek, yedek in zip(b["resimler"], b["ornekler"], b["yedekler"]):
+            assert (klasor / ("y_" + ad)).is_file() == bool(yedek)
+            if yedek:
+                assert yedek[0] // (len(kareler) // 2) == b["ilk"] // (len(kareler) // 2)
+                assert abs(yedek[0] - ornek[0]) > 2 or max(abs(yedek[1] - ornek[1]), abs(yedek[2] - ornek[2])) > b["boy"] // 8
+    assert any(y for b in bolumler for y in b["yedekler"])
+
+
 def test_arkada_yazilamayan_cizim_yutulmaz(plan, cizici, monkeypatch):
     klasor, _, _ = plan
     monkeypatch.setattr(sys.modules["otonom_kareler"], "rengi_koru", lambda yeni, eski: 1 / 0)

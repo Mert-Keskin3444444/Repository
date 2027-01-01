@@ -17,6 +17,7 @@ MERT_KLIP_BUYUT=0 kapatır.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import glob
 import hashlib
 import json
@@ -496,6 +497,10 @@ def _hizli_ciz(kaynak: str, klasor: str, kes: str, calistir, notlar: list, bulan
     if rc or not ozet:
         notlar.append(f"DİKKAT: en hızlı yerler yeniden çizilemedi: {yazi[-120:]}")
         return ""
+    for levha in Path(yer).glob("hizli_*.png"):                 # tutmayan çizimler ilk karelerin yanında arşive gider (arsiv_gonder.kareleri_sakla)
+        with contextlib.suppress(OSError):
+            os.makedirs(os.path.join(klasor, "kareler"), exist_ok=True)
+            shutil.copy(levha, os.path.join(klasor, "kareler"))
     if int(ozet[2]):
         notlar.append(f"en hızlı yerler: süreye sığmayan {ozet[2]} bölüm çizilmedi")
     return yer

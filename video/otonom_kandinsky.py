@@ -295,7 +295,7 @@ def cosmos():
 
 
 def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, konusma=(), motor=None) -> list[dict]:
-    """Parça başına {metin, kare, son, tohum, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
+    """Parça başına {metin, kare, son, tohum, bitis, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
     kare None ise parça bir önceki parçanın son karesinden sürer. son: sahnenin son parçası bu karede biter; yoksa None.
     konusma: parça başına, ekranda konuşan kişinin kaydı ya da None (otonom_uretim.konusan_parcalar). O parçalar "ses", "sira" ve "anlatim"
     taşır: önce S2V dener (otonom_konusma), çizemediğini buradaki metinle Kandinsky 6 çizer.
@@ -332,7 +332,10 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()]), *([motor.SURUM] if motor else [])]).encode()).hexdigest()[:8]
-    return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,
+    # Ara planlar sahnelerin arkasına yazılır ama filmin ortasında gösterilir: filmi bitiren klip, kişisiz ayrıntı olmayan son parçadır
+    ayrinti = cizim.get("ayrinti") or [False] * len(cizim["kareler"])
+    bitis = max((i for i, s in enumerate(sahne) if not ayrinti[s]), default=len(sahne) - 1)
+    return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i, "bitis": i == bitis,
              **({"sirttan": True} if p in arkadan else {}),
              **({"ses": konusan[i]["ses"], "sira": konusan[i]["sira"], "anlatim": anlatim[i]} if konusan[i] else {}),
              "yol": os.path.abspath(os.path.join(out_dir, f"otonom_chunk_{etiket}_{ozet}_{i:02d}.mp4"))}
@@ -540,7 +543,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
                 raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
             return c, cikti.audio
 
-        c, ses = denetim.en_iyi(klip, i["tohum"], f"parça {no + 1}/{len(isler)}", i.get("sirttan", False), i["metin"])
+        c, ses = denetim.en_iyi(klip, i["tohum"], f"parça {no + 1}/{len(isler)}", i.get("sirttan", False), i["metin"], son=i.get("bitis"))
         # Son kare kırpılmadan saklanır: devam parçası modelin ürettiği kadrajla başlar
         Image.fromarray(c[-1]).save(i["yol"] + ".son.png")
         try:

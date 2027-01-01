@@ -272,6 +272,15 @@ def test_isler_uzun_sahneyi_surdurur_ve_ozet_girdiye_baglidir(tmp_path):
     assert isler[0]["yol"] != yap()[0]["yol"]
 
 
+@pytest.mark.parametrize("ayrinti, biten", [(None, 3), ([False, False], 3), ([False, True], 1), ([True, True], 3)], ids=["eski kayıt", "ara plansız", "ara planlı", "hep ayrıntı"])
+def test_filmi_bitiren_parca_ara_plandan_onceki_sahnedir(tmp_path, ayrinti, biten):
+    """Klip denetimi filmin son anındaki bakışı ayrıca sorar. Ara plan işlerin sonuna yazılır ama filmin ortasında gösterilir."""
+    yollar = _kareler(tmp_path)
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar, **({"ayrinti": ayrinti} if ayrinti else {})}))
+    isler = k.isler_yap(PROMPT, 4, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))
+    assert [i["bitis"] for i in isler] == [n == biten for n in range(4)]
+
+
 def test_son_kare_sahnenin_son_parcasina_gider(tmp_path):
     """Uzun sahnede yalnız son parça son karede biter; son karesiz işin dosya adı (yarım işin devamı) değişmez."""
     yollar = _kareler(tmp_path)
