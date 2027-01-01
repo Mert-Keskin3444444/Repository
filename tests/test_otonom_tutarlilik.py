@@ -4474,3 +4474,16 @@ def test_kisalan_yer_cumlesi_mekanin_adini_dusurmez(uzun, kisa, en_kisa):
     """217. prova (1 Ocak): mağaranın adı düşünce son sahnenin metninde "Interior of a vast." kaldı."""
     assert k._mekan_basi(uzun) == kisa and k._mekan_basi(kisa) == en_kisa and k._mekan_basi(en_kisa) == en_kisa
 
+
+
+def test_sinira_sigmayan_metinde_mekanin_adi_kalir():
+    """217. prova (1 Ocak): "Interior of a vast, ancient sand-filled cavern" düşüyor, yüzdeki ışığı anlatan cümle kalıyordu."""
+    bas = ("A man in his mid 20s, athletic build, tan skin, short dark hair, intense amber eyes, wearing a dusty teal linen shirt with a high collar, rugged brown canvas trousers, and worn leather boots, an orange scarf around his neck. "
+           "Interior of a vast, ancient sand-filled cavern, floor covered in fine golden silt. The magic lamp lies on the central stone pedestal. The tunnel lies on the left, the limestone wall stands on the right. Pale daylight, dusty air.")
+    sahne = ("He is lifted high, enveloped by the smoke spirit, shoulders trembling. His boots are off the ground, held up by the smoke spirit's two large smoke hands. His expression shifts to profound awe, eyes brimming with wonder. "
+             "The smoke spirit rises upward, its lower half dissolving into ethereal smoke. The magic lamp glimmers on the central stone pedestal. The shaded side of his face is still softly lit. Medium wide shot, eye-level, gentle push-in.")
+    cin = "the smoke spirit, a colossal man with smoky blue skin, broad bare shoulders, below the waist only blue smoke trailing from the lamp."
+    lamba = "the magic lamp, a palm-sized, long-necked brass magic lamp with intricate worn patterns etched on its surface."
+    metin = k.sahne_promptu(bas, sahne, "Real live-action fantasy film frame, soft natural backlight, real costume fabric and creature detail, true-to-life colors, film grain.", k.KIMLIK, cin, lamba)
+    assert "Interior of a vast, ancient sand-filled cavern" in metin and len(metin) <= k.PROMPT_HARF
+    assert "The tunnel lies on the left" in metin          # önce sahnenin aynen söylediği lamba cümlesi düşer

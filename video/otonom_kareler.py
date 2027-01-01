@@ -3921,7 +3921,7 @@ def elindeki_esya(bas: str, ozel: str, ana: bool = False) -> str:
     return ilk + _MEKANDA_DURAN.sub(yaz, kalan[0]) if kalan else bas
 
 
-def _dusecek(ortak: list[str], ozel: str) -> tuple[int, bool]:
+def _dusecek(ortak: list[str], ozel: str, yerin_basi: str = "") -> tuple[int, bool]:
     """Sınırı aşan metinden ilk düşecek ortak cümle (ilk ve son cümle hiç) ve önemli olup olmadığı. Sıra: kahramanın genel
     tarifi, mekânın bu sahnede anılmayan ayrıntısı, anılan ayrıntısı, en son göz, saç ve giysi: o düşünce mavi gözler sahnedeki
     altın ışıkla altın rengi oldu. Son ikisi önemlidir, sahnenin doku cümlelerinden sonra düşer."""
@@ -3932,7 +3932,10 @@ def _dusecek(ortak: list[str], ozel: str) -> tuple[int, bool]:
 
     def sira(i: int) -> tuple[int, int]:
         c = ortak[i]
-        tur = 2 if YUZ_TARIFI.search(c) else 0 if re.match(_ZAMIR, c) else 1
+        if c == yerin_basi:          # mekânın adı: "Interior of a vast, ancient sand-filled cavern." düşüp yüzdeki ışık cümlesi kalıyordu (217. prova, 1 Ocak)
+            return 1, 99
+        oz = sozcukler(c) - {"lies", "stands", "rests", "sits", "hangs"}
+        tur = 2 if YUZ_TARIFI.search(c) else 0 if re.match(_ZAMIR, c) or oz and oz <= sahnede else 1         # sahnenin aynen söylediği cümle boşuna durur
         return tur, len(sahnede & sozcukler(c))
 
     i = min(range(1, len(ortak) - 1), key=sira)
@@ -4752,10 +4755,12 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
         return len(cizim_dili(tabela_resmi(postlu(yas_sayisi(metin), insan)), son)) <= PROMPT_HARF
 
     sirasi, dusen, yeri = {c: i for i, c in enumerate([*sahne, *ortak])}, [], next(iter(_dunya(ortak)), "")
+    yerin_basi = _mekan_basi(yeri) if yeri else ""
+    sirasi.setdefault(yerin_basi, sirasi.get(yeri, 0))
     if altli:
         ortak, ustlu = altli, ortak
     while not sigar(metin := kur()):
-        ortak_no, onemli = _dusecek(ortak, ozel) if len(ortak) > 2 else (None, False)
+        ortak_no, onemli = _dusecek(ortak, ozel, yerin_basi) if len(ortak) > 2 else (None, False)
         if kimlik in KISA:
             kimlik = KISA[kimlik]
         elif ek not in (kisa_ek, uclu_ek):
@@ -4766,6 +4771,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             ortak[0] = acik
         elif altli:         # pantolon sığmıyorsa hiçbir cümlenin yerini almaz
             ortak, altli = ustlu, []
+        elif ortak_no is not None and not onemli and ortak[ortak_no] == yeri:
+            ortak[ortak_no] = yerin_basi
         elif ortak_no is not None and not onemli:
             dusen.append((ortak, ortak.pop(ortak_no)))
         elif (sahne_no := _dusecek_sahne(sahne, bas, [ikinci, ucuncu, nesne])) is not None:
@@ -4789,6 +4796,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
                 metin = aday
                 break
             liste.pop(yer)
+    if yerin_basi != yeri and yerin_basi in ortak:
+        ortak[ortak.index(yerin_basi)] = yeri
+        metin = aday if sigar(aday := kur()) else metin
     return metin
 
 

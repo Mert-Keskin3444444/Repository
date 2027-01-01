@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
-from otonom_netlik import (tezgahta, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
+from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
@@ -996,3 +996,19 @@ def test_atkinin_lifi_degil_kendisi_ucusur():
     assert cizilir("A boy of twelve. Tiny fibers of his amber scarf flutter violently in the wind.").endswith("His amber scarf flutters violently in the wind.")
     assert lifsiz("He sews loose threads of the shirt with a needle.") == "He sews loose threads of the shirt with a needle."
 
+
+
+_LAMBA = ("A man in his mid 20s, wearing a teal shirt. Interior of a sand-filled cavern. The magic lamp lies on the central stone pedestal. Key object: the magic lamp, a palm-sized brass lamp. {} Medium wide shot. ||| "
+          "A man in his mid 20s, wearing a teal shirt. Interior of a sand-filled cavern. The magic lamp lies on the central stone pedestal. Key object: the magic lamp, a palm-sized brass lamp. {} Medium wide shot.")
+
+
+@pytest.mark.parametrize("bir,iki,sonuc", [
+    ("He strikes the magic lamp with a stone.", "The broken magic lamp glimmers on the ground below.", "The broken magic lamp glimmers on the central stone pedestal."),
+    ("He walks in.", "The magic lamp lies on the sandy floor, smoke rising.", "The magic lamp lies on the central stone pedestal, smoke rising."),
+    # Düşen, alınan, yere konan lamba yerdedir; başka yerde duran da kendi yerinde kalır
+    ("The magic lamp falls from the pedestal.", "The magic lamp lies on the ground.", "The magic lamp lies on the ground."), ("He picks up the magic lamp.", "The magic lamp lies on the ground.", "The magic lamp lies on the ground."),
+    ("He walks in.", "The magic lamp glows in his hand.", "The magic lamp glows in his hand."), ("He walks in.", "The stone lies on the ground.", "The stone lies on the ground.")])
+def test_dokunulmayan_esya_yerinde_kalir(bir, iki, sonuc):
+    """217. prova (1 Ocak): son karede iki sihirli lamba vardı, biri kaidede biri kumda."""
+    yeni = yerindeki_esya(_LAMBA.format(bir, iki))
+    assert yeni == _LAMBA.format(bir, sonuc) and yerindeki_esya(yeni) == yeni

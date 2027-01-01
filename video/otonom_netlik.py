@@ -1153,6 +1153,28 @@ def yatik_merdiven(metin: str) -> str:
     return " ||| ".join(map(bir, metin.split(" ||| "))) if _UZANAN.search(metin) else metin
 
 
+# "The magic lamp lies on the central stone pedestal. ... The broken magic lamp glimmers on the ground below" (217. prova, 1 Ocak): hiç kımıldamayan lamba son karede hem kaidede hem kumda, iki tane çizildi.
+_ZEMINDE_YATAN = (r"\b(?P<basi>[Tt]he\s+(?:[\w-]+\s+){{0,2}}?{0}\s+(?:\w+ly\s+)?(?:lies|rests|sits|stands|glimmers|gleams|glints|glows|shines|sparkles|remains|stays|waits|is)\s+(?:\w+ly\s+)?)"
+                r"on\s+the\s+(?:[\w-]+\s+){{0,2}}?(?:ground|floor|sand|dirt|earth)\b(?:\s+(?:below|beneath|nearby|underneath))?(?=\s*[,.;]|\s+(?:below|beneath|beside|near|behind|in)\b)")
+_YERINDEN_EDER = (r"\b(?:falls?|falling|drops?|dropp\w+|tumbl\w+|roll\w*|slips?|slid\w*|knock\w*|throw\w*|toss\w*|kick\w*|pick\w*|tak\w+|grab\w*|lift\w*|hold\w*|rais\w+|carr\w+|clutch\w*|put\w*|plac\w+|set(?:s|ting)|lay\w*|hurl\w*|"
+               r"push\w*|snatch\w*|grip\w*|cradl\w+|lower\w*|catch\w*|fling\w*|sweep\w*|topple\w*|bounc\w+|hug\w*|pull\w*|bring\w*|hand(?:s|ing)|giv\w+|finds?|bur(?:y|ies)|digs?)\b")
+
+
+def yerindeki_esya(metin: str) -> str:
+    """Filmde kimsenin yerinden oynatmadığı ana eşya her sahnede dünyada yazdığı yerdedir."""
+    esya = re.search(r"\bKey object:\s+(?:the|an?|his|her)\s+([^,.;|]+)", metin, re.I)
+    ad = esya[1].strip() if esya else ""
+    yer = ad and re.search(rf"\bThe\s+(?:[\w-]+\s+){{0,2}}?{re.escape(ad)}\s+(?:lies|rests|sits|stands|is)\s+((?:on|in|inside)\s+(?:the|an?)\s+(?:[\w-]+\s+){{0,3}}?"
+                           rf"(?:pedestal|altar|table|workbench|bench|desk|shelf|counter|podium|plinth|stand|chest|crate|barrel|stump|windowsill|mantelpiece|nightstand|dresser|cabinet|niche))\.", metin[:esya.start()], re.I)
+    if not yer:
+        return metin
+    isler = " ".join(x[x.find(".", x.find("Key object:")) + 1:] for x in metin.split("|||"))
+    son = re.escape(ad.split()[-1])
+    if re.search(rf"{_YERINDEN_EDER}[^.!?]*\b(?:{son}|it)\b|\b(?:{son}|it)\s+(?:\w+ly\s+)?{_YERINDEN_EDER}", isler, re.I):
+        return metin
+    return re.sub(_ZEMINDE_YATAN.format(re.escape(ad)), lambda m: f"{m['basi']}{yer[1]}", metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
@@ -1160,10 +1182,10 @@ def cizilir(metin: str) -> str:
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven,
-    gelip sarılan kişi, kumaşından kopup uçuşan iplik."""
+    gelip sarılan kişi, kumaşından kopup uçuşan iplik, kimsenin dokunmadığı eşyanın yeri."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz):
+                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya):
         metin = kural(metin)
     return metin
