@@ -25,6 +25,12 @@ test("başka türlü sorulan soru da doğru bilgiyi bulur", () => {
   ]) assert.equal(bilgiBul(soru)[0]?.karsilik, satiri(soz), soru);
 });
 
+test("kendini onarma sorusu, ona çok benzeyen video sorusuyla karışmaz", () => {
+  for (const soz of ["sen kendini düzeltebiliyo musun nasıl yapıyosun", "kendi kendini düzeltiyo musun", "kendi kodunu nasıl onarıyosun", "kendini düzeltebilir misin"]) assert.equal(bilgiBul(soz)[0]?.karsilik, satiri("hatanı nasıl"), soz);
+  for (const soz of ["videoyu düzeltebiliyo musun", "kedi videosunu düzeltebiliyo musun", "sesi düzeltebiliyo musun", "elleri nasıl düzeltiyosun", "sen kendi videonu nasıl düzeltiyosun"]) assert.notEqual(bilgiBul(soz)[0]?.karsilik, satiri("hatanı nasıl"), soz);
+  assert.equal(bilgiMetni("kendini düzelt"), "");
+});
+
 test("iş isteyen söz, anlatılan hikâye ve durum sorusu bilgi almaz", () => {
   for (const soz of [
     "son videoyu sil", "ilk işi başa al", "kuyruktaki videoyu 20 saniye yap", "kaç param kaldı", "kuyrukta ne var", "pod açık mı", "2. sahnede kadının eli bozuk çıkmış", "yarın akşam 8de yayınla",

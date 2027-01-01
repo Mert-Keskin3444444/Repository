@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { yayinOku } from "../video/telegram/takvim.js";
-import { hesaplar, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yayinSaati, yolMetni, zorMu } from "../video/telegram/dusunme_yolu.js";
+import { durumlar, hesaplar, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yayinSaati, yolMetni, zorMu } from "../video/telegram/dusunme_yolu.js";
 
 const turu = (x) => Object.entries(turleri(x)).filter(([, v]) => v).map(([k]) => k).join(",");
 const D = { bakiye: 10, dk: 30, usd: 2, kuyruk: { adet: 3, dk: 90, usd: 6 }, kira: 3 };
@@ -13,7 +13,7 @@ test("mesajın türü anlaşılır", () => {
     ["10 dolarım var günde 3 video yapsam kaç gün yeter", "hesap"], ["kuyruktakiler kaçta biter", "hesap"], ["cuma 20 de çıkması için en geç kaçta başlatayım", "hesap"],
     ["ilk işi sil ikinciyi dikey yap sonra kaç param var söyle", "cok"], ["yarın 20:00 de kedi yağmurda 21:00 de köpek karda videosu çıksın ikisi de 20 saniye altyazısız", "cok"], ["param 5 dolardan fazlaysa sıradakileri başlat yoksa söyle", "kosul"],
     ["regex ne işe yarıyo örnek ver", "kod"], ["basit bi html sayfa kodu yaz", "kod"], ["bugün ne yapsam sence", "oneri"], ["bugün ne yapsam kanal büyür sence", "oneri,kanal"], ["kanal nasıl gidiyo", "kanal"], ["videolarım niye izlenmiyo", "kanal"], ["hangi video kötü gitmiş", "kanal"], ["hangisi tuttu", "oneri,kanal"], ["en son video ne zaman çıktı", ""], ["öyle değil yanlış anladın", "itiraz"], ["video nasıl yapılıyo anlatsana", "anlatim"],
-    ["son videoyu sil", ""], ["kaç param kaldı", ""], ["başlığa kod adı kartal yaz", ""], ["kendi koduna yeni düğme ekle", ""], ["kuyrukta ne var", ""], ["kuyrukta kaç video var", ""], ["hangi hesaplar bağlı", ""], ["kuyrukta ne varsa sil", ""],
+    ["son videoyu sil", ""], ["kaç param kaldı", ""], ["başlığa kod adı kartal yaz", ""], ["kendi koduna yeni düğme ekle", ""], ["kuyrukta ne var", "durum"], ["sırada ne var ne zaman biter", "hesap,durum"], ["pod açık mı şuan para yiyo mu", "durum"], ["makine çalışıyo mu", "durum"], ["pod açık mı açıksa kapat", "kosul"], ["canım sıkkın bugün hiç izlenmiyo videolar", "kanal,duygu"], ["bıktım ya kimse izlemiyo", "duygu"], ["canım sıkkın diyen robot", ""], ["kuyrukta kaç video var", ""], ["hangi hesaplar bağlı", ""], ["kuyrukta ne varsa sil", ""],
   ]) assert.equal(turu(soz), tur, soz);
 });
 
@@ -34,11 +34,31 @@ test("hesabı kod yapar: gün, adet, bitiş saati, en geç başlama", () => {
   assert.match(h("20 dolarla günde 2 video kaç gün"), /\$20\.00 ile en çok 10 video[\s\S]*Günde 2 video: günde \$4\.00 video \+ \$3\.00 disk = \$7\.00; \$20\.00 yaklaşık 2,9 gün yeter/);
   assert.match(h("kaç video çıkar"), /\$10\.00 ile en çok 5 video/); // tutar yazmadıysa bakiye
   assert.match(h("5 video kaça gelir"), /5 video: 2 saat 30 dakika, \$10\.00/);
-  assert.match(h("kuyruk kaçta biter"), /3 işin hepsi: 1 saat 35 dakika, \$6\.00; şimdi başlarsa Pazartesi 13:35/);
+  assert.match(h("kuyruk kaçta biter"), /^Kuyruktaki 3 işin hepsi 1 saat 35 dakika sürer, \$6\.00 tutar; şimdi başlarsa Pazartesi 13:35 gibi biter\.$/);
   assert.match(hesaplar("kuyruk kaçta biter", { ...D, uretiyor: true }, SIMDI).join("\n"), /şu an üretilen bitince/);
   assert.match(h("20:00 de çıkması için en geç ne zaman başlasın"), /20:00 için bir video en geç 19:10'de/);
   assert.match(h("saat 0:30 da yetişmesi için kaçta başlatayım"), /en geç 23:40'de/);
   assert.deepEqual(hesaplar("kaç video çıkar", { bakiye: 10 }), []); // ölçülmüş video yoksa uydurulmaz
+});
+
+test("durum sorusunun yanıtı kayıttan tam cümleyle gelir", () => {
+  const y = (x, ek) => durumlar(x, { ...D, acik: [], sirada: [], ...ek }).join(" "), pod = "pod açık mı şuan para yiyo mu";
+  assert.equal(y(pod), "Hayır, pod kapalı, kart parası yazmıyor. Yalnız disk kirası işliyor, günde $3.00.");
+  assert.equal(y(pod, { acik: [2.5] }), "Evet, pod açık, saatte $2.50 yazıyor. Şu an video üretmiyor.");
+  assert.equal(y(pod, { acik: [2.5], uretilen: { ad: "Kedi", yuzde: 40 } }), 'Evet, pod açık, saatte $2.50 yazıyor. Şu an "Kedi" üretiliyor, %40 bitti.');
+  // Söz sorulduğu yöne göre başlar.
+  for (const soz of ["pod kapalı mı", "pod kapandı mı", "vds kapandımı", "podu kapattın mı", "kapandı mı pod"]) {
+    assert.match(y(soz, { acik: [2.5] }), /^Hayır, pod açık, saatte/, soz);
+    assert.match(y(soz), /^Evet, pod kapalı/, soz);
+  }
+  for (const soz of ["vds açık mı", "pod açıkmı", "para yiyomu", "h100 açık mı", "sunucu açık mı", "makineler çalışıyor mu"]) assert.ok(turleri(soz).durum && /^Evet, pod açık/.test(y(soz, { acik: [2.5] })), soz);
+  assert.match(y("pod açık mı kapalı mı", { acik: [2.5] }), /^Pod açık/);
+  for (const soz of ["çamaşır makinesi çalışıyor mu", "podlar çalışıyormuş", "adam pod açık mı diye bakıyor"]) assert.ok(!turleri(soz).durum, soz);
+  for (const soz of ["bıktım eller hep bozuk", "bıktım artık şu yüzlerden", "moralim bozuk sesler yüzünden"]) assert.ok(!turleri(soz).duygu, soz);
+  for (const soz of ["moralim bozuk izlenmiyo", "pes ediyorum elimden bişey gelmiyo"]) assert.ok(turleri(soz).duygu, soz);
+  assert.equal(y(pod, { acik: null }), "RunPod şu an yanıt vermiyor, pod açık mı göremiyorum.");
+  assert.equal(y("sırada ne var"), "Sırada video yok.");
+  assert.equal(y("sırada ne var", { sirada: ["a", "b", "c", "d", "e", "f", "g"] }), 'Sırada 7 video var: "a", "b", "c", "d", "e" ve 2 video daha.');
 });
 
 test("her videonun kendi yayın saati ayrı okunur, gün ve vakit öncekinden sürer", () => {
@@ -78,6 +98,8 @@ test("kanalın sayıları sıralanmış verilir: en iyi, en zayıf, son yayın; 
   assert.match(x, /ortalaması 813 izlenme[^]*Ölçülen ders: İlk söz soru olsun/);
   assert.ok(!x.includes("Video e") && x.length < 900, String(x.length));
   assert.equal(kanalOzeti({ kanal: { abone: 1, izlenme: 0 }, videolar: [] }, SIMDI), "");
+  const dert = "canım sıkkın bugün hiç izlenmiyo videolar";
+  assert.match(yolMetni(turleri(dert), dert, { kanal: x }), /KANALIN GERÇEK SAYILARI[^]*MORALİ BOZUK[^]*yukarıdaki sayılardan/);
   const yol = yolMetni(turleri("bugün ne yapsam kanal büyür sence"), "bugün ne yapsam kanal büyür sence", { kanal: x });
   assert.match(yol, /KANALIN GERÇEK SAYILARI[^]*TEK yeni video konusu[^]*(?:bugün|yarın) \d\d:00 de/);
   assert.deepEqual([yayinSaati(SIMDI), yayinSaati(SIMDI + 5 * 3600000), yayinSaati(SIMDI + 11 * 3600000)], ["bugün 15:00", "bugün 21:00", "yarın 12:00"]);
