@@ -1228,6 +1228,43 @@ def tekerlekli(metin: str) -> str:
     return "|||".join(s.replace(ilk, yeni, 1) for s in sahneler)
 
 
+# "The passenger sits in the back seat and holds her belly, the driver turns around" (taksi provası, 1 Ocak): taksi hiç çizilmedi, yolcu yağmurda yolun ortasında bir
+# sandalyede oturdu, şoför yanında ayakta durdu. Aracın içi, şoförün yeri ve camdan görülen orta plan yazılınca ikisi de taksinin içindeydi.
+_KAPALI_TASIT = r"(?:car|truck|van|taxi|cab|lorry|pickup|ambulance|minibus|limousine|minivan|jeep)"
+_TASIT_ADI = re.compile(rf"\b(?:the|an?|his|her)\s+((?:(?!(?:and|of|in|on|to|with|past|over|toy|model|open|back|front|rear|passenger|driver['’]?s?|parked)\b)[\w-]+\s+){{0,3}}?"
+                        rf"{_KAPALI_TASIT})\b(?!\s+(?:keys?|doors?|wheels?|windows?|engine|horn|driver|radio)\b)", re.I)
+_KOLTUKTA = (r"(?:sits?|is\s+sitting|slumps?|leans?\s+back|waits?|sleeps?|cries|slides?|climbs?|gets?)\s+(?:\w+ly\s+|down\s+|alone\s+)?(?:in|into|on|onto)\s+the\s+(?P<yer>back|rear|front|passenger)\s+seat\b"
+             rf"(?:\s+(?:of|in)\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{_KAPALI_TASIT}\b)?(?!\s+(?:behind|beside|next)\b)")
+
+
+def arabanin_icinde(metin: str) -> str:
+    """Biri arka ya da ön koltukta oturan iki kişinin sahnesi aracın içinde geçer, ikisi de camdan görünür."""
+    if not re.search(r"\b(?:back|rear|front|passenger)\s+seat\b", metin, re.I) or re.search(r"\b(?:convertible|cabriolet|motorcycle|scooter|carriage|cockpit|train|plane)\b", metin, re.I):
+        return metin
+    ilk = metin.split(".")[0]
+    meslek = re.search(rf"\b({_KAPALI_TASIT})\s+driver\b", metin, re.I)
+
+    def sahne(s: str) -> str:
+        m = re.search(r"Second character:\s+the\s+([^,.]+),([^.]*)\.", s)
+        if not m or "Third character:" in s or re.search(rf"\b(?:inside|interior|cabin)\b[^.]*\b{_KAPALI_TASIT}\b", s, re.I):
+            return s
+        bas, olay = s[:m.end()], s[m.end():]
+        o = re.search(rf"(?P<kim>\b(?:he|she)|\b(?:the|his|her)\s+{re.escape(m[1])})\s+{_KOLTUKTA}", olay, re.I)
+        if not o:
+            return s
+        hero = "she" if re.search(r"\b(?:woman|girl|her)\b", ilk, re.I) else "he"
+        oteki = f"the {m[1]}" if re.fullmatch("he|she", o["kim"], re.I) else hero
+        onun = hero if oteki == hero else "she" if re.search(r"\b(?:woman|girl|her)\b", m[2], re.I) else "he"
+        tasit = next((x[1] for x in _TASIT_ADI.finditer(" ".join(x.split("Second character:")[-1] for x in metin.split("|||")))), meslek[1] if meslek else "car")
+        yeri = f"{'behind' if o['yer'].lower() in ('back', 'rear') else 'beside'} {'her' if onun == 'she' else 'him'}"
+        oturan = re.sub(r"\b(?:slides?|climbs?|gets?)\s+(?:down\s+)?(?:in|into|on|onto)\b", "sits in", o[0], flags=re.I)          # binerken çizilince dışarıda kalıyor
+        cumle_basi = max(olay.rfind(x, 0, o.start()) for x in (". ", "! ", "? ")) + 1
+        arada = f" Inside the {tasit}, seen from the side through its open windows, {oteki} sits in the driver's seat at the steering wheel."
+        olay = f"{olay[:cumle_basi]}{arada}{olay[cumle_basi:o.start()]}{oturan} {yeri}{olay[o.end():]}"
+        return bas + re.sub(r"(?<=\. )(?:(?:extreme |medium )?(?:wide|full|long)|full[- ]body|medium|close-up)\b[^.]*\.", "Medium shot, eye-level, static shot, both faces in the frame.", olay, count=1, flags=re.I)
+    return "|||".join(sahne(s) for s in metin.split("|||"))
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
@@ -1236,10 +1273,10 @@ def cizilir(metin: str) -> str:
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven,
     gelip sarılan kişi, kumaşından kopup uçuşan iplik, kimsenin dokunmadığı eşyanın yeri,
-    "parents" ve "children" diye anılan iki kişi, tekerlekli sandalyede oturan kahraman."""
+    "parents" ve "children" diye anılan iki kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli):
+                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde):
         metin = kural(metin)
     return metin

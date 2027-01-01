@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import aile_adiyla, aletle_isler, tekerlekli, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
+from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
 from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -1071,3 +1071,19 @@ def test_itilen_tekerlekli_sandalyede_oturan_yazilir(once, sonra):
     film = "A man in his 40s, wearing plain brown leather shoes, a blue shirt and brown trousers. A park. {}"
     assert tekerlekli(film.format(once)) == film.format(sonra) and "leather shoes" in ayakkabili(film.format(once).replace("plain brown leather shoes, ", ""))
     assert "leather shoes" in ayakkabili("A man in his 40s, wearing a blue shirt and jeans. A bar. They arm-wrestle on a table.")
+
+
+_TAKSI = "A taxi driver, a man in his 50s, wearing a shirt. A night street. {} ||| A taxi driver, a man in his 50s, wearing a shirt. A night street. Second character: the passenger, a woman in her 30s, wearing a red coat. {}"
+
+
+@pytest.mark.parametrize("bir, iki, sonuc", [
+    ("He drives the yellow taxi.", "The passenger sits in the back seat and cries, the driver turns around. Medium wide shot, eye-level, both whole in the frame. Film look.",
+     "Inside the yellow taxi, seen from the side through its open windows, he sits in the driver's seat at the steering wheel. The passenger sits in the back seat behind him and cries, the driver turns around. "
+     "Medium shot, eye-level, static shot, both faces in the frame. Film look."),
+    ("He waits.", "Rain falls. The passenger gets into the front seat.",
+     "Rain falls. Inside the taxi, seen from the side through its open windows, he sits in the driver's seat at the steering wheel. The passenger sits in the front seat beside him."),
+    ("He waits.", "The passenger looks at the back seat.", "The passenger looks at the back seat."), ("He rides a motorcycle.", "The passenger sits on the back seat.", "The passenger sits on the back seat.")])
+def test_arka_koltuktaki_yolcu_aracin_icindedir(bir, iki, sonuc):
+    """Taksi provası (1 Ocak): taksi çizilmedi, yolcu yağmurda yolun ortasında bir sandalyede oturdu."""
+    yeni = arabanin_icinde(_TAKSI.format(bir, iki))
+    assert yeni == _TAKSI.format(bir, sonuc) and arabanin_icinde(yeni) == yeni
