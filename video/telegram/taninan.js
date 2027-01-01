@@ -7,7 +7,8 @@
  * Kalıplar izin listesidir: tanınmayan konuda hiçbir şey yazılmaz. Yaşayan kimse ve felaket kurbanının ölümü olgulara girmez.
  */
 import { GERCEK_OLAYLAR, gercekOlay } from "./gercek.js";
-const soz = (x) => new RegExp(`(?<!\\p{L})(?:${x})`, "u");
+import { K, tembel, kalipYaz } from "./tembel.js";
+const soz = (x) => kalipYaz(`(?<!\\p{L})(?:${x})`, "u");
 const kucuk = (x) => String(x || "").toLocaleLowerCase("tr").replace(/[’`]/g, "'").replace(/â/g, "a").replace(/î/g, "i").replace(/\s+/g, " ").trim();
 
 export const TANINANLAR = [
@@ -106,10 +107,10 @@ export const TANINANLAR = [
     olgular: ["Titanik ilk yolculuğunda buzlu sulara hızını kesmeden girdi", "Gözcülerin dürbünü yoktu, buzdağını çok geç gördüler", "Titanik dönmeye çalıştı, buzdağı gövdesini suyun altında birkaç yerden açtı", "Su bölme bölme doldu, gemi ağır ağır öne eğildi", "Titanik'te yolcuların ancak yarısına yetecek kadar filika vardı"],
     kaynak: ["https://www.history.com/articles/why-did-the-titanic-sink", "https://www.pbs.org/video/10-mistakes-that-sank-the-titanic-4cohho/", "https://www.nationalgeographic.com/history/history-magazine/article/despite-the-warning-iceberg-right-ahead-the-titanic-was-doomed"],
   },
-].map((x) => ({ ...x, kalip: x.kalip.map(soz), serbest: new RegExp(`^(?:${x.serbest})`, "u") }));
+].map((x) => ({ ...x, kalip: x.kalip.map(soz), serbest: tembel(() => new RegExp(`^(?:${x.serbest})`, "u")) }));
 
 // Kendi olayını yazan ("Fatih'in atı gece kampta kayboluyor") kendi hikâyesini ister: konudaki her sözcük o olayın sözüyse olay anlatılır, yabancı sözcük varsa yalnız çağı bilinir.
-const BAGLAR = /^(?:ve|ile|bir|bu|o|için|da|de|olarak|kadar|sonra|önce|ederken|ediyor|etti|eden|et\p{L}*|ol\p{L}*|anlat\p{L}*|diyor|dedi|der|hakkında|video\p{L}*|kısa|film\p{L}*|yılında|\d+)$/u;
+const BAGLAR = K.u`^(?:ve|ile|bir|bu|o|için|da|de|olarak|kadar|sonra|önce|ederken|ediyor|etti|eden|et\p{L}*|ol\p{L}*|anlat\p{L}*|diyor|dedi|der|hakkında|video\p{L}*|kısa|film\p{L}*|yılında|\d+)$`;
 /** Konu bilinen bir olayın kendisiyse o olay (gercek.js'teki kayıtların biçiminde), değilse undefined. */
 export const taninanOlay = (konu) => {
   const k = kucuk(konu), sozler = k.match(/[\p{L}\d]+(?:'\p{L}+)?/gu) || [];
@@ -150,15 +151,15 @@ const ADIYLA = [
   ["Fleming'in küflü tabağı", "fleming|penisilin\\p{L}*|antibiyoti[kğ]\\p{L}*", "alexander|penisilin|antibiyoti|küf|tabak|tesadüf|şans|eseri"],
   ["Nek Chand", "nek chand", "nek|chand|gizli|bahçe|kaya|orman|heykel"],
   ["Balondaki koyun", "montgolfier|balon\\p{L}*(?=.*koyun)|ilk (?:sıcak hava )?balon\\p{L}*", "montgolfier|kardeş|sıcak|hava|balon|ilk|koyun|ördek|horoz|uç|uçuş|yolcu|versay"],
-].map(([ad, kalip, serbest]) => [GERCEK_OLAYLAR.find((x) => x.ad === ad), soz(kalip), new RegExp(`^(?:${serbest})`, "u")]);
-const SORAN_SOZ = /^(?:kim\p{L}*|ne\p{L}*|nasıl|neden|niye|niçin|ilk|ica[td]\p{L}*|bul\p{L}*|keş\p{L}*|yap(?:tı|an|ıldı|ılmış)|gerçek\p{L}*|hikaye\p{L}*|öykü\p{L}*|hayat\p{L}*|olay\p{L}*|ünlü|meşhur|tarih\p{L}*|edil\p{L}*)$/u;
+].map(([ad, kalip, serbest]) => [GERCEK_OLAYLAR.find((x) => x.ad === ad), soz(kalip), tembel(() => new RegExp(`^(?:${serbest})`, "u"))]);
+const SORAN_SOZ = K.u`^(?:kim\p{L}*|ne\p{L}*|nasıl|neden|niye|niçin|ilk|ica[td]\p{L}*|bul\p{L}*|keş\p{L}*|yap(?:tı|an|ıldı|ılmış)|gerçek\p{L}*|hikaye\p{L}*|öykü\p{L}*|hayat\p{L}*|olay\p{L}*|ünlü|meşhur|tarih\p{L}*|edil\p{L}*)$`;
 // Kişinin adı geçmeyen soru: "telefonu kim icat etti".
 const BULAN = "(?: ilk)? kim(?:ler)? (?:ica[td]|bul|keş|yap|gör|uçur|geliştir)\\p{L}*(?: et\\p{L}*)?", SORULAN = [
   ["(?:ilk )?telefonu" + BULAN, "Graham Bell'in ilk telefonu"], ["(?:ilk )?ampulü" + BULAN, "Edison ampulü icat ediyor"], ["(?:ilk )?uçağı" + BULAN, "Wright kardeşlerin ilk uçuşu"],
   ["yer ?çekimini" + BULAN, "Newton ve elma"], ["(?:suyun )?kaldırma kuvvetini" + BULAN, "Arşimet hamamda buldum diyor"], ["jüpiter'?in uydularını" + BULAN, "Galileo Jüpiter'in uydularını buluyor"],
   ["ay'?a ilk (?:kim|kimler) (?:çık|git|ayak bas)\\p{L}*|ay'?a ilk (?:ayak basan|çıkan|giden)(?: insan| kişi)? kim\\p{L}*", "Ay'a ilk ayak basan insan"], ["everest'?e ilk (?:kim|kimler) (?:çık|tırman)\\p{L}*", "Everest'e ilk tırmanış"],
   ["istanbul'?u? (?:nasıl|kim) feth\\p{L}*(?: et\\p{L}*)?", "İstanbul'un fethi"],
-].map(([a, b]) => [new RegExp(`^(?:${a})$`, "u"), b]);
+].map(([a, b]) => [tembel(() => new RegExp(`^(?:${a})$`, "u")), b]);
 /** Konu bilinen bir olayın adı ya da sorusuysa o olayın kendi konu cümlesi; değilse "". */
 export const olayKonusu = (konu) => {
   const k = kucuk(konu).replace(/[?!.,"]+/g, "").replace(/\s+(?:anlat|açıkla)$/, "").trim(), sozler = k.match(/[\p{L}\d]+(?:'\p{L}+)?/gu) || [];
@@ -354,25 +355,25 @@ export const VARLIKLAR = [
   ["cadı(?!r)", 'cadı sivri siyah şapkalı, koyu yün pelerinlidir; süpürgeyle uçarken sapa ata biner gibi oturur ve iki eliyle sapı tutar'],
 ].map(([a, b]) => [soz(a), b]);
 // "Köylülerin hayalet sandığı ışık": seyircinin yanlış sandığı varlık çizilmez.
-const SANILAN = /(?<!\p{L})(?:san(?:ır|dığı|dı|ıyor|an|ılan|ıp)|zannet)\p{L}*|(?<!\p{L})(?:hayalet|vampir|zombi|uzaylı|cadı|korsan|mumya|ninja|şövalye|kovboy|deniz ?kızı|yeti|peri|cin|medusa|zeus|noel baba|şahmeran)\p{L}*\s+(?:değil|gibi|kadar|misali)(?!\p{L})/u;
+const SANILAN = K.u`(?<!\p{L})(?:san(?:ır|dığı|dı|ıyor|an|ılan|ıp)|zannet)\p{L}*|(?<!\p{L})(?:hayalet|vampir|zombi|uzaylı|cadı|korsan|mumya|ninja|şövalye|kovboy|deniz ?kızı|yeti|peri|cin|medusa|zeus|noel baba|şahmeran)\p{L}*\s+(?:değil|gibi|kadar|misali)(?!\p{L})`;
 // "Titanik maketi yapan dede", "Apollo adlı köpek", "Sezar salatası", "Cadılar Bayramı", "korsan kostümlü çocuk": söz bir adın, eşyanın, kılığın ya da gösterinin içindedir; konu bugünde geçer.
-const BUGUNKU = new RegExp(`(?<!\\p{L})(?:${["kostüm", "kılığı(?:nda|na|ndaki)(?!\\p{L})", "kıyafet(?:li|i(?:yle|nde|ni)?)(?!\\p{L})(?! değiş)", "maskesi", "maket", "oyunca(?:k(?!ç)|ğ)", "oyunu(?!n)", "heykel(?!t)(?!\\p{L}* (?:\\p{L}+ )?(?:yont|yap|oy|dik|inşa))", "biblo", "figürü", "kukla", "gölge oyun", "çıkartma", "poster", "afiş", "dövme(?:si|li)(?!\\p{L})",
-  "satranç (?:taş|takım)", "lego", "puzzle", "yapboz", "film", "sinema", "tiyatro", "dizisi", "çizgi roman", "konser", "festival", "partisi", "cadılar bayram", "lunapark", "(?:adlı|adında|isimli|ismini|lakaplı)(?!\\p{L})", "adını (?:ver|koy)", "makyajı(?!n)", "saç model"].join("|")})`, "u");
+const BUGUNKU = tembel(() => new RegExp(`(?<!\\p{L})(?:${["kostüm", "kılığı(?:nda|na|ndaki)(?!\\p{L})", "kıyafet(?:li|i(?:yle|nde|ni)?)(?!\\p{L})(?! değiş)", "maskesi", "maket", "oyunca(?:k(?!ç)|ğ)", "oyunu(?!n)", "heykel(?!t)(?!\\p{L}* (?:\\p{L}+ )?(?:yont|yap|oy|dik|inşa))", "biblo", "figürü", "kukla", "gölge oyun", "çıkartma", "poster", "afiş", "dövme(?:si|li)(?!\\p{L})",
+  "satranç (?:taş|takım)", "lego", "puzzle", "yapboz", "film", "sinema", "tiyatro", "dizisi", "çizgi roman", "konser", "festival", "partisi", "cadılar bayram", "lunapark", "(?:adlı|adında|isimli|ismini|lakaplı)(?!\\p{L})", "adını (?:ver|koy)", "makyajı(?!n)", "saç model"].join("|")})`, "u"));
 // Çağın kendisini bugüne taşıyan sözler: müzedeki mumya yine mumyadır, müzedeki Truva atı Tunç Çağı değildir.
-const BUGUNDEN = new RegExp(`(?<!\\p{L})(?:${["müze", "sergi", "arkeolog", "kazı(?:da|sı|cı|lar)", "turist", "tur rehber", "gezisi", "harabe", "kalıntı", "ören ?yeri", "üniversite", "lisesi", "okul", "öğretmen", "caddesi", "sokağı(?!n)", "mahallesi(?!n)", "bulvarı", "mehmet köprü", "hastane", "metro(?!\\p{L}*pol)", "otobüs", "taksi", "minibüs", "feribot", "belediye", "stadyum", "stadı", "otel", "plaj",
-  "(?<!bell(?:'in)? (?:\\p{L}+ ){0,2})telefon", "televizyon", "bilgisayar", "internet", "selfie", "kupası(?!n)", "turnuva", "öğrenci(?!\\p{L})"].join("|")})`, "u");
+const BUGUNDEN = tembel(() => new RegExp(`(?<!\\p{L})(?:${["müze", "sergi", "arkeolog", "kazı(?:da|sı|cı|lar)", "turist", "tur rehber", "gezisi", "harabe", "kalıntı", "ören ?yeri", "üniversite", "lisesi", "okul", "öğretmen", "caddesi", "sokağı(?!n)", "mahallesi(?!n)", "bulvarı", "mehmet köprü", "hastane", "metro(?!\\p{L}*pol)", "otobüs", "taksi", "minibüs", "feribot", "belediye", "stadyum", "stadı", "otel", "plaj",
+  "(?<!bell(?:'in)? (?:\\p{L}+ ){0,2})telefon", "televizyon", "bilgisayar", "internet", "selfie", "kupası(?!n)", "turnuva", "öğrenci(?!\\p{L})"].join("|")})`, "u"));
 // "Wright kardeşler gibi uçak yapan çocuk": ad yalnız benzetmedir, çocuk 1903'te yaşamaz. "Pompei'yi gezen aile" de bugündedir.
-const BENZEYEN = /^\p{L}*(?:['’]\p{L}+)?(?:(?:\s+\p{L}+)?\s+(?:gibi|misali|kadar)(?!\p{L})|(?<=[ıiuü])\s+(?:gez|ziyaret)\p{L}*)/u;
+const BENZEYEN = K.u`^\p{L}*(?:['’]\p{L}+)?(?:(?:\s+\p{L}+)?\s+(?:gibi|misali|kadar)(?!\p{L})|(?<=[ıiuü])\s+(?:gez|ziyaret)\p{L}*)`;
 // "Hitit tabletini bulan çocuk", "Osmanlı ustasının yaptığı köprüyü onaran adam": çağ yalnız eşyanın yaşıdır, kişi bugündedir. "Osmanlı döneminde saat onaran usta" o çağdadır.
 // "Köpek Beethoven kayboluyor": ünlü ad hayvana konmuştur. "Köpek Titanik'te kayboluyor" o çağdadır.
-const HAYVANIN_ADI = /(?<!\p{L})(?:köpe[kğ]|kedi|papağan|tavşan|kuş|eşe[kğ]|ine[kğ]|hamster|kaplumbağa)\p{L}*\s+$/u;
-const HAYVANA_KONAN = /^(?:einstein|beethoven|mozart|newton|edison|galile\p{L}*|tesla|darwin|(?:jül )?sezar|kleopatra|napolyon|sokrates|platon|aristo|diyojen|leonardo da vinci|da vinci|midas|titanik|barbaros|robin hood|herkül|houdini|sinbad|hamlet|drakula|ikarus|gandhi|attila|pasteur)(?!['\p{L}])/u;
+const HAYVANIN_ADI = K.u`(?<!\p{L})(?:köpe[kğ]|kedi|papağan|tavşan|kuş|eşe[kğ]|ine[kğ]|hamster|kaplumbağa)\p{L}*\s+$`;
+const HAYVANA_KONAN = K.u`^(?:einstein|beethoven|mozart|newton|edison|galile\p{L}*|tesla|darwin|(?:jül )?sezar|kleopatra|napolyon|sokrates|platon|aristo|diyojen|leonardo da vinci|da vinci|midas|titanik|barbaros|robin hood|herkül|houdini|sinbad|hamlet|drakula|ikarus|gandhi|attila|pasteur)(?!['\p{L}])`;
 // "Attila amca", "Gagarin sokağında", "Battal Gazi ilkokulunda", "Herkül örümceği" (984 denetimi): ad başka bir kişiye, yere ya da canlıya konmuştur.
-const ADI_KONAN = /^\s+(?:(?:amca|dayı|abi|ağabey|usta|bey|hoca|dede|emmi|enişte)(?:m|n|s[ıi])?(?:['’]?(?:y?[ıi]|n[ıi]n|y?[ae]|[dt][ae]n?|yl[ae]|l[ae]r))?(?!\p{L})|(?:soka[kğ]|cadde|bulvar|mahalle|ilkokul|ortaokul|lise|okulu|park(?!ur)|stad|meydan(?! oku)|apartman|dura[kğ]|sitesi|hastane|havaliman|belediye|üniversite|pastane|lokanta|restoran|büfe|dürüm|kebap|kahvehane|kıraathane|eczane|market|örümce|böce|balığı|papatya|lalesi)\p{L}*)/u;
-const YADIGAR = /^(?:(?![dt][ae]).{2}(?:\s+(?:altın|eski|taş|tunç|kayıp|gizli))?\s+(?:tablet|mezar|hazine|heykel|sikke|çömlek|vazo|yüzü[kğ]|kılı[cç]|sandı[kğ]|kita[bp]|harita|mektu[bp]|köprü|çeşme|han|hamam|konak|konağ|kalkan|para)\p{L}*|.{2}\s+(?:yap|yaz|dik|bırak|göm|sakla|doku|oy)\p{L}*(?:[ıiuü]|an|en)\s+\p{L}+)\s+(?:bul|onar|sat|ara(?!b)|tamir|restore|çal|kazı)\p{L}*/u;
-const KALMA = /(?<!\p{L})(?:adlı|adında|isimli|lakaplı|kalma|kalan|kalmış|mezunu|bulun(?:an|du|uyor)|tarzı|stili|mutfağı|yemekleri|müzesi|müzede|müzeye|kazı(?:da|sı|cı)|arkeolog|turist|harabe|kalıntı|antika\p{L}*|torunu|hakkında|anlat\p{L}*|dizisi|film(?:inde|inin|i\s+çek)\p{L}*|kostüm\p{L}*|parti(?:si|sinde)|temalı|marşı|motifi|kaset\p{L}*|plak\p{L}*|nostalji\p{L}*|muhtar\p{L}*|müziği|müzikleri|şarkıları|şarkısı)(?!\p{L})/u;
+const ADI_KONAN = K.u`^\s+(?:(?:amca|dayı|abi|ağabey|usta|bey|hoca|dede|emmi|enişte)(?:m|n|s[ıi])?(?:['’]?(?:y?[ıi]|n[ıi]n|y?[ae]|[dt][ae]n?|yl[ae]|l[ae]r))?(?!\p{L})|(?:soka[kğ]|cadde|bulvar|mahalle|ilkokul|ortaokul|lise|okulu|park(?!ur)|stad|meydan(?! oku)|apartman|dura[kğ]|sitesi|hastane|havaliman|belediye|üniversite|pastane|lokanta|restoran|büfe|dürüm|kebap|kahvehane|kıraathane|eczane|market|örümce|böce|balığı|papatya|lalesi)\p{L}*)`;
+const YADIGAR = K.u`^(?:(?![dt][ae]).{2}(?:\s+(?:altın|eski|taş|tunç|kayıp|gizli))?\s+(?:tablet|mezar|hazine|heykel|sikke|çömlek|vazo|yüzü[kğ]|kılı[cç]|sandı[kğ]|kita[bp]|harita|mektu[bp]|köprü|çeşme|han|hamam|konak|konağ|kalkan|para)\p{L}*|.{2}\s+(?:yap|yaz|dik|bırak|göm|sakla|doku|oy)\p{L}*(?:[ıiuü]|an|en)\s+\p{L}+)\s+(?:bul|onar|sat|ara(?!b)|tamir|restore|çal|kazı)\p{L}*`;
+const KALMA = K.u`(?<!\p{L})(?:adlı|adında|isimli|lakaplı|kalma|kalan|kalmış|mezunu|bulun(?:an|du|uyor)|tarzı|stili|mutfağı|yemekleri|müzesi|müzede|müzeye|kazı(?:da|sı|cı)|arkeolog|turist|harabe|kalıntı|antika\p{L}*|torunu|hakkında|anlat\p{L}*|dizisi|film(?:inde|inin|i\s+çek)\p{L}*|kostüm\p{L}*|parti(?:si|sinde)|temalı|marşı|motifi|kaset\p{L}*|plak\p{L}*|nostalji\p{L}*|muhtar\p{L}*|müziği|müzikleri|şarkıları|şarkısı)(?!\p{L})`;
 // "Diyojen Büyük İskender'e gölge etme diyor" (194. deneme): yalnız ilk bilinen kişinin görünüşü istenmişti, İskender kısa siyah saçlı sıradan bir asker çizildi.
-const KISI_TARIFI = /"(an?\s(?:[^"](?!\bdonkey\b|\bhorse\b))*?\b(?:man|woman|boy|girl)\b[^"]*)"/;
+const KISI_TARIFI = K.duz`"(an?\s(?:[^"](?!\bdonkey\b|\bhorse\b))*?\b(?:man|woman|boy|girl)\b[^"]*)"`;
 /** Konuda ikinci bir bilinen kişi: { ad, tarif }; yoksa null. ilk: cagi'nin seçtiği satır. */
 const oburUnlu = (konu, ilk) => {
   const k = kucuk(konu);
@@ -402,13 +403,13 @@ export const ikinciUnlu = (p, konu = "") => {
   return { ...p, ikinci: { ...p.ikinci, tarif: o } };
 };
 /** Konunun geçtiği yıl: gerçek olayın dönemi ya da bilinen çağ ("1453 baharı", "16. yüzyıl", "eski Roma"); belli değilse null. */
-const ESKI_CAG = [[/tunç çağı|taş devri|eski (?:mısır|roma)|mö \d|antik/, 0], [/viking|ortaçağ/, 1000], [/bozkırı/, 1200], [/round white turban/, 1300], [/kaftan|eski japonya|sarıklı/, 1600], [/eski (?:anadolu|istanbul|bir avrupa)|wicker basket/, 1800], [/dönemin kalın yün üniforması/, 1940]];
+const ESKI_CAG = [[K.duz`tunç çağı|taş devri|eski (?:mısır|roma)|mö \d|antik`, 0], [K.duz`viking|ortaçağ`, 1000], [K.duz`bozkırı`, 1200], [K.duz`round white turban`, 1300], [K.duz`kaftan|eski japonya|sarıklı`, 1600], [K.duz`eski (?:anadolu|istanbul|bir avrupa)|wicker basket`, 1800], [K.duz`dönemin kalın yün üniforması`, 1940]];
 // Çağında henüz olmayan şey, Türkçe metinde: icat edildiği ya da o topraklara geldiği yıl. Domates, patates, mısır Amerika'dan sonra gelir; "Mısır" ülkesi ve "mısır" bitkisi yalnız "mısır tarlası, koçanı" ile ayrılır.
 const ICATLAR = [
   [2007, "akıllı telefon\\p{L}*|drone\\p{L}*|sosyal medya\\p{L}*"], [1994, "cep telefon\\p{L}*|internet\\p{L}*"], [1950, "bilgisayar\\p{L}*|naylon\\p{L}*"], [1935, "televizyon\\p{L}*"], [1920, "radyo\\p{L}*"], [1903, "uça[kğ](?!urtma)\\p{L}*|helikopter\\p{L}*"], [1900, "otobüs\\p{L}*"],
   [1886, "otomobil\\p{L}*|kamyon\\p{L}*|motosiklet\\p{L}*"], [1879, "ampul\\p{L}*|elektri[kğ]\\p{L}*"], [1876, "telefon\\p{L}*"], [1840, "fotoğraf\\p{L}*|kamera\\p{L}*"], [1827, "kibrit\\p{L}*"], [1817, "bisiklet\\p{L}*"], [1825, "tren(?:in|i|e|de|den|le|ler\\p{L}*)?|lokomotif\\p{L}*"], [1783, "(?:sıcak\\s+hava|uçan)\\s+balon\\p{L}*"],
   [1608, "dürbün\\p{L}*|teleskop\\p{L}*"], [1550, "domates\\p{L}*|patates\\p{L}*|mısır\\s+(?:tarla|koçan|ekme|taneler)\\p{L}*|çikolata\\p{L}*|tütün\\p{L}*"], [1530, "tabanca\\p{L}*|tüfe[kğ]\\p{L}*"], [1290, "gözlü[kğ]\\p{L}*"], [1250, "barut\\p{L}*|top\\s+(?:atış|mermi|gülle)\\p{L}*"],
-].map(([y, r]) => [y, new RegExp(`(?<!\\p{L})(?:${r})(?!\\p{L})`, "u")]);
+].map(([y, r]) => [y, tembel(() => new RegExp(`(?<!\\p{L})(?:${r})(?!\\p{L})`, "u"))]);
 /** O yılda olmayan ilk şeyin adı; yoksa "". */
 const icatsiz = (yil, metin) => { const m = kucuk(metin); for (const [y, r] of ICATLAR) { const x = yil < y && m.match(r)?.[0]; if (x) return x; } return ""; };
 /** Hikâyenin sözlerinde, konunun çağında olmayan şey. Konuyu yazan kendisi istediyse ("Fatih telefonla konuşuyor") sorulmaz. */
@@ -426,20 +427,20 @@ const hamYil = (konu) => {
 // "Eczane poşetindeki şişe" (180. deneme, 1888): çağında olmayan eşya kareye girerse film inandırıcılığını yitirir. Her satır: eşyanın yaygınlaştığı yıl, adı, o çağdaki karşılığı.
 // Çoğul eki korunur: "a light bulb" tek lambadır, "light bulbs" lambalardır.
 const CAG_DISI = [
-  [2007, /\b(?:smartphone|(?:cell|mobile)\s?phone)(s?)\b/gi, "corded telephone$1"], [2000, /\b(?:flat-?\s?screen\s+(?:tv|television|monitor)|flat-?\s?screen)(s?)\b/gi, "boxy tube television$1"], [2000, /\bLED\s+(?:light|lamp|strip)(s?)\b/g, "light bulb$1"], [1990, /\blaptop(s?)\b/gi, "typewriter$1"], [1950, /\b(?:television|tv)\s+set(s?)\b|\btelevisions?\b/gi, "wooden radio"],
-  [1950, /\b(?:plastic|nylon|polyester)\s+(?:shopping\s+)?bag(s?)\b/gi, "woven basket$1"], [1950, /\b(?:plastic|nylon|polyester|vinyl)\s+(?=bottles?\b)/gi, "glass "], [1950, /\b(?:plastic|vinyl)\b/gi, "wooden"], [1950, /\b(?:nylon|polyester)\b/gi, "linen"],
-  [1550, /\btomato(?:es)\b/gi, "onions"], [1550, /\btomato\b/gi, "onion"], [1550, /\bpotato(?:es)\b/gi, "turnips"], [1550, /\bpotato\b/gi, "turnip"], [1550, /\bcorn\s?(?=(?:field|stalk)s?\b)/gi, "wheat "],
-  [1950, /\b(?:jeans|denim\s+(?:trousers|pants))\b/gi, "wool trousers"], [1950, /\b(?:t-?shirt|hoodie|sweatshirt)(s?)\b/gi, "linen shirt$1"], [1950, /\b(?:sneakers|trainers|running\s+shoes)\b/gi, "leather shoes"], [1950, /\bbaseball\s+cap(s?)\b/gi, "cloth cap$1"], [1950, /\bbackpack(s?)\b/gi, "cloth sack$1"],
-  [1925, /\bzippers\b/gi, "rows of buttons"], [1925, /\bzipper\b/gi, "row of buttons"], [1925, /\bzipped\b/gi, "buttoned"], [1925, /\bneon\s+(?:light|sign)(s?)\b/gi, "oil lamp$1"], [1920, /\b(?:asphalt|tarmac)(?:ed)?\b/gi, "packed dirt"], [1915, /\bwrist\s?watch\b/gi, "pocket watch"],
-  [1910, /\bflashlight(s?)\b/gi, "oil lantern$1"], [1905, /\bheadlight(s?)\b/gi, "brass lamp$1"], [1885, /\bstreet\s?(?:light|lamp)(s?)\b/gi, "oil street lamp$1"], [1879, /\b(?:light\s*bulb|electric\s+(?:light|lamp|bulb))(s?)\b/gi, "oil lamp$1"], [1890, /\bcardboard\b/gi, "wooden"], [1850, /\bconcrete\b/gi, "stone"], [1700, /\b(?:steering|ship['’]s)\s+wheel(s?)\b/gi, "wooden tiller$1"],
+  [2007, K.gi`\b(?:smartphone|(?:cell|mobile)\s?phone)(s?)\b`, "corded telephone$1"], [2000, K.gi`\b(?:flat-?\s?screen\s+(?:tv|television|monitor)|flat-?\s?screen)(s?)\b`, "boxy tube television$1"], [2000, K.g`\bLED\s+(?:light|lamp|strip)(s?)\b`, "light bulb$1"], [1990, K.gi`\blaptop(s?)\b`, "typewriter$1"], [1950, K.gi`\b(?:television|tv)\s+set(s?)\b|\btelevisions?\b`, "wooden radio"],
+  [1950, K.gi`\b(?:plastic|nylon|polyester)\s+(?:shopping\s+)?bag(s?)\b`, "woven basket$1"], [1950, K.gi`\b(?:plastic|nylon|polyester|vinyl)\s+(?=bottles?\b)`, "glass "], [1950, K.gi`\b(?:plastic|vinyl)\b`, "wooden"], [1950, K.gi`\b(?:nylon|polyester)\b`, "linen"],
+  [1550, K.gi`\btomato(?:es)\b`, "onions"], [1550, K.gi`\btomato\b`, "onion"], [1550, K.gi`\bpotato(?:es)\b`, "turnips"], [1550, K.gi`\bpotato\b`, "turnip"], [1550, K.gi`\bcorn\s?(?=(?:field|stalk)s?\b)`, "wheat "],
+  [1950, K.gi`\b(?:jeans|denim\s+(?:trousers|pants))\b`, "wool trousers"], [1950, K.gi`\b(?:t-?shirt|hoodie|sweatshirt)(s?)\b`, "linen shirt$1"], [1950, K.gi`\b(?:sneakers|trainers|running\s+shoes)\b`, "leather shoes"], [1950, K.gi`\bbaseball\s+cap(s?)\b`, "cloth cap$1"], [1950, K.gi`\bbackpack(s?)\b`, "cloth sack$1"],
+  [1925, K.gi`\bzippers\b`, "rows of buttons"], [1925, K.gi`\bzipper\b`, "row of buttons"], [1925, K.gi`\bzipped\b`, "buttoned"], [1925, K.gi`\bneon\s+(?:light|sign)(s?)\b`, "oil lamp$1"], [1920, K.gi`\b(?:asphalt|tarmac)(?:ed)?\b`, "packed dirt"], [1915, K.gi`\bwrist\s?watch\b`, "pocket watch"],
+  [1910, K.gi`\bflashlight(s?)\b`, "oil lantern$1"], [1905, K.gi`\bheadlight(s?)\b`, "brass lamp$1"], [1885, K.gi`\bstreet\s?(?:light|lamp)(s?)\b`, "oil street lamp$1"], [1879, K.gi`\b(?:light\s*bulb|electric\s+(?:light|lamp|bulb))(s?)\b`, "oil lamp$1"], [1890, K.gi`\bcardboard\b`, "wooden"], [1850, K.gi`\bconcrete\b`, "stone"], [1700, K.gi`\b(?:steering|ship['’]s)\s+wheel(s?)\b`, "wooden tiller$1"],
 ];
-const MODERN = /\bmodern\s+(?=[a-z])/gi, ARABA_KOLU = /\bsteering\s+wheel\b/gi;
+const MODERN = K.gi`\bmodern\s+(?=[a-z])`, ARABA_KOLU = K.gi`\bsteering\s+wheel\b`;
 // Yeni sözün başına im konur: "An asphalt road" "A packed dirt road", "a tomato" "an onion" olur; başka hiçbir "a", "an" değişmez.
 const IM = "\u0001", imle = (t, r, z) => t.replace(r, (w, ...n) => { const y = z.replace("$1", typeof n[0] === "string" ? n[0] : ""); return IM + (/^[A-Z][a-z]/.test(w) && y ? y[0].toUpperCase() + y.slice(1) : y); });
 const imsiz = (t) => t.replace(new RegExp(`\\b([Aa])n?(\\s+)${IM}+([a-z])`, "g"), (_, a, b, h) => `${a}${/[aeiou]/.test(h) ? "n" : ""}${b}${h}`).replaceAll(IM, "");
 const cagaCevir = (x, yil, arabali) => (typeof x !== "string" ? x : imsiz([...(yil < 1950 ? [[0, MODERN, ""]] : []), ...(arabali ? [[0, ARABA_KOLU, "upright steering crank"]] : []), ...CAG_DISI.filter(([y]) => yil < y)].reduce((t, [, r, z]) => imle(t, r, z), x)));
 // 1888 filminde otomobil bir sahnede "three-wheeled vehicle", ötekinde "the machine" idi: her sahnede başka araba çizilir, ilk sahnede yalnız kadının yüzü görünürdü.
-const ILK_ARABA = /\b(?:the|her|his|an?)\s+(?:(?:three|four)-wheeled\s+|strange\s+|new\s+|open\s+|heavy\s+|old\s+|metal\s+|noisy\s+)*(?:motor\s?wagen|motor\s?car|automobile|vehicle|machine|car)\b(?!['’]s)/gi, KOSEDE_TEKER = /\bwheels?\b[^.]*\b(?:corner|edge)\b/i, SURER = /\bsteering\b|\b(?:drives|steers|jolts|rolls)\b/i, CEKIM = /\b(?:shot|close-?up|push-in|tracking)\b/i;
+const ILK_ARABA = K.gi`\b(?:the|her|his|an?)\s+(?:(?:three|four)-wheeled\s+|strange\s+|new\s+|open\s+|heavy\s+|old\s+|metal\s+|noisy\s+)*(?:motor\s?wagen|motor\s?car|automobile|vehicle|machine|car)\b(?!['’]s)`, KOSEDE_TEKER = K.i`\bwheels?\b[^.]*\b(?:corner|edge)\b`, SURER = K.i`\bsteering\b|\b(?:drives|steers|jolts|rolls)\b`, CEKIM = K.i`\b(?:shot|close-?up|push-in|tracking)\b`;
 const ilkAraba = (m, i) => {
   if (!m.match(ILK_ARABA)) return m;
   let kac = 0;
@@ -469,7 +470,7 @@ export const cagSatiri = (konu) => (cagi(konu)?.hikaye ? `${cagi(konu).hikaye}\n
 /** Görüntü yönetmenine: ünlü ad görüntü modeline gitmez, yerine görünüşü yazılır. */
 export const cagGorunumu = (konu) => (cagi(konu) ? `Konunun bilinen görünüşü, karakter, dünya ve bütün sahneler buna uyar: ${cagi(konu).gorunum}.${cagi(konu).adli ? " Bilinen kişinin adını hiçbir alanda yazma, görünüşünü anlat." : ""}\n` : "");
 // Kutsal kişi hiçbir karede çizilmez; Atatürk en çok bir sahnede, uzakta ve arkadan görünür: model yüzünü tutturamaz, yanlış yüz saygısızlık olur. Adın iyeliği ("Nuh'un gemisi", "Atatürk'ün treni") kişinin kendisi değildir.
-const KUTSAL = /(?<!\p{L})(?:hazreti(?!\p{L}| mevlana)|hz(?!\p{L}|\.? ?mevlana)|peygamber(?! ?(?:deve|çiçe))|nuh(?='?un? (?:gemi|tufan)))/u, KUTSAL_ADI = /(?:hazreti|hz\.?)\s*(\p{L}{2,})/u, ATATURK = /(?<!\p{L})(?:atatürk|mustafa kemal)/u;
+const KUTSAL = K.u`(?<!\p{L})(?:hazreti(?!\p{L}| mevlana)|hz(?!\p{L}|\.? ?mevlana)|peygamber(?! ?(?:deve|çiçe))|nuh(?='?un? (?:gemi|tufan)))`, KUTSAL_ADI = K.u`(?:hazreti|hz\.?)\s*(\p{L}{2,})`, ATATURK = K.u`(?<!\p{L})(?:atatürk|mustafa kemal)`;
 /** Yüzü çizilmeyecek kişi: { iz: adının kendisi, encok: görünebileceği olay sayısı }; yoksa null. */
 export const gizliKisi = (konu) => {
   const k = kucuk(konu), kutsal = KUTSAL.test(k);
@@ -478,7 +479,7 @@ export const gizliKisi = (konu) => {
   return { iz: new RegExp(`(?<!\\p{L})(?:${adlar.filter(Boolean).join("|")})(?!\\p{L}*'?n?[ıiuü]n(?!\\p{L}))(?!\\.? \\p{L}+'n?[ıiuü]n(?!\\p{L}))`, "u"), encok: kutsal ? 0 : 1 };
 };
 // "Çoban asasını denizin dibine sertçe vurur ve dev su kütleleri iki yana açılır" (191. deneme, "Hz. Musa denizi yarıyor"): adı gizlenen kişinin işini çobana yaptırmak onu çizmektir. "Deniz ikiye ayrılır" yapanı göstermez.
-const ONUN_ISI = /(?<!\p{L})(?:asa(?:sı|sını|yı|nı|sıyla)?(?!\p{L})[^.]*(?<!\p{L})(?:vur(?!ul)|kaldır|savur|uzat|dokundur|sapla|indir)|(?:deniz|suy?|sular|nehr|nehir|ay)(?:[ıiuü]|ları|nı|ini)?\s(?:[^.]*\s)?(?:yar(?:ar|ıyor|ıp|dı|arak|an)(?!\p{L})|ikiye\s+(?:ayırır|ayırıyor|böl(?!ün)))|ölü\p{L}*[^.]*dirilt|suyun\s+(?:üstünde|üzerinde)\s+yürü|balığın\s+karnı|kuyuya\s+(?:at|düş)|ateşe\s+at)/u;
+const ONUN_ISI = K.u`(?<!\p{L})(?:asa(?:sı|sını|yı|nı|sıyla)?(?!\p{L})[^.]*(?<!\p{L})(?:vur(?!ul)|kaldır|savur|uzat|dokundur|sapla|indir)|(?:deniz|suy?|sular|nehr|nehir|ay)(?:[ıiuü]|ları|nı|ini)?\s(?:[^.]*\s)?(?:yar(?:ar|ıyor|ıp|dı|arak|an)(?!\p{L})|ikiye\s+(?:ayırır|ayırıyor|böl(?!ün)))|ölü\p{L}*[^.]*dirilt|suyun\s+(?:üstünde|üzerinde)\s+yürü|balığın\s+karnı|kuyuya\s+(?:at|düş)|ateşe\s+at)`;
 /** Hikâyede onu göze sokan yer: "kahraman" ya da olay numaraları; yoksa "". */
 export const gizliGorunen = (konu, hikaye) => {
   const g = gizliKisi(konu);
@@ -488,7 +489,7 @@ export const gizliGorunen = (konu, hikaye) => {
   return olay.length > g.encok ? `${olay.join(". ve ")}. olayda` : "";
 };
 // "Çünkü o çiçek, Atatürk'ün çocuklara verdiği sözün simgesiydi" (192. deneme): söylemediği söz yakıştırılmaz. Konuda Mert'in kendi yazdığı söz kalır.
-const SOZ_YAKISTIRAN = /(?<!\p{L})(?:atatürk|mustafa\s+kemal|gazi\s+paşa|hz\.?|hazreti|peygamber)[^.!?]{0,60}?(?<!\p{L})(?:söz(?:ü|ün|ünü|üyle)?(?!\p{L})|söz\s+ver|vaat|vaad|vasiyet|emr(?:i|etti|eder)|de(?:di|r|rdi|miş)(?!\p{L})|söyle(?:di|r|miş)|fısılda|mektub?u)/u;
+const SOZ_YAKISTIRAN = K.u`(?<!\p{L})(?:atatürk|mustafa\s+kemal|gazi\s+paşa|hz\.?|hazreti|peygamber)[^.!?]{0,60}?(?<!\p{L})(?:söz(?:ü|ün|ünü|üyle)?(?!\p{L})|söz\s+ver|vaat|vaad|vasiyet|emr(?:i|etti|eder)|de(?:di|r|rdi|miş)(?!\p{L})|söyle(?:di|r|miş)|fısılda|mektub?u)`;
 /** Ona yakıştırılan söz; yoksa "". */
 export const yakistirilanSoz = (konu, metinler) => (gizliKisi(konu) && !SOZ_YAKISTIRAN.test(kucuk(konu)) ? (metinler || []).map((x) => String(x || "")).find((x) => SOZ_YAKISTIRAN.test(kucuk(x))) || "" : "");
 /** İş emrinden onun kişi ve olay satırı düşer: "Hz. Musa denizi yarıyor" olayını yazar, ona tanık olan birinin gözünden kurar. */
@@ -506,7 +507,7 @@ const OZGUN = [
   ["yavru köpek ekibi", "paw patrol"], ["küçük domuz", "peppa(?: pig)?"], ["küçük kız ile koca ayı", "maşa (?:ile|ve) koca ayı"], ["kasketli küçük çocuk", "pepee"], ["küçük köylü kız", "niloya"], ["aslan çocuk", "kral şakir"], ["küçük çocuk", "caillou|kayu(?!\\p{L})"], ["mahalleli çocuklar", "rafadan tayfa"], ["gür sakallı iri adam", "recep ivedik"], ["siyah takım elbiseli adam", "polat alemdar|john wick"], ["smokinli ajan", "james bond"], ["metal iskeletli robot", "terminat[oö]r"], ["siyah örgülü kız", "wednesday addams"],
   // Yaşayan ya da yakınları yaşayan ünlüler: kendisi değil, aynı işi yapan özgün biri.
   ["usta futbolcu", "(?:lionel )?messi|(?:cristiano )?ronaldo|neymar|mbapp?[eé]|haaland|arda güler|icardi|osimhen"], ["zengin mucit", "elon musk"], ["devlet adamı", "(?:recep )?tayyip erdoğan|(?:donald )?trump|(?:vladimir )?putin|joe biden"], ["neşeli genç yayıncı", "mr ?beast"], ["neşeli saf adam", "kemal sunal|inek şaban"], ["uzun saçlı şarkıcı", "barış manço|cem karaca"], ["usta saz ozanı", "neşet ertaş"],
-].map(([ad, r]) => [ad, new RegExp(`(?<!\\p{L})(?:${r})(?:['’]?(n?[ıiuü]n|[dt][ae]n|[dt][ae]|y?l[ae]|[yn]?[ae]|[yn]?[ıiuü]))?(?!\\p{L})(?!\\s+(?:adlı|adında|isimli|ismini|lakaplı))`, "u")]);
+].map(([ad, r]) => [ad, tembel(() => new RegExp(`(?<!\\p{L})(?:${r})(?:['’]?(n?[ıiuü]n|[dt][ae]n|[dt][ae]|y?l[ae]|[yn]?[ae]|[yn]?[ıiuü]))?(?!\\p{L})(?!\\s+(?:adlı|adında|isimli|ismini|lakaplı))`, "u"))]);
 /** Türkçe ek, yeni ada göre: "Elsa'nın" "kızın", "Batman'e" "kahramana" olur. */
 const ekle = (ad, ek) => {
   if (!ek) return ad;
@@ -570,6 +571,6 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = [String(ADI_KONAN), KISI_TARIFI, String(oburUnlu), String(ikinciUnlu), ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = () => [String(ADI_KONAN), KISI_TARIFI, String(oburUnlu), String(ikinciUnlu), ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
 /** Yazımı düzelten sözlük için (yazim.js). */
 export const OZGUN_ADLAR = () => OZGUN.map(([ad, r]) => `${ad} ${r.source.replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]\??/g, " ")}`).join(" ");

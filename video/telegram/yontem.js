@@ -5,12 +5,13 @@
  * Tanınmayan konuda hiçbir şey yazılmaz.
  */
 import { deyimsiz } from "./deyim.js";
+import { K, tembel, kalipYaz, birKez } from "./tembel.js";
 // \p{L} sınıfının ilk derlenmesi 250 kalıpta 300 ms sürüyordu, botun yayını hız sınavında kaldı; yazı zaten küçük harfe çevrilip gelir, Türkçe harfler yeter.
 const HARF = "[a-zâçéğıîöşüû]";
-export const tamSoz = (x) => new RegExp(`(?<!${HARF})(?:${x.replaceAll("\\p{L}", HARF)})(?!${HARF})`, "u");
+export const tamSoz = (x) => kalipYaz(`(?<!${HARF})(?:${x.replaceAll("\\p{L}", HARF)})(?!${HARF})`, "u");
 // Rastgele'nin gerçek olayları (gercek.js): görüntü yazarı yalnız dönemi biliyordu, "üç tekerlekli ilk otomobil"i ön camlı, balonu ateşi sepetinde çizdirebilirdi. Yalnız nesnenin ve kişinin görünüşü yazılır, yeni olay yazılmaz.
 // Kaynaklar: louwmanmuseum.nl (Benz), chateauversailles.fr (balon), whipplemuseum.cam.ac.uk (Leeuwenhoek), en.wikipedia.org/wiki/Jack_(baboon), Vecihi_K-VI, Tama_(cat); vault.si.com (Blondin), gi.alaska.edu (Bentley), history.com (Ederle).
-const GERCEK_ISLER = [
+const GERCEK_ISLER = birKez(() => [
   [["çoban\\s+köpeğ\\p{L}*", "kıta\\p{L}*|yaya"], "siyah|beyaz|kara|gri|sarı|turuncu|kahverengi|robot\\p{L}*|oyuncak\\p{L}*|maket\\p{L}*", "Kahraman iri, uzun tüylü bir çoban köpeğidir: sırtı kızıl kahverengi, göğsü ve boynu beyazdır, rengi her sahnede aynıdır. Yolda yalnızdır; dört ayağı yerde, başı önde yürür, arkasında karda tek sıra pati izi kalır. Sonlara doğru tüyü çamurlu ve keçeleşmiştir, adımı kısalır; evin kapısında kuyruğu kalkar."],
   [["yunus\\p{L}*", "boğaz\\p{L}*", "gemi\\p{L}*"], "siyah|beyaz|kara|gri|sarı|turuncu|kahverengi|robot\\p{L}*|oyuncak\\p{L}*|maket\\p{L}*", "Yunus iri ve soluk gridir, başı küt ve yuvarlaktır, uzun gagası yoktur, sırtında ince beyaz çizgiler vardır. Yalnız sırtı ve yüzgeci kavis çizerek sudan çıkar, geminin burnunun yanında onunla aynı yöne yüzer. Gemi ince uzun bacalı bir buharlıdır, yolcular korkuluktan aşağı bakar; kayalar sudan sivri çıkar."],
   [["köpe[kğ]\\p{L}*", "mektup\\p{L}*|posta\\p{L}*", "çuval\\p{L}*"], "siyah|beyaz|kara|gri|sarı|turuncu|kahverengi|robot\\p{L}*|oyuncak\\p{L}*|maket\\p{L}*", "Köpek küçük, kıvırcık, kirli kahverengi tüylüdür. Çuvallar kalın bezdir, ağızları iple bağlıdır, üst üste yığılıdır; köpek tepelerinde kıvrılıp uyur. Tren buharlıdır, posta vagonunun geniş yan kapısı açıktır, içi raflı ve lambalıdır. Tasmasındaki madeni künyeler sahneden sahneye çoğalır, üstlerinde okunur yazı yoktur."],
@@ -44,9 +45,9 @@ const GERCEK_ISLER = [
   [["marangoz\\p{L}*", "saat\\p{L}*", "gemi\\p{L}*|deniz\\p{L}*"], "siyah|beyaz|kara|gri|sarı|turuncu|kahverengi|robot\\p{L}*|oyuncak\\p{L}*|maket\\p{L}*|kadın\\p{L}*|kız(?:ı|ın|a|lar\\p{L}*)?", "Marangoz sade gömlekli, önlüklüdür; saçı ensesinde bağlıdır, sahneden sahneye ağarır. İlk saatler masanın üstünü kaplar: ahşap ve pirinç çarkları açıktadır, tepesinde iki kol sallanır. Son saat avuç içi kadar, gümüş kasalı, beyaz kadranlı yuvarlak bir cep saatidir. İnce eğe ve cımbızla çalışır; kadranda okunur yazı yoktur."],
   [["küf\\p{L}*", "taba[kğ]\\p{L}*"], "siyah|beyaz|kara|gri|sarı|turuncu|kahverengi|robot\\p{L}*|oyuncak\\p{L}*|maket\\p{L}*|kadın\\p{L}*|kız(?:ı|ın|a|lar\\p{L}*)?", "Bilim insanı kırklarında, kır saçlı, papyonlu ve beyaz önlüklüdür. Tabak avuç içi kadar, yuvarlak, sığ ve camdır: içinde saman rengi jel, üstünde küçük soluk noktalar vardır. Kenarda tek bir mavi yeşil küf lekesi, çevresinde noktasız temiz bir halka durur. Tabağı pencere ışığına kaldırıp bakar; tezgâh dağınık, tabaklar üst üstedir."],
   [["bisiklet\\p{L}*", "kırık\\s+taba[kğ]\\p{L}*|yasak\\s+orman\\p{L}*"], "siyah|beyaz|kara|gri|sarı|turuncu|kahverengi|robot\\p{L}*|oyuncak\\p{L}*|maket\\p{L}*|kadın\\p{L}*|kız(?:ı|ın|a|lar\\p{L}*)?", "Denetçi otuzlarında, ince, esmer, kısa kollu gömleklidir. Eski siyah bisikletinin arkasındaki hasır sepet kırık tabak ve çakılla doludur, bisikleti yanında iterek yürür. Orman sık ve karanlıktır, ışık elindeki lambadandır. Heykeller bel boyunda, betondandır, üstleri renkli tabak kırığıyla kaplıdır; sahneden sahneye çoğalır, sıra sıra durur."],
-];
+]);
 // Kırk küsur kısa konu daha ("gemi batıyor", "itfaiyeci çocuğu kurtarıyor", "at yarışı"): felakette kimsenin öldüğü, yaralandığı gösterilmez, hayvan işini hayvan gibi yapar. Uzun konunun kendi ayrıntısı vardır: yalnız on iki sözcüğe kadar olan konuda sorulur.
-const KISA_ISLER = [
+const KISA_ISLER = birKez(() => [
   [["ay(?:da|['’]da|ın\\s+yüzey\\p{L}*)", "astronot\\p{L}*|yürüyüş\\p{L}*|bayra\\p{L}*|uzay\\p{L}*|roket\\p{L}*|kapsül\\p{L}*"], "uzaylı\\p{L}*", "Gökyüzü gündüz bile simsiyahtır, ışık tek yandan gelir, gölgeler keskin ve kapkaradır. Yer açık gri, pudra gibi ince tozdur; basılan iz net kalır. Astronot kalın beyaz giysili, başlığı kapalıdır; yürümez, ağır ağır uzun sekişlerle ilerler. Rüzgâr, bulut, ot, ses dalgası yoktur; uzakta küçük mavi Dünya görünür."],
   // Türkiye'nin düğünü, bayramı, oyunu ve zanaatı: görüntü modeli bunları başka ülkelerinkine benzetir. Kaynak: izmir.ktb.gov.tr (zeybek), kureansiklopedi.com (horon), dergipark.org.tr (cirit), haberturk.com (ebru), yeniankara.com.tr (mehter yürüyüşü).
   [["kına\\s+gece\\p{L}*|kına(?:sı|yı)?\\s+yak\\p{L}*"], "saç\\p{L}*|kuzu\\p{L}*|koç\\p{L}*", "Gelin ortada sandalyede oturur, başını ve yüzünü kırmızı tül örter; üstünde uzun, işlemeli bordo kadife elbise vardır. Kadınlar mumlu tepsilerle çevresinde ağır ağır döner. Açık avucuna bir tutam koyu yeşil kına konur, eli kapatılıp kırmızı beze sarılır; tülün altından gözyaşı görünür."],
@@ -388,15 +389,15 @@ const KISA_ISLER = [
   [["ateş\\s+(?:yut|dans|çember|üfle|püskürt)\\p{L}*"], "(?:geç|atla)(?:en|an|er|ar|iyor|ıyor)\\p{L}*", "Gösterici boş ve geniş alandadır, seyirci en az on adım uzakta yarım halka durur. Alev ucunda bez olan uzun metal çubuktadır, yüzünden bir kol boyu uzakta döner, karanlıkta turuncu halka çizer. Yüzü ve göğsü sıcak ışıkla aydınlanır, saçı toplanmıştır. Kimse yanmaz."],
   [["hipnoz\\p{L}*"], null, "Hipnozcu karşısındakinin göz hizasının biraz üstünde, zincirin ucundaki cep saatini sağa sola yavaşça sallar. Oturanın gözleri saati izler, göz kapakları ağırlaşır, omuzları düşer. Gözden ışık ya da sarmal çıkmaz; etkisi yüzden okunur. Uyandıran parmak şıklatması ve şaşkın bir göz kırpmadır."],
   [["kayı[kğ]\\p{L}*|sandal(?!ye|et)\\p{L}*", "nehir\\p{L}*|nehri\\p{L}*|kürek\\p{L}*|karşıya\\p{L}*|akıntı\\p{L}*"], "yelken\\p{L}*|boşalt\\p{L}*", "Kürekçi gittiği yöne sırtı dönük oturur, iki küreği aynı anda çeker: kollar gerilir, gövde geriye yatar, kürek uçlarından su damlar. Kayığın burnu gittiği yöndedir, arkasında V biçiminde iz kalır. Akıntı burnu yana iter, o karşı kıyının daha yukarısına nişan alır."],
-];
+]);
 // İnsan işini yapan hayvan ("bisiklet süren maymun", "annesine kavuşan yavru fil"): kişinin eli, kolu, kıyafeti ona yazılmaz. İşin satırında HAYVAN sözüyle anılır.
 const HAYVANLAR = "(?:köpe[kğ]|kedi|kuş(?!a[tk]|ku|kon)|eşe[kğ]|ine[kğ]|koyun|kuzu|keçi|oğla[kğ]|tilki|sincap|maymun|aslan|kaplan|leopar|panter|zürafa|penguen|balı[kğ](?!çı)|balina|yunus|kaplumbağa|kurbağa|ördek|kuğu|tavu[kğ]|horoz|civciv|fare|hamster|tavşan|kirpi|papağan|martı|karga|baykuş|serçe|kartal|güvercin|leylek|yavru|çekirge|kanguru|ahtapot|karınca|rakun|samur|panda|goril|timsah|deve)\\p{L}*|(?:at|fil|fok|ayı|kurt|kaz|arı)(?:ı|i|sı|ın|in|nın|lar\\p{L}*|ler\\p{L}*)?";
 // Ad kökünden sonra gelebilen Türkçe ekler: "opera" + "sı" tanınır, "operasyon", "kriptolog", "radyoaktif" tanınmaz.
 const EK = "(?:[cç][ıiuü]|l[ıiuü][kğ]?|s[ıiuü]z|c[ıiuü][kğ]|c[ae]ğ[ıi]z)?(?:l[ıiuü][kğ])?(?:l[ae]r)?(?:[ıiuü]?m(?:[ıiuü]z)?|[ıiuü]?n(?:[ıiuü]z)?|s?[ıiuü])?(?:n?[ıiuü]n|[ny]?[ıiuü]|[ny]?[ae]|n?[dt][ae](?:n|ki\\p{L}{0,6})?|ki\\p{L}{0,6}|y?l[ae]|n?c[ae])?(?:y?m[ıiuü]ş|y?d[ıiuü]|d[ıiuü]r)?";
 // Ek süzgecinin derlenmesi pahalıdır (altı yüz kök, 0,3 saniye): satır önce açık uçla aranır, yalnız uyan satır ek süzgecinden geçer.
 const EKLI = new Map(), ekli = (sozler) => EKLI.get(sozler) || EKLI.set(sozler, sozler.map((x) => tamSoz(x.replaceAll("EKI", EK)))).get(sozler);
-const derle = ([sozler, yok, soz]) => [sozler.map((x) => tamSoz(x.replaceAll("EKI", "\\p{L}*"))), yok && tamSoz(yok.replace("HAYVAN", HAYVANLAR)), soz, sozler.some((x) => x.includes("EKI")) && sozler];
-const YONTEMLER = [
+const derle = ([sozler, yok, soz]) => [sozler.map((x) => tamSoz(x.includes("EKI") ? x.replaceAll("EKI", "\\p{L}*") : x)), yok && tamSoz(yok.replace("HAYVAN", HAYVANLAR)), soz, sozler.some((x) => x.includes("EKI")) && sozler];
+const YONTEMLER = birKez(() => [
   [["buz\\p{L}*", "balı[kğ]\\p{L}*|olta\\p{L}*", "tut\\p{L}*|avla\\p{L}*|balıkçı\\p{L}*|del\\p{L}*"], "buzdolab\\p{L}*|buzdağ\\p{L}*|iskele\\p{L}*|martı\\p{L}*|balık\\s+ağı\\p{L}*|sandal\\p{L}*|kayı[kğ]\\p{L}*|merdiven\\p{L}*|buz\\s+gibi", "Buzda dirsek boyu genişlikte yuvarlak bir delik vardır, altı koyu sudur. Balıkçı deliğin yanında küçük taburede oturur, kısa oltasını deliğin üstünde tutar, misina dümdüz iner. Kalın mont, kürklü başlık, soluğunda buhar vardır. Balık delikten çekilince buzun üstünde çırpınır."],
   [["şişe(?:de|den|nin|deki|\\s+içinde(?:ki)?)", "mektup\\p{L}*|mektub\\p{L}*|not|harita\\p{L}*|mesaj\\p{L}*"], null, "Şişe yeşil camdan, mantar tıpalıdır, suda yan yatmış, yarısı batık yüzer. İçinde ipe sarılı tek bir kâğıt rulosu vardır ve kurudur. Bulan mantarı çeker, ruloyu parmağıyla çıkarır, iki eliyle açar; kâğıdın arkası kameraya dönüktür, yazı okunmaz, içindekini yüz anlatır."],
   [["ağustos\\s+böce\\p{L}*"], null, "Ağustos böceği iri, yeşil ve uzun saydam kanatlıdır; karınca küçük, koyu ve üç boğumludur. Yazın böcek dalda oturup sesini çıkarır, karıncalar altta tane taşır. Kışın yer karlıdır, böcek titreyerek yuvanın küçük ağzında durur; içeride sıcak ışık ve tane yığını görünür."],
@@ -537,9 +538,9 @@ const YONTEMLER = [
   [["(?:çorba|makarna|yemeğ|yemek|pizza|karpuz|dondurma|ekme[kğ])\\p{L}*", "ye(?:r|rken|diği|mesi)|yiyor|yiyip|yiyen|kaşıkl\\p{L}*|yala\\p{L}*"], "HAYVAN", "Lokma küçüktür: kaşık ya da lokma ağza bir kez gider, sonra dudaklar kapanır, kahraman ağzı kapalı çiğner; tabaktaki yemek her sahnede azalır, yeniden dolmaz. Yemek tabağın içinde kalır, buharı incedir."],
   [["resim|resmini|resmi(?=\\s+(?:çiz|yap|boya))|tablo\\p{L}*|tuval\\p{L}*", "çiz\\p{L}*|boya\\p{L}*|yap(?:ar|ıyor|an)"], "mağara\\p{L}*|duvar\\p{L}*|baş(?:ı|ını)", "Ressam fırçayı kalem gibi tutar, ucu tuvale değer; boya yalnız fırçanın geçtiği yerde kalır, resim sahneden sahneye tamamlanır ve hiç eksilmez. Tuval sehpada, kameraya yan durur; paleti öteki elindedir. Resimde yazı yoktur."],
   [["ip\\s+atl\\p{L}*|trambolin\\p{L}*|zıplı?yor|zıplar"], "top(?:u|a|lar\\p{L}*)?|HAYVAN", "Zıplayan önce dizlerini büker, sonra iki ayağıyla iter, saçı ve giysisi yukarıda bir an asılı kalır, inerken yine dizlerini büker. Ayaklar yere birlikte değer; bir sahnede en çok iki üç zıplayış görünür."],
-].map(derle);
+].map(derle));
 // Botun kendi yedek konularının (konu.js, OLAYLAR) işi gerçekte nasıl yapılır. En son sorulur, uzun konuda da geçerlidir: yukarıdaki satırlar önceliklidir.
-const HAVUZ_ISLERI = [
+const HAVUZ_ISLERI = birKez(() => [
   [["köpe[kğ]\\p{L}*", "atkı\\p{L}*", "sırt\\p{L}*"], null, "Atkı köpeğin karnının altından ve kahramanın göğsünden dolanır, önde düğümlenir. Bağlandıktan sonra köpek hep sırttadır, başı omzunun üstünden görünür; kahramanın iki eli boştur, duvara ya da korkuluğa tutunarak yürür. Köpek sonda yere, kuru bir yere indirilir."],
   [["kayı[kğ]\\p{L}*|sandal\\p{L}*|tekne\\p{L}*", "halat\\p{L}*|ip(?:e|i)?", "kop\\p{L}*", "asıl\\p{L}*|tut\\p{L}*"], null, "Tekne kıyının yanında sudadır, halatı kalın bir kazığa bağlıdır, lifleri ortasından açılmıştır. Kahraman karadadır: halatı kopan yerin tekne tarafından iki eliyle tutar, topuklarını dayar, geriye yaslanır. Sonunda halatı kazığa yeniden dolar, tekne yerinde kalır."],
   [["yol(?:u|unu)?", "devril\\p{L}*|devrik|kapat\\p{L}*|düş\\p{L}*", "ağa[cç]\\p{L}*|kütü[kğ]\\p{L}*", "kalas\\p{L}*|kaldıraç\\p{L}*|sırı[kğ]\\p{L}*"], null, "Ağaç yolu enine kapatır. Kalasın bir ucu gövdenin altına girer, hemen önünde iri bir taşa dayanır; kahraman uzun uçtan bütün ağırlığıyla aşağı bastırır. Gövde bir karış kalkar, yana yuvarlanır, yol açılır. Kimse ağacı kucaklayıp kaldırmaz."],
@@ -572,9 +573,9 @@ const HAVUZ_ISLERI = [
   [["şapka\\p{L}*", "rüzg[âa]r\\p{L}*|uç(?:up|an|uyor|ar|tu|urur|ur)", "peşin\\p{L}*|koş\\p{L}*|yakala\\p{L}*"], null, "Şapka rüzgârın yönüne, diz boyunda savrulur ve yerde yuvarlanır. Kahramanın başı açıktır, saçı aynı yöne uçuşur. Arkasından koşar, eğilip uzanır, şapka bir adım öteye kaçar. Sonda onu eliyle yakalar, başına iki eliyle bastırır; ayağıyla üstüne basmaz."],
   [["kıza[kğ]\\p{L}*", "kar(?:a|da|ın|lı|dan|lar\\p{L}*)?", "saplan\\p{L}*|it(?:er|iyor|erek|ip|en|ti|mek|meye)"], "köpe[kğ]\\p{L}*", "Kızağın iki tahta ayağı karın içine gömülüdür, üstünde iple bağlı yük vardır. Kahraman arkasında durur, iki elini yüke dayar, bedeni öne eğiktir, çizmeleri karda iz açar. Kızak önce sallanır, sonra karın üstüne çıkıp kayar. Kahraman kızağın önünde durmaz."],
   [["dam\\p{L}*|çatı\\p{L}*", "kova\\p{L}*", "kuzu\\p{L}*"], null, "Damdan birkaç yerden su damlar, her damlanın altında bir kova durur. Kuzular küçük, beyaz ve kıvırcıktır, her sahnede üç tanedir. Kahraman birini iki koluyla kucaklar, duvarın dibindeki kuru samana bırakır, sonra ötekini alır. Sonda üçü samanda yan yana yatar."],
-];
+]);
 // Kısa konular taraması (31 Aralık, 26. paketin ardından): beş yüz altmış işin görünüşü. En son ve yalnız kısa konuda sorulur, önceki bütün satırlar önceliklidir.
-const SON_ISLER = [
+const SON_ISLER = birKez(() => [
   [["fıçıEKI|varilEKI|fıçıyı", "devrilmesin|devrilmemesi|dengeleEKI|tutanEKI|tutar|tutmaya|omuzlayanEKI|doğrultanEKI|doğrultur"], "şelale\\p{L}*|gemiden", "Fıçı insan boyunda, demir çemberli ve doludur, bir yana yatmıştır. Tutan sırtını ona verir, dizlerini kırıp topuklarını taşlara kazır, iki avucuyla arkadan iter; damarları belirir. Fıçı gıdım gıdım doğrulur, tabanı yere oturunca içindeki çalkalanır. Birlikte itenler iki yanında durur, kimse önünde kalmaz."],
   [["vagonEKI", "durduranEKI|durdurur|durdurmaEKI|takozEKI|frenEKI|raydan\\s+çık\\p{L}*"], null, "Vagon demir tekerlekli, kömür yüklü ve bel boyundadır, eğimli rayda ağır ağır gelir. Durduran yandan yaklaşır, önünde durmaz; kalın takozu tekerlekle rayın arasına iter, elini hemen çeker. Tekerlek takoza biner, kıvılcım saçılır, vagon sarsılıp kalır. Kömür parçaları düşer, toz çöker, lamba sallanır."],
   [["samurayEKI|ninjaEKI|şövalyeEKI|kılıç|kılıcı|kılıcıyla|kılıçla", "talimEKI|talimi|antrenmanEKI|eğitimEKI|çalışanEKI|çalışır|çalışıyorEKI"], "demirci\\p{L}*|ocak|ocağında|örs\\p{L}*|film\\p{L}*", "Talim eden ayaklarını omuz genişliğinde açar, kılıcı iki eliyle sapından tutar, ucu ileri bakar. Başının üstünden aşağı ağır ve düz bir çizgiyle indirir, hareketin sonunda bir an donar, başlangıca döner. Adım ve vuruş aynı anda biter. Karşısında kimse yoktur, kılıç hep aynı boyda ve tek parçadır."],
@@ -2193,8 +2194,8 @@ const SON_ISLER = [
   [["dağcıEKI|tırmananEKI|tırmanıcıEKI|kadın|adam|genç", "kazmaEKI|kazmayla|kazması", "basama[kğ]EKI|buzEKI|buza|buzda|buzulEKI"], null, "Buz duvarı mavi beyaz ve diktir. Tırmanan kazmanın sivri ucunu omuz hizasında buza vurur, iki üç vuruşta ayak sığacak bir oyuk açar; kırıntılar yüzüne ve aşağı dökülür. Kramponlu ayağını oraya basıp doğrulur. Kazma tektir, öteki eli buzdaki çıkıntıdadır. Nefesi buhar, kaşları kırağıdır."],
   [["çiy|çiyi|çiği|şebnemEKI|çiy\\s+damlaEKI", "toplayanEKI|toplar|topluyorEKI|içenEKI|içer"], null, "Şafakta hava griye döner, taşların ve otların üstünde iğne başı kadar damlalar parlar. Kişi yüzükoyun yaklaşır, bezi yaprağa yavaşça bastırır, sonra başının üstünde sıkar: iki üç damla çatlak dudağına düşer. Gözlerini kapatır. Güneş yükselince damlalar küçülüp yok olur."],
   [["aynaEKI|aynayla|mercekEKI|büyüteçEKI|gözlük\\s+camıEKI", "fenerEKI|feneri|ateşEKI|ateşi|meşaleEKI|fitilEKI", "yakanEKI|yakar|yakıyorEKI|tutuşturanEKI|tutuşturur"], null, "Gündüzdür, güneş arkadadır. Kişi aynayı ya da camı iki eliyle tutup eğimini azar azar değiştirir, parlak ışık lekesi toprakta kayar, fitilin ucunda toplanıp küçülür. Fitil önce kararır, ince duman çıkar, sonra küçük bir alev belirir. Elini siper eder, yüzü bir anda ışır."],
-];
-const KISA = KISA_ISLER.map(derle), GERCEK = GERCEK_ISLER.map(derle), HAVUZ = HAVUZ_ISLERI.map(derle), SON = SON_ISLER.map(derle), bul = (liste, x) => liste.find(([sozler, yok, , ek]) => sozler.every((r) => r.test(x)) && !yok?.test(x) && (!ek || ekli(ek).every((r) => r.test(x))))?.[2] || "";
+]);
+const KISA = birKez(() => KISA_ISLER().map(derle)), GERCEK = birKez(() => GERCEK_ISLER().map(derle)), HAVUZ = birKez(() => HAVUZ_ISLERI().map(derle)), SON = birKez(() => SON_ISLER().map(derle)), bul = (liste, x) => liste.find(([sozler, yok, , ek]) => sozler.every((r) => r.test(x)) && !yok?.test(x) && (!ek || ekli(ek).every((r) => r.test(x))))?.[2] || "";
 // Tek başına söylenen hayvan: [adları, bu ada yakışmayan sıfat, işi]. Önündeki söz yalnız hayvanın rengi, boyu, hâli ya da sahibi olabilir:
 // "kızarmış tavuk", "origami kuş", "mayıs ayı", "kitap kurdu", "bilgisayar faresi" canlı hayvan değildir (971 denetimi).
 const HAYVAN_ISI = [
@@ -2278,9 +2279,9 @@ const HAYVAN_ISI = [
   ["midye|midyesi|midyeler|istiridye", "", "İki parça kabuğu vardır, kayaya ince iplerle tutunur ve salkım hâlinde büyür. Sular çekilince sımsıkı kapanır, su gelince aralanır, içinden yumuşak kenarı görünür. Bıçakla açılınca iç yüzü mavi gri parlar. İstiridyenin içinde bir kum tanesinin çevresi yıllarca kat kat örülür, küçük parlak bir top olur. Yüzü ve gözü yoktur."],
 ];
 const HAYVAN_SIFATI = new Set(`bir iki üç dört beş on kırk bu şu o beyaz ak siyah kara sarı kahverengi boz gri kızıl kırmızı turuncu mavi yeşil lacivert benekli çizgili alaca tekir kır küçük küçücük minik minicik ufak büyük koca kocaman iri zayıf şişman tombul tüylü uzun kısa yavru yaşlı ihtiyar genç yeni yalnız aç tok susuz vahşi evcil yabani sevimli tatlı şirin güzel çirkin meraklı hırsız sadık vefalı akıllı zeki kurnaz bilge cesur korkak ürkek utangaç üzgün mutlu mutsuz gururlu kibirli tembel yorgun uykucu kızgın öfkeli huysuz yaramaz inatçı şaşkın sakin sessiz hızlı yavaş anne baba dişi erkek hamile kayıp kaybolan evsiz sahipsiz terk edilmiş başıboş öksüz yetim kurtarılan sütçü bekçi fenomen ünlü nadir sokak orman dağ çöl çiftlik köy ev mahalle bahçe step savan afrika sibirya anadolu ankara siyam bombay golden kangal arap ingiliz tropik dost sürü lider son ilk eğitimli becerikli şanslı şanssız garip tuhaf özel kopya cüce`.split(" "));
-const SAHIBI = /^(?!(?:altın|kadın|uzun|yakın|bütün|bugün|yalın|gelin|serin|derin|odun|kalın|düğün|dolgun|yayın|basın|balın|kışın|yazın|aydın|gülen|çin|cin|bin)$)[\wçğıöşüâîû]{2,}['’]?n?[ıiuü]n$/u;
+const SAHIBI = K.u`^(?!(?:altın|kadın|uzun|yakın|bütün|bugün|yalın|gelin|serin|derin|odun|kalın|düğün|dolgun|yayın|basın|balın|kışın|yazın|aydın|gülen|çin|cin|bin)$)[\wçğıöşüâîû]{2,}['’]?n?[ıiuü]n$`;
 let HAYVAN_ADLARI;
-const GUNU = /^(.{2,60}?)[ıiuü]n\s+(?:(?:bir|ilk|son|uzun|zor|sıradan)\s+){0,2}(?:günü|gecesi|hayatı|yaşamı|macera(?:sı|ları)|yolculuğu|hik[aâ]yesi|günlüğü)$/u;
+const GUNU = K.u`^(.{2,60}?)[ıiuü]n\s+(?:(?:bir|ilk|son|uzun|zor|sıradan)\s+){0,2}(?:günü|gecesi|hayatı|yaşamı|macera(?:sı|ları)|yolculuğu|hik[aâ]yesi|günlüğü)$`;
 const tekHayvan = (x) => {
   HAYVAN_ADLARI ??= new Map(HAYVAN_ISI.flatMap(([ad, yok, soz]) => ad.split("|").map((a) => [a, [yok.split("|"), soz]])));
   const s = x.replace(/[.!?…"“”]+/g, "").trim().split(/\s+/);
@@ -2293,13 +2294,13 @@ const tekHayvan = (x) => {
 };
 // "Kanguru zıplıyor", "ağaçta uyuyan koala", "iguana güneşte yatıyor": işi için satır yoksa hayvanın kendi görünüşü yazılır. İşi yapan hayvanın kendisi olmalıdır: ya konunun başındadır ve cümle çekimli eylemle
 // biter, ya da "-an, -en" ile gelen son sözdür. "Aslan maskesi", "kurt kapanı", "kedi maması" hayvan değildir.
-const HAYVAN_DEGIL = new RegExp(`^(?:gibi|kadar|ile|ve|kılığında|sanılan|sanan|adlı|soyadlı|isimli|(?:kostüm|maske|heykel|oyunca[kğ]|deri|desen|takım|mama|kapan|kafes|resm|resim|kürk|dövme|şekl|şekil|burc|burç|bayra[kğ]|amblem|sirk|çorba)${HARF}*)$`, "u");
+const HAYVAN_DEGIL = tembel(() => new RegExp(`^(?:gibi|kadar|ile|ve|kılığında|sanılan|sanan|adlı|soyadlı|isimli|(?:kostüm|maske|heykel|oyunca[kğ]|deri|desen|takım|mama|kapan|kafes|resm|resim|kürk|dövme|şekl|şekil|burc|burç|bayra[kğ]|amblem|sirk|çorba)${HARF}*)$`, "u"));
 // Yoga yapan keçi, okula giden kaplan insan gibi davranır: dört ayağı, avı anlatan satır onu konusundan koparır.
-const INSAN_ISI = new RegExp(`(?<!${HARF})(?:okul|yoga|bisiklet|kaykay|fırça|protesto|dondurma|iğne|ders|kitap|gazete|gitar|keman|davul|araba|motor|uça[kğ]|giy|tak(?:an|ıyor|ar)|sat(?:an|ıyor|ar)|ofis|iş(?:e|i|ten)?(?!${HARF})|bilgisayar|telefon|pişir|yap(?:an|ıyor|ar)(?!${HARF})|evlat|şarkı|dans|futbol|maç|resim|boya|kahve|çay(?!ır)|konuş|sevgili|evlen|düğün)`, "u");
-const ADI_OLAN = /^(?:yunus|arslan|aslan|kaplan|şahin|doğan|ceylan|kartal|kumru|tosun|turna)$/u, DOGADA = new RegExp(`(?<!${HARF})(?:deniz|dalga|orman|çayır|av|kükre|gö[kğ]|dağ|yavru|zıpl|sürü|nehir|nehr|ırma[kğ]|göl|savan|yuva|kafes|pençe|hayvanat|buz)`, "u");
-const CEKIMLI = new RegExp(`^(?!(?:biber|kibar|fener|pazar|duvar|çınar|kenar|asker|şeker|zincir|demir|kömür|hıyar|bahar|pınar|nehir|şehir|ömür|damar|radar|teker|keser|hamur|yağmur|çamur|doktor|motor|traktör|aktör)$)(?:${HARF}+[ıiuü]yor|${HARF}{2,}[aeıiuü]r)(?:lar|ler)?$`, "u");
+const INSAN_ISI = tembel(() => new RegExp(`(?<!${HARF})(?:okul|yoga|bisiklet|kaykay|fırça|protesto|dondurma|iğne|ders|kitap|gazete|gitar|keman|davul|araba|motor|uça[kğ]|giy|tak(?:an|ıyor|ar)|sat(?:an|ıyor|ar)|ofis|iş(?:e|i|ten)?(?!${HARF})|bilgisayar|telefon|pişir|yap(?:an|ıyor|ar)(?!${HARF})|evlat|şarkı|dans|futbol|maç|resim|boya|kahve|çay(?!ır)|konuş|sevgili|evlen|düğün)`, "u"));
+const ADI_OLAN = K.u`^(?:yunus|arslan|aslan|kaplan|şahin|doğan|ceylan|kartal|kumru|tosun|turna)$`, DOGADA = tembel(() => new RegExp(`(?<!${HARF})(?:deniz|dalga|orman|çayır|av|kükre|gö[kğ]|dağ|yavru|zıpl|sürü|nehir|nehr|ırma[kğ]|göl|savan|yuva|kafes|pençe|hayvanat|buz)`, "u"));
+const CEKIMLI = tembel(() => new RegExp(`^(?!(?:biber|kibar|fener|pazar|duvar|çınar|kenar|asker|şeker|zincir|demir|kömür|hıyar|bahar|pınar|nehir|şehir|ömür|damar|radar|teker|keser|hamur|yağmur|çamur|doktor|motor|traktör|aktör)$)(?:${HARF}+[ıiuü]yor|${HARF}{2,}[aeıiuü]r)(?:lar|ler)?$`, "u"));
 // "kardan köpek", "laboratuvardan": ayrılma eki "-an" değildir.
-const YAPAN = new RegExp(`^(?:(?!(?:orman|zaman|ramazan|geçen|insan|aslan|kaplan|ceylan|yılan|neden|maden|gelen|kalan)$)${HARF}+(?<![dt])[ae]n|${HARF}*(?:gid|ed|güd|tut|at|sat|bit|öt|it|yut|art|kut|üt|ret)[ae]n)$`, "u");
+const YAPAN = tembel(() => new RegExp(`^(?:(?!(?:orman|zaman|ramazan|geçen|insan|aslan|kaplan|ceylan|yılan|neden|maden|gelen|kalan)$)${HARF}+(?<![dt])[ae]n|${HARF}*(?:gid|ed|güd|tut|at|sat|bit|öt|it|yut|art|kut|üt|ret)[ae]n)$`, "u"));
 const hayvanYapar = (x) => {
   const s = x.replace(/[.!?…"“”,]+/g, "").trim().split(/\s+/), n = s.length, ad = (w) => tekHayvan(w.join(" ")) || tekHayvan(w.join(" ").replace(/l[ae]r$/u, ""));
   if (n < 2 || n > 7 || s.some((w) => HAYVAN_DEGIL.test(w)) || INSAN_ISI.test(x)) return "";
@@ -2313,7 +2314,7 @@ const hayvanYapar = (x) => {
 };
 // Kısa konu satırları bütün metinde aranırsa uzun konuda uzak iki söz yan yana gelip yanlış satır uyandırır; hiç aranmayınca da "Yaşlı bir adam her sabah parkta güvercinleri besler. Bir gün güvercinler gelmez ..." gibi
 // anlatılarak yazılan konunun yirmide on dokuzu satırsız kalıyordu. Uzun konunun her cümleciği kısa bir konu gibi sorulur: önce cümle ve virgülle, sonra bağlaçla, en son noktasız yazılmış konuda çekimli eylemle ("... geliyor adam onu ...") ayrılanlar.
-const ULACLA = new RegExp(`[.!?;:\\n]+\\s*|,\\s+|(?<=(?<!${HARF})için)\\s+|(?<=${HARF}{2}(?:arak|erek|[ıiuü]rken|arken|erken|[ıiuü]nca|[ıiuü]nce|[ıiuü]p))\\s+`, "u");
+const ULACLA = tembel(() => new RegExp(`[.!?;:\\n]+\\s*|,\\s+|(?<=(?<!${HARF})için)\\s+|(?<=${HARF}{2}(?:arak|erek|[ıiuü]rken|arken|erken|[ıiuü]nca|[ıiuü]nce|[ıiuü]p))\\s+`, "u"));
 const cumlecikte = (x) => {
   const bulunan = []; // uzun konuda iki ayrı iş geçebilir ("kedisini arıyor, sonunda onu ağaçta buluyor"): ikisinin de görünüşü yazılır
   for (const ayir of [/[.!?;:\n]+\s*|,\s+/u, /[.!?;:\n]+\s*|,\s+|\s+(?:ama|fakat|ancak|çünkü|ve|sonunda|derken)\s+/u, /[.!?;:\n]+\s*|,\s+|\s+(?:ama|fakat|ancak|çünkü|ve|sonra|sonunda|derken)\s+|(?<=\p{L}{2}yor(?:lar|um|uz|muş|du)?)\s+(?!gibi)/u])
@@ -2321,7 +2322,7 @@ const cumlecikte = (x) => {
     const c = x.slice(0, 400).split(ayir).slice(0, 12).map((z) => z.trim().split(/\s+/).filter(Boolean)).filter((z) => z.length);
     for (let i = 0; i < c.length; i++) {
       // "Kadın pilot, sepeti balona bağlayan halata vurur": virgülden önceki kişi tek başına sorulmaz, yoksa balondaki pilot kokpitte anlatılır; ardındaki işle birlikte sorulur.
-      const z = c[i].length > 3 ? c[i] : c[i + 1] ? [...c[i], ...c[i + 1]] : [], soz = z.length > 3 && z.length <= 15 ? z.join(" ") : "", y = soz && (bul(KISA, soz) || bul(SON, soz));
+      const z = c[i].length > 3 ? c[i] : c[i + 1] ? [...c[i], ...c[i + 1]] : [], soz = z.length > 3 && z.length <= 15 ? z.join(" ") : "", y = soz && (bul(KISA(), soz) || bul(SON(), soz));
       if (y && !bulunan.includes(y)) bulunan.push(y);
       if (bulunan.length > 1) return bulunan.join(" ");
     }
@@ -2330,33 +2331,33 @@ const cumlecikte = (x) => {
   // "Dağcılar, eski kentin taş zemininde asılı kalan arkadaşını kurtarmak için ipi dev bir meşe ağacına hızla dolar": tek cümlecik on beş sözcüğü aşınca satırsız kalıyordu. Amaç ve ulaçtan sonraki asıl iş sorulur, sondan başa.
   const u = x.slice(0, 400).split(ULACLA).slice(0, 12).map((q) => q.trim().split(/\s+/).filter(Boolean)).filter((z) => z.length);
   for (let i = u.length - 1; i >= 0; i--) for (const z of [u[i], u.slice(i, i + 2).flat(), u.slice(i, i + 3).flat()]) { // "sarığı çözüp | ipin ucuna bağlayarak | aşağı sarkıtır": kısa parçalar ardındakiyle birlikte sorulur
-    const y = z.length > 3 && z.length <= 10 && (bul(KISA, z.join(" ")) || bul(SON, z.join(" ")));
+    const y = z.length > 3 && z.length <= 10 && (bul(KISA(), z.join(" ")) || bul(SON(), z.join(" ")));
     if (y) return y;
   }
   return "";
 };
 // "Buz çağı filmi izleyen çocuk": ekrandaki filmin konusu çocuğun odasında durmaz; yalnız izleyenin kendisi sorulur.
-const IZLENEN = new RegExp(`^(?:${HARF}+\\s+){1,4}?(?=(?:film|belgesel|dizi|çizgi\\s+film)${HARF}*\\s+(?:${HARF}+\\s+)?(?:izle|seyre)${HARF}*)`, "u");
+const IZLENEN = tembel(() => new RegExp(`^(?:${HARF}+\\s+){1,4}?(?=(?:film|belgesel|dizi|çizgi\\s+film)${HARF}*\\s+(?:${HARF}+\\s+)?(?:izle|seyre)${HARF}*)`, "u"));
 // "Ejderha kostümü giyen çocuk", "yılan derisi çanta", "arı kovanı gibi kalabalık pazar", "zürafa şeklinde bulut", "fırtına adlı at": söz yalnız benzetme, kılık, desen ya da addır,
 // kendisi filmde yoktur. "Ölü gibi yapan tilki" gibi yapılan iş kalır.
-const BENZETME = new RegExp(`(?<!${HARF})(?!(?:noel\\s+)?baba\\s)(?!(?:mağara|duvar)\\s+res)(?:${HARF}+\\s+(?=(?:köpeği|balığı|kovanı|topu|kuşu|kedisi|ayısı|adam|gemisi|topu)(?:\\s)))?${HARF}{2,}\\s+(?=(?:kostüm|kılı[kğ]ın|desenli|baskılı|figürlü|şeklinde|biçiminde|görünümlü|hızında|adlı|adında|isimli|derisi|postu|haber(?:i|ini|leri)|oyunca[kğ]ıy?la|dövme(?:si|li))${HARF}*(?!${HARF})|(?:film|dizi|belgesel)(?:i|si|ini|sini)?\\s+(?:çeken|çekiyor|çeker|yapan)|resmi(?:ni)?\\s+(?:çiz|yap)|(?<=(?:dalgıç|pilot|kaleci|asker|aşçı|kovboy|denizci|güneş)\\s+)(?:saat|eldiven|gözlü[kğ]|çizme|ceket|şapka)|gibi(?!\\s+(?:yap|davran|görün|giyin|konuş|ses|ol)))`, "gu");
-const HAYVAN_KADAR = new RegExp(`(?<!${HARF})${HARF}{2,}\\s+(?=kadar\\s+(?:küçük|büyük|kurnaz|güçlü|hızlı|yavaş|sessiz|cesur|iri|inatçı|ağır|hafif|sadık|akıllı|güzel|çirkin|uzun|parlak|sakar|sabırlı|özgür))`, "gu");
+const BENZETME = tembel(() => new RegExp(`(?<!${HARF})(?!(?:noel\\s+)?baba\\s)(?!(?:mağara|duvar)\\s+res)(?:${HARF}+\\s+(?=(?:köpeği|balığı|kovanı|topu|kuşu|kedisi|ayısı|adam|gemisi|topu)(?:\\s)))?${HARF}{2,}\\s+(?=(?:kostüm|kılı[kğ]ın|desenli|baskılı|figürlü|şeklinde|biçiminde|görünümlü|hızında|adlı|adında|isimli|derisi|postu|haber(?:i|ini|leri)|oyunca[kğ]ıy?la|dövme(?:si|li))${HARF}*(?!${HARF})|(?:film|dizi|belgesel)(?:i|si|ini|sini)?\\s+(?:çeken|çekiyor|çeker|yapan)|resmi(?:ni)?\\s+(?:çiz|yap)|(?<=(?:dalgıç|pilot|kaleci|asker|aşçı|kovboy|denizci|güneş)\\s+)(?:saat|eldiven|gözlü[kğ]|çizme|ceket|şapka)|gibi(?!\\s+(?:yap|davran|görün|giyin|konuş|ses|ol)))`, "gu"));
+const HAYVAN_KADAR = tembel(() => new RegExp(`(?<!${HARF})${HARF}{2,}\\s+(?=kadar\\s+(?:küçük|büyük|kurnaz|güçlü|hızlı|yavaş|sessiz|cesur|iri|inatçı|ağır|hafif|sadık|akıllı|güzel|çirkin|uzun|parlak|sakar|sabırlı|özgür))`, "gu"));
 // "Bozulan traktörü onaran çiftçi" tarla süreni, "kırık okul sırasını onaran öğretmen" ders anlatanı, "sepetini tamir eden pazarcı" pazar yerini alıyordu: eşyayı onaran konuda önce onarımı anlatan satır sorulur.
-const ONARAN = new RegExp(`(?<!${HARF})(?:onar(?!ım)|tamir(?!ci)|yamal?[ayı](?!ç)|yapıştır|lehimle|perçinle|değiştir(?:en|ir|iyor|mek))${HARF}*`, "u"), HAYVAN_ONARIR = new RegExp(`${tamSoz(HAYVANLAR).source}$`, "u"), ONARIM = [...YONTEMLER, ...KISA, ...HAVUZ, ...SON].filter(([a]) => a.some((r) => /onar/.test(r.source)));
+const ONARAN = tembel(() => new RegExp(`(?<!${HARF})(?:onar(?!ım)|tamir(?!ci)|yamal?[ayı](?!ç)|yapıştır|lehimle|perçinle|değiştir(?:en|ir|iyor|mek))${HARF}*`, "u")), HAYVAN_ONARIR = tembel(() => new RegExp(`${tamSoz(HAYVANLAR).source}$`, "u")), ONARIM = birKez(() => [...YONTEMLER(), ...KISA(), ...HAVUZ(), ...SON()].filter(([a]) => a.some((r) => /onar/.test(r.source))));
 /** Konudaki yöntemin gerçekte nasıl durduğu (Türkçe, tek satır); tanınmıyorsa "". */
 export const yontemBilgisi = (konu) => {
   const x = deyimsiz(konu).slice(0, 400).toLocaleLowerCase("tr").trim().replace(IZLENEN, "").replace(BENZETME, " ").replace(HAYVAN_KADAR, " ").trim(); // "yılan hikâyesine dönen dava" yılan işi değildir
   const n = x.split(/\s+/).length; // gerçek olayların konusu on üç sözcük ve uzunu: "İlk otomobilini alan genç" 1888'e taşınmaz
-  return (n >= 11 && bul(GERCEK, x)) || (n <= 12 && ONARAN.test(x) && !HAYVAN_ONARIR.test(x) && bul(ONARIM, x)) || bul(YONTEMLER, x) || (n <= 12 ? bul(KISA, x) : "") || bul(HAVUZ, x) || (n <= 12 ? bul(SON, x) : cumlecikte(x)) || tekHayvan(x) || hayvanYapar(x);
+  return (n >= 11 && bul(GERCEK(), x)) || (n <= 12 && ONARAN.test(x) && !HAYVAN_ONARIR.test(x) && bul(ONARIM(), x)) || bul(YONTEMLER(), x) || (n <= 12 ? bul(KISA(), x) : "") || bul(HAVUZ(), x) || (n <= 12 ? bul(SON(), x) : cumlecikte(x)) || tekHayvan(x) || hayvanYapar(x);
 };
 // "Yalnızlık", "ihanet" gibi bir konunun satırı yoktur, hikâyesinde ise terzi diker, balıkçı ağ bağlar (213, 214. deneme): konunun değil sahnedeki el işinin nasıl durduğu sorulur.
 // Yalnız iki ayrı sözle tanınan ve elle yapılan işin satırı alınır; meslek, yer ve hayvan satırı olaya ilgisiz eşya getirir (ormandaki marangoza tezgâh).
-const ELLE = new RegExp(`(?<!${HARF})(?:el(?:i|iyle|inde|inin|leri|leriyle)?|parma${HARF}*|avu[çc]${HARF}*|başparma${HARF}*|dizler${HARF}*|çekiç${HARF}*|iğne${HARF}*)(?!${HARF})`, "u");
-const ISI_DEGIL = new RegExp(`^(?:${HARF}+\\s+)?(?:çoban|hamal|değirmenci|bekçi|arıcı|doktor|terzi|hayvan|köpe[kğ]|kedi|kuş|at|pilot|kokpit|yırtıcı|yavru|astronot|taş\\s+yapı|tren|tekne|koza|dalgıç|buz|sel|araba|ıslanan|önce\\s+su|halat\\s+kısa)(?!${HARF}{4})`, "u");
+const ELLE = tembel(() => new RegExp(`(?<!${HARF})(?:el(?:i|iyle|inde|inin|leri|leriyle)?|parma${HARF}*|avu[çc]${HARF}*|başparma${HARF}*|dizler${HARF}*|çekiç${HARF}*|iğne${HARF}*)(?!${HARF})`, "u"));
+const ISI_DEGIL = tembel(() => new RegExp(`^(?:${HARF}+\\s+)?(?:çoban|hamal|değirmenci|bekçi|arıcı|doktor|terzi|hayvan|köpe[kğ]|kedi|kuş|at|pilot|kokpit|yırtıcı|yavru|astronot|taş\\s+yapı|tren|tekne|koza|dalgıç|buz|sel|araba|ıslanan|önce\\s+su|halat\\s+kısa)(?!${HARF}{4})`, "u"));
 let EL_ISLERI;
 /** Sahnelerde geçen el işlerinin görünüşü: sırayla en çok iki satır, birlikte 520 harfi geçmez; tanınan iş yoksa "". */
 export const olayBilgisi = (olaylar) => {
-  EL_ISLERI ??= [YONTEMLER, KISA, HAVUZ, SON].flat().filter(([a, , c]) => a.length > 1 && ELLE.test(c.toLocaleLowerCase("tr")) && !ISI_DEGIL.test(c.toLocaleLowerCase("tr")));
+  EL_ISLERI ??= [YONTEMLER(), KISA(), HAVUZ(), SON()].flat().filter(([a, , c]) => a.length > 1 && ELLE.test(c.toLocaleLowerCase("tr")) && !ISI_DEGIL.test(c.toLocaleLowerCase("tr")));
   const y = [];
   for (const o of olaylar || []) { const b = bul(EL_ISLERI, deyimsiz(String(o || "")).slice(0, 400).toLocaleLowerCase("tr")); if (b && !y.includes(b) && y.length < 2 && [...y, b].join(" ").length <= 520) y.push(b); }
   return y.join(" ");
@@ -2369,6 +2370,6 @@ const GERCEK_HAYVAN = {
 /** Olayın kahramanı hayvansa { tr, iz, en }; değilse null. */
 export const gercekHayvani = (olay) => { const x = GERCEK_HAYVAN[olay?.ad]; return x ? { tr: x[0], iz: new RegExp(`(?<!${HARF})(?:${x[1]})`, "u"), en: x[2] } : null; };
 /** Kod izi için: kural değişince ön hazırlanmış paket yeniden yazılır. */
-export const YONTEM_IZI = EK + [...GERCEK, ...YONTEMLER, ...KISA, ...HAVUZ, ...SON].map(([a, b, c]) => `${a.join()}${b || ""}${c}`).join() + JSON.stringify([GERCEK_HAYVAN, HAYVAN_ISI, [...HAYVAN_SIFATI]]) + ONARAN + HAYVAN_ONARIR + SAHIBI + GUNU + tekHayvan + HAYVAN_DEGIL + INSAN_ISI + ADI_OLAN + DOGADA + CEKIMLI + YAPAN + hayvanYapar + cumlecikte + ULACLA + ELLE + ISI_DEGIL + IZLENEN + BENZETME + HAYVAN_KADAR + olayBilgisi;
+export const YONTEM_IZI = () => EK + [...GERCEK_ISLER(), ...YONTEMLER(), ...KISA_ISLER(), ...HAVUZ_ISLERI(), ...SON_ISLER()].map(([a, b, c]) => `${a.join()}${b || ""}${c}`).join() + JSON.stringify([GERCEK_HAYVAN, HAYVAN_ISI, [...HAYVAN_SIFATI]]) + ONARAN + HAYVAN_ONARIR + SAHIBI + GUNU + tekHayvan + HAYVAN_DEGIL + INSAN_ISI + ADI_OLAN + DOGADA + CEKIMLI + YAPAN + hayvanYapar + cumlecikte + ULACLA + ELLE + ISI_DEGIL + IZLENEN + BENZETME + HAYVAN_KADAR + olayBilgisi;
 /** Yazımı düzelten sözlük için (yazim.js): kalıplar ve metinler, düzenli ifade işaretleri olmadan. */
-export const sozlukMetni = () => [...GERCEK_ISLER, ...YONTEMLER, ...KISA_ISLER, ...HAVUZ_ISLERI, ...SON_ISLER, ...HAYVAN_ISI.map(([a, b, c]) => [[a.replaceAll("|", " ")], b, c])].map(([a, , c]) => `${a.map(String).join(" ").replaceAll("EKI", " ").replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]/g, " ")} ${c}`).join(" ");
+export const sozlukMetni = () => [...GERCEK_ISLER(), ...YONTEMLER(), ...KISA_ISLER(), ...HAVUZ_ISLERI(), ...SON_ISLER(), ...HAYVAN_ISI.map(([a, b, c]) => [[a.replaceAll("|", " ")], b, c])].map(([a, , c]) => `${a.map(String).join(" ").replaceAll("EKI", " ").replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]/g, " ")} ${c}`).join(" ");

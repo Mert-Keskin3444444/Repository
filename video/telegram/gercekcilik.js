@@ -4,45 +4,46 @@
  * Kare modeli sözü olduğu gibi boyar: "blazing orange sky" düz turuncu bir duvar, "half of his face in shadow" ortadan ikiye bölünmüş
  * simsiyah bir yüz çizdi (Susuz Göçebe). Yazara kural söylenir, kaçanı burası düzeltir. Çizilen görünümlere dokunulmaz.
  */
+import { K, tembel } from "./tembel.js";
 const RENK = "(?:red|crimson|scarlet|orange|amber|copper|yellow|gold(?:en)?|green|emerald|lime|teal|turquoise|cyan|blue|cobalt|purple|violet|magenta|pink|coral)";
 const BOYA = "(?:blazing|fiery|vivid|vibrant|neon|electric|lurid|flaming|garish|dazzling|(?:(?:highly|richly|deeply)[ -])?saturated)";
 const TON = "(?:deep|pale|dark|bright|light|soft|rich|dusty|dull|burnt|blood|rose|hot|faint|warm|burning|glowing|molten|brilliant|intense|luminous)";
 // "Neon green pharmacy sign" gerçekten ışıklı tabeladır.
-const BOYA_SOZU = new RegExp(`\\b(?:(an?)\\s+)?${BOYA}(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+)${BOYA})*(?:\\s*,\\s*|[\\s-]+)(?=((?:${TON}[\\s-]+)?${RENK})\\b(?!(?:[\\s-]+[\\w-]+){0,2}\\s+(?:signs?|lights?|tubes?|lamps?|letters|glow)\\b))(\\w)`, "gi");
+const BOYA_SOZU = tembel(() => new RegExp(`\\b(?:(an?)\\s+)?${BOYA}(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+)${BOYA})*(?:\\s*,\\s*|[\\s-]+)(?=((?:${TON}[\\s-]+)?${RENK})\\b(?!(?:[\\s-]+[\\w-]+){0,2}\\s+(?:signs?|lights?|tubes?|lamps?|letters|glow)\\b))(\\w)`, "gi"));
 const tanim = (bir, ad) => (bir ? `${bir[0]}${/^[aeiou]/i.test(ad) ? "n" : ""} ` : "");
 /** "Vivid red wool scarf" düz boya gibi çizilir: rengin adı kalır, abartısı düşer. */
 export const boyasiz = (metin) => (typeof metin === "string" ? metin.replace(BOYA_SOZU, (m, bir, ad, harf) => tanim(bir, ad) + (!bir && /^[A-Z]/.test(m) ? harf.toUpperCase() : harf)) : metin);
 
 // "A single glowing violet pin on her collar": hemşirenin iğnesi hastanede lamba gibi yanar. Işıklı olması gereken eşya (fener, LED, kolye taşı) kalır.
-const PARLAYAN_GIYSI = new RegExp(`\\b(?:glowing|luminous|luminescent|shimmering|iridescent|radiant)\\s+(?=(?:${TON}[\\s-]+)?${RENK}\\s+(?:[\\w-]+\\s+){0,2}(?:pin|brooch|button|badge|patch|ribbon|thread|stripe|scarf|shawl|belt|sash|bow|cuff|collar|hat|cap|beanie|gloves?|jacket|coat|vest|shirt|dress|boots?|shoes?|socks?)\\b)`, "gi");
-const PARLAK_KONU = /parla|ışıl|ışık|sihir|büyü|fosfor/iu;
+const PARLAYAN_GIYSI = tembel(() => new RegExp(`\\b(?:glowing|luminous|luminescent|shimmering|iridescent|radiant)\\s+(?=(?:${TON}[\\s-]+)?${RENK}\\s+(?:[\\w-]+\\s+){0,2}(?:pin|brooch|button|badge|patch|ribbon|thread|stripe|scarf|shawl|belt|sash|bow|cuff|collar|hat|cap|beanie|gloves?|jacket|coat|vest|shirt|dress|boots?|shoes?|socks?)\\b)`, "gi"));
+const PARLAK_KONU = K.iu`parla|ışıl|ışık|sihir|büyü|fosfor`;
 const YUZ_YANI = "(?:hal(?:f|ves)|sides?|cheeks?|face|head|features|profile|rest|part(?:ly|ially)?|eyes?|jaw)";
 const KOYU = "(?:(?:deep|dark|full|heavy|hard|harsh|black|pitch|inky|total|complete|dense|thick|near|stark|sharp|cold)[\\s-]+)*(?:shadows?|darkness|blackness|shade)\\b";
-const YUZ_GOLGESI = new RegExp(`(\\b${YUZ_YANI}\\b[^.,;]{0,40}?\\bin\\s+)${KOYU}(?!\\s+(?:of|under|beneath|behind)\\b)`, "gi");
+const YUZ_GOLGESI = tembel(() => new RegExp(`(\\b${YUZ_YANI}\\b[^.,;]{0,40}?\\bin\\s+)${KOYU}(?!\\s+(?:of|under|beneath|behind)\\b)`, "gi"));
 /** Yüzün yarısını simsiyah bırakan ışık: yönü kalır, gölgedeki yan da görünür ("open shade" fotoğrafçının yumuşak gölgesidir). */
 export const yumusakGolge = (metin) => (typeof metin === "string" ? metin.replace(YUZ_GOLGESI, "$1soft open shade").replace(/\bhalf-lit (?=face|head|profile)/gi, "softly lit ") : metin);
 
 const GOK = "(?:sky|skies)";
 const HER_RENK = `(?:${RENK}|indigo|gr[ae]y|black|white|silver|navy)`;
-const GOK_BOYASI = /\b(?:red|crimson|scarlet|orange|amber|copper|yellow|gold(?:en)?|green|emerald|lime|teal|turquoise|purple|violet|magenta|pink|coral)\b/i;
+const GOK_BOYASI = K.i`\b(?:red|crimson|scarlet|orange|amber|copper|yellow|gold(?:en)?|green|emerald|lime|teal|turquoise|purple|violet|magenta|pink|coral)\b`;
 const GOK_SIFATI = `(?:${TON}|${BOYA}|bruised|smoky|dramatic|muted|hazy|stormy)[\\s-]+`;
 const GOK_DIZISI = `(?:${GOK_SIFATI})*${HER_RENK}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|[\\s-]+)(?:${GOK_SIFATI})*${HER_RENK})*`;
-const ONDEKI = new RegExp(`\\b(?:(an?)\\s+)?(${GOK_DIZISI})((?:\\s+(?!(?:and|or|of|in|on|with|under)\\b)[a-z-]+){0,2}?)\\s+(${GOK})\\b`, "gi");
+const ONDEKI = tembel(() => new RegExp(`\\b(?:(an?)\\s+)?(${GOK_DIZISI})((?:\\s+(?!(?:and|or|of|in|on|with|under)\\b)[a-z-]+){0,2}?)\\s+(${GOK})\\b`, "gi"));
 const FIIL = "(?:is|are|glows?|burns?|blazes?|turns?|hangs)";
 const BAG = `(?:now|all|with|in|an?|the|hints?|streaks?|bands?|shades?|of|tinged|tinted|streaked|painted|washed|stained|lit|ablaze|awash|aglow|alight|glowing|burning|${TON}|${BOYA})`;
-const ARDINDAN = new RegExp(`\\b(${GOK})(\\s+(?:overhead|above(?!\\s+(?:the|an?|his|her|its)\\b)))?(?:,(?=\\s+(?:now\\s+)?(?:tinged|tinted|streaked|painted|washed|stained|lit|ablaze|glowing|burning)\\b))?((?:\\s+(?:${FIIL}|${BAG}))+)\\s+(${GOK_DIZISI})(?:\\s+(?:light|glow|haze|hues?|tones?|blaze))?(?![^.,;]*\\bhorizon\\b)(?=\\s*(?:[,.;!]|$)|\\s+(?:at|over|and|as|behind|in|with|while|above|during|near)\\b)`, "gi");
-const DOLDURAN = new RegExp(`\\b(?:the\\s+)?(${GOK_DIZISI})\\s+(?:light|glow|hues?|tones?|streaks?|clouds)\\s+(?:fills?|paints?|streaks?|wash(?:es)?|floods?|lights?|covers?)\\s+the\\s+(${GOK})\\b`, "gi");
-const ALCAK_GUNES = /\b(?:sunset|sundown|sunrise|daybreak|dusk|dawn|twilight|golden hour|late[- ]afternoon|early morning|evening)\b/i;
-const KAPALI = /\b(?:overcast|storm(?:s|y|ing)?|rain(?:s|y|ing|fall)?|thunder\w*|downpour|heavy (?:grey |gray |dark )?clouds|snow(?:s|y|ing|fall)?|blizzard|fogg?y?)\b/i;
-const GECE = /\b(?:night|midnight|moonlight|moonlit|starlit|starry)\b/i;
+const ARDINDAN = tembel(() => new RegExp(`\\b(${GOK})(\\s+(?:overhead|above(?!\\s+(?:the|an?|his|her|its)\\b)))?(?:,(?=\\s+(?:now\\s+)?(?:tinged|tinted|streaked|painted|washed|stained|lit|ablaze|glowing|burning)\\b))?((?:\\s+(?:${FIIL}|${BAG}))+)\\s+(${GOK_DIZISI})(?:\\s+(?:light|glow|haze|hues?|tones?|blaze))?(?![^.,;]*\\bhorizon\\b)(?=\\s*(?:[,.;!]|$)|\\s+(?:at|over|and|as|behind|in|with|while|above|during|near)\\b)`, "gi"));
+const DOLDURAN = tembel(() => new RegExp(`\\b(?:the\\s+)?(${GOK_DIZISI})\\s+(?:light|glow|hues?|tones?|streaks?|clouds)\\s+(?:fills?|paints?|streaks?|wash(?:es)?|floods?|lights?|covers?)\\s+the\\s+(${GOK})\\b`, "gi"));
+const ALCAK_GUNES = K.i`\b(?:sunset|sundown|sunrise|daybreak|dusk|dawn|twilight|golden hour|late[- ]afternoon|early morning|evening)\b`;
+const KAPALI = K.i`\b(?:overcast|storm(?:s|y|ing)?|rain(?:s|y|ing|fall)?|thunder\w*|downpour|heavy (?:grey |gray |dark )?clouds|snow(?:s|y|ing|fall)?|blizzard|fogg?y?)\b`;
+const GECE = K.i`\b(?:night|midnight|moonlight|moonlit|starlit|starry)\b`;
 // "Gün batımında" yalnız vakittir, ufuktaki parıltı onu karşılar; göğün rengini Mert kendisi söylediyse kalır.
 const TR_RENK = "(?:kızıl|kırmızı|kıpkırmızı|mor|pembe|turuncu|yeşil|sarı|altın(?!da)|(?:alev|ateş|kan)(?!\\p{L}))";
 const TR_GOK = "(?:gök(?!kuşağı|delen)|bulut|ufuk|ufk|gün ?bat)";
-const GOK_ISTEGI = new RegExp(`gökkuşağı|kuzey ışı|(?<!\\p{L})${TR_RENK}(?:\\s+\\p{L}+)?\\s+${TR_GOK}|${TR_GOK}\\p{L}*(?<![dt][ae]n?|ken)\\s+(?:\\p{L}+\\s+)?${TR_RENK}(?!\\p{L}{3})|\\b(?:${RENK})\\s+sky\\b`, "iu");
+const GOK_ISTEGI = tembel(() => new RegExp(`gökkuşağı|kuzey ışı|(?<!\\p{L})${TR_RENK}(?:\\s+\\p{L}+)?\\s+${TR_GOK}|${TR_GOK}\\p{L}*(?<![dt][ae]n?|ken)\\s+(?:\\p{L}+\\s+)?${TR_RENK}(?!\\p{L}{3})|\\b(?:${RENK})\\s+sky\\b`, "iu"));
 export const gokIstendi = (istenen) => GOK_ISTEGI.test(istenen);
 // Göğün gerçekten boyandığı dünya: kızıl gezegen, kum fırtınası, yangın, kuzey ışığı. Orada yalnız abartı sözü düşer.
-const BOYALI_DUNYA = /\b(?:mars|martian|planet|alien|moon base|aurora|northern lights|volcan\w*|lava|wildfire|burning (?:city|forest|building)|sand ?storm|dust ?storm|haboob|eclipse|nebula|underwater)\b/i;
-const UFUK = / with an? (?:[\w-]+ ){0,3}(?:glow|haze) (?:low )?(?:on|near|along|at|above) the horizon/gi;
+const BOYALI_DUNYA = K.i`\b(?:mars|martian|planet|alien|moon base|aurora|northern lights|volcan\w*|lava|wildfire|burning (?:city|forest|building)|sand ?storm|dust ?storm|haboob|eclipse|nebula|underwater)\b`;
+const UFUK = K.gi` with an? (?:[\w-]+ ){0,3}(?:glow|haze) (?:low )?(?:on|near|along|at|above) the horizon`;
 /** Dünya tarifindeki göğü gerçek fotoğraftaki gibi yazar: gündüz soluk mavi ve puslu, renk yalnız alçak güneşte ve ufka yakın. */
 export const gercekGok = (dunya) => {
   if (typeof dunya !== "string" || BOYALI_DUNYA.test(dunya)) return dunya;
@@ -62,7 +63,7 @@ export const gercekGok = (dunya) => {
 };
 /** Sahne göğe renk yazamaz; ufuktaki parıltı yalnız dünya tarifindedir. */
 // "Against the purple horizon": ufkun boyası da düşer, ışığı vakit zaten söylüyor.
-const BOYALI_UFUK = new RegExp(`\\b(?:(an?)\\s+)?(${GOK_DIZISI})\\s+(?=horizon\\b)`, "gi");
+const BOYALI_UFUK = tembel(() => new RegExp(`\\b(?:(an?)\\s+)?(${GOK_DIZISI})\\s+(?=horizon\\b)`, "gi"));
 export const sadeUfuk = (metin, dunya = "") => (typeof metin === "string" && !BOYALI_DUNYA.test(dunya) ? metin.replace(BOYALI_UFUK, (m, bir, dizi) => (GOK_BOYASI.test(dizi) ? (bir ? `${bir[0]} ` : "") : m)) : metin);
 export const ufuksuz = (dunya) => dunya.replace(UFUK, "");
 
@@ -90,8 +91,8 @@ export const yuzIsigi = (stil) =>
     : "yandan ya da arkadan vurur, yüzün bir yanı gölgede kalır";
 
 // Metro tünelinde "pitch black sky visible through a distant vent" yazılınca tavanda gök deliği çiziliyor. Ağzı ya da çıkışı anılan yer kalır.
-const YERALTI = /\b(?:tunnels?|underground|caves?|caverns?|sewers?|mine ?shaft|coal mine|subway|metro|basement|cellar|bunker|catacombs?|crypt)\b/i;
-const YERUSTU = /\b(?:mouth|entrance|exit|opening|skylight|hatch|above ground|outside|hill\w*|mountain\w*|cliffs?|beach|valley|street)\b/i;
+const YERALTI = K.i`\b(?:tunnels?|underground|caves?|caverns?|sewers?|mine ?shaft|coal mine|subway|metro|basement|cellar|bunker|catacombs?|crypt)\b`;
+const YERUSTU = K.i`\b(?:mouth|entrance|exit|opening|skylight|hatch|above ground|outside|hill\w*|mountain\w*|cliffs?|beach|valley|street)\b`;
 export const yeraltiGok = (dunya) => {
   const c = String(dunya).split(/(?<=\.)\s+/);
   if (!YERALTI.test(c[0]) || YERUSTU.test(dunya) || !/\bsk(?:y|ies)\b/i.test(dunya)) return dunya;
@@ -101,43 +102,43 @@ export const yeraltiGok = (dunya) => {
   }).filter(Boolean).join(" ").replace(/\.$/, (n) => (String(dunya).endsWith(".") ? n : ""));
 };
 // "Interior of a dark stone archway ..., the exit lies on the left. The sky is a dim twilight grey" (106. deneme): kapalı yerde gök tavana çizilir. Çıkışı anılan yerde gök o çıkıştan görünür.
-const KAPALI_YER = /^Interior\s+of\b/i, GOK_OZNE = /(^|[.;,]\s+)(the\s+sky)(?=\s+(?:is|has|glows|remains|stays)\b)/i;
-const ACIK_TAVAN = /\b(?:roofless|open[- ](?:air|roof(?:ed)?|top(?:ped)?)|collapsed|broken\s+(?:roof|ceiling)|gaps?|cracks?|holes?|slits?|skylight|windows?|through|outside|beyond|glass|transparent|courtyard|stadium|arena)\b/i;
+const KAPALI_YER = K.i`^Interior\s+of\b`, GOK_OZNE = K.i`(^|[.;,]\s+)(the\s+sky)(?=\s+(?:is|has|glows|remains|stays)\b)`;
+const ACIK_TAVAN = K.i`\b(?:roofless|open[- ](?:air|roof(?:ed)?|top(?:ped)?)|collapsed|broken\s+(?:roof|ceiling)|gaps?|cracks?|holes?|slits?|skylight|windows?|through|outside|beyond|glass|transparent|courtyard|stadium|arena)\b`;
 export const cikistakiGok = (dunya) => {
   const d = String(dunya || ""), yer = d.match(/\bthe\s+(?:[\w-]+\s+)?(exit|entrance|opening|doorway|mouth)\s+(?:lies|is|stands|sits|opens|waits)\b/i)?.[1];
   return !yer || !KAPALI_YER.test(d) || ACIK_TAVAN.test(d) ? d : d.replace(GOK_OZNE, (_, bas, gok) => `${bas}${gok} beyond the ${yer.toLowerCase()}`);
 };
 // Tarzın değişmez cümlesindeki güneş kar fırtınasında, gecede ve tünelde öteki sözlerle çelişiyor; "window and fire light" kırda pencere çizdiriyor.
-const ACIK_HAVA = /\b(?:clear (?:[\w-]+ )?sk(?:y|ies)|sunny|sunlit|sunlight|bright sun|blue sk(?:y|ies))\b/i;
-const GENIS_MANZARA = /,\s*sweeping natural landscape\b/i; // taş odanın ya da mağaranın içinde geçen filmde duvarın yerine vadi açar
+const ACIK_HAVA = K.i`\b(?:clear (?:[\w-]+ )?sk(?:y|ies)|sunny|sunlit|sunlight|bright sun|blue sk(?:y|ies))\b`;
+const GENIS_MANZARA = K.i`,\s*sweeping natural landscape\b`; // taş odanın ya da mağaranın içinde geçen filmde duvarın yerine vadi açar
 // "Narrow cobbled street in an ancient city" dünyasında "sweeping natural landscape" sokağın yerine vadi ister: denemenin macerası hep eski kentte geçer (31 Aralık).
-const KENT = /\b(?:streets?|alley\w*|square|plaza|market(?:place)?|bazaar|courtyard|town|city|cit(?:y|adel)\s+(?:gate|wall)s?)\b/i, KIR_SOZU = /\b(?:valleys?|mountains?|cliffs?|forests?|seas?|ocean|coast\w*|shore|deserts?|hills?|hillside|canyon|lake|river|fields?|steppe|plains?|jungle)\b/i;
-const TARZ_GUNESI = /(,\s*)(?:[\w-]+\s+){0,3}sunlight\b/i, OCAK_ISIGI = /\bnatural window and fire light\b/i;
+const KENT = K.i`\b(?:streets?|alley\w*|square|plaza|market(?:place)?|bazaar|courtyard|town|city|cit(?:y|adel)\s+(?:gate|wall)s?)\b`, KIR_SOZU = K.i`\b(?:valleys?|mountains?|cliffs?|forests?|seas?|ocean|coast\w*|shore|deserts?|hills?|hillside|canyon|lake|river|fields?|steppe|plains?|jungle)\b`;
+const TARZ_GUNESI = K.i`(,\s*)(?:[\w-]+\s+){0,3}sunlight\b`, OCAK_ISIGI = K.i`\bnatural window and fire light\b`;
 // "A heavy grey sky with driving rain ... Dim, cool natural light" altında duygu tarzının "soft warm light" sözü: yüz sıcak, deniz soğuk ışıkta çizilir.
 // Dışarıda, kapalı gökte ve sıcak bir ışık kaynağı anılmıyorsa tarz da göğün ışığına uyar.
 // "A dark pine forest, blue sky above" kapalı gök değildir (denetim, #831): koyuluk göğün kendi sıfatı olmalı.
-const SERT_GOK = /\b(?:storm\w*|torrential|driving rain|heavy rain|blizzard|overcast|(?:heavy|leaden|slate|charcoal|bruised|dark)(?:[\s,-]+(?:and|heavy|leaden|slate|charcoal|bruised|dark|low|grey|gray|black|blue|purple|cloudy|clouded|rainy|winter|evening|morning|cold|steel|iron))*[\s,-]+sky|sky\s+(?:(?:is|hangs?|looms?|turns?|grows?|an?|low|low and|thick and|thick|deep|very)[\s,]+){0,4}(?:heavy|leaden|slate|bruised|dark))\b/i;
-const ACIK_GOK = /\bclear (?:[\w-]+ )?sk(?:y|ies)\b|(?<!\b(?:dark|slate|steel|charcoal|grey|gray|leaden)[\s-])\bblue sk(?:y|ies)\b|\bsunny\b/i;
-const SICAK_KAYNAK = /\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fire(?:s|light|lit|place|places)?|flames?|embers?|candle(?:s|light|lit)?|lanterns?|lamp(?:s|light|lit)?|torch(?:es|light|lit)?|sunshine|hearth|furnace|forge|lights)\b/i, TARZ_SICAK = /(,\s*soft )warm(?= light\b)/i;
+const SERT_GOK = K.i`\b(?:storm\w*|torrential|driving rain|heavy rain|blizzard|overcast|(?:heavy|leaden|slate|charcoal|bruised|dark)(?:[\s,-]+(?:and|heavy|leaden|slate|charcoal|bruised|dark|low|grey|gray|black|blue|purple|cloudy|clouded|rainy|winter|evening|morning|cold|steel|iron))*[\s,-]+sky|sky\s+(?:(?:is|hangs?|looms?|turns?|grows?|an?|low|low and|thick and|thick|deep|very)[\s,]+){0,4}(?:heavy|leaden|slate|bruised|dark))\b`;
+const ACIK_GOK = K.i`\bclear (?:[\w-]+ )?sk(?:y|ies)\b|(?<!\b(?:dark|slate|steel|charcoal|grey|gray|leaden)[\s-])\bblue sk(?:y|ies)\b|\bsunny\b`;
+const SICAK_KAYNAK = K.i`\b(?:warm\w*|amber|golden|orange|sunset|sunrise|sun|sunlight|sunlit|fire(?:s|light|lit|place|places)?|flames?|embers?|candle(?:s|light|lit)?|lanterns?|lamp(?:s|light|lit)?|torch(?:es|light|lit)?|sunshine|hearth|furnace|forge|lights)\b`, TARZ_SICAK = K.i`(,\s*soft )warm(?= light\b)`;
 // "Pale grey morning sky ... a muted blue-grey color palette" altında da (31 Aralık, 76. deneme): soğuk renkli dünyada yüze sıcak ışık vurmaz.
-const SOGUK_ISIK = /\b(?:cool|cold|bluish|blue(?:-gr[ae]y)?|gr[ae]y-blue)(?:[- ]toned)?,?\s+(?:(?:natural|moody|dim|diffused|misty|desaturated|muted|subdued)\s+)?(?:colou?r\s+)?(?:light(?!\s+(?:breeze|wind|rain|mist|snow))|palette|tones|atmosphere)\b/i;
+const SOGUK_ISIK = K.i`\b(?:cool|cold|bluish|blue(?:-gr[ae]y)?|gr[ae]y-blue)(?:[- ]toned)?,?\s+(?:(?:natural|moody|dim|diffused|misty|desaturated|muted|subdued)\s+)?(?:colou?r\s+)?(?:light(?!\s+(?:breeze|wind|rain|mist|snow))|palette|tones|atmosphere)\b`;
 // "Pale grey sky, overcast weather ... Warm natural sunlight filters through the clouds" (95. deneme): yazar tarzın güneşini kapalı göğe kopyalıyor, aynı karede iki ayrı ışık istenir.
 // Işık göğe uyar. Bulutun aralığından süzülen ışın, gün batımı ve açık gök yerinde kalır.
-const GRI_GOK = /\bovercast\b|\b(?:pale|flat|dull|leaden|uniform|heavy|solid)?[\s,]*gr[ae]y(?:ish)?\s+(?:(?:morning|winter|autumn|afternoon|cloudy)\s+)?sky\b|\bsky\s+(?:is|hangs?|remains)\s+(?:an?\s+)?(?:(?:pale|flat|dull|heavy|low|solid|soft)[,\s]+)*gr[ae]y\b/i;
-const GOKTE_ARALIK = /\b(?:gaps?|breaks?|breaking|parting|parted|patch(?:es|y)?|rays?|shafts?|beams?|sunset|sunrise|dawn|dusk|golden\s+hour|partly|partially|clear|blue|sunny)\b/i;
-const KOPYA_GUNES = /\b(w)arm\s+(?:natural\s+|bright\s+|golden\s+)?sunlight\b/gi;
+const GRI_GOK = K.i`\bovercast\b|\b(?:pale|flat|dull|leaden|uniform|heavy|solid)?[\s,]*gr[ae]y(?:ish)?\s+(?:(?:morning|winter|autumn|afternoon|cloudy)\s+)?sky\b|\bsky\s+(?:is|hangs?|remains)\s+(?:an?\s+)?(?:(?:pale|flat|dull|heavy|low|solid|soft)[,\s]+)*gr[ae]y\b`;
+const GOKTE_ARALIK = K.i`\b(?:gaps?|breaks?|breaking|parting|parted|patch(?:es|y)?|rays?|shafts?|beams?|sunset|sunrise|dawn|dusk|golden\s+hour|partly|partially|clear|blue|sunny)\b`;
+const KOPYA_GUNES = K.gi`\b(w)arm\s+(?:natural\s+|bright\s+|golden\s+)?sunlight\b`;
 // "Overcast pale gray sky ... muted earthy colors with natural window light" değirmenin avlusunda (124. deneme): tarzın sözü açık havaya kopyalanınca avluya pencere ışığı istenir, tarz cümlesi de orayı oda sanır.
-const PENCERE_ISIGI = /,?\s+(?:(?:with|in|under|and|by)\s+)?(?:(?:soft|natural|warm|dim|pale|gentle)\s+)*window(?:\s+and\s+fire)?\s+light(?:ing)?\b/gi, GOK_GORUNUR = /\bsk(?:y|ies)\b/i;
+const PENCERE_ISIGI = K.gi`,?\s+(?:(?:with|in|under|and|by)\s+)?(?:(?:soft|natural|warm|dim|pale|gentle)\s+)*window(?:\s+and\s+fire)?\s+light(?:ing)?\b`, GOK_GORUNUR = K.i`\bsk(?:y|ies)\b`;
 export const penceresiz = (dunya) => (typeof dunya !== "string" || KAPALI_YER.test(dunya) || !GOK_GORUNUR.test(dunya) || /\bwindows?\b/i.test(dunya.replace(PENCERE_ISIGI, "")) ? dunya : dunya.replace(PENCERE_ISIGI, ""));
 export const kapaliGok = (dunya) => GRI_GOK.test(dunya) && !GOKTE_ARALIK.test(dunya) && !/^interior\b/i.test(dunya);
 export const gunessiz = (metin) => String(metin).replace(KOPYA_GUNES, (_, w) => `${w === "W" ? "S" : "s"}oft grey daylight`);
 // Kapalı gri gökte sahnenin "softly lit by the sun", "Soft sunlight illuminates" sözü de göğe uyar (103. deneme). Güneşin açtığını söyleyen sahne kalır.
-const GUNES_ACAR = /\b(?:sun(?:light)?|sky|clouds?)\s+(?:\w+ly\s+)?(?:shines?|breaks?|bursts?|rises?|emerges?|appears?|returns?|comes?|clears?|parts?|opens?)\b|\b(?:sunset|sunrise|first\s+(?:ray|light))\b/i;
+const GUNES_ACAR = K.i`\b(?:sun(?:light)?|sky|clouds?)\s+(?:\w+ly\s+)?(?:shines?|breaks?|bursts?|rises?|emerges?|appears?|returns?|comes?|clears?|parts?|opens?)\b|\b(?:sunset|sunrise|first\s+(?:ray|light))\b`;
 export const gunessizSahne = (metin) => (GUNES_ACAR.test(metin) ? metin : String(metin).replace(/\blit\s+by\s+the\s+(?:\w+\s+)?sun(?:light)?\b(?!-)/gi, "lit by the grey daylight").replace(/\b(?:(s)oft|warm|bright|golden|gentle|pale|natural)\s+(?:natural\s+|golden\s+|warm\s+)?sunlight\b/gi, (m) => (/^[A-Z]/.test(m) ? "Soft daylight" : "soft daylight")).replace(/\b([Tt])he\s+sunlight\b/g, "$1he daylight"));
 // Tarzın değişmez cümlesi odanın içine de "wet reflective streets", "light rain", "wide dusty landscape", "drifting mist" yazıyordu; göçebenin çölüne de "water detail" (canlı 8j963kz3): modelin
 // gözünde bunlar sahnenin eşyasıdır, odaya sokak ve yağmur çizilir.
-const DIS_SOZU = /,\s*(?:wet\s+(?:reflective\s+)?streets|light\s+rain|wide\s+dusty\s+landscape|sweeping\s+natural\s+scale|drifting\s+mist)\b/gi;
-const SU_VAR = /(?<!mirage\s+of\s+)\b(?:water\w*|seas?|ocean|rivers?|lakes?|streams?|ponds?|waves?|shores?|coast\w*|beach|reef|swamp|marsh|rain\w*|ice|icy|snow\w*|wet|flood\w*|creek|spring)\b/i;
+const DIS_SOZU = K.gi`,\s*(?:wet\s+(?:reflective\s+)?streets|light\s+rain|wide\s+dusty\s+landscape|sweeping\s+natural\s+scale|drifting\s+mist)\b`;
+const SU_VAR = K.i`(?<!mirage\s+of\s+)\b(?:water\w*|seas?|ocean|rivers?|lakes?|streams?|ponds?|waves?|shores?|coast\w*|beach|reef|swamp|marsh|rain\w*|ice|icy|snow\w*|wet|flood\w*|creek|spring)\b`;
 export const tarzIsigi = (gorsel, dunya, gece) => {
   if (!SU_VAR.test(dunya)) gorsel = gorsel.replace(/\s+and\s+water\s+detail\b/i, "");
   const kapaliYer = /^interior\b/i.test(dunya) || YERALTI.test(String(dunya).split(/\.\s/)[0]);
@@ -151,10 +152,10 @@ export const tarzIsigi = (gorsel, dunya, gece) => {
 };
 
 // Son sözde anılan ama orada olmayan kişi ("dedesi suyu o taşla saklamıştı") gerçek filmde saydam bir hayalet olarak çizilmesin.
-const HAYALET = /\b(?:spectral|ghostly|ghost|apparition|phantom|ethereal|translucent|see-through|spirit)\b/i;
-const HAYALET_CUMLE = /\b(?:the|an?|his|her|its|\w+'s)\s+(?:[\w-]+\s+)?(?:spirit|ghost|apparition|phantom|spectral (?:figure|form|shape))\s+(?:of\b|(?:\w+ly\s+)?(?:appears?|fades?|hovers?|smiles?|watches|stands?|emerges?|floats?|looks|materiali[sz]es|flickers?|reaches|nods|rises|glows?)\b)/i;
-const HAYALET_ISTEK = /hayalet|hortla|musallat|lanetli|(?<!\p{L})(?:ruh(?!sat|ban)|cin(?!ayet|s|nas|net|göz|çe)|peri(?!şan|yod|skop|fer|met)|melek)|rüya|sihir|büyülü|büyücü|efsane|ghost|spirit/iu;
-const HAYALLI_TARZ = /fantast|mitoloj|efsane|(?<!\p{L})büyü(?!\p{L})/iu;
+const HAYALET = K.i`\b(?:spectral|ghostly|ghost|apparition|phantom|ethereal|translucent|see-through|spirit)\b`;
+const HAYALET_CUMLE = K.i`\b(?:the|an?|his|her|its|\w+'s)\s+(?:[\w-]+\s+)?(?:spirit|ghost|apparition|phantom|spectral (?:figure|form|shape))\s+(?:of\b|(?:\w+ly\s+)?(?:appears?|fades?|hovers?|smiles?|watches|stands?|emerges?|floats?|looks|materiali[sz]es|flickers?|reaches|nods|rises|glows?)\b)`;
+const HAYALET_ISTEK = K.iu`hayalet|hortla|musallat|lanetli|(?<!\p{L})(?:ruh(?!sat|ban)|cin(?!ayet|s|nas|net|göz|çe)|peri(?!şan|yod|skop|fer|met)|melek)|rüya|sihir|büyülü|büyücü|efsane|ghost|spirit`;
+const HAYALLI_TARZ = K.iu`fantast|mitoloj|efsane|(?<!\p{L})büyü(?!\p{L})`;
 export const hayaletsiz = (p, stil, istenen) => {
   if (!Array.isArray(p?.sahneler) || HAYALET_ISTEK.test(istenen) || HAYALLI_TARZ.test(`${stil?.ad} ${stil?.yon}`)) return p;
   const cumleler = (m) => String(m).split(/(?<=[.!?])\s+(?=[A-Z])/);
@@ -180,23 +181,23 @@ export const hayaletsiz = (p, stil, istenen) => {
 // Mars'ta dışarıda koşan astronot kumaş tulumla, başı açık yazıldı. Havasız yere çıkan insan bütün filmde aynı başlığı takar, yüzü camdan görünür.
 // Yer kipi aranır: "a wide open space between the houses", "lunar light", "the temple of Mars" ve gökten geçen asteroit Dünya'dadır.
 const ZEMIN = "(?:soil|surface|ground|dust|plains?|dunes?|rocks?|desert|terrain|regolith|craters?|canyon|valley|landscape|highlands?|ridge|cliffs?|slope|sand)";
-const HAVASIZ = new RegExp(`\\b(?:on (?:Mars|the Moon|an? (?:[\\w-]+\\s+){0,2}asteroid)|(?:Martian|lunar|Mars(?!\\s+(?:the|an?|its|his|her)\\b)|Moon['’]s) (?:[\\w-]+\\s+){0,2}${ZEMIN}|${ZEMIN} of (?:Mars|the Moon|an? (?:[\\w-]+\\s+){0,2}asteroid)|(?:in|into|through) (?:(?:the )?(?:vacuum|void|emptiness|blackness|darkness) of )?(?:(?:outer|deep) )?space(?=\\s*(?:[,.;]|$|(?:above|near|beside|outside|around|with|under|over)\\b))|(?:floating|drifting|tethered) in (?:the )?open space|spacewalk\\w*)\\b`, "i");
-const HAVASIZ_ZEMIN = new RegExp(`\\b(?:across|over|on|through|along)\\s+the\\s+(?:[\\w-]+\\s+){0,2}(?:Martian|lunar)\\s+(?:[\\w-]+\\s+)?${ZEMIN}\\b`, "i");
+const HAVASIZ = tembel(() => new RegExp(`\\b(?:on (?:Mars|the Moon|an? (?:[\\w-]+\\s+){0,2}asteroid)|(?:Martian|lunar|Mars(?!\\s+(?:the|an?|its|his|her)\\b)|Moon['’]s) (?:[\\w-]+\\s+){0,2}${ZEMIN}|${ZEMIN} of (?:Mars|the Moon|an? (?:[\\w-]+\\s+){0,2}asteroid)|(?:in|into|through) (?:(?:the )?(?:vacuum|void|emptiness|blackness|darkness) of )?(?:(?:outer|deep) )?space(?=\\s*(?:[,.;]|$|(?:above|near|beside|outside|around|with|under|over)\\b))|(?:floating|drifting|tethered) in (?:the )?open space|spacewalk\\w*)\\b`, "i"));
+const HAVASIZ_ZEMIN = tembel(() => new RegExp(`\\b(?:across|over|on|through|along)\\s+the\\s+(?:[\\w-]+\\s+){0,2}(?:Martian|lunar)\\s+(?:[\\w-]+\\s+)?${ZEMIN}\\b`, "i"));
 // Konusunda uzay geçmeyen filme başlık takılmaz.
-const UZAY_KONUSU = /uzay|mars|astronot|kozmonot|gezegen|astero|gök\s?taş|krater|yörünge|roket|koloni|(?<!\p{L})ay(?:['’]|da|ın)/iu;
+const UZAY_KONUSU = K.iu`uzay|mars|astronot|kozmonot|gezegen|astero|gök\s?taş|krater|yörünge|roket|koloni|(?<!\p{L})ay(?:['’]|da|ın)`;
 // "The cramped cockpit of a ship in deep space" içeridir, "the red plain beside the dome" dışarıdır.
-const ICERI = /^(?:inside|(?:the\s+|an?\s+)?interior|(?:(?!(?:outside|beside|near|by|around|behind|before|beyond|of|in|on|at|with|above|below|under|and|to)\b)[\w'’-]+\s+){0,5}(?:cockpit|cabin|module|corridor|airlock|laboratory|control room|spaceship|spacecraft|space station|dome|greenhouse|habitat))\b/i;
-const BASLIKLI = /\b(?:helmet|visor)\b/i;
-const INSAN_ADI = /\b(?:man|woman|boy|girl|person|teenager|child|astronaut|cosmonaut|engineer|scientist|pilot|explorer|botanist|miner)\b/i;
-const INSAN_DISI = /\b(?:robot|android|droid|alien|rover|dog|cat)\b/i;
-const BASLIK_ISTEK = /başlıksız|kasksız|(?:başlığını|kaskını)\s+(?:çıkar|at)|nefes al|terraform/iu;
+const ICERI = K.i`^(?:inside|(?:the\s+|an?\s+)?interior|(?:(?!(?:outside|beside|near|by|around|behind|before|beyond|of|in|on|at|with|above|below|under|and|to)\b)[\w'’-]+\s+){0,5}(?:cockpit|cabin|module|corridor|airlock|laboratory|control room|spaceship|spacecraft|space station|dome|greenhouse|habitat))\b`;
+const BASLIKLI = K.i`\b(?:helmet|visor)\b`;
+const INSAN_ADI = K.i`\b(?:man|woman|boy|girl|person|teenager|child|astronaut|cosmonaut|engineer|scientist|pilot|explorer|botanist|miner)\b`;
+const INSAN_DISI = K.i`\b(?:robot|android|droid|alien|rover|dog|cat)\b`;
+const BASLIK_ISTEK = K.iu`başlıksız|kasksız|(?:başlığını|kaskını)\s+(?:çıkar|at)|nefes al|terraform`;
 // Tulumbacı kılığına giren kadının saçı "tucked under a mask" yazıldı, sahnede "eyes narrowed behind the mask": yüzü örtülü kahramanın yüzü hiçbir
 // karede tutmaz ve tulumbacı maske takmazdı. Konunun istemediği maske düşer; dalgıç, gaz, kaynak maskesi işin parçasıdır.
-const MASKE_ISTEK = /maske|peçe|haydut|hırsız|soygun|ninja|palyaço|cerrah|ameliyat|doktor|hemşire|salgın|dalgıç|dalış|kaynakç|(?<!\p{L})gaz(?!\p{L}|ete|i\p{L})|kahraman|karnaval|tiyatro|eskrim|arıc|zorro|mask/iu;
+const MASKE_ISTEK = K.iu`maske|peçe|haydut|hırsız|soygun|ninja|palyaço|cerrah|ameliyat|doktor|hemşire|salgın|dalgıç|dalış|kaynakç|(?<!\p{L})gaz(?!\p{L}|ete|i\p{L})|kahraman|karnaval|tiyatro|eskrim|arıc|zorro|mask`;
 const MASKE = "(?:(?!(?:diving|dive|snorkel|scuba|oxygen|gas|welding|welder\\S*|surgical|dust|respirator|sleep|death|the|an?|and|with|of)\\b)[\\p{L}'’-]+\\s+){0,3}(?:mask|balaclava)\\b(?!\\s+of\\b)";
-const MASKE_ALTI = new RegExp(`\\b((?:tucked|hidden|gathered|tied|pinned|concealed)\\s+(?:up\\s+)?(?:under|beneath|behind|inside))\\s+(?:an?|the|her|his)\\s+${MASKE}`, "iu");
-const MASKE_PARCASI = new RegExp(`,\\s+(?:and\\s+)?(?:wearing\\s+)?an?\\s+${MASKE}(?:\\s+(?:covering|hiding|over|across|on|pulled)\\s+[^,.;]*)?(?=[,.;]|$)`, "iu");
-const MASKE_ARDI = new RegExp(`\\s+(?:from\\s+)?(?:behind|under|beneath|through)\\s+(?:the|an?|her|his)\\s+${MASKE}`, "giu");
+const MASKE_ALTI = tembel(() => new RegExp(`\\b((?:tucked|hidden|gathered|tied|pinned|concealed)\\s+(?:up\\s+)?(?:under|beneath|behind|inside))\\s+(?:an?|the|her|his)\\s+${MASKE}`, "iu"));
+const MASKE_PARCASI = tembel(() => new RegExp(`,\\s+(?:and\\s+)?(?:wearing\\s+)?an?\\s+${MASKE}(?:\\s+(?:covering|hiding|over|across|on|pulled)\\s+[^,.;]*)?(?=[,.;]|$)`, "iu"));
+const MASKE_ARDI = tembel(() => new RegExp(`\\s+(?:from\\s+)?(?:behind|under|beneath|through)\\s+(?:the|an?|her|his)\\s+${MASKE}`, "giu"));
 export const maskesiz = (p, istenen) => {
   if (typeof p?.karakter !== "string" || !Array.isArray(p.sahneler) || MASKE_ISTEK.test(istenen) || !INSAN_ADI.test(p.karakter.slice(0, 60))) return p;
   const karakter = p.karakter.replace(MASKE_ALTI, "$1 a plain cloth cap").replace(MASKE_PARCASI, "");
@@ -205,12 +206,12 @@ export const maskesiz = (p, istenen) => {
   return { ...p, karakter, sahneler: p.sahneler.map((x) => (x && typeof x === "object" ? { ...x, prompt: acik(x.prompt), ara: acik(x.ara) } : x)) };
 };
 // Dışarı çıkan astronotun "a fitted white pressure suit"i ince bir tulum gibi çizildi (denetimin denemesi, 30 Aralık). Yazarın rengi kalır, kumaşı kalınlaşır.
-const INCE_GIYSI = /\ban?\s+((?:(?!(?:an?|the|with|and|over|under|in|of|wearing|wears|dressed|(?:wo)?man|girl|boy|astronaut)\b)[\w-]+,?\s+){0,6}?)(?:jumpsuit|(?:pressure|space|flight|EVA)[- ]?suit|coveralls?)\b(?:\s+with\s+([^,.;]*))?(?:\s+over\s+[^,.;]*)?(?:,\s+(?:(?!with\b)[\w-]+\s+){0,4}(?:trousers|pants|leggings))?( and\b)?/i;
-const KALIN = /\b(?:bulky|thick|padded|quilted|multi-?layer\w*|pressurized|articulated)\b/i;
-const GIYSI_RENGI = /\b(?:(?:dark|light|pale|deep|bright)\s+)?(?:(?:charcoal|navy|slate|olive|sand|rust|cream|silver|steel)[- ])?(?:white|grey|gray|black|blue|orange|red|green|yellow|beige|tan|silver|colou?red)\b/i;
-const INCE_SOZ = /\b(?:jumpsuit|(?:pressure|flight) suit)\b/gi;
-const YAKA = /\b(?:collar|neck\w*|zip\w*|sleeves?|cuffs?)\b/i;
-const AYRI_GIYIM = /\b(?:boots?|shoes|gloves?|belt|scarf|cap)\b/i;
+const INCE_GIYSI = K.i`\ban?\s+((?:(?!(?:an?|the|with|and|over|under|in|of|wearing|wears|dressed|(?:wo)?man|girl|boy|astronaut)\b)[\w-]+,?\s+){0,6}?)(?:jumpsuit|(?:pressure|space|flight|EVA)[- ]?suit|coveralls?)\b(?:\s+with\s+([^,.;]*))?(?:\s+over\s+[^,.;]*)?(?:,\s+(?:(?!with\b)[\w-]+\s+){0,4}(?:trousers|pants|leggings))?( and\b)?`;
+const KALIN = K.i`\b(?:bulky|thick|padded|quilted|multi-?layer\w*|pressurized|articulated)\b`;
+const GIYSI_RENGI = K.i`\b(?:(?:dark|light|pale|deep|bright)\s+)?(?:(?:charcoal|navy|slate|olive|sand|rust|cream|silver|steel)[- ])?(?:white|grey|gray|black|blue|orange|red|green|yellow|beige|tan|silver|colou?red)\b`;
+const INCE_SOZ = K.gi`\b(?:jumpsuit|(?:pressure|flight) suit)\b`;
+const YAKA = K.i`\b(?:collar|neck\w*|zip\w*|sleeves?|cuffs?)\b`;
+const AYRI_GIYIM = K.i`\b(?:boots?|shoes|gloves?|belt|scarf|cap)\b`;
 const SIRT = " and a life-support pack on the back"; // göğüsteki donanımı da o getirdi (denetimin ikinci çizimi); uzun tarife sığmaz
 const kalinGiysili = (t) => typeof t !== "string" ? t : t.replace(INCE_GIYSI, (m, once, isaret = "", ve) => {
   if (KALIN.test(once)) return m;
@@ -219,7 +220,7 @@ const kalinGiysili = (t) => typeof t !== "string" ? t : t.replace(INCE_GIYSI, (m
   return `a thick ${once.match(GIYSI_RENGI)?.[0].toLowerCase() || "white"} spacesuit with ${iz}quilted padding${t.split(/\s+/).length > 48 ? " and" : ","} ribbed joints at the elbows and knees${t.split(/\s+/).length > 48 ? "" : SIRT}${giyim ? `, ${giyim.replace(/, $/, "")}` : ""}${ve ? "," : ""}`;
 });
 // "She pulls her own oxygen mask off and fits it onto the dog's snout" (85. deneme): Mars'ta, dışarıda. Başlık orada hiç açılmaz, hortum ve maske uzatılmaz.
-const BASLIK_ACAN = /\b(?:open(?:s|ing)?|remov(?:es|ing)|unlatch(?:es|ing)?|unseal(?:s|ing)?|unlock(?:s|ing)?|lift(?:s|ing)?|tak(?:es|ing)\s+off|pull(?:s|ing)?\s+off|tear(?:s|ing)?\s+off|rip(?:s|ping)?\s+off)\s+(?:up\s+)?(?:his|her|their|the)\s+(?:own\s+)?(?:(?!(?:hand|arm|glove|visor's|helmet's)\b)[\w-]+\s+){0,3}(?:helmet|visor|oxygen\s+mask|face\s?mask)\b(?!['’-]|\s+(?:light|lamp|bag|crate|strap))|\b(?:pull|tak|lift|tear|rip)(?:e?s|ing)\s+(?:his|her|their|the)\s+(?:own\s+)?(?:[\w-]+\s+){0,2}(?:helmet|visor|oxygen\s+mask)\s+off\b|\boxygen\s+(?:hose|tube|mask|line)\s+(?:[\w'’-]+\s+){0,6}?(?:mouth|muzzle|snout|nose|lips|face)\b/i;
+const BASLIK_ACAN = K.i`\b(?:open(?:s|ing)?|remov(?:es|ing)|unlatch(?:es|ing)?|unseal(?:s|ing)?|unlock(?:s|ing)?|lift(?:s|ing)?|tak(?:es|ing)\s+off|pull(?:s|ing)?\s+off|tear(?:s|ing)?\s+off|rip(?:s|ping)?\s+off)\s+(?:up\s+)?(?:his|her|their|the)\s+(?:own\s+)?(?:(?!(?:hand|arm|glove|visor's|helmet's)\b)[\w-]+\s+){0,3}(?:helmet|visor|oxygen\s+mask|face\s?mask)\b(?!['’-]|\s+(?:light|lamp|bag|crate|strap))|\b(?:pull|tak|lift|tear|rip)(?:e?s|ing)\s+(?:his|her|their|the)\s+(?:own\s+)?(?:[\w-]+\s+){0,2}(?:helmet|visor|oxygen\s+mask)\s+off\b|\boxygen\s+(?:hose|tube|mask|line)\s+(?:[\w'’-]+\s+){0,6}?(?:mouth|muzzle|snout|nose|lips|face)\b`;
 const disardaMi = (p, x) => {
   const yer = String(x?.yer || p.dunya || "");
   return (!ICERI.test(yer) && HAVASIZ.test(yer)) || HAVASIZ_ZEMIN.test(x?.prompt || "");
@@ -227,10 +228,10 @@ const disardaMi = (p, x) => {
 /** Havasız yerde, dışarıda başlığını açan ya da maskesini başkasına uzatan sahnenin eşleşmesi; yoksa null. */
 export const havasizdaAcan = (p, x, istenen) => (!BASLIK_ISTEK.test(istenen) && UZAY_KONUSU.test(istenen) && disardaMi(p, x) && String(x?.prompt || "").match(BASLIK_ACAN)) || null;
 // Aynı denemede köpek Mars'ta çıplak tüyüyle duruyordu: dışarıda görünen hayvan da giysili ve başlıklıdır. Robot, uzaylı, oyuncak hayvan nefes almaz.
-const HAVALI_HAYVAN = /\b(?:dog|puppy|retriever|terrier|shepherd dog|sheepdog|labrador|husky|collie|poodle|spaniel|beagle|cat|kitten|tabby|monkey|chimpanzee|rabbit|goat|lamb|fox)\b/i;
-const NEFESSIZ = /\b(?:robot\w*|mechanical|android|droid|alien|metal(?:lic)?|toy|plush|stuffed|statue|holog\w+|ghost\w*|glowing|translucent|six-legged|eight-legged)\b/i;
+const HAVALI_HAYVAN = K.i`\b(?:dog|puppy|retriever|terrier|shepherd dog|sheepdog|labrador|husky|collie|poodle|spaniel|beagle|cat|kitten|tabby|monkey|chimpanzee|rabbit|goat|lamb|fox)\b`;
+const NEFESSIZ = K.i`\b(?:robot\w*|mechanical|android|droid|alien|metal(?:lic)?|toy|plush|stuffed|statue|holog\w+|ghost\w*|glowing|translucent|six-legged|eight-legged)\b`;
 const HAYVAN_GIYSISI = "in a small padded white spacesuit with a clear glass bubble helmet";
-const YALIN_TUY = /,\s+(?:its|the\s+[a-z]+['’]s)\s+(?:[\w-]+\s+){0,3}(?:fur|coat)\s+(?:is\s+)?(?:matted|dusted|streaked|caked|ruffl\w+|blow\w+|stained|covered|coated|tangled|rippl\w+|flutter\w*)\b[^,.;]*(?=[,.;]|$)|(?<=[.!?]\s)(?:A|The)\s+(?:single\s+|few\s+)?(?:strands?|tufts?)\s+of\s+(?:[\w-]+\s+)?fur\b[^.;]*[.;]\s*/gi;
+const YALIN_TUY = K.gi`,\s+(?:its|the\s+[a-z]+['’]s)\s+(?:[\w-]+\s+){0,3}(?:fur|coat)\s+(?:is\s+)?(?:matted|dusted|streaked|caked|ruffl\w+|blow\w+|stained|covered|coated|tangled|rippl\w+|flutter\w*)\b[^,.;]*(?=[,.;]|$)|(?<=[.!?]\s)(?:A|The)\s+(?:single\s+|few\s+)?(?:strands?|tufts?)\s+of\s+(?:[\w-]+\s+)?fur\b[^.;]*[.;]\s*`;
 const giyimliHayvan = (p, istenen) => {
   if (/uzaylı|yaratı[kğ]|yaşayan|yerli|oyunca[kğ]|robot|masal|hayalet/iu.test(istenen)) return p;
   const giydir = (k) => {
@@ -261,15 +262,15 @@ export const baslikli = (ham, istenen) => {
 };
 
 // "The background remains dark and out of focus" (31 Aralık), oysa dünya gri gündüz göğü altında bir çiftlik: kapanış karesi stüdyodaki gibi siyah fonda çizilir.
-const KARANLIK_FON = /\b(background\s+(?:remains|is|stays|sits))\s+(?:completely\s+|very\s+)?(?:dark|black)\s+and\s+(?=out\s+of\s+focus|blurr|soft)/gi;
-const KARARAN_YAPI = /\b(stands?|looms?|rises?|sits?)\s+dark\s+(?=in\s+the\s+(?:distant\s+)?background\b)/gi; // "The cathedral stands dark in the background"
-const LOS_DUNYA = /^interior\b|\b(?:dark(?:ness|ened)?|dim(?:ly)?|dusk|twilight|night|midnight|moonl\w+|candle\w*|torch\w*|cave|tunnel|underground|cellar|basement)\b/i;
+const KARANLIK_FON = K.gi`\b(background\s+(?:remains|is|stays|sits))\s+(?:completely\s+|very\s+)?(?:dark|black)\s+and\s+(?=out\s+of\s+focus|blurr|soft)`;
+const KARARAN_YAPI = K.gi`\b(stands?|looms?|rises?|sits?)\s+dark\s+(?=in\s+the\s+(?:distant\s+)?background\b)`; // "The cathedral stands dark in the background"
+const LOS_DUNYA = K.i`^interior\b|\b(?:dark(?:ness|ened)?|dim(?:ly)?|dusk|twilight|night|midnight|moonl\w+|candle\w*|torch\w*|cave|tunnel|underground|cellar|basement)\b`;
 // Parlak rengi Mert kendisi istediyse kalır; "üç canlı", "alevler" renk değildir.
-const PARLAK_ISTEK = /fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak/;
+const PARLAK_ISTEK = K.duz`fosforlu|(?:canlı|parlak|neon|doygun|alev)\s+(?:renk|kırmızı|turuncu|sarı|yeşil|mavi|pembe|mor)|cırtlak`;
 /** ham: yazarın paketi. sabit: yalnız bir sahnesi değişen işte kahraman ve dünya öteki sahnelerle aynı kalmalı. */
 // "Sun-kissed skin" ten rengini değil yüze vuran güneşi çizdirir: sisli kıyıda, fırtınada, içeride ten esmer yazılır.
 // "Sun-kissed blonde hair" saçtır, yalnız söz düşer.
-const GUNES_OPMUS = /\bsun-?\s?kissed\b(?:\s+(?=((?:[\w-]+\s+){0,2}(?:hair|curls|locks|waves|strands|braids?|ponytail|beard|fur|highlights|streaks))\b))?/gi;
+const GUNES_OPMUS = K.gi`\bsun-?\s?kissed\b(?:\s+(?=((?:[\w-]+\s+){0,2}(?:hair|curls|locks|waves|strands|braids?|ponytail|beard|fur|highlights|streaks))\b))?`;
 export const gercekcilestir = (ham, stil, istenen, sabit) => {
   if (!gercekciMi(stil) || !ham) return ham;
   const p = sabit ? ham : maskesiz(baslikli(hayaletsiz(ham, stil, istenen), istenen), istenen);
@@ -285,4 +286,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = [PENCERE_ISIGI, GOK_GORUNUR, String(penceresiz), DIS_SOZU, SU_VAR, GUNES_ACAR, KAPALI_YER, GOK_OZNE, ACIK_TAVAN, String(cikistakiGok), String(gunessizSahne), BASLIK_ACAN, String(havasizdaAcan), HAVALI_HAYVAN, NEFESSIZ, HAYVAN_GIYSISI, YALIN_TUY, String(giyimliHayvan), String(disardaMi), GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = () => [PENCERE_ISIGI, GOK_GORUNUR, String(penceresiz), DIS_SOZU, SU_VAR, GUNES_ACAR, KAPALI_YER, GOK_OZNE, ACIK_TAVAN, String(cikistakiGok), String(gunessizSahne), BASLIK_ACAN, String(havasizdaAcan), HAVALI_HAYVAN, NEFESSIZ, HAYVAN_GIYSISI, YALIN_TUY, String(giyimliHayvan), String(disardaMi), GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];

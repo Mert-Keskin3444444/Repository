@@ -13,6 +13,7 @@ import { ANA, ciz, dugme, e, ist, kisa, parcala, tarih, yt } from "./panel.js";
 import { tarzAdaylari, TURLER } from "./tarz.js";
 import { benzeyen } from "./tekrar.js";
 import { bugun, hassasMi } from "./trend.js";
+import { K } from "./tembel.js";
 
 export const ISTEM = "🔭 Beğendiğin kanalın bağlantısını gönder";
 const EN_COK = 10;
@@ -46,7 +47,7 @@ async function degistir(o, ne) {
 }
 
 // ───────── Kanal ─────────
-const BAGLANTI = /youtu\.be\/(?<kisa>[\w-]{11})|youtube\.com\/(?:(?:shorts|live|embed)\/(?<video>[\w-]{11})|watch\?\S*?\bv=(?<izle>[\w-]{11})|channel\/(?<kimlik>UC[\w-]{22})|user\/(?<eski>[^\s/?#]+)|(?:c\/|@)(?<ad>[^\s/?#]+))|(?<![\p{L}\d./])@(?<yalin>[\p{L}\d._·-]{3,30})/gu;
+const BAGLANTI = K.gu`youtu\.be\/(?<kisa>[\w-]{11})|youtube\.com\/(?:(?:shorts|live|embed)\/(?<video>[\w-]{11})|watch\?\S*?\bv=(?<izle>[\w-]{11})|channel\/(?<kimlik>UC[\w-]{22})|user\/(?<eski>[^\s/?#]+)|(?:c\/|@)(?<ad>[^\s/?#]+))|(?<![\p{L}\d./])@(?<yalin>[\p{L}\d._·-]{3,30})`;
 const coz = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
 /** Mesajdaki kanallar: [{ alan: channels isteğinin süzgeci, deger }] ya da { video }. */
 export const kanalAdresleri = (metin) =>

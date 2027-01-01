@@ -1,6 +1,7 @@
 // Deyimler ve atasözleri. "Timsah gözyaşları döken politikacı" konusunda hayvan tablosu filme timsah istiyordu, "Babasını dört gözle bekleyen kız" dört gözlü çizilebilirdi.
 // Söz anlamıyla anlatılır: hikâye o anlamı yaşanan bir olayla gösterir, sözün hayvanı, eşyası ve hareketi kareye girmez.
 // Kalıpta boşluk her aralığı, ~ ekleri karşılar. Üçüncü alan: konunun kalanında bu varsa söz gerçek anlamıyladır ("ateş püsküren ejderha", "at gözlüğü takan fayton atı"). Çoğu kez gerçek anlamıyla söylenen söz ("ateşle oynayan") buraya yazılmaz.
+import { K } from "./tembel.js";
 const DEYIMLER = [
   // Hayvanlı
   ["timsah gözyaş~", "üzülmediği hâlde yalandan ağlamak"], ["yılan hikâyesi~|yılan hikayesi~", "bir türlü bitmeyen, uzadıkça uzayan iş"], ["eşek şakası~", "karşısındakini inciten kaba şaka"], ["devede kulak", "bütüne göre çok küçük parça"],
@@ -109,7 +110,7 @@ const SOYUTLAR = [
   ["sır|gizem~", "Sır, görünürde duran bir eşyanın içindedir; ipucu ilk sahnede karededir, sonda ne olduğu bütün görünür.", ["duvardaki resmin arkasındaki küçük kapı", "sallanınca ses çıkaran eski bastonun içi", "her gece aynı saatte yanan tavan arası lambası"]],
   ["güven~", "Güven, gözü kapalı ya da sırtı dönükken kendini bırakmaktır; tutan el son anda değil baştan oradadır.", ["gözü bağlı kızın dedesinin sesiyle köprüden geçmesi", "ipin ucunu yabancıya vermek", "ürkek atın avuçtan ilk kez yemesi"]],
 ];
-const DOLGU = /^(?:bir|kısa|uzun|güzel|film\p{L}*|video\p{L}*|hik[aâ]ye\p{L}*|öykü\p{L}*|üzerine|hakkında|konulu|konusu\p{L}*|konu|tema\p{L}*|duygu\p{L}*|his|hissi|acısı|ilgili|dair|gerçek|büyük|ilk|eski|sonsuz|imk[aâ]nsız|karşılıksız|derin|yarım|kalan|gücü|anlatan|anlat|yap|olsun)$/u;
+const DOLGU = K.u`^(?:bir|kısa|uzun|güzel|film\p{L}*|video\p{L}*|hik[aâ]ye\p{L}*|öykü\p{L}*|üzerine|hakkında|konulu|konusu\p{L}*|konu|tema\p{L}*|duygu\p{L}*|his|hissi|acısı|ilgili|dair|gerçek|büyük|ilk|eski|sonsuz|imk[aâ]nsız|karşılıksız|derin|yarım|kalan|gücü|anlatan|anlat|yap|olsun)$`;
 let soyutHazir;
 /** Konu yalnız bir (ya da "ve" ile iki) duygunun adıysa onlar; değilse []. */
 export const soyutlar = (konu) => {
@@ -127,4 +128,4 @@ export const soyutSatiri = (konu, sec = (d) => d[Math.floor(Math.random() * d.le
 /** "Düğümleri kan ter içinde çözer": olay cümlesindeki kan, karede yara olur. Yalnız olay değişir, söz kalır. */
 export const kansizTer = (p) => (Array.isArray(p?.sahneler) ? { ...p, sahneler: p.sahneler.map((x) => (typeof x?.olay === "string" ? { ...x, olay: x.olay.replace(/(?<!\p{L})kan(\s+ter\s+içinde)/giu, (y, k) => (y[0] === "K" ? k.trim().replace(/^t/, "T") : k.trim())) } : x)) } : p);
 /** Kod izi için. */
-export const DEYIM_IZI = DEYIMLER.flat().join("") + String(derle) + String(deyimler) + String(deyimsiz) + String(deyimSatiri) + String(deyimGoruntu) + String(kansizTer) + SOYUTLAR.flat(2).join("") + DOLGU + String(soyutlar) + String(soyutSatiri);
+export const DEYIM_IZI = () => DEYIMLER.flat().join("") + String(derle) + String(deyimler) + String(deyimsiz) + String(deyimSatiri) + String(deyimGoruntu) + String(kansizTer) + SOYUTLAR.flat(2).join("") + DOLGU + String(soyutlar) + String(soyutSatiri);
