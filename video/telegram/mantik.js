@@ -405,7 +405,7 @@ export function yanOzelAdi(p) {
 }
 // Çobanın yanındaki torun "the shepherd boy", çoban "The shepherd" (100. deneme): iki ad da aynı sözle başlıyor. Kod oğlanı kahraman sanıp cümlesini başa alıyor, model de
 // samanı kimin tuttuğunu karıştırıyor. Yetişkin kahramanın mesleğiyle anılan çocuk "the boy" olur. Çırak, yardımcı gibi sözler çocuğun kendi işidir, onlara dokunulmaz.
-const MESLEK = "shepherd|fisherman|farmer|baker|miner|archaeologist|blacksmith|carpenter|captain|sailor|diver|nurse|doctor|tailor|hunter|potter|weaver|gardener|beekeeper|woodcutter|lumberjack|mason|firefighter|mechanic|postman|villager|nomad|merchant|musician|painter|sculptor|clockmaker|watchmaker|cook|chef|driver|pilot|explorer|climber|lighthouse keeper|keeper|ferryman|stonemason|glassblower|coppersmith";
+export const MESLEK = "shepherd|fisherman|farmer|baker|miner|archaeologist|blacksmith|carpenter|captain|sailor|diver|nurse|doctor|tailor|hunter|potter|weaver|gardener|beekeeper|woodcutter|lumberjack|mason|firefighter|mechanic|postman|villager|nomad|merchant|musician|painter|sculptor|clockmaker|watchmaker|cook|chef|driver|pilot|explorer|climber|lighthouse keeper|keeper|ferryman|stonemason|glassblower|coppersmith";
 const MESLEKLI_COCUK = tembel(() => new RegExp(`^(?:the\\s+)?(?:(?:young|little|small)\\s+)?(${MESLEK})\\s+(boy|girl|child|kid|lad)$`, "i"));
 export function isiKarisan(p) {
   if (!Array.isArray(p?.sahneler) || !/^\s*(?:an?\s+)?(?:[\w-]+,?\s+){0,3}?(?:man|woman)\b/i.test(String(p.karakter || ""))) return p;
