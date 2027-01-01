@@ -43,7 +43,7 @@ test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anla�
     if (x.yargic) return { metin: m[0].content.includes(sozler[0]) ? "1" : "0" };
     assert.ok(x.olcum && x.alistirma && x.araclar.length);
     const soz = m.at(-1).content;
-    if (soz === sozler[2]) return dogru(g3);
+    if (soz === sozler[2]) return { metin: dogru(g3).cagri[0].function.arguments }; // işi çağırmak yerine yazdı: bot onu da yapar, yanlış sayılmaz
     return soz === sozler[0] && m[1].content.includes("ÖĞRENDİKLERİN") ? dogru(g1) : cagir("yap", { islemler: [{ is: "ekran", deger: "kuyruk" }] });
   } });
   assert.deepEqual([s.n, s.dogru, s.dersler], [2, 1, [{ soz: sozler[0], dogru: g1[2], isler: [{ is: "ekran", deger: "bakiye" }] }]], gunluk.join("\n"));

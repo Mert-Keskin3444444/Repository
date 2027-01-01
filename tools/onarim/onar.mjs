@@ -232,7 +232,7 @@ else if (hata?.tara) {
   await isle(yanlis, "yanlis", (x) => yanlisOnar({ ...x, kaset, istek: yanlis.istek }));
 } else if (istek) await isle(istek, istek.kendi ? "fikir" : "istek", (x) => istekYap({ ...x, istek: istek.kendi ? istek.istek.replace(/<\/?[a-z]+>/gi, "") : istek.istek, parca: Boolean(istek.parca || istek.kendi), fikir: Boolean(istek.kendi) }));
 else if (eskiden) {
-  console.log("Yeni öğrendiğimle, eskiden bıraktığım bir hataya yeniden bakıyorum.");
+  console.log(`Yeni öğrendiğimle, eskiden bıraktığım bir hataya yeniden bakıyorum${eskiden.tara && eskiden.yer ? `: ${eskiden.yer}` : "."}`); // yeri yalnız örnek kayıttan bulunanda yazılır, Mert'in dokunuşu günlüğe girmez
   const kaset = eskiden.tara ? await yenidenBul(dosyalariOku(`${DEPO}video/telegram`), eskiden.tara) : await uc(`/onarim/kaset?imza=${eskiden.imza}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (kaset) await isle({ ...eskiden, sessiz: true }, "hata", (x) => hataOnar({ ...x, kaset, yalnizHazir: true }));
   else await sonuc(eskiden.imza, eskiden.tara ? "duzelmis" : "birakildi", { not: "Bu hata artık çıkmıyor.", beceri: BECERI, sessiz: true });

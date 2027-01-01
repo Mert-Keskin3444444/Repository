@@ -252,7 +252,10 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
   const islevde = new Map();
   for (const [komut, islev] of komutlar(dosyalar).map((x) => x.split(" → "))) if (!ekranAdi.has(komut) && !islev.startsWith("cloudflare_worker.js")) islevde.set(islev, `${islevde.get(islev) || ""}${komut} `); // o dosyadakiler iş yaptırır
   const otekiler = [...islevde].map(([islev, l]) => `${l}→ ${islev}`).join("\n");
-  const secim = await sor([
+  // Kendi fikri "/kazanc ekranına kalan yazılsın" diye var olan ekranı anlatıyorsa yeni özellik değil o ekran yazılır: ayrı ekranda yazınca hiçbir hâli beğenilmiyordu.
+  // Ekranı hangi işlevin yazdığı da bellidir, yapay zekâya sorulmaz: 1 Ocak 2027'de "/inceleme" fikrine panel.js'i seçti, üç hak yanlış dosyada yandı.
+  const anilan = fikir && /^\W*\/\w+/.test(istek) && istekEkrani(istek.match(/\/\w+/)[0], yerler), yeriBelli = anilan && !anilan.kapali;
+  const secim = yeriBelli ? { metin: anilan.yazan.map((x) => `OKU: ${x}`).join("\n") } : await sor([
     { role: "system", content: SECIM_YONERGESI },
     { role: "user", content: `OWN FEATURES:\n${kendi.map((x) => `${x.kimlik}: ${x.ad}, ${x.aciklama}`).join("\n") || "none"}\n\nSCREENS:\n${liste.join("\n")}\n\nOTHER COMMANDS:\n${otekiler.slice(0, 2600)}\n\nFUNCTIONS:\n${Object.entries(harita).map(([f, l]) => `${f}: ${l.map((x) => x.ad).filter((ad) => ad.length > 3).join(" ")}`).join("\n").slice(0, 10500)}\n\nOWNER'S WISH: ${istek}` }, // istek sonda: her istekte aynı kalan baş kısmı Groq hatırlar, haktan saymaz
   ]);
@@ -272,9 +275,7 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
     return kirmizi ? { durum: "birakildi", not: "Özelliği çıkarınca denemeler geçmedi, yerinde bıraktım.", denemeler } : { durum: "onarildi", not: `${kendi.find((x) => x.kimlik === kalkan).ad} özelliğini kaldırdım.`, ...s, denemeler };
   }
   if (eski && !(await onuMu(sor, istek, kendi.find((x) => x.kimlik === eski)))) eski = "";
-  // Kendi fikri "/kazanc ekranına kalan yazılsın" diye var olan ekranı anlatıyorsa yeni özellik değil o ekran yazılır: ayrı ekranda yazınca hiçbir hâli beğenilmiyordu.
-  const anilan = fikir && /^\W*\/\w+/.test(istek) && istekEkrani(istek.match(/\/\w+/)[0], yerler);
-  if (eski || (!secilen("OKU").length && /YENI|DEGISTIR/.test(secim.metin) && !(anilan && !anilan.kapali))) return ozellikYaz({ dosyalar, istek, eski, sor, testler, gecmis, fikir });
+  if (eski || (!secilen("OKU").length && /YENI|DEGISTIR/.test(secim.metin))) return ozellikYaz({ dosyalar, istek, eski, sor, testler, gecmis, fikir });
   let kaynak = "", okunan = yerleriOku(secim.metin, harita, yerler);
   if (!okunan.length) {
     const ekran = istekEkrani(istek, yerler);
@@ -346,6 +347,8 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
 
 const FIKIR_YONERGESI = `You are the Telegram bot's own developer. The owner is not technical and wants the bot simpler and clearer.
 From the screens below, choose ONE small improvement to an existing screen: a clearer sentence, a missing useful number computed from the same data, a confusing label. No new buttons, menus, commands or settings; nothing about pods, money, keys or publishing. If you are not certain what a number is, leave it alone.
+Swapping words for synonyms is not an improvement: if a sentence can already be understood, choose another place. Best is a number or a plain explanation the owner now has to work out alone.
+The screens show sample data: say which number ("kalan abone sayısı"), never its value.
 ${SOZLUK}
 Reply with one line only, in Turkish: FIKIR: which screen (its command) and exactly what should be written there`;
 const YENI_FIKIR_YONERGESI = `You are the Telegram bot's own developer. With this bot the owner makes short AI videos for YouTube, TikTok and Instagram. The owner is not technical and wants few, simple, really useful things.
@@ -365,7 +368,9 @@ export async function fikirBul({ dosyalar, sor, gecmis, zevk = {}, yeniOzellik =
     if (yeni) return `ITS OWN FEATURES NOW:\n${kendi.map((x) => `${x.ad}: ${x.aciklama}`).join("\n") || "none"}\n\nSCREENS IT ALREADY HAS:\n${metinleri((await kopyada(dosyalar, (klasor) => oynat(klasor, ornekKaset({ dokun: "/yardim" })))).mesajlar)}`;
     const { ekranlar, yerler } = await ekranBilgisi(dosyalar);
     const kapali = new Set(yerler.filter((x) => x.kapali).map((x) => x.ekran)); // değiştiremeyeceği ekrana fikir üretmez
-    const adlar = Object.keys(ekranlar).filter((a) => !kapali.has(a) && !/podlar|bakiye|yardim|otofabrika/.test(a));
+    // Örnek kayıtta boş duran ekran ("Henüz incelenen video yok") Mert'te doludur: boş hâline yazılan fikir görünmez.
+    const bosta = (a) => /(?:^|\n)[^\p{L}\n]*Henüz/u.test(metinleri(ekranlar[a].mesajlar));
+    const adlar = Object.keys(ekranlar).filter((a) => !kapali.has(a) && !bosta(a) && !/podlar|bakiye|yardim|otofabrika/.test(a));
     const bas = Math.floor(Date.now() / 86400000) % adlar.length; // her gün başka ekranlar
     return [...adlar.slice(bas), ...adlar.slice(0, bas)].slice(0, 5).map((a) => `SCREEN ${a}:\n${metinleri(ekranlar[a].mesajlar)}`).join("\n\n");
   })();
@@ -374,7 +379,7 @@ export async function fikirBul({ dosyalar, sor, gecmis, zevk = {}, yeniOzellik =
     { role: "system", content: yeni ? YENI_FIKIR_YONERGESI : FIKIR_YONERGESI },
     { role: "user", content: `${bilgi}\n\nTHE OWNER LIKED THESE, think in this direction:\n${liste(zevk.begenilen)}\n\nTHE OWNER REMOVED THESE, nothing similar:\n${liste(zevk.istenmeyen)}\n\nALREADY TRIED, choose something else:\n${liste(gecmis)}` },
   ];
-  const oku = ({ metin }) => (String(metin || "").match(/FIKIR:\s*(.+)/)?.[1] || "").replace(/[*`_]/g, "").trim().slice(0, 400);
+  const oku = ({ metin }) => (String(metin || "").match(/FIKIR:\s*(.+)/)?.[1] || "").replace(/[*`_]/g, "").replace(/^\s*(?:screen|ekran)\s*:?\s*(?=\/)/i, "").trim().slice(0, 400); // "SCREEN /kazanc: ..." diye de yazıyor
   const ilk = oku(await sor(mesajlar)), olmaz = (x) => yeni && x.toLocaleLowerCase("tr").match(OKUYAMADIGI)?.[0];
   if (!olmaz(ilk)) return ilk;
   // Yapılamayacak fikre kod yazdırmak üç hak yakar, yenisini sormak bir hak
