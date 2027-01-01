@@ -33,7 +33,7 @@ import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
 import { gunCevabi, gunSorusu } from "./gun_sorusu.js";
 import { onundekiMetni } from "./onundeki.js";
-import { bilgileri, bilgiMetni, soruNotu } from "./bilgi_defteri.js";
+import { bilgileri, bilgiMetni, KESIN, konuIstemi, konuOku, konuSorulur, soruNotu } from "./bilgi_defteri.js";
 import { durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
 import { benzerSozler, celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
@@ -59,6 +59,7 @@ const BOLUM_HARF = 1200; // dizi ve etkileşimli bölümün planı bu kadarını
 const PARCA_HARF = 3900; // Telegram 4096 harften uzun yazıyı kendisi böler: bu kadar uzun mesajın devamı gelebilir
 const PARCA_MS = 2500;
 const taslakOmru = (o) => (o.env.YAZAR ? 900000 : 45000); // senaryosu bu kadar süredir yazılan iş hâlâ sürüyor sayılır
+const KONU_MS = 2500; // sorunun konusunu seçen kısa çağrı
 const ONCEKI_MS = 7000; // art arda yazılan kısa mesajda öncekinin yanıtı en çok bu kadar beklenir
 const VAZGECILDI = 1e9;
 const KALITELER = ["720p60", "1080p60", "4K60"];
@@ -1145,6 +1146,12 @@ async function sor(env, messages, tools, bitis, modeller = MODELLER) {
   return dolu(yazilanCagri((await Promise.race([yanit, new Promise((r) => setTimeout(r, kalan))]))?.d?.choices?.[0]?.message));
 }
 
+const ZAYIF = 0.55; // altındaki benzerlik, yapay zekâ da konu bulamadıysa rastlantıdır: "şifremi nasıl değiştiririm" anlatıcı sesine benziyordu
+/** Sorunun konusu (bilgi_defteri.js konuIstemi); yapay zekâ yanıt vermediyse null. */
+const konuSec = (env, metin) =>
+  groqSor(env, { model: BILGI_MODELLERI[0][0], reasoning_effort: "low", messages: konuIstemi(metin), temperature: 0, max_completion_tokens: 400 }, KONU_MS)
+    .then((x) => String(x.d?.choices?.[0]?.message?.content || "").trim()).then((c) => (c ? konuOku(c) : null)).catch(() => null);
+
 async function bak(o, v, d) {
   if (v.ne === "is") {
     const k = kuyrukta(d, v.id) || (await oku(o, `is_yedek:${d.gecmis.find((x) => v.id && x.videoId === v.id)?.id || v.id}`));
@@ -1361,7 +1368,8 @@ export async function asistanYanitla(o, yazi) {
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
   const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), gunluk = env.YETKI || izleyen ? "" : gunSorusu(metin);
-  const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin), bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler), acEmri = /(?<!\p{L})(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
+  const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin); let bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler);
+  const acEmri = /(?<!\p{L})(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
   const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum || gunluk) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
   if (gunluk && !["onay", "baglanti"].includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, metin, hesapV)));
   const cikan = [...kayitta, ...(tur_.hesap && !gunluk && !env.YETKI ? hesaplar(metin, hesapV) : [])];
@@ -1369,6 +1377,11 @@ export async function asistanYanitla(o, yazi) {
   const yalnizSoru = !(tur_.durum === "pod" || izleyen ? acEmri : ekranAcar()) && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t] && !(t === "kanal" && izleyen && !izleyen.fikir));
   // "Bugün kaç video yapabiliriz" paranın hesabıdır, günlük sınır bilgisi değil; "günde kaç video yüklemeliyim" bilgidir.
   const sayilacak = tur_.hesap && (/\d/.test(metin) || /ka[cç]\s+dakika(?:da|ya)?\s+(?:bit|s[uü]r|haz[ıi]r|[cç][ıi]k|ol)/iu.test(metin) || (/ka[cç]\s+(?:tane\s+)?video\s+(?:daha\s+)?(?:yapabil|yapar[ıi]z|[cç][ıi]kar(?:t?abil|[ıi]r[ıi]z)?|[uü]retebil|[uü]retir[iı]z)/iu.test(metin) && !/g[uü]nde(?!\p{L})/iu.test(metin)));
+  // Benzerlikle bulunamayan ya da zayıf bulunan konuyu küçük model seçer. Yanıt gelmezse eldeki kalır.
+  const secilir = !env.YETKI && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && konuSorulur(metin);
+  const secim = secilir ? await konuSec(env, metin) : null, secilen = Boolean(secim?.length) && secim[0].karsilik !== bildigi[0]?.karsilik;
+  if (secilen) bildigi = [...secim, ...bildigi.filter((x) => x.puan >= ZAYIF).slice(0, 1)]; // ikisi de olabilirse ikisi de yazılır, cümleyi yanıtlayan model seçer
+  else if (secim && !secim.length && bildigi[0]?.puan < ZAYIF) bildigi = [];
   const yalnizBilgi = bildigi.length > 0 && yalnizSoru && !sayilacak;
   const yalnizHesap = !yalnizBilgi && cikan.length > 0 && yalnizSoru && !VIDEO_EMRI.test(metin) && (Boolean(izleyen) || hesapSorusuMu(metin));
   const hazirYanit = gunluk && gunluk !== "baglanti" ? kayitta.length > 0 : kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
@@ -1488,9 +1501,11 @@ export async function asistanYanitla(o, yazi) {
     satirlar.push(cikan.join(" "));
     bitti = true;
   } else if (yalnizBilgi || yalnizHesap) {
-    const m = await sor(env, [sistem, durum, ...onceki, { ...istek, content: istek.content + (yalnizBilgi ? soruNotu(bildigi) : hesapNotu(cikan)) }], null, dusunmeSonu, BILGI_MODELLERI);
+    const m = await sor(env, [sistem, durum, ...onceki, { ...istek, content: istek.content + (yalnizBilgi ? soruNotu(bildigi, secilen) : hesapNotu(cikan)) }], null, dusunmeSonu, BILGI_MODELLERI);
     const cevap = m ? kimliksiz(sade(m.content), d).trim() : "", olur = cevap.length > (yalnizBilgi ? 30 : 5) && !/^[{[]/.test(cevap) && !bilemedi(cevap) && !YAPAMAM.test(cevap) && (yalnizBilgi || sayilarTutar(cevap, `${cikan.join("\n")}\n${durum.content}\n${metin}`));
-    if (yalnizBilgi || !/^\W*H[İI]K[AÂ]YE/iu.test(cevap)) {
+    // Yapay zekânın seçtiği konu soruyu yanıtlamıyorsa (yalnız 0 yazar) söz her zamanki yoldan gider.
+    if (secilen && !olur) { const ornek = sozMetni(metin); if (harf + ornek.length <= ISTEK_HARF) durum.content += ornek; }
+    else if (yalnizBilgi || !/^\W*H[İI]K[AÂ]YE/iu.test(cevap)) {
       satirlar.push(olur ? cevap : yalnizBilgi ? bildigi[0].karsilik : cikan.join("\n"));
       bitti = true;
     }

@@ -5,6 +5,7 @@ import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import { asistanZamanlayici, istenenSahneler, kimliksiz, kodlu, soylenenSira, yazilanSahne, YAZIYLA_BASILAN } from "../video/telegram/asistan.js";
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
+import { BILGI } from "../video/telegram/bilgi_defteri.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
 import { izleyiciSorusu } from "../video/telegram/izleyici.js";
@@ -26,9 +27,9 @@ const arac = (name, args) => ({ tool_calls: [{ id: "c1", type: "function", funct
 const yap = (...islemler) => arac("yap", { islemler });
 
 /** yanitlar: asistanın sırayla vereceği yanıtlar (işlevse isteği görüp yanıtlar); null = model çöktü. senaryoBekle: ilk senaryo bu söz çözülene kadar yazılır. */
-function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], senaryo = paket(2), acik = false, kvSiniri = false, ytKapali = false } = {}) {
+function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], konu = 0, senaryo = paket(2), acik = false, kvSiniri = false, ytKapali = false } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const kayit = { tg: [], runpod: [], ai: [], yt: [], senaryo: [] };
+  const kayit = { tg: [], runpod: [], ai: [], yt: [], senaryo: [], konu: [] };
   const sonYazma = new Map();
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
@@ -56,6 +57,7 @@ function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], senaryo = paket(
     }
     if (url.includes("runpod.io")) return runpodTaklit(url, init, kayit.runpod, { pods });
     if (url.includes("groq.com")) {
+      if (govde.messages[0].content.startsWith("Topics a Turkish")) return kayit.konu.push(govde), j(konu === null ? { error: { message: "rate limit" } } : { choices: [{ message: { content: String(konu) } }] }); // sorunun bilgi defterindeki konusunu seçen kısa çağrı
       if (govde.messages[0].content.startsWith("Sen Mert'in Telegram botundaki")) {
         kayit.ai.push(govde);
         let y = yanitlar.shift();
@@ -1338,6 +1340,27 @@ test("bilgi sorusu iş sanılmaz: yalnız soru sorulunca araç verilmez, model y
     await b.yaz("eller niye bozuk çıkıyo sen napıyosun bunun için");
     assert.match(b.metinler(), /çizim modellerinin en zayıf yeridir/, String(kotu));
     assert.equal(b.kayit.senaryo.length, 0);
+  }
+  // Benzerlikle bulunmayan söyleyişin konusunu küçük model seçer; yanıtlayan model "0" derse ya da konu yoksa söz her zamanki araçlı yoldan gider.
+  const reels = "reels e nasıl atıcaz", tiktok = BILGI.findIndex(([x]) => x.startsWith("tiktok nasıl")) + 1;
+  const sec = kur({ konu: tiktok, yanitlar: ["TikTok ve Instagram, Buffer adlı ücretsiz hizmet üzerinden gider."] });
+  await sec.yaz(reels);
+  assert.equal(sec.kayit.konu.length, 1);
+  assert.match(sec.kayit.ai[0].messages.at(-1).content, /Buffer adlı[^]*yalnız 0 yaz/);
+  assert.ok(!sec.kayit.ai[0].tools);
+  assert.match(sec.metinler(), /Buffer adlı ücretsiz hizmet/);
+  for (const [konu, yanitlar] of [[tiktok, ["0", "Genel yanıt."]], [0, ["Genel yanıt."]], [null, ["Genel yanıt."]], ["bilmem", ["Genel yanıt."]]]) {
+    const b = kur({ konu, yanitlar: [...yanitlar] });
+    await b.yaz(reels);
+    assert.match(b.metinler(), /Genel yanıt/, String(konu));
+    assert.ok(b.kayit.ai.at(-1).tools, String(konu));
+    assert.equal(b.kayit.ai.length, yanitlar.length);
+  }
+  // Emir, tek video, kesin bilinen soru ve kayıttan yanıtlanan söz için konu sorulmaz.
+  for (const soz of ["altyazıyı kapatabilir misin", "bu videonun müziği niye böyle", "pod kapanınca videolar gider mi", "bugün kaç video çıktı", "tamam"]) {
+    const b = kur({ yanitlar: ["Tamam.", "Tamam."] });
+    await b.yaz(soz);
+    assert.equal(b.kayit.konu.length, 0, soz);
   }
   // Öneri de istiyorsa araçlar durur; soruyu iş sanan çağrı geri döner, bilgi yeniden hatırlatılır.
   for (const [soru, yanlis] of [["sence eller niye bozuk çıkıyo", { is: "sorun_bildir", metin: "el bozuk" }], ["sence video nasıl yapılıyo", { is: "video_ekle", konu: "Video nasıl yapılır" }], ["sence pod kapanınca videolar gidiyo mu", { is: "ekran", deger: "videolar" }]]) {
