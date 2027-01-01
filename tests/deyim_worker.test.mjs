@@ -49,6 +49,13 @@ test("konu yalnız bir duygunun adıysa gözle görülen bir işe çevrilir", ()
   assert.match(soyutSatiri("ihanet ve intikam", ilk), /güvenilen kişinin.*elindekini bırakır/);
   for (const k of ["aşk mektubu bulan postacı", "ölüm vadisi", "zaman makinesi", "sır tutan papağan", "barış isimli çocuk", "korku filmi izleyen çocuk", "adalet sarayı", "sabır taşı", "hırsız", "özgürlük heykeli", "bir adam", "güvercin", "güvenlik görevlisi", "", undefined]) { assert.deepEqual(soyutlar(k), [], k); assert.equal(soyutSatiri(k), "", k); }
   // Her işin üç örneği vardır, tırnak ve ünlü kapanış yoktur.
-  assert.match(hikayeIstegi("yalnızlık", TARZLAR.duygu, { sahne: 3 }), /Konu yalnız bir duygunun adıdır/);
-  assert.doesNotMatch(hikayeIstegi("Yaşlı balıkçı ağını çeker", TARZLAR.duygu, { sahne: 3 }), /duygunun adıdır/);
+  assert.match(hikayeIstegi("yalnızlık", TARZLAR.duygu, { sahne: 3 }), /Konu yalnız bir duygunun ya da kavramın adıdır/);
+  assert.doesNotMatch(hikayeIstegi("Yaşlı balıkçı ağını çeker", TARZLAR.duygu, { sahne: 3 }), /duygunun ya da kavramın adıdır/);
+});
+
+test("kavramla yazılan konu da gözle görülen bir işe çevrilir; sahibi yazılan duyguda o kişi kalır", () => {
+  const ilk = (d) => d[0];
+  for (const [k, iz] of [["Gurbet", /evden bir şey gelir/], ["alın teri", /işin büyümesinden/], ["öfke", /kimseye vurulmaz/], ["Komşuluk", /boş dönmez/], ["hayatın anlamı", /sözle sorulmaz/], ["ilham veren bir başarı hikayesi", /üçüncüde/], ["savaş ve barış", /silah ve yara yoktur/], ["Zenginlik ve fakirlik", /eksiği azı olan.*onurlu/], ["Çocuklar için paylaşmanın önemi", /karşılık beklemeden/], ["zamanın değeri", /aynı açıdan/], ["sevginin gücü", /bir emekle/], ["büyüklere saygı", /yer açmaktan/], ["akran zorbalığı", /vurarak gösterilmez/], ["hüzünlü bir aşk hikayesi", /yapılan işten/], ["baba özlemi", /gidenin eşyasına/]]) assert.match(soyutSatiri(k, ilk), iz, k);
+  for (const k of ["Yaşlı adamın yalnızlığı", "askerin özlemi", "Bir babanın fedakarlığı", "balıkçının umudu", "Yaşlı bir annenin sabrı"]) assert.match(soyutSatiri(k, ilk), /^Konu bir kişinin duygusudur: o kişi her sahnede kahramandır/, k);
+  for (const k of ["emekli", "huzurevi", "Şükrü", "Yasin", "emanetçi", "meraklı kedi", "hayat kurtaran itfaiyeci", "aile fotoğrafı", "okul servisi", "evlilik teklifi", "savaş", "savaş pilotu", "denizin öfkesi", "dağın sessizliği", "fırtınanın gücü", "kadının kedisi", "temizlik işçisi", "trafik polisi", "iyi", "komik"]) assert.deepEqual(soyutlar(k), [], k);
 });

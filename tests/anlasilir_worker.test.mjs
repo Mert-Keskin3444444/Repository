@@ -1,7 +1,7 @@
 // Görüntü modeline giden metin tek okumada anlaşılır mı? Örnekler 31 Aralık 09:00 denemesinin (b5t229ac, "Kenan sel sularında") kendi metnidir.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sizintidaCanli, sondaCanli, kolAgziIzi, tuysuzEsya, suCekilmez, saklananDegisir, yaklasanYagis, anlikTarif, omuzdakiCanli, cocukluktanHayvan, yoldasaKarsi, yiyecektenKagit, hamurElde, ustuneBasilan, saplananHayvan, kacakArac, gelenKadrajda, gorunmeyenAmac, hayvaniTarifle as atiTarifle, ayagindakiniDiken, cocukBoyu, yoldasBastan, butunCalgi, donenKamera, akanEsya, tekereIten, firinaGiren, bekleyenCocuk, sudaSuren, kurekIkiElle, kolKumasi, duraninHayvani, sutunIple, gorunenIp, kalabalikEli, agIgnesi, dizindeKalir, tekEsya, binilenEsya, sonundaSaglam, pesindekiSuru, yolUzanir, ayriCanli, bagliEsya, buzdaKalan, gozleGorulen, halattaAsili, devralanTutar, kolayDegil, dizdekiEsya, calgiCenede, eldekiDurmaz as eldekiKalkar, halDegisen as halDonen, dikDuran, sandalyeMasasi, dalanKus, iciSonraAcilir, sargiliUcus, yerindeYon, suyunBoyu, gogeBakan, sahipsizEl, yanindakiKisi, elleTutulan, suCanlisi, hayvanKahraman, iceriGiren, OLAY_YERI_YAZILI, engelineAykiri, deriToynak, kimlerKadrajda, olaniSoran, sureliGecmis, durmayanSoru, giysiYokSoz, olayinYeri, ondaliksiz, turu, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan, turkceEsya } from "../video/telegram/anlasilir.js";
+import { mutfaktaGecen, kullanirkenElde, bilinenSon, sargiliHayvan, yumakHalkasi, bagiGorunur, sizintidaCanli, sondaCanli, kolAgziIzi, tuysuzEsya, suCekilmez, saklananDegisir, yaklasanYagis, anlikTarif, omuzdakiCanli, cocukluktanHayvan, yoldasaKarsi, yiyecektenKagit, hamurElde, ustuneBasilan, saplananHayvan, kacakArac, gelenKadrajda, gorunmeyenAmac, hayvaniTarifle as atiTarifle, ayagindakiniDiken, cocukBoyu, yoldasBastan, butunCalgi, donenKamera, akanEsya, tekereIten, firinaGiren, bekleyenCocuk, sudaSuren, kurekIkiElle, kolKumasi, duraninHayvani, sutunIple, gorunenIp, kalabalikEli, agIgnesi, dizindeKalir, tekEsya, binilenEsya, sonundaSaglam, pesindekiSuru, yolUzanir, ayriCanli, bagliEsya, buzdaKalan, gozleGorulen, halattaAsili, devralanTutar, kolayDegil, dizdekiEsya, calgiCenede, eldekiDurmaz as eldekiKalkar, halDegisen as halDonen, dikDuran, sandalyeMasasi, dalanKus, iciSonraAcilir, sargiliUcus, yerindeYon, suyunBoyu, gogeBakan, sahipsizEl, yanindakiKisi, elleTutulan, suCanlisi, hayvanKahraman, iceriGiren, OLAY_YERI_YAZILI, engelineAykiri, deriToynak, kimlerKadrajda, olaniSoran, sureliGecmis, durmayanSoru, giysiYokSoz, olayinYeri, ondaliksiz, turu, isiyleAnilan, kalabalikGelir, kapaliGoz, oburuGorunur, tekRenkGiysi, saatinIcinde, olaydakiHayvan, kasGorunmez, nazikDokunan, nazikDokunanHikaye, konuyaBakan, agirIten, cumleliYaz, disaridaOcak, duyulanSes, esyaRengi, tekIsliKol, duserekBiten, trenRayda, rayinYaninda, rayYaniKare, basrolYerinde, konanBalon, acikKokpit, ipucuKalir, pervaneCeviren, gorunmeyenUcus, inmisUcak, kapininOnu, kasabayaVaran, kacanaDogru, acilanYol, adsizEsya, adsizHayvan, adsizYavru, aletiElinde, ANLASILIR, anlasilirSatiri, asiliEl, ayagindaki, ayakkabili, ayaklaEzen, benzetmesiz, birlikteTutan, bosAlet, bosCikan, boslukAdi, boynundaki, catlaktakiCanli, cekenHayvan, cocukKadraji, cocukYaninda, cozulenKosum, cuvalBezi, davulDerisi, dizindekiIs, dogruKat, dolanEsya, dostaVuran, dovusKaresi, duranEsya, dururkenVerir, dusuncesiz, duzelenEsya, duzTas, eldekiBoyu, eldekiDurmaz, eldeKullanilan, esyaCikanKisi, fidanDestegi, gizliGoz, golgeKisi, golgeliYan, gomuluTandir, gorunmeyenVarlik, gorunmeyenYakin, gorunmeyenYoldas, gorusAcik, halDegisen, havalanan, havasizdaAcar, hayvaniTarifle, icineSigan, ikiKezYanda, ikiYerde, ipKalinligi, kalabalikYapar, kalanSuru, kalasKoprusu, kaldirilanYuk, kalpSozu, kapananDelik, karayaCeken, kayanGemi, kayanTekne, kayipEsya, kayissiz, kendiKumasi, kendindenKalan, kendiTasmasi, kendiYani, kirilanDunya, kirisikBelirmez, kokusuz, kosanaYetisen, kovalananKarede, kovalayanAraba, tersBinen, kucaktaki, kucaktanUzanan, kumesiz, kurtarilmayan, notsuz, numaraliKisi, olcusuz, olmayanUcurum, olumsuzsuz, ondekiTakip, orulenDal, pisenHamur, renkliEsya, renkNotsuz, renksiz, sadeEsya, sapindanTutan, sessiz, SIG_IS, sigCukur, sigDere, solanIleTaze, soyutHedef, sozuBitir, sudanKurtarilan, surenAtes, suruSuren, suSeviyesi, tasitKadraji, tavanYukarida, tehlikeyeAtan, tekBasina, tekKapi, tekKezOlcek, tekTasma, tekYon, tekYonluIsik, tepkiyiYaz, tersHediye, tersineKurtaran, tokmakla, ucluKadraj, ucOzne, ucurtmaIpi, ulasilanEl, ustUcuElde, ustundenAlinan, varilmayanYer, varlikKarede, vurulanKarede, yanlariUyan, yarimKalanIs, yerdekineSarilan, yeriDegisen, yerindeGeren, yerindekiAski, yerindenKalkan, turkceEsya } from "../video/telegram/anlasilir.js";
 import { hamleCekirdegi, HAMLELER, karisikKonu, yakininYasi, YALIN_KONU } from "../video/telegram/konu.js";
 
 const islemciMs = () => process.cpuUsage().user / 1000; // duvar saati değil işlemci süresi: dolu makinede boşuna kalmasın
@@ -2813,4 +2813,68 @@ test("kol ağzındaki ince iz yakaya ya da göğse geçer, beze kedi kılı yaz�
   const su = (dunya, prompt) => suCekilmez({ dunya, sahneler: [{ prompt }] }).sahneler[0].prompt;
   assert.equal(su("A small wooden boat.", "The hull steadies and the rising water recedes back into the sea. He smiles."), "The hull steadies and the water inside the boat lies still. He smiles.");
   assert.equal(su("A sandy beach at low tide.", "The water recedes back into the sea."), "The water recedes back into the sea.");
+});
+
+test("yumak bileğe bağlanmaz, bağlayan iplik son karede adıyla kalır, sırığın tek adı vardır, fidan yatmaz (251. deneme)", () => {
+  const B = "A man in a green jacket; a ball of bright orange wool yarn is tied around his left wrist.";
+  const film = (...m) => ({ karakter: B, dunya: "An open garden. The young sapling lies on the left, a sturdy wooden stick stands on the right.", nesne: { ad: "the wool yarn", tarif: "a thick ball of bright orange wool yarn" }, sahneler: m.map((prompt) => ({ prompt, olay: "", yer: "" })) });
+  assert.equal(yumakHalkasi(film("He kneels.")).karakter, "A man in a green jacket; a loop of bright orange wool yarn is tied around his left wrist.");
+  for (const k of ["A woman with a ball of wool yarn in her basket.", "A boy; a red silk ribbon is tied around his wrist.", "A man holding a ball of string."]) assert.equal(yumakHalkasi({ ...film("He kneels."), karakter: k }).karakter, k);
+  const f = film("He wraps the wool yarn around the sapling and the wooden stick.", "He pulls the wool yarn tight.", "He watches the sapling, now secured to the wooden stick. He smiles.");
+  assert.equal(bagiGorunur(f).sahneler[2].prompt, "He watches the sapling, now secured to the wooden stick with the wool yarn. He smiles.");
+  // İlk sahnede, ipliği zaten anan sahnede, bağlayıcı olmayan eşyada söz eklenmez.
+  for (const g of [film("The sapling is tied to the stick.", "He waits."), film("He holds the wool yarn.", "The sapling is tied to the stick, the yarn taut."), { ...film("He holds the wrench.", "The dog is tied to the post."), nesne: { ad: "the wrench" } }]) assert.deepEqual(bagiGorunur(g).sahneler, g.sahneler);
+  const q = fidanDestegi(f, "Genç bir bahçıvan, fırtınada eğilen fidanı yün iplikle sopaya bağlar.");
+  assert.match(q.dunya, /The waist-high young sapling stands on the left, a thick wooden stake stands upright in the soil right beside the sapling\./);
+  assert.equal(q.sahneler[0].prompt, "He wraps the wool yarn around the sapling and the wooden stake.");
+  assert.equal(dikDuran(film("He waits.")).dunya.includes("sapling stands on the left"), true);
+});
+
+// 252. yerel deneme: "the bandaged paw" ayrı eşya sanılıyordu, köpek ilk iki sahnede sargısızdı; kardeşle başlayan sahnede "his shoulders" kardeşin omzuydu, son sahnede köpek yere inmişti.
+test("sargılı pati hayvanın üstündedir, taşınan hayvan taşıyanın omzunda kalır", () => {
+  const KAM = " Medium wide shot, 35mm.", yap = (nesne, ucPrompt) => ({ karakter: "A man in his late 30s, sturdy build, wearing a long charcoal wool coat.", ikinci: { ad: "the little brother", tarif: "a young man in his early 20s, messy blonde hair." }, ucuncu: { ad: "the dog", tarif: "a medium-sized golden retriever with thick honey-colored fur." }, nesne, sahneler: [
+    { olay: "Yorgun gezgin sırtındaki köpeği taşırken dik yokuşu tırmanır.", prompt: "The weary traveler climbs the steep incline toward the top." + KAM },
+    { olay: "Gezginin kardeşi gezginin yanına gelir.", prompt: "The little brother approaches the traveler from the bottom of the hill. His expression shifts to deep concern." + KAM },
+    { olay: "Kardeşi, gezginin omzunun üstünde hareketsiz yatan köpeğin sargılı patisini fark eder.", prompt: ucPrompt + KAM }] });
+  const pati = { ad: "the bandaged paw", tarif: "a small white cotton bandage wrapped around a golden furry paw." }, son = "The weary traveler pauses on the stone street, the little brother beside him, the dog resting near them.";
+  const s = sargiliHayvan(yap(pati, son));
+  assert.equal(s.nesne, undefined);
+  assert.equal(s.ucuncu.tarif, "a medium-sized golden retriever with thick honey-colored fur, a clean white cotton bandage wrapped around its front left paw.");
+  for (const p of [yap({ ad: "the white bandage", tarif: "a strip of cotton." }, son), yap(pati, "The weary traveler wraps the white cotton around the dog's paw."), yap(undefined, son), { ...yap(pati, son), ucuncu: { ad: "the boy", tarif: "a small boy" } }]) assert.equal(sargiliHayvan(p), p);
+  const r = omuzdakiCanli(s).sahneler.map((x) => x.prompt);
+  assert.match(r[0], /The dog lies across (?:his|the weary traveler's) shoulders/);
+  assert.match(r[1], /^The little brother approaches [^.]*\. His expression shifts to deep concern\. The dog lies across the weary traveler's shoulders, behind the neck/);
+  assert.match(r[2], /the dog lying across the weary traveler's shoulders, its legs hanging down over the chest\./);
+  const yerde = yap(undefined, son); yerde.sahneler[2].olay = "Kardeşi köpeğin patisine bakar."; // olay omuzda demiyorsa yazarın koyduğu yer kalır
+  assert.match(omuzdakiCanli(yerde).sahneler[2].prompt, /the dog resting near them/);
+});
+
+test("son söz konunun nedenini geri söylüyorsa yeni bir şey öğretmez", () => {
+  const konu = "Yorgun bir gezgin, kardeşi ve köpeğiyle eski kentin taş sokağında ayağı incinen köpeği sırtında taşıyarak dik yokuşu çıkar.";
+  assert.ok(bilinenSon(konu, "Çünkü köpeğin ayağı incinmişti."));
+  for (const x of ["Çünkü köpek onu karda bulmuştu.", "Köpeğin ayağı incinmişti.", "Çünkü köpek.", "", undefined, "Çünkü evde altı yavrusu bekliyordu."]) assert.ok(!bilinenSon(konu, x), x);
+  assert.ok(!bilinenSon("Küçük çocuk son ekmeğini saklar", "Çünkü kardeşi okuldan aç dönecekti."));
+});
+
+test("mutfakta geçen sahne metro peronunda çizilmez, kesen bıçak eldedir (42. paket, 254. deneme)", () => {
+  const Y = "Inside the modern subway station", D = "Interior of a modern, sterile subway station with brushed steel pillars. The platform stands on the right.";
+  const yap = (dunya, son, nesne = { ad: "the old kitchen knife", tarif: "an aged metal kitchen knife inside a worn, dark brown leather sheath." }) => ({ dunya, nesne, sahneler: [
+    { yer: Y, prompt: "He walks through the subway station, both of his arms wrapped tightly around the old kitchen knife." },
+    { yer: Y, prompt: "He stands by the cold steel door of a modern kitchen entrance. The sterile station background is out of focus. He sighs." }, { yer: Y, prompt: son }] });
+  const SON = "He places the old kitchen knife on a bright, polished steel countertop and cuts a fresh green vegetable.";
+  const q = mutfaktaGecen(yap(D, SON)).sahneler;
+  assert.equal(q[0].yer, Y);
+  for (const x of q.slice(1)) assert.match(x.yer, /^Elsewhere, inside a working kitchen, a long steel countertop/);
+  assert.equal(q[1].prompt, "He stands by the cold steel door of a modern kitchen entrance. He sighs.");
+  for (const f of [yap("Interior of a busy train station restaurant.", SON), yap("Interior of a rustic kitchen, wooden counters.", SON), yap(D.replace("subway station", "greenhouse"), SON)]) assert.equal(mutfaktaGecen(f), f);
+  const k = kullanirkenElde(yap(D, SON));
+  assert.equal(k.sahneler[2].prompt, "He cuts a fresh green vegetable on a bright, polished steel countertop with the bare blade of the old kitchen knife, its empty leather sheath lying beside the board.");
+  assert.match(k.sahneler[0].prompt, /around the old kitchen knife in its leather sheath\.$/);
+  assert.equal(k.nesne.tarif, "an aged metal kitchen knife with a worn, dark brown leather sheath.");
+  const durur = yap(D, "He places the old kitchen knife on the countertop and smiles.");
+  assert.deepEqual(kullanirkenElde(durur), durur);
+  const firca = kullanirkenElde(yap(D, "She sets the brush on the canvas and paints a red poppy.", { ad: "the brush", tarif: "a thin brush." }));
+  assert.equal(firca.sahneler[2].prompt, "She paints a red poppy on the canvas with the brush.");
+  const masa = yap(D, "He lifts the vase.", { ad: "the blue vase", tarif: "a blue vase in a case." });
+  assert.equal(kullanirkenElde(masa), masa);
 });
