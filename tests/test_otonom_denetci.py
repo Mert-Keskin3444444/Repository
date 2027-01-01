@@ -2733,3 +2733,13 @@ def test_kapiyi_itenin_eli_kapida_mi():
     assert d.onarim_metni(bas, soru, torun) == ""          # kare baştan çizilir
     assert d.ESIK["itis"] == 0.70 and not any(q[0] == "itis" for q in d.sahne_sorulari(bas, "He leans against the door and eats an apple. Medium shot."))
     assert ("itis", "Is the woman facing a closed door with her hands on it?", True) in d.sahne_sorulari("A woman in her forties, wearing a red coat. A street.", yalniz.replace("He", "She").replace("his", "her"))
+
+
+def test_telsizden_gelen_ses_kisi_sorusunu_dusurmez():
+    """86. tur (1 Ocak): "A voice crackles from the receiver" diyen sahnede ses başkası sanılıp kişi sorusu düşüyordu; "the lad" çocuk kahramanın kendisidir."""
+    kasif = "A polar explorer in her late thirties, red braid, wearing a dark blue parka, black snow trousers and grey fur boots. A cracked ice field."
+    turler = {t for t, *_ in d.sahne_sorulari(kasif, "A voice crackles from the radio. The explorer raises the antenna. Medium shot, eye-level, static shot.")}
+    assert "kisi" in turler
+    assert "kisi" not in {t for t, *_ in d.sahne_sorulari(kasif, "A voice answers from the dark. A man steps out of the tent. Medium shot, eye-level, static shot.")}
+    ulak = "A messenger boy of about thirteen, black hair, wearing a red tunic and straw sandals. A rope bridge over a canyon."
+    assert "kisi" in {t for t, *_ in d.sahne_sorulari(ulak, "The lad leans on the railing and laughs. Medium shot, eye-level, static shot.")}
