@@ -174,8 +174,10 @@ HAYVANLAR = (
      "vulture magpie rooster hen duck goose peacock hummingbird finch canary macaw toucan pelican flamingo chicken chick duckling ostrich kingfisher woodpecker nightingale "
      "albatross emu quail pheasant wren bird songbird parakeet osprey blackbird bluebird cockatoo cockatiel budgie lovebird goldfinch kestrel hoopoe condor puffin partridge "
      "cuckoo starling jackdaw egret ibis cormorant buzzard hornbill turkey "
+     "cygnet gosling petrel skua guillemot bittern kookaburra cockerel bantam dodo frigatebird "
      "shoebill cassowary gander loon grouse spoonbill oystercatcher curlew lapwing sandpiper tern gannet quetzal oriole mynah myna lyrebird roadrunner bullfinch chaffinch nuthatch thrush plover lorikeet"),
-    ("fur", ", standing on all fours", "wolf fox dog sheepdog wolfdog bulldog puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
+    ("fur", ", standing on all fours", "wolf fox dog sheepdog wolfdog bulldog colt filly heifer vixen leveret bullock zebu dromedary gnu hartebeest eland springbok bushpig genet hyrax ratel dhole numbat bilby "
+     "bandicoot loris bushbaby puppy cat kitten lion lioness tiger tigress bear horse stallion mare foal deer stag "
      "doe fawn rabbit hare mouse rat squirrel hedgehog leopard panther cheetah lynx badger otter raccoon goat sheep ram lamb cow bull "
      "bison camel donkey hyena jackal coyote husky moose elk pony mule llama alpaca buffalo reindeer antelope gazelle calf hamster gerbil chipmunk weasel ferret skunk "
      "beaver poodle terrier corgi jaguar cougar puma dingo ewe ox yak wombat meerkat mongoose opossum possum anteater platypus "
@@ -711,6 +713,9 @@ def tek_kollu(metin: str) -> str:
     cumleler = re.split(r"(?<=[.!?])(?= )", metin)
     for i, c in enumerate(cumleler):
         if not re.match(r"\s*(?:an?|the)\s", c, re.I) or not (bulunan := [m for kalip in _TEK_KOL for m in kalip.finditer(c)]):
+            continue
+        # "the puppet, a wooden king puppet with a missing arm" (Praglı kuklacı, 1 Ocak): kuklaya pantolon cebi yazılıyordu
+        if re.search(r"\b(?:puppet|marionette|doll|figurine|statue|statuette|figure|toy|teddy|robot|android|droid|mannequin|dummy|scarecrow|snowman|clock|chair|armchair|sofa)\b", re.split(r"\b(?:with|wearing)\b", c)[0], re.I):
             continue
         for kalip in _TEK_KOL:
             c = kalip.sub("", c)
@@ -1282,7 +1287,8 @@ _ISI_OLAN = (r"acrobat|performer|dancer|clown|magician|violinist|pianist|captain
 _ESKI_USTA = (r"shepherd|herdsman|fisherman|sailor|farmer|baker|blacksmith|carpenter|tailor|potter|hunter|miner|musician|violinist|pianist|painter|teacher|soldier|captain|boatman|ferryman|weaver|beekeeper|"
               r"gardener|watchmaker|clockmaker|cobbler|shoemaker|miller|woodcutter|lumberjack|cook|master|wizard|monk")
 _YAVRU_ADI = {"pup", "puppy", "kitten", "cub", "kit", "foal", "lamb", "calf", "chick", "nestling"}
-_AILE_KISA = {"father": r"(?:Dad|Daddy|Papa)", "mother": r"(?:Mom|Mommy|Mum|Mummy|Mama)", "grandfather": r"(?:Grandpa|Grandad|Granddad|Gramps)", "grandmother": r"(?:Grandma|Granny|Nana)"}
+_AILE_KISA = {"father": r"(?:Dad|Daddy|Papa)", "mother": r"(?:Mom|Mommy|Mum|Mummy|Mama)", "grandfather": r"(?:Grandpa|Grandad|Granddad|Gramps)", "grandmother": r"(?:Grandma|Granny|Nana)",
+              "grandma": r"(?:Granny|Nana)", "granny": r"(?:Grandma|Nana)", "grandpa": r"(?:Grandad|Granddad|Gramps)", "grandad": r"(?:Grandpa|Gramps)"}
 
 
 def _es_adiyla(metin: str, ikinci: str) -> str:
@@ -1383,6 +1389,8 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
         cinsi = r"man|guy|figure|boy" if _ERIL.search(tarif) else r"woman|lady|figure|girl" if _DISIL.search(tarif) else "figure"
         metin = re.sub(rf"\b(the)\s+(?:{cinsi})\s+in\s+(red|blue|green|black|white|yellow|orange|grey|gray|brown|purple|pink)(?=\s*[.,;!]|\s+(?:\w+ly\s+)?[a-z]+s\b)", lambda x: f"{x[1]} {m[1].strip()}" if (g := re.compile(
             rf"\b{x[2]}\b(?!\s+(?:[\w-]+\s+)?(?:hair|beard|eyes|mustache|braids?|curls|ponytail))", re.I)).search(tarif.split("wearing", 1)[-1]) and not g.search(oteki.replace(tarif.rstrip(". "), " ")) else x[0], metin, flags=re.I)
+    # "The maid brings a little box" (Kyoto'daki çay ustası, 1 Ocak): "the servant girl" hizmetçidir
+    sozler += ["maid"] * bool(re.match(r"(?:servant|serving|kitchen|chamber)\s*(?:girl|maid|woman)\b", m[1], re.I) and not re.search(r"\bmaids?\b", oteki.replace(tarif.rstrip(". "), " "), re.I))
     sozler += [y for x in _MESLEK_ESI if x[0] == m[1].split()[-1].lower() for y in x[1:] if not re.search(rf"\b{y}\b", oteki, re.I)] if not hayvan else []
     # "The redhead stands up and holds out a crumpled bill" (motorcu kadın ve otostopçu, 1 Ocak): saç rengiyle anılan, filmde o saçın tek sahibidir
     sozler += [y for y, izi in (("redhead", r"(?:red|ginger|copper|auburn)"), ("blonde", r"(?:blonde?|golden)")) if not hayvan and re.search(rf"\b{izi}(?:-haired\b|\s+(?:[\w-]+\s+){{0,2}}?)(?:(?<=haired)|hair|curls|"
@@ -2263,6 +2271,23 @@ def cinsini_yaz(sahneler: list[str]) -> list[str]:
     if _insan(bas) != 1 or _CINSI_YAZILI.search(_cumleler(bas)[0]) or not re.match(r"an?\s", ad, re.I):
         return sahneler
     zamir = {z.lower() in ("she", "her") for o, t in zip(ozel, ikinci_ayir(sahneler)[1]) if not t for z in re.findall(r"\b(?:she|her|he|his|him)\b", o, re.I)}
+    # "The navigator shakes his head" (yıldız okuyan kılavuz, 1 Ocak): her sahnede torunu da olunca cinsi yazılmıyordu. "The physician wipes her brow" hastanınki olabilir: yan kişilerde olmayan
+    # cinsin zamiri ya da yalnız insanın kendine yaptığı hareket sayılır
+    if not zamir and not re.search(r"\b(?:\w*beard(?:ed)?|mo?ustached?|goatee|sideburns|whiskers)\b", _cumleler(bas)[0], re.I):
+        yanlar = {y for s in sahneler for y in re.findall(r"(?:Second|Third)\s+character:\s+([^.]+)", s, re.I)}
+        yan = "|".join(re.escape(re.sub(r"^the\s+", "", y.split(",")[0], flags=re.I)) for y in yanlar)
+        for o in ozel:
+            for x in _cumleler(o):
+                if re.match(rf"The\s+(?:old\s+|young\s+)?(?:{'|'.join(map(re.escape, adlari(bas)))})\s", x) and not (yan and re.search(rf"\b(?:{yan})\b", x, re.I)):
+                    for z in re.findall(r"\b(?:his|her|himself|herself)\b(?!\s+to\b)", x, re.I):
+                        kadin = z.lower() in ("her", "herself")
+                        # "takes off her clogs" (gece hemşiresi, 1 Ocak): giydiği yalnız kendi tarifinde yazıyorsa onundur
+                        giydigi = re.search(rf"\b{z}\s+(?:own\s+)?(?:[a-z]+\s+)?([a-z]{{3,}})\b", x, re.I)
+                        giysisi = giydigi and re.search(rf"\bwearing\b.*\b{giydigi[1]}\b", _cumleler(bas)[0], re.I) and not re.search(rf"\b{giydigi[1]}\b", " ".join(yanlar), re.I)
+                        if giysisi or yanlar and all((_ERIL if kadin else _DISIL).search(y) and not (_DISIL if kadin else _ERIL).search(y) for y in yanlar) or re.search(
+                                rf"\b(?:(?:shakes|nods|bows|tilts|scratches|clenches|raises|lowers|puts)\s+{z}\s+(?:head|hands?|arms?|chin|fists?)|holds\s+{z}\s+breath|with\s+{z}\s+(?:mouth|eyes)\s+"
+                                rf"(?:open|closed|shut)|(?:onto|on|to)\s+{z}\s+(?:knees|back))\b", x, re.I):
+                            zamir.add(kadin)
     if len(zamir) != 1:
         return sahneler
     yeni = re.sub(r"^an?\s", f"{ad[0]} {'fe' if zamir.pop() else ''}male ", ad, flags=re.I)
@@ -2287,13 +2312,16 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "astronomer scholar stargazer", "griot musician singer storyteller bard", "envoy diplomat ambassador emissary",
                                    "sculptor artist", "carpenter craftsman woodworker joiner",
                                    "blacksmith smith craftsman", "soldier veteran warrior fighter",
-                                   "king ruler monarch sovereign", "queen ruler monarch sovereign", "pupil student schoolboy schoolgirl",
+                                   "king ruler monarch sovereign", "queen ruler monarch sovereign", "pupil student schoolboy schoolgirl apprentice",
                                    "emperor ruler monarch sovereign", "sultan ruler", "scholar academic",
                                    "pasha nobleman governor ruler lord", "vizier nobleman minister", "lord nobleman", "noble lord nobleman", "nobleman lord noble", "senator politician statesman",
-                                   "charioteer soldier driver warrior", "ronin swordsman warrior samurai", "smuggler criminal outlaw crook", "thief crook", "governor nobleman ruler official", "duke nobleman", "warrior fighter", 
+                                   "charioteer soldier driver warrior", "ronin swordsman warrior samurai", "smuggler criminal outlaw crook", "thief crook", "governor nobleman ruler official", "duke nobleman aristocrat noble",
+                                   "count nobleman aristocrat", "baron nobleman aristocrat", "marquis nobleman aristocrat", "earl nobleman aristocrat",
+                                   "lord aristocrat", "warrior fighter samurai swordsman", 
                                    "gladiator fighter warrior", "guard sentry watchman guardsman soldier warrior", "architect builder", "slave rower oarsman prisoner captive", "messenger runner courier",
                                    "leader caravaneer caravanner guide",
-                                   "monk friar scribe brother", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan craftswoman artist",
+                                   "monk friar scribe brother churchman clergyman", "overseer foreman supervisor official", "butler servant valet footman",
+                                   "abbot churchman clergyman", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan craftswoman artist",
                                    "singer vocalist performer", "fisherman angler sailor seaman", "shepherd herdsman",
                                    "teacher professor", "boxer fighter champ champion veteran pugilist",
                                    "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer caver", "postman mailman courier", "firefighter fireman rescuer", "sailor seaman",
@@ -2312,7 +2340,10 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker",
                                    "miner worker", "seamstress tailor dressmaker", "tailor dressmaker", "zookeeper keeper", "handler rescuer trainer", "coach trainer", "rescuer handler",
                                    # "The showman lifts her into the saddle" (atlıkarıncacı), "The shipwright swings the blade" (Viking gemi ustası), "The scribe clasps his tonsured head" (keşiş, 1 Ocak)
-                                   "operator showman", "shipbuilder shipwright boatbuilder", "shipwright shipbuilder boatbuilder", "boatbuilder shipwright shipbuilder", "walker acrobat performer", "driver racer", "racer driver",
+                                   "operator showman", "shipbuilder shipwright boatbuilder", "shipwright shipbuilder boatbuilder", "boatbuilder shipwright shipbuilder", "walker acrobat performer", "driver racer trucker",
+                                   "fishmonger seller vendor trader merchant", "trainee rookie apprentice recruit novice cadet", "robber thief burglar looter", "cartographer mapmaker",
+                                   "greengrocer seller vendor trader", "grocer seller vendor shopkeeper", "racer driver",
+                                   "conductor official trainman", "officer official", "inspector official", "stationmaster official railwayman",
                                    "mechanic technician repairman", "cook chef", "nurse medic", "conductor maestro", "judge magistrate", "librarian archivist", "witch sorceress enchantress", "wizard sorcerer magician mage",
                                    "sorcerer wizard magician mage", "pirate buccaneer corsair rogue",
                                    "hunter trapper huntsman", "barber hairdresser stylist", "hairdresser stylist barber", "diver frogman", "runner sprinter athlete messenger courier",
@@ -2433,7 +2464,8 @@ _YARATIKLAR = set("dragon unicorn griffin gryphon phoenix pegasus golem yeti rob
                   "crab lobster snail bee bumblebee beetle ladybug butterfly moth dragonfly ant spider snake dinosaur elephant rhino rhinoceros hippo hippopotamus monkey gorilla chimpanzee "
                   "orangutan lemur sloth giraffe zebra kangaroo koala panda pig piglet boar mole bat porcupine armadillo carp koi goldfish trout salmon tuna clownfish angelfish pufferfish "
                   "swordfish piranha eel stingray jellyfish squid starfish shrimp narwhal orca manatee salamander newt cobra python viper cricket grasshopper mantis wasp firefly "
-                  "caterpillar worm scorpion mammoth baboon gibbon marmoset tarsier macaque chimp pangolin echidna dugong axolotl octopus manta".split())
+                  "caterpillar worm scorpion mammoth baboon gibbon marmoset tarsier macaque chimp pangolin echidna dugong axolotl octopus manta "
+                  "mandrill colobus langur bonobo siamang beluga porpoise catfish rattlesnake anaconda crayfish prawn tarantula slug bullfrog terrapin".split())
 
 
 def _isiyle_anilan(ilk: str) -> tuple[str, str]:
@@ -2512,6 +2544,10 @@ _YAPMA_INSAN = re.compile(r"\b(?:(?:wooden|tin|clay|straw|rag|glass|iron|clockwo
 def _yapma(kahraman: str) -> bool:
     """Kahraman kâğıttan, tahtadan, kumaştan yapılmış bir hayvan mı ("A carved wooden owl", "the teddy bear, a brown teddy bear", "the bear, a stuffed bear")."""
     ne = re.match(r"the\s[^,]+,\s+(an?\s[^,.]*)", kahraman, re.I)
+    # "the swan, a life-sized swan carved from clear ice" (buz heykelcisi, 1 Ocak): canlı kuğu sanılıyordu
+    if (m := re.search(r"^[^,.]*?\b(?:carved|sculpted|chisell?ed|folded|mou?lded|woven|sewn|made)\s+(?:entirely\s+|completely\s+)?(?:from|out\s+of|of)\s+(?:[a-z]+\s+){0,2}?(?:ice|snow|stone|wood|marble|paper|clay|straw|"
+                       r"glass|metal|wire|cloth|soap|wax|sugar|chocolate|bronze|sand)\b", ne[1] if ne else kahraman, re.I)) and not re.search(r"\b(?:with|wearing|and|on|in)\b", m[0], re.I):
+        return bool((_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", m[0].lower())))
     return any(_YAPMA_INSAN.search(obek) or _YAPMA.search(obek) and (_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", obek.lower())) and not _hayvanci(obek)
                for obek in (_ad_obegi(kahraman), *([_ad_obegi(ne[1])] if ne else [])))
 
@@ -5229,7 +5265,10 @@ def onarilmis(tarif: str, ozel: str) -> str:
     calinan = re.fullmatch(r"violin|cello|viola|fiddle|guitar|lute|banjo|ukulele|saz|oud|flute|trumpet|accordion|harp|piano", son_soz, re.I) and re.search(
         rf"\b(?:plays?|strums?|tunes?)\b[^.]*\b{son_soz}\b|\bdraws\s+the\s+bow\b|\bplays\s+(?:on|faster|softly|"
         rf"louder)\b|\blays\s+the\s+bow\s+on\b|\btightens\s+the\s+last\s+string\b", ozel, re.I)          # "an unfinished violin without strings": son sahnede çalınıyorsa telleri takılıdır (uydurma film, 1 Ocak)
-    if not son_soz or not geri or not _HASAR_EKI.search(f",{geri}") or not calinan and not re.search(
+    # "a wooden king puppet with a missing arm ... The puppet lifts his new arm" (Praglı kuklacı, 1 Ocak)
+    eksigi = re.search(r"\b(?:missing|broken|lost|torn(?:-off)?|cracked|snapped)\s+([a-z]{3,})\b", geri, re.I)
+    takildi = eksigi and re.search(rf"\b(?:his|her|its|the)\s+new\s+{eksigi[1]}\b(?!\s+(?:lies|waits|is\s+(?:still|not))\b)", ozel, re.I)
+    if not son_soz or not geri or not _HASAR_EKI.search(f",{geri}") or not calinan and not takildi and not re.search(
             rf"\b{_ONARIK}\s+(?:[\w-]+\s+){{0,3}}?{son_soz}\b|\b(?:whole|complete|intact)\s+again\b|\bgood\s+as\s+new\b|"
             rf"\b{son_soz}\s+(?:is|looks|hangs|stands|lies)\s+(?:(?:now|finally|already|once\s+more)\s+)?(?:whole|complete|{_ONARIK})\b", ozel, re.I):
         return tarif
