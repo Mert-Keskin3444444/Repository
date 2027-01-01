@@ -52,7 +52,7 @@ def test_geri_giyilen_palto_yeniden_onundur(ikinci):
     ("He kneels in the snow.", "He looks at the clock.", "The coat is wrapped around the boy's shoulders."),   # yazarın kendi cümlesi
     ("He takes off his navy coat.",)])
 def test_giysisi_cikmayan_filmin_metni_degismez(isler):
-    assert a.giysi_hafizasi(film(*isler)) == film(*isler)
+    assert a.giysi_hafizasi(film(*isler)) == a.paltosu_belli(film(*isler))
 
 
 def test_notlu_sahnede_iki_kisi_kendi_giysisinde_yazilir():
@@ -191,7 +191,7 @@ def test_sahnedeki_kisi_kalir(is_):
 
 
 def test_ikinci_kisi_cikinca_ucuncu_ikinci_olur():
-    kopek = "Third character: the old neighbour, a woman of seventy with white hair, wearing a blue coat."
+    kopek = "Third character: the old neighbour, a woman of seventy with white hair, wearing a blue cardigan."
     f = a.sahne_hafizasi(baba((True, f"{kopek} He thinks of Mira. The old neighbour hands him the axe.")))
     assert isi(f) == f"{kopek.replace('Third', 'Second')} The old neighbour hands him the axe."
 
@@ -326,6 +326,22 @@ def test_geri_giyilen_palto_cocukta_kalmaz(giyer):
     assert ekler(a.giysi_hafizasi(film(VERIR, giyer, "He smiles at the lost boy."))) == [[], [], []]
 
 
+KARGA, KEDI = "the crow, a small black crow with shiny eyes", "the kitten, a tiny grey kitten"
+KORKULUK = ("A scarecrow, a tall straw figure with button eyes, wearing a patched brown coat and a wide straw hat. A snowy cornfield at dusk. Second character: {}. {} Natural film grain.")
+
+
+@pytest.mark.parametrize("kim, sarar, cikti", [
+    (KARGA, "He bends over and wraps his coat around the crow. Ice grains bounce off his hat. His straw hands hold the lapels shut. Two shiny eyes peek out between the buttons.", []),
+    (KEDI, "He wraps his coat around the kitten and holds it close.", []), (COCUK[18:-1], "He wraps his coat around them both.", []),
+    (KARGA, "He takes off his coat and wraps it around the crow.", ["The scarecrow is without the coat.", "The patched brown coat is wrapped around the crow's shoulders."]),
+    (KARGA, "He puts his hat on the crow's head.", ["The scarecrow is without the hat.", "The wide straw hat is set on the crow's head."]),
+    (COCUK[18:-1], "He wraps his coat around the lost boy.", ["The scarecrow is without the coat.", "The patched brown coat is wrapped around the boy's shoulders."])])
+def test_paltosunun_icine_aldigi_ufak_hayvanla_paltolu_kalir(kim, sarar, cikti):
+    """82. tur: korkuluk paltosunu çıkarmadan kargayı içine aldı, sonraki sahnede paltosuz, karga paltolu yazıldı."""
+    f = a.giysi_hafizasi(" ||| ".join(KORKULUK.format(kim, x) for x in ("He stands in the wind.", sarar, "The storm passes and he looks at the sky.")))
+    assert ekler(f) == [[], [], cikti] and a.giysi_hafizasi(f) == f
+
+
 def test_cocuga_sarilan_paltoya_dokunmak_onu_sahibine_dondurmez():
     assert ekler(a.giysi_hafizasi(film(VERIR, "The lost boy tugs at his coat.", "He smiles at the lost boy."))) == [[], [MONTSUZ, SARILI], [MONTSUZ, SARILI]]
 
@@ -403,3 +419,61 @@ def test_ates_cumlesi_basta_ise_buyuk_harfle_baslar():
     bas = "A young boy, short black hair, wearing a linen shirt. Exterior of a quiet beach. The warm glow from a nearby hearth lights the sand. The sea lies on the left, the hut stands on the right."
     f = a.giysi_hafizasi(_kiyi(bas, "He walks on.", "He stops.", "He smiles."))
     assert f.count("Exterior of a quiet beach. A small fire burns in a ring of stones on the ground beside the hut. The sea") == 3
+
+
+@pytest.mark.parametrize("eski, yeni", [
+    ("A man, lean build, wearing a long dark brown wool coat with a teal collar.", "A man, lean build, wearing a long single-breasted dark brown wool coat with a teal collar."),
+    ("A man wearing an orange wool coat, a red cap.", "A man wearing a single-breasted orange wool coat, a red cap."),
+    ("A man wearing a white shirt, black trousers, a heavy grey overcoat and boots.", "A man wearing a white shirt, black trousers, a heavy single-breasted grey overcoat and boots.")])
+def test_paltonun_dugme_duzeni_yazilir(eski, yeni):
+    """cy4ya4ut (1 Ocak 15:00): aynı palto iki sahnede tek, üçüncüde çift sıra düğmeliydi."""
+    assert a.paltosu_belli(eski) == yeni == a.paltosu_belli(yeni)
+
+
+@pytest.mark.parametrize("metin", [
+    "A man wearing a yellow raincoat.", "A man wearing a beige trench coat.", "A cat with a smooth dark grey coat.", "A man wearing a long fur coat.", "A doctor wearing a white lab coat.", "A man wearing a long coat with brass buttons.",
+    "A man wearing a double-breasted navy coat.", "A man wearing a long black hooded coat.", "A man wearing a thin coat of dust.", "He puts on a coat."])
+def test_dugmesi_baska_paltoya_ve_tuye_dokunulmaz(metin):
+    assert a.paltosu_belli(metin) == metin
+
+
+KEMAL = "A man in his late sixties, short white hair, lean build, wearing a gray jacket and dark trousers."
+KENT = "The ancient stone gate stands at the edge of a narrow cobblestone street, its massive arches dark gray with mossy green veins."
+TORUN = "Second character: the grandson, a boy of about ten, messy brown hair, wearing a light blue shirt."
+KAPALI, ACIK = "The arch is completely closed off by a pair of shut dark oak doors with black iron bands, like a solid wooden wall.", "One of the two dark oak doors with black iron bands in the arch of the gate"
+YAN_YANA = "He and the grandson stand side by side right at the doors, both facing the wood with their palms flat on it, seen from behind at an angle."
+
+
+def _kapi(*isler, dunya=KENT):
+    f = a.sahne_hafizasi(" ||| ".join(f"{KEMAL} {dunya} {TORUN} {x} Medium wide shot, eye-level. Natural film grain." for x in isler))
+    assert a.sahne_hafizasi(f) == f
+    return f.split(" ||| ")
+
+
+def test_itilen_tas_kapinin_kanadi_vardir():
+    """cy4ya4ut: ana görselde boş bir kemer vardı, Kemal kapı yerine torununu itti, üçüncü sahnede başka bir kapı çıktı."""
+    f = _kapi("He thrusts his shoulder against the massive stone gate, his grandson beside him.", "He shifts his grip. Gate groans louder.", "The gate now stands ajar, revealing a dark interior.", "He walks through the gate.")
+    assert all(f"veins. {KAPALI}" in s for s in f)
+    assert f"against the shut oak doors of the massive stone gate, his grandson beside him. {YAN_YANA}" in f[0]
+    assert ACIK not in f[0] + f[1] and f"{ACIK} now stands ajar, revealing a dark interior." in f[2] and f"He walks through the gate. {ACIK} stands open." in f[3]
+
+
+def test_iterken_acilan_kapi_kapali_yazilmaz_yakin_cekimde_arkasi_donmez():
+    f = _kapi("He looks up at the gate.", "He pushes the heavy gate open with both hands.", "He smiles.")
+    assert "He pushes the oak doors of the heavy gate open with both hands. He stands right at the doors, facing the wood" in f[1] and f"{ACIK} now stands ajar." in f[1]
+    assert "with one palm flat on it" in _kapi("He shifts his grip on the book and leans against the gate.", "He breathes.", "He smiles.")[0]
+    assert "seen from behind" not in "".join(_kapi("He leans against the gate. Close-up of his face.", "He breathes.", "He smiles."))
+
+
+@pytest.mark.parametrize("dunya, isler", [
+    (KENT, ("He looks up at the gate.", "A guard waves from the wall.", "He smiles.")),                                                                # kimse itmiyor
+    (KENT, ("He walks through the gate.", "He looks back.", "He pushes the gate.")),                                                                   # kapı açık
+    (KENT.replace("stone gate", "stone gate with two bronze doors"), ("He pushes the gate.", "He pushes harder.", "The gate opens.")),                 # kanadı yazılı
+    ("The garden gate stands at the end of the path.", ("He pushes the gate.", "He pushes harder.", "The gate opens."))])
+def test_kanadi_belli_ya_da_acik_kapiya_dokunulmaz(dunya, isler):
+    assert not [s for s in _kapi(*isler, dunya=dunya) if "oak" in s]
+
+
+@pytest.mark.parametrize("bekler", ["The gate will not open.", "The gate never opens.", "He pushes, but the gate does not open."])
+def test_acilmayan_kapi_acik_yazilmaz(bekler):
+    assert not [s for s in _kapi("He leans against the gate.", bekler, "He sits down.") if ACIK in s]

@@ -61,6 +61,21 @@ def _geri_verir(ozel: str, ad: str, veren: str, kisiler: dict[str, str]) -> bool
     return any(re.search(rf"\b{ad}\b", c, re.I) and uzatir.search(c) and any(re.match(rf"(?:(?:the|an?)\s+)?(?:[\w-]+\s+){{0,3}}?{x}\b", c, re.I) for x in kisiler if x != veren) for c in _cumleler(ozel))
 
 
+# "He wraps his coat around the crow. Two shiny eyes peek out between the buttons." (82. tur): korkuluk paltosunu çıkarmaz, kargayı içine alır
+_UFAK = re.compile(r"\b(?:birds?|crow|raven|magpie|sparrow|robin|finch|swallow|pigeon|dove|owl|owlet|parrot|chick|duckling|duck|hen|sea ?gull|gull|kitten|cat|mouse|rat|squirrel|chipmunk|hedgehog|rabbit|bunny|hare|hamster|ferret|puppy|pup|"
+                   r"piglet|fox\s+(?:cub|kit)|frog|toad|turtle|tortoise|lizard|butterfly|bee)\b", re.I)
+_SOYUNUR = (r"\b(?:(?:tak|pull|slip|shrug|peel|strip|tear|throw)\w*\s+(?:off|out\s+of)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?{ad}|(?:tak|pull|slip|shrug|peel|strip|tear|throw)\w*\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?{ad}\s+off|"
+            r"(?:remov|shed)\w*\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?{ad})\b")
+
+
+def _icine_alir(ozel: str, ad: str, alan: str, kisiler: dict[str, str]) -> bool:
+    """Palto üstündeyken başkasına da mı sarılıyor: karga, kedi yavrusu gibi ufak bir hayvan ya da "around them both"."""
+    if re.fullmatch(_BASLIK_ADI + "|scarf|shawl", ad, re.I) or re.search(_SOYUNUR.format(ad=ad), ozel, re.I):
+        return False
+    return bool(alan in kisiler and _UFAK.search(f"{alan}, {kisiler[alan].split(',')[1] if ',' in kisiler[alan] else ''}")
+                or re.search(rf"\b{ad}\s+(?:around|over|about)\s+(?:them\s+both|both\s+of\s+them|the\s+two\s+of\s+them|himself\s+and|herself\s+and)\b", ozel, re.I))
+
+
 def _takan(ozel: str, ad: str, sahibi: str, kisiler: dict[str, str]) -> str:
     """Çıkmış giysiyi bu sahnenin sonunda başında ya da üstünde taşıyan kişi: "She puts the cap on his head", "The guard puts the coat back on". Kimse giymediyse boş."""
     from otonom_denetci import _RENK
@@ -157,11 +172,12 @@ def _giysiler(prompt: str) -> str:
                 sahneler[i] = _ekle(sahneler[i], son, kalip.format(giysi=sozu[sahibi, x], kim=alan))
         for sahibi, x in burada:
             takan = _takan(o, x, sahibi, kisiler)
-            if takan == sahibi or _elinde(o, x):             # göğsüne bastırdığı, salladığı şapkayı sonra yine takar
+            alan = _alan(o, x, sahibi, kisiler) or takan
+            if takan == sahibi or _elinde(o, x) or _icine_alir(o, x, alan, kisiler):             # göğsüne bastırdığı, salladığı şapkayı sonra yine takar
                 cikan.pop((sahibi, x), None)
             else:
-                cikan[sahibi, x] = _alan(o, x, sahibi, kisiler) or takan
-                sozu[sahibi, x] = giysi_sozu(kisiler[sahibi], x)
+                cikan[sahibi, x] = alan
+                sozu[sahibi, x] = giysi_sozu(kisiler[sahibi].replace("single-breasted ", ""), x)
     return " ||| ".join(sahneler)
 
 
@@ -306,6 +322,24 @@ def kayisi_belli(metin: str) -> str:
     return _KAYIS.sub(lambda m: f"{m['bas']}{m['kayis']} running in one single diagonal line over the outside of {m['kim']} clothes from one shoulder down to the opposite hip", metin)
 
 
+# "A long dark brown wool coat with a teal collar": düğme düzeni yazılmayınca palto iki sahnede tek, üçüncüde çift sıra düğmeliydi (cy4ya4ut, 1 Ocak 15:00).
+# Yazılınca yerelde on karenin onunda tek sıra. Düğmesi başka türlü olan paltoya (yağmurluk, trençkot, kürk) ve hayvanın tüyüne dokunulmaz
+_PALTO = re.compile(r"(?P<bas>\b(?:wearing|wears|dressed\s+in)\s+(?:[^.;|]{0,160}?(?:,|\band|\bover|\bunder)\s+)?)(?P<a>an?)\s+(?P<boy>(?:(?:very\s+)?(?:long|short|heavy|thick|warm|old|worn|faded|patched|tattered|shabby|thin|elegant|simple|plain|loose|oversized|knee-length|ankle-length|weathered|winter),?\s+)*)"
+                    r"(?P<renk>(?:(?!(?:and|with|over|under|an?|the|of|in)\b)[\w-]+,?\s+){0,4}?)(?P<ad>(?:over|great|top)?coat)\b(?!\s+of\b)(?P<ile>(?:\s+with\s+[^,.;|]{0,60})?)", re.I)
+_DUGMESI_BASKA = re.compile(r"breasted|button|zip|hood|toggle|belt|\b(?:fur|furry|lab|laboratory|rain|trench|duff(?:le|el)|frock|tail|puffer|puffy|quilted|padded|down|leather|sheepskin|shearling|pea|wrap|oilskin|waxed|plastic|vinyl|doctor's|medical|straw|paper)\b", re.I)
+
+
+def _tek_sira(m: re.Match) -> str:
+    if _DUGMESI_BASKA.search(f"{m['boy']}{m['renk']}{m['ile']}"):
+        return m[0]
+    return f"{m['bas']}{m['a'] if m['boy'] else 'A' if m['a'][0] == 'A' else 'a'} {m['boy']}single-breasted {m['renk']}{m['ad']}{m['ile']}"
+
+
+def paltosu_belli(metin: str) -> str:
+    """Kişinin tarifindeki paltonun düğme düzeni de yazılır: "a long single-breasted dark brown wool coat"."""
+    return _PALTO.sub(_tek_sira, metin)
+
+
 # "The soft firelight from a nearby hearth flickers on the wet wood" yazan nehir kıyısında ateş kayığın içinde ve kalasların üstünde yandı (bvjcs0b9, 31 Aralık
 # 21:00): ocak evin eşyasıdır, dışarıda yeri yazılmayınca model ateşi bulduğu ağaca koyar.
 _OCAKLI = re.compile(r"\b(?:hearth|fire ?place)s?\b", re.I)
@@ -344,10 +378,68 @@ def disarida_ates(sahneler: list[str]) -> list[str]:
     return sonuc
 
 
+# "The ancient stone gate stands at the edge of the street, its massive arches dark gray": ana görsel boş bir kemer çizdi, yaşlı adamın iteceği kapı yoktu. Birinci sahne
+# yana tahta bir kanat, üçüncüsü ahır kapısı uydurdu, adam da torununu itti (cy4ya4ut, 1 Ocak 15:00). Kanatlar yazılınca yerelde iki tohumda da üç karede aynı kapı çizildi,
+# "shut tight" demek yetmedi, kanatlar açık çıktı.
+_TAS_KAPI = re.compile(r"\b(?:stone|city|town|castle|fortress|citadel|temple|palace|monastery|ancient|arched|monumental)\s+(?:[\w-]+\s+){0,2}?gate(?:way)?\b(?![\s-]+(?:house|keeper|post))", re.I)
+_KANATLI = re.compile(r"\b(?:doors?|leaf|leaves|wood|wooden|oak|timber|iron|bronze|brass|steel|metal|golden|bars?|barred|portcullis|grille|lattice|open|opened|ruins?|ruined|broken)\b", re.I)
+_KAPIYI_ITER = (r"\b(?:push|shov|thrust|heav|lean|strain|press|forc|ram|throw|slam|brac|struggl)\w*\s+(?:(?!(?:and|then|while|as|but)\b)[\w'’-]+,?\s+){0,7}?")
+_KAPIYI = re.compile(rf"(?P<is>{_KAPIYI_ITER}(?:(?:against|at|on|into|open)\s+)?)the\s+(?P<sifat>(?:[\w-]+\s+){{0,3}}?)(?P<kapi>gate(?:way)?)\b(?!['’])", re.I)
+_KAPI_ACILIR = re.compile(r"\bgate(?:way)?\b(?:(?!\b(?:not|never|refuses?|cannot|without|until|before|if)\b|n['’]t\b)[^.;]){0,30}?\b(?:ajar|gives?\s+way|giving\s+way|swings?|opens?|opening|yields?|parts?)\b|\b(?:opens?|opening|unlocks?)\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\b|"
+                          r"\b(?:push|shov|swing|forc|pull|heav|throw)\w*\s+(?:open\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?|the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\s+(?:wide\s+)?open)\b", re.I)
+_KAPI_ARALIK = re.compile(r"\bthe\s+(?:[\w-]+\s+){0,2}?gate(?:way)?\s+(?:(?:now|finally|slowly)\s+)?(?:stands?|is|hangs?|swings?|creaks?)\s+(?:slowly\s+|wide\s+)?(?:ajar|open)\b", re.I)
+_KAPIDAN_GECER = re.compile(r"\b(?:through|past|inside|beyond|under|beneath|out\s+of)\s+the\s+(?:[\w-]+\s+){0,3}?gate(?:way)?\b", re.I)
+_YAKIN = re.compile(r"\b(?:close-?\s?up|macro|detail|over[- ]the[- ]shoulder|front(?:al)?\s+(?:view|shot)|facing\s+(?:the\s+)?camera|face)\b", re.I)
+_ELI_DOLU = re.compile(r"\b(?:hold|grip|carr(?:y|ies)|clutch|cradl|grasp)\w*\b|\bin\s+(?:his|her|its)\s+(?:other\s+|free\s+)?(?:hand|arms?)\b|\bunder\s+(?:his|her|its)\s+arm\b", re.I)
+KANATLAR = "a pair of shut dark oak doors with black iron bands"
+
+
+def kapali_kapi(sahneler: list[str]) -> list[str]:
+    """İtilip açılan taş kapının kanatları da yazılır, açılana kadar kapalıdır; itenler birbirine değil kapıya döner. Kapısı zaten anlatılan, içinden geçilen ya da kimsenin açmadığı kemere dokunulmaz."""
+    if not any(map(_TAS_KAPI.search, sahneler)):
+        return sahneler
+    kahraman, _, ozel, son, yerler = yerlere_ayir(sahneler)
+    dunya = next((c for c in _cumleler(sahneler[0])[1:] if _TAS_KAPI.search(c) and not any(c in o for o in ozel) and all(c in s for s, y in zip(sahneler, yerler) if not y)), "")
+    if not kahraman or not dunya or any(_KANATLI.search(c) for c in _cumleler(sahneler[0].split(ozel[0][:40])[0])[1:] if re.search(r"\bgate|\barch", c, re.I)):
+        return sahneler
+    iten = next((i for i, o in enumerate(ozel) if _KAPIYI.search(o)), None)
+    acilan = next((i for i, o in enumerate(ozel) if _KAPI_ACILIR.search(o)), len(ozel))
+    if iten is None or any(_KAPIDAN_GECER.search(o) or re.search(r"\bdoors?\b", o, re.I) for o in ozel[:iten + 1]):
+        return sahneler
+    kemer = "The arch" if re.search(r"\barch", dunya, re.I) else "The arch of the gate"
+    ikinciler, yeni = ikinci_ayir(sahneler)[1], []
+    for i, (s, o) in enumerate(zip(sahneler, ozel)):
+        s = s.replace(dunya, f"{dunya} {kemer} is completely closed off by {KANATLAR}, like a solid wooden wall.")
+        cumleler = _cumleler(o)
+        if i <= acilan and (c := next((c for c in cumleler if _KAPIYI.search(c)), "")):
+            donuk = _KAPIYI.sub(lambda m: f"{m['is']}the {'shut ' * (i < acilan)}oak doors of the {m['sifat']}{m['kapi']}", c, count=1)
+            if not any(map(_YAKIN.search, cumleler)):
+                donuk += " " + _kapiya_doner(kahraman, ikinciler[i], c, bool(_ELI_DOLU.search(o)))
+            s = s.replace(c, donuk)
+        if i >= acilan and (i > acilan or not yerler[i] or _KAPI_ARALIK.search(o)):
+            aralik = f"One of the two dark oak doors with black iron bands in the arch of the gate {'now ' if i == acilan else ''}stands {'ajar' if i == acilan else 'open'}"
+            if i == acilan and (m := _KAPI_ARALIK.search(s)):
+                s = s[:m.start()] + aralik + s[m.end():]
+            elif i == acilan or not yerler[i]:
+                s = _ekle(s, son, aralik + ".")
+        yeni.append(s)
+    return yeni
+
+
+def _kapiya_doner(kahraman: str, ikinci: str, cumle: str, dolu: bool) -> str:
+    """Kapıyı itenlerin duruşu: "both his grandson and the dog beside him" yazınca ikisi kapının önünde birbirini itti."""
+    from otonom_giyilen import _cinsi, cogul
+
+    o = {"he": "He", "she": "She"}.get(_cinsi(kahraman), f"The {_ad(kahraman)}")
+    if ikinci and _cinsi(ikinci) and re.search(rf"\b(?:{_ad(ikinci)}|both(?!\s+(?:hands|palms|arms|fists|shoulders|feet))|they|together)\b", cumle, re.I):
+        return f"{o} and the {_ad(ikinci)} stand side by side right at the doors, both facing the wood with their palms flat on it, seen from behind at an angle."
+    return f"{o} {'stand' if cogul(kahraman) else 'stands'} right at the doors, facing the wood with {'one palm' if dolu else 'both palms'} flat on it, seen from behind at an angle."
+
+
 def sahne_hafizasi(prompt: str) -> str:
-    """Bütün senaryonun metni: çapraz kayış tek biçimde, dışarıdaki ateş yerinde, yalnız anılan kişi sahneden çıkmış, görülen el karede."""
+    """Bütün senaryonun metni: çapraz kayış ve palto tek biçimde, dışarıdaki ateş ve itilen kapı yerinde, yalnız anılan kişi sahneden çıkmış, görülen el karede."""
     eski = [s.strip() for s in prompt.split("|||") if s.strip()]
-    sahneler = [kayisi_belli(s) for s in disarida_ates(eski)]
+    sahneler = [kayisi_belli(paltosu_belli(s)) for s in kapali_kapi(disarida_ates(eski))]
     if len(sahneler) > 1:
         sahneler = uzanan_el(sahnede_olmayan(sahneler))
     return " ||| ".join(sahneler) if sahneler != eski else prompt
