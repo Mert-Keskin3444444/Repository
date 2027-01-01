@@ -561,6 +561,8 @@ def test_yerinde_duran_kisi():
     assert d.yerinde_duruyor(tilki, "It lifts its head and listens, one paw raised. Leaves rustle behind it.")
     assert not d.yerinde_duruyor(tilki, "It holds the key in its jaws and trots toward the light.")
     assert not d.yerinde_duruyor(bas, "")
+    assert d.yerinde_duruyor(bas, "He leans in, both arms pressing the soaked cloth into the crack of the boat's hull.")          # kayık özne değil (1 Ocak 09:00)
+    assert not d.yerinde_duruyor(bas, "He holds the rail as the boat speeds across the bay.")
     for x in ("She buries her face in the scarf.", "She coils the rope around her wrist, breathing slowly.", "She pauses as she senses a movement in the dark."):
         assert d.yerinde_duruyor(bas, x), x
     for x in ("She buries the box in the sand and runs.", "She twists through the air."):
@@ -2591,7 +2593,25 @@ def test_kovalanan_tavsan_karede_aranir():
 
 
 @pytest.mark.parametrize("tarif, kisi", [("A gladiator, a man in his 30s, wearing a leather skirt and a bronze shoulder guard.", 1), ("A boxer, a man, wearing red shorts and a white mouth guard.", 1),
-                                         ("the jester, a young woman with a painted face, wearing a green costume with bells.", 1), ("A man with a dog and a guard.", 0), ("A soldier and a nurse, both smiling.", 0)])
+                                         ("the jester, a young woman with a painted face, wearing a green costume with bells.", 1),
+                                         ("the model, a young athlete, wearing a white cloth around his waist.", 1), ("the scout, an old hunter dog.", 0),
+                                         ("A man with a dog and a guard.", 0), ("A soldier and a nurse, both smiling.", 0)])
 def test_omuzluk_muhafiz_boyali_yuz_ikinci_kisi_sayilmaz(tarif, kisi):
     """"a bronze shoulder guard" (uydurma film, 1 Ocak): gladyatör insan sayılmıyor, kişi, el ve ayak soruları hiç sorulmuyordu."""
     assert d._insan(tarif) == kisi
+
+
+@pytest.mark.parametrize("hayvan", ["elephant", "monkey", "bat", "dolphin", "wolf"])
+def test_yanda_tur_cumlesi_olmayan_hayvan_varken_de_kisiler_sayilir(hayvan):
+    """Fil, maymun ya da yarasa üçüncü karakterken kişi sayısı sorulmuyor, "Two people and one real living ..." cümlesi yazılmıyordu (uydurma macera filmi, 1 Ocak)."""
+    bas, olay = "A river ranger, a man in his 50s, wearing brown boots, a green shirt and khaki trousers. A wide river.", f"The boy points at the {hayvan} and the ranger laughs. Medium wide shot, eye-level."
+    oglan, ucuncu = "the boy, a ten-year-old boy, wearing white sneakers, a red shirt and blue shorts.", f"the {hayvan}, a young grey {hayvan}."
+    sorular = d.sahne_sorulari(bas, olay, oglan, "", "Real live-action film frame.", ucuncu)
+    assert ("kisi", d.KAC_KISI[2], True) in sorular
+    assert f"one real living {hayvan}" in k.sahne_promptu(bas, olay, "Real live-action film frame.", k.KIMLIK, oglan, "", (), ucuncu)
+
+
+@pytest.mark.parametrize("tarif, beklenen", [("the elephant, a young grey elephant.", True), ("the monkey, a small brown monkey.", True), ("the monkey, a wind-up toy monkey.", False), ("the robot, a small robot.", False),
+                                             ("the boy, a ten-year-old boy.", False), ("the wolf, a lean grey wolf.", True)])
+def test_canli_hayvan(tarif, beklenen):
+    assert k.canli_hayvan(tarif) is beklenen

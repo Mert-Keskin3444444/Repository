@@ -291,6 +291,8 @@ def test_ortusu_duzeltilen_hasta_sahnededir():
     ("the fishing net, a torn green fishing net.", "He casts the mended net and it opens.", "the fishing net, a green fishing net, now mended, whole and complete."),
     ("the kite, a red paper kite with a broken wooden frame and a long tail.", "The repaired kite climbs.", "the kite, a red paper kite with a long tail, now mended, whole and complete."),
     ("the vase, a blue porcelain vase with a long crack down one side.", "The mended vase stands on the table.", "the vase, a blue porcelain vase, now mended, whole and complete."),
+    ("the violin, an unfinished violin without strings.", "He plays the first note on the violin.", "the violin, a violin, now mended, whole and complete."),
+    ("the violin, an unfinished violin without strings.", "He planes the back of the violin.", "the violin, an unfinished violin without strings."),
     ("the sock, a half-knitted grey wool sock.", "She slips the finished sock onto a small foot.", "the sock, a grey wool sock, now mended, whole and complete."),
     *((x, y, x) for x, y in (("the coat, a small red wool child's coat with one missing button.", "She sews a button onto the coat."), ("the lamp, a brass lamp.", "The repaired lamp glows."),
                              ("the pocket watch, a silver pocket watch with a cracked glass.", "He repairs the pocket watch."), ("", "The repaired lamp glows.")))])
@@ -321,6 +323,7 @@ def test_tezgahta_onarilan_saz_boylu_boyunca_yatar(olay, var):
 @pytest.mark.parametrize("bas, olay, kalan, sozler", [
     ("A surgeon, a man in his 50s, wearing green scrubs, a white mask and a green cap.", "He pulls down his mask and takes a deep breath.", "wearing green scrubs and a green cap",
      "He pulls down his white mask and takes a deep breath. The whole face of the surgeon is uncovered"),
+    ("the doctor, a tall figure in a beaked mask, wearing a long black coat.", "He takes off his mask and kneels.", "a tall figure, wearing a long black coat", "nose, mouth and cheeks in plain sight"),
     ("A surgeon, a man in his 50s, tired blue eyes above a white mask, wearing green scrubs.", "He takes off his mask.", "tired blue eyes, wearing green scrubs", "The whole face of the surgeon is uncovered"),
     ("A surgeon, a woman, grey hair under a green cap, wearing green scrubs and latex gloves.", "She pulls off her gloves and takes off her cap.", "grey hair, wearing green scrubs.", "Both hands of the surgeon are bare. The head"),
     ("A violinist, a man of sixty, silver hair, dark round glasses, wearing a black tailcoat.", "He takes off his glasses and cries.", "silver hair, wearing a black tailcoat", "eyes and cheeks in plain sight"),

@@ -12,7 +12,7 @@ import otonom_denetci  # noqa: E402
 import otonom_kareler as k  # noqa: E402
 import otonom_sadelestir as s  # noqa: E402
 
-ADAM = "An old blacksmith with a white beard, wearing a gray wool shirt."
+ADAM = "An old blacksmith with a white beard, wearing a gray wool shirt, dark brown trousers and black leather boots."
 YER = "Interior of a stone forge with an iron anvil on the left."
 NESNE = "Key object: the glass bottle, a short amber bottle."
 SON = "Real film look, natural light."
