@@ -1484,3 +1484,9 @@ test("kar meleği yukarıdan görünür ve kanat çizdirmez; bakılan ayak izi v
   assert.match(kur("She holds the small teddy bear against her chest and smiles. Her boots rest on the snow. Waist-up medium shot, 50mm lens, static camera."), /Waist-up medium shot/);
   assert.match(kur("She stares at an angel with white wings in the snow. Medium wide shot, eye-level, static camera."), /an angel with white wings/);
 });
+
+test("mekân yazısı nesne olarak gelse de okunur: film yersiz ve saatsiz kalmaz (250 ve 280. deneme, 49. paket)", () => {
+  const duz = olc(paket()), nesneli = olc(paket({ dunya: { ad: "the dunes", tarif: DUNYA } }));
+  assert.equal(nesneli.metin, duz.metin); assert.deepEqual(nesneli.kusurlar, duz.kusurlar); assert.ok(!nesneli.kusurlar.includes("sabit mekân tarifi yok"));
+  for (const dunya of [{ ad: "the dunes" }, "", null]) assert.ok(olc(paket({ dunya })).kusurlar.includes("sabit mekân tarifi yok"));
+});
