@@ -206,3 +206,25 @@ def test_eline_alan_giyer():
     assert giyim("The boy picks up a hat. He puts it on.", k)[-1].kimler == ["boy"]
     assert giyim("The boy picks up a hat and hands it over. He puts it on.", k)[-1].kimler == ["guard"]
     assert giyim("The boy laughs. He puts on a hat.", k)[-1].kimler == ["guard"]
+
+
+@pytest.mark.parametrize("cumle, giyer", [
+    ("The grandfather puts the fox hat back on her braids.", True), ("The grandfather puts the fox hat on her head.", True), ("The grandfather puts the fox hat on her wild hair.", True), ("The grandfather sets the hat on her dark curls.", True),
+    ("She puts the hat on her ponytail.", True), ("The grandfather puts the hat on top of her head.", True), ("The grandfather places the hat on the crown of her head.", True), ("She ties the scarf around her ponytail.", True),
+    ("The grandfather puts the hat on the bun shelf.", False), ("The grandfather puts the hat on the crown of the hill.", False)])
+def test_orguye_takilan_sapka_bastadir(cumle, giyer):
+    """Kartal avcısının torunu (denetimin 110. turu): şapka örgüsüne takılınca hem başında hem "without the hat" yazıyordu."""
+    from otonom_giyilen import giyim
+
+    k = {"girl": "A girl of ten, long black braids, wearing a red wool coat and a fox fur hat", "grandfather": "the grandfather, an old man, white beard, wearing a brown coat"}
+    isler = giyim(cumle, k)
+    assert len(isler) == 1 and isler[0].giydi is giyer and (isler[0].kimler == ["girl"]) is giyer
+
+
+def test_orguye_geri_takilan_sapka_yok_yazilmaz():
+    from otonom_ayni import giysi_hafizasi
+
+    bas = "A girl of ten, long black braids, wearing a red wool coat and a fox fur hat. A windy steppe at dawn. Second character: the grandfather, an old man, white beard, wearing a brown coat."
+    f = giysi_hafizasi(" ||| ".join(f"{bas} {x} Medium wide shot, eye-level. Natural film grain." for x in (
+        "She rides with the eagle.", "Her hat rolls away.", "The eagle returns.", "The grandfather puts the fox hat back on her braids."))).split(" ||| ")
+    assert "The girl is without the hat." in f[2] and "without the hat" not in f[3]

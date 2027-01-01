@@ -16,7 +16,7 @@ _VERIR = r"\b(?:wrap|drap|put|plac|lay|throw|slip|set|pull|tuck|tug|fasten|butto
 _UZATIR = r"\b(?:hand|giv|offer|lend|pass)\w*\s+(?:{giysi})\s+(?:over\s+)?to\s+(?P<kime>[^,.;]+)|\b(?:hand|giv|offer|lend|pass)\w*\s+(?P<kime2>(?:the\s+)?[^,.;]+?)\s+(?:{giysi})(?=[\s,.;]|$)"
 # "Puts her hat on the ground and comes closer without looking at the bear", "on the rock beside the bear", "on the boy's bed": giysi yere, taşa, yatağa konur, anılan kişi onu almaz
 _ARADA = (r"(?:(?!(?:and|while|as|then|but|without|before|until|when|where|near|beside|by|next|close|in|inside|at|from|behind|above|below|under|beneath|towards?|between|against|with|to|of|for)\b)[\w'’-]+\s+){0,5}?")
-_ALAN_YER = r"(?:heads?|shoulders?|back|neck|body|chest|waist|hips|hair|ears?|face|eyes|forehead|hands?|fingers?|feet|legs?)"
+_ALAN_YER = r"(?:heads?|shoulders?|back|neck|body|chest|waist|hips|hair|curls|braids?|plaits?|locks|pigtails?|ponytail|bun|ears?|face|eyes|forehead|hands?|fingers?|feet|legs?)"
 _ALAN = (rf"^(?:(?:{_ARADA}(?:top|{_ALAN_YER})|both)\s+of\s+)?{_ARADA}", rf"\b(?:['’]s?\s+(?:[\w-]+,?\s+){{0,3}}?{_ALAN_YER}\b|(?!['’]))")
 
 
