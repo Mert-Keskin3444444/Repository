@@ -1501,3 +1501,34 @@ test("ahtapotun kolu kusur değildir, hayvanın tek yazılan gözü çifte döne
   assert.match(G("A grey wolf with long arms and thick fur", "The wolf runs across the snow. Wide full-body shot.", "Kurt karda koşar").kusurlar.join(), /hayvanda insan uzvu/);
   assert.match(G("A scruffy brown dog with a single amber eye and short fur", "The dog runs across the snow. Wide full-body shot.", "Tek gözlü köpek karda koşar").metin, /a single amber eye/);
 });
+
+test("yazıyla yazılan yaş okunur: çocuk imparator yetişkin çizilmez, sandık dolap boyunda olmaz, göğün yarım sözü yere eklenmez (289. deneme, 52. paket)", () => {
+  const GIYSI = "pale skin, short messy dark hair, wearing a long cream silk tunic, dark brown linen trousers and simple leather sandals";
+  const SALON = "Interior of a vast marble hall with cracked white columns and dusty floors. The throne stands on the left, the bronze door stands on the right. A pale grey sky visible through high, ruined arches. Soft, diffused daylight illuminates the dust motes in the air";
+  const yaz = (kahraman, karakter, ek = {}) => olc({ ...paket({ karakter: `${karakter}, ${GIYSI}`, kurgu: { kahraman, amac: "tacı korumak", engel: "kapı kırılır", donus: "tacı uzatır", final: "hazine boştur" }, dunya: SALON, ...ek }), sahneler: ["The hero extends the golden crown toward the door, shoulders trembling", "The hero kneels beside the empty treasure chest, reaching inside", "The hero walks between the broken columns and tall weeds, shoulders slumped"]
+    .map((x, i) => ({ yer: i > 1 ? "Elsewhere, in the ruined forum" : "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, 35mm lens` })) }, "tarih", "Roma nasıl yıkıldı");
+  const bas = (...x) => yaz(...x).sahneler[0].prompt;
+  const SANDIK = { nesne: { ad: "the empty treasure chest", tarif: "a man-high wooden chest with rusted iron edges and a broken lid" } };
+  const a = yaz("On yaşındaki imparator ve miğferli komutan", "A man in his early childhood, small frame", SANDIK);
+  assert.match(a.sahneler[0].prompt, /^A 10-year-old boy, slim build, pale skin/);
+  assert.match(a.sahneler[1].prompt, /Key object: the empty treasure chest, a knee-high wooden chest/);
+  assert.match(a.sahneler[2].prompt, /Elsewhere, in the ruined forum, a pale grey sky, in daylight/);
+  assert.match(bas("On iki yaşındaki çırak", "A man in his late 30s, medium build"), /^A 12-year-old boy, slim build/);
+  assert.match(bas("On beş yaşındaki saat çırağı", "A man in his late 30s, medium build"), /^A 15-year-old boy, slim build/);
+  // Yaşı hikâyede yazılmayan çocuk da yetişkin çizilmez; yetişkinin yaşı, çocuğunu arayan babanın kendi yaşı değişmez.
+  assert.match(bas("Terk edilmiş saraydaki gölge", "A boy in his early childhood, small frame"), /^A 6-year-old boy, small frame/);
+  assert.match(bas("Kırk yaşındaki balıkçı", "A man in his early 40s, medium build"), /^A man in his early 40s, medium build/);
+  assert.match(bas("On yaşındaki kızını arayan baba", "A man in his late 30s, medium build"), /^A man in his late 30s, medium build/);
+  // Adam boyu dolap adam boyu kalır.
+  const DOLAP = { nesne: { ad: "the wooden wardrobe", tarif: "a man-high wooden wardrobe with rusted iron edges and a broken door" } };
+  assert.match(olc(paket(DOLAP), "tarih", "Adam dolabı açar").metin + olc(paket({ ...DOLAP }, { prompt: "He opens the wooden wardrobe with both hands. Medium wide shot, 35mm lens" }), "tarih", "Adam dolabı açar").metin, /a man-high wooden wardrobe/);
+});
+
+test("keman ustası keman değildir: ustanın yaptığı eşyanın tarifi her sahneye yazılır (denetimin bulduğu kusur, 52. paket)", () => {
+  const yaz = (karakter, ad, tarif, prompt) => olc(paket({ karakter, nesne: { ad, tarif } }, { prompt }), "duygu", "Usta eserini bitirir").metin;
+  const KEMAN = ["the violin", "a dark red violin with a cracked spruce top and a worn ebony fingerboard", "He lifts the violin from the bench with both hands. Medium wide shot, 35mm lens"];
+  assert.match(yaz("A violin maker in his fifties, lean build, grey beard, wearing a brown leather apron over a white linen shirt and dark trousers", ...KEMAN), /Key object: the violin, a dark red violin with a cracked spruce top/);
+  assert.match(yaz("A kite maker in his fifties, lean build, grey beard, wearing a brown leather apron over a white linen shirt and dark trousers", "the kite", "a large red silk kite with a bamboo frame and a long blue tail", "He lifts the kite from the bench with both hands. Medium wide shot, 35mm lens"), /Key object: the kite, a large red silk kite/);
+  // Kahramanın kendisi olan şey ayrıca eşya diye yazılmaz.
+  assert.doesNotMatch(yaz("A small robot with a dented brass body, round glass eyes and thin jointed arms, rusted at the shoulders", "the robot", "a small brass robot with round glass eyes and thin jointed arms", "The robot lifts a cup from the bench. Medium wide shot, 35mm lens"), /Key object: the robot/);
+});

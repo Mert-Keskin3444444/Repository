@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "../video/telegram/soru.js";
+import { basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soylenmeyenAd, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soruSatirlari, yalnizSoru } from "../video/telegram/soru.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `soru_worker_${process.pid}.mjs`);
@@ -31,8 +31,8 @@ test("sıralama konusunda birinci doğrudur", () => {
 });
 
 test("bilinmeyen genel soru uydurulmaz, bilinmeyen diye söylenir", () => {
-  for (const konu of ["saat nasıl çalışır", "karga nasıl ceviz kırar", "su neden buharlaşır"]) assert.equal(soruBilgisi(konu)?.cevap, "", konu);
-  assert.match(soruSatiri(soruBilgisi("saat nasıl çalışır")), /ders kitaplarında yazan sebeptir; kesin bilinmiyorsa öyle söylenir/);
+  for (const konu of ["dikiş makinesi nasıl çalışır", "karga nasıl ceviz kırar", "su neden buharlaşır"]) assert.equal(soruBilgisi(konu)?.cevap, "", konu);
+  assert.match(soruSatiri(soruBilgisi("dikiş makinesi nasıl çalışır")), /ders kitaplarında yazan sebeptir; kesin bilinmiyorsa öyle söylenir/);
 });
 
 test("işin nasıl yapıldığı sorulunca film işi yapar", () => {
@@ -124,4 +124,65 @@ test("buluşu ya da ilk anı soran konu doğru günde geçer, adı bilinmeyene a
 test("olsaydı ne olurdu sorusu doğru cevaplanır (50. paket)", () => {
   for (const [konu, soz] of [["dünya dursa ne olurdu", /altı ay gündüz/], ["ay olmasa ne olurdu", /gelgit/], ["güneş sönerse ne olur", /sekiz dakika/], ["okyanusun dibinde ne var", /ışık yoktur/], ["bebek anne karnında nasıl büyür", /göbek bağıyla/], ["parmak izi neden farklı", /ikizlerinde/], ["arılar yok olursa ne olur", /azalır/], ["buzullar erirse ne olur", /altmış metreden/], ["yerçekimi olmasa ne olurdu", /uzaya dağılır/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
   for (const konu of ["annem neden ağlar", "kız neden farklı", "adamın parası olmasa ne olurdu", "ay neden yarım"]) assert.ok(!/gelgit|ikizlerinde/.test(soruBilgisi(konu)?.cevap || ""), konu);
+});
+
+test("elli yeni bilgi sorusu doğru cevabı bulur (51. paket)", () => {
+  for (const [konu, soz] of [["neden yaşlanırız", /onarım yavaşlar/], ["neden sağ elimizi kullanırız", /kesin bilinmiyor/], ["beyin nasıl çalışır", /sinir hücresi/], ["göz nasıl görür", /ters bir görüntü/], ["kulak nasıl duyar", /kulak zarı/], ["karnımız neden guruldar", /hava/], ["neden üşürüz", /ısı üretir/],
+    ["gece gündüz nasıl oluşur", /topaç gibi/], ["dalgalar nasıl oluşur", /Rüzgâr/], ["ağaçlar nasıl su içer", /buharlaşan su/], ["çiçekler neden kokar", /böcekler için/], ["su neden ıslak", /tutunup/], ["altın neden değerli", /paslanmaz/], ["astronotlar neden uçuyor", /birlikte durmadan düştüğü/], ["su neden kaynar", /buhara döner/],
+    ["ateşimiz neden çıkar", /mikroplar/], ["başımız neden ağrır", /beyin dokusu acı duymaz/], ["yara neden kabuk bağlar", /pıhtılaşır/], ["sinekler tavanda nasıl yürür", /yastıkçıklar/], ["köpekbalığı uyur mu", /dinlenir/], ["atlar neden ayakta uyur", /dizini kilitler/], ["tavuk mu yumurtadan çıkar yumurta mı tavuktan", /çok önce vardı/], ["tavuk mu önce yumurta mı", /çok önce vardı/],
+    ["yunuslar nasıl konuşur", /ıslığı/], ["salyangoz evini nasıl taşır", /kabuğuyla doğar/], ["ipek nasıl yapılır", /tırtılı/], ["kelebekler kaç gün yaşar", /birkaç hafta/], ["kelebeğin ömrü ne kadar", /birkaç hafta/], ["arı sokunca neden ölür", /çentiklidir/], ["kutup ayısı neden beyaz", /saydamdır/], ["pandalar neden siyah beyaz", /gölgede/], ["kangurular neden zıplar", /yay gibidir/],
+    ["denizatı erkeği neden doğurur", /baba taşır/], ["deniz suyu neden içilmez", /Böbrek/], ["kuyruklu yıldız nedir", /buz dağıdır/], ["evren ne kadar büyük", /doksan üç milyar/], ["asansör nasıl çalışır", /ağırlık/], ["saat nasıl çalışır", /yay/], ["köprüler nasıl ayakta durur", /kemerde/], ["tren neden raydan çıkmaz", /konidir/], ["bisiklet neden devrilmez", /ön tekeri/], ["robotlar nasıl çalışır", /algılayıcısıyla/],
+    ["havai fişekler neden renkli", /stronsiyum/], ["bal neden bozulmaz", /az su/], ["tuz nasıl elde edilir", /havuzlara/], ["ekmek neden bayatlar", /nişasta/], ["muz neden kararır", /gazla/], ["domates meyve mi sebze mi", /meyvedir/], ["gölge nasıl oluşur", /düz gider/], ["yankı nedir", /çarpıp geri/], ["kara deliğe düşersek ne olur", /ip gibi uzar/], ["göktaşı dünyaya çarparsa ne olur", /on kilometrelik/],
+    ["elektrik nasıl üretilir", /mıknatısla üretilir/], ["elektrik nasıl oluşur", /taneciklerin/], ["gök neden gürler", /gümbürder/], ["neden horlarız", /küçük dili/], ["uzayda neden ses yok", /havaya ihtiyaç/], ["altın neden paslanmaz", /^Altın/], ["demir neden paslanır", /pasa dönüşür/], ["bebek nasıl yapılır", /göbek bağıyla/], ["dondurma yiyince neden başımız ağrır", /damarlar/]])
+    assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+});
+
+// "Balık nasıl yapılır" bal, "karga neden beyaz" kar, "dolunay nasıl oluşur" dolu cevabı alıyordu: kısa kökün başladığı her söz o ad sayılıyordu.
+test("sözün başı benziyor diye başka şeyin cevabı verilmez (51. paket)", () => {
+  for (const konu of ["balık nasıl yapılır", "balon nasıl yapılır", "balta nasıl yapılır", "arıza nasıl oluşur", "karga neden beyaz", "karnabahar neden beyaz", "sistem nasıl çalışır", "dolunay nasıl oluşur", "çığlık neden atarız", "pilotlar uçağı nasıl uçurur", "kanarya neden kırmızı", "elmas neden kararmaz", "incir nasıl oluşur", "buzdolabı neden yüzer",
+    "gözlük neden mavi", "saçaklar neden beyaz", "kazak neden ıslanmaz", "boğaz neden kırmızı", "sütun neden taşar", "uzaylılar neden sessiz", "mantar çorbası nasıl yapılır", "mantarlı pizza nasıl yapılır", "telefon kılıfı nasıl yapılır", "deprem çantası nasıl hazırlanır", "bahçe hortumu nasıl çalışır", "ekmek kızartma makinesi nasıl çalışır", "lastik neden esner", "pamuk gömlek nasıl yapılır", "oyuncak bebek nasıl yapılır", "paslanmaz çelik nasıl yapılır", "altın nasıl parlatılır"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+  for (const [konu, soz] of [["arılar nasıl bal yapar", /kovana/], ["bal nasıl yapılır", /kovana/], ["kar neden beyaz", /kristal/], ["sis nasıl oluşur", /bulut/], ["dolu nasıl yağar", /Fırtına/], ["çığ neden düşer", /katman/], ["piller nasıl çalışır", /tanecik/], ["cam nasıl yapılır", /kum/], ["pamuk şeker nasıl yapılır", /incecik tel/], ["çikolata nasıl yapılır", /[Kk]akao/], ["kağıt nasıl yapılır", /odun/], ["buzdolabı nasıl çalışır", /ısı/], ["mantar nasıl büyür", /bitki değildir/], ["telefon nasıl çalışır", /radyo dalgasına/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+});
+
+test("ünlü yapının neden, ne zaman ve kim tarafından yapıldığı sorulunca film o çağda geçer; yapının içindeki olay hikâyedir (51. paket)", () => {
+  for (const [konu, soz] of [["istanbul ne zaman fethedildi", /29 Mayıs 1453/], ["çin seddi neden yapıldı", /akıncıları/], ["çin seddini kim yaptı", /Ming/], ["piramitleri kim yaptı", /ücretli işçiler/], ["piramitler nasıl yapıldı", /ücretli işçiler/], ["piramitleri uzaylılar mı yaptı", /ücretli işçiler/], ["mumyalar nasıl yapılırdı", /kırk gün/], ["mısırlılar neden mumya yapardı", /ruhun/], ["mumya nasıl yapılır", /keten/],
+    ["eyfel kulesi neden yapıldı", /sergisi/], ["galata kulesini kim yaptı", /Cenevizliler/], ["ayasofya ne zaman yapıldı", /537/], ["ayasofyayı kim yaptırdı", /Justinianus/], ["taç mahal neden yapıldı", /mezarı/], ["pisa kulesi neden eğik", /yumuşak toprağa/], ["stonehenge nasıl yapıldı", /kesin bilinmiyor/], ["pompei nasıl yok oldu", /Vezüv/], ["çernobil nasıl patladı", /1986/], ["ilk insan nasıl ortaya çıktı", /Afrika'da/]]) {
+    const s = soruBilgisi(konu);
+    assert.match(s?.cevap || "", soz, konu);
+    assert.ok(s.bulus, konu);
+  }
+  for (const konu of ["piramitte altını kim buldu", "galata kulesinden kim uçtu", "ayasofyada neden ağladı", "eyfel kulesi neden yıkıldı", "mumyayı kim uyandırdı", "mumya neden uyandı", "pompeide kim kurtuldu", "istanbulda parayı kim buldu", "insan yüzlü kedi nasıl ortaya çıktı", "köprü neden yıkıldı", "altın saati kim çaldı", "robot neden ağlıyor", "gölge neden konuşuyor", "saat neden durdu", "tren neden durdu", "kasabada neden kimse yok", "uzay gemisinde neden ses yok", "evde neden ses yok", "havai fişek nasıl yapılır", "üç harfliler nedir", "aslan mı kaplan mı"]) assert.ok(!soruBilgisi(konu), konu);
+});
+
+test("bütün cevaplar ve görünüşler sınırı aşmaz, tırnak taşımaz (51. paket)", () => {
+  for (const [, cevap, goster] of soruSatirlari()) assert.ok(cevap.length <= 240 && goster.length <= 260 && !/"/.test(cevap + goster), `${cevap.length} ${goster.length} ${cevap}`);
+});
+
+// 286. deneme: "telefonu kim buldu" filmi bulanın adını hiç söylemeden bitiyordu.
+test("kim diye soran konuda cevaptaki ad duyulur (51. paket)", () => {
+  const s = soruBilgisi("matbaayı kim buldu"), t = soruBilgisi("tekerleği kim buldu");
+  assert.match(soruSatiri(s), /son söz onun adını söyler/);
+  assert.equal(soylenmeyenAd(s, ["Bir harf neden kıymetliydi?", "Tek bir tezgâh dünyayı değiştirdi."]), "Gutenberg");
+  assert.equal(soylenmeyenAd(s, ["Bir harf neden kıymetliydi?", "Aslında metal harfi kitaba çeviren Gutenberg'di."]), "");
+  assert.equal(soylenmeyenAd(t, ["Bu taş nasıl yürüdü?", "Aslında asıl buluş mildi."]), "bilinmiyor");
+  assert.equal(soylenmeyenAd(t, ["Bu taş nasıl yürüdü?", "Onu ilk kimin yaptığı bugün bile bilinmiyor."]), "");
+  for (const konu of ["matbaa nasıl icat edildi", "gökyüzü neden mavi"]) assert.ok(!/adını söyler/.test(soruSatiri(soruBilgisi(konu))) && soylenmeyenAd(soruBilgisi(konu), ["Başka söz."]) === "", konu);
+});
+
+test("gündelik sorular Mert'in yazışıyla da doğru cevabı bulur (52. paket)", () => {
+  for (const [konu, soz] of [["mıknatıs nasıl çekiyo", /aynı yöne/], ["radyo nasıl çalışıyo", /anten/], ["kedi neden mırlıyo", /gırtlak/], ["penguen neden üşümüyo", /Kalın yağı/], ["penguenler neden üşümez", /Kalın yağı/], ["kutup ayısı neden üşümez", /on santime varan yağ/], ["ağaçlar neden yaprak döküyo", /donan topraktan/], ["ay neden bazen yarım", /yarısı aydınlıktır/], ["paraşüt nasıl çalışır", /düşüş yavaşlar/], ["fil neden hortumlu", /üst dudağın/], ["fil neden unutmaz", /yaşlı dişi/],
+    ["kemik kırılınca nasıl iyileşir", /yeni kemik/], ["aşı nasıl çalışır", /savunma hücreleri/], ["araba motoru nasıl çalışır", /piston/], ["fren nasıl çalışır", /balata/], ["güneş paneli nasıl çalışır", /silisyum/], ["kutuplar neden soğuk", /eğik gelir/], ["çiçekler neden renkli", /arıyı/], ["çiçekler neden kokar", /böcekler için/], ["peynir nasıl yapılır", /maya/], ["su neden ıslatır", /tutunup/],
+    ["neden acıkırız", /hormon/], ["neden nefes alırız", /oksijen/], ["boyumuz neden uzar", /kıkırdak/], ["neden unuturuz", /bağlantıları/], ["neden utanınca kızarırız", /damarlar genişler/], ["neden heyecanlanınca kalbimiz hızlı atar", /adrenalin/], ["neden kalbimiz atar", /kendi elektriğini/], ["neden korkunca kaçarız", /bacak kaslarına/], ["neden su içmeliyiz", /tuz oranı/], ["ayağımız neden uyuşur", /sinir/], ["kulağımız neden çınlar", /çınlama/], ["uçakta kulak neden tıkanır", /basıncı/],
+    ["şeker neden tatlı", /alıcısına/], ["bulut neden beyaz", /eşit dağıtır/], ["güneş neden batar", /Dünya döndükçe/], ["ay neden bizi takip eder", /uzaktadır/], ["yaz neden sıcak", /ekseni eğiktir/], ["sıcak su neden daha çabuk donar", /Mpemba/], ["sinek neden ellerini ovuşturur", /ayağıyla/], ["köpekbalığı neden sürekli yüzer", /kesesi/], ["ahtapot neden mürekkep atar", /kara bir bulut/], ["deniz anası neden yakar", /iğne/], ["tavuk neden uçamaz", /kanadı küçük/], ["tavuk neden yumurtlar", /civciv çıkmaz/],
+    ["elma neden yere düşer", /merkezine/], ["top neden zıplar", /hava sıkışır/], ["uçurtma nasıl uçar", /yukarı iter/], ["köpek neden ulur", /kurt atalarından/], ["kedi neden balık sever", /et yiyicidir/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+  for (const [konu, soz] of [["takvim nasıl bulundu", /Mısırlılar/], ["futbolu kim buldu", /1863/], ["basketbolu kim buldu", /Naismith/], ["voleybolu kim icat etti", /Morgan/], ["pizzayı kim buldu", /Napoli/], ["çay nasıl bulundu", /Çin'de/], ["satranç nereden çıktı", /Hindistan/]]) { const s = soruBilgisi(konu); assert.match(s?.cevap || "", soz, konu); assert.ok(s.bulus, konu); }
+  // Bir kez olan olay ve kişinin gizemi hikâyedir; bilinmeyen alet sorusu yine bilgi filmidir.
+  for (const konu of ["evin önündeki motor nasıl çalıştı", "kedi neden ağlıyor", "kız neden hep geç geliyor", "köpeğim neden ağacı kazıyor", "futbolcu kimi buldu", "kedim balığı neden çaldı", "paraşütçü neden korkuyor", "saat neden durdu", "para nasıl kazanılır"]) assert.equal(soruBilgisi(konu), null, konu);
+  assert.deepEqual(soruBilgisi("matkap nasıl çalışıyo"), { cevap: "", goster: "", yapilis: false });
+});
+
+test("öndeki ad yalnız tamlayansa onun cevabı verilmez: soru sondaki şeyi sorar (denetimin bulduğu eşleşmeler, 52. paket)", () => {
+  for (const konu of ["şeker hastalığı nasıl olur", "beyin göçü nedir", "beyin fırtınası nedir", "beyin ölümü nedir", "su kaynağı nasıl bulunur", "yağmur ormanı nasıl oluşur", "petrol fiyatı nasıl oluşur", "internet bağımlılığı nedir", "elektrik süpürgesi nasıl çalışır", "sis lambası nedir", "hacivat karagöz gölge oyunu nasıl oluşur", "köpek balık yer mi"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+  for (const [konu, soz] of [["elma şekeri nasıl yapılır", /çubuğa takılan elma/], ["pamuk şekeri nasıl yapılır", /incecik tel/], ["şeker nasıl yapılır", /kamışının/], ["tuz gölü nasıl oluştu", /denize çıkışı yoktur/], ["tuz nasıl elde edilir", /sığ havuz/], ["kar neden yağar", /kristaller birbirine/], ["kar tanesi nasıl oluşur", /altıgen/], ["köpek balığı insan yer mi", /insan avlamaz/], ["köpekbalığı uyur mu", /dinlenir/], ["su neden kaynar", /kabarcıklar/], ["beyin nasıl çalışır", /sinir/], ["güneş ışığı neden sıcak", /hidrojen/], ["deniz suyu neden tuzlu", /kayaların tuzunu/], ["göz rengi neden farklı", /kahverengi boyanın/], ["yağmur neden yağar", /buhar/]])
+    assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
 });

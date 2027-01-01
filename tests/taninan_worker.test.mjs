@@ -255,3 +255,13 @@ test("bulunan ya da açılan firavun mezarı bugünün insanlarıyla geçer, fir
   for (const konu of ["Firavunun mezarı açılıyor", "Firavun mezarını bulan arkeolog", "Firavunun mezarına giren hırsızlar bugün"]) assert.doesNotMatch(cagGorunumu(konu), /keten|MÖ/iu, konu);
   for (const konu of ["Firavunun tahtı", "Firavun piramidi yaptırıyor"]) assert.notEqual(cagGorunumu(konu), "", konu);
 });
+
+test("masal varlıkları her sahnede aynı bedenle yazılır, benzeyen söz onları çağırmaz (51. paket)", () => {
+  for (const [konu, iz] of [["goblin altın çalar", /^.*goblin insanın beline/u], ["trol köprüde bekler", /üç metre/u], ["ork köye saldırır", /alt çenesinden/u], ["elfin kılıcı", /sivri kulak/u], ["golem uyanır", /kehribar/u], ["at adamlar savaşır", /kestane rengi bir at/u], ["griffin dağda uçar", /kartalın/u], ["üç başlı köpek kapıyı korur", /üç aynı baş/u], ["dev kertenkele kasabaya iner", /otobüs boyunda/u], ["gökten melek iner", /tüylü kanat/u], ["siren gemiyi kayaya çağırır", /kayalıkta/u], ["müzede mumya uyanır", /keten şerit/u], ["mumyalar nasıl yapılırdı", /eski Mısır/u]]) assert.match(cagGorunumu(konu), iz, konu);
+  for (const konu of ["trol teknesi balık avlar", "orkun okula gider", "orkestra çalar", "elif okula gider", "at adamı düşürdü", "hidrasyon nedir", "ambulans sireni denizde duyulur", "melek teyze yere düştü", "melek gibi kız", "satırı yazan çocuk", "goblin gibi gülen adam"]) assert.equal(cagGorunumu(konu), "", konu);
+});
+
+test("atın üstündeki adam, orka, hemşire Melek ve Hidra adası masal varlığı değildir (denetimin bulduğu eşleşmeler, 52. paket)", () => {
+  for (const konu of ["Beyaz at adamın omzuna başını koyar", "At adamla birlikte yaşlanır", "At adamı düşürür", "Orka yavrusunu kurtarır", "Orka balinası", "Orka sahile vurdu", "Hemşire Melek yere düşen hastayı kaldırır", "Hidra adasındaki eşek", "Trol teknesi ağını çeker", "İnternet trolü yakalandı"]) assert.equal(cagGorunumu(konu), "", konu);
+  for (const [konu, iz] of [["sentor ormanda koşar", /kestane rengi bir at/u], ["yarı at yarı adam okçu", /kestane rengi bir at/u], ["orklar köye saldırır", /alt çenesinden/u], ["melek yere iner", /tüylü kanat/u], ["melek gökten indi", /tüylü kanat/u], ["hidra mağarada uyanır", /üç uzun boynu/u], ["trolü yenen çocuk", /üç metre/u]]) assert.match(cagGorunumu(konu), iz, konu);
+});
