@@ -3269,7 +3269,7 @@ test("son videoların açılışı, son sözü ve başlığı hatırlanır; yaza
   // Üretilen video da hafızaya girer, en eskisi düşer.
   const dolu = await uret({}, null, Array(12).fill(ESKI));
   const hafiza = JSON.parse(dolu.b.store.get("soz_gecmisi"));
-  assert.deepEqual([hafiza.length, hafiza.at(-1)], [12, { ilk: dolu.is.seslendirmeler[0], son: dolu.is.seslendirmeler[2], baslik: dolu.is.baslik }]);
+  assert.deepEqual([hafiza.length, hafiza.at(-1)], [12, { ilk: dolu.is.seslendirmeler[0], son: dolu.is.seslendirmeler[2], baslik: dolu.is.baslik, kapak: dolu.is.kapak }]);
   assert.match(dolu.istek("Yıpranan sözcükler"), /kullanma: .*köyün/);
   // Aynı iki sözcükle başlayan açılış ve iki sözcüğü ortak başlık yeniden yazdırılır; sağlam cümlelere dokunulmaz.
   const BENZER = "Köyün çobanı kapıyı sırtlayıp ateşe doğru yürüyordu!";
@@ -4975,3 +4975,25 @@ test("Oto-Fabrika yazarı iki kez kesilirse yalnız pod bekleyen Mert'e söyleni
   }
 });
 const depoTaklit = (d) => ({ get: async (k) => d.get(k), put: async (k, v) => void d.set(k, v), delete: async (k) => d.delete(k), setAlarm: async () => {} });
+
+test("her kapak \"... DOKUNMA!\" olmaz: örnek konuya göre değişir, filmde karşılığı olmayan yasak ve art arda ikinci yasak yeniden istenir (1 Ocak)", async () => {
+  const kapakIstegi = (g) => g.messages[1].content.includes("bu videonun kapak resmine"), ornekler = new Set();
+  const calistir = async (kapak, cevap, { onceki, olay } = {}) => {
+    const p = { ...paket(3), kapak }; if (olay) p.sahneler[1].olay = olay;
+    const b = kur({ kv: onceki ? { soz_gecmisi: JSON.stringify([{ ilk: "Gemi battı.", son: "Ada göründü.", baslik: "Batan gemi nereye gidiyordu?", kapak: onceki }]) } : {}, groq: (g) => (kapakIstegi(g) ? cevap : p) });
+    await b.dokun("/uret kapı");
+    b.kayit.groq.forEach((g) => { const m = g.messages[1].content.match(/nesneyle merak \("([^"]+)" gibi\)/); if (m) ornekler.add(m[1]); });
+    return [b.kuyruk()[0].kapak, b.kayit.groq.filter(kapakIstegi).length];
+  };
+  const IYI = { kapak: "KAPI NEDEN PASLI?" };
+  assert.deepEqual(await calistir("KAPIYA DOKUNMA!", IYI), ["KAPI NEDEN PASLI?", 1]);
+  assert.deepEqual(await calistir("KAPIDAN KAÇ!", IYI), ["KAPI NEDEN PASLI?", 1]);
+  assert.equal((await calistir("KAPIYA DOKUNMA!", { kapak: "IŞIĞA DOKUNMA!" }))[0], "KAPIYA DOKUNMA!"); // daha iyisi gelmezse eldeki kalır
+  assert.deepEqual(await calistir("KAPIYI AÇMA!", IYI), ["KAPIYI AÇMA!", 0]);
+  assert.deepEqual(await calistir("KAPIYI AÇMA!", IYI, { onceki: "BEZİ ÇIKARMA!" }), ["KAPI NEDEN PASLI?", 1]);
+  assert.deepEqual(await calistir("KAPIYI AÇMA!", IYI, { onceki: "GEMİ NEREDE?" }), ["KAPIYI AÇMA!", 0]);
+  assert.deepEqual(await calistir("KAPIYA DOKUNMA!", IYI, { olay: "Robot kapıya dokununca eli yanar." }), ["KAPIYA DOKUNMA!", 0]);
+  assert.deepEqual(await calistir("KAPIDAN KAÇ!", IYI, { olay: "Robot kapıdan kaçar." }), ["KAPIDAN KAÇ!", 0]);
+  assert.equal(ornekler.size, 1);
+  assert.doesNotMatch([...ornekler][0], /DOKUNMA/);
+});

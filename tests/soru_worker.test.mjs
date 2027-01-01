@@ -282,3 +282,18 @@ test("otuz yeni merak sorusu doğru cevabı bulur, hikâye soruları cevap almaz
   }
   for (const k of ["ne zaman yağmur yağar", "solak kedi ne yaptı", "trafikte kırmızı araba neden durdu", "hörgüçlü deve neden küstü", "okul neden kapandı", "para neden yandı", "60 dakikada ne yapılır", "mum neden söndü", "kurbağa neden zıpladı", "antarktika'da hangi hayvanlar yaşar"]) assert.ok(!soruBilgisi(k)?.cevap, k);
 });
+
+test("kırk beş yeni merak ve 'nasıl' sorusu kendi cevabını bulur; yemek ve iş sorusu işi yapan film kalır, hikâye cevap almaz (61. paket)", () => {
+  for (const [k, c] of [["balık nasıl yüzer", "S gibi"], ["deniz neden dalgalanır", "rüzgâr"], ["ateş nasıl yakılır", "kuru yakıt"], ["kuşlar neden v şeklinde uçar", "Öndeki kuş"], ["köpekler neden kuyruğunu kovalar", "oyuncak"], ["ay neden takip ediyor", "uzaktadır"], ["şimşek kaç derece", "otuz bin"], ["herkes aynı anda zıplarsa ne olur", "atomun"],
+    ["ölümsüz hayvan var mı", "denizanası"], ["mars'ta hayat var mı", "canlı bulunmadı"], ["mars'ta yaşanır mı", "basınçlı"], ["baykuş kafasını nasıl çeviriyor", "iki yüz yetmiş"], ["hamamböceği başsız yaşar mı", "günlerce"], ["ay neden bazen görünmez", "aramıza"], ["balık nasıl tutulur", "Misina"], ["köpek neden kuyruk sallar", "duygusunu"],
+    ["pilot nasıl olunur", "simülatör"], ["astronot nasıl olunur", "havuzda"], ["doktor nasıl olunur", "Altı yıl"], ["polis nasıl olunur", "parkuru"], ["iyi baba nasıl olunur", "telefonsuz"], ["iyi anne nasıl olunur", "telefonsuz"], ["oyuncu nasıl olunur", "nefes"], ["youtuber nasıl olunur", "tek konu"], ["futbolcu nasıl olunur", "altyapı"], ["dedektif nasıl olunur", "ayrıntı"], ["mutlu nasıl olunur", "yakın ilişkiler"],
+    ["uçak nasıl iner", "arka tekerler"], ["kamera nasıl çeker", "Mercek"], ["fotosentez nedir", "Yaprak"], ["dna nedir", "ip merdiven"], ["grip nasıl bulaşır", "damla"], ["özgüven nasıl kazanılır", "kanıt"], ["dost nasıl anlaşılır", "zor günde"], ["yalan nasıl anlaşılır", "sondan başa"], ["topluluk önünde nasıl konuşulur", "nefes"], ["erken nasıl kalkılır", "Alarm"], ["kötü alışkanlık nasıl bırakılır", "iki ay"],
+    ["telefon bağımlılığı nasıl biter", "griye"], ["ders nasıl çalışılır", "Kitap kapatılır"], ["hafıza nasıl güçlenir", "tanıdık bir yola"], ["korku nasıl yenilir", "Küçük adımlarla"], ["ingilizce nasıl öğrenilir", "on beş dakika"], ["para nasıl biriktirilir", "göz önünden"], ["kas nasıl yapılır", "dinlenirken"], ["saç nasıl uzar", "bir santim"], ["sivilce nasıl geçer", "Sıkılmaz"]]) {
+    const s = soruBilgisi(k);
+    assert.ok(s?.cevap.includes(c), k);
+    assert.ok(s.cevap.length <= 240 && s.goster.length <= 260, k);
+  }
+  for (const k of ["yumurta nasıl haşlanır", "pilav nasıl yapılır", "yaprak sarma nasıl sarılır", "kravat nasıl bağlanır", "balık nasıl pişirilir"]) assert.ok(soruBilgisi(k)?.yapilis && !soruBilgisi(k).cevap, k);
+  for (const k of ["insanlar neden zıplar", "iyi insan nasıl olunur"]) assert.equal(soruBilgisi(k)?.cevap || "", "", k);
+  for (const k of ["mutlu aile nasıl dağıldı", "baba olmak isteyen adam", "kız nasıl kral olunur", "yalan söyleyen çocuk", "telefon bağımlısı çocuk", "korkusunu yenen kız", "bir ay boyunca kaybolan adam", "ayın arkasında saklanan gemi", "nasıl zengin olunur", "babam nasıl öldü"]) assert.equal(soruBilgisi(k), null, k);
+});
