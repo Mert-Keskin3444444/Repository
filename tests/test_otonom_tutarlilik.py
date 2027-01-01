@@ -4318,3 +4318,25 @@ def test_ustunde_calisilan_esya_ana_kareye_konmaz(nesne, olay):  # 1 Ocak: el i�
 ])
 def test_yerinde_duran_esya_ana_karede_kalir(nesne, olay):
     assert not k.elde_tasinir("An old man in his late 60s, short white beard, wearing a brown wool sweater. A small village workshop with stone walls.", [olay, "He smiles."], nesne)
+
+
+def test_ustunden_gecilen_halat_ana_kareye_degil_sahnesine_yazilir():  # 223. prova, 1 Ocak: halatlar ana karede adamın arkasından geçti, ilk sahnede adam kayada durdu
+    kisi, yer = "A man in his late 30s, short dark brown hair, wearing a navy blue jacket.", "A deep river canyon with steep rocky cliffs."
+    halat, hava, stil = "Two thick hemp ropes are stretched level across the canyon, one above the other.", "The sky is pale grey.", "Real live-action adventure film frame, natural film grain."
+    sahneler = [f"{kisi} {yer} {halat} {hava} {x} {stil}" for x in (
+        "Key object: the medicine, a small brown leather pouch. He crosses the canyon, both boots on the lower rope, both hands gripping the upper rope.",
+        "He stops in the middle, both boots on the lower rope.", "He kneels in front of the sick child.")]
+    bas, ozel, son = k.ortak_ayir(sahneler)
+    assert bas == f"{kisi} {yer} {hava}" and son == stil
+    assert ozel[0].startswith(f"Key object: the medicine, a small brown leather pouch. {halat} He crosses")
+    assert ozel[1].startswith(f"{halat} He stops") and "ropes" not in ozel[2]
+    assert [bool(k._HALATTA.search(x)) for x in ozel] == [True, True, False]
+
+
+@pytest.mark.parametrize("dunya, olay", [
+    ("A rope bridge stretches across the gorge.", "He walks along the rope bridge."), ("Power cables run above the street.", "He walks down the street."),
+    ("A thick rope is stretched across the yard.", "He ties a knot on the rope."), ("A cable runs across the floor.", "He steps over the cable."),
+])
+def test_ustunden_gecilmeyen_halat_yerin_esyasidir(dunya, olay):
+    bas, ozel, _ = k.ortak_ayir([f"A man, short hair, wearing a blue jacket. A wide yard. {dunya} {x} Film grain." for x in (olay, "He smiles.")])
+    assert dunya in bas and dunya not in ozel[0]

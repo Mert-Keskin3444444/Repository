@@ -1148,6 +1148,14 @@ _CEKIM_CUMLESI = re.compile(r"(?![^,.]*(?:\b(?:film|movie|documentary|photograph
                             r"(?:(?:an?|the)\s+)?(?:\w+[ \-\u2011]){0,6}?(?:close-?ups?|shot|view)\b|(?:the\s+)?camera\s+(?:\w+ly\s+)?(?:is\s|[a-z]+s\b)", re.I)
 
 
+# "Two thick hemp ropes are stretched level across the canyon" dünya cümlesi olunca ana karede adam kayada durdu, halatlar arkasından geçti; o duruş ilk sahneye kopyalandı,
+# ikincide de üç halat oldu (223. prova, 1 Ocak). Üstünden geçilen halat yerin eşyası değil olayındır: kendi sahnesine yazılır, o sahne ana kareye değil yandan çizilen yere bakar.
+_GERILI_HALAT = re.compile(r"^(?:(?:an?|the|one|two|both)\s+)?(?:(?!bridge\b)[\w-]+,?\s+){0,5}?(?:ropes?|cables?|wires?|tightrope)\s+(?:(?:is|are|has\s+been)\s+)?(?:\w+ly\s+)?(?:stretch(?:es|ed)?|strung|spans?|tied|runs?|lies|reach(?:es)?)\b"
+                           r"[^.]*\b(?:across|over|between|above)\b", re.I)
+_HALATTA = re.compile(r"(?:^|(?<=[.!?]\s))(?:He|She|His|Her|Both)\b[^.!?]*?\b(?:boots|feet|shoes|sandals|ankles|legs|walk\w*|cross\w*|hang\w*|balanc\w*|stand\w*|step\w*|shuffl\w*|crawl\w*|slid\w*|inch\w*|edg\w*)\b[^.,;]{0,40}?\b(?:on|along|under|beneath|from)\s+"
+                      r"(?:the|a|one|two)\s+(?:(?!bridge\b)[\w-]+\s+){0,2}?(?:ropes?|cables?|wire|tightrope)\b(?!\s+(?:bridge|ladder|railing))", re.I)
+
+
 def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
     """(ortak baş, sahneye özel kısımlar, ortak son). Worker her sahnenin başına kahramanı ve dünyayı, sonuna görsel
     stili birebir aynı cümlelerle koyar; ayrım bu yüzden metinden güvenle çıkar. Çekimi anlatan cümle hep sahnenindir."""
@@ -1164,7 +1172,16 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
     sonlar = c[0][len(c[0]) - son:]
     # "Soft light hits the side of her face" üç sahnede de yazılınca eşyanın ürün fotoğrafına kadın yüzü çağırır: kişiyi anan cümle de sahnenindir
     cekim = [x for x in sonlar if _CEKIM_CUMLESI.match(x) or bas and re.search(r"\b(?:he|she|his|her|him|they|their|them)\b", x, re.I)]
-    return " ".join(c[0][:bas]), [" ".join(x[bas:len(x) - son] + cekim) for x in c], " ".join(x for x in sonlar if x not in cekim)
+    ozel = [" ".join(x[bas:len(x) - son] + cekim) for x in c]
+    halat = [x for x in c[0][1:bas] if _GERILI_HALAT.match(x)] if any(map(_HALATTA.search, ozel)) else []
+    if halat:
+        tanitim = re.compile(r"(?:second character|third character|key object)\s*:", re.I)
+        for i, x in enumerate(ozel):
+            if re.search(r"\b(?:ropes?|cables?|wires?|tightrope)\b", x, re.I):
+                y = _cumleler(x)
+                n = next((j for j, z in enumerate(y) if not tanitim.match(z)), len(y))
+                ozel[i] = " ".join([*y[:n], *halat, *y[n:]])
+    return " ".join(x for x in c[0][:bas] if x not in halat), ozel, " ".join(x for x in sonlar if x not in cekim)
 
 
 def cogul(tarif: str) -> int:
@@ -5070,7 +5087,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                  for a, kal, y, b, o, i in zip(ayrinti, kalabalik, tek_ikinci, baslar, ozel, ikinciler)]
     # Ana mekânın ilk sahnesi yeri karşıdan tanıtır, sonrakilerde kamera bir yana döner; aracın içinde başlayan film dönük başlar. Birkaç kişilik, melez ve minik kahraman denenmedi.
     dunyada = [not y for y in yerler]
-    uygun = [YAN_ACIK and h > w and d and (any(dunyada[:i]) or onundeki(b, o) in _ARAC) and not (a or t or kal or montu_yok[i] or yuksek_aci(b, o, son)) for i, (d, a, t, kal, b, o) in
+    uygun = [YAN_ACIK and h > w and d and (any(dunyada[:i]) or onundeki(b, o) in _ARAC or bool(_HALATTA.search(o))) and not (a or t or kal or montu_yok[i] or yuksek_aci(b, o, son)) for i, (d, a, t, kal, b, o) in
              enumerate(zip(dunyada, ayrinti, tek_ikinci, kalabalik, baslar, ozel))]
     if not bas or COGUL.match(bas) or minik_olcek(bas, son) or melez_beden(bas):
         uygun = [False] * len(ozel)
