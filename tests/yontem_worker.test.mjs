@@ -4,7 +4,7 @@ import { test } from "node:test";
 import "../video/telegram/cloudflare_worker.js";
 import { DOGA_ANLARI, HAMLELER, sartliIsler, TOHUMLAR } from "../video/telegram/konu.js";
 import { GERCEK_OLAYLAR } from "../video/telegram/gercek.js";
-import { gercekHayvani, olayBilgisi, yontemBilgisi } from "../video/telegram/yontem.js";
+import { gercekHayvani, konununIsi, konununYontemi, yalinIs, olayBilgisi, yontemBilgisi } from "../video/telegram/yontem.js";
 
 const islemciMs = () => process.cpuUsage().user / 1000; // duvar saati değil işlemci süresi: dolu makinede boşuna kalmasın
 
@@ -1328,4 +1328,14 @@ test("düş, ilk kez, kayıp ve duygu konuları: kısa konu boş kalmaz; deve de
   for (const [konu, olmaz] of [
     ["Kartalın sırtında uçan çocuk", /^Kişi koşar, son/], ["kız uçurtma uçuruyo", /^Kişi koşar, son/], ["deniz kenarında bot giyen kız", /^Turuncu/], ["bodrumda tatil", /^Bodruma dar/], ["sahile vuran sandık", /^Oymalı/], ["yanan evden çocuğu kurtaran köpek", /^Tehlike tek/], ["deveci pehlivan", /^Devenin ayağı/], ["balon at", /^Balon tek/],
   ]) assert.doesNotMatch(konununYontemi(konu), olmaz, konu);
+});
+
+test("57. paket: tek fiille yazılan kısa konunun eylemi ayrı tablodan gelir; özel satır önce durur, uzun konuda ve eşyanın işinde aranmaz", () => {
+  for (const [konu, soz] of [["adam kaçıyor", /omzunun üstü/], ["çocuk düştü", /Düşüşün kendisi değil/], ["kadın bekliyor", /ağırlığını bir/], ["adam üşüyor", /omuzları kulaklarına/], ["çocuk düşünüyor", /çenesi avucunda/], ["kız sustu", /dudaklarını sıkar/], ["dereyi geçen adam", /uzun bir dalı/], ["ağaca tırmanan çocuk", /üç yerden|dal/]])
+    assert.match(konununIsi(konu), soz, konu);
+  // belirli işin satırı varken yalın eylem ona karışmaz
+  for (const konu of ["buzda balık tutan adam", "merdiven altında bekleyen kedi", "çocuk ateş böceği kovalıyor"]) if (konununYontemi(konu)) assert.equal(konununIsi(konu), konununYontemi(konu), konu);
+  // düşen kişi değil eşyadır, titreyen kapaktır, geçen attır; köprüde bekleyene, uzun konuya satır yazılmaz
+  for (const konu of ["Göle düşen ay ve çocuk", "Cebinden yere para düşen adam", "Gözyaşı yere düşen kadın", "Saat kulesinden düşen kız", "Düdüklü tencerenin kapağı titrer", "Nehirden geçen at", "dondurma yemeyi düşünen kedi", "savaşta susan şehir", "Köprüde bekleyen kadın", "uçurumun kenarında bekleyen adam",
+    "Yaşlı saatçi her akşam dükkânının önünde oturup yıllardır gelmeyen oğlunu sabırla bekliyor"]) assert.equal(yalinIs(konu), "", konu);
 });
