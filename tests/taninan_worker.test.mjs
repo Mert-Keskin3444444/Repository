@@ -295,7 +295,7 @@ test("Türk tarihi ve uzak ülke konuları kendi çağında geçer; bugünün s�
 
 test("Osmanlı, kale ve köle konuları kendi çağında; bugünkü savaş, turist ve benzetme geçmişe çekilmez (54. paket)", () => {
   for (const [konu, desen] of [
-    ["Osmanlı okçusu", /1700'lerin Osmanlı/], ["17. yüzyıl Osmanlı meyhanesinde hamal", /1700'lerin Osmanlı/], ["Saray yolunda koşan Osmanlı haberci çocuk", /1700'lerin Osmanlı/], ["surların önünde nöbet tutan asker", /ortaçağ: yüksek taş surlu/],
+    ["Osmanlı okçusu", /1700'lerin Osmanlı/], ["17. yüzyıl Osmanlı meyhanesinde hamal", /1700'lerin Osmanlı/], ["Saray yolunda koşan Osmanlı haberci çocuk", /1700'lerin Osmanlı/], ["osmanlı postacısı", /1700'lerin Osmanlı/], ["piramit işçisinin oğlu", /eski Mısır/], ["surların önünde nöbet tutan asker", /ortaçağ: yüksek taş surlu/],
     ["kalede nöbet tutan asker", /ortaçağ/], ["Kılıcını bileyen asker", /ortaçağ/], ["Kaleden kaçan esir", /ortaçağ/], ["celladın son günü", /ortaçağ/], ["Zincirleri kıran köle", /yara ve kırbaç gösterilmez/],
     ["istanbul'a gelen ilk tren", /1880'lerin/], ["çin seddi'nde nöbet tutan asker", /15\. yüzyıl Çin'i/], ["siperde mektup yazan asker", /1915/],
   ]) assert.match(cagGorunumu(konu), desen, konu);
