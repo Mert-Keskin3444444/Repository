@@ -490,6 +490,9 @@ def _yasi_ters(ilk: str, ikinci: str, once: str) -> bool:
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez
+    ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+)?voices?\s+(?:crackles?|hisses|booms?|comes?|speaks?|answers?|sounds?|calls?|breaks?|rasps?|echo(?:es)?)\s+(?:\w+\s+)?(?:from|out\s+of|through|over|on)\s+the\s+"
+                  r"(?:[\w-]+\s+)?(?:radio|receiver|speakers?|loudspeaker|phone|telephone|walkie-talkie|headset|intercom|set|box|earpiece)\b", "sound crackles", ozel, flags=re.I)
     # "Children's voices ring up from the street" (terzi nine, 1 Ocak): yalnız duyulur, karede değildir
     ozel = re.sub(r"\b(?:the\s+|some\s+|distant\s+)*(?:children|kids|women|men|people|neighbou?rs|strangers|soldiers|sailors|workers|guests)['’]s?\s+(?:(?:distant|muffled|happy|loud|far-off)\s+)?"
                   r"(?:voices?|laughter|shouts?|cries|singing|songs?|footsteps|screams?|cheers|chatter|applause)\b", "sounds", ozel, flags=re.I)
@@ -536,7 +539,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if ikinci and _insan(ikinci) == 1:          # "seeking comfort from the stranger" (215. prova): asansördeki yaşlı adamın kendisidir; "a stranger" yine başkasıdır
         adlar.add("stranger")
     if _insan(bas) == 1 and k._COCUK_SOZU.search(ilk) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
-        adlar.update(("child", "kid", "youngster", "teenager", "teen"))
+        adlar.update(("child", "kid", "youngster", "teenager", "teen", "lad", "lass"))
     # "A Hittite messenger boy of about twelve": "the messenger" kahramanın kendisidir (84. tur, 1 Ocak); başkası sanılınca kişi, el ve ayak hiç sorulmadı
     adlar.update(re.findall(r"[a-z]{4,}", re.split(r"[,.]|\b(?:of|in|with|who|about|aged|and|from|at|on|for|to|near|beside|behind)\b", ilk, maxsplit=1)[0].lower()))
     if k.bebek(ilk):

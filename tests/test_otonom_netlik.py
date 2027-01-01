@@ -12,6 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, eksik_yan, hep_birlikte, ikiye_bolen, yatik_merdiven  # noqa: E402
+from otonom_netlik import evladin_yasi  # noqa: E402
 from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -2865,3 +2866,78 @@ def test_finalde_biten_kemer_bitmis_yazilir():
     assert "A completed stone mosque" in k.biten_yapi(bas, "The sun rises behind the completed mosque.")
     assert k.biten_yapi(bas, "He looks at the unfinished arch. He holds the finished bowl in his hands.") == bas
     assert "the finished pointed arch" in k.sahne_promptu(bas, "They stand under the finished arch. Wide shot, eye-level, static shot.", "Real live-action film frame.")
+
+
+def test_evladin_tarifi_kendisiyle_baslar():
+    """86. tur (1 Ocak): "A Cappadocian potter's son of about ten" diye başlayan tarifte "the boy" başkası sanılıyor, tüccar gelmediği sahnelerde de çiziliyordu."""
+    yeni = cizilir("A Cappadocian potter's son of about ten, lean, wearing a linen shirt. A cave workshop. The boy kicks the wheel. Medium shot. ||| "
+                   "A Cappadocian potter's son of about ten, lean, wearing a linen shirt. A cave workshop. He grins. Medium shot.")
+    assert all(s.startswith("A boy of about ten, a Cappadocian potter's son, lean") for s in yeni.split(" ||| ")) and cizilir(yeni) == yeni
+    assert evladin_yasi("A king's daughter, nine years old, wearing a red dress. A hall. She sings.") == "A girl, nine years old, a king's daughter, wearing a red dress. A hall. She sings."
+    ulak = "A young Inca messenger of about thirteen, wiry, wearing a red tunic. A rope bridge."
+    assert evladin_yasi(f"{ulak} The messenger hangs the cord around his neck. ||| {ulak} The boy crawls forward.").count("messenger boy of about thirteen") == 2
+    for ayni in (f"{ulak} Mist rises.", "A farmer's son of about forty, wearing a coat. A barn. He sits.", "A baker's son of few words, wearing a coat. A barn.", "A young woman of seventeen, wearing a coat. A barn. He sits."):
+        assert evladin_yasi(ayni) == ayni
+
+
+def test_evlat_kahraman_isiyle_ve_yakiniyla_anilir():
+    """86. ve 87. tur (1 Ocak): "The little baker curtsies", "the pastry cook catches it", "Her uncle heaves himself aboard", "The old keeper", "the tramway veteran" başkası sanılıyor, kişi soruları düşüyordu."""
+    kiz = "A Viennese pastry cook's daughter of eleven, blue eyes, wearing a pink dress. A palace kitchen."
+    baba = "Second character: the father, a stout man in his forties with a brown mustache, wearing a white jacket, white trousers and black shoes."
+    yeni = _seksen_bir(kiz, baba, "The daughter sets a violet on the cake.", "The pastry cook catches the plate with his bare hands.", "The father takes a bite. The little baker curtsies.")
+    assert "The girl sets" in yeni[0] and "The father catches the plate" in yeni[1] and baba in yeni[1] and "The girl curtsies" in yeni[2]
+    dalgic, yegen = "A treasure diver in his fifties, grey beard, wearing a black wetsuit. A wooden boat.", "Second character: the niece, a tall girl of sixteen with a black ponytail, wearing a purple swimsuit and white sneakers."
+    yeni = _seksen_bir(dalgic, yegen, "The niece holds the rope.", "Her uncle heaves himself aboard. The ponytailed girl pounds him on the back.", "The uncle roars with laughter.")
+    assert "The diver heaves himself aboard. The niece pounds" in yeni[1] and "The diver roars" in yeni[2]
+    assert "her uncle's photo" in _seksen_bir(dalgic, yegen, "The niece holds her uncle's photo.", "Her uncle smiles.")[0]
+    dul, torun = "An elderly lighthouse keeper's widow in her late seventies, white braid, wearing a navy coat. A rocky cape.", "Second character: the granddaughter, a skinny girl of eight with a black bob, wearing a yellow raincoat."
+    yeni = _seksen_bir(dul, torun, "The granddaughter holds the funnel.", "Her nan clings to the railing.", "The old keeper strokes the granddaughter's cap.")
+    assert "The widow clings" in yeni[1] and "The widow strokes" in yeni[2]
+    vatman = "A retired tram driver in his late sixties, grey crew cut, wearing a navy jacket. A tram depot."
+    for olay, beklenen in (("The headlight flares up, and the tramway veteran throws his arms in the air.", "the driver throws his arms"), ("He greets a veteran at the door.", "greets a veteran")):
+        assert beklenen in cizilir(f"{vatman} {olay} Medium shot. ||| {vatman} He grins. Medium shot.")
+
+
+def test_dusup_kirilan_kase_ve_pastanin_kati():
+    """87. tur (1 Ocak): "slips from her hands and breaks again on the table" havada ve kırık yazılıyor, "the top tier slides" sahnesinde pasta olmuyordu."""
+    onarimci = "A ceramic restorer in her twenties, round glasses, wearing a mustard sweater. A bright studio, a round table."
+    yeni = _seksen_bir(onarimci, "Key object: the bowl, a pale green tea bowl with a broken rim.", "The bowl slips from her hands and breaks again on the table. She stares at the pieces.", "She sets the dish on the sill.")
+    assert "The bowl lies broken in pieces on the table." in yeni[0] and "mid-air" not in yeni[0]
+    assert "The bowl slips from her hands" in _seksen_bir(onarimci, "Key object: the bowl, a pale green tea bowl with a broken rim.", "The bowl slips from her hands. She gasps.")[0]
+    firinci = _KADIN.format("baker")
+    yeni = _seksen_bir(firinci, "Key object: the cake, a tall white cake with sugar violets.", "She sets a violet on the cake.", "The top tier slides to the left.", "She slices it.")
+    assert "The top tier of the cake slides" in yeni[1] and "the cake, a tall white cake" in yeni[1]
+    yeni = _seksen_bir(firinci, "Key object: the loaf, a round dark loaf with a cross cut into the top.", "She slashes a cross into the top with one quick stroke.", "She takes the loaf out of the oven.")
+    assert "the top of the loaf with one quick stroke" in yeni[0]
+
+
+def test_testi_kadeh_radyo_ve_pusula_oteki_adiyla():
+    """86. ve 87. tur (1 Ocak): "turns the vessel in the sun", "crackles from the receiver", "holds the cup", "opens the brass case" diyen sahnelerde ana eşya yoktu."""
+    for esya, olay, beklenen in (("the jug, a round clay jug with a red sun painted on its belly", "The potter turns the vessel in the sun.", "turns the jug in the sun"),
+                                 ("the radio, a grey field radio with a long antenna", "A voice crackles from the receiver.", "from the radio"),
+                                 ("the compass, a round brass compass with a lid", "She opens the brass case, and the needle dances.", "the brass case of the compass"),
+                                 ("the shears, a pair of old tea shears with a cloth bag", "She wipes the blades on her sleeve.", "wipes the shears")):
+        yeni = _seksen_bir(_KADIN.format("potter"), f"Key object: {esya}.", f"She picks up {esya.split(',')[0]}.", olay)
+        assert beklenen in yeni[1] and esya in yeni[1], yeni[1]
+
+
+def test_adi_gecmeyen_kartal_sahneden_cikar():
+    """86. ve 87. tur (1 Ocak): "the ribboned bird", "the raptor" yan hayvanın kendisidir; "with both hands" diyen sahnede iki kişi yok, hayvan o sahnede çizilmez."""
+    kartal = "Third character: the eagle, a huge golden eagle with a leather hood."
+    nine, torun = "A nomad grandmother in her late sixties, two grey braids, wearing a red deel. A snowy steppe.", "Second character: the grandson, a small boy of six with red cheeks, wearing a blue deel and felt boots."
+    film = [f"{nine} {torun} {kartal} {x} Medium shot, eye-level, both of them in frame."
+            for x in ("The grandson hops from one leg to the other. The eagle turns its head.", "The grandmother digs with both hands in the drift. The grandson laughs.",
+                      "The grandmother and the grandson greet the sun. The raptor spreads its wings.")]
+    yeni = cizilir(" ||| ".join(film)).split(" ||| ")
+    assert _kisiler(yeni[1]) == ["grandson"] and _kisiler(yeni[0]) == _kisiler(yeni[2]) == ["grandson", "eagle"] and "The eagle spreads its wings" in yeni[2]
+
+
+def test_yan_kisi_isinin_ve_sacinin_oteki_adiyla():
+    """86. tur (1 Ocak): "The trader turns the jug", "The scarred man pays it out", "The bearded guy lifts the dog", "The ponytailed girl hauls" diyen sahnede yan kişi tarifiyle gelmiyordu."""
+    for bas, yan, olay in ((_KADIN.format("potter"), "the merchant, a round man in his forties with a black beard, wearing a green robe and brown boots.", "The trader turns the jug in the sun."),
+                           (_KADIN.format("weaver"), "the bridge master, a stocky man in his sixties with a scarred chin, wearing a brown poncho and brown sandals.", "The scarred man pays out the rope."),
+                           (_KADIN.format("explorer"), "the radio operator, a gaunt man in his twenties with a blond beard, wearing a red parka, grey trousers and black boots.", "The bearded guy lifts the crate."),
+                           (_ADAM.format("diver"), "the niece, a tall girl of sixteen with a long black ponytail, wearing a purple swimsuit and white sneakers.", "The ponytailed girl hauls the rope.")):
+        ad = re.match(r"the ([^,]+),", yan)[1].split()[-1]
+        yeni = _seksen_bir(bas, f"Second character: {yan}", f"The {ad} nods.", olay, f"The {ad} laughs.")
+        assert yan in yeni[1] and re.search(rf"The (?:\w+ )?{ad} (?:turns|pays|lifts|hauls)", yeni[1]), yeni[1]

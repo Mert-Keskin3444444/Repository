@@ -1329,12 +1329,18 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
     if not hayvan and (kimi := "woman" if _DISIL.search(tarif) else "man" if _ERIL.search(tarif) else "") and not _COCUK_SOZU.search(tarif):
         baskalari = oteki.replace(tarif.rstrip(". "), " ")
         for sac, izi in (("blond", r"blonde?"), ("blonde", r"blonde?"), ("bald", r"bald|shaved\s+head"), ("bearded", r"beard"), ("red-haired", r"red\s+hair"), ("uniformed", r"uniform"), ("hooded", r"hood|"
-                                                            r"hoodie"), ("tattooed", r"tattoo\w*"), ("mustached", r"mou?stache"), ("turbaned", r"turban"), ("masked", r"mask"), ("blind", r"blind|sightless|(?:cloudy|"
+                                                            r"hoodie"), ("tattooed", r"tattoo\w*"), ("mustached", r"mou?stache"), ("turbaned", r"turban"), ("masked", r"mask"), ("scarred", r"scar(?:red|"
+                                                            r"s)?"), ("blind", r"blind|sightless|(?:cloudy|"
                                                             r"clouded|milky|unseeing)\s+(?:[\w-]+\s+)?eyes"), ("grey-haired", r"grey\s+(?:hair|crew\s+cut|ponytail)")):
             if re.search(rf"\b(?:{izi})\b", tarif, re.I) and not re.search(rf"\b(?:{izi})\b", baskalari, re.I) and not re.search(rf"\ban?\s+{sac}\s+{kimi}\b", metin.replace(tarif.rstrip('. '), " "), re.I):
-                metin = re.sub(rf"\b(the)\s+{sac}\s+{kimi}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
+                metin = re.sub(rf"\b(the)\s+{sac}\s+(?:{kimi}{'|guy|fellow|youth' if kimi == 'man' else ''})\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
         metin = re.sub(rf"\b(the)\s+{kimi}\s+(?:in|with)\s+the\s+((?:red|blue|green|black|white|yellow|orange|grey|brown|purple|pink)\s+[a-z]+)\b", lambda x: f"{x[1]} {m[1].strip()}" if re.search(
             rf"\b{x[2].split()[0]}\s+(?:[\w-]+\s+){{0,2}}?{x[2].split()[1]}\b", tarif, re.I) and not re.search(rf"\b{x[2].split()[0]}\s+(?:[\w-]+\s+){{0,2}}?{x[2].split()[1]}\b", baskalari, re.I) else x[0], metin, flags=re.I)
+    # "The ponytailed girl pounds him on the back" (dalgıç ve yeğeni, 1 Ocak)
+    if not hayvan and (kimi := re.search(r"\b(?:girl|boy)\b", tarif, re.I)):
+        for sac, izi in (("ponytailed", r"ponytail"), ("pigtailed", r"pigtails"), ("freckled", r"freckle[sd]"), ("curly-haired", r"curls|curly"), ("barefoot", r"bare(?:foot|\s+feet)")):
+            if re.search(rf"\b(?:{izi})\b", tarif, re.I) and not re.search(rf"\b(?:{izi})\b", oteki.replace(tarif.rstrip(". "), " "), re.I):
+                metin = re.sub(rf"\b(the)\s+{sac}\s+{kimi[0]}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
     # "His boy drags a plank through the snow" (Viking ve oğlu), "Her grandchild hops from one foot to the other" (1 Ocak): filmin tek çocuğudur
     if not hayvan and _COCUK_SOZU.search(tarif) and not bebek(tarif) and not cocuk:
         metin = re.sub(rf"\b(his|her)\s+(?:(?:little|young|small)\s+)?(?:grandchild|{'boy|lad' if _ERIL.search(tarif) else 'girl'})\b(?!['’]?s\s+(?:room|bed)\b|\s+(?:friend|scout|band))",
@@ -2240,14 +2246,15 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
 
 
 # "The dancer bows" balerinin filminde (1 Ocak): ikinci bir dansçı çizdirebilir, denetçi de kişileri saymaz. Aynı işi anlatan söz kahramanın tarifteki adına döner.
-_MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "policeman policewoman cop", "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman", "painter artist",
+_MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "policeman policewoman cop", "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist",
                                    "sculptor artist", "carpenter craftsman woodworker joiner",
-                                   "blacksmith smith craftsman", "soldier veteran warrior fighter", "king ruler monarch sovereign", "queen ruler monarch sovereign", "emperor ruler", "sultan ruler", "warrior fighter", 
+                                   "blacksmith smith craftsman", "soldier veteran warrior fighter", "king ruler monarch sovereign", "queen ruler monarch sovereign", "emperor ruler monarch sovereign", "sultan ruler", "warrior fighter", 
                                    "gladiator fighter warrior", "guard sentry watchman guardsman soldier warrior", "architect builder", "slave rower oarsman prisoner captive", "messenger runner courier",
                                    "leader caravaneer caravanner guide",
-                                   "monk friar scribe brother", "potter artisan craftsman", "singer vocalist performer", "fisherman angler", "shepherd herdsman",
+                                   "monk friar scribe brother", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan",
+                                   "singer vocalist performer", "fisherman angler sailor seaman", "shepherd herdsman",
                                    "teacher professor", "boxer fighter champ champion veteran pugilist",
-                                   "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
+                                   "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer caver", "postman mailman courier", "firefighter fireman", "sailor seaman",
                                    "captain sailor seaman skipper commander officer",
                                    # 85. tur (1 Ocak): kule bekçisi "The veteran", komutan "The commander", başrahibe "The nun", nehir kılavuzu "The boatman", dağ kurtarıcısı "The climber"
                                    "watchman guard sentry lookout soldier veteran", "general commander warlord", "abbess nun sister", "abbot monk priest", "guide boatman ferryman", "rescuer climber mountaineer",
