@@ -2743,3 +2743,12 @@ def test_telsizden_gelen_ses_kisi_sorusunu_dusurmez():
     assert "kisi" not in {t for t, *_ in d.sahne_sorulari(kasif, "A voice answers from the dark. A man steps out of the tent. Medium shot, eye-level, static shot.")}
     ulak = "A messenger boy of about thirteen, black hair, wearing a red tunic and straw sandals. A rope bridge over a canyon."
     assert "kisi" in {t for t, *_ in d.sahne_sorulari(ulak, "The lad leans on the railing and laughs. Medium shot, eye-level, static shot.")}
+
+
+@pytest.mark.parametrize("ad", "shoebill cassowary okapi tapir capybara wallaby ibex chamois kudu wildebeest caribou bobcat serval marmot gopher marten wolverine aardvark warthog baboon gibbon pangolin quetzal".split())
+def test_az_bilinen_hayvan_da_hayvandir(ad):
+    """Sazlıktaki pabuçgaga ve kervansaraydaki marmot (1 Ocak): listede olmayan hayvan yanındaki kişiyle sayılıyor ya da kişi sorusu düşüyordu."""
+    yan = f"the {ad}, a small grey {ad} with dark eyes."
+    assert k.canli_hayvan(yan)
+    sorular = d.sahne_sorulari("A fisherman of sixty, white hair, wearing a red shirt, blue trousers and brown boots.", f"The fisherman kneels on the bank. The {ad} looks at him.", yan)
+    assert [s[1] for s in sorular if s[0] == "kisi"][0].startswith("Is there exactly one person")

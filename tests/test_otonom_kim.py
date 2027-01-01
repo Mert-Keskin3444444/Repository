@@ -8,7 +8,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "video"))
 
 from otonom_denetci import sahne_sorulari  # noqa: E402
-from otonom_kim import _yasi_kac, tarifiyle_anilan  # noqa: E402
+from otonom_kim import _yasi_kac, kadraji_say, onarimi_biten, once_gelen, tam_adi, tarifiyle_anilan  # noqa: E402
+from otonom_netlik import cizilir  # noqa: E402
 
 DUL = "A sea captain's widow of sixty, silver braid, wearing a long black dress and black boots. A harbor tavern in Lisbon."
 TAYFA = "Second character: the cabin boy, a soaked boy of twelve with a split lip and blond curls, wearing a torn sailor shirt."
@@ -209,3 +210,109 @@ def test_uc_kisilik_sahnede_belirli_soz_yabanci_degildir():
     assert "kisi" not in _turler(usta, "The master waves. The man at the gate bows. Another man laughs.", kizi, bakici)
     yegen = "A boy of ten, an Egyptian tomb painter's nephew, thin, wearing a white kilt and sandals. Inside a rock tomb."
     assert "kisi" in _turler(yegen, "The painter dips the brush. His nephew wipes the line away.", "the painter, a man in his fifties with deep wrinkles, wearing a white kilt and sandals.")
+
+
+KATIBIN_KIZI = "A girl of nine, a Hittite scribe's daughter, curly brown hair, wearing a cream wool dress and brown leather sandals. An archive room in Hattusa."
+HATTUSA_KATIBI = "the scribe, a stooped man in his fifties with tired eyes, wearing a long grey robe and brown sandals."
+GENERAL = "the general, a broad man in his forties with a broken nose, wearing a bronze helmet and a leather breastplate."
+UCLU_KADRAJ = "Medium wide shot, eye-level, all three whole in the frame."
+IKILI_KADRAJ = "Medium wide shot, eye-level, both of them whole in the frame."
+
+
+def _hattusa() -> str:
+    return " ||| ".join((f"{KATIBIN_KIZI} Second character: {HATTUSA_KATIBI} The scribe presses the last sign into the clay. {IKILI_KADRAJ}",
+                         f"{KATIBIN_KIZI} Second character: {GENERAL} The general marches in. The girl puts a finger to her lips. The soldier stops. {UCLU_KADRAJ}",
+                         f"{KATIBIN_KIZI} Second character: {HATTUSA_KATIBI} Third character: {GENERAL} He kneels and reads the signs. The girl shakes her head. The scribe snores. {UCLU_KADRAJ}"))
+
+
+def test_sahne_basindaki_zamir_bir_onceki_sahnede_olandir():
+    """Hattuşa'daki kâtibin kızı (97. tur, 1 Ocak): uyuyan kâtip değil, içeri giren general diz çöker."""
+    ucuncu = once_gelen(_hattusa()).split(" ||| ")[2]
+    assert "The general kneels and reads the signs." in ucuncu and once_gelen(once_gelen(_hattusa())) == once_gelen(_hattusa())
+    ikisi = _hattusa().replace("The girl puts a finger", "The scribe wakes. The girl puts a finger")          # bir önceki sahnede ikisi de var: belli değil
+    assert "He kneels and reads the signs." in once_gelen(ikisi)
+
+
+def test_kadraj_cumlesi_karedekilerden_cok_kisi_saymaz():
+    yeni = kadraji_say(_hattusa()).split(" ||| ")
+    assert IKILI_KADRAJ in yeni[1] and "all three" not in yeni[1] and UCLU_KADRAJ in yeni[2]
+    yabancili = _hattusa().replace("The soldier stops.", "A tall guard follows him.")          # adsız üçüncü kişi karededir
+    assert UCLU_KADRAJ in kadraji_say(yabancili).split(" ||| ")[1]
+
+
+def test_onarilan_esya_sonraki_sahnede_hasarli_cizilmez():
+    """Balat'taki terzi (1 Ocak): düğmesi dikilen takım son sahnede yine "with one missing button" diye çiziliyordu."""
+    from otonom_kareler import onarilmis
+
+    bas, esya = "A tailor of seventy, thin, wearing a grey vest and brown slippers. A narrow apartment.", "Key object: the suit, a small black boy's suit with one missing button."
+    film = f"{bas} {esya} The tailor lays the suit on the table. ||| {bas} {esya} He sews the button on and lifts the suit. ||| {bas} {esya} He hangs the little suit on the handle. He smiles."
+    son = onarimi_biten(film).split(" ||| ")
+    assert son[:2] == film.split(" ||| ")[:2] and "He hangs the little suit on the handle. The suit is whole again. He smiles." in son[2]
+    assert "missing" not in onarilmis(esya.removeprefix("Key object: "), son[2].split(esya)[1]) and onarimi_biten(" ||| ".join(son)) == " ||| ".join(son)
+    assert onarimi_biten(film.replace("He smiles.", "The button falls off.")) == film.replace("He smiles.", "The button falls off.")
+
+
+def test_kahramanin_tam_adi():
+    assert tam_adi("An Ottoman kite maker of eighty, tiny, wearing a brown robe.") == "kite maker"
+    assert tam_adi("An old maker of toys, wearing a red vest.") == "maker" and tam_adi("A lighthouse keeper in his fifties.") == "lighthouse keeper" and tam_adi("A baker of fifty.") == "baker"
+
+
+def _ic(film: str) -> list[str]:
+    return [re.sub(r"(?:Second|Third) character: [^.]*\. ?|Key object: [^.]*\. ?", "", s) for s in cizilir(film).split(" ||| ")]
+
+
+def test_hayvan_lakabi_cinsi_ve_sesi():
+    """Metro sürücüsü ve tekir, mağara dalgıcı ve fok, sazlıktaki pabuçgaga (97 ve 98. tur, 1 Ocak)."""
+    bas = "A metro driver in her forties, short black curls, wearing a navy blue jacket, grey trousers and black shoes. An abandoned station."
+    usta, kedi = "the electrician, a stocky man in his fifties with a red beard, wearing an orange vest, grey overalls and brown boots.", "the cat, a thin tabby cat with one torn ear."
+    film = " ||| ".join((f"{bas} Second character: {usta} Third character: {kedi} The electrician wades through the water. A cat meows somewhere in the dark. He lifts his hand.",
+                         f"{bas} Second character: {kedi} The cat crouches on a cable. The driver looks up.",
+                         f"{bas} Second character: {usta} The tabby jumps onto her back. He catches her by the ankles.",
+                         f"{bas} Second character: {usta} Third character: {kedi} He shares a sandwich with the torn-eared passenger. The driver pours tea."))
+    son = cizilir(film).split(" ||| ")
+    assert "meows" not in son[0] and kedi not in son[0]
+    assert "The cat jumps onto her back." in son[2] and kedi in son[2] and "a sandwich with the cat" in son[3]
+    fotografci = "A photographer in his thirties, tall, wearing a khaki vest, beige trousers and brown boots. A papyrus swamp at sunrise."
+    kus = "the shoebill, a tall grey shoebill with a huge beak."
+    son = cizilir(f"{fotografci} Second character: {kus} The shoebill stares back. The photographer waits. ||| {fotografci} The bird bows its head. The photographer bends down.")
+    assert kus in son.split(" ||| ")[1] and "The shoebill bows its head." in son
+
+
+def test_boga_basli_kap_ve_yenen_ekmek():
+    """Girit'teki çömlekçi (1 Ocak): "the falling bull" avluya gerçek boğa çizdiriyordu; Pompeii'de gladyatör tezgâhı yiyordu."""
+    kiz = "A girl of ten, a Minoan potter's granddaughter, long dark curls, wearing a yellow dress and brown sandals. A palace courtyard on Crete."
+    esya = "Key object: the rhyton, a black stone bull's head vessel with gilded horns."
+    son = _ic(f"{kiz} {esya} The girl throws herself under the falling bull. ||| {kiz} The child holds the bull's head above her own with shaking arms. ||| {kiz} {esya} The girl kisses the rhyton.")
+    assert "under the rhyton." in son[0] and "holds the rhyton above her own head with shaking arms." in son[1]
+    kiz = "A girl of seven, a Roman baker's daughter, brown hair, wearing a white tunic and brown sandals. A bakery in Pompeii."
+    dev, ekmek = "Second character: the gladiator, a giant man of thirty with a broken ear, wearing a red loincloth and brown sandals.", "Key object: the loaf, a round loaf scored into eight pieces."
+    son = _ic(f"{kiz} {ekmek} The girl holds the loaf over her head. ||| {kiz} {dev} The gladiator fills the whole counter. The girl breaks off the biggest piece. ||| {kiz} {dev} He eats it slowly with his eyes closed. The girl smiles.")
+    assert "the biggest piece of the loaf" in son[1] and "counter" not in son[2] and "He eats the piece of the loaf slowly" in son[2]
+
+
+def test_keman_parcasi_boyanan_tabak_ve_takimin_ceketi():
+    usta = "A violin maker in her sixties, silver bob, wearing a brown apron, a white shirt and black clogs. A workshop in Cremona."
+    keman = "Key object: the violin, an unfinished pale violin without strings."
+    son = cizilir(f"{usta} {keman} The violin maker strokes the violin. ||| {usta} She lifts the top to her ear. She listens. ||| {usta} She draws the brush along the curve. A drop runs down.").split(" ||| ")
+    assert "the top of the violin" in son[1] and keman in son[1] and "along the curve of the violin" in son[2] and keman in son[2]
+    usta, tabak = "A ceramic artist in her twenties, black hair, wearing a mustard apron and grey trousers. A bright studio.", "Key object: the plate, a large white plate with a half-painted blue tulip."
+    son = cizilir(f"{usta} {tabak} She turns the plate. ||| {usta} She holds her breath and draws the edge of a petal. ||| {usta} She draws a line in the sand.").split(" ||| ")
+    assert "the edge of a petal on the plate" in son[1] and tabak in son[1] and "on the plate" not in son[2]
+
+
+def test_ulusuyla_ve_tacla_anilan():
+    cocuk = "A Mongol camp boy of eight, chubby, wearing a blue felt coat and leather boots. A winter steppe."
+    nine = "Second character: the grandmother, a sturdy old woman with two grey braids, wearing a dark red coat and boots."
+    elci = "Third character: the envoy, a pale Venetian man of thirty with a blond mustache, wearing a torn velvet cloak and thin shoes."
+    assert _film(cocuk, f"{nine} {elci}", "She feeds the Venetian with a spoon.", "The Venetian merchant waves.") == ["She feeds the envoy with a spoon.", "The Venetian merchant waves."]
+    kral = "Third character: the king, a broad man in his forties with an oiled black beard, wearing a purple robe and a gold diadem."
+    assert _film(cocuk, f"{nine} {kral}", "The crowned man steps aside.") == ["The king steps aside."]
+
+
+def test_sakalli_kahramanin_yanindaki_kiz_zamirle_de_karededir():
+    """Sardes'teki para ustası (1 Ocak): "She strikes once" sahnesinde vuran köle kız karede yoktu; ustanın tarifinde cinsiyet sözü yoktu."""
+    usta = "A Lydian coin maker of seventy-two, thin, trembling hands, a long grey beard, wearing a rust-red tunic and sandals. A mint in Sardis."
+    kiz = "the slave girl, a girl of twelve with cropped hair, wearing a rough brown shift and sandals."
+    kral = "the king, a broad man in his forties with an oiled black beard, wearing a purple robe and sandals."
+    film = f"{usta} Second character: {kiz} The slave girl holds the die. ||| {usta} Second character: {kral} She strikes once with all her strength. The king bends down."
+    assert "character: the slave girl, a girl of twelve" in cizilir(film).split(" ||| ")[1]
