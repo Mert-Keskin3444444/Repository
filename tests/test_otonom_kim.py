@@ -1390,3 +1390,53 @@ def test_tunc_alet_ve_pirinc_disk_esyadir():
     assert "The chisel slips." in son[1] and TUNC_KESKI in son[1]
     son = cizilir(f"{FENERCI_IKIZ} {PIRINC_AYNA} The girl polishes the mirror. ||| {FENERCI_IKIZ} The brass disc glows between her boots.").split(" ||| ")
     assert "The mirror glows between her boots." in son[1] and PIRINC_AYNA in son[1]
+
+
+ORMAN_BEKCISI_KEREM = "A forest ranger named Kerem, about forty-five, short brown beard, wearing a dark green field jacket, khaki trousers and brown hiking boots. A dense pine forest in late autumn."
+TUZAKTAKI_TILKI = "the fox, a slender red fox with a white-tipped tail, amber eyes, black legs."
+PUHU_KUSU = "the owl, a large brown eagle owl with orange eyes, tall ear tufts, mottled feathers."
+COBAN_ZEYNEP = "A shepherd girl named Zeynep, about fourteen, long chestnut hair in a single braid, wearing a red vest over a white blouse, a long dark blue skirt and brown boots. A misty high plateau at sunrise."
+YAYLA_KURDU = "the wolf, a lean grey wolf with yellow eyes, thick winter fur, a torn right ear."
+YENI_KUZU = "the lamb, a newborn white lamb with black legs, damp curly wool, small pink nose."
+GOCEBE_TARIK = "A desert nomad named Tarik, about fifty, dark weathered skin, grey moustache, wearing an indigo turban, a long white robe and brown sandals. Endless golden dunes at sunset."
+SOLUK_DEVE = "the camel, a tall pale camel with a woven red saddle blanket, long lashes, a rope halter."
+BOYNUZLU_ENGEREK = "the snake, a sandy horned viper with dark bands, a flat triangular head."
+RIHTIM_BALIKCISI = "A harbor fisherman named Osman, about sixty, tanned wrinkled skin, white stubble, wearing a faded blue sweater, dark blue trousers and black boots. A small harbor at dawn."
+SARI_GAGALI_MARTI = "the seagull, a white seagull with grey wings, a yellow beak, one missing toe."
+KARA_LIMAN_KEDISI = "the cat, a thin black cat with a torn ear, yellow eyes, a white chest."
+ARICI_UMUT = "A beekeeper's son named Umut, about ten, messy brown hair, wearing a white cotton shirt, blue dungarees and brown leather boots. A sunny meadow full of wildflowers."
+BALCI_YAVRU_AYI = "the bear cub, a small brown bear cub with round ears, sticky fur, curious black eyes."
+INATCI_BEYAZ_KECI = "the goat, a stubborn white goat with curved horns, a long beard, a frayed rope around its neck."
+KUTUPCU_ANNA = "A polar explorer named Anna, about thirty-six, blonde hair in a tight braid, wearing a red fur-lined parka, black snow trousers and heavy white snow boots. A frozen sea under a pale green aurora."
+GRI_HASKI = "the husky, a strong grey and white husky, pale blue eyes, a leather harness."
+YARALI_KUTUP_AYISI = "the polar bear, a huge white polar bear with a scarred muzzle, black nose, heavy paws."
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen, tarif", [
+    (ORMAN_BEKCISI_KEREM, [TUZAKTAKI_TILKI, PUHU_KUSU], "The fox paces inside the box. The owl watches him.", "The canine bolts through the gap, and the raptor spreads its wings in alarm.",
+     "The fox bolts through the gap, and the owl spreads its wings", PUHU_KUSU),
+    (COBAN_ZEYNEP, [YAYLA_KURDU, YENI_KUZU], "The wolf lowers its head. The lamb hides behind her.", "She slams the staff against the rock. The predator flinches, its ears flattening. The lamb bleats.",
+     "The wolf flinches, its ears flattening.", YAYLA_KURDU),
+    (GOCEBE_TARIK, [SOLUK_DEVE, BOYNUZLU_ENGEREK], "The camel refuses to step toward the well. The snake coils in the shadow.", "The reptile strikes, and the great beast rears back. He stumbles.",
+     "The snake strikes, and the camel rears back.", SOLUK_DEVE),
+    (GOCEBE_TARIK, [SOLUK_DEVE, BOYNUZLU_ENGEREK], "The camel refuses to step toward the well. The snake coils in the shadow.", "He lifts the snake on his staff. The ship of the desert breathes against his cheek.",
+     "The camel breathes against his cheek.", SOLUK_DEVE),
+    (RIHTIM_BALIKCISI, [SARI_GAGALI_MARTI, KARA_LIMAN_KEDISI], "The cat circles his boots. The seagull lands on the anchor.", "He breaks the last fish in two and sets the halves on the stones. The winged thief takes one, the furry one takes the other.",
+     "The seagull takes one half, the cat takes the other half.", KARA_LIMAN_KEDISI),
+    (ARICI_UMUT, [BALCI_YAVRU_AYI, INATCI_BEYAZ_KECI], "The bear cub sniffs the air. The goat chews his sleeve.", "The bear cub stands on its hind legs. The goat lowers its head and butts the little thief gently from behind.",
+     "The goat lowers its head and butts the bear cub gently from behind.", INATCI_BEYAZ_KECI),
+    (KUTUPCU_ANNA, [GRI_HASKI, YARALI_KUTUP_AYISI], "The husky growls. The polar bear rises onto its hind legs.", "The white giant turns away, vanishing into the drifting snow. She wraps her arms around the husky.",
+     "The polar bear turns away", YARALI_KUTUP_AYISI),
+])
+def test_iki_hayvanli_filmde_sinif_adiyla_anilan(bas, yanlar, ilk, olay, beklenen, tarif):
+    """Tilki ve baykuş, kurt ve kuzu, deve ve engerek, martı ve kedi, ayı yavrusu ve keçi, kutup ayısı (119-120. tur, 2 Ocak): iki hayvanlı filmde "the predator" ya da "the winged thief" diye anılan
+    hayvan adını ve tarifini alır; insan sanılan "thief" kişi sorusunu düşürüyordu."""
+    son = _botta(bas, yanlar, ilk, olay)
+    assert beklenen in son[1] and tarif in son[1]
+    assert "kisi" in {x[0] for x in sahne_sorulari(bas.split(". ")[0] + ".", re.sub(r"(?:Second|Third) character: [^.]*\. ?", "", son[1].replace(bas, "")).strip(), yanlar[0], ucuncu=yanlar[1])}
+
+
+def test_iki_yirticidan_hangisi_oldugu_yazilmaz():
+    """Tilki ile baykuşun ikisi de yırtıcıdır: "the predator" değişmez."""
+    son = _botta(ORMAN_BEKCISI_KEREM, [TUZAKTAKI_TILKI, PUHU_KUSU], "The fox paces inside the box. The owl watches him.", "The fox waits. The predator moves closer. The owl hoots.")
+    assert "The predator moves closer." in son[1]

@@ -114,7 +114,7 @@ def tam_adi(bas: str) -> str:
     from otonom_kareler import _ad
 
     ad = _ad(bas)
-    m = re.search(rf"\b([a-z]{{3,}})\s+{re.escape(ad)}\b", re.split(r"[,.]|\bwearing\b", bas)[0]) if ad in ("maker", "keeper", "seller", "driver", "player", "tamer", "trainer", "smith", "master", "worker", "cutter", "builder") else None
+    m = re.search(rf"\b([a-z]{{3,}})\s+{re.escape(ad)}\b", re.split(r"[,.]|\bwearing\b", bas)[0]) if ad in ("maker", "keeper", "seller", "driver", "player", "tamer", "trainer", "smith", "master", "worker", "cutter", "builder", "picker", "layer", "operator", "carver", "sweeper", "catcher", "cleaner", "repairer", "setter", "blower") else None
     return f"{m[1]} {ad}" if m and not re.fullmatch(r"old|young|elderly|aged|retired|former|little|small|tall|poor|famous|master|humble|lonely|blind|deaf|mute|skinny|thin|sturdy|stout|tiny|the|and|who|his|her", m[1]) else ad
 
 
@@ -280,8 +280,13 @@ _LAKAPLAR = (
     (r"spiny|prickly|spiky|thorny", "hedgehog|porcupine|echidna"), (r"blind|short-sighted|near-sighted|nearsighted|shortsighted|velvety", "mole"), (r"long-eared|floppy-eared|big-eared", "rabbit|hare|bunny|donkey|fennec|jackrabbit"),
     (r"bushy-tailed", "fox|squirrel|chipmunk|raccoon"), (r"shelled|hard-shelled|armou?red", "turtle|tortoise|snail|armadillo|crab"),
     (r"long-nosed|long-trunked", "elephant|anteater|tapir"), (r"long-necked", "giraffe|swan|ostrich|goose|llama"),
-    (r"striped", "zebra|tiger|badger|skunk|chipmunk|raccoon"), (r"woolly|curly", "sheep|lamb|ram|alpaca|llama"), (r"horned", "goat|ram|bull|ibex|deer|stag|moose|reindeer|rhino|rhinoceros"))
-_LAKAP_ADI = r"lady|gentleman|friend|fellow|one|guy|companion|neighbou?r|creature|animal|hero|rascal|ball|trio\s+member"
+    (r"striped", "zebra|tiger|badger|skunk|chipmunk|raccoon"), (r"woolly|curly", "sheep|lamb|ram|alpaca|llama"), (r"horned", "goat|ram|bull|ibex|deer|stag|moose|reindeer|rhino|rhinoceros"),
+    # "The winged thief takes one, the furry one takes the other" (balıkçının martısı ve kedisi, 2 Ocak)
+    (r"furry|four-legged|whiskered", "dog|puppy|hound|husky|cat|kitten|tabby|fox|wolf|bear|cub|rabbit|hare|bunny|squirrel|mouse|rat|hamster|monkey|raccoon|otter|beaver|badger|weasel|ferret|lynx|marmot|seal|lion|tiger|leopard"),
+    (r"slithering|legless", "snake|viper|cobra|python|adder|boa"))
+_LAKAP_ADI = r"lady|gentleman|friend|fellow|one|guy|companion|neighbou?r|creature|animal|hero|rascal|ball|trio\s+member|thief|bandit|guest|visitor|beast"
+# "The ship of the desert breathes softly against his cheek" (göçebe ve devesi, 2 Ocak)
+_DEYIMLI = ((r"ship\s+of\s+the\s+desert", "camel|dromedary"), (r"king\s+of\s+(?:the\s+)?(?:jungle|beasts|savannah?|animals)", "lion"), (r"king\s+of\s+the\s+(?:skies|sky)", "eagle|hawk|falcon|condor"))
 _ROBOT_ADI = r"(?:ro)?bot|android|droid|automaton|machine"
 
 
@@ -368,23 +373,27 @@ def lakabiyla(metin: str) -> str:
                     rf"\b{m[1]}\s+eyes\b", " ".join(z for b, z in herkes if b != a), re.I) else ():
                 c[n] = re.sub(rf"^(?:Two|A\s+pair\s+of)\s+((?:(?:big|huge|glowing|bright|round|shining|small|tiny)\s+)?{m[1]}\s+eyes)\b(?!\s+of\b)", lambda b: f"The {ad}'s two {b[1]}", c[n], flags=re.I)
             # "The brown giant trots up the hill" (arıcının ayısı, 1 Ocak)
-            boz = not iri and devsiz and re.search(r"\b(?:large|big|huge|massive|giant|enormous)\s+([a-z]+)\b", t, re.I)
+            boz, onceki = not iri and devsiz and re.search(r"\b(?:large|big|huge|massive|giant|enormous)\s+([a-z]+)\b", t, re.I), " ".join(c)
             for n in olay if boz and re.fullmatch(r"black|brown|white|gr[ea]y|red|golden", boz[1], re.I) else ():
                 c[n] = re.sub(rf"\b(the)\s+{boz[1]}\s+giant\b(?!\s+(?:tree|rock|wave|wheel|statue|door|ship|hand|shadow)\b|-)", rf"\1 {ad}", c[n], flags=re.I)
             if iri and devsiz:
                 for n in olay:
                     c[n] = re.sub(r"\b(the)\s+(?:(?:grey|gray|gentle|old|green|white|black|wet|friendly)\s+)?giant\b(?!\s+(?:tree|rock|wave|wheel|statue|door|ship|hand|shadow)\b|-)", rf"\1 {ad}", c[n], flags=re.I)
             var = [m[1].split(",")[0].lower() for x in c if (m := _YAN_TARIFI.match(x))]
-            if olay and a not in var and len(var) < 2 and any(re.search(
+            # "The white giant turns away" (kutup kâşifi, köpeği ve kutup ayısı, 2 Ocak): adı yeni yazılan ve cümlenin öznesi olan hayvanın tarifi de gelir
+            if olay and a not in var and len(var) < 2 and any(" ".join(c) != onceki and re.match(rf"The\s+{re.escape(ad)}\s+[a-z]+", c[n]) or re.search(
                     rf"\bthe\s+{re.escape(ad)}(?:['’]s\s+(?:[\w-]+\s+){{0,2}}?(?:{_BEDENI}|arms?|legs?)\b|(?=\s+(?:dips|lays|draws|lifts|takes|sprays|holds|stands|bends)\b))", c[n], re.I) for n in olay):
                 c.insert(olay[0], f"{'Third' if var else 'Second'} character: {t}")
     # "The dog lifts its ears", "The guardian licks the lamb's ears" (kuzusu olan çobanın çoban köpeği, 1 Ocak): iki hayvanlı filmde türünün genel adı
-    turu = (("dog|hound|watchdog|guard(?:ian)?|canine", rf"{_CINSI}|{_KOPEK_SOYU}|dog"),
+    turu = (("dog|hound|watchdog|guard(?:ian)?", rf"{_CINSI}|{_KOPEK_SOYU}|dog"),
+            # "The canine bolts through the gap, and the raptor spreads its wings" (orman bekçisi, tilki ve baykuş), "The predator flinches" (çoban kızı, kurt ve kuzu, 2 Ocak)
+            ("canine", rf"fox|wolf|jackal|coyote|dingo|{_CINSI}|{_KOPEK_SOYU}|dog"), (r"raptor|bird\s+of\s+prey", "eagle|hawk|falcon|owl|buzzard|kestrel|vulture|osprey|condor"),
+            ("predator", "wolf|lion|lioness|tiger|tigress|leopard|jaguar|panther|lynx|cheetah|puma|cougar|hyena|bear|crocodile|alligator|shark|eagle|hawk|falcon|owl|fox|snake|viper|cobra"),
             ("bird|feathered\\s+one", "|".join(sorted(_KUS_ADI))), ("cat|feline|kitty", "|".join(("cat", *_KEDI_SOYU))),
             ("horse|steed", "|".join(("horse", *_AT_SOYU))),
             # "The insect plays the violin" (salyangoz, çekirge ve kurbağa, 1 Ocak)
             ("insect|bug", "grasshopper|cricket|beetle|ant|bee|bumblebee|ladybug|ladybird|butterfly|moth|mantis|dragonfly|firefly|cicada|wasp|fly"), ("amphibian", "frog|toad|newt|salamander|axolotl"),
-            ("reptile", "turtle|tortoise|lizard|gecko|snake|crocodile|alligator|iguana|chameleon"), ("rodent", "mouse|rat|hamster|squirrel|chipmunk|beaver|marmot|gerbil|porcupine"),
+            ("reptile", "turtle|tortoise|lizard|gecko|snake|viper|cobra|python|adder|crocodile|alligator|iguana|chameleon"), ("rodent", "mouse|rat|hamster|squirrel|chipmunk|beaver|marmot|gerbil|porcupine"),
             (r"big\s+cat", "lion|lioness|tiger|tigress|leopard|jaguar|panther|cheetah|puma|cougar"))
     # "The green fellow pulls at one corner", "The warty giant opens one eye", "The musician drops his bow" (aynı film): sıfatı ya da çalgısı yalnız onda olan hayvan
     for a, t, ad in canlilar if len(canlilar) > 1 and len(canlilar) == len(herkes) else ():
@@ -407,15 +416,18 @@ def lakabiyla(metin: str) -> str:
             if a and a not in var and len(var) < 2:
                 c.insert(olay[0], f"{'Third' if var else 'Second'} character: {t}")
     # "The tiny animal does not move" (aynı film): boyu iki hayvandan birine uyar
-    for boy in (r"tiny|small|little|newborn|baby|young|lamb|kitten|puppy|chick|cub|foal|fawn|mouse", r"big|huge|large|giant|massive|enormous|great|elephant|bear|whale") if len(canlilar) > 1 else ():
-        uyan = [(a, t, y) for a, t, y in canlilar if re.search(rf"\b(?:{boy})\b", re.split(r"\bwith\b|\bwearing\b", t)[0], re.I)]
+    kucukler = r"tiny|small|little|newborn|baby|young|lamb|kitten|puppy|chick|cub|foal|fawn|mouse|rat|hamster|snail|frog|sparrow|robin|squirrel|hedgehog"
+    for boy in (kucukler, r"big|huge|large|giant|massive|enormous|great|elephant|bear|whale|camel|horse|ox|bull|cow|buffalo|bison|moose|giraffe") if len(canlilar) > 1 else ():
+        uyan = [(a, t, y) for a, t, y in canlilar if re.search(rf"\b(?:{boy})\b", (ilki := re.split(r"\bwith\b|\bwearing\b", t)[0]), re.I) and (boy == kucukler or not re.search(rf"\b(?:{kucukler})\b", ilki, re.I))]
         if len(uyan) == 1 and uyan[0][2]:
             a, t, ad = uyan[0]
             for c in sahneler:
                 var = [m[1].split(",")[0].lower() for x in c if (m := _YAN_TARIFI.match(x))]
-                if not a or a in var:
-                    c[:] = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(rf"\b(the)\s+(?:{boy})\s+(?:animal|creature|beast)\b", rf"\1 {ad}", x, flags=re.I) for x in c]
-    for lakap, turler in (*_LAKAPLAR, ("", ""), *(turu if len(canlilar) > 1 else ())):
+                yeni = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(rf"\b(the)\s+(?:{boy})\s+(?:animal|creature|beast)\b", rf"\1 {ad}", x, flags=re.I) for x in c]
+                # "The great beast rears back" (göçebe, deve ve engerek, 2 Ocak): adı yazılan devenin tarifi de gelir
+                if yeni != c and (not a or a in var or len(var) < 2):
+                    c[:] = yeni if not a or a in var else [*yeni[:(i := next(n for n, x in enumerate(c) if _olay_mi(x, ortak)))], f"{'Third' if var else 'Second'} character: {t}", *yeni[i:]]
+    for lakap, turler in (*_LAKAPLAR, *_DEYIMLI, ("", ""), *(turu if len(canlilar) > 1 else ())):
         uyan = [(a, t, y) for a, t, y in canlilar if re.search(rf"\b(?:{turler})$", y, re.I)] if lakap else robotlar
         if len(uyan) != 1 or not uyan[0][2]:
             continue
@@ -427,7 +439,9 @@ def lakabiyla(metin: str) -> str:
                 rf"\b(?:an?|another|two|three|other|some|stray|wild)\s+(?:[\w-]+\s+)?{z}s?\b|\b{z}s\b", olayi, re.I)]
             if not sozler:
                 continue
-            kalip = rf"\b(the)\s+(?:(?:little|small|big|huge|old|poor|brave|loyal|faithful|tired|wet|black|white|brown|grey|golden|green)\s+)?(?:{'|'.join(sozler)})\b(?!\s+(?:house|food|collar|sled|tag|bowl|bed|cage|cart|tower|post)\b|-)"
+            kalip = rf"\b(the)\s+(?:(?:little|small|tiny|big|huge|great|old|poor|brave|loyal|faithful|tired|wet|lean|hungry|fierce|wild|angry|wounded|injured|frightened|startled|trembling|trapped|silent|black|white|brown|grey|golden|green)\s+)?(?:{'|'.join(sozler)})\b(?!\s+(?:house|food|collar|sled|tag|bowl|bed|cage|cart|tower|post)\b|-)"
+        elif (lakap, turler) in _DEYIMLI:
+            kalip = rf"\b(the)\s+(?:(?:old|proud|mighty|true|great|noble|weary)\s+)?{lakap}\b"
         elif lakap:
             if re.search(rf"\b(?:{lakap})\b", otekiler, re.I):
                 continue
@@ -445,6 +459,15 @@ def lakabiyla(metin: str) -> str:
             var = [m[1].split(",")[0].lower() for x in c if (m := _YAN_TARIFI.match(x))]
             if a and a not in var and len(var) < 2:
                 c.insert(olay[0], f"{'Third' if var else 'Second'} character: {t}")
+    # "The goat butts the little thief gently from behind" (arıcının oğlu, ayı yavrusu ve keçi, 2 Ocak): özne bir hayvansa küçük hırsız ötekidir, insan sanılınca kişi soruları düşüyordu
+    ikisi = [(t, ad) for a, t, ad in canlilar if a] if len([a for a, _, _ in canlilar if a]) == 2 and not re.search(r"\b(?:thief|thieves|robber|burglar|rascal|intruder|bandit|glutton|troublemaker)\b", " ".join(z for _, z in herkes), re.I) else []
+    for c in sahneler if ikisi else ():
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        for (_, ozne), (_, oteki) in (ikisi, ikisi[::-1]):
+            if oteki and any(re.search(rf"\b{re.escape(oteki.split()[-1])}\b", c[n], re.I) for n in olay):
+                for n in olay:
+                    c[n] = re.sub(rf"^(The\s+(?:[\w-]+\s+)?{re.escape(ozne)}\s[^.]*?\s)the\s+(?:(?:little|small|furry|sticky|greedy|cheeky|hungry|sly|clumsy|naughty|tiny)\s+)?(?:thief|robber|burglar|rascal|intruder|bandit|glutton|troublemaker)\b(?!['’-])",
+                                  rf"\1the {oteki}", c[n], count=1, flags=re.I)
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
