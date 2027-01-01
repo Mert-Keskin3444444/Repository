@@ -315,7 +315,8 @@ _RESIMDEKI = re.compile(rf"\b(?:{_KISI_ADI}|him|her|his|them|their|himself|herse
 # "Revealing deep amber pupils" öğrenci, "the wooden ruler" hükümdar, "his muddy trainers" antrenör sanılınca o sahnede kişi ve el sayısı hiç sorulmuyordu (197. deneme, 31 Aralık)
 _KISI_SANILAN = re.compile(
     r"\b(?:(?:amber|golden|green|blue|brown|black|dark|deep|wide|narrow|large|tiny|round|slit|slitted|dilated|vertical)\s+pupils?|pupils?\s+(?:dilat|widen|contract|narrow|shrink|reflect)\w*|"
-    r"(?:(?:table|lace|sled|sledge|sleigh|carpet|rug|metal|steel|iron|wooden|stair)\s+|(?:sled|sledge|sleigh|boat|skate)['’]s\s+)runners?|(?:vacuum|pipe|carpet)\s+cleaners?|"
+    r"(?:(?:table|lace|sled|sledge|sleigh|carpet|rug|metal|steel|iron|wooden|stair)\s+|(?:sled|sledge|sleigh|boat|skate)['’]s\s+)runners?|(?<=\bunder\sthe\s)runners|runners?\s+(?:\w+ly\s+)?(?:scrap|hiss|squeak|carv|"
+    r"creak|screech|grind|cut)\w*|(?:vacuum|pipe|carpet)\s+cleaners?|(?<=\band\s)fans(?=\s+(?:it|him|her|himself|herself|the|his)\b)|(?<=\b[Hh]e\s)fans|(?<=\b[Ss]he\s)fans|"
     r"(?:tin|toy|lead|plastic)\s+soldiers?|(?:queen|worker|nurse)\s+(?:bees?|ants?)|(?:match|matchbox|door)\s+strikers?|(?<=on the )striker|(?:copper|metal|electrical|lightning)\s+conductors?|"
     r"(?:wooden|metal|steel|plastic|folding|brass)\s+rulers?|(?:white|muddy|worn|running|red|blue|black|grey|gray)\s+trainers(?!['’])|boxer\s+(?:shorts|dogs?)|tailor\s*birds?|angel\s+hair|"
     r"mother\s+(?:tree|ship|duck|hen|cat|dog|bird|bear|whale|elephant|cow|goat|sheep|owl|fox|wolf|lioness|deer|horse|swan|goose|stork|penguin|seal|dolphin))\b", re.I)
