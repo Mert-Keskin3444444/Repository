@@ -93,6 +93,8 @@ export const BILGI = [
     "Baştan üretmek gerekmez. Son 10 videonun görüntüsü 6 gün saklıdır: Çizmeden Düzelt ile sesi, müziği, altyazısı, kapağı ya da tek sahnesi değişir. YouTube yüklenmiş dosyanın yerine yenisini koydurmaz, bu yüzden düzeltilen video ayrı ve gizli yüklenir; beğenirsen onu açar, eskisini gizlersin. Başlık ve açıklama ise yayındayken de değişir."],
   ["dizi nasıl yapılıyor | aynı karakterle devam etsin nasıl | dizi ne işe yarıyor | bölüm bölüm olur mu | devam videosu nasıl çekilir | kahraman aynı kalır mı | dizi yapabiliyor muyuz | dizi olur mu",
     "Dizide kahramanın tarifi, sesi ve ilk bölümde çizilen görseli saklanır; her yeni bölüm ona bakarak çizilir ve önceki bölümün nerede, nasıl bittiğini bilir. \"Şu videodan dizi yap\" ya da yeni bir konu yazman yeter. Etkileşimli türünde bölüm A mı B mi diye biter, devamını yorumlar seçer."],
+  ["konu önerebiliyor musun | nasıl konu isterim senden | önerdiğin konuyu beğenmezsem ne olur | fikir bulabiliyor musun bana",
+    "\"Hayvanlı 3 konu öner\" gibi yazarsan numaralı konular yazarım; numaraya dokununca ya da \"ikinciyi yap\" yazınca o konunun senaryosu yazılır. Beğenmezsen \"daha komik olsun\" gibi nasıl olsun yaz, yenilerini bulurum. Konu istemek para harcamaz, pod açmaz."],
   ["fikir defteri ne | aklıma gelen fikirleri nereye yazayım | fikirlerimi saklar mısın | fikir yazınca ne oluyor | fikir defteri ne işe yarıyor",
     "\"Fikir: ...\" diye yazdığın cümle deftere girer, video başlatmaz ve para harcamaz. Otopilot ya da seri üretim sıradaki konuyu önce oradan alır. En çok 50 fikir durur."],
   ["fotoğraftan video olur mu | kedimin fotoğrafından film | resmimi atsam video yapar mısın | kendi kahramanımı eklemek | fotoğraf atsam film yapar mısın | resimden video nasıl oluyor",
