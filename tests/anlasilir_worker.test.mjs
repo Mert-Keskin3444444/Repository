@@ -2927,7 +2927,7 @@ test("odun, taş ve demir kimsenin üstüne örtü olmaz; dal, yaprak, palto ve 
   const S = (olay) => sertOrtu({}, [{ olay }]);
   for (const t of ["En büyük odunları, kardeşinin üzerine battaniye niyetine sermişti.", "Oduncu büyük çam odunlarını kardeşinin üzerine bir battaniye gibi örterek oturur.", "Taşları yavru köpeğin üzerine örter", "Battaniye niyetine tahtaları üstüne çeker"]) assert.equal(S(t), t);
   assert.ok(sertOrtu({ final: "Aslında en büyük odunu, kardeşinin üzerine battaniye niyetine sermişti" }, []));
-  for (const t of ["Kuru yaprakları kardeşinin üzerine battaniye gibi örter", "Battaniyenin üstüne taş koyar", "Demirci paltosunu kardeşinin üzerine örter", "Kadın kilimi taş basamakların üzerine serer", "Odunları sobaya atar, kardeşinin üzerine battaniye örter", "Camı açar, kızının üzerine yorganı serer", "Kayanın dibinde montunu çocuğun üzerine örter", "Kar tarlayı battaniye gibi örter"]) assert.equal(S(t), "", t);
+  for (const t of ["Kuru yaprakları kardeşinin üzerine battaniye gibi örter", "Battaniyenin üstüne taş koyar", "Demirci paltosunu kardeşinin üzerine örter", "Kadın kilimi taş basamakların üzerine serer", "Odunları sobaya atar, kardeşinin üzerine battaniye örter", "Camı açar, kızının üzerine yorganı serer", "Kayanın dibinde montunu çocuğun üzerine örter", "Kar tarlayı battaniye gibi örter", "Camları örtü gibi kaplayan buz erir", "Sis kayaları battaniye gibi örter", "Yosun taşları yorgan gibi sarar"]) assert.equal(S(t), "", t);
 });
 
 test("ahşabın ve taşın dokusu elde değil elin altındadır; ten, kumaş ve ele yapışan talaş kalır (44. paket)", () => {
@@ -2942,7 +2942,9 @@ test("otobüse binen kişi durağın içinde değil açık kapının ağzındad�
   const yer = (prompt, dunya = D, ek = {}) => tasitaBinen({ karakter: "A woman", dunya, sahneler: [{ prompt: "She waits." }, { prompt, ...ek }] }).sahneler[1].yer || "";
   assert.match(yer("Stepping onto the bus's metal stairs, she leaves the empty bag on the seat."), /^Elsewhere, inside the open front door of a bus, .*lit seats$/);
   assert.match(yer("She boards the train.", "A railway platform at dawn"), /^Elsewhere, inside the open front door of a train/);
-  for (const t of ["The bus stops. She waves.", "She walks to the bus stop.", "She is about to board the bus.", "She looks at the bus driver.", "She steps back as the bus passes.", "She rushes toward the bus."]) assert.equal(yer(t), "", t);
+  for (const t of ["The bus stops. She waves.", "She walks to the bus stop.", "She is about to board the bus.", "She looks at the bus driver.", "She steps back as the bus passes.", "She rushes toward the bus.", "She climbs onto the train roof.", "She jumps onto the bus roof.", "She hurries into the coach's office.", "She does not board the bus.", "She sees him board the train.", "She watches the old man board the bus."]) assert.equal(yer(t), "", t);
+  assert.match(yer("She steps into the train compartment and sits by the window."), /^Elsewhere, inside the passenger cabin of a train/);
+  assert.match(yer("She climbs onto the bus and takes a window seat."), /^Elsewhere, inside the passenger cabin of a bus/);
   assert.equal(yer("She boards the bus.", "A small bedroom"), "");
   assert.equal(yer("She boards the bus.", D, { yer: "Inside the bus" }), "Inside the bus");
 });

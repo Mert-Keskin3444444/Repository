@@ -1004,3 +1004,8 @@ test("hayvanın işi insana göre yazılan satırı almaz (44. paket)", () => {
   for (const [konu, bas] of [["Sığırcık sürüsü gökyüzünde", "Günbatımında binlerce küçük"], ["Çölde su arayan ceylan", "Toprak çatlak ve"], ["Keçi kayalığa tırmanır", "Dağ keçisi bir"], ["Köpek mezar başında bekler", "Köpek sade bir"], ["Aslan kral yaşlanır", "Yaşlı aslanın yelesi"], ["Tilki ile karga peynir için kavga eder", "İkisi de gerçek"], ["Yunus boğulan çocuğu kurtarır", "Çocuk suda dikey"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
   for (const konu of ["Çölde su arayan adam", "Dağcı zirveye tırmanır", "Annesinin mezarına giden kız", "Boğulan çocuğu kurtaran cankurtaran", "Kuş sürüsü göç eder", "Mezarlıkta gece", "Aslan kral", "Aslanla yaşayan yaşlı adam"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Dağ keçisi bir|Günbatımında binlerce küçük|Köpek sade bir|Toprak çatlak ve|Yaşlı aslanın yelesi|Yunus gri ve|İkisi de gerçek)/, konu);
 });
+
+test("deniz altındaki şehirde şoför uyumaz, kar yokken otobüste mahsur kalan otobüs satırını alır (44. paket)", () => {
+  for (const [konu, bas] of [["Deniz altında uyuyan şehir", "Batık şehrin sütunları"], ["Deniz altındaki şehir", "Batık şehrin sütunları"], ["Bütün şehir uyursa", "Herkes olduğu yerde"], ["Otobüste mahsur kalan kedi", "Otobüs uzun ve"], ["Karda mahsur kalan otobüs", "Araç karın içine"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
+  for (const konu of ["Su altında kalan şehir", "Deniz altında tren"]) assert.doesNotMatch(yontemBilgisi(konu), /^Batık şehrin/, konu);
+});
