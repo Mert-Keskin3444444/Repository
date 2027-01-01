@@ -2134,6 +2134,9 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
       if (acikHava(y, i)) return true;
       if (!disarida || !/^inside\b/i.test(y)) return false;
       const ad = y.replace(YER_BASI, "").match(IC_DUNYA)?.[0] || y.match(/\bwell$/i)?.[0];
+      // "illuminating the entire shelter" (259. deneme): sığınağın içinde açılan kutu, sığınak listede yok diye fırtınanın ortasına taşınmıştı.
+      const bas = y.replace(YER_BASI, "").split(/,|\s(?:made|with|of|where|lit|filled)\b/i)[0].trim().match(/[a-z]{3,}$/i)?.[0];
+      if (bas && new RegExp(`\\b(?:entire|whole|inside|within|throughout|(?:corners?|walls?|floor|ceiling|depths|darkness)\\s+of)\\s+(?:the\\s+|this\\s+)?(?:[\\w-]+\\s+){0,2}?${bas}\\b`, "i").test(sahneler[i].prompt)) return true;
       return IC_ESYA.test(sahneler[i].prompt) || (/\btable\b/i.test(sahneler[i].prompt) && /\bwindow\b/i.test(sahneler[i].prompt)) || (!!ad && new RegExp(`\\b${ad}\\b`, "i").test(sahneler[i].prompt)) || (kapali(y) && oradaGecen(sahneler[i].prompt, y, dunya, kisiler));
     };
     const at = [(y, i) => disarida && kendisi(y), (y, i) => !anan(i), (y, i) => !oradaGecen(sahneler[i].prompt, y, dunya, kisiler), () => true].map((f) => yerler.findLastIndex((y, i) => i > 0 && !kalir(y, i) && f(y, i))).find((x) => x > 0) ?? -1;
