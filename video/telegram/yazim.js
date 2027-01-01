@@ -188,8 +188,10 @@ export const kapakImlasi = (kapak, metin) => {
   const M = [...new Set(sozcukleri(metin))];
   return String(kapak || "").replace(/\p{L}{5,}/gu, (w) => {
     const k = w.toLocaleLowerCase("tr");
-    if (k.length > 9 || M.some((m) => m.slice(0, 5) === k.slice(0, 5))) return w;
+    if (k.length > 10 || bilinir(k) || M.some((m) => m.slice(0, 5) === k.slice(0, 5))) return w;
     for (const m of M) for (let i = 2; m.length > 5 && i < 5; i++) if (m[i] !== m[i - 1] && k.startsWith(m.slice(0, i) + m.slice(i + 1, 6))) { const z = m.slice(0, 6) + k.slice(5); return w === w.toLocaleUpperCase("tr") ? z.toLocaleUpperCase("tr") : w[0] + z.slice(1); }
+    // "O TOYUNCAĞA BAK!" (297. deneme): bir harfi fazla olan sözcük, o harf atılınca filmin sözcüğüdür.
+    for (let i = 0; k.length > 6 && i < 5; i++) { const a = k.slice(0, i) + k.slice(i + 1); if (M.some((m) => m.length > 5 && m.slice(0, 6) === a.slice(0, 6))) return w === w.toLocaleUpperCase("tr") ? a.toLocaleUpperCase("tr") : w[0] === w[0].toLocaleUpperCase("tr") ? a[0].toLocaleUpperCase("tr") + a.slice(1) : a; }
     return w;
   });
 };

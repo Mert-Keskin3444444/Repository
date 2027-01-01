@@ -11,8 +11,8 @@ import { sahneleriAyir } from "../video/telegram/istek.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `ucuncu_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi };\n");
-const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler };\n");
+const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const KONU = "Yaşlı balıkçı fırtınada torununu ve köpeğini kurtarmak için sandala atlar";
 const BALIKCI = "An old fisherman in his seventies, stout and stooped, with a thick white beard, pale grey eyes and deep wrinkles, wearing a mustard yellow waterproof jacket, dark wool trousers and black rubber boots";
@@ -601,4 +601,10 @@ test("yan kişinin tarifi birkaç sözcük uzun diye ceketi ya da bütün giysis
   assert.match(torun(B), /wearing a white cotton shirt and brown wool trousers\.$/);
   const C = "a girl of seven with two long black braids, a round freckled face with a small nose, an upright posture with calm hands, a gentle voice, a quiet way of walking and a shy smile";
   assert.ok(torun(C).split(/\s+/).length < 30, torun(C));
+});
+
+test("çekimin 'both of them whole in the frame' sözü henüz gelmemiş üçüncü kişiyi sahneye çağırmaz; olayın 'both of them' sözü çağırır (57. paket)", () => {
+  const { ucuncu } = yanKisiler(paket(), BALIKCI, ILK);
+  for (const c of ["Medium wide shot, eye-level, gentle push-in, both of them whole in the frame", "Medium wide shot from the side, eye-level, both of them in the frame", "Wide shot, both of them fully visible in the frame"]) assert.equal(ucuncu.geciyor(`${ILK[1]}. ${c}.`), false, c);
+  for (const c of ["He hugs both of them", "He pulls them both close", "He looks at both of them in the doorway"]) assert.equal(ucuncu.geciyor(`He climbs onto the quay. ${c}.`), true, c);
 });

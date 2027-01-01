@@ -68,3 +68,27 @@ test("kişinin huyu ya da hâli olan konu somut işe çevrilir: bencil kral, ann
   assert.match(soyutSatiri("Zor bir karar", ilk), /iki eşyanın arasında/); assert.match(soyutSatiri("Platonik aşk", ilk), /yapılan işten/);
   for (const k of ["Terk edilmiş ev", "Yalnız ağaç", "Yalnız kurt", "Cesur kız ejderhayla savaşır", "Meraklı çocuk ve kutu", "inatçı keçi", "Bir baba ve kızı balık tutuyor", "Seçim sandığı", "Karar veren hâkim"]) assert.deepEqual(soyutlar(k), [], k);
 });
+
+test("tek sözcüklük kavram ve tek bir şeyin adı olan konu da somut işe çevrilir: sadakat, zafer, deniz, anne, kedi; aynı sözcüğün başka anlamı çevrilmez (57. paket)", () => {
+  const ilk = (d) => d[0];
+  for (const [k, iz] of [["Sadakat", /yerinde kalandan/], ["şüphe", /uzaktan yanlış görülmesinden/], ["Zafer", /silah yoktur/], ["yenilgi", /bitişten sonra/], ["esaret", /yara gösterilmez/], ["Açlık", /sofrasını açar/], ["hastalık", /ölüm gösterilmez/], ["şans", /beklenmedik bir iyiliğe/], ["son şans", /beklenmedik bir iyiliğe/], ["Hatıralar", /yeni birinin eline/], ["sonsuzluk", /bir elden ötekine/], ["suç ve ceza", /kendi ayağıyla gelir/], ["rekabet", /ikisi de filmdedir/], ["aklın gücü", /küçük bir eşyayla/], ["çocuğun korkusu", /yanlış anlaşılır/], ["adamın şansı", /beklenmedik bir iyiliğe/], ["su israfı", /durdurulmasından/], ["kayıp acısı", /ölen gösterilmez/], ["geçmiş olsun", /yatak başındaki/]])
+    assert.match(soyutSatiri(k, ilk), new RegExp(`^Konu (?:yalnız bir duygunun|bir kişinin duygusudur).*${iz.source}`), k);
+  for (const [k, iz] of [["deniz", /kıyıda kalan/], ["Anne", /çocuğu görmezken/], ["komik kedi", /ısrarla gösterir/], ["ilk kar", /ayak izi kalır/], ["suyun önemi", /olmadığı yere/], ["Uçak", /Kaza gösterilmez/], ["yaz", /gölge ve su/], ["bir at", /inadıyla/], ["karanlık", /küçük tek ışık/], ["ışık", /unutulanı/], ["para", /yazı ve yüz gösterilmez/], ["yarış", /geride kalanın/]]) {
+    const s = soyutSatiri(k, ilk);
+    assert.match(s, new RegExp(`^Konu tek bir şeyin ya da kişinin adıdır.*${iz.source}`), k); assert.doesNotMatch(s, /sözlerde geçmez/, k);
+  }
+  for (const k of ["bana bir hikaye yaz", "video at", "dev balık", "büyük köpek", "deniz ve özgürlük", "annesi", "denizci", "karlı yol", "suçlu", "güçlü adam", "yaşlı adamın evi", "kapıcı", "atlet", "gülen adam", "paralı asker", "savaş", "fırtınanın gücü", "kral"]) assert.deepEqual(soyutlar(k), [], k);
+  // Hayvan belgeselinde insan yoktur; rahatlatan videoda olay örgüsü yoktur.
+  assert.match(hikayeIstegi("kedi", TARZLAR.duygu, { sahne: 3 }), /Konu tek bir şeyin/);
+  for (const t of ["doga", "asmr"]) assert.doesNotMatch(hikayeIstegi("kedi", TARZLAR[t], { sahne: 3 }), /Konu tek bir şeyin/, t);
+});
+
+test("yalnız iki ad söyleyen konuda ikisi de olayın içindedir: adam ve köpeği, kedi ve fare, ateş ve su, iki kardeş; işi yazılan konuya karışılmaz (57. paket)", () => {
+  const ilk = (d) => d[0];
+  for (const [k, iz] of [["Adam ve köpeği", /gerçek boyundadır/], ["kız ve kurt", /sarılınmaz/], ["yaşlı balıkçı ile martı", /gerçek boyundadır/], ["kedi ve fare", /Boyları arasındaki oran/], ["iki kedi", /Boyları arasındaki oran/], ["çocuk ve ağaç", /Doğa konuşmaz/], ["yaşlı adam ve deniz", /Doğa konuşmaz/], ["Ateş ve su", /tek bir insan vardır/], ["iki kardeş", /birlikte yaparlar/], ["yeni evli çift", /birlikte yaparlar/], ["anne kız", /birlikte yaparlar/], ["komşular", /birlikte yaparlar/]]) {
+    const s = soyutSatiri(k, ilk);
+    assert.match(s, new RegExp(`^Konu yalnız adları söylüyor.*${iz.source}`), k); assert.ok(s.length < 620, `${k}: ${s.length}`);
+  }
+  for (const k of ["Adam köpeğini arıyor", "kız ve atı yarışı kazanıyor", "iki kardeş küsüyor", "deniz ve özgürlük", "çocuk ve kutu", "iki ekmek", "anne sütü", "mahalle bakkalı", "ateş ve su arasında kalan kız", "iki adam dövüşüyor"]) assert.deepEqual(soyutlar(k), [], k);
+  assert.match(soyutSatiri("Bir baba ve kızı", ilk), /^Konu iki yakının bağıdır/);
+});
