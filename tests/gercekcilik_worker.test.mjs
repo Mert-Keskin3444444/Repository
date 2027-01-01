@@ -1458,3 +1458,25 @@ test("kaybolan köpek öğretmen ikinci alanını alsa da her sahnede kendi tari
   assert.match(uc, /Third character: the teacher, a kind woman/);
   assert.ok(!r.kusurlar.includes("hikâye ana mekâna hiç dönmüyor"), r.kusurlar.join("; "));
 });
+
+test("kar meleği yukarıdan görünür ve kanat çizdirmez; bakılan ayak izi ve yerdeki oyuncak kadraja girer (276. deneme)", () => {
+  const kur = (prompt, ek = {}) => olc(paket({
+    karakter: "A girl, 7 years old, petite build, bright blue eyes, messy blonde hair under a bright violet wool beanie; a thick navy blue padded jumpsuit with a high collar, matching waterproof boots",
+    ikinci: { ad: "the father", tarif: "A man in his late 30s, short brown hair, wearing a heavy charcoal grey parka and dark trousers." },
+    dunya: "An expansive snowy field under a pale morning sky. The small wooden fence stands on the right, the distant pine forest lies on the left.",
+    nesne: { ad: "the small teddy bear", tarif: "a palm-sized, soft light brown plush teddy bear with stitched dark eyes" },
+    sahneler: [prompt, prompt, prompt].map((x) => ({ yer: "", ara: "", seslendirme: "Babası onu izlemek için sessizce yanına gelmişti.", prompt: x })), ...ek,
+  }), "duygu", "Karda melek yapan kız, ertesi sabah kendi izinin yanında ikinci bir iz bulur").sahneler[0].prompt;
+  const melek = kur("She lies on the fresh snow, arms spreading wide to form large angel wings. Her rosy cheeks glow. Medium wide shot, eye-level, gentle push-in.");
+  assert.match(melek, /arms spreading wide to press a wide snow-angel shape into the snow\./);
+  assert.match(melek, /High-angle medium wide shot from straight above, the whole body and the shape in the snow in the frame/);
+  assert.ok(!/angel wings/.test(melek), melek);
+  const iz = kur("She kneels in the snow, eyes fixed on a second set of footprints beside her own. She reaches out a gloved hand toward the mysterious trail. Close-up of the face, 50mm lens, gentle handheld movement.");
+  assert.match(iz, /Medium wide shot from slightly above, the whole body and the footprints on the ground in the frame/);
+  assert.match(iz, /reaches out a hand toward/); // tarifinde eldiven yok
+  const ayi = kur("She stops at the small teddy bear, looking up at the father. The small teddy bear sits bright and soft against the white ground. Waist-up medium shot, 50mm lens, static camera.");
+  assert.match(ayi, /Medium wide shot, 50mm lens, static camera, the whole body and the small teddy bear on the ground in the frame\./);
+  // Elindeki oyuncak bel planında kalır, kanatlı gerçek melek melek kalır.
+  assert.match(kur("She holds the small teddy bear against her chest and smiles. Her boots rest on the snow. Waist-up medium shot, 50mm lens, static camera."), /Waist-up medium shot/);
+  assert.match(kur("She stares at an angel with white wings in the snow. Medium wide shot, eye-level, static camera."), /an angel with white wings/);
+});
