@@ -34,6 +34,7 @@ import { defterMetni, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
 import { gunCevabi, gunSorusu } from "./gun_sorusu.js";
+import { konuIstegi, konuOner, konuOnerKomutu, onerilenler, oneriMi, oneriNotu } from "./konu_oner.js";
 import { onundekiMetni } from "./onundeki.js";
 import { bilgileri, bilgiMetni, KESIN, konuIstemi, konuOku, konuSorulur, soruNotu } from "./bilgi_defteri.js";
 import { disFiyat, durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
@@ -1351,6 +1352,11 @@ export async function asistanYanitla(o, yazi) {
     await sohbeteYaz(gorsel);
     return true;
   }
+  const onerilen = oneriMi(env.YANITLANAN || gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text) ? await onerilenler(o) : null, konuIste = env.YETKI ? null : konuIstegi(metin, onerilen);
+  if (konuIste) {
+    await sohbeteYaz(await konuOner(o, konuIste));
+    return true;
+  }
   const dusunmeSonu = Date.now() + DUSUNME_MS;
   const d = await durumOku(o);
   const tools = araclar(Object.keys(a.TARZLAR));
@@ -1394,7 +1400,7 @@ export async function asistanYanitla(o, yazi) {
   const hazirYanit = gunluk && gunluk !== "baglanti" ? kayitta.length > 0 : kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
   const sohbetMi = (tur_.duygu || tur_.kanal) && !ekranAcar();
   const bilgi = bildigi.length && !yalnizBilgi ? bilgiMetni(metin, tur_.cok, ogrendi.bilgiler) : "";
-  const ekler = env.YETKI ? [] : [yalnizHesap ? "" : yolMetni(tur_, metin, { ...hesapV, kanal: tur_.kanal ? [await kanalVerisi(o), ...(izleyen ? kayitta : [])].filter(Boolean).join("\n") : "" }), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
+  const ekler = env.YETKI ? [] : [oneriNotu(onerilen), yalnizHesap ? "" : yolMetni(tur_, metin, { ...hesapV, kanal: tur_.kanal ? [await kanalVerisi(o), ...(izleyen ? kayitta : [])].filter(Boolean).join("\n") : "" }), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
   let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
   while (ekler.length && harf > ISTEK_HARF) harf -= ekler.pop().length;
@@ -1626,6 +1632,7 @@ export const asistanYaz = (o, v) => uzunIs(o, v, OMUR_MS);
 
 /** Asistanın kendi düğmeleri. */
 export async function asistanKomutu(cmd, parts, o) {
+  if (await konuOnerKomutu(cmd, o)) return true;
   if (cmd === "/asistan_vazgec") {
     await gonder(o, "Vazgeçildi, hiçbir şey yapılmadı.", null, o.messageId);
     return true;
