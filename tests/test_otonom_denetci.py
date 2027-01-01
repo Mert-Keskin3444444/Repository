@@ -2400,7 +2400,8 @@ def test_yerin_adi_ve_isik_sozu_baska_kisi_degildir(dunya, olay, sayilir):
 
 @pytest.mark.parametrize("cumle, sayilir", [
     ("The cat's eyes half-open, revealing deep amber pupils.", True), ("He draws a line with the wooden ruler.", True), ("His muddy trainers splash through the puddle.", True),
-    ("A tin soldier falls from the shelf.", True), ("The sled's runners cut the snow.", True), ("The black queen falls over on the chess board.", True),
+    ("A tin soldier falls from the shelf.", True), ("The sled's runners cut the snow.", True), ("The husky pulls hard, the runners scraping over the ice.", True), ("The runners pass her in the park.", False),
+    ("He takes off his hat and fans it.", True), ("The fans cheer for him.", False), ("The black queen falls over on the chess board.", True),
     ("The pupils listen to the lesson.", False), ("A soldier falls to the ground.", False), ("The old queen looks at him.", False), ("The runner passes him.", False)])
 def test_kisi_adina_benzeyen_esya_baska_kisi_degildir(cumle, sayilir):
     """197. deneme (31 Aralık): kedinin "deep amber pupils"i öğrenci sanıldı, kadının sahnesinde kişi sayısı hiç sorulmadı."""
