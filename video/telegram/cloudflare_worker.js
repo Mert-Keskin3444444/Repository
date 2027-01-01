@@ -1354,7 +1354,8 @@ const SAHIPLI_SOZ = tembel(() => new RegExp(`^${ONUN_ESYASI}`, "i"));
 // "She holds the twins by the hands", "hugs both children", "pulls them both close": ikisi de oradadır.
 const COGUL_KISI = K.gi`\b(?:(?:the|both|his|her|its|their|two)\s+)+(?:[\w-]+\s+)?(twins|siblings|children|kids|girls|boys|brothers|sisters|sons|daughters|grandchildren|women|men)\b(?!['’]|-)`;
 const TEKILI = { twins: "child", siblings: "child", children: "child", grandchildren: "grandchild", women: "woman", men: "man" };
-const IKISI_DE = K.i`\b(?:both of them|them both|(?:hugs?|embraces?|shields?|protects?|comforts?) them|them (?:close|tight(?:ly)?|to (?:his|her|its|their) (?:chest|side))|(?:the|his|her|its) (?:whole )?family(?!['’]s| (?:photo|portrait|picture|boat|house|home|car|table)))\b`;
+// Çekimin "both of them whole in the frame" sözü kahraman ile o sahnedeki tek kişiyi söyler: üçüncü kişi bununla çağrılmaz.
+const IKISI_DE = K.i`\b(?:both of them(?!,? (?:\w+ ){0,2}(?:in|inside|within) (?:the )?frame)|them both|(?:hugs?|embraces?|shields?|protects?|comforts?) them|them (?:close|tight(?:ly)?|to (?:his|her|its|their) (?:chest|side))|(?:the|his|her|its) (?:whole )?family(?!['’]s| (?:photo|portrait|picture|boat|house|home|car|table)))\b`;
 /** Kahramanın yanındaki kişiler, tarifleriyle: [ikinci, üçüncü]. Üçüncü yoksa ikinciKisi'nin dediği aynen kalır. */
 function yanKisiler(p, karakter, sahneler = []) {
   const ikinci = ikinciKisi(p?.ikinci, karakter), ucuncu = ikinciKisi(p?.ucuncu, karakter);
