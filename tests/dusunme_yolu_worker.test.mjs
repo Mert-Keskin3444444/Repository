@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { yayinOku } from "../video/telegram/takvim.js";
-import { durumlar, hesaplar, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yayinSaati, yolMetni, zorMu } from "../video/telegram/dusunme_yolu.js";
+import { baskaFiyat, disFiyat, durumlar, hesaplar, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yayinSaati, yolMetni, zorMu } from "../video/telegram/dusunme_yolu.js";
 
 const turu = (x) => Object.entries(turleri(x)).filter(([, v]) => v).map(([k]) => k).join(",");
 const D = { bakiye: 10, dk: 30, usd: 2, kuyruk: { adet: 3, dk: 90, usd: 6 }, kira: 3 };
@@ -109,4 +109,17 @@ test("kanalın sayıları sıralanmış verilir: en iyi, en zayıf, son yayın; 
 test("yüklenememe sorusu tanınır; başka hesabın, fotoğrafın ve yüklenmiş videonun sözü karışmaz", () => {
   for (const soz of ["bi video yüklenememiş niye", "niye yüklenmiyo videolar", "youtube a yüklenemedi noldu", "niye yükleyemedin", "niye yuklenmedi", "hala niye yüklenmemiş ya", "videonun niye yüklenmediğini söyle"]) assert.ok(turleri(soz).yukleme, soz);
   for (const soz of ["fotoğraf niye yüklenmiyo", "instagrama niye yüklenmedi", "video yüklenmedi tekrar dene", "niye yüklenmiş bu", "niye yükledin", "neden yüklenmedi diye sordu adam", "site niye yüklenmiyor", "bot neden yüklenmiyor", "uygulama niye yüklenmiyo", "model neden yüklenmemiş", "videonun yüklenme süresi neden uzun", "gemiye yükleyemediği sandık neden ağır"]) assert.ok(!turleri(soz).yukleme, soz);
+});
+
+test("başka ürünün fiyatı ya da hikâyedeki para videonun hesabı sayılmaz", () => {
+  for (const soz of ["youtube premium kaç para", "iphone kaç dolar", "h100 satın alsak kaç para", "10 dolar kaç lira", "euro kaç tl", "netflix ayda kaç dolar", "hikayede kadın kaç dolar buluyor", "claude kaç para ödüyorum", "ALTIN kaç lira", "spotify ne kadar", "araba ne kadar tutar"]) {
+    assert.ok(baskaFiyat(soz) && disFiyat(soz), soz);
+    assert.equal(turleri(soz).hesap, false, soz);
+  }
+  for (const soz of ["claude ne kadar akıllı", "telefon ne kadar uzakta dursun"]) assert.ok(!baskaFiyat(soz), soz);
+  assert.ok(baskaFiyat("buffer ücretli mi kaç para") && !disFiyat("buffer ücretli mi kaç para")); // yanıtı bilgi defterindedir
+  for (const soz of ["5 dolara kaç video çıkar", "bu parayla kaç video olur", "h100 kaç dolar saati", "altın bulan adam videosu kaç dolar tutar videoya ne kadar gider", "kaç dolar yeter mi bu kuyruğa", "araba videosu kaç dakika sürer", "telefon tutan kızın videosu kaçta biter", "pod kaç para yazar"]) {
+    assert.ok(!baskaFiyat(soz), soz);
+    assert.ok(turleri(soz).hesap, soz);
+  }
 });

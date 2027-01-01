@@ -1025,7 +1025,7 @@ test("bağlama kısa sözle başlar, \"oldu mu\" kalan adımı söyler; yapay ze
   const bagli = kur();
   await bagli.yaz("YouTube bağlandı mı");
   assert.match(bagli.metinler(), /YOUTUBE BAĞLI/);
-  for (const [yazi, iz] of [["tiktok hesabımı bağlamak istiyorum", /TIKTOK/i], ["groq anahtarını yenile", /Groq/], ["kanal ne zaman para kazanmaya başlıcak ne kadar kaldı ona bi bakalım", /PARA KAZANMA/]]) {
+  for (const [yazi, iz] of [["tiktok hesabımı bağlamak istiyorum", /TIKTOK/i], ["groq anahtarını yenile", /Groq/], ["kanal ne zaman para kazanmaya başlıcak ne kadar kaldı ona bi bakalım", /PARA KAZANMA/], ["kanal kaç para kazanmış", /PARA KAZANMA/], ["ne kadar para kazanmışız", /PARA KAZANMA/]]) {
     const c = kur();
     await c.yaz(yazi);
     assert.equal(c.kayit.ai.length, 0, yazi);
@@ -1040,7 +1040,7 @@ test("bağlama kısa sözle başlar, \"oldu mu\" kalan adımı söyler; yapay ze
   assert.equal(basi.kayit.ai.length, 3);
   assert.match(durumu(basi.kayit.ai[0]), /YouTube kanalı: BAĞLI DEĞİL/);
   assert.match(durumu(basi.kayit.ai[2]), /Yarım kalan adım: YouTube bağlama/);
-  for (const yazi of ["yedek aldın mı", "youtube anahtar kelime ne olsun", "youtube a bağlantı koy"]) {
+  for (const yazi of ["yedek aldın mı", "youtube anahtar kelime ne olsun", "youtube a bağlantı koy", "adam kaç para kazanmış"]) {
     const c = kur({ yanitlar: ["a"] });
     await c.yaz(yazi);
     assert.equal(c.kayit.ai.length, 1, yazi);
@@ -1555,4 +1555,19 @@ test("kimlerin izlediği sorusuna YouTube raporundaki sayıyla yanıt verilir, y
   for (const soz of ["nerden bakıyolar videolara", "türkiyeden mi izliyolar", "kitlemiz kim", "yaş kaç izleyenlerin", "izleyenler erkekmi kadınmı", "abonelerim nereli", "abonelerim kimler"]) assert.ok(izleyiciSorusu(soz), soz);
   for (const soz of ["yabancı biri evi izliyor", "bi uzaylı hangi ülkeye ineceğini izliyor", "telefondan mı izliyolar", "kim izlicek bunu", "kaç kişi izledi", "kız mı oynasın", "bir kadın televizyon izliyor hangi ülkede geçsin", "izleyen çocuk mu adam mı belli değil videoda"]) assert.equal(izleyiciSorusu(soz), null, soz);
   for (const soz of ["izleyenler ne yazmış", "kadın denizi izliyor gemi yaklaşıyor", "videoyu nereden izlicem"]) assert.deepEqual((await sor(soz, { yanitlar: ["Tamam."] })).istenen, [], soz);
+});
+
+test("başka ürünün fiyatında video hesabı ve pod ücreti yazılmaz, internette aranır", async () => {
+  for (const yazi of ["youtube premium kaç para", "iphone kaç dolar"]) {
+    const b = kur({ yanitlar: [arac("ara", { kaynak: "internet", sorgu: yazi }), "Aramada fiyat çıkmadı, yanlış sayı söylemek istemem."] });
+    await b.yaz(yazi);
+    assert.equal(b.kayit.konu.length, 0, yazi); // konu seçen model boşuna sorulmaz
+    assert.equal(b.kayit.ai.length, 2, yazi);
+    assert.ok(b.kayit.ai[0].tools?.length, yazi);
+    assert.doesNotMatch(JSON.stringify(b.kayit.ai[0].messages.slice(1)), /Hesap yapıldı|Para iki yere gider/, yazi);
+    assert.match(b.metinler(), /yanlış sayı söylemek istemem/, yazi);
+  }
+  const b = kur({ yanitlar: ["Buffer ücretsiz, üç hesap bağlanır."] });
+  await b.yaz("buffer ücretli mi kaç para");
+  assert.doesNotMatch(JSON.stringify(b.kayit.ai[0].messages.slice(1)), /Hesap yapıldı/);
 });

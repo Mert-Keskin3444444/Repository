@@ -1753,7 +1753,7 @@ test("olay büyük bir akvaryumun içindeyse yer balıkçının evi değildir; y
   const y = (...a) => olayinYeri(F(...a)).sahneler.map((x) => x.yer);
   const fok = y(["Balıkçı küvetteki yavruya balık uzatır.", "Hoover, büyük bir akvaryumun içinde süzülür.", "Hoover, akvaryumun camına burnunu dayar."]);
   assert.equal(fok[0], EV);
-  for (const x of fok.slice(1)) { assert.match(x, /^Elsewhere, inside a large public aquarium, /); assert.match(x, OLAY_YERI_YAZILI); }
+  for (const x of fok.slice(1)) { assert.match(x, /^Elsewhere, inside a large public aquarium, /); assert.ok(OLAY_YERI_YAZILI.test(x)); }
   assert.match(y(["Dede hastanede yatar."], "")[0], /^Elsewhere, inside a quiet hospital room/);
   assert.match(y(["Çocuk mağaranın içinde ateş yakar."], "", "A snowy mountain village")[0], /rocky cave/);
   for (const [o, yer, d] of [["Kız küçük akvaryumdaki balığı besler."], ["Dede hastaneden döner."], ["Dede hastanenin önünde durur."], ["Kız müzedeki tabloyu düşünür."], ["Çocuk oyuncak ahırda oynar."], ["Öğretmen sınıfta durur.", "", "Interior of a village school"], ["Köpek postanede uyur.", "", "Interior of an 1890s post office"], ["Kadın kütüphanesini toplar."]]) {

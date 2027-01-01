@@ -4,6 +4,7 @@
  * Soru dar okunur: cümledeki her söz o sorunun sözlerinden olmalı. Böylece hikâye cümlesi, iş emri ve başka nesne sorusu buraya düşmez.
  */
 import { kaliteNotu, KUSURLAR } from "./inceleme.js";
+import { kurCevabi, kurOku, kurSorusu, liraEkle } from "./kur.js";
 import { defterim, yeri } from "./onarim.js";
 import { otopilotAyari } from "./otopilot.js";
 import { paylasMeta } from "./paylas.js";
@@ -36,7 +37,7 @@ const TURLER = {
   adet: (x) => soz(DONEM).test(x) && soz(VIDEO).test(x) && soz(CIKTI).test(x) && /(?:^| )kac|m[iu](?: |$)/u.test(x) &&
     yalniz(DONEM, VIDEO, CIKTI, "kac", "mi|mu", "hic", "youtubea?|kanala").test(x),
   harcama: (x) => soz(DONEM).test(x) && soz(GITTI).test(x) && /(?:^| )(?:kac|ne)(?: |$)/u.test(x) &&
-    yalniz(DONEM, GITTI, VIDEO, "kac|ne|kadar|para|dolar|dolari?|videolara|videoya|pod(?:a|lara)?|vds(?:ye|ya)?|runpoda?|oldu|var").test(x),
+    yalniz(DONEM, GITTI, VIDEO, "kac|ne|kadar|para|dolar|dolari?|lira(?:m|miz)?|tl|videolara|videoya|pod(?:a|lara)?|vds(?:ye|ya)?|runpoda?|oldu|var").test(x),
   deneme: (x) => soz(DENEME).test(x) && (soz(SAATI).test(x) || /(?:^| )kac(?: video)? (?:deneme )?(?:kaldi|var)(?: |$)|(?:^| )var(?: ?m[iu])(?: |$)/u.test(x)) &&
     yalniz(DENEME, SAATI, VIDEO, "bugun(?:ku)?|yarin(?:ki)?|aksam(?:ki)?|sabah(?:ki)?|oglen(?:ki)?", "siradaki|sonraki|diger|oteki|yeni|[123]|ilk|ikinci|ucuncu", "kac|kaldi|daha|hala|var(?: ?m[iu])?|olacak|yapilacak|baslayacak|baslar|cikacak|gelecek").test(x),
   kanal: (x) => (soz(ABONE).test(x) || soz(IZLENME).test(x)) && /(?:^| )(?:kac|ne kadar)(?: |$)|(?:artti|geldi|var|oldu|artmis|gelmis) ?m[iu](?: |$)|sayi/u.test(x) &&
@@ -64,6 +65,7 @@ const TURLER = {
 /** Günlük sorunun türü; değilse "". "onay"ın ve "baglanti"nın yanıtı ekrandır, düğmeleri orada (asistan.js). */
 export function gunSorusu(metin) {
   const x = sade(metin);
+  if (kurSorusu(metin, sade)) return "kur";
   return x && x.split(" ").length <= EN_COK_SOZ ? Object.keys(TURLER).find((t) => TURLER[t](x)) || "" : "";
 }
 
@@ -200,7 +202,9 @@ async function kusurCumlesi(o) {
 }
 
 /** Sorunun yanıtı olan cümleler. uretilen: şu an üretilenin { ad, yuzde } bilgisi. */
-export async function gunCevabi(o, tur, metin, { uretilen, kira = 0 } = {}, simdi = Date.now()) {
+export async function gunCevabi(o, tur, metin, hesap = {}, simdi = Date.now()) {
+  const { uretilen, kira = 0 } = hesap;
+  if (tur === "kur") return kurCevabi(kurSorusu(metin, sade), await kurOku(o.env, simdi), hesap);
   const d = donem(metin, simdi);
   const gecmis = ["adet", "harcama", "son", "bitti", "link", "ulasti", "yaptigi"].includes(tur) ? (await gecmisOku(o)) || [] : [], son = gecmis[0];
   const yer = tur === "ulasti" && Object.keys(YERLER).find((y) => sade(metin).includes(y.slice(0, 5)));
@@ -208,5 +212,6 @@ export async function gunCevabi(o, tur, metin, { uretilen, kira = 0 } = {}, simd
     : tur === "otopilot" ? await otopilotCumlesi(o, metin) : tur === "acilmadi" ? await acilmadiCumlesi(o, simdi) : tur === "kusur" ? await kusurCumlesi(o)
     : ["son", "bitti", "link", "ulasti"].includes(tur) ? sonCumlesi(tur, gecmis, uretilen)
     : await Promise.race([kanalCumlesi(o, tur, metin, simdi), new Promise((ok) => setTimeout(ok, BEKLEME_MS, [SUSTU]))]);
-  return l.filter(Boolean);
+  const satirlar = l.filter(Boolean);
+  return tur === "harcama" && /\$[1-9]|\$0\.(?!00)/.test(satirlar.join(" ")) && /(?<!\p{L})(?:lira|tl)/iu.test(metin) ? liraEkle(satirlar, await kurOku(o.env, simdi)) : satirlar;
 }

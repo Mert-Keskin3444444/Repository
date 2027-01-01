@@ -161,12 +161,21 @@ async function durumOku(env) {
   const uretiyor = uretiyorMu(await uretimDurumu(async (_, ad, varsayilan, tur) => (await kv.get(ad, tur || "text").catch(() => null)) ?? varsayilan, env));
   return { surum: env.SURUM || "", kapali: Boolean(kapali), geri, uretiyor, defter, tetik: Boolean(env.GITHUB_TOKEN), nabiz: Number(nabiz || 0), zevk: zevk || {} };
 }
+const ARAMA_OLCUMU = "arama_olcumu";
+/** Botun internet araması sonuç veriyor mu: günde bir kez denenir. Arama sitesi robot sanıp boş sayfa verirse bot "bulamadım" der, nedeni başka yerde görünmez. */
+async function aramaOlc(o) {
+  const kv = o.env.CHAT_MEMORY;
+  if (!o.a?.webSearch || (await kv.get(ARAMA_OLCUMU, "json"))?.gun === bugun()) return;
+  const n = String((await o.a.webSearch("İstanbul nüfusu")) || "").split("\n").filter(Boolean).length;
+  await kv.put(ARAMA_OLCUMU, JSON.stringify({ gun: bugun(), n }));
+}
 /** Onarıcının sorusu: bakıldığı da yazılır. */
 async function durumUcu(env) {
   const durum = await durumOku(env);
   if (Date.now() - durum.nabiz > 20 * 60000) await env.CHAT_MEMORY.put("onarim_nabiz", String(Date.now()));
-  const rapor = await kendiRaporu(env).catch(() => null);
-  return { ...durum, ...(rapor && { rapor, raporYazisi: raporSatirlari(rapor) }) }; // yalnız sayılar: onarıcının günlüğü herkese açık
+  const [rapor, arama] = await Promise.all([kendiRaporu(env).catch(() => null), env.CHAT_MEMORY.get(ARAMA_OLCUMU, "json").catch(() => null)]);
+  const aramaYazisi = arama?.gun ? [`🔎 İnternet araması (${arama.gun}): ${arama.n ? `${arama.n} sonuç geldi` : "sonuç gelmedi"}.`] : [];
+  return { ...durum, ...(rapor && { rapor, raporYazisi: [...raporSatirlari(rapor), ...aramaYazisi] }) }; // yalnız sayılar: onarıcının günlüğü herkese açık
 }
 
 const TETIK_ARASI = 14 * 60000, BOS_TUR = 50 * 60000;
@@ -385,6 +394,7 @@ export async function onarimNobeti(o) {
     await tetikle(o);
     await jetonHaberi(o);
   }
+  await aramaOlc(o).catch(() => {});
   if (!nabiz || Date.now() - nabiz < SUSTU_MS || (await kv.get("onarim_sustu", "text")) === String(nabiz)) return;
   await kv.put("onarim_sustu", String(nabiz));
   await ciz(o, ["🟡 <b>KENDİNİ ONARMA DURMUŞ</b>", "İki gündür defterime bakılmıyor. Bot çalışıyor, yalnız hatalarını kendisi onaramaz.", "", "Açmak için aşağıdaki sayfada <b>Enable workflow</b> düğmesine bas."], [[baglanti("🔧 Sayfayı Aç", IS_SAYFASI)], [dugme("📒 Hata Defteri", "+/onarim")]]);
