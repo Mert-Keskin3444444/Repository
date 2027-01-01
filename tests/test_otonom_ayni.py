@@ -253,6 +253,28 @@ def test_uretimin_cagirdigi_giysi_hafizasi_bu_kurallari_da_uygular():
     assert a.giysi_hafizasi(f) == f
 
 
+@pytest.mark.parametrize("is_, alan", [
+    ("He wraps his coat around the shivering boy.", "boy"), ("He wraps his coat around the boy's thin shoulders.", "boy"), ("He drapes his coat over the shoulders of the boy.", "boy"),
+    ("He sets his coat on top of the little boy's back.", "boy"), ("He wraps his coat around both of the boy's shoulders.", "boy"), ("He gives the small boy his coat.", "boy"),
+    ("He hands his coat to the boy and looks at the sky.", "boy"), ("He throws his coat over the sleeping boy while the wind howls.", "boy"), ("He wraps his coat around him.", "boy"),
+    ("He puts his coat on the ground and comes closer without looking at the boy.", ""), ("He puts his coat on the ground and pats the boy.", ""), ("He lays his coat over the chair beside the boy.", ""),
+    ("He puts his coat on the table in front of the boy.", ""), ("He puts his coat on the boy's bed.", ""), ("He hands his coat to the boy's mother.", "")])
+def test_giysiyi_ancak_uzerine_konan_ya_da_eline_verilen_kisi_alir(is_, alan):
+    assert a._alan(is_, "coat", "guard", {"guard": "", "boy": ""}) == alan
+
+
+def test_iki_kisiye_birden_sarilan_palto_birine_yazilmaz():
+    kisiler = {"guard": "", "boy": "", "girl": ""}
+    assert a._alan("He wraps his coat around the boy and the little girl.", "coat", "guard", kisiler) == "" and a._alan("He wraps his coat around the boy and the wind drops.", "coat", "guard", kisiler) == "boy"
+
+
+def test_yere_birakilan_sapka_ayinin_basina_gecmez():
+    bas = ("A mother bear, a huge brown bear. A pine forest clearing with tall trees, in daylight. Second character: the forester, a woman in her 30s, wearing a green jacket and a hat. {} Natural film grain.")
+    f = a.giysi_hafizasi(" ||| ".join(map(bas.format, (
+        "The bear stands. The forester watches the bear.", "She puts her hat on the ground and comes closer without looking at the bear.", "The bear walks. The forester follows the bear."))))
+    assert "The forester is without the hat." in f.split(" ||| ")[2] and "bear's head" not in f
+
+
 KIYI = ("A young boy, about ten, short messy black hair, wearing a linen shirt. Exterior of a quiet riverbank, damp wooden planks form a ramp for the heavy boat. The water glistens "
         "under a pale grey sky, and the soft firelight from a nearby hearth flickers on the wet wood. The shore lies on the left, the modest timber shed stands on the right.")
 KIYI_STILI = "Real live-action period film frame, natural film grain."

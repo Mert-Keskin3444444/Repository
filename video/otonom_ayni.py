@@ -14,6 +14,10 @@ from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, IKINCI, KAMERA, NESNE, UCUN
 
 _VERIR = r"\b(?:wrap|drap|put|plac|lay|throw|slip|set|pull|tuck|tug|fasten|button|settl)\w*\s+(?:{giysi})\s+(?:[\w-]+\s+)?(?:around|over|on|onto|about|across)\s+(?P<kime>[^,.;]+)"
 _UZATIR = r"\b(?:hand|giv|offer|lend|pass)\w*\s+(?:{giysi})\s+(?:over\s+)?to\s+(?P<kime>[^,.;]+)|\b(?:hand|giv|offer|lend|pass)\w*\s+(?P<kime2>(?:the\s+)?[^,.;]+?)\s+(?:{giysi})(?=[\s,.;]|$)"
+# "Puts her hat on the ground and comes closer without looking at the bear", "on the rock beside the bear", "on the boy's bed": giysi yere, taşa, yatağa konur, anılan kişi onu almaz
+_ARADA = (r"(?:(?!(?:and|while|as|then|but|without|before|until|when|where|near|beside|by|next|close|in|inside|at|from|behind|above|below|under|beneath|towards?|between|against|with|to|of|for)\b)[\w'’-]+\s+){0,5}?")
+_ALAN_YER = r"(?:heads?|shoulders?|back|neck|body|chest|waist|hips|hair|ears?|face|eyes|forehead|hands?|fingers?|feet|legs?)"
+_ALAN = (rf"^(?:(?:{_ARADA}(?:top|{_ALAN_YER})|both)\s+of\s+)?{_ARADA}", rf"\b(?:['’]s?\s+(?:[\w-]+,?\s+){{0,3}}?{_ALAN_YER}\b|(?!['’]))")
 
 
 def _alan(ozel: str, ad: str, veren: str, kisiler: dict[str, str]) -> str:
@@ -23,8 +27,8 @@ def _alan(ozel: str, ad: str, veren: str, kisiler: dict[str, str]) -> str:
     for kalip in (_VERIR, _UZATIR):
         for m in re.finditer(kalip.format(giysi=giysi), ozel, re.I):
             kime = next(x for x in m.groupdict().values() if x)
-            anilan = [x for x in otekiler if re.search(rf"\b{x}\b", kime, re.I)]
-            if len(anilan) == 1:
+            anilan = [x for x in otekiler if re.search(x.join(_ALAN), kime, re.I)]
+            if len(anilan) == 1 and not any(re.search(rf"\band\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,2}}?{x}\s*$", kime, re.I) for x in otekiler if x != anilan[0]):      # ikisine birden sarılan palto
                 return anilan[0]
             if len(otekiler) == 1 and re.match(r"(?:him|her|them)\b(?!\s+(?:own\s+)?(?:knees?|lap|arms?|bed|chair|desk|table|horse|bike)\b)", kime, re.I):
                 return otekiler[0]
