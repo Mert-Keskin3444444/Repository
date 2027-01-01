@@ -2933,8 +2933,21 @@ def mekansiz_stil(son: str) -> str:
     return son if CIZIM.search(son) else re.sub(r"\b(?:neon-lit\s+night\s+city|post-apocalyptic|monumental)\s+(?=film\b)", "", _MANZARA_SOZU.sub("", son), flags=re.I)
 
 
-def nesne_prompt(tarif: str, son: str) -> str:
+_UZATILAN = re.compile(r"\b(?:ladder|plank|board|stretcher)s?$", re.I)
+
+
+def ustune_yatilir(nesne: str, ozel: list[str]) -> bool:
+    """Kişinin üstüne yattığı ya da üstünde süründüğü merdiven, kalas, sedye: yerde yatar."""
+    ad = _adi(nesne) if nesne else ""
+    return bool(ad and _UZATILAN.search(ad)) and any(re.search(
+        r"\b(?:l(?:ies|ying)|crawl(?:s|ing)|inch(?:es|ing))\b[^.;]{0,60}?\b(?:on|along|across|over)\s+(?:top\s+of\s+)?(?:the|his|her|its)\s+"
+        rf"(?:(?!(?:and|beside|near|with|to|towards?|from|by|under|behind|at|in|on|against)\b)[\w-]+\s+){{0,4}}?{re.escape(ad)}\b", o, re.I) for o in ozel)
+
+
+def nesne_prompt(tarif: str, son: str, yatik: bool = False) -> str:
     son = mekansiz_stil(son)
+    if yatik:       # duvara dayalı çizilen merdiven buzda da dik durdu
+        return f"{'Picture' if CIZIM.search(son) else 'Product photograph'} of {tarif} It lies flat on the floor, full length, seen whole from a low side angle, alone on a plain gray floor. {son}".strip()
     return f"{'Picture' if CIZIM.search(son) else 'Product photograph'} of {tarif} The object alone, seen whole from a slight angle, on a plain gray surface. {son}".strip()
 
 
@@ -3060,19 +3073,13 @@ _GIYSI_ESYA = re.compile(r"\b(?:gloves?|mittens?|gauntlets?|shoes?|boots?|slippe
                          r"cloaks?|capes?|coats?|jackets?|glasses|goggles|wristwatch|medals?|sash|wig|veil)$", re.I)
 
 
-_UZATILAN = re.compile(r"\b(?:ladder|plank|board|stretcher)s?$", re.I)
-
-
 def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     """Eşya bir sahnede ele alınıyorsa ana kareye konmaz: dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp
     eline ikinci bir ip verdi. Eşyanın görünüşünü zaten her sahnede kendi portresi taşır. Giyilen, sabit ve büyük eşya ana karede kalır."""
     # Sonradan giyilen eşya: ikinci sahnede takılan kırmızı eldiven ana karede iki elde birden çizildi, boksör bütün filmde (ip atlarken bile) onunla kaldı
     if nesne and bas and ozel and _GIYSI_ESYA.search(_ad_obegi(nesne)) and not _GIYILI.search(nesne) and not _gecer(nesne, f"{bas} {ozel[0]}"):
         return True
-    # Buzda üstüne yatılan merdiven ana karede ayakta çizildi: sahnede de ayakta kaldı, adam sürüneceğine üstünden aştı (1 Ocak)
-    ustunde = (r"\b(?:l(?:ies|ying)|crawl(?:s|ing)|inch(?:es|ing))\b[^.;]{0,60}?\b(?:on|along|across|over)\s+(?:the|his|her|its)\s+"
-               rf"(?:(?!(?:and|beside|near|with|to|towards?|from|by|under|behind|at|in|on|against)\b)[\w-]+\s+){{0,4}}?{re.escape(_adi(nesne))}\b")
-    if nesne and _UZATILAN.search(_adi(nesne)) and any(re.search(ustunde, o, re.I) for o in ozel):
+    if ustune_yatilir(nesne, ozel):      # merdiven ana karede ayakta çizildi: sahnede de ayakta kaldı, adam sürüneceğine üstünden aştı (1 Ocak)
         return True
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
@@ -5021,7 +5028,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     kalabalik = [bool(_kalabalik(o, b, t)[0]) for o, b, t in zip(ozel, baslar, ikinciler)]
     tarifler = nesne_ayir(sahneler)[1]
     nesneler = [_bakilan_nesne(t, o) for t, o in zip(asilisiz(tarifler, ozel), ozel)]
-    ek = {t: ("ikinci", ikinci_prompt(t, son, filmin_yeri(bas, " ".join([*portreler, *ucunculer])))) for t in [*portreler, *ucunculer] if t} | {t: ("nesne", nesne_prompt(t, son)) for t in nesneler if t}
+    ek = {t: ("ikinci", ikinci_prompt(t, son, filmin_yeri(bas, " ".join([*portreler, *ucunculer])))) for t in [*portreler, *ucunculer] if t} | {t: ("nesne", nesne_prompt(t, son, ustune_yatilir(t, ozel))) for t in nesneler if t}
     ana_nesne = next(filter(None, nesneler), "")
     ana_metin = ana_prompt(bas, ozel, son, ana_nesne, "second" if referans else "")
     ana_esya = ana_nesne if ana_nesne and not elde_tasinir(bas, ozel, ana_nesne) else ""

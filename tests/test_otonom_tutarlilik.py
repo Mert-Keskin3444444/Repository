@@ -2794,10 +2794,14 @@ def test_sonradan_giyilen_esya_ana_kareye_konmaz():
 
 
 @pytest.mark.parametrize("olay, tasinir", [("He crawls face-down along the silver aluminum ladder toward the hole.", True), ("Lying face-down on the ladder, he grips the collar.", True),
+                                           ("He lies flat on his stomach on top of the silver aluminum ladder.", True),
                                            ("He climbs the ladder to the roof.", False), ("He stands beside the ladder.", False), ("He crawls along the wall beside the ladder.", False)])
 def test_ustune_yatilan_merdiven_ana_kareye_dik_konmaz(olay, tasinir):
     """Ana karede dik çizilen merdiven buzdaki sahneye öyle geçti (224. deneme)."""
     assert k.elde_tasinir("A man in a navy coat. A frozen lake.", ["He walks.", olay], "the ladder, a long, silver aluminum ladder with scratched metal rungs") is tasinir
+    assert k.ustune_yatilir("the ladder, a long, silver aluminum ladder with scratched metal rungs", ["He walks.", olay]) is tasinir
+    foto = k.nesne_prompt("the ladder, a long ladder.", "Film still.", tasinir)
+    assert ("lies flat on the floor" in foto) is tasinir and ("from a slight angle" in foto) is not tasinir
 
 
 @pytest.mark.parametrize("nesne, olay, tasinir", [
