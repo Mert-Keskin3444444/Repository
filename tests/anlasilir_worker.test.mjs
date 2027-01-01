@@ -2182,3 +2182,14 @@ test("karede ikisi varken kadraj yalnız birini saymaz; varılacak yerde bekleye
   assert.match(kimlerKadrajda(`He rushes toward the hut. The little brother stands by the open door. ${ON}`, "him", K), /Medium wide tracking shot from the side, moving beside him at running speed, eye-level, both of them whole in the frame\.$/);
   for (const x of [`He runs along the street. The little brother runs beside him. ${ON}`, `He runs toward the market. ${ON}`]) assert.equal(kimlerKadrajda(x, "him", K), x);
 });
+
+test("iki komşu koşuyorsa ikisi de karededir; ayakla yapılan işte kadraj ayağı da alır; iki yan kişi yalnızsa ikisi adıyla sayılır (109, 121, 114. denemeler)", async () => {
+  const { ikisiBirden, ayakGorunur, kimlerKadrajda } = await import("../video/telegram/anlasilir.js");
+  const f = (olay, prompt, u = "the second neighbor") => ({ ikinci: { ad: "the first neighbor" }, ucuncu: { ad: u }, sahneler: [{ olay, prompt }] }), K = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
+  assert.equal(ikisiBirden(f("İki komşu hızla yanına koşar.", `The first neighbor runs toward him. He grabs the rope. ${K}`)).sahneler[0].prompt, `The first neighbor runs toward him. He grabs the rope. The second neighbor runs in right behind the first neighbor. ${K}`);
+  for (const p of [f("Komşusu hızla yanına koşar.", `The first neighbor runs toward him. ${K}`), f("İki komşu gelir.", `The first neighbor and the second neighbor arrive. ${K}`), f("İki komşu gelir.", `The first neighbor arrives. ${K}`, "the dog"), f("İki komşu gelir.", `He waits alone. ${K}`)]) assert.equal(ikisiBirden(p).sahneler[0].prompt, p.sahneler[0].prompt);
+  assert.match(ayakGorunur(`She stomps rhythmically into the sludge. ${K}`), /push-in, the whole body from head to feet in the frame\.$/);
+  for (const x of [`She kneads the dough. ${K}`, `He steps toward the door. ${K}`]) assert.equal(ayakGorunur(x), x);
+  const Y = [{ ad: "grandson", insan: true }, { ad: "dog", insan: false }];
+  assert.match(kimlerKadrajda(`The grandson waits by the gate. The dog stands still. The boy's sweater catches the light. ${K}`, "him", Y), /the grandson and the dog both whole in the frame\.$/);
+});
