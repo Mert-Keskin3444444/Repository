@@ -2412,5 +2412,8 @@ def test_kabin_adi_verilen_esyada_gorunen_kap_sorulur():
     assert d.portre_sorulari(ilac) == [("nesne", "Can you see a small rectangular dark brown leather pouch in this image?", True)]
     assert d.cift_sorulari("A man in a coat.", "He holds the medicine.", ilac) == [("cift", "Are there two small rectangular dark brown leather pouches in this image?", False)]
     for nesne, ad in (("the mail bag, a worn brown leather mail bag with a brass buckle", "the mail bag"), ("the plant, a tiny green seedling in a glass jar", "the plant"),
-                      ("the seeds, a small, round, dented tin of seeds", "the seeds"), ("the heavy steel axe, a large, arm-long tool", "the heavy steel axe"), ("the brass bell", "the brass bell")):
+                      ("the seeds, a small, round, dented tin of seeds", "the seeds"), ("the heavy steel axe, a large, arm-long tool", "the heavy steel axe"), ("the brass bell", "the brass bell"),
+                      ("the milk bucket, a dented tin bucket with a wire handle", "the milk bucket"), ("the old map, a torn paper map", "the old map"), ("the father's letter", "the father's letter"),
+                      # kimin olduğu ve kaybolduğu karede görünmez: doğru düğme 0,53, tarifiyle 0,94
+                      ("the father's button, a small round polished brass button, scratched", "a small round polished brass button"), ("the lost key, a long rusty iron key", "a long rusty iron key")):
         assert d.portre_sorulari(nesne) == [("nesne", f"Can you see {ad} in this image?", True)]

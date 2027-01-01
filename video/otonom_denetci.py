@@ -1090,12 +1090,21 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
 _KAP = r"(?:pouch|bag|satchel|backpack|rucksack|sack|purse|wallet|box|case|tin|chest|crate|basket|bottle|jar|vial|flask|phial|tube|envelope|package|packet|parcel|bundle|casket|canister|pendant|locket)"
 
 
+_GORUNMEZ_SAHIP = re.compile(r"\b(?:lost|missing|stolen|forgotten|secret|precious|beloved|family|last|final)\s+(?=[a-z])|['’]s\b", re.I)
+
+
 def _esya_gorunen(nesne: str) -> str:
     """Ana eşyanın görselde tanınacak adı. "the medicine, a small dark brown leather pouch": doğru çizilmiş keseye "the medicine" sorulunca 0,01-0,10,
-    "a small dark brown leather pouch" sorulunca 0,76-0,96 çıkıyordu (1 Ocak, 223. prova); kare boşuna yeniden çizilirdi."""
+    "a small dark brown leather pouch" sorulunca 0,76-0,96 çıkıyordu (1 Ocak, 223. prova); kare boşuna yeniden çizilirdi.
+    "The father's button" da öyle: kimin olduğu karede görünmez, doğru düğme 0,53 (eşik 0,55), "a small round polished brass button" 0,94."""
     ad = re.split(r",|\b(?:is|with|made|on|has)\b", nesne)[0].strip().rstrip(".")
-    kap = re.match(rf"((?:an?|one)\s+(?:(?!(?:in|on|of|with|and|or|from|for|inside|holding|under|to|at|by)\b)[\w'-]+\s+){{0,7}}?{_KAP})\b(?!\s+(?:of|full|filled|for|shaped)\b)", k._virgulsuz(nesne.partition(",")[2].strip()), re.I)
-    return kap[1] if kap and not re.search(rf"\b{_KAP}\b", ad, re.I) else ad
+    kendi = re.escape(ad.split()[-1]) if ad and _GORUNMEZ_SAHIP.search(ad) else ""
+    if re.search(rf"\b{_KAP}\b", ad, re.I) and not kendi:
+        return ad
+    tarif = re.match(rf"((?:an?|one)\s+(?:(?!(?:in|on|of|with|and|or|from|for|inside|holding|under|to|at|by)\b)[\w'-]+\s+){{0,7}}?(?:{kendi or _KAP}))"
+                     r"(?=\s*(?:$|[,.;(])|\s+(?:with|in|on|that|which|and|tied|worn|sealed|wrapped|from|by|at|under|hanging|closed|open|bound|covered|decorated|engraved|made|about|as|no)\b)",
+                     k._virgulsuz(nesne.partition(",")[2].strip()), re.I)
+    return tarif[1] if tarif else ad
 
 
 def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
