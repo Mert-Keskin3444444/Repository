@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { yayinOku } from "../video/telegram/takvim.js";
-import { baskaFiyat, disFiyat, durumlar, hesaplar, kanalOzeti, sayilarTutar, turleri, yayinlariOku, yayinSaati, yolMetni, zorMu } from "../video/telegram/dusunme_yolu.js";
+import { baskaFiyat, disFiyat, durumlar, hesaplar, kanalOzeti, konusuzVideolar, sayilarTutar, turleri, yayinlariOku, yayinSaati, yolMetni, zorMu } from "../video/telegram/dusunme_yolu.js";
 
 const turu = (x) => Object.entries(turleri(x)).filter(([, v]) => v).map(([k]) => k).join(",");
 const D = { bakiye: 10, dk: 30, usd: 2, kuyruk: { adet: 3, dk: 90, usd: 6 }, kira: 3 };
@@ -64,6 +64,14 @@ test("durum sorusunun yanıtı kayıttan tam cümleyle gelir", () => {
 
 test("her videonun kendi yayın saati ayrı okunur, gün ve vakit öncekinden sürer", () => {
   const oku = (x) => yayinlariOku(x, yayinOku, SIMDI).map((t) => new Date(t + 3 * 3600000).toISOString().slice(8, 16).replace("T", " "));
+  // Gün saatten uzakta söylenir, vakitler saatsiz sayılır.
+  for (const [soz, n] of [["yarın 3 video çıksın sabah öğlen akşam", 3], ["yarın sabah öğlen ve akşam video çıksın", 3], ["yarın 2 video yayınla sabah akşam", 2], ["yarın 10:00 da ve 18:00 de 2 video çıksın", 2], ["yarın 2 kedi videosu çıksın sabah akşam", 0], ["sabah akşam çalışan adam videosu çıksın", 0], ["yarın 3 video çıksın sabah akşam", 0], ["yarın 3 video çıksın", 0], ["3 video yayınla", 0]]) assert.equal(konusuzVideolar(soz, yayinOku, SIMDI), n, soz);
+  // Gün adı saatten uzakta da okunur; her gün çıkacak yayın ve günü belirsiz söz tek güne yazılmaz; sayı ile saat karışmaz.
+  for (const [soz, an] of [["pazartesi 3 video çıksın sabah öğlen akşam", ["04 09:00", "04 12:00", "04 20:00"]], ["2 video çıksın pazar günü sabah akşam", ["03 09:00", "03 20:00"]], ["yarın sabah öğlen akşam 3 video yayınla", ["29 09:00", "29 12:00", "29 20:00"]], ["yarın sabah öğlen akşam 3 tane video yayınla", ["29 09:00", "29 12:00", "29 20:00"]],
+    ["yarın 9:00 12:00 ve 20:00 de video çıksın", ["29 09:00", "29 12:00", "29 20:00"]], ["yarın 9, 12 ve 20 de video çıksın", ["29 09:00", "29 12:00", "29 20:00"]], ["20:00 de pazar yerinde kedi 21:00 de köpek videosu çıksın", ["28 20:00", "28 21:00"]],
+    ["her gün sabah akşam video çıksın", []], ["hergün sabah öğlen akşam kedi videosu yayınla", []], ["haftaya sabah akşam video çıksın", []], ["yarın ve öbür gün sabah akşam video çıksın", []]]) assert.deepEqual(oku(soz), an, soz);
+  assert.equal(konusuzVideolar("salı 3 video çıksın sabah öğlen akşam", yayinOku, SIMDI), 3);
+  assert.equal(new Set(oku("yarın 3 video çıksın sabah öğlen akşam").map((x) => x.slice(0, 2))).size, 1, "üçü de yarın");
   assert.deepEqual(oku("yarın 20:00 de kedi yağmurda 21:00 de köpek karda videosu çıksın ikisi de 20 saniye altyazısız"), ["29 20:00", "29 21:00"]);
   assert.deepEqual(oku("yarın akşam 8de kedi 9da köpek cuma 18:30da kuş videosu yayınla"), ["29 20:00", "29 21:00", "01 18:30"]);
   assert.deepEqual(oku("yarın 20:00 ve 21:00 de iki video çıksın"), ["29 20:00", "29 21:00"]);
@@ -97,7 +105,12 @@ test("kanalın sayıları sıralanmış verilir: en iyi, en zayıf, son yayın; 
   assert.match(x, /120 abone, toplam 4\.000 izlenme\. Son yayın 6 saat önce/);
   assert.match(x, /En iyi giden: "Video d" 1\.500 izlenme[^]*İkinci: "Video b" 900[^]*En zayıf: "Video c" 40 izlenme, 3 beğeni, 5 gün önce \(ortalama %31 izlendi\)/);
   assert.match(x, /ortalaması 813 izlenme[^]*Ölçülen ders: İlk söz soru olsun/);
-  assert.ok(!x.includes("Video e") && x.length < 900, String(x.length));
+  assert.match(x, /Son video: "Video a" 4 izlenme[^]*Daha yeni, izlenmesi en erken 2 günde oturur\./);
+  assert.ok(!x.includes("Video e") && x.length < 1050, String(x.length));
+  // "Neden az izlendi sence" yeni konu değil neden sorusudur: ölçüsüz sebep saydırılmaz.
+  const neden = "son video neden az izlendi sence", nedenYolu = yolMetni(turleri(neden), neden, { kanal: x }, SIMDI);
+  assert.ok(turleri(neden).kanal && /NEDENİNİ SORDU/.test(nedenYolu) && !/ÖNERİ İSTEDİ/.test(nedenYolu));
+  assert.match(kanalOzeti({ kanal: { abone: 1, izlenme: 9 }, videolar: videolar.slice(1, 4) }, SIMDI), /Ortalamanın yüzde 111'i kadar izlendi/);
   assert.equal(kanalOzeti({ kanal: { abone: 1, izlenme: 0 }, videolar: [] }, SIMDI), "");
   const dert = "canım sıkkın bugün hiç izlenmiyo videolar";
   assert.match(yolMetni(turleri(dert), dert, { kanal: x }), /KANALIN GERÇEK SAYILARI[^]*MORALİ BOZUK[^]*yukarıdaki sayılardan/);

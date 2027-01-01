@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { beforeEach, mock, test } from "node:test";
-import { hatirlatma, hatirlatmaKomutu } from "../video/telegram/hatirlat_sozu.js";
+import { hatirlatma, hatirlatmaKomutu, hatirlatmaParcasi, sonrakiVakit } from "../video/telegram/hatirlat_sozu.js";
 import { hesapCevabi } from "../video/telegram/hesap_sozu.js";
 import { vakitOku } from "../video/telegram/ozellik.js";
 
@@ -67,25 +67,62 @@ test("hatırlatma sözü: gün, vakit, saat ve süre okunur, söz yapılacak iş
     ["YARIN 9 DA KİRAYI YATIRMAMI HATIRLAT", "2027-01-02 09:00", "Kirayı yatır"],
     ["her sabah 9 da su içmemi hatırlat", "2027-01-02 09:00", "Su iç", 1],
     ["her pazartesi 10 da çöpü çıkarmamı hatırlat", "2027-01-04 10:00", "Çöpü çıkar", 7],
+    ["her gün su içmemi hatırlat", "2027-01-02 09:00", "Su iç", 1],
+    ["2 günde bir çiçeği sulamamı hatırlat", "2027-01-02 09:00", "Çiçeği sula", 2],
+    ["her ayın 5 inde kirayı hatırlat", "2027-01-05 09:00", "Kirayı unutma", "ay"],
+    ["iki gün sonra saat 5 te ara diye hatırlat", "2027-01-03 17:00", "Ara"],
+    ["3 gün sonra yedek almayı hatırlat", "2027-01-04 09:00", "Yedek al"],
+    ["saat 8 de maç var hatırlat", "2027-01-01 20:00", "Maç var"],
+    ["saat 3 te çayı hatırlat", "2027-01-01 15:00", "Çayı unutma"],
+    ["saat 12 de yemeği hatırlat", "2027-01-02 12:00", "Yemeği unutma"],
+    ["08:00 de kalkmamı hatırlat", "2027-01-02 08:00", "Kalk"],
   ]) {
     const h = hatirlatma(soz, SIMDI);
     assert.deepEqual([h && tr(h.ts), h?.metin, h?.her], [vakit, ne, her], soz);
   }
   for (const soz of ["hatırlatmalarımı göster", "neyi hatırlatacaksın", "hatırlatmayı sil"]) assert.deepEqual(hatirlatma(soz, SIMDI), { ekran: true }, soz);
+  for (const soz of ["5 dakikada bir su içmemi hatırlat", "2 saatte bir su içmemi hatırlat", "günde 10 kez su içmemi hatırlat", "her saat su içmemi hatırlat"]) assert.equal(hatirlatmaKomutu(soz, "", SIMDI), "/hatirlatici sik", soz);
+});
+
+test("bir sözde birkaç saat ya da birkaç gün: hepsi ayrı kurulur, öteki iş ve akşam yemeği saat sanılmaz", () => {
+  for (const [soz, komut] of [
+    ["her gün sabah akşam ilaç hatırlat", "01.01 20:00, 02.01 09:00 her gün İlaç"],
+    ["her gün sabah öğlen akşam ilacımı içmemi hatırlat", "01.01 20:00, 02.01 09:00, 02.01 12:00 her gün İlacımı iç"],
+    ["günde 3 kez ilacımı hatırlat", "01.01 14:00, 01.01 20:00, 02.01 09:00 her gün İlacımı unutma"],
+    ["günde 2 litre su içmemi hatırlat", "02.01 09:00 her gün 2 litre su iç"],
+    ["her gün 9, 15 ve 21 de ilacımı hatırlat", "01.01 15:00, 01.01 21:00, 02.01 09:00 her gün İlacımı unutma"],
+    ["HER GÜN 9 DA VE 21 DE SU İÇMEMİ HATIRLAT", "01.01 21:00, 02.01 09:00 her gün Su iç"],
+    ["her akşam 8 ve 10 da kapıyı kontrol etmemi hatırlat", "01.01 20:00, 01.01 22:00 her gün Kapıyı kontrol et"],
+    ["yarın 10:00 ve 15:00 te ara diye hatırlat", "02.01 10:00, 02.01 15:00 Ara"],
+    ["her pazartesi ve cuma 9 da çöpü hatırlat", "04.01 09:00, 08.01 09:00 her hafta Çöpü unutma"],
+    ["haftada 3 kez spor yapmamı hatırlat", "04.01 09:00, 06.01 09:00, 08.01 09:00 her hafta Spor yap"],
+    ["hafta içi sabah 7 de kalkmamı hatırlat", "04.01 07:00, 05.01 07:00, 06.01 07:00, 07.01 07:00, 08.01 07:00 her hafta Kalk"],
+    ["her hafta sonu evi temizlememi hatırlat", "02.01 09:00, 03.01 09:00 her hafta Evi temizle"],
+    ["hafta sonu evi temizlememi hatırlat", "02.01 09:00 Evi temizle"],
+    ["yarın sabah akşam yemeğine et çıkarmamı hatırlat", "02.01 09:00 Akşam yemeğine et çıkar"],
+    ["yarın 2 ve 3 numaralı videoyu yayınlamamı hatırlat", "02.01 09:00 2 ve 3 numaralı videoyu yayınla"],
+  ]) {
+    assert.equal(hatirlatmaKomutu(soz, "", SIMDI), `/hatirlatici kur ${komut}`, soz);
+    const v = vakitOku(komut, SIMDI), yazi = (ts) => `${tr(ts).slice(8, 10)}.${tr(ts).slice(5, 7)} ${tr(ts).slice(11)}`;
+    assert.equal([v.ts, ...(v.diger || [])].map(yazi).join(", "), komut.match(/^\d\d\.\d\d \d\d:\d\d(?:, \d\d\.\d\d \d\d:\d\d)*/)[0], soz);
+  }
+  assert.equal(hatirlatmaKomutu("yarın 9 da ve 21 de ilaç hatırlat, birinciyi sil", "", SIMDI), "");
 });
 
 test("hikâye cümlesi, geçmişi soran söz ve asıl üretim hatırlatması tek seferlik hatırlatma sanılmaz", () => {
   for (const soz of ["bu şarkı bana çocukluğumu hatırlatıyor", "kadın kocasına ilacını hatırlatan robot", "dedesinin saatini hatırlatan eski bir kutu bulur", "dün ne konuştuk hatırlat", "son videoda ne demiştim hatırlatsana", "geçen seferki konuyu hatırlat bana",
-    "her gün 9 da üretimi başlatmayı hatırlat", "her gün 9 da video yapmamı hatırlat", "üretim hatırlatmasını kapat", "özel gün hatırlatma aç", "hatırlatıcı ekle bota", "bot bana hatırlatma yapabiliyor mu", "her ay kirayı hatırlat", "hatırlat", "1 saat sonra", "yarın 9 da video yap"])
+    "her gün 9 da üretimi başlatmayı hatırlat", "her gün 9 da video yapmamı hatırlat", "üretim hatırlatmasını kapat", "özel gün hatırlatma aç", "hatırlatıcı ekle bota", "bot bana hatırlatma yapabiliyor mu", "hatırlat", "1 saat sonra", "yarın 9 da video yap"])
     assert.equal(hatirlatma(soz, SIMDI), null, soz);
   // İki işli sözde öteki iş kaybolmaz: söz asistana gider.
-  for (const soz of ["yarın 9 da bakiyeye bakmamı hatırlat bi de birinci videoyu sil", "birinciyi yatay yap, yarın sabah 8 de onu yüklememi hatırlat"]) assert.equal(hatirlatmaKomutu(soz, "", SIMDI), "", soz);
+  for (const soz of ["yarın 9 da bakiyeye bakmamı hatırlat bi de birinci videoyu sil", "birinciyi yatay yap, yarın sabah 8 de onu yüklememi hatırlat", "birinciyi sil yarın 9 da yüklememi hatırlat"]) assert.equal(hatirlatmaKomutu(soz, "", SIMDI), "", soz);
+  assert.equal(hatirlatmaKomutu(hatirlatmaParcasi("birinciyi sil yarın 9 da yüklememi hatırlat"), "", SIMDI), "/hatirlatici kur 02.01 09:00 Yükle");
+  assert.equal(hatirlatmaKomutu("fırını kapat 30 dk sonra hatırlat", "", SIMDI), "/hatirlatici kur 01.01 13:10 Fırını kapat");
 });
 
 test("özelliğin okuduğu vakit: eski yazılış bozulmaz, günlük söz de anlaşılır", () => {
-  for (const [soz, vakit, ne] of [["18:30 videoya bak", "2027-01-01 18:30", "videoya bak"], ["yarın 9'da ara", "2027-01-02 09:00", "ara"], ["02.01 09:00 Kirayı yatır", "2027-01-02 09:00", "Kirayı yatır"], ["30.12 09:00 yükle", "2027-12-30 09:00", "yükle"], ["2 saat sonra ekmek al", "2027-01-01 14:40", "ekmek al"], ["her sabah 9 da su iç", "2027-01-02 09:00", "her gün su iç"]]) {
+  for (const [soz, vakit, ne, her] of [["18:30 videoya bak", "2027-01-01 18:30", "videoya bak"], ["yarın 9'da ara", "2027-01-02 09:00", "ara"], ["02.01 09:00 Kirayı yatır", "2027-01-02 09:00", "Kirayı yatır"], ["30.12 09:00 yükle", "2027-12-30 09:00", "yükle"], ["2 saat sonra ekmek al", "2027-01-01 14:40", "ekmek al"], ["her sabah 9 da su iç", "2027-01-02 09:00", "su iç", 1], ["05.01 09:00 her ay Kirayı unutma", "2027-01-05 09:00", "Kirayı unutma", "ay"]]) {
     const v = vakitOku(soz, SIMDI);
-    assert.deepEqual([v && tr(v.ts), v?.metin], [vakit, ne], soz);
+    assert.deepEqual([v && tr(v.ts), v?.metin, v?.her], [vakit, ne, her], soz);
   }
   for (const soz of ["merhaba", "3 video yap", "25:00 x"]) assert.equal(vakitOku(soz, SIMDI), null, soz);
 });
@@ -134,6 +171,26 @@ test("her sabah hatırlatılan her sabah gelir; bot bir gün çalışmadıysa ka
   b.store.set("ozellik_durum", JSON.stringify(durum));
   assert.equal(await b.tur("2027-01-05T08:15:03Z"), "");
   assert.match(await b.tur("2027-01-05T21:15:03Z"), /🔔 Ekmek al/); // gece yarısından sonra hak yenilenir
+  // Ayın 31'i olmayan ayda son gün, sonraki ayda yine 31.
+  const an = (x) => Date.parse(`${x}:00+03:00`), ocak = an("2027-01-31T09:00"), subat = sonrakiVakit(ocak, "ay", ocak, 31);
+  assert.deepEqual([tr(subat), tr(sonrakiVakit(subat, "ay", subat, 31)), tr(sonrakiVakit(ocak, 2, an("2027-02-03T10:00")))], ["2027-02-28 09:00", "2027-03-31 09:00", "2027-02-04 09:00"]);
+});
+
+test("yinelenmesi yazılıp saati sorulan sözde yinelenme korunur; kapalı Hatırlatıcı istenince açılır; çok sık olanın yolu söylenir", async () => {
+  const b = kur();
+  assert.match(await b.yaz("her ayın 5 inde kirayı hatırlat"), /Her ay, ilki 05\.01 09:00 için yazdım: Kirayı unutma/);
+  assert.match(await b.tur("2027-01-05T06:00:03Z"), /🔔 Kirayı unutma/);
+  assert.deepEqual(b.liste().map((x) => [tr(x.ts), x.her]), [["2027-02-05 09:00", "ay"]]);
+  assert.match(await b.yaz("hatırlatmalarımı göster"), /05\.02 09:00, her ay • Kirayı unutma/);
+  assert.match(await b.yaz("2 saatte bir su içmemi hatırlat"), /günde en çok beş kez/);
+  assert.match(await b.yaz("her gün sabah akşam vitamin almamı hatırlat"), /Her gün, ilkleri 05\.01 20:00, 06\.01 09:00 için yazdım: Vitamin al/);
+  assert.match(await b.tur("2027-01-05T17:00:03Z"), /🔔 Vitamin al/);
+  assert.deepEqual(b.liste().filter((x) => x.metin === "Vitamin al").map((x) => tr(x.ts)), ["2027-01-06 09:00", "2027-01-06 20:00"]);
+  const durum = JSON.parse(b.store.get("ozellik_durum"));
+  durum.hatirlatici.kapali = true;
+  b.store.set("ozellik_durum", JSON.stringify(durum));
+  assert.match(await b.yaz("yarın sabah 9 da su içmemi hatırlat"), /kapalıydı, açtım[^]*06\.01 09:00 için yazdım: Su iç/);
+  assert.equal(JSON.parse(b.store.get("ozellik_durum")).hatirlatici.kapali, false);
 });
 
 test("model saati yanlış yazsa da Mert'in sözündeki saat geçer: tek seferlik hatırlatma ve sessiz saatler", async () => {

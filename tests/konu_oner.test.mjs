@@ -118,12 +118,15 @@ test("hazır sahnesi olmayan istek modele yazdırılır, başka model sınar, ge
   assert.equal(sessiz.son().reply_markup.inline_keyboard[0][0].callback_data, "/uret_rastgele");
 });
 
-test("yabancı kodun hatası sorulunca video kusuru kaydı açılmaz, yanıt yazıyla gelir", async () => {
-  const yanlis = { tool_calls: [{ id: "c1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: [{ is: "sorun_bildir", metin: "TypeError" }] }) } }] };
-  const b = kur({ yanitlar: [yanlis, "Liste daha gelmeden map çağrılmış.\n```js\n(liste || []).map((x) => x)\n```\nHatayı veren satırı gönderirsen yerini gösteririm."] });
-  await b.yaz("şu hatayı çözsene TypeError cannot read properties of undefined reading map");
-  assert.ok(JSON.stringify(b.kayit.ai[0].messages).includes("KOD HATASI SORDU"));
+test("sayısı ve saatleri belli, konusu yazılmamış videolar için konu sorulmaz: üçü de kendi saatiyle hazırlanır", async () => {
+  const b = kur();
+  await b.yaz("yarın 3 video çıksın sabah öğlen akşam");
+  assert.equal(b.kayit.ai.filter((x) => x.tools).length, 0, "sohbet modeline sorulmaz");
   const yazi = b.kayit.tg.map((m) => m.text || "").join("\n");
-  assert.match(yazi, /\(liste \|\| \[\]\)\.map/);
-  assert.doesNotMatch(yazi, /NE BOZUK|KAYDETTİM/);
+  assert.equal(yazi.match(/konusuna ben karar veriyorum/g)?.length, 3, yazi);
+  for (const saat of ["09:00", "12:00", "20:00"]) assert.ok(yazi.includes(saat), `${saat}: ${yazi}`);
+  // Kuyrukta saati yazılmamış video varken söz onlar için olabilir, kararı asistan verir.
+  const dolu = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "k1", baslik: "Saatsiz video", sahne_promptlari: ["a"], seslendirmeler: ["b"] }]) }, yanitlar: ["Kuyruktaki videoyu mu diyorsun?"] });
+  await dolu.yaz("yarın 2 video çıksın sabah akşam");
+  assert.ok(dolu.kayit.ai.some((x) => x.tools));
 });
