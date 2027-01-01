@@ -1456,3 +1456,14 @@ test("63. paket: düş ülkesi, suç, meslek ve köy konuları kendi satırını
   }
   for (const [konu, soz] of [["ayı bal çalıyor", /^Ayının tüyü/], ["hırsız yaşlı kadının çantasını çalıyor", /^Hırsız yaşlı kadının/], ["soğuktan titreyen çocuk", /^Üşüyenin/], ["metroda uyuyan adam", /^Yolcular uzun/], ["çoban ve sürüsü", /^Çoban sürünün/], ["mafya", /^Alışveriş gece/], ["matematik sınavı", /^Sınıfta sıralar/], ["okul servisi", /^Servis küçük/], ["resim yapan ressam", /^Ressam fırçayı/]]) assert.match(konununIsi(konu), soz, konu);
 });
+
+test("64. paket: bayram, okul, aşk, iş ve spor konuları kendi satırını bulur; aynı sözün öbür anlamı satırı almaz", () => {
+  for (const [konu, soz] of [["gelinliği çalınan gelin", /^Askı boştur/], ["bayram şekeri toplayan çocuk", /^Bayramlık giyen/], ["harçlık isteyen çocuk", /^Çocuk ayakucunda/], ["ramazan pidesi kuyruğu", /^Fırının önünde/], ["sürpriz parti", /^Oda karanlıktır/], ["okulda hayalet", /^Ders bitmiş/], ["yemeğini paylaşan çocuk", /^Küçük el ekmeği/], ["matematik dahisi", /^Çocuk tahtaya/],
+    ["gece yarısı gelen mektup", /^Gece yarısı kapının/], ["bodrumdaki sandık", /^Dik ahşap/], ["nişan yüzüğü denize düşüyor", /^Yüzük parmaktan/], ["yaşlı çift el ele", /^İkisi yetmişinin/], ["yasak aşk", /^İki yetişkin genç/], ["sevgiliye mektup", /^Kalem kâğıdın/], ["aynı kitabı isteyen iki kişi", /^Yüksek rafta/], ["kahve döken kız", /^Dirsek bardağa/], ["köpeği sayesinde tanışan çift", /^Parkta iki köpek/],
+    ["ateş başında gitar", /^Alacakaranlıkta/], ["lise aşkı", /^Genç, sınıfın/], ["hastanede evlilik", /^Yatakta oturan gelinin/], ["çirkin kız güzelleşiyor", /^Kişinin yüzü her sahnede/], ["otobüs durağında tanışan iki kişi", /^Yağmurda küçük saçaklı/], ["kahve çekirdeği nasıl kavrulur", /^Yeşil çekirdekler/], ["evi yıkılan nine", /^Sarı kepçe/], ["biletini kaybeden talihli", /^Kişi bütün ceplerini/], ["ekmek parası", /^Gün ağarmadan/],
+    ["ilk kadın pilot", /^Kadın deri başlıklı/], ["kadın balıkçı", /^Kadın sarı önlüklü/], ["yaşlı pehlivan", /^Pehlivan geniş/], ["top toplayan çocuk", /^Çocuk saha kenarında/], ["at binen kız", /^Binici sol/], ["topaç", /^Topaç armut/], ["dolunay", /^Ay tam yuvarlak/], ["yangında kalan geyik", /^Hayvan dumanın/], ["mağara resmi", /^Meşalenin titrek/]]) {
+    assert.match(konununIsi(konu), soz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu);
+  }
+  for (const [konu, olmaz] of [["köpeğiyle tanışan çocuk", /^Parkta iki köpek/], ["tren biletini kaybeden kadın", /^Kişi bütün ceplerini/], ["depremde evi yıkılan aile", /^Sarı kepçe/], ["yağlı güreş", /^Pehlivan geniş/], ["at yarışı", /^Binici sol/], ["dolunayda kurt adam", /^Ay tam yuvarlak/], ["kahve falı", /^(?:Dirsek bardağa|Yeşil çekirdekler)/], ["çirkin ördek yavrusu", /^Kişinin yüzü/], ["yüzüğü kaybeden damat", /^Yüzük parmaktan/], ["gelinliği yırtılan gelin", /^Askı boştur/]])
+    assert.doesNotMatch(konununIsi(konu), olmaz, konu);
+});
