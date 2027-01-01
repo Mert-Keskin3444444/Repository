@@ -1276,3 +1276,12 @@ test("masal ve hayal konuları kendi görünüşünü alır, yakın sözler alma
   for (const [konu, desen] of [["nefes alan heykel", /küçük bir buhar/], ["köyün delisi doğruyu söylüyo", /eşsiz giyinir/], ["çölde buz satan adam", /örtünün altında damlar/], ["kayıp eşya bürosu", /tek eldivenler/], ["kokuları toplayan kız", /ince bir buğu/], ["herkesin unuttuğu adam", /bakışı ona değmez/], ["görünmez komşu", /yaptığından anlaşılır/], ["iki dünya arasında köprü", /yarısı gündüz/], ["devin yatağında uyuyan çocuk", /halat kalınlığında/], ["cin şişeden çıkmak istemiyo", /dar ağzından/], ["ateş çocuk su kız", /beyaz buhar girer/], ["ay ışığından elbise", /gümüş iplik/], ["geçmişteki kendine mektup", /aynı insandır/], ["gelecekten gelen torun", /dikişsiz gri ceket/]]) assert.match(konununYontemi(konu) || "", desen, konu);
   for (const [konu, desen] of [["cinayet lambası", /dar ağzından/], ["lambasını arayan çocuk", /dar ağzından/], ["sokakta bilet satan adam", /örtünün altında/], ["fırtınada kum savruluyo", /örtünün altında/], ["cüzdanını kaybeden adam", /tek eldivenler/]]) assert.doesNotMatch(konununYontemi(konu) || "", desen, konu);
 });
+
+test("yol, cami ve efe satırı yalnız kendi konusunu alır (55. paket denetimi)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const k of ["yol kenarında muhtar kavun satıyor", "köylüler yolda yürüyor"]) assert.doesNotMatch(konununYontemi(k), /^Yol taşlı/, k);
+  for (const k of ["muhtar köye yol yaptırıyor", "köylüler kendi yolunu yapıyor", "köyüne yol açan adam"]) assert.match(konununYontemi(k), /^Yol taşlı/, k);
+  for (const k of ["camide kuşluk namazı", "imam kuş cenneti parkına gidiyor"]) assert.equal(konununYontemi(k), "", k);
+  assert.match(konununYontemi("camiye giren kuş"), /^Yağmurda ıslanan küçük hayvan/);
+  assert.equal(konununYontemi("efeler ilçesinde pazar"), ""); assert.match(konununYontemi("efeler dağdan iniyor"), /^Efenin başında/);
+});
