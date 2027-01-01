@@ -3244,7 +3244,7 @@ test("kahramanın yerinden aldığı eşyanın ikizi mekân yazısında durmaz; 
   assert.equal(D("A wide harbour with a stone quay and ropes. The sealed chest lies on the left, the white boathouse stands on the right.", "He sits.", "He pushes the sealed chest."), "A wide harbour with a stone quay and ropes. The white boathouse stands on the right.");
   assert.equal(D("A wide harbour with a stone quay. The white boathouse stands on the right, and the lantern hangs on the left.", "He lifts the lantern."), "A wide harbour with a stone quay. The white boathouse stands on the right.");
   const masa = `${SALON} The old book lies on the wooden table.`;
-  for (const x of ["He looks at the old book.", "He takes the page of the book.", "He pulls the book cover straight.", "She opens the door beside the book."]) assert.equal(D(masa, x), masa, x);
+  for (const x of ["He looks at the old book.", "He takes the page of the book.", "He pulls the book cover straight.", "She opens the door beside the book.", "He drags the sack toward the old book.", "He carries the lamp past the old book."]) assert.equal(D(masa, x), masa, x);
   assert.equal(D("A dark room. The old book lies on the table.", "He takes the old book."), "A dark room. The old book lies on the table.", "çok kısa kalacak mekân yazısına dokunulmaz");
 });
 
