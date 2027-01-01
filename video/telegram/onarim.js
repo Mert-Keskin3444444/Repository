@@ -274,7 +274,7 @@ const SONUC_YAZISI = {
   uyandi: (k) => `✅ <b>Kapanmıştım, uyandırıldım</b>\n${e(k.yer)} Bu arada yazdıkların şimdi işleniyor.`,
 };
 /** Botun ekranından alınan fikirde ham "<b>" kalabiliyor: Mert biçim işareti görmesin. */
-const yeri = (k) => String(k.yer || "").replace(/<\/?[a-z]+>/gi, "");
+export const yeri = (k) => String(k.yer || "").replace(/<\/?[a-z]+>/gi, "");
 /** Onarıcının sonucu deftere işlenir; Mert'e yalnız iş bitince yazılır. sessiz: eskiden bırakılan işe yeni ustalıkla bakış; tutmazsa defterdeki kaydı ve günün iş sayısı değişmez. */
 async function sonucUcu(env, { imza, durum, not = "", commit = "", yeni, fark, ekran, sonra, dolu, yine, nedenler, beceri, sessiz }, tgCall) {
   const kv = env.CHAT_MEMORY;

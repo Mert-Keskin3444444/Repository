@@ -83,7 +83,12 @@ test("günlük sorular yapay zekâya gitmez, yanına başka bilgi eklenmez; para
     assert.match(await yanit("bugün kaç video yüklendi"), /^Bugün 3 video bitti: [^$]*$/);
     assert.match(await yanit("kaç abonem var"), /^Kanalın 110 abonesi ve toplam 5\.000 izlenmesi var\./);
     assert.match(await yanit("onay bekleyen var mı"), /Video g1[^]*\[/);
+    assert.match(await yanit("youtube bağlantısı koptu mu"), /YOUTUBE BAĞLI/, "durumunu söyler, yeniden bağlatmaz");
+    assert.match(await yanit("tiktok bağlantısı gitti mi"), /SOSYAL MEDYA/);
+    assert.match(await yanit("tiktok'a gitti mi"), /^TikTok için son video: yüklenemedi, nedeni: video çok uzun/, "gönderilen videoyu sorar, bağlantıyı değil");
     let soru = "";
+    await birMesaj(klasor, "yedek alıyor musun", async (m) => (soru = m.at(-1).content, { metin: "Haftada bir alırım." }), {}); // soru yedek aldırmaz
+    assert.match(soru, /haftada bir tek dosya/);
     await birMesaj(klasor, "bugün kaç video yapabiliriz", async (m) => (soru = m.at(-1).content, { metin: "Bu parayla en çok 11 video çıkar." }), {});
     assert.match(soru, /hesap soruyor[^]*en çok 11 video çıkar/);
   });
