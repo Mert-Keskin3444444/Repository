@@ -2154,3 +2154,21 @@ test("çarkın içinde yürüyen yerinde sayar: kamera yandan ve durur, çark b�
   assert.match(y.dunya, /The dry waterwheel fills the middle of the room, the door is on the right/);
   for (const x of ["She walks past the old wheel. Medium shot, eye-level.", "He sits inside the Ferris wheel. Medium shot.", "He keeps both hands on the steering wheel. Medium shot."]) { const p = f(x); assert.equal(carktaYuruyen(p), p); }
 });
+
+test("lambadan çıkan ruh her karede aynı bedenle görünür, dumanda kaybolmaz; kaldırılan kişinin ayağı yerden kesilir (217. deneme)", async () => {
+  const { lambaRuhu, yerindeYon } = await import("../video/telegram/anlasilir.js");
+  const K = "Close-up shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
+  const p = { dunya: "A cave.", sahneler: [
+    { olay: "Arkeolog lambaya taşla vurur.", prompt: `He strikes the magic lamp with a stone. ${K}` },
+    { olay: "Arkeolog dumanın içinden çıkan devasa insan yüzüne doğru geri çekilir.", prompt: `He recoils from the pedestal. Thick blue smoke erupts from the lamp's spout. ${K}` },
+    { olay: "Dumanın içinden çıkan devasa ruh arkeoloğu sarıp yükseltir.", prompt: `He stands enveloped by a colossal blue spirit, shoulders trembling. ${K}` }] };
+  const y = lambaRuhu(p), [a, b, c] = y.sahneler.map((x) => x.prompt);
+  assert.equal(a, p.sahneler[0].prompt); assert.equal(y.ikinci.ad, "the smoke spirit"); assert.match(y.ikinci.tarif, /smoky blue skin.*blue smoke trailing from the lamp/);
+  assert.match(b, /^He recoils from the pedestal\. The smoke spirit rises from the lamp and looms over him.*him and the smoke spirit both whole in the frame\.$/);
+  assert.match(c, /^He is lifted high, enveloped by the smoke spirit.*His boots are off the ground, held up by the smoke spirit's two large smoke hands\./);
+  // Ruh olmayan duman ve iki kişisi dolu film değişmez.
+  for (const olay of ["Dumanın içinden çıkan itfaiyeci çocuğu taşır.", "Dumanın içinden çıkan dev gemi yaklaşır.", "Lambanın yanında ruh gibi solgun bir kadın oturur.", "Şişeden çıkan mektubu okur."]) { const q = { dunya: "", sahneler: [{ olay, prompt: `He stands. ${K}` }] }; assert.equal(lambaRuhu(q), q, olay); }
+  const iki = { ...p, ikinci: { ad: "the boy" }, ucuncu: { ad: "the dog" } }; assert.equal(lambaRuhu(iki), iki);
+  const v = (prompt, olay = "Lambayı çıkarıp taşla vurur.") => yerindeYon({ sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.equal(v("He strikes the lamp with a stone, moving from right to left toward the pedestal. Dust rises."), "He strikes the lamp with a stone. Dust rises.");
+});

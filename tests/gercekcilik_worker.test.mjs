@@ -777,7 +777,7 @@ test("sözlerin genç dediği kahraman kırkına yakın çizilmez, dev kumaşa k
   for (const k of ["Genç kızın dedesi", "genç çırağın yaşlı ustası", "yorgun terzi", "yaşlı usta ve genç çırağı", "orta yaşlı, genç ruhlu adam", "", "genç kızını arayan baba", "genç eşini kaybeden adam", "genç oğlunu bekleyen anne", "genç köpeğini arayan adam", "genç sporcuyu çalıştıran antrenör", "en genç torununu taşıyan dede", "genç kalmak isteyen kadın", "genç sanılan kaptan", "bir zamanlar genç olan boksör"]) assert.match(yaz(k), /in his late 30s, lean build, weathered face/, k);
   assert.match(yaz("genç terzi", { karakter: TERZI.replace("short dark hair", "short grey hair") }), /in his late 30s/);
   // 199. deneme: "Genç saat ustası" kırlaşan şakaklı bir adamdı.
-  for (const k of ["Genç saat ustası", "genç köy öğretmeni", "genç balık satıcısı"]) assert.match(yaz(k, { karakter: TERZI.replace("short dark hair", "short dark hair with slight graying at temples") }), /in his mid 20s[^.]*short dark hair(?=,)/, k);
+  for (const k of ["Genç saat ustası", "genç köy öğretmeni", "genç balık satıcısı", "genç arkeolog"]) assert.match(yaz(k, { karakter: TERZI.replace("short dark hair", "short dark hair with slight graying at temples") }), /in his mid 20s[^.]*short dark hair(?=,)/, k);
   assert.match(yaz("genç kızın ustası"), /in his late 30s/);
   assert.match(yaz("genç terzi", { karakter: TERZI.replace("late 30s", "early 30s") }), /in his early 30s, lean build, weathered face/);
   assert.match(yaz("genç terzi"), /a colossal, billowing sheet of lavender silk, incredibly lightweight, catching the wind/);
