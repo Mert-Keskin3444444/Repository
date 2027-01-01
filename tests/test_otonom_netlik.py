@@ -2237,11 +2237,13 @@ def test_yetmis_dorduncu_tur_es_adlar_ve_ikizler():
     son = cizilir(f"{adam} {kapi} He pushes the green door in front of him like a raft. Rain whips his face. ||| {adam} Second character: {kadin} The old woman leans out. He lays her down on the wood. |||"
                   f" {adam} Second character: {kadin} He pulls the raft toward the church tower. The old woman holds a candle.").split(" ||| ")
     assert "He lays her down on the door." in son[1] and "He pulls the door toward the church tower." in son[2] and all(kapi in x for x in son)
-    hekim, korucu, battaniye = ("A tall woman in her forties, wearing a green dress and brown boots. A muddy waterhole.", "the ranger, a man in his fifties with glasses, wearing a khaki uniform and black boots.", "Key object: the blanket, a striped woven blanket.")
+    hekim, korucu, battaniye = ("A tall woman in her forties, wearing a green dress and brown boots. A muddy waterhole.",
+                                "the ranger, a man in his fifties with glasses, wearing a khaki uniform and black boots.", "Key object: the blanket, a striped woven blanket.")
     son = cizilir(f"{hekim} Second character: {korucu} {battaniye} The ranger pushes the blanket under the branch. She digs with her hands. |||"
                   f" {hekim} Second character: {korucu} They pull at both ends, their heels digging into the ground. The ranger falls. ||| {hekim} Second character: {korucu} In the end the ranger laughs.").split(" ||| ")
     assert battaniye in son[1] and "They pull at both ends of the blanket" in son[1] and "blanket" not in son[2]
-    kiz, usta, piskopos, heykel = ("A girl of ten, wearing a brown dress, a white apron and wooden clogs. A cathedral building site in the rain.", "the stonemason, a broad man in his forties with a dusty beard, wearing a grey tunic and brown boots.",
+    kiz, usta, piskopos, heykel = ("A girl of ten, wearing a brown dress, a white apron and wooden clogs. A cathedral building site in the rain.",
+                                   "the stonemason, a broad man in his forties with a dusty beard, wearing a grey tunic and brown boots.",
                                    "the bishop, a thin man in his sixties, wearing a purple robe and black shoes.", "Key object: the figure, a small stone angel with one broken wing.")
     son = cizilir(f"{kiz} {heykel} She picks up the small stone angel from the mud. The mason throws a beam onto the heap. She hides the figure under her shawl. |||"
                   f" {kiz} Second character: {usta} Third character: {piskopos} The bishop turns to the stonemason. The big man shakes his head and points at the girl. |||"
@@ -2269,3 +2271,38 @@ def test_esyanin_sifati_adi_sayilmaz(tarif, olay, beklenen):
     adam = "A man in his forties, wearing a grey shirt, blue trousers and brown boots. A dusty yard."
     ad = tarif.split(",")[0]
     assert beklenen in cizilir(f"{adam} Key object: {tarif} He holds {ad} with both hands. ||| {adam} {olay} He breathes out. ||| {adam} Key object: {tarif} He puts down {ad}.").split(" ||| ")[1]
+
+
+def test_yetmis_besinci_tur_yabanci_dev_ve_kagit():
+    """Gagasındaki kâğıt, rengiyle anılan kuş, adsız gelen yolcu, tezgâhın ardındaki dev, kenarından tutulan teker, askısı bağlanan çan (75. tur uydurma filmler, 1 Ocak)."""
+    postaci, papagan, mektup = ("A postman in his forties, wearing a navy blue jacket, grey trousers and black leather shoes. A steep cobbled lane.",
+                                "the parrot, a green parrot with a yellow head.", "Key object: the letter, a cream envelope with a red stamp.")
+    son = cizilir(f"{postaci} Second character: {papagan} {mektup} The parrot snatches the letter from his fingers. He stretches. ||| {postaci} Second character: {papagan} The bird steps sideways, the paper in its beak. He waits. |||"
+                  f" {postaci} {mektup} He reads the letter and smiles. The green bird preens its wing.").split(" ||| ")
+    assert mektup in son[1] and "The parrot steps sideways, the letter in its beak." in son[1] and "The parrot preens its wing." in son[2] and _kisiler(son[2]) == ["parrot"]
+    coban, yolcu, kuzu, can = ("A shepherd girl of twelve, wearing a brown wool vest, a red skirt and leather shoes. A high mountain meadow under storm clouds.",
+                               "the traveler, a tall man in his thirties with a short brown beard, wearing a long grey coat and muddy boots.",
+                               "the lamb, a white lamb with a black ear.", "Key object: the bell, a small bronze sheep bell on a leather strap.")
+    film = (f"{coban} Second character: {kuzu} The lamb stands on a rock. A stranger in a long coat leans against the hut. |||"
+            f" {coban} Second character: {yolcu} Third character: {kuzu} {can} She lifts the lamb. The traveler takes the bell from his pocket. |||"
+            f" {coban} Second character: {kuzu} She ties the strap around the lamb's neck.")
+    son = cizilir(film).split(" ||| ")
+    assert "The traveler leans against the hut." in son[0] and set(_kisiler(son[0])) == {"lamb", "traveler"} and can in son[2] and "the strap of the bell around the lamb's neck" in son[2]
+    # giysisi uymayan yabancı o değildir
+    assert "A stranger in a red cape leans" in cizilir(film.replace("in a long coat", "in a red cape")).split(" ||| ")[0]
+    cocuk, demirci, teker = ("A boy of eleven, wearing a beige shirt, brown shorts and sandals. A dusty village square.", "the blacksmith, a huge bald man in his fifties with a burn scar, wearing a leather apron, a dark tunic and boots.",
+                             "Key object: the wheel, an old wooden cart wheel with a cracked rim.")
+    son = cizilir(f"{cocuk} Second character: {demirci} {teker} The boy rolls the wheel into the blacksmith's stall. ||| {cocuk} Second character: {demirci} The blacksmith grabs the rim with one hand.").split(" ||| ")[1]
+    assert teker in son and "grabs the rim of the wheel with one hand" in son
+    dev = f"{cocuk} Second character: {demirci} The giant rises slowly behind the anvil."
+    assert "The blacksmith rises slowly behind the anvil." in k._es_adiyla(dev, demirci) and "A giant rises" in k._es_adiyla(dev.replace("The giant", "A giant"), demirci)
+    tayfa = "the deckhand, a lanky boy of seventeen with black curly hair, wearing a yellow jacket, jeans and boots."
+    kaptan = "A woman in her thirties, wearing a white sweater, orange trousers and green rubber boots. A trawler deck."
+    assert "The deckhand waves." in k._es_adiyla(f"{kaptan} Second character: {tayfa} The young man waves.", tayfa)
+    assert "The young man waves." in k._es_adiyla(f"{kaptan} Second character: {tayfa} Third character: the mate, a young man with a beard, wearing a blue coat. The young man waves.", tayfa)
+    comlekci, vazo = "A woman in her sixties, wearing a blue shirt, grey trousers and boots. A pottery workshop.", "Key object: the vase, a tall white clay vase with a narrow neck."
+    son = cizilir(f"{comlekci} {vazo} She slides the vase into the kiln. ||| {comlekci} She turns the finished piece in the morning light.").split(" ||| ")[1]
+    assert vazo in son and "She turns the finished vase in the morning light." in son
+    # adı aynı cümlede geçen eşyanın parçası parça olarak kalır
+    bicak = "Key object: the knife, a short folding knife with a wooden handle."
+    assert "She draws the knife and slides the blade under the mesh." in cizilir(f"{kaptan} {bicak} She draws the knife and slides the blade under the mesh. ||| {kaptan} She waits. ||| {kaptan} {bicak} She folds the knife.")
