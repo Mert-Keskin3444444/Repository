@@ -22,6 +22,9 @@ test("başka türlü sorulan soru da doğru bilgiyi bulur", () => {
     ["videonun başı niye önemli bu kadar", "videonun başı"], ["hatanı bulunca kodunu nasıl düzeltiyosun", "hatanı nasıl"], ["kodunda kuyruk nerde tutuluyo nasıl okuyosun", "kuyruk nerede"],
     ["niye para gidiyo pod kapalıyken", "pod saatlik"], ["kart yok diyo niye", "boş kart"], ["yapay zeka videoları yasaklanır mı", "yapay zeka videosu"], ["yuzler niye degisiyo sahnelerde", "yüzler neden"],
     ["youtube ne zaman para vercek bana", "youtube ne zaman"], ["tiktoka niye direk atamıyosun", "tiktok nasıl"], ["seri üretimle otopilot aynı şey mi", "otopilot ne"],
+    ["altyazı niye kayık çıkıyo", "altyazı niye"], ["ses niye robot gibi çıkıyo", "ses niye robot"], ["ses niye kısık çıkıyo", "ses niye kısık"], ["noldu niye cevap vermiyosun", "yanıtın niye"], ["niye geç cevap veriyosun", "yanıtın niye"], ["yorumlara neden cevap vermiyosun", "yorumlara sen"], ["yedek alıyomusun sen", "yedek alıyor"], ["kendi sesimi eklesem olurmu", "kendi sesimi"], ["sessiz saat ne işe yarıyo", "sessiz saat"],
+    ["disk parası niye yazıyo", "pod saatlik"], ["4k niye yok", "4k mı"], ["müzik nerden geliyo", "kendi müziğimi"], ["kendi sesimi kullanabilir miyim", "kendi sesimi"],
+    ["videoyu sonradan düzeltebilir miyim", "bitmiş videoyu"], ["dizi yapabiliyo muyuz", "dizi nasıl"],
   ]) assert.equal(bilgiBul(soru)[0]?.karsilik, satiri(soz), soru);
 });
 
@@ -29,6 +32,8 @@ test("kendini onarma sorusu, ona çok benzeyen video sorusuyla karışmaz", () =
   for (const soz of ["sen kendini düzeltebiliyo musun nasıl yapıyosun", "kendi kendini düzeltiyo musun", "kendi kodunu nasıl onarıyosun", "kendini düzeltebilir misin"]) assert.equal(bilgiBul(soz)[0]?.karsilik, satiri("hatanı nasıl"), soz);
   for (const soz of ["videoyu düzeltebiliyo musun", "kedi videosunu düzeltebiliyo musun", "sesi düzeltebiliyo musun", "elleri nasıl düzeltiyosun", "sen kendi videonu nasıl düzeltiyosun"]) assert.notEqual(bilgiBul(soz)[0]?.karsilik, satiri("hatanı nasıl"), soz);
   assert.equal(bilgiMetni("kendini düzelt"), "");
+  assert.notEqual(bilgiBul("kadın neden adama cevap vermiyor")[0]?.karsilik, satiri("yanıtın niye"));
+  for (const soz of ["yedek al", "4k yap", "4k olsun neden olmasın", "altyazıyı kapat", "sesi değiştir", "dizi yap", "müziği değiştir", "sessiz saati kapat", "yirmi saniye yatay video kalite 1080p"]) assert.equal(bilgiMetni(soz), "", soz); // iş isteyen söz bilgi almaz
 });
 
 test("iş isteyen söz, anlatılan hikâye ve durum sorusu bilgi almaz", () => {
