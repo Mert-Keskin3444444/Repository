@@ -126,7 +126,7 @@ export const suSeviyesi = (p) => {
 };
 
 // "Waist-deep in the water, he crawls toward the dark cave entrance" (261. deneme): beline kadar suda emeklenmez, koşulmaz; su yara yara yürünür. Sudan çıkan olduğu gibi kalır.
-const DERINDE_YURUR = K.i`^((?:[^.]*?\b(?:waist|chest|neck|hip|shoulder|thigh)[- ]deep\b[^.]*?,\s+)?(?:he|she|they|the(?:\s+[\w-]+){1,3}?))\s+((?:\w+ly\s+)?)(?:crawls|runs|sprints|races|dashes|rushes|hurries)\b(?!\s+(?:out|onto|up|over|on|across|along|from\s+(?:the|his|her)\s+(?:water|river|sea|pool))\b)`;
+const DERINDE_YURUR = K.i`^((?:[^.]*?\b(?:waist|chest|neck|hip|shoulder|thigh)[- ]deep\b[^.]*?,\s+)?(?:he|she|they|the(?!\s+(?:[\w-]+\s+){0,2}(?:water|floodwater|waters|river|current|streams?|sea|ocean|lake|waves?|tide|flood|torrent|rapids|foam|mud)\b)(?:\s+[\w-]+){1,3}?))\s+((?:\w+ly\s+)?)(?:crawls|runs|sprints|races|dashes|rushes|hurries)\b(?!\s+(?:out|onto|up|over|on|across|along|from\s+(?:the|his|her)\s+(?:water|river|sea|pool))\b)`;
 export const derindeYurur = (p) => (dolu(p) ? her(p, (m) => cumleler(m).map((z) => (/\b(?:waist|chest|neck|hip|shoulder|thigh)[- ]deep\b(?!\s+(?:snow|grass|grain|wheat|sand|mud))(?!\s+in\s+(?:the\s+)?(?:[\w-]+\s+){0,2}(?:snow|grass|grain|wheat|corn|sand|flowers|leaves|hay|crops)\b)/i.test(z) ? z.replace(DERINDE_YURUR, "$1 $2wades") : z)).join(" ")) : p);
 
 // Dünya "Interior of a cramped attic room" iken kız "trapped above", ağlama "from the dark attic above": kahraman tavan arasının altındadır.
@@ -229,7 +229,11 @@ export const giysininRengi = (p) => {
   const boya = (tarif, kendi) => {
     const [, , , once, kumas, giysi, sonra] = String(tarif || "").match(RENKSIZ_GIYSI) || [];
     if (!giysi || KUMAS_RENKLI.test(`${once} ${kumas} ${sonra.split(/\b(?:and|over|under|beneath)\b/i)[0]}`)) return tarif;
-    const soz = (Array.isArray(p.sahneler) ? p.sahneler : []).map((x) => String(x?.prompt || "").match(new RegExp(`\\b(?:his|her|the)\\s+(?:own\\s+)?((?:(?:deep|dark|light|pale|bright|cobalt|navy|forest|mustard|burnt|charcoal|olive|royal|sky|cream|emerald)\\s+)?${DUZ_RENK.source})\\s+(?:[\\w-]+\\s+)?${giysi}\\b`, "i"))?.[1]).find(Boolean);
+    // "The boy pulls his red shirt", "He sews the blue shirt on the table", "takes the red coat off the hanger": renk başkasının ya da elindeki giysinindir. Yalnız kahramanın kendi giydiği sayılır.
+    const onun = /\b(?:woman|girl|she|her|lady|mother|grandmother)\b/i.test(String(tarif)) ? "her" : "his", baskasi = (z) => { const x = z.replace(new RegExp(`\\b(?:${String(tarif).split(",")[0].match(/\b(?:wom[ae]n|m[ae]n|boy|girl)\b/gi)?.join("|") || "hero"})\\b`, "gi"), ""); return [BASKA_KADIN, BASKA_ERKEK, BASKA_BELIRSIZ].some((r) => r.test(x)) || [p.ikinci?.ad, p.ucuncu?.ad].some((k) => k && new RegExp(`\\b${String(k).trim().split(/\s+/).at(-1)}\\b`, "i").test(x)); };
+    const renkli = new RegExp(`\\b${onun}\\s+(?:own\\s+)?((?:(?:deep|dark|light|pale|bright|cobalt|navy|forest|mustard|burnt|charcoal|olive|royal|sky|cream|emerald)\\s+)?${DUZ_RENK.source})\\s+(?:[\\w-]+\\s+)?${giysi}\\b`, "i");
+    const diyen = (Array.isArray(p.sahneler) ? p.sahneler : []).flatMap((x) => cumleler(x?.prompt)).filter((z) => renkli.test(z)), soz = diyen.find((z) => !baskasi(z))?.match(renkli)[1];
+    if (!soz && diyen.length) return tarif; // kimin giysisi olduğu belli değil
     if (soz && !kendi) return tarif;
     const renk = soz?.toLowerCase() || KUMAS_RENGI[kumas.trim().toLowerCase()];
     return renk ? tarif.replace(RENKSIZ_GIYSI, (t, giyer, bir, o, k, g, s) => `${giyer} ${o || !/^[aeiou]/i.test(renk) ? (o ? bir : "a") : "an"} ${o}${renk} ${k}${g}${s}`) : tarif;
@@ -3452,6 +3456,9 @@ export const ortadaKamera = (p) => (dolu(p) ? her(p, (m) => {
   return c.flatMap((z, k) => {
     const ne = k < son && /\b(?:close-?up|medium|wide|full-body|waist-up|chest-up|long|macro)\b/i.test(c[son]) && z.match(ORTADA_KAMERA)?.[1]; // sondaki cümle çekimin boyunu söylemiyorsa boyu bu cümle söylüyordur (28. deneme)
     if (!ne) return [z];
+    // "captures the moment he finds the ring": bulma yalnız bu cümlede yazıyordur, o iş kendi cümlesi olur.
+    const an = ne.match(/^the\s+(?:[\w-]+\s+)?(?:moment|instant|second)\s+(?:when\s+|that\s+|as\s+)?((?:he|she|they|it|his|her|the|an?)\s+[\w-]+\s+.+)$/i)?.[1];
+    if (an) return [`${an[0].toUpperCase()}${an.slice(1)}.`];
     const [, kim, sey, ad, nasil] = ne.match(KISININ) || [], duygu = ne.match(YUZUNDEKI)?.[1];
     if (sey) return [`${kim[0].toUpperCase()}${kim.slice(1)} ${sey} ${/s$/i.test(ad) ? "are" : "is"} ${nasil || "clearly visible"}.`];
     return duygu ? [`${onun} face shows ${duygu}.`] : /\b(?:moment|movement|motion|scene|atmosphere|mood|stance|scale|details?)\b/i.test(ne) ? [] : [z];
@@ -3762,8 +3769,10 @@ const KORUR_ISI = K.u`(?<!\p{L})(?:ört|sar(?!s)|kaldır|kucak|taşı(?!n(?:\s|$
 export const korunanYerinde = (kurgu, sahneler) => {
   const kucuk = (x) => String(x || "").toLocaleLowerCase("tr"), son = sahneler?.at(-1), olay = kucuk(son?.olay);
   if (!YANINA_BIRAKIR.test(olay) || KORUR_ISI.test(olay)) return "";
-  const adlar = [...kucuk(`${kurgu?.final || ""}. ${son?.seslendirme || ""}`).matchAll(KORUNAN)].map((m) => m[1].slice(0, Math.max(3, m[1].length - 1)));
-  return adlar.some((ad) => new RegExp(`(?<!\\p{L})${ad}\\p{L}*\\s+(?:hemen\\s+)?(?:yanına|önüne|kenarına|dibine|yakınına)(?!\\p{L})`, "u").test(olay)) ? String(son.olay) : "";
+  const canli = new RegExp(`^(?:${CANLI_KOKU}|hayvan|aslan|ayı|insan|anne|baba|dost)`, "u"), adlar = [...kucuk(`${kurgu?.final || ""}. ${son?.seslendirme || ""}`).matchAll(KORUNAN)].filter((m) => !canli.test(m[1])).map((m) => m[1].slice(0, Math.max(3, m[1].length - 1)));
+  // "Köpeği kurtarmak için koştu", sonda köpeğin yanına çöküyor: kurtulmuş canlının yanında durulur. Daha önce alınan, örtülen, taşınan şey de artık güvendedir.
+  const once = (sahneler || []).slice(0, -1).map((x) => kucuk(x?.olay));
+  return adlar.filter((ad) => !once.some((x) => new RegExp(`(?<!\\p{L})${ad}\\p{L}*\\s+(?:\\p{L}+\\s+){0,4}?(?:ört|sar|kaldır|kucakla|taşı|çıkar|al(?:ır|ıp|arak|ıyor)|çek|götür|kapat|bağla)`, "u").test(x))).some((ad) => new RegExp(`(?<!\\p{L})${ad}\\p{L}*\\s+(?:hemen\\s+)?(?:yanına|önüne|kenarına|dibine|yakınına)(?!\\p{L})`, "u").test(olay)) ? String(son.olay) : "";
 };
 // "Kendi evinin çatısındaki köpeğini kurtarmak için merdiveni kullanmıştı!" (94. deneme): bütün film boyunca köpek buzun üstündeydi. Söz, gördüğümüz canlıyı
 // hiçbir sahnede ve konuda olmayan başka bir yere koyuyorsa izleyici filmi anlamaz.

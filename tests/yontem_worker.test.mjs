@@ -1087,3 +1087,13 @@ test("gündelik basit cümleler satırsız kalmaz (46. paket)", () => {
   const yeni = ["Aile tek sıra", "At arabası alçak", "Banka salonu parlak", "Battaniye omuzlardan aşağı", "Boya kutusu yerde", "Dal kol kalınlığındadır", "Evin sıvası dökülmüş", "Gövde kalındır, kişi", "Halı düz serilidir", "Kedi kabın önünde", "Kişi çömelir, kolunu", "Koklayan öne eğilir", "Kuş önce çömelir", "Köpek oturur, başını", "Muayene odası beyaz", "Oturan kişinin sırtı", "Oyuncak yere düşünce", "Perdenin aralığından giren", "Sürücü solda oturur", "Taşlar bir parmak", "Toplayan eğilerek yürür", "Tuz baş, işaret", "Usta alçak tezgâhta", "Uyuyan yan yatar", "Yüzen köpeğin yalnız", "Çocuk başını geriye", "Çocuk cam bardağı", "Çocuk yerde bağdaş", "Çıkan kişi bir", "İlk gelen erken", "İpin iki ucu"];
   for (const konu of ["kedi maması döken çocuk", "Karanlıkta koyunlar merdivenden iner", "Kadın buz tutan merdivenden dikkatle iner", "Çocuk salıncakta sallanır, dal kırılır", "saat üçte buluşan çiftçiler", "Kız taşın dibinde uyur", "Merdivenle çatıya çıkar", "Çırak derenin kenarına taşları dizip kule yapar", "Halıyı süpüren kadın", "Nar satan çocuk", "Atan kalp", "Uzay kapsülünde uyanan adam", "Çocuk uçakta uyuyor", "Banka soyan hırsız", "Köpek koşar"]) assert.ok(!yeni.some((x) => yontemBilgisi(konu).startsWith(x)), konu);
 });
+
+test("denetimin tuzaklı konuları yanlış satıra düşmez (#1042)", () => {
+  const YANLIS = [["göl kenarında kaybolan köpek", "Uzakta kumun"], ["göl kıyısında deve", "Uzakta kumun"], ["dişi kurt ipe takılır", "İpin bir ucu"], ["dişine ip bağlayan dede", "İpin bir ucu"], ["açık çit kapısından kaçan koyunlar", "Çit bel boyunda"],
+    ["iki kardeş battaniye paylaşır", "Battaniyenin iki ucu"], ["koltuğu silen kadın", "Halı düz"], ["ağacın altında oturan maymun", "Gövde kalındır"], ["buz küpüyle oynayan çocuk", "Çocuk yerde bağdaş"], ["domino oynayan dedeler", "Taşlar bir parmak"], ["hortumun ucuna bakan çocuk", "Hortum yerde dar"]];
+  for (const [konu, bas] of YANLIS) assert.ok(!yontemBilgisi(konu).startsWith(bas), konu);
+  assert.match(yontemBilgisi("kapının önünde uyuyan köpeğe ekmek bırakır"), /^Hayvan halka gibi/);
+  // Satırın kendi konusu yerinde kalır.
+  for (const [konu, bas] of [["susuz gezgin gördüğü göle koşar, göl kaybolur", "Uzakta kumun"], ["çocuk sallanan dişini kapıya bağlar", "İpin bir ucu"], ["inek, kapısı açık duran çitin üstünden atlamaya çalışır", "Çit bel boyunda"], ["iki kardeş battaniyeyi iki ucundan çeker, battaniye yırtılır", "Battaniyenin iki ucu"],
+    ["Bebek küplerle kule yapar", "Çocuk yerde bağdaş"], ["Domino taşları devrilir", "Taşlar bir parmak"], ["Hortum köyü vurur", "Hortum yerde dar"]]) assert.ok(yontemBilgisi(konu).startsWith(bas), konu);
+});
