@@ -100,7 +100,7 @@ test("başlık filmin cevapladığı soruyu sorar", () => {
 });
 
 test("yeni bilgi soruları ve rekorlar doğru cevabı bulur (45. paket)", () => {
-  for (const [konu, iz] of [["baykuş gece nasıl görür", /göz/], ["kaktüs neden dikenli", /diken/], ["devenin hörgücünde ne var", /yağ/], ["soğan neden ağlatır", /gaz/], ["neden esneriz", /./], ["yarasa karanlıkta nasıl uçar", /ses/], ["kurbağalar neden zehirli", /zehrini/], ["buzdolabı nasıl soğutur", /./], ["Ay'daki ayak izleri neden silinmez", /rüzgâr|hava/]])
+  for (const [konu, iz] of [["baykuş gece nasıl görür", /göz/], ["kaktüs neden dikenli", /diken/], ["devenin hörgücünde ne var", /yağ/], ["devenin kaç hörgücü var", /iki hörgücü/], ["kaktüs çölde nasıl yaşar", /^Kaktüs/], ["soğan neden ağlatır", /gaz/], ["neden esneriz", /./], ["yarasa karanlıkta nasıl uçar", /ses/], ["kurbağalar neden zehirli", /zehrini/], ["buzdolabı nasıl soğutur", /./], ["Ay'daki ayak izleri neden silinmez", /rüzgâr|hava/]])
     assert.match(soruBilgisi(konu)?.cevap || "", iz, konu);
   for (const konu of ["dünyanın en küçük ülkesi", "dünyanın en büyük ülkesi", "dünyanın en büyük adası", "dünyanın en büyük çiçeği", "dünyanın en uzun yılanı"]) assert.ok((soruBilgisi(konu)?.cevap || "").length > 20, konu);
 });
