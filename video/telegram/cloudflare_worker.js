@@ -2061,7 +2061,7 @@ const ACIK_HAVASI = "(?:sea|ocean|harbou?r|street|forest|city|village|river|lake
 const icininYani = (yazilan) => {
   // "Forge" hem demirci atölyesi hem ocaktır: atölyenin içinde sağda duran forge ocaktır, ikinci atölye sanılıp silinmesin (30 Aralık denemesi).
   const dunya = !/^(?:the\s+|an?\s+)?interior\s+of\b[^.,;]*\b(?:forge|smithy|blacksmith\S*|workshop)\b/i.test(yazilan) ? yazilan : yazilan.replace(/\b(the)\s+((?:[\w-]+\s+){0,2}?)forge(?=\s+(?:lies|stands|sits|rises|is)\s+on\s+the\s+(?:left|right)\b)/gi, "$1 $2forge hearth");
-  const yer = dunya.match(/^(?:the\s+|an?\s+)?interior\s+of\b/i) && [...yerAdi(dunya)].at(-1), ad = yer && (/^[^.,;]*\blighthouse\b/i.test(dunya) ? `(?:${yer}|lighthouse(?:\\s+tower)?)` : yer); // fener odasının içinde, sağda ikinci bir deniz feneri durmaz (230. deneme)
+  const yer = dunya.match(/^(?:the\s+|an?\s+)?interior\s+of\b/i) && [...yerAdi(dunya)].at(-1), ad = yer && (/^[^.,;]*\blighthouse\b/i.test(dunya) ? `(?:${yer}|lighthouse(?:\\s+tower)?)` : /^[^.,;]*\b(?:courtyard|yard|garden|street|square|terrace|balcony)\b/i.test(dunya) ? yer : `(?:${yer}|arena|stadium|ice\\s+rink|building|warehouse|factory)`); // fener odasının içinde, sağda ikinci bir deniz feneri durmaz (230. deneme)
   if (!ad) return dunya;
   const kendi = new RegExp(`(?:,\\s+(?:and\\s+|while\\s+)?|\\s+and\\s+)?\\bthe\\s+(?:[\\w-]+\\s+){0,3}?${ad}(?:\\s+(?:structure|building|interior|itself))?\\s+(?:lies|stands|sits|rises|is)\\s+on\\s+the\\s+(?:left|right)(?=[,.;]|$)`, "i");
   const c = cumlele(dunya).map((x) => (/\bon\s+the\s+(?:left|right)\b/i.test(x.replace(kendi, "")) ? x.replace(kendi, "") : x)).join(" ").replace(/([.])\s*,\s*(\w)/g, (_, n, h) => `${n} ${h.toUpperCase()}`);
