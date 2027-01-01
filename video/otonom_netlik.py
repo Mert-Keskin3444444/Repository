@@ -988,7 +988,8 @@ def aletle_isler(metin: str) -> str:
 _MASA = re.compile(r"\b(?:a|an|the)\s+((?:(?!(?:and|of|on|in|with|near|beside|under|behind)\b)[\w-]+\s+){0,3}?(?:workbench|worktable|work\s+table|table|desk))\b(?!\s+(?:lamp|clock|legs?|edge|cloth|top))", re.I)
 _MASADA_YAPAR = re.compile(r"^(?P<o>He|She)\s+(?:(?:[\w-]+ly|then)\s+){0,2}(?:glues|brushes|dabs|smears|spreads|applies|sews|stitches|threads|stuffs|sands|oils|trims|polishes|unscrews|screws|winds|wraps|ties|knots|patches|"
                            r"solders|files|scrapes|varnishes|paints|fits|attaches|fastens|inserts|carves|whittles|engraves|mends|repairs|fixes|darns|tapes|presses|pinches|pokes|punches|snips|cuts|restores|assembles|"
-                           r"(?:pushes|pulls|draws|passes|runs|works)\s+(?:a|the)\s+(?:[\w-]+\s+){0,3}?(?:needle|awl|thread)|takes\s+(?:the|his|her)\s+(?:[\w-]+\s+){1,4}?apart|(?:takes|pulls|pries)\s+apart)\b", re.I)
+                           r"(?:pushes|pulls|draws|passes|runs|works)\s+(?:a|the)\s+(?:[\w-]+\s+){0,3}?(?:needle|awl|thread)|cleans(?=\s+(?:the|an?)\s)|rebuilds|dismantles|disassembles|"
+                           r"removes(?=\s+[^.]*?\s+from\s+(?:the|his|her)\s)|takes\s+(?:the|his|her)\s+(?:[\w-]+\s+){1,4}?apart|(?:takes|pulls|pries)\s+apart)\b", re.I)
 _DURUSU_VAR = re.compile(r"\b(?:sits?|sitting|seated|stands?|standing|kneel\w*|crouch\w*|squat\w*|lies|lying|walk\w*|runs?|climb\w*|lap|knees?|floor|ground|grass|stool|chair|bed|sofa|ladder|workbench|worktable|table|desk|counter|"
                          r"wall|window|door|outside|horse|deck|street|garden|field|(?:his|her|its|their|[\w-]+['’]s)\s+(?:[\w-]+\s+)?(?:neck|arm|leg|foot|feet|shoulders?|waist|wrist|head|back))\b", re.I)
 _MASAYA_SIGAR = re.compile(r"\b(?:cane|walking\s+stick|crutch|umbrella|parasol|kite|doll|toy|bear|puppet|marionette|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|teapot|kettle|jug|vase|bowl|cup|plate|pot|lantern|lamp|"
@@ -1055,7 +1056,8 @@ def tezgahta(metin: str) -> str:
             return x
         ad, olay = esya[1].strip(), " ".join(y for y in c[i:] if not re.search(r"\b(?:shot|close-?up|lens)\b", y, re.I))
         masa = next((y for z in c[1:i] if not re.match(r"(?:Key object|(?:Second|Third) character)\b", z) for y in _MASA.findall(z)), "")
-        if not masa or not re.search(rf"\b{re.escape(ad.split()[-1])}\b", c[i], re.I) or _DURUSU_VAR.search(olay.replace(ad, " ")) or re.search(r"\bwearing\b", c[i]):
+        icinden = re.search(r"\bremoves\b.*?\bfrom\s(.*)", c[i], re.I)          # "removes the cylinder from the music box" eşyanın içindendir, "removes the coat from the hook" değil
+        if not masa or not re.search(rf"\b{re.escape(ad.split()[-1])}\b", icinden[1] if icinden else c[i], re.I) or _DURUSU_VAR.search(olay.replace(ad, " ")) or re.search(r"\bwearing\b", c[i]):
             return x
         onun = ("his", "her")[m["o"].lower() == "she"]
         c.insert(i + 1, f"{m['o']} sits at the {masa}, the {ad} lying on it right under {onun} hands.")
@@ -1175,6 +1177,48 @@ def yerindeki_esya(metin: str) -> str:
     return re.sub(_ZEMINDE_YATAN.format(re.escape(ad)), lambda m: f"{m['basi']}{yer[1]}", metin)
 
 
+_COCUGU = re.compile(r"\b(?:son|daughter|grandson|granddaughter|boy|girl|child|toddler|baby|\d{1,2}-year-old|(?:five|six|seven|eight|nine|ten|eleven|twelve)[- ]year)", re.I)
+_BUYUKLER = (("parents", "father mother dad mom mum papa mama"), ("grandparents", "grandfather grandmother grandpa grandma granddad granny"))
+
+
+def aile_adiyla(metin: str) -> str:
+    """"The newborn asleep between its parents", "he hugs his children" (1 Ocak): sahnede adı yazılan ikinci ve üçüncü kişinin kendisidir. "Parents" ve "children"
+    kalabalık sözü olduğundan sahneye yeni insanlar isteniyor, kişi ve el soruları düşüyordu."""
+    def sahne(s: str) -> str:
+        m = re.search(r"Second character:\s+(the\s+([^,.]+)),([^.]*)\.\s*Third character:\s+(the\s+([^,.]+)),([^.]*)\.", s)
+        if not m:
+            return s
+        adlar, ikisi = (m[2].split()[-1].lower(), m[5].split()[-1].lower()), f"{m[1]} and {m[4]}"
+        sozler = next(([cogul] for cogul, tekler in _BUYUKLER if all(x in tekler.split() for x in adlar)), [])
+        if all(_COCUGU.search(f"{ad} {tarif}") for ad, tarif in zip(adlar, (m[3], m[6]))):
+            sozler = ["children", "kids", "grandchildren", "little ones"]
+        if not sozler:
+            return s
+        is_ = re.sub(rf"\b(the|his|her|its|their)\s+(?:(?:two|both|young|little|small|old|tired|happy)\s+){{0,2}}(?:{'|'.join(sozler)})\b(?!['’])", lambda x: ("T" if x[1][0].isupper() else "t") + ikisi[1:],
+                     s[m.end():], flags=re.I)
+        return s[:m.end()] + is_
+    return "|||".join(sahne(s) for s in metin.split("|||"))
+
+
+def tekerlekli(metin: str) -> str:
+    """Bir sahnede "her racing wheelchair" diye oturduğu sandalye öbür sahnelerde anılmayınca kahraman ayakta çiziliyordu: kişi cümlesine yazılır, ana karede de oturur."""
+    if not re.search(r"\bwheelchair\b", metin, re.I):
+        return metin
+    ilk = metin.split(".")[0].strip()
+    zamir = "her" if re.search(r"\b(?:woman|girl)\b", ilk, re.I) else "his" if re.search(r"\b(?:man|boy)\b", ilk, re.I) else ""
+    sahneler = metin.split("|||")
+    if not zamir or re.search(r"\bwheelchair(?!\s+(?:racer|user|athlete|player|dancer|basketball))\b", ilk, re.I) or not all(s.strip().startswith(ilk) for s in sahneler) or not (yer := re.search(r",\s*wearing\b", ilk)):
+        return metin
+    isler = " ".join(s.strip()[len(ilk):] for s in sahneler)
+    kendi = re.search(rf"\b{'She' if zamir == 'her' else 'He'}\b[^.!?]*?\b{zamir}\s+((?:[\w-]+\s+){{0,3}}?)wheelchair\b", isler)
+    # Ayağa kalkan ya da başkasını iten kahraman sandalyede değildir
+    if not kendi or re.search(r"\b(?:stands?|rises?|gets?|climbs?|walks?|runs?|lies|lying|falls?|jumps?|dances?|standing|walking|running)\b", " ".join(re.findall(r"\b(?:He|She)\b[^.!?,]*", isler))) \
+            or re.search(r"Second character:\s+the\s+[^.]*\bwheelchair\b", metin, re.I):
+        return metin
+    yeni = f"{ilk[:yer.start()]}, sitting in {'an' if re.match('[aeiou]', kendi[1], re.I) else 'a'} {kendi[1]}wheelchair{ilk[yer.start():]}"
+    return "|||".join(s.replace(ilk, yeni, 1) for s in sahneler)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
@@ -1182,10 +1226,11 @@ def cizilir(metin: str) -> str:
     şeye tırmanan, noktalı boy ölçüsü, "wearing" yazmayan giysi sıralaması, yattığı yerden kalkmayan, elindeki eşyayı bırakmayan, kucağında bir şey olan kahraman,
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven,
-    gelip sarılan kişi, kumaşından kopup uçuşan iplik, kimsenin dokunmadığı eşyanın yeri."""
+    gelip sarılan kişi, kumaşından kopup uçuşan iplik, kimsenin dokunmadığı eşyanın yeri,
+    "parents" ve "children" diye anılan iki kişi, tekerlekli sandalyede oturan kahraman."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya):
+                  yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli):
         metin = kural(metin)
     return metin

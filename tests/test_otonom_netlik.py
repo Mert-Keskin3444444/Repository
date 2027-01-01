@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
+from otonom_netlik import aile_adiyla, aletle_isler, tekerlekli, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
 from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -896,6 +896,8 @@ _USTA = ("An old man in his late 60s, wearing a brown wool sweater and dark grey
     ("the watch, a gold pocket watch", "He carefully screws the lid of the watch shut.", "He sits at the wooden workbench, the watch lying on it right under his hands."),
     ("the boot, a small red child's boot", "He pushes a thick needle through the sole of the boot.", "He sits at the wooden workbench, the boot lying on it right under his hands."),
     ("the wall clock, a round wooden wall clock", "The wall clock lies on the workbench. He carefully takes the wall clock apart with a screwdriver.", "He sits at the wooden workbench, the wall clock lying on it right under his hands."),
+    ("the music box, a small walnut music box", "He removes the tiny cylinder from the music box with tweezers.", "He sits at the wooden workbench, the music box lying on it right under his hands."),
+    ("the coat, a red wool coat", "He removes the coat from the hook.", ""), ("the vase, a blue vase", "He cleans his hands and looks at the vase.", ""),
     ("the wall clock, a round wooden wall clock", "He takes the wall clock apart with a screwdriver.", ""), ("the boot, a small red child's boot", "He pulls the boot over his foot.", ""),
     # Duruşu yazan, eşyayı giydiren, başka yerde ya da elde yapılan iş olduğu gibi kalır
     ("the cane, a dark walnut walking cane", "He wraps a cloth around the cane, sitting on a low stool.", ""), ("the cane, a dark walnut walking cane", "He stands up and leans on the cane.", ""),
@@ -1012,3 +1014,27 @@ def test_dokunulmayan_esya_yerinde_kalir(bir, iki, sonuc):
     """217. prova (1 Ocak): son karede iki sihirli lamba vardı, biri kaidede biri kumda."""
     yeni = yerindeki_esya(_LAMBA.format(bir, iki))
     assert yeni == _LAMBA.format(bir, sonuc) and yerindeki_esya(yeni) == yeni
+
+
+_AILE = "A {}. A room. Second character: the {}. Third character: the {}. {}"
+
+
+@pytest.mark.parametrize("kahraman, iki, uc, once, sonra", [
+    ("newborn baby", "father, a man in his 30s", "mother, a woman in her 30s", "The newborn sleeps between its parents.", "The newborn sleeps between the father and the mother."),
+    ("farmer, a man in his 40s", "son, a boy of six", "daughter, a girl of nine", "The children run ahead. He hugs his kids.", "The son and the daughter run ahead. He hugs the son and the daughter."),
+    ("farmer, a man in his 40s", "son, a boy of six", "dog, a brown dog", "He hugs his children.", "He hugs his children."),
+    ("farmer, a man in his 40s", "son, a boy of six", "daughter, a girl of nine", "A crowd of children waves.", "A crowd of children waves.")])
+def test_anne_baba_ve_cocuklar_adlariyla_yazilir(kahraman, iki, uc, once, sonra):
+    """"Parents" ve "children" kalabalık sözüdür: sahneye yeni insanlar isteniyordu (1 Ocak)."""
+    assert aile_adiyla(_AILE.format(kahraman, iki, uc, once)) == _AILE.format(kahraman, iki, uc, sonra)
+
+
+_YARISCI = "A racer, a woman in her 20s, short blonde hair{}, wearing a yellow top. A track. {} ||| A racer, a woman in her 20s, short blonde hair{}, wearing a yellow top. A track. {}"
+
+
+@pytest.mark.parametrize("bir, iki, sandalye", [
+    ("She sits in her racing wheelchair.", "She throws her arms up.", ", sitting in a racing wheelchair"), ("She sits in her wheelchair.", "She stands up and walks.", ""),
+    ("She pushes her father's wheelchair.", "She smiles.", ""), ("She sits on the grass.", "She smiles.", "")])
+def test_tekerlekli_sandalye_her_sahnede_yazilir(bir, iki, sandalye):
+    yeni = tekerlekli(_YARISCI.format("", bir, "", iki))
+    assert yeni == _YARISCI.format(sandalye, bir, sandalye, iki) and tekerlekli(yeni) == yeni

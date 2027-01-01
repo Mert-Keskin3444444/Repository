@@ -462,12 +462,24 @@ def _kendileri(ozel: str, *kisiler: str) -> str:
     return re.sub(rf"\b(?<!other )(?<!all )(?<!of )the (?:two (?:young )?)?(?:{'|'.join(sozler)})\b(?!['’]s)", "them", ozel, flags=re.I) if sozler else ozel
 
 
+_EL_KOYAR = (r"(?:(?:put|place|lay|rest|set|raise|lift|extend|offer|drop|slide|run|keep|wave|throw|drape|hook|wrap|stretch|reach|press)(?:e?s)?(?:\s+(?:out|up|down|back))?|holds?\s+(?:out|up)|"
+             r"(?:putting|placing|laying|resting|raising|lifting|extending|offering|keeping|waving|throwing|wrapping|stretching|pressing|reaching)(?:\s+(?:out|up|down|back))?)")
+_IKISI_DE = re.compile(r"(^|[.!?]\s+)the two (?:[\w-]+ ){0,2}?([a-z]+)s(?=\s+(?:\w+ly\s+)?[a-z]+\b)", re.I)
+_IKILININ_ADI = {"friend", "companion", "partner", "lover", "stranger", "traveler", "traveller", "figure", "rival", "neighbor", "neighbour"}
+
+
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    if re.search(r"\bchess", f"{bas} {ozel}", re.I):          # "He moves the knight": satranç taşıdır, kişi ve el soruları düşmesin
+        ozel = re.sub(r"\b(the (?:\w+ )?)(?:king|queen|knight|bishop|rook|pawn)(s?)\b", r"\1piece\2", ozel, flags=re.I)
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
         ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
-        ozel = re.sub(r"\b(?:the (?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
+    # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
+    ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    if ikinci and _insan(ikinci) == 1:          # "The two climbers plant the flag": kahramanla arkadaşıdır
+        ozel = _IKISI_DE.sub(lambda m: f"{m[1]}both" if m[2].lower() in _IKILININ_ADI or re.search(rf"\b{m[2]}\b", f"{(k._cumleler(bas) or [''])[0]} {ikinci}", re.I) else m[0], ozel)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
     if _insan(bas):         # "He feeds the baby elephant", "the guard dog barks": hayvandır, kişi sayısı değişmez
         ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)
@@ -485,6 +497,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add("stranger")
     if _insan(bas) == 1 and k._COCUK_SOZU.search(ilk) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
         adlar.update(("child", "kid", "youngster", "teenager", "teen"))
+    if k.bebek(ilk):
+        adlar.update(("baby", "newborn", "infant"))
     if k.cogul(ilk):          # "Two brothers, 8-year-old twin boys": "the twins", "both kids" onların kendisidir
         adlar.update({*re.findall(r"[a-z]+", ilk.lower()), "siblings", "pair"}, ("twins",) if re.search(r"\btwins?\b", ilk, re.I) else (), ("kids", "children") if k._COCUK_SOZU.search(ilk) else ())
     # "A woman ..., wearing a white doctor's coat": sahnede "the doctor" kahramanın kendisidir
@@ -539,6 +553,9 @@ def _ikiz_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     turler = [x for x in tur.split() if x in _TURLER or x in k.YAVRU]
     benzer = next((adlar.split() for *_, adlar in k.HAYVANLAR if set(turler) & set(adlar.split())), [])
     metin = " ".join([*k._dunya(k._cumleler(bas)), ozel, ikinci])
+    # "He and his sister follow the dog": kız kardeş insandır, ikinci bir köpek değil
+    if ikinci and _insan(ikinci) and (yakin := set(re.findall(r"\b(?:mother|father|parent|sibling|brother|sister|twin|rival|partner|companion|mate)\b", ikinci.lower()))):
+        metin = re.sub(rf"\b(?:{'|'.join(yakin)})s?\b", " ", metin, flags=re.I)
     # Kahramanın kendisi: "the small hatchling", "the dragon"
     adlari = "|".join(x for x in re.findall(r"\w+", k._ad_obegi(bas).lower()) if x not in ("a", "an", "the"))
     metin = re.sub(rf"\b(?:the|this|its|his|her)\s+(?:(?!(?:{_BASKA_CANLI}|other|second)\b)[\w-]+\s+){{0,3}}?(?:{adlari})(?:\s+(?:{adlari}))*\b", " ", metin, flags=re.I)
@@ -1322,7 +1339,8 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     kalan = [x for x in ikili if x[0] not in atilan] + [x for x in oteki if ayri and x[0] == "gorunum"]
     n = sum(_insan(x) == 1 for x in uc)
     # Üçüncünün adı ve "all three" kahramanla yanındakilerdir, sahneye giren başkası değil
-    adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+\s+)?{re.escape(k._ad(ucuncu))}\b|\b(?:all|the) three(?: of (?:them|the))?(?: (?:people|men|women|friends|children|boys|girls|figures))?\b", "it", _kendileri(ozel, *uc), flags=re.I)
+    adsiz = re.sub(rf"\b(?:the\s+)?(?:[\w-]+\s+)?{re.escape(k._ad(ucuncu))}\b"
+                   r"|\b(?:the (?:whole )?family|(?:all|the) three(?: of (?:them|the))?)(?: (?:people|men|women|friends|children|boys|girls|figures))?\b", "it", _kendileri(ozel, *uc), flags=re.I)
     sayi = [("kisi", UC_KISI if n == 3 else KAC_KISI[n], True)] if n and all(_insan(x) == 1 or k.gercek_beden(x) for x in uc) and not _baskasi(bas, adsiz, ikinci) else []
     sayi += [("el", 6, True)] if sayi and n == 3 else []
     sayi += [("ayak", 6, True)] if sayi and n == 3 and any(x[0] == "ayak" for x in ikili + oteki) else []

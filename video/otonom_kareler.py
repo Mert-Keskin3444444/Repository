@@ -1214,10 +1214,13 @@ _COCUK_SOZU = re.compile(r"\b(?:child|kid|girl|boy|teen\w*|toddler|baby|(?:\d|1\
 
 # "The soft blue wool settles over the infant's chest" (228. prova, 1 Ocak): ikinci kişi "the baby" iken "infant", torun iken "the child" başka biri sanıldı; kişi, el ve yüz
 # soruları hiç sorulmuyor, kareye ikinci bir çocuk da girebiliyordu. Kahramanın olamayacağı söz ikinci kişinin adına döner.
-_YASLI_SOZU = re.compile(r"\b(?:(?<!year-)(?<!year )(?<!years )(?<!years-)old|older|elderly|aged|[6-9]\ds|(?:six|seven|eigh|nine)ties)\b", re.I)
+_YASLI_SOZU = re.compile(r"\b(?:(?<!year-)(?<!year )(?<!years )(?<!years-)old|older|elderly|aged|retired|[6-9]\ds|[6-9]\d(?=[- ]years?[- ]old)|(?<=aged )[6-9]\d|(?:six|seven|eigh|nine)ty|(?:six|seven|eigh|nine)ties)\b", re.I)
 _ES_ONU = r"(?:(?:little|small|young|tiny|old|elderly)\s+)*((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?"
 
 
+_HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retriever shepherd collie", "cat kitten kitty feline tomcat", "horse mare stallion steed pony gelding", "donkey mule", "wolf cub pup", "bear cub",
+                                   "fox cub pup kit", "lion cub", "tiger cub", "sheep lamb ewe ram", "cow calf bull", "bird chick nestling", "eagle raptor", "pigeon dove", "falcon hawk raptor")]
+_YAVRU_ADI = {"pup", "puppy", "kitten", "cub", "kit", "foal", "lamb", "calf", "chick", "nestling"}
 _AILE_KISA = {"father": r"(?:Dad|Daddy|Papa)", "mother": r"(?:Mom|Mommy|Mum|Mummy|Mama)", "grandfather": r"(?:Grandpa|Grandad|Granddad|Gramps)", "grandmother": r"(?:Grandma|Granny|Nana)"}
 
 
@@ -1233,7 +1236,9 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
     cocuk, sozler = _COCUK_SOZU.search(oteki), []
     if hayvan:      # "He wraps the baby in his cloak": kucaktaki kuzu bir insan bebeği çizdirebilirdi
         yavru = _ad(ikinci) in YAVRU | {"lamb", "foal", "kitten", "puppy", "piglet", "fawn", "gosling", "joey"} or re.search(r"\b(?:baby|newborn|new-born)\b", tarif, re.I)
-        sozler = ["baby", "newborn", "infant", "little one"] * bool(yavru and not bebek(oteki) and not cocuk) + ["animal", "creature"] * (not gercek_beden(oteki))
+        sozler = [y for x in _HAYVAN_ESI if x[0] == _ad(ikinci) for y in x[1:] if not re.search(rf"\b{y}s?\b", oteki.replace(tarif, " "), re.I)
+                  and (y not in _YAVRU_ADI or not re.search(rf"\b{x[0]}\b", metin, re.I))]           # "the pup wags its tail" filmin tek köpeğidir, "the cub hides behind the bear" ayrı bir yavrudur
+        sozler += ["baby", "newborn", "infant", "little one"] * bool(yavru and not bebek(oteki) and not cocuk) + ["animal", "creature"] * (not gercek_beden(oteki))
     elif _insan(ikinci) != 1:
         sozler = ["machine"]
     elif bebek(tarif):
@@ -1243,9 +1248,16 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
     else:
         sozler = ["elder", "senior"] * bool(_YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki)) + ["lady"] * bool(_DISIL.search(tarif) and not _DISIL.search(oteki)) \
             + ["gentleman"] * bool(_ERIL.search(tarif) and not _ERIL.search(oteki)) + ["girl"] * bool(re.search(r"\byoung woman\b", tarif, re.I) and not _DISIL.search(oteki))
+        # "The old lady dances with the bride" (1 Ocak): iki kadından yaşlı olanı ikinci kişidir
+        ninesi = _DISIL.search(tarif)
+        if _YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki) and not re.search(rf"\b(?:an?|another|two|other)\s+(?:old|elderly|aged)\s+{'(?:wom[ae]n|lad(?:y|ies))' if ninesi else 'm[ae]n'}\b", metin.replace(tarif, " "), re.I):
+            metin = re.sub(rf"\b(the)\s+(?:(?:little|tiny|kind|frail)\s+)?(?:old|elderly|aged)\s+{'(?:woman|lady)' if ninesi else 'man'}\b", rf"\1 {m[1].strip()}", metin, flags=re.I)
     sozler += [y for x in _MESLEK_ESI if x[0] == m[1].split()[-1].lower() for y in x[1:] if not re.search(rf"\b{y}\b", oteki, re.I)] if not hayvan else []
     if (kisalt := _AILE_KISA.get(m[1].split()[-1].lower())) and not re.search(rf"\b{kisalt}\b", oteki):         # "Dad lifts her over the puddle"
         metin = re.sub(rf"\b(?:((?:[Hh]er|[Hh]is|[Tt]heir|[Tt]he)\s+)(?i:{kisalt})|{kisalt})\b", lambda x: (x[1] or f"{'The' if re.search(r'(?:^|[.!?] )$', metin[:x.start()]) else 'the'} ") + m[1].strip(), metin)
+    if hayvan and _ad(ikinci) in _KUS_ADI and not re.search(r"\bbirds?\b", oteki.replace(tarif, " "), re.I):
+        sozler.append("bird")
+    sozler += ["princess"] * bool(re.search(r"\bgirl\b", tarif, re.I) and not _DISIL.search(oteki)) + ["prince"] * bool(re.search(r"\bboy\b", tarif, re.I) and not _COCUK_SOZU.search(oteki)) if not hayvan else []
     if hayvan and yavru and gercek_beden(kim) and not re.search(r"\b(?:mother|father)\b", oteki, re.I) and (tur := _tur(kim)):          # "The mother licks the cub's head": anne, kadın değil parstır
         metin = re.sub(rf"\b(the\s+(?:mother|father))(?!\s+{re.escape(tur)}\b)(?=['’]s\b|\s+(?:\w+ly\s+)?[a-z]+s\b|[,.;])", rf"\1 {tur}", metin, flags=re.I)
     for soz in sozler:
@@ -1383,9 +1395,21 @@ def ucuncu_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     return [_ucluye_genis(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t)) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
+# "the dough, a large soft ball of pale dough ... She slides the baked loaf out of the oven": hamur ekmek olmuşken hamurun görseli verilirse karede ekmeğin yanında bir top hamur da durur
+_DONUSUR = [(re.compile(rf"\b(?:{neden})\b", re.I), re.compile(rf"\b(?:{ne})\b", re.I)) for neden, ne in (
+    ("dough|batter", r"baked|loaf|loaves|bread|flatbread|pastry|pastries|pies?|pizza|cookies|buns|cakes?|pancakes?|bagels?|simit"), ("clay", r"pots?|vases?|jugs?|bowls?|cups?|jars?|pitchers?|figurine|statue|sculpture"),
+    ("seeds?|seedlings?|saplings?|acorn", r"trees?|sprouts?|flowers?|blossoms?|plants?"), ("eggs?", r"chicks?|hatchlings?|duckling|gosling"), ("caterpillar|cocoon|chrysalis", r"butterfly|moth"),
+    ("yarn|wool", r"scarf|sweater|cardigan|mittens?|blanket|socks?|shawl|hat"), ("fabric|cloth", r"dress|shirt|coat|curtains?|flag|sail|quilt"), ("grapes", r"juice|wine"))]
+
+
 def nesne_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
-    """(ana nesnenin cümlesi çıkarılmış sahneler, her sahnedeki ana nesnenin tarifi ya da "")."""
-    return _isaret_ayir(NESNE, sahneler)
+    """(ana nesnenin cümlesi çıkarılmış sahneler, her sahnedeki ana nesnenin tarifi ya da ""). Nesnenin yerini aldığı şeyi gösteren sahnede nesne yoktur."""
+    metinler, tarifler = _isaret_ayir(NESNE, sahneler)
+    for i, (metin, tarif) in enumerate(zip(metinler, tarifler)):
+        ad, isi = tarif.split(",")[0], " ".join(olaylar(metin)) if tarif else ""
+        if ad and any(neden.search(ad) and ne.search(isi) and not neden.search(isi) for neden, ne in _DONUSUR):
+            tarifler[i] = ""
+    return metinler, tarifler
 
 
 # "With a long silver-streaked black braid" iki yandan sarkan iki örgü çizdirdi, "hair in one single long braid" bir örgü
@@ -4093,7 +4117,8 @@ _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?
 
 # "A samurai of forty, stocky, black topknot": "the samurai with stocky, black topknot" yazılıyordu
 _BOY_POS = re.compile(r"^(?:(?:stocky|lean|thin|slim|slender|tall|muscular|athletic|heavyset|broad-shouldered|plump|petite|chubby|wiry|burly|sturdy|small),\s+)+", re.I)
-_TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an|girl|boy|woman|man|child|kid|[\w-]+[- ]old)\b)[\w-]+,?\s+){0,4}?"
+_TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an|girl|boy|woman|man|child|kid|face|skin|eyes|build|cheeks|nose|freckles|"
+                        r"[\w-]+[- ]old)\b)[\w-]+,?\s+){0,4}?"
                         r"(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk|afro|dreadlocks|cornrows|curls|mullet|(?:crew|pixie|bowl|pageboy|boy)[- ]cut))\b"
                         r"(?!\s+of\b|\s+(?:in|on)\s+(?!(?:his|her)\s+(?:head|hair)\b))", re.I)
 
@@ -4125,6 +4150,8 @@ def _basi(tarif: str) -> str:
     sac = _gorunum(kendi).get("sac", "") or ((m := _TOPLU_SAC.search(kendi)) and _BOY_POS.sub("", m[1]))
     # "a thin elderly man with a long tangled gray beard" (Diyojen provası, 31 Aralık): adı yalnız "old man" olan, saçı yazmayan ihtiyarı komutandan ayıran tek söz sakalıdır
     sakal = "" if sac or not re.fullmatch(r"(?:(?:old|young|elderly|tall|thin)\s+)*man", _kisa_ad(tarif), re.I) else (m := re.search(r"\ban?\s+(?:(?!(?:no|and|with|of)\b)[\w-]+,?\s+){0,4}?(?:beard|mo?ustache)\b", kendi, re.I)) and m[0]
+    if re.match(r"(?!an?\b|two\b|twin\b|one\b)[\w-]+(?:\s+[\w-]+)*?\s*(?:braid|plait|ponytail|bun|topknot|bob|mohawk|afro|mullet|cut)$", sac or "", re.I):
+        sac = f"{'an' if sac[0].lower() in 'aeiou' else 'a'} {sac}"           # "freckled face, red braid" -> "with a red braid"
     return f" with {sac or sakal}" if sac or sakal else ""
 
 
