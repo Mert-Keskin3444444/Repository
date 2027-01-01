@@ -683,6 +683,11 @@ test("'a small mother cat' tarifi eksik bir anne sayılmaz, 'the mother bears' a
   const film = (son) => olc({ ...paket([ILK[0], "He lowers the light toward the moss, back bending", son]), ikinci: kedi, ucuncu: null }, "Yaşlı balıkçı kayalıkta bir kedi bulur").kusurlar;
   for (const x of ["A small mother cat steps out of the shadows toward him, tail raised", "The father penguin walks past the cat, wings out"]) assert.ok(![TARIFSIZ_UCUNCU, TARIFSIZ_KISI].some((k) => film(x).includes(k)), x);
   assert.ok([TARIFSIZ_UCUNCU, TARIFSIZ_KISI].some((k) => film("The young mother bears the cat in her arms and walks toward him").includes(k)));
+  // 86. deneme: yan kişi "the mother lion" ise "the fur of the mother" onundur; kız kardeş ise hâlâ tarifi yazılmamış biridir.
+  const aslan = { ad: "the mother lion", tarif: "a massive adult lioness with a scarred muzzle, thick tawny fur and deep amber eyes" };
+  const suru = (son) => olc({ ...paket([ILK[0], "He lowers the light toward the moss, back bending", son]), ikinci: aslan, ucuncu: null }, "Yaşlı balıkçı kayalıkta bir aslan görür").kusurlar;
+  assert.ok(!suru("The mother lion steps out of the shadows toward him, the light catching the thick fur of the mother").includes(TARIFSIZ_UCUNCU));
+  assert.ok(suru("The mother lion steps out of the shadows toward him, the sister walking behind her").includes(TARIFSIZ_UCUNCU));
 });
 
 test("kahramanın cinsi ara tanımından, sakalından ve kendi adının öznesinden okunur; yan kişi işinin eş adıyla ve saç rengiyle tanınır (denetimin 308 filmi)", () => {
