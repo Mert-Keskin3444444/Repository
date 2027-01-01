@@ -485,8 +485,8 @@ test("benzer söz yanlış satır uyandırmaz: hız sınırı, dost olan aslan, 
 });
 
 test("benzetme, kılık, desen ve ad konuya eşya sokmaz; kapandaki hayvan, tanınmayan asker baba, kaçan otobüs kendi satırını alır", () => {
-  for (const konu of ["Ejderha kostümü giyen çocuk", "Yılan derisi çanta alan kadın", "Arı kovanı gibi kalabalık pazar", "Zürafa şeklinde bulut", "Kaleci eldiveni takan nine", "Dalgıç saati takan adam", "Oğlunun düğününe yetişen baba", "Denizde yüzen piyano", "Karanlıktan korkan dev", "Bu tuzağı sen mi kurdun", "Yaz tatilinde köye giden çocuklar", "Saç örgüsünü kestiren kız", "aç kalan aslan ceylanı yemiyor", "Uykusuz bekçi"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
-  for (const [konu, iz] of [["Vampir dizisi çeken yönetmen", /^Çekim yerinde/], ["Deprem haberi sunan spiker", /^Muhabir/], ["Noel baba kostümlü adam", /^Noel Baba/], ["Kurt kapana sıkışır, avcı onu kurtarır", /^Hayvan yan yatmıştır/], ["Kaçak avcıların tuzaklarını bozan kız", /^Demir kapan/],
+  for (const konu of ["Ejderha kostümü giyen çocuk", "Yılan derisi çanta alan kadın", "Arı kovanı gibi kalabalık pazar", "Zürafa şeklinde bulut", "Kaleci eldiveni takan nine", "Dalgıç saati takan adam", "Oğlunun düğününe yetişen baba", "Denizde yüzen piyano", "Karanlıktan korkan dev", "Bu tuzağı sen mi kurdun", "Saç örgüsünü kestiren kız", "aç kalan aslan ceylanı yemiyor", "Uykusuz bekçi"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
+  for (const [konu, iz] of [["Vampir dizisi çeken yönetmen", /^Çekim yerinde/], ["Deprem haberi sunan spiker", /^Spiker geniş/], ["Noel baba kostümlü adam", /^Noel Baba/], ["Kurt kapana sıkışır, avcı onu kurtarır", /^Hayvan yan yatmıştır/], ["Kaçak avcıların tuzaklarını bozan kız", /^Demir kapan/],
     ["Savaştan dönen babayı tanımayan çocuk", /^Dönen kişi/], ["Babasını tanımayan dede", /^Unutan kişi/], ["Otobüsü kaçıran öğretmen", /^Otobüs duraktan/], ["Deprem çantası hazırlayan aile", /^Çanta sağlam/], ["İskeleden düşen çocuğu kurtaran balıkçı", /^Düşüş gösterilmez/], ["Kör kedi ile sağır köpek", /^Görmeyen hayvanın/], ["yaşlı kadın her gece pencereye mum koyuyor", /^Mum pencerenin/], ["denizin ortasında benzini biten tekne", /^Motor öksürüp/], ["adam uyanıyor herkes kaybolmuş şehir bomboş", /^Sokak aynı/], ["küçük kız ormanda konuşan bir ağaç buluyor", /^Ağaç gerçek/], ["Sokakta dans eden nine", /^Tek başına dans/], ["Yağmurda dans eden çift", /^Dans tek ve yavaş/]]) assert.match(yontemBilgisi(konu), iz, konu);
 });
 
@@ -1281,7 +1281,37 @@ test("yol, cami ve efe satırı yalnız kendi konusunu alır (55. paket denetimi
   const { konununYontemi } = await import("../video/telegram/yontem.js");
   for (const k of ["yol kenarında muhtar kavun satıyor", "köylüler yolda yürüyor"]) assert.doesNotMatch(konununYontemi(k), /^Yol taşlı/, k);
   for (const k of ["muhtar köye yol yaptırıyor", "köylüler kendi yolunu yapıyor", "köyüne yol açan adam"]) assert.match(konununYontemi(k), /^Yol taşlı/, k);
-  for (const k of ["camide kuşluk namazı", "imam kuş cenneti parkına gidiyor"]) assert.equal(konununYontemi(k), "", k);
+  for (const k of ["camide kuşluk namazı", "imam kuş cenneti parkına gidiyor"]) assert.doesNotMatch(konununYontemi(k), /^Yağmurda ıslanan/, k);
   assert.match(konununYontemi("camiye giren kuş"), /^Yağmurda ıslanan küçük hayvan/);
   assert.equal(konununYontemi("efeler ilçesinde pazar"), ""); assert.match(konununYontemi("efeler dağdan iniyor"), /^Efenin başında/);
+});
+
+test("yangın, kaza, koli, eski kamyon, kurtla büyüyen çocuk ve ötekiler kendi satırını alır (56. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const [k, iz] of [["apartmanda yangın çıkıyo", /^Duman önce kapının altından/], ["gökdelende yangın", /^Duman önce kapının altından/], ["ev yanıyo", /^Alev pencereden/], ["yangın", /^Alev pencereden/], ["ahırda yangın", /^Ateş samandan/], ["trende yangın", /^Duman vagonun/], ["polis kıza çarpıyo", /^Çarpma anı gösterilmez/], ["tramvay kazası", /^Tramvay kendi rayından/],
+    ["köyden gelen koli", /^Koli ipli/], ["babasının eski kamyonu", /^Araç eskidir/], ["son dolmuşu kaçıran kız", /^Araç kalkmıştır/], ["gece çalışan fırıncı", /^Saat gecenin üçüdür/], ["kayıp dağcıyı arayan ekip", /^Ekip tek sıra/], ["çölde bulunan uçak", /^Gövdenin yarısı kuma/], ["ölen karısından mektup alan adam", /^Zarf sararmıştır/], ["düğünde kavga çıkıyo", /^Müzik bir anda susar/],
+    ["trafikte doğum yapan kadın", /^Doğum anı gösterilmez/], ["bahçede gömülü kutu", /^Kürek toprağa/], ["karşı apartmandaki ışık", /^İki bina arasında/], ["kedisine konuşan adam", /^Konuşan alçak/], ["yaz tatilinde köye giden çocuk", /^Çocuk şehir ayakkabısıyla/], ["tarlada bulunan mermi", /^Saban bir şeye/], ["denizde üç gün kalan balıkçı", /^Tekne ufukta/], ["ünlü şarkıcının eski evi", /^Ev kişinin bıraktığı/],
+    ["saniyeleri çalan saat", /^Saat iri, pirinç/], ["hayalini erteleyen kadın", /^Ertelenen iş/], ["bayramlık ayakkabı", /^Yeni ayakkabı kutusunda/], ["ödünç alınan gelinlik", /^Giysi başkasının/], ["kurtla büyüyen çocuk", /^Çocuk dört ayak üstünde/]]) assert.match(konununYontemi(k), iz, k);
+  for (const k of ["her gece çalan saat", "ev yanında park", "topa çarpan çocuk", "köye mektup yaz", "yangın tüpü"]) assert.doesNotMatch(konununYontemi(k), /^(?:Saat iri|Alev pencereden|Çarpma anı|Çocuk şehir|Duman önce kapının)/, k);
+});
+
+test("gazi hayattadır, hacca gidemeyen uğurlanmaz; mesaj, kamera, baca, kayıp kolye ve özel günler kendi satırını alır (56. paket)", async () => {
+  const { konununYontemi } = await import("../video/telegram/yontem.js");
+  for (const [k, iz] of [["gazi dede", /^Gazi hayattadır/], ["şehit annesi", /^Kayıp, geride/], ["umreye gidemeyen nine", /^Valiz kapının/], ["hacca giden dede", /^Uğurlanan yaşlı/], ["urfada sıra gecesi", /^Geniş taş odada/], ["kandil gecesi", /^Minarelerin çevresi/], ["cuma namazı", /^Saf düz/], ["cenaze namazı", /^Avluda herkes/], ["19 mayıs", /^Stadyumun/],
+    ["telefonuna mesaj gelen kadın", /^Telefon masada titrer/], ["telefonu bırakan genç", /^Telefon çekmeceye/], ["ünlü olmak isteyen çocuk", /^Çocuk aynanın/], ["tiktok videosu çeken dede", /^Telefon bardağa/], ["kamerası açık unutulan öğrenci", /^Dizüstü/], ["bacaya sıkışan hırsız", /^Bacadan yalnız/], ["hırsız bebeği buluyo", /^Hırsızın dar fener/], ["kayıp kolye", /^Boyunda kolyenin/],
+    ["haber spikeri", /^Spiker geniş/], ["hava durumu sunan spiker", /^Sunucu büyük haritanın yanında/], ["canlı yayında muhabir", /^Muhabir/], ["sabah ezanında uyanan şehir", /^Gök lacivertten/], ["yabancı ülkede kaybolan dede", /^Sokak tabelaları/], ["köye gelen ilk araba", /^Araba tozlu/], ["gölün dibindeki kilise", /^Su yeşil/], ["vitrindeki manken göz kırpıyo", /^Manken beyaz/],
+    ["yıllar sonra konuşan çocuk", /^Çocuk susarken/], ["gerçek annesini bulan kız", /^İki yüz aynı/], ["asansörde doğum", /^Doğum gösterilmez/]]) assert.match(konununYontemi(k), iz, k);
+  for (const k of ["Ay'dan gelen mesaj", "gerçek anne sevgisi"]) assert.equal(konununYontemi(k), "", k);
+  assert.match(konununYontemi("gaziantepte kahvaltı"), /^Masa sabah ışığını/); // şehir adı gazi sayılmaz, kahvaltı kendi satırını alır
+  for (const [konu, bas] of [
+    ["ninemin dikiş makinesi", /^Makine siyah dökme/], ["babamın son sözü", /^Yatan kişi yastığa/], ["annemin şarkısı", /^Şarkı ağızdan/],
+    ["kardeşim kayboldu", /^Az önce tutulan el/], ["ben astronot olsam", /^Hayal ile oda/], ["bir gün uyanıyorum herkes yok olmuş", /^Şehir az önce/],
+    ["herkesin sustuğu gün", /^Ağızlar açılır/], ["ağaçta yaşayan aile", /^Ev kalın gövdenin/], ["aynadan çıkan kadın", /^Aynanın yüzü/],
+    ["ormandaki ses", /^Ses görünmez/], ["tren son durağı geçiyo", /^Vagon boşalmış/], ["takvimde olmayan gün", /^Duvarda yaprakları/], ["bitmeyen gece", /^Saat sabahı geçer/],
+  ]) assert.match(konununYontemi(konu), bas, konu);
+  // Karşı örnekler: benzer söz başka konudadır
+  for (const [konu, olmaz] of [
+    ["aynaya bakan kadın", /^Aynanın yüzü/], ["kar meleği yapan çocuk", /^Meleğin iki beyaz/], ["Ormanda kesilen ses", /^Ses görünmez/],
+    ["savaşta susan şehir", /^Ağızlar açılır/], ["annesinin elbisesini diken kız", /^Makine siyah/],
+  ]) assert.doesNotMatch(konununYontemi(konu), olmaz, konu);
 });

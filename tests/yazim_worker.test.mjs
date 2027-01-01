@@ -1,7 +1,7 @@
 // "cocuk ucurtma ucuruyo" yazılsa da konu tanınır. Harf tamamlanır, sözcük değişmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili, soruIsareti } from "../video/telegram/yazim.js";
+import { kapakImlasi, duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili, soruIsareti } from "../video/telegram/yazim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 import { ozgunAd } from "../video/telegram/taninan.js";
 
@@ -70,7 +70,7 @@ test("buzdaki delik karanlıktır, uzaydaki kara deliktir", () => {
 
 test("yarım yazılmış harf tamamlanır, doğru yazılmış söze dokunulmaz; her, at, is yabancı dil değildir", () => {
   for (const [a, b] of [["yagmurda aglayan kadın", "yağmurda ağlayan kadın"], ["kopeğimi cok özledim", "köpeğimi çok özledim"], ["karisini kaybeden adam her sabah cay demliyor", "karısını kaybeden adam her sabah çay demliyor"], ["yarali at kacti", "yaralı at kaçtı"], ["is yerinde uyuyan adam", "iş yerinde uyuyan adam"], ["gol buzunda kalan kopek", "göl buzunda kalan köpek"], ["gol atan cocuk", "gol atan çocuk"], ["kor adamin ruyasi", "kör adamın rüyası"],
-    ["kor atesin basinda oturan coban", "kor ateşin başında oturan çoban"], ["terk edilmis koy", "terk edilmiş köy"], ["sakin bir koy", "sakin bir koy"], ["hic yaslanmayan kral", "hiç yaşlanmayan kral"], ["duvara yaslanan adam", "duvara yaslanan adam"], ["Omer dedenin saati", "Ömer dedenin saati"], ["hergun ayni bankta oturan adam", "her gün aynı bankta oturan adam"]]) assert.equal(duzgunYaz(a), b, a);
+    ["kor atesin basinda oturan coban", "kor ateşin başında oturan çoban"], ["terk edilmis koy", "terk edilmiş köy"], ["sakin bir koy", "sakin bir koy"], ["koy evinde yasayan nine", "köy evinde yaşayan nine"], ["yanan koy", "yanan köy"], ["gizli koy", "gizli koy"], ["denize bakan koy", "denize bakan koy"], ["koyu kahve icen adam", "koyu kahve içen adam"], ["hic yaslanmayan kral", "hiç yaşlanmayan kral"], ["duvara yaslanan adam", "duvara yaslanan adam"], ["Omer dedenin saati", "Ömer dedenin saati"], ["hergun ayni bankta oturan adam", "her gün aynı bankta oturan adam"]]) assert.equal(duzgunYaz(a), b, a);
   for (const x of ["Yaşlı balıkçı sakat martıyı iyileştirir", "Dişini çeken dişçi", "Ciğerini kediye veren kasap", "Kristal kadehi taşıyan garson", "Olumsuz yanıtı bekleyen genç kız", "Ayşe ile Cem'in düğünü", "Küçük Can denizde kaybolur", "Askıya alınan şapka", "Kırık metalin sesini duyan usta", "the last tree on earth", "a man and a dog", "an old man at the lighthouse", "Sıcak çorba", "Çabucak büyüyen fidan", "Kucağında bebeğiyle koşan anne"]) assert.equal(duzgunYaz(x), x, x);
 });
 
@@ -127,3 +127,10 @@ test("saklanan, gömülen eşya belirtme ekini alır; işi yapan kişi ve kendi 
   for (const [x, y] of [["Peki bu ağır testi neden toprağın altına sakladı?", "Peki bu ağır testiyi neden toprağın altına sakladı?"], ["Bu eski mektup neden yıllarca sakladı?", "Bu eski mektubu neden yıllarca sakladı?"], ["Bu kutu nasıl buldu?", "Bu kutuyu nasıl buldu?"], ["Bu paslı anahtar neden denize attı?", "Bu paslı anahtarı neden denize attı?"], ["Şu yüzük neden gömdü?", "Şu yüzüğü neden gömdü?"]]) assert.equal(S(x), y);
   for (const x of ["Bu ağır testiyi neden sakladı?", "Bu anahtar neden kapıyı kırdı?", "Bu taş neden yol aldı?", "Bu adam neden sakladı?", "Bu fener neden söndü?", "Bu harita neden onu buldu?", "Bu kutu neden bu kadar değerliydi?", "Bu küçük kuş neden yuvasını attı?"]) assert.equal(S(x), x);
 });
+
+test("kapağın metinde geçmeyen, içinde tek harf eksik sözcüğü düzelir; çekim farkı ve yeni sözcük kalır (296. deneme)", () => {
+  const M = "Astronot takvimi bekleyerek yolculuğu erteliyordu! Kutunun kapağı saklandı.";
+  assert.equal(kapakImlasi("TAKİME BAK!", M), "TAKVİME BAK!"); assert.equal(kapakImlasi("Takime bak", M), "Takvime bak");
+  for (const k of ["TAKVİMDE NE VAR?", "KAPAKTA NE VAR?", "SAKLADI MI?", "BEKLEYEN KİM?", "TAKIM NEREDE?", "ROKET KALKTI"]) assert.equal(kapakImlasi(k, M), k);
+});
+

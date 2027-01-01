@@ -231,3 +231,22 @@ test("alışveriş, yol ve ücret sorusu oluşum cevabı almaz; aynı sözün bi
   for (const [k, iz] of [["altın nereden gelir", /ölü yıldızlar/], ["altın nasıl oluşur", /ölü yıldızlar/], ["tuz nereden gelir", /sığ havuzda/], ["tuz nasıl elde edilir", /sığ havuzlara/], ["ayasofya ne zaman cami oldu", /1453'te/], ["ayasofya neden müze oldu", /1934'teki/], ["ayasofya kaç yaşında", /537'de/], ["topkapı sarayını kim yaptırdı", /Fatih Sultan Mehmet/], ["topkapı sarayında kaç kişi yaşardı", /dört bine yakın/],
     ["kapadokya nasıl oluştu", /Yanardağ külü/], ["pamukkale neden beyaz", /kireç/], ["nazar boncuğu neden mavi", /mavi gözün/], ["telefonum sıcak ne yapayım", /Kılıfı çıkarıp/], ["mozart kaç yaşında öldü", /otuz beş yaşındayken/], ["mozart kaç yaşında beste yaptı", /beş yaşında besteledi/], ["mars'a kaç ayda gidilir", /yedi ay/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
 });
+
+test("hayal varlığı, eski çağın sofrası ve hayvanın suyu kendi cevabını alır (56. paket)", () => {
+  for (const [k, iz] of [["balıklar su içer mi", /^Deniz balığı su içer/], ["koala su içer mi", /okaliptüs/], ["kediler neden az su içer", /avından/], ["deve kaç litre su içer", /yüz litreden/], ["samuraylar ne yer", /soya ezmesi/], ["vikingler ne yer", /arpa ekmeği/], ["kovboylar neden şapka takar", /Geniş kenar/], ["şövalyeler zırhla nasıl tuvalete giderdi", /yardımcısı/],
+    ["mumyalar neden sarılır", /Keten şerit/], ["ejderhalar gerçek mi", /Komodo/], ["unicorn var mı", /balinanın dişiydi/], ["deniz kızı var mı", /deniz ineğini/], ["yeti gerçek mi", /ayılardan/], ["bulut kaç kilo", /beş yüz ton/], ["kar taneleri neden farklı", /nem ve soğuktan/], ["kar tanesi neden altıgen", /altı köşeli/],
+    ["güneş olmasa ne olur", /sekiz dakika/], ["neden güleriz", /bağ kurar/], ["insan neden güler", /bağ kurar/], ["parmaklar neden çıtlar", /gaz kabarcığı/], ["zebra siyah mı beyaz mı", /derisi siyahtır/], ["yetişkinler neden süt içmez", /Süt şekerini/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+  for (const k of ["kıyıda deniz kızı bulan balıkçı", "köyde yeti var mı diye soran çocuk", "kızı neden evden gitti"]) assert.ok(!soruBilgisi(k)?.cevap, k);
+  assert.match(soruBilgisi("neden susarız")?.cevap || "", /^Bedenin yarısından/);
+});
+
+test("uzay, uyku, korku ve beden sorusu cevapsız kalmaz (56. paket)", () => {
+  for (const [k, iz] of [["mars'a nasıl gidilir", /^Roket önce/], ["aya nasıl gidilir", /üç gün/], ["uzaya nasıl çıkılır", /yirmi sekiz bin/], ["uzayda tuvalete nasıl gidilir", /hava emerek/], ["uzayda ne yenir", /lavaş/], ["astronotlar nasıl uyur", /uyku tulumunda/], ["karadelik nedir", /^Çok büyük bir yıldız/], ["karadeliğe düşersek ne olur", /yakın ucu uzak ucundan/],
+    ["buzullar neden eriyor", /ısıyı tutar/], ["yerin altında ne var", /katı demir/], ["neden öksürürüz", /süpürgesidir/], ["kaç kemiğimiz var", /206/], ["çocuklar neden karanlıktan korkar", /hayal gücü/], ["neden aşık oluruz", /ödül maddeleri/], ["deja vu nedir", /tanıdık saydığı/], ["uyurgezerlik nedir", /bilinci uyur/], ["uyku felci nedir", /kaslar kilitlenir/], ["kabus neden görülür", /rüya evresinde/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+  for (const k of ["düşen telefon nerede", "köpeğin kemiği kaç", "yatağın altında ne var", "neden aşık olduğu kadını bıraktı", "mars'a bilet kaç para"]) assert.ok(!soruBilgisi(k)?.cevap, `${k} => ${soruBilgisi(k)?.cevap}`);
+});
+
+test("metro hattı Dünya'nın çekirdeği, ejderha meyvesi ejderha, yüzen deve su içen deve cevabını almaz (denetim notu, #1079)", () => {
+  for (const k of ["yerin altında kaç metro hattı var", "yerin altında şehir var mı", "ejderha meyvesi gerçek mi", "deve suyun içinde yüzer mi"]) assert.ok(!soruBilgisi(k)?.cevap, k);
+  for (const [k, iz] of [["yerin altında ne var", /kabuk elma kabuğu/], ["ejderha gerçek mi", /Komodo/], ["deve ne kadar su içer", /yüz litreden/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+});

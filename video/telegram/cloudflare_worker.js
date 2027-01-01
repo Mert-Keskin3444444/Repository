@@ -33,7 +33,7 @@ import { yaziyiAc } from "./soz_defteri.js";
 import { gorunumKomutu, kapakGeldi, kapakZamanlayici, imzaYaniti } from "./gorunum.js";
 import { YONTEM_IZI, gercekHayvani, olayBilgisi, konununYontemi } from "./yontem.js";
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
-import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, soruIsareti, YAZIM_IZI } from "./yazim.js";
+import { kapakImlasi, duzgunYaz, ekUyumu, harfFazlasi, karaDelik, soruIsareti, YAZIM_IZI } from "./yazim.js";
 import { deyimGoruntu, deyimSatiri, soyutSatiri, soyutlar, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
 import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soylenmeyenAd, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
@@ -3262,7 +3262,7 @@ const sirsizKapak = (x) => {
   return yer ? `${bas} ${bas === bas.toLocaleUpperCase("tr") ? "NE VAR" : "Ne Var"}?` : x.split(/\s+/).length > 2 ? x.replace(/(?<!\p{L})(?:gizemli|GİZEMLİ)\s+(?=\p{L})/iu, "") : x;
 };
 const kapakYazisi = (ham, kurgu, konu, metin) => {
-  const ilk = buyukI(tekSatir(ham)).replace(/#\S+/g, "").replace(/[."“”]+/g, "").trim(), acik = BEYLIK_KAPAK.test(String(konu).toLocaleLowerCase("tr"));
+  const ilk = kapakImlasi(buyukI(tekSatir(ham)), `${konu} ${metin}`).replace(/#\S+/g, "").replace(/[."“”]+/g, "").trim(), acik = BEYLIK_KAPAK.test(String(konu).toLocaleLowerCase("tr"));
   const x = acik ? ilk : sirsizKapak(ilk), k = x.toLocaleLowerCase("tr");
   return x.length >= 3 && x.length <= 32 && (acik || !(BEYLIK_KAPAK.test(k) || BEYLIK_BASLIK.test(k))) && !finaliSoyler(x, kurgu, konu, true) && ilgiliKapak(x, `${konu} ${metin}`) ? x : "";
 };
