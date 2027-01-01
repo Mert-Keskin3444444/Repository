@@ -894,6 +894,9 @@ _USTA = ("An old man in his late 60s, wearing a brown wool sweater and dark grey
     ("the cane, a dark walnut walking cane with a curved handle", "He brushes glue onto the broken end of the cane and presses the two halves together.", "He sits at the wooden workbench, the cane lying on it right under his hands."),
     ("the shoes, a pair of worn brown leather children's shoes", "He hammers a nail. He waits.", ""),
     ("the watch, a gold pocket watch", "He carefully screws the lid of the watch shut.", "He sits at the wooden workbench, the watch lying on it right under his hands."),
+    ("the boot, a small red child's boot", "He pushes a thick needle through the sole of the boot.", "He sits at the wooden workbench, the boot lying on it right under his hands."),
+    ("the wall clock, a round wooden wall clock", "The wall clock lies on the workbench. He carefully takes the wall clock apart with a screwdriver.", "He sits at the wooden workbench, the wall clock lying on it right under his hands."),
+    ("the wall clock, a round wooden wall clock", "He takes the wall clock apart with a screwdriver.", ""), ("the boot, a small red child's boot", "He pulls the boot over his foot.", ""),
     # Duruşu yazan, eşyayı giydiren, başka yerde ya da elde yapılan iş olduğu gibi kalır
     ("the cane, a dark walnut walking cane", "He wraps a cloth around the cane, sitting on a low stool.", ""), ("the cane, a dark walnut walking cane", "He stands up and leans on the cane.", ""),
     ("the scarf, a red wool scarf", "He wraps the scarf around the boy's neck.", ""), ("the boat, a long wooden fishing boat", "He paints the hull of the boat.", ""),

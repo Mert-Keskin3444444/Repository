@@ -467,7 +467,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
         ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
-        ozel = re.sub(r"\bthe (?:newlyweds|couple|duo|spouses)\b", "both", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:the (?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
     if _insan(bas):         # "He feeds the baby elephant", "the guard dog barks": hayvandır, kişi sayısı değişmez
         ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)

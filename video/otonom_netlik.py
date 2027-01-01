@@ -987,7 +987,8 @@ def aletle_isler(metin: str) -> str:
 # gibi tuttu, yapıştırma hiç görünmedi. Dünyada tezgâh ya da masa varsa ve duruş yazmıyorsa kucağa sığan eşya onun üstünde onarılır. Kişi oturmuş, kalkmış, diz çökmüş yazıyorsa dokunulmaz.
 _MASA = re.compile(r"\b(?:a|an|the)\s+((?:(?!(?:and|of|on|in|with|near|beside|under|behind)\b)[\w-]+\s+){0,3}?(?:workbench|worktable|work\s+table|table|desk))\b(?!\s+(?:lamp|clock|legs?|edge|cloth|top))", re.I)
 _MASADA_YAPAR = re.compile(r"^(?P<o>He|She)\s+(?:(?:[\w-]+ly|then)\s+){0,2}(?:glues|brushes|dabs|smears|spreads|applies|sews|stitches|threads|stuffs|sands|oils|trims|polishes|unscrews|screws|winds|wraps|ties|knots|patches|"
-                           r"solders|files|scrapes|varnishes|paints|fits|attaches|fastens|inserts|carves|whittles|engraves|mends|repairs|fixes|darns|tapes|presses|pinches|pokes|punches|snips|cuts|restores|assembles)\b", re.I)
+                           r"solders|files|scrapes|varnishes|paints|fits|attaches|fastens|inserts|carves|whittles|engraves|mends|repairs|fixes|darns|tapes|presses|pinches|pokes|punches|snips|cuts|restores|assembles|"
+                           r"(?:pushes|pulls|draws|passes|runs|works)\s+(?:a|the)\s+(?:[\w-]+\s+){0,3}?(?:needle|awl|thread)|takes\s+(?:the|his|her)\s+(?:[\w-]+\s+){1,4}?apart|(?:takes|pulls|pries)\s+apart)\b", re.I)
 _DURUSU_VAR = re.compile(r"\b(?:sits?|sitting|seated|stands?|standing|kneel\w*|crouch\w*|squat\w*|lies|lying|walk\w*|runs?|climb\w*|lap|knees?|floor|ground|grass|stool|chair|bed|sofa|ladder|workbench|worktable|table|desk|counter|"
                          r"wall|window|door|outside|horse|deck|street|garden|field|(?:his|her|its|their|[\w-]+['’]s)\s+(?:[\w-]+\s+)?(?:neck|arm|leg|foot|feet|shoulders?|waist|wrist|head|back))\b", re.I)
 _MASAYA_SIGAR = re.compile(r"\b(?:cane|walking\s+stick|crutch|umbrella|parasol|kite|doll|toy|bear|puppet|marionette|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|teapot|kettle|jug|vase|bowl|cup|plate|pot|lantern|lamp|"
@@ -1047,12 +1048,14 @@ def tezgahta(metin: str) -> str:
         i = next((j for j, y in enumerate(c) if j and re.match(r"(?:He|She|They|It|His|Her|The\s+[\w-]+\s+(?:walks|runs|enters))\b", y)), None)
         esya = re.search(r"\bKey object:\s+the\s+([^,.;|]+)", x, re.I)
         m = _MASADA_YAPAR.match(c[i]) if i is not None else None
-        if not m or not esya or not _MASAYA_SIGAR.search(esya[1].strip()) \
-                or re.search(r"\b(?:wall|grandfather|longcase|street|hanging|tower|floor|huge|giant|life-size\w*|(?:man|person|waist|chest|knee)-high)\b", x[esya.start():x.find(".", esya.end())], re.I):
+        # "The wall clock lies on the workbench.": duvar saati de tezgâhta duruyorsa orada onarılır (229. prova)
+        ustunde = esya and re.search(rf"\bthe {re.escape(esya[1].strip())} (?:now )?(?:lies|rests|sits|is lying) (?:\w+ )?on (?:the|a|an|his|her) (?:[\w-]+ ){{0,3}}?(?:bench|workbench|worktable|table|desk)\b", x, re.I)
+        if not m or not esya or not _MASAYA_SIGAR.search(esya[1].strip()) or not ustunde \
+                and re.search(r"\b(?:wall|grandfather|longcase|street|hanging|tower|floor|huge|giant|life-size\w*|(?:man|person|waist|chest|knee)-high)\b", x[esya.start():x.find(".", esya.end())], re.I):
             return x
         ad, olay = esya[1].strip(), " ".join(y for y in c[i:] if not re.search(r"\b(?:shot|close-?up|lens)\b", y, re.I))
         masa = next((y for z in c[1:i] if not re.match(r"(?:Key object|(?:Second|Third) character)\b", z) for y in _MASA.findall(z)), "")
-        if not masa or not re.search(rf"\b{re.escape(ad.split()[-1])}\b", c[i], re.I) or _DURUSU_VAR.search(olay) or re.search(r"\bwearing\b", c[i]):
+        if not masa or not re.search(rf"\b{re.escape(ad.split()[-1])}\b", c[i], re.I) or _DURUSU_VAR.search(olay.replace(ad, " ")) or re.search(r"\bwearing\b", c[i]):
             return x
         onun = ("his", "her")[m["o"].lower() == "she"]
         c.insert(i + 1, f"{m['o']} sits at the {masa}, the {ad} lying on it right under {onun} hands.")

@@ -3000,12 +3000,24 @@ def test_iki_kisilik_cumlenin_kisileri(bas, ikinci, basi):
     assert metin.startswith(basi)
 
 
+@pytest.mark.parametrize("bas,ikinci,once,sonra", [
+    ("A girl of seven, wearing a yellow raincoat.", "the father, a man in his 30s, wearing a grey t-shirt.", "Dad lifts her over the puddle, Daddy laughs.", "The father lifts her over the puddle, the father laughs."),
+    ("A girl of seven, wearing a yellow raincoat.", "the grandmother, an old woman, wearing a shawl.", "She hugs Grandma. Her Granny smiles.", "She hugs the grandmother. Her grandmother smiles."),
+    ("A lighthouse keeper, a man in his 70s, wearing a navy blue sweater.", "the captain, a man in his 50s, wearing a dark coat.", "The sailor shakes the keeper's hand.", "The captain shakes the keeper's hand."),
+    # Eşyanın tarifindeki "child's" kişi sayılmaz
+    ("An elderly shoemaker, a man in his 70s, wearing an apron. Key object: the boot, a small red child's boot.", "the little girl, a 6-year-old girl, wearing a yellow coat.",
+     "He slips the boot onto the child's foot.", "He slips the boot onto the little girl's foot.")])
+def test_ikinci_kisi_aile_ve_meslek_adiyla_da_odur(bas, ikinci, once, sonra):
+    assert k.ikinciyi_adiyla(f"{bas} {once}", ikinci) == f"{bas} {sonra}"
+
+
 @pytest.mark.parametrize("tarif, basi", [
     ("A female boxer in her late twenties, muscular, with a shaved head, wearing a purple top.", " with a shaved head"), ("A gaunt bald man of seventy, wearing a black coat.", " with a bald head"),
     ("A woman with her head shaved, wearing a robe.", " with a shaved head"), ("A boy with a buzz cut, wearing a shirt.", " with a buzz cut"),
     ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", " with two brown braids"),
     ("A nurse with a tight blond bun, wearing a dress.", " with a tight blond bun"), ("A little girl of six with brown pigtails, wearing a coat.", " with brown pigtails"),
     ("An old man with short grey hair and a thick white beard, wearing a coat.", " with short grey hair"), ("A man with a bald head and a long red beard, wearing a kilt.", " with a bald head"),
+    ("the little girl, a 6-year-old girl, two brown pigtails, wearing a yellow coat.", " with two brown pigtails"), ("the boy, a small boy, one long black braid, wearing a vest.", " with one long black braid"),
     ("the baker, an old man eating a bun, wearing an apron.", ""), ("A woman wearing a coat with a braid on the sleeve.", "")])
 def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
     assert k._basi(tarif) == basi

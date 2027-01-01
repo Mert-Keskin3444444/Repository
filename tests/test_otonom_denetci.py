@@ -2470,6 +2470,8 @@ def test_ikizler_ve_yeni_evliler_kendileridir():
     ikiz = "Two brothers, 8-year-old twin boys with curly red hair, both wearing blue overalls. A dusty attic."
     assert not d._baskasi(ikiz, "The twins push the lid open. Both kids laugh.") and d._baskasi(ikiz, "A man opens the door.")
     assert not d._baskasi("A bride, a woman in her 20s, wearing a white dress. A village square.", "The newlyweds dance.", "the groom, a man in his 20s, wearing a dark blue suit.")
+    for ikisi in ("The two of them dance slowly.", "Both of them laugh.", "The pair of them wave."):
+        assert not d._baskasi("A bride, a woman in her 20s, wearing a white dress. A village square.", ikisi, "the groom, a man in his 20s, wearing a dark blue suit."), ikisi
 
 
 def test_giysisinden_bilinen_meslek_kahramanin_kendisidir():
