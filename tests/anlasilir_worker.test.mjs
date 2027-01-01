@@ -2384,3 +2384,11 @@ test("sökülen saat önce bütündür, tornavida iğne olmaz, sarkacı olmayan 
   const g = saatinIcinde({ dunya: "A workshop. The wall clock lies on the workbench.", sahneler: [{ olay: "Saatçi yayları birleştirir.", prompt: "He assembles the tiny gears and springs using tweezers." }] }, "saatçi");
   assert.equal(g.sahneler[0].prompt, "He assembles the tiny gears and springs of the open wall clock using tweezers.");
 });
+
+test("dönen merceğin dünyadaki hâli duruyor ve kırık yazılmaz; merceği çeviren cümle kamera cümlesi sanılmaz (230. deneme)", async () => {
+  const { durmusDegil } = await import("../video/telegram/anlasilir.js");
+  const p = (dunya) => durmusDegil({ nesne: { ad: "the lighthouse lens" }, dunya }).dunya;
+  assert.equal(p("A lantern room. The lighthouse lens lies on the central pedestal, stationary and broken. Rain falls."), "A lantern room. The lighthouse lens lies on the central pedestal. Rain falls.");
+  assert.equal(p("The lighthouse lens stands in the center, motionless."), "The lighthouse lens stands in the center.");
+  for (const d of ["A lantern room. The pier stands on the left, motionless.", "The lighthouse lens lies on the pedestal, broken.", "The lens rests on a stationary pedestal."]) assert.equal(p(d), d);
+});
