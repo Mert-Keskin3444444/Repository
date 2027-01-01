@@ -192,7 +192,7 @@ KIL, GIYSILI = "Does the {} have {}?", "Is the {} wearing {}?"
 KAYMA = ("Are the feet of the {} visible in this image?", "Is this image split into two or more separate pictures side by side?")
 ESIK = {"eylem": 0.45, "kisi": 0.60, "kol": 0.25, "goz": 0.50, "el": 0.5, "ayak": 0.5, "kayma": 0.50, "tur": 0.50, "tek": 0.60, "ikiz": 0.35, "sizma": 0.50, "nesne": 0.55, "cift": 0.20, "bos": 0.50, "ters": 0.50, "iki": 0.35,
         "gorunum": 0.40, "yas": 0.60, "orta": 0.25, "bas": 0.80, "cins": 0.60, "cocuk": 0.50, "uzuv": 0.80, "pati": 0.50, "kimse": 0.70, "cikan": 0.50, "bacak": 0.70, "ten": 0.52, "bozuk": 0.45, "bassiz": 0.57,
-        "sonuk": 0.30, "yirtik": 0.28, "acik": 0.50, "islak": 0.35}
+        "sonuk": 0.30, "yirtik": 0.28, "acik": 0.50, "islak": 0.35, "itis": 0.70}
 GERILEME = 0.2
 # Boşta duran ayakkabı ayak sayılır: "steps over a pair of old shoes", "muddy boots by the door". Giyilen ayakkabıda sayım yapılır.
 _AYAKKABI = r"(?:shoe|boot|sandal|slipper|sneaker|skate)s?"
@@ -769,8 +769,10 @@ def _ters_sorulari(bas: str, ozel: str, ikinci: str) -> list[tuple[str, str | in
     ust, onun = (_ARTIKEL.sub("", _sade(x)) if (x := _gorunum(t).get("ust")) else "" for t in (_tarifi(bas), ikinci))
     s = []
     if ust and onun and not {*ust.split()} & {*onun.split()} and "ust" not in _giydirilen(_tarifi(bas), ozel) | _giydirilen(ikinci, ozel):
-        s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki in ((adindan_cinsi(bas), ust, onun), (adindan_cinsi(ikinci), onun, ust))
-             if kim and not _degisir(oteki, "ust", ozel) and not re.search(rf"\b(?:wear\w*|in|inside|into|under|beneath|shar\w+)\s+(?:his|her|its|their|the)\s+(?:[\w'’-]+\s+){{0,3}}?{oteki.split()[-1]}\b", ozel, re.I)]
+        # Koyu kahverengi paltosunun altında beyaz gömleği olan adama "wearing a light blue shirt?" sorulunca doğru kare elendi (cy4ya4ut, 1 Ocak): kendi tarifinde de gömlek varsa sorulmaz
+        s = [("ters", TERS.format(f"{kim} in the {kendi}", _artikelli(oteki)), False) for kim, kendi, oteki, tarifi in ((adindan_cinsi(bas), ust, onun, _tarifi(bas)), (adindan_cinsi(ikinci), onun, ust, ikinci))
+             if kim and not re.search(rf"\b{oteki.split()[-1]}\b", tarifi, re.I) and not _degisir(oteki, "ust", ozel) and not re.search(rf"\b(?:wear\w*|in|inside|into|under|beneath|shar\w+)\s+(?:his|her|its|their|"
+                                                            rf"the)\s+(?:[\w'’-]+\s+){{0,3}}?{oteki.split()[-1]}\b", ozel, re.I)]
     s += _sacin_sahibi(bas, ozel, ikinci, ust, onun) if s else []
     s += _gecen_orgu(bas, ozel, ikinci)
     if not biz or not o or (biz in ("man", "boy")) == (o in ("man", "boy")):
@@ -1114,10 +1116,17 @@ def _sac_sorusu(bas: str, ozel: str) -> list[tuple[str, str | int, bool]]:
 _DISINDA = re.compile(r"\bcharacters? on the ground outside the (\w+)\.")
 
 
+# Kapı yerine torununu iten adamın karesi bütün sorulardan geçti (cy4ya4ut, 1 Ocak): itilen şeye dokunuyor mu diye soran yoktu. Bu soru yanlış sekiz kareye en çok 0,53, kapıyı iten
+# altı kareye en az 0,87 verdi; "Are the man's hands touching a closed door?" yanlışlara 0,65'e kadar çıktı
+_KAPIYA_DAYALI = re.compile(r"\b(?:right at|leans hard into) the shut (?:[\w-]+\s+){0,3}?(?:door|gate|doors|gates|gateway|portal)\b")
+KAPIDA_EL = "Is the {} facing a closed door with {} hands on it?"
+
+
 def _disinda_sorusu(bas: str, ozel: str) -> list[tuple[str, str | int, bool]]:
-    """Kayığı, arabayı iten kişi (otonom_netlik.agir_is) itmesi gereken şeyin içinde mi?"""
+    """Kayığı, arabayı iten kişi (otonom_netlik.agir_is) itmesi gereken şeyin içinde mi, kapıyı iten (otonom_netlik.kapiyi_iter) ona dokunuyor mu?"""
     m = _DISINDA.search(ozel)
-    return [("eylem", f"Is the {k._ad(bas)} standing inside a {m[1]}?", False)] if m and _insan(bas) == 1 else []
+    s = [("itis", KAPIDA_EL.format(k._ad(bas), "her" if k._DISIL.search(bas) and not k._ERIL.search(bas) else "his"), True)] if _KAPIYA_DAYALI.search(ozel) and _insan(bas) == 1 else []
+    return s + ([("eylem", f"Is the {k._ad(bas)} standing inside a {m[1]}?", False)] if m and _insan(bas) == 1 else [])
 
 
 def _uzuv_sorusu(bas: str, ikinci: str = "") -> list[tuple[str, str | int, bool]]:
@@ -1464,7 +1473,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
     if ucuncu and ikinci and bas:
         s = _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))
-        s = [x for i, x in enumerate(s) if x[0] != "eylem" or not i and '"' in x[1]] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu) + _disinda_sorusu(bas, ozel)
+        s = [x for i, x in enumerate(s) if x[0] not in ("eylem", "itis") or not i and '"' in x[1]] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu) + _disinda_sorusu(bas, ozel)
         s = [x for x in s if x[0] != "bas"] + _ortulen_yuz(bas, k.tek_olcek(ozel, bas), (bas, ikinci, ucuncu), nesne) + _kucaktaki(ozel, _tarifi(bas), ikinci, ucuncu) + _agiz_sorusu(bas, k.tek_olcek(ozel, bas), _tarifi(bas), ikinci, ucuncu)
         return [("eylem", re.sub(r'"(.+)"', lambda m: f'"{_adi_kim(m[1], bas, ikinci, ucuncu)}"', x[1]), *x[2:]) if x[0] == "eylem" else x for x in s]
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
@@ -1749,7 +1758,7 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
         return (f"The {kim} in {_ART.sub('the ', biz)} has bare hands with natural skin. Change only {o} hands: take the {esya} off {'her' if o == 'her' else 'him'}. "
                 f"The {_cinsi(ikinci)} in {_ART.sub('the ', onun)} keeps {onun_} {esya}. Keep everything else exactly the same: the same faces, the same clothes, "
                 "the same poses, the same objects, the same background and the same light.")
-    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv", "pati", "cikan", "bacak", "bassiz", "sonuk", "yirtik", "acik", "islak"):
+    elif tur in ("tur", "tek", "ikiz", "nesne", "cift", "yas", "orta", "cins", "cocuk", "iki", "ters", "bas", "uzuv", "pati", "cikan", "bacak", "bassiz", "sonuk", "yirtik", "acik", "islak", "itis"):
         # Düzeltilen kedi kanatsız, iki ayaklı bir kertenkele oldu; iki tüyden birini sildiren cümleler üç denemede ikisini de sildi; "remove the
         # other eagle" kahramanı silip kadrajın köşesindeki kanadı bıraktı, ikinci ejderhayla birlikte kahramanın tüyü de gitti
         return ""

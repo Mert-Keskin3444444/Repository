@@ -2614,3 +2614,92 @@ def test_yesil_makine_robottur():
     kiz = "Second character: the girl, a pale girl of eight with a long black braid, wearing a blue raincoat, grey leggings and red rubber boots."
     yeni = _seksen_bir(bas, kiz, "The robot rolls between the beds.", "A girl in a blue raincoat climbs through the window frame.", "The green machine lowers its head. The girl laughs.")
     assert "The robot lowers its head" in yeni[2]
+
+
+_KAPI_FILMI = ("A man in his late sixties, short white hair, wearing a long dark brown wool coat with a teal collar, dark gray trousers, sturdy brown leather boots. {yer} {ek}{olay} Medium wide shot, eye-level, static shot. "
+               "Real live-action film frame.")
+_SOKAK = "The ancient stone gate stands at the edge of a narrow cobblestone street in the old city, its massive arches dark gray with mossy green veins."
+_KAPALI = "A huge wooden castle door with black iron bands fills its arch completely, up to the pointed top."
+
+
+def _kapi_filmi(*olaylar, yer=_SOKAK, son_yer=None, ek=""):
+    return cizilir(" ||| ".join(_KAPI_FILMI.format(yer=son_yer if son_yer and i == len(olaylar) - 1 else yer, olay=x, ek=ek) for i, x in enumerate(olaylar))).split(" ||| ")
+
+
+def test_itilen_kent_kapisi_acilana_kadar_kapalidir():
+    """cy4ya4ut (1 Ocak, 15:00): kapı açık kemer çizildi, adam kapı yerine torununu itti, sonraki sahnede kapı yoktu, açılan kapı başka bir kapıydı."""
+    film = _kapi_filmi("He thrusts his shoulder against the massive stone gate. Dust drifts from the cracks.", "He shifts his grip as he leans harder, the teal collar catching light.",
+                       "He finally feels the gate give way, a relieved smile spreads across his face. The gate now stands ajar, revealing a dark interior.",
+                       son_yer="Inside the dim interior of the ancient gate, a narrow stone chamber with faint light.")
+    assert all(f"{_SOKAK} {_KAPALI}" in s for s in film)
+    assert "Inside the dim interior" not in film[2]
+    assert "He leans hard into the shut wooden castle door, his back to the camera, his shoulder and both palms pressed flat on it. Dust drifts" in film[0]
+    assert "as he leans hard into the shut wooden castle door, his back to the camera, his shoulder and both palms pressed flat on it, the teal collar" in film[1]
+    assert all("Medium wide shot from behind" in s for s in film[:2]) and "from behind" not in film[2] and "leans hard" not in film[2] and "The huge wooden castle door in the arch stands half open." in film[2]
+
+
+@pytest.mark.parametrize("olay", ["He leans against the massive stone gate and eats an apple.", "He walks through the massive stone gate.", "He pushes the heavy gate and it swings open.",
+                                  "He looks at the massive stone gate. The gate opens slowly."])
+def test_dayanilan_ya_da_acilan_kapi_zorlanmis_sayilmaz(olay):
+    assert _KAPALI not in " ".join(_kapi_filmi(olay, "He sits down on a step."))
+
+
+def test_torunuyla_kapiyi_iten_adam_arkadan_cekilir():
+    """Yandan istenince ikisi yüz yüze durup el ele tutuştu (dört çizim); arkadan istenince ikisi de kapıya dönüp itti."""
+    torun = "Second character: the grandson, a boy of about ten, messy brown hair, wearing a light blue shirt, dark denim shorts and grey canvas sneakers. "
+    film = _kapi_filmi("He thrusts his shoulder against the massive stone gate, his grandson beside him bracing for the effort.", "The grandson cheers as the gate swings open.", ek=torun)
+    assert "The man and the grandson stand side by side right at the shut wooden castle door with their backs to the camera" in film[0]
+    assert "Medium wide shot from behind, eye-level, static shot" in film[0] and "Medium wide shot, eye-level" not in film[0] and "from behind" not in film[1]
+    assert cizilir(" ||| ".join(film)).split(" ||| ") == film
+
+
+def test_icine_girilen_kapinin_mekani_degismez():
+    film = _kapi_filmi("He thrusts his shoulder against the massive stone gate.", "He feels the gate give way and steps inside.", son_yer="Inside the dim interior of the ancient gate, a narrow stone chamber with faint light.")
+    assert "Inside the dim interior" in film[1]
+
+
+def test_demir_kapi_kale_kapisi_olmaz():
+    film = _kapi_filmi("He pushes hard against the rusty iron gate.", "He looks up.", yer="A narrow iron gate stands in a low garden wall.")
+    assert "leans hard into the shut gate, his back to the camera" in film[0] and "castle" not in " ".join(film)
+
+
+def test_sal_gibi_itilen_kapi_kapali_kapi_degildir():
+    film = _kapi_filmi("He wades through the water and pushes the green door in front of him like a raft.", "He lays a blanket on the door.",
+                       yer="A flooded village street at night.", ek="Key object: the door, a wooden door painted green. ")
+    assert "leans hard into" not in " ".join(film)
+
+
+def test_kitap_kapagina_uydurma_yazi_istenmez():
+    kitap = "Key object: the history book, a thick leather-bound history book, deep maroon cover, {}, worn edges. "
+    film = _kapi_filmi("He holds the book under his arm.", "He opens the book.", yer="A library at dusk.", ek=kitap.format("gold-embossed title"))
+    assert all("deep maroon cover, gold-embossed border, worn edges" in s for s in film)
+    assert "gold-embossed title" in _kapi_filmi("He reads the title on the book.", "He opens it.", yer="A library at dusk.", ek=kitap.format("gold-embossed title"))[0]
+    tabela = "Key object: the sign, a wooden sign with white painted letters. "
+    assert "white painted letters" in _kapi_filmi("He hangs up the sign.", "He steps back.", yer="A village shop.", ek=tabela)[0]
+
+
+def test_denizaltidaki_tayfa_ve_kaptan_baska_sozle():
+    """82-0 (1 Ocak): "The boy throws himself against the wheel", "The commander", "a brass thing" diye anılanların görseli ve tarifi sahneye gelmiyordu."""
+    tayfa = "Second character: the sailor, a freckled young sailor of nineteen with short ginger hair, wearing a striped shirt, blue trousers and black boots."
+    yeni = _seksen_bir(_ADAM.format("captain"), tayfa, "The sailor grips a pipe.", "The boy throws himself against the wheel of the valve.", "The commander pulls the youngster up by the wrist.")
+    assert "The sailor throws himself" in yeni[1] and tayfa in yeni[1]
+    assert "the sailor up by the wrist" in yeni[2]
+    pusula = "Key object: the compass, a brass pocket compass with a cracked glass."
+    yeni = _seksen_bir(_ADAM.format("captain"), pusula, "He pulls a brass thing from his pocket.", "He puts the compass on the table.")
+    assert "pulls the compass from his pocket" in yeni[0] and pusula in yeni[0]
+
+
+def test_dogum_yapan_filin_adi_anne():
+    fil = "Second character: the elephant, a grey mother elephant with a torn left ear."
+    yeni = _seksen_bir(_ADAM.format("zookeeper"), fil, "The elephant rumbles.", "The mother sways from foot to foot. The keeper waits.")
+    assert "The elephant sways" in yeni[1] and fil in yeni[1]
+
+
+def test_evcil_kopegin_tasmasi_her_sahnede_ayni():
+    """cy4ya4ut (1 Ocak): paltonun turkuaz yakası yüzünden köpekte bir sahnede turkuaz tasma vardı, öbürlerinde yoktu."""
+    kopek = "character: the dog, a loyal brown Labrador Retriever dog, short glossy fur"
+    film = _kapi_filmi("He strokes the dog.", "He walks on with the dog.", ek=f"Third {kopek}. ").copy()
+    film = cizilir(" ||| ".join([film[0], film[1].replace("Third", "Second")])).split(" ||| ")
+    assert all(s.count("short glossy fur, with a plain brown leather collar around its neck.") == 1 for s in film)
+    for baska in ("a stray brown dog, loyal eyes", "a loyal brown dog with a red collar"):
+        assert "plain brown leather collar" not in _kapi_filmi("He strokes the dog.", "He walks on.", ek=f"Second character: the dog, {baska}. ")[0]

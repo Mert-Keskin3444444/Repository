@@ -313,7 +313,8 @@ AL_YANAK = (
     (re.compile(rf"\b({_YANAK_TIPI}),?\s+(?:and\s+)?{_AL}\s+(?=cheeks\b)|\b{_AL},?\s+(?:and\s+)?({_YANAK_TIPI})\s+(?=cheeks\b)", re.I), lambda m: f"{m[1] or m[2]} "),
     (re.compile(rf"\b(his|her|their|its|the)\s+{_YANAK_ONU}{_AL}\s+(?=cheeks\b)", re.I), r"\1 flushed "),
     (re.compile(rf"\b{_YANAK_ONU}{_AL}\s+cheeks\b", re.I), "a healthy complexion"),
-    (re.compile(rf"\b(cheeks\s+(?:and\s+(?:his\s+|her\s+)?nose\s+)?(?:(?:are|were|turn|glow|look)\s+)?){_AL}\b", re.I), r"\1flushed"),
+    (re.compile(rf"\b(cheeks\s+(?:and\s+(?:his\s+|her\s+)?nose\s+)?(?:(?:are|were|turn|glow|look)\s+)?){_AL}\b", re.I),
+     lambda m: f"{re.sub(r'(?i)(?:turn|glow)' + chr(92) + 's+$', 'are ', m[1])}flushed"),
     (re.compile(rf"\b(a)n?\s+{_AL}[- ]cheeked,?\s+(?=(\w))", re.I), lambda m: f"{m[1]}{'n' if m[2].lower() in 'aeiou' else ''} "),
     (re.compile(rf"\b{_AL}[- ]cheeked,?\s+", re.I), ""),
 )
@@ -1332,6 +1333,12 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
         metin = re.sub(rf"\b(?:((?:[Hh]er|[Hh]is|[Tt]heir|[Tt]he)\s+)(?i:{kisalt})|{kisalt})\b", lambda x: (x[1] or f"{'The' if re.search(r'(?:^|[.!?] )$', metin[:x.start()]) else 'the'} ") + m[1].strip(), metin)
     if hayvan and _ad(ikinci) in _KUS_ADI and not re.search(r"\bbirds?\b", oteki.replace(tarif, " "), re.I):
         sozler.append("bird")
+    # "The mother sways from foot to foot, her belly huge" (hayvan bakıcısı ve doğuran fil, 1 Ocak): filmde insan anne yoksa tarifinde anne yazan hayvandır
+    if hayvan and re.search(r"\bmother\b", tarif, re.I) and not re.search(r"\b(?:mother|mom|mum|woman|wife)\b", oteki.replace(tarif.rstrip(". "), " "), re.I):
+        metin = re.sub(rf"\b(the)\s+(?:(?:big|tired|exhausted|grey|old|proud|anxious)\s+)?mother\b(?!\s+{re.escape(_ad(ikinci))}\b)", rf"\1 {m[1].strip()}", metin, flags=re.I)
+    # "The boy throws himself against the wheel" (denizaltı kaptanı ve on dokuzundaki tayfa, 1 Ocak): çocuğun olmadığı filmde ergen yan kişidir
+    if not hayvan and _insan(ikinci) == 1 and _ERGEN_YAS.search(tarif) and not cocuk:
+        sozler += ["youngster", "teenager", "teen", "kid"] + ["boy", "lad"] * (not _DISIL.search(tarif)) + ["girl", "lass"] * (not _ERIL.search(tarif) and bool(_DISIL.search(tarif)))
     # "They march around the table, the little queen in front" (kral, soytarı ve torunu, 1 Ocak): tacı takan torunudur
     sozler += [r"(?<=\blittle\s)queen"] * bool(re.search(r"\bgirl\b", tarif, re.I) and not hayvan and not re.search(r"\bqueen\b", oteki, re.I)) + [r"(?<=\blittle\s)king"] * bool(
         re.search(r"\bboy\b", tarif, re.I) and not hayvan and not re.search(r"\bking\b", oteki, re.I))
@@ -2213,13 +2220,15 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "blacksmith smith craftsman", "soldier veteran warrior fighter", "king ruler monarch sovereign", "queen ruler monarch sovereign", "emperor ruler", "sultan ruler", "warrior fighter", 
                                    "gladiator fighter warrior", "guard sentry watchman guardsman",
                                    "monk friar", "potter artisan craftsman", "singer vocalist performer", "fisherman angler", "shepherd herdsman",
-                                   "teacher professor", "boxer fighter", "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
-                                   "captain sailor seaman skipper",
+                                   "teacher professor", "boxer fighter champ champion veteran pugilist",
+                                   "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
+                                   "captain sailor seaman skipper commander officer",
                                    "baker cook", "jester fool clown", "stonemason mason",
                                    "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer",
                                    "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
                                    "veterinarian vet", "ranger warden gamekeeper", "prince ruler", "princess ruler", "dancer performer", "thief burglar robber", "detective inspector investigator", "lumberjack woodcutter logger",
-                                   "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker", "miner worker")]
+                                   "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker",
+                                   "miner worker", "seamstress tailor dressmaker", "tailor dressmaker", "zookeeper keeper", "handler rescuer trainer", "coach trainer", "rescuer handler")]
 
 
 def _kahraman_esi(metin: str, yanlar: str = "") -> str:
@@ -3415,7 +3424,7 @@ r"(?:fisher|fire|police|post|mail|business|sales|sports|cave|crafts|horse|boat|f
                                                             r"(?:bride)?groom|emperor|sultan|monk|waiter|wizard|duke|"
                                                             r"he|his|him|bearded?|moustache|mustache",
                                                             r"\w*wom[ae]n|(?:cow|school|flower|shepherd|paper)?girls?|(?:step|grand)?(?:sister|mother|daughter)|aunt|niece|grandma|wife|queen|princess|bride|empress|"
-                                                            r"nun|waitress|actress|witch|ballerina|duchess|lady|"
+                                                            r"nun|waitress|actress|witch|ballerina|duchess|lady|mermaid|"
                                                             r"seamstress|midwife|she|hers?"))
 
 
