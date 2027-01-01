@@ -733,6 +733,21 @@ def test_konusmayanin_klibinde_ses_yalniz_ortamdir(tmp_path):
     assert k.SESSIZ not in konusan and konusan.count("<AUDCAP>") == 1
 
 
+@pytest.mark.parametrize("eylem, kumas", [
+    ("He leans forward, both arms pressing the soaked cloth deep into the crack.", "soaked cloth"),
+    ("He pulls the oars, the damp feather-covered soaked cloth shifting and revealing a kitten.", "damp feather-covered soaked cloth"),
+    ("She presses a silver emergency blanket against the cracked glass.", "silver emergency blanket"),
+    ("He trembles under the weight of the heavy fabric.", ""),
+    ("She tears the white cloth and presses the cloth on the wound.", ""),
+    ("He lays the cloth beside a second cloth.", ""),
+    ("He lifts the heavy burlap sack.", ""), ("Both arms are wrapped around the rag doll.", ""), ("His red scarf flutters in the wind.", "")])
+def test_elde_tutulan_kumas_tek_parca_kalir(tmp_path, eylem, kumas):
+    """Çatlağa bastırılan tek bez klibin içinde ikiye, sonra üçe ayrıldı (1 Ocak, clbi6f7x)."""
+    assert k.kati(eylem) == (k.TEK_PARCA.format(kumas) if kumas else "")
+    m = _metinler(tmp_path, [eylem, "He walks along the wall."])
+    assert ("stays one single piece" in m[0]) == bool(kumas) and "single piece" not in m[1]
+
+
 @pytest.mark.parametrize("eylem, esya", [
     ("Water drips across the wet boards. Macro insert shot of the oil-slicked planks, eye-level, gentle push-in.", "the oil-slicked planks"),
     ("The brass bell swings hard and its clapper strikes the dented lip. Macro insert shot of the brass bell with a dent on its lip, eye-level.", "the brass bell"),

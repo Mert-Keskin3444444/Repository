@@ -62,6 +62,15 @@ _SERT = re.compile(r"\b(?:wood(?:en)?|oak|pine|walnut|timbers?|planks?|boards?|l
                    r"anvil|hammer|bell|blade|chain|wheel|gears?|lock|key|hinge|lantern|clock|compass|glass|clay|ceramic|porcelain)\b(?! (?:light|glow|dust|sparks?|chips?|shavings?|honey|oil|juice|liquid))", re.I)
 _BOZULUR = re.compile(r"\b(?:break|crack|split|splinter|snap|shatter|smash|burst|explod|crumbl|crush|melt|bend|twist|warp|fold|unfold|open|clos|carv|chisel|saw|cut|slic|chop|peel|tear|burn|char|collaps|mould|mold|bloom|grow)"
                       r"(?:s|es|ing|ning|ping|ting)?\b(?!-)|\bblows? up\b", re.I)      # "the dented lip", "one bent rib" eşyanın kendi hâlidir
+# Elde tutulan bez klibin içinde ikiye, sonra üçe ayrıldı (1 Ocak, clbi6f7x, 2,7-4,7. ve 12-14,7. saniye): elle tutulan kumaşın tek parça kaldığı
+# söylenir. Kesilen, yırtılan ya da birden çok olan kumaşta söylenmez.
+TEK_PARCA = " The {} stays one single piece from start to end."
+_KUMAS_ADI = r"((?:(?!of\b)[\w’'-]+\s+){0,4}?(?:cloth|rag|blanket|towel|shawl|scarf|napkin|handkerchief|tarp|quilt|fabric|silk))"
+_KUMAS = re.compile(r"\b(?:press|push|pull|lift|rais|hold|grip|clutch|grab|squeez|wring|stuff|jam|wedg|lay|plac|spread|drap|tuck|wrap|shak|fold|unfold|drag|gather|rub|wip|wav|stitch|sew|seal|slid|over|under|lower|remov|dip|soak)"
+                    r"(?:s|es|ing|ging|ping|ming|ting)?\s+(?:(?:up|down|away|back|off|out|on|over|around|in|into|with|from)\s+)?(?:the|his|her|its|their|an?)\s+" + _KUMAS_ADI +
+                    r"(?=[.,;:]|\s+(?:to|into|in|on|onto|over|under|against|around|from|with|while|as|and|deep\w*|down|up|through|across|toward|tight\w*|close\w*|away|back|off|out|at|near|by|between|above|below|behind|beneath|inside|aside|\w+ing)\b|$)"
+                    r"|\b(?:the|his|her|its|their)\s+" + _KUMAS_ADI + r"\s+(?:shift|slip|slid|mov|lift|com)(?:s|es|ing|ping)\b", re.I)
+_COK_PARCA = re.compile(r"\b(?:tear|tore|torn|rip|rips|ripped|ripping|cut|cuts|cutting|slic|split|shred|divid|strips?|pieces?|half|halves|second|two|three|another|both (?:cloths|rags)|unravel|sever|burn|scraps?)\w*", re.I)
 # Sahnenin kendisi dönmesini istiyorsa söylenmez; "turns the key" dönmek değildir
 _DONER = re.compile(r"\b(?:turn(?:s|ing|ed)?\b(?! (?:the|an?|its|this|that) )|(?:spin(?:s|ning)?|(?:whirl|pivot|swivel)(?:s|ing)?)\b|wheel(?:s|ing) (?:a?round|about)|"
                     r"(?:look|glanc|star|peer|gaz|smil)\w* (?:back\b|over (?:his|her|its|their|one) shoulder|(?:in)?to the (?:camera|lens)|at the (?:camera|viewer|lens))|"
@@ -237,9 +246,12 @@ def bakisli(kadraj: str, eylem: str) -> str:
 
 
 def kati(eylem: str) -> str:
-    """Kişisiz ara planda ("Macro insert shot of the oak planks") sert eşyanın biçimini koruyacağını söyleyen cümle ya da ""."""
+    """Kişisiz ara planda ("Macro insert shot of the oak planks") sert eşyanın biçimini, elde tutulan kumaşın tek parça kaldığını söyleyen cümle ya da ""."""
     m = _KATI.search(eylem)
-    return KATI.format(m[1].strip()) if m and _SERT.search(m[1]) and not _BOZULUR.search(eylem[:m.start()]) else ""
+    if m:
+        return KATI.format(m[1].strip()) if _SERT.search(m[1]) and not _BOZULUR.search(eylem[:m.start()]) else ""
+    m = _KUMAS.search(eylem)
+    return TEK_PARCA.format(m[1] or m[2]) if m and not _COK_PARCA.search(eylem) else ""
 
 
 def sirttan(sahneler: list[str]) -> set[str]:
