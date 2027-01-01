@@ -131,6 +131,9 @@ test("hikâyeyi okuyan hakem kusur bulmasa da kimyasalı ve filmde olmayan soruy
   assert.match(okunan.notlar[1], /neden "fırlattı" diye soruyor/);
   assert.match(istek, /"geri": önceki sahnede kırılan, yanan, dökülen ya da biten eşyayı/);
   assert.deepEqual((await groqla(hakem, () => hikayeOku(ENV(), KONU, hikaye, "duygu", [], 9000)))[0].kusurlar, ["soru"]);
+  // 305. deneme: "Peki tüm bu değerli yükleri neden denize fırlatmıştı?" ikinci sözdü, yük hiçbir olayda denize atılmıyordu.
+  const gemi = { sahneler: [{ olay: "Kaptan güvertede ahşap kolyesini tutar.", seslendirme: "Fırtına gemiyi yutmak üzereydi!" }, { olay: "Kaptan halatı var gücüyle çeker.", seslendirme: "Peki tüm bu değerli yükleri neden denize fırlatmıştı?" }, { olay: "Sandaldaki çocuk kaptanın kucağına düşer.", seslendirme: "Sandaldaki, kaptanın küçük kardeşiydi." }] };
+  assert.ok((await groqla(hakem, () => hikayeOku(ENV(), "Yük taşıyan gemi", gemi, "macera", [], 9000)))[0].kusurlar.includes("soru"));
   const [geri] = await groqla(() => ({ ...hakem(), geri: "3. sahnede kırılan şişe yeniden dökülüyor" }), () => hikayeOku(ENV(), KONU, { sahneler: hikaye.sahneler.map((x) => ({ ...x, seslendirme: "Demirci ocağın başında durdu." })) }, "duygu", [], 9000));
   assert.deepEqual(geri.kusurlar, ["geri"]);
   // İşin gerçekte nasıl yapıldığı hakeme de söylenir (94. deneme: buzun üstüne yatırılan merdivenin "tepesine" çıkılıyordu).

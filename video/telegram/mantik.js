@@ -97,7 +97,7 @@ const ISLER = [
   ["devir", "devir|devril|yık", "topple|knock|tip|push|overturn|fall|crash|shov|kick"],
 ];
 // "Kalbini kırdı", "çığlık attı", "yüzünü yastığa gömdü", "kendini denize attı" sorulan işin kendisi değildir.
-const MECAZ = K.u`(?<!\p{L})(?:kendi(?:ni|sini)|kalbini|gururunu|rekor\p{L}*|direksiyon\p{L}*|canını|içini|yüreğini|yüzünü|başını|kafasını|saç\p{L}*|tehdit\p{L}*|elini|gözünü|sırtına|omzuna|cebine|boynuna)(?!\p{L})`;
+const MECAZ = K.u`(?<!\p{L})(?:kendi(?:ni|sini)|kalbini|gururunu|rekor\p{L}*|direksiyon\p{L}*|canını|içini|yüreğini|yüzünü|başını|kafasını|saç\p{L}*|tehdit\p{L}*|elini|gözünü|sırtına|omzuna|cebine|boynuna|ölüme|tehlikeye|ateşe\s+canını)(?!\p{L})`;
 // "Attı" ancak bir şeyi bir yere atmaktır: "ağını denize attı".
 const ATAR = K.u`(?<!\p{L})\p{L}+[ıiuü]\s+(?:\p{L}+\s+){0,3}\p{L}+[ae]\s+at(?:tı|ıyor|ar|mış|acak)(?:du|tı|ydı)?["”’]?\s*\?`;
 const cekimli = (kokler) => `(?<!\\p{L})(?:${kokler.split("|").map((k) => (k === "at" ? "at(?=tı|ıyor|ar(?!a|l)|ıp|mış|acak|arak)" : k)).join("|")})`;

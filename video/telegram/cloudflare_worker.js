@@ -4733,7 +4733,7 @@ const HIKAYE_KUSURU = {
   // "Develeri serbest bırakıp su kokusuna doğru takip eder" konusunda ne deve ne koku kaldı: "ayak tabanındaki sinirler suyu buldu" (8j963kz3).
   // İlk H100 denemesi (alz5c0g9): ikinci sahnede kırılan şişe üçüncüde yeniden döküldü, "neden fırlattı?" diye açılan filmde kimse bir şey fırlatmadı.
   geri: ["geri gelen eşya", (x) => `Kırılan, yanan ya da biten eşya geri geliyor: ${x} Sonraki sahnede kahraman onu değil, baştan beri orada duran başka bir şeyi kullansın.`],
-  soru: ["görünmeyen soru", (x) => `Açılış sözü kahramanın neden "${x}" diye soruyor ama bu iş hiçbir olayda yok. O iş bir olayda açıkça görünsün ya da açılış, filmde görünen işi sorsun.`],
+  soru: ["görünmeyen soru", (x) => `Bir söz kahramanın neden "${x}" diye soruyor ama bu iş hiçbir olayda yok. O iş bir olayda açıkça görünsün ya da söz, filmde görünen işi sorsun.`],
   eksik: ["konudan sapma", (x) => `Film konudan sapıyor: ${x} Konunun asıl işi, canlısı ve nedeni aynen kalsın, olaylarda görünsün.`],
   yeni: ["bilinen final", () => "Son söz zaten görüneni söylüyor. İzleyicinin ancak orada öğreneceği, izi ilk sahnede duran bir gerçeği söylesin."],
 };
@@ -4893,7 +4893,7 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   const sir = gercek ? "" : sirGecmeyen(konu, hikaye.sahneler);
   if (sir && !dolu("olmaz")) x.olmaz = `Konu "${sir}" diyor ama ne sözlerde ne olaylarda sır var: bir sahnede kahraman görülmemek için saklanır ya da sorulunca susar, son söz bunu neden kimseye söylemediğini söyler.`;
   if (!gercek && otekiYok(soyutlar(konu), hikaye.sahneler) && !dolu("olmaz")) x.olmaz = `"${tekSatir(hikaye.sahneler.at(-1).olay)}" Konu iki kişinin arasında geçer ama olaylarda yalnız kahraman var: öteki kişi en az iki olayda adıyla görünür, son olayda verilen şeyi kendi eline alır.`;
-  x.soru = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : sorulupGorunmeyen(hikaye.sahneler[0].seslendirme, hikaye.sahneler.map((s) => tekSatir(s.olay)));
+  x.soru = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : hikaye.sahneler.slice(0, -1).map((y) => sorulupGorunmeyen(y.seslendirme, hikaye.sahneler.map((s) => tekSatir(s.olay)))).find(Boolean) || ""; // "Peki tüm bu değerli yükleri neden denize fırlatmıştı?" (305. deneme, ikinci söz): yük hiçbir olayda denize atılmıyordu
   if (!soru && bilinenSon(konu, hikaye.sahneler.at(-1).seslendirme)) x.yeni = "";
   const kusurlar = Object.keys(HIKAYE_KUSURU).filter((k) => !(gercek && k === "sans")).filter((k) => (k === "sonuc" ? /^boş/i.test(tekSatir(x.sonuc)) : k === "yeni" ? !dolu(k) : dolu(k)));
   const puan = ["kanca", "merak", "surpriz", "duygu", "akis"].reduce((t, k) => t + Math.min(10, Math.max(0, Number(x.puan?.[k]) || 0)), 0);
