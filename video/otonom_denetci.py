@@ -501,6 +501,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
         # "The siblings chase the goat" (1 Ocak): tarifinde erkek kardeş ya da kız kardeş yazan ikinci kişi ile kahramandır
         ozel = re.sub(r"(?<!with )(?<!to )\bthe (?:(?:two|young|little|old) ){0,2}(?:siblings|twins|cousins|friends|travell?ers|companions)\b(?!['’])", "both", ozel, flags=re.I)
+    ozel = re.sub(r"\b(light|lights|lamps?|lanterns?|sky|sun|moon|neon|clouds?|glow|stars|fire)\s+mirrors?\s+(?=in\b|on\b)", r"\1 shines ", ozel, flags=re.I)          # "Light mirrors in the puddles" (basketbol sahası, 1 Ocak): ayna yoktur
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
