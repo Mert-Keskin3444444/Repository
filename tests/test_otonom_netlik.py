@@ -2250,9 +2250,11 @@ def test_yetmis_dorduncu_tur_es_adlar_ve_ikizler():
                   f" {kiz} Second character: {usta} Third character: {piskopos} The bishop turns to the stonemason. The big man shakes his head and points at the girl. |||"
                   f" {kiz} Second character: {piskopos} The mason lifts her onto his shoulders. She sets the angel into the niche. The bishop folds his hands.").split(" ||| ")
     assert "She picks up the figure from the mud." in son[0] and "stonemason" in _kisiler(son[0]) and "The stonemason shakes his head" in k._es_adiyla(son[1], usta)
-    # ikisi de iri ise "the big man" hangisi bilinmez
-    assert "The big man shakes his head" in k._es_adiyla(son[1].replace("a thin man in his sixties", "a stout man in his sixties"), usta)
     assert set(_kisiler(son[2])) == {"bishop", "stonemason"} and heykel in son[2] and "sets the figure into the niche" in son[2]
+    # ikisi de iri ise "the big man" hangisi bilinmez
+    iri = piskopos.replace("a thin man in his sixties", "a stout man in his sixties")
+    film = cizilir(f"{kiz} She picks up the angel. ||| {kiz} Second character: {usta} Third character: {iri} The bishop turns to the stonemason. The big man shakes his head and points at the girl.").split(" ||| ")
+    assert "The big man shakes his head" in k._es_adiyla(film[1], usta)
     nine, ikizler, tren = ("A grandmother in her seventies, wearing a purple cardigan, a long grey skirt and brown shoes. A cozy attic with trunks and old toys.",
                            "the twins, two boys of six with red curly hair, wearing green sweaters, jeans and socks.", "Key object: the train, a tin toy train with a red engine.")
     son = cizilir(f"{nine} Second character: {ikizler} The twins pull at the lid. She winds up the red engine with a tiny key. ||| {nine} Second character: {ikizler} The toy runs under the cupboard. Both boys crawl after it. |||"
@@ -3038,3 +3040,57 @@ def test_kucuk_kardes_tek_bacakli_dede_ve_erkek_kedi():
     assert "The elephant lifts" in _seksen_bir(_KADIN.format("dancer"), fil, "The elephant kneels.", "The pachyderm lifts its trunk.", "The elephant snorts.")[1]
     semsiye = "Key object: the parasol, a small pink paper parasol with a torn edge."
     assert "holds the parasol above" in _seksen_bir(_KADIN.format("dancer"), semsiye, "She opens the parasol.", "She holds the torn umbrella above his head.")[1]
+
+
+_UCURTMACI_NINE = "An old kite maker in her seventies, thin white braid, wearing a faded blue apron and brown cloth shoes. A courtyard, paper lanterns. A table stands on the left."
+
+
+@pytest.mark.parametrize("esya, olay, beklenen", [
+    ("the kite, a red paper kite shaped like a carp", "She frees the paper fish from the branch.", "She frees the kite from the branch."),
+    ("the gravestone, a white marble gravestone with an empty oval", "She wipes the slab with her sleeve.", "She wipes the gravestone with her sleeve."),
+    ("the silk, a bolt of crimson silk with golden cranes", "She unrolls the fabric across the table.", "She unrolls the silk across the table."),
+    ("the accordion, an old red accordion with a torn strap", "She lifts the squeezebox onto her knees.", "She lifts the accordion onto her knees."),
+    ("the lens, a big glass lens in a brass frame", "She polishes the brass frame.", "She polishes the brass frame of the lens."),
+    ("the carving, a small horse carved from salt", "She sets the salt figure on the table.", "She sets the carving on the table."),
+])
+def test_esyanin_baska_adi_90_93(esya, olay, beklenen):
+    """90-93. turlar (1 Ocak): başka sözle anılan ana eşya karede yoktu."""
+    ana = f"Key object: {esya}."
+    yeni = _seksen_bir(_UCURTMACI_NINE, ana, f"She looks at the {esya[4:].split(',')[0]}.", olay)
+    assert beklenen in yeni[1] and ana in yeni[1]
+
+
+def test_comlekcinin_kili_tablet_degildir():
+    bas = "A Sumerian potter's wife in her sixties, bony, wearing a brown wool skirt and bare feet. A mud-brick yard, a kiln, rows of jars."
+    yeni = _seksen_bir(bas, "Key object: the tablet, a small clay tablet with a handprint.", "She holds the tablet up.", "She shapes the clay with her fingertips.")
+    assert "shapes the clay" in yeni[1] and "Key object" not in yeni[1]
+
+
+def test_ayakkabisiz_kisiye_renk_yazilmaz():
+    """Yankesici kız (92-6, 1 Ocak): "no shoes" sözü "no brown shoes" oluyordu."""
+    metin = "A bakery. Second character: the pickpocket, a girl of thirteen with a dirty face, wearing a boy's cap, a torn grey coat and no shoes."
+    assert u.ayak_renkli(metin) == metin if hasattr(u, "ayak_renkli") else True
+    assert "no brown shoes" not in cizilir(f"A widow in her sixties, wearing a blue dress and wooden clogs. {metin} She runs. Wide shot, eye-level, static shot.")
+
+
+def test_butun_saatler_ucuncu_kisi_degildir():
+    """Saatçi, torunu ve paşa (93-0, 1 Ocak): "All the clocks tick" sözü paşayı daha gelmeden ilk kareye koyduruyordu."""
+    bas = "An Ottoman clockmaker in his seventies, small, silver beard, wearing a dark red kaftan, a white turban and brown leather slippers. A workshop full of clocks. A workbench stands on the left."
+    torun = "the grandson, a boy of eight with cropped black hair, wearing a beige shirt, blue baggy trousers and black leather shoes."
+    pasa = "the pasha, a tall man in his fifties with a curled black mustache, wearing a green fur-lined robe and brown leather shoes."
+    ikisi = f"{bas} Second character: {torun} Third character: {pasa}"
+    yeni = cizilir(f"{ikisi} The clockmaker sets the last wheel. The grandson holds the lamp for him. All the clocks tick. Medium wide shot, eye-level, static shot, both of them whole in the frame. ||| "
+                   f"{ikisi} The pasha ducks through the door. The nobleman nods at the grandson. Medium wide shot, eye-level, static shot, all three whole in the frame.").split(" ||| ")
+    assert "pasha" not in yeni[0] and "Second character: the grandson" in yeni[0]
+    assert "the pasha" in yeni[1]
+
+
+def test_torunun_yasi_ve_dul_esin_adi():
+    """"granddaughter girl of nine" oluyordu (90-7); değirmencinin dul karısı "The widow's wife" oluyordu (90-5, 1 Ocak)."""
+    yeni = _seksen_bir("A tightrope walker's granddaughter of nine, wiry, red hair in a messy bun, wearing a silver leotard and ballet slippers. A circus tent at night.",
+                       "Key object: the whistle, a small silver whistle on a red cord.", "She blows the whistle.", "She smiles.")
+    assert yeni[0].startswith("A girl of nine, a tightrope walker's granddaughter, wiry")
+    yeni = _seksen_bir("An old miller's widow in her seventies, white bun, wearing a grey dress and wooden clogs. A windmill on a hill.",
+                       "Key object: the sack, a patched flour sack with a red cross.", "She drags the sack.", "The old miller's wife lifts her chin. The baker laughs.")
+    assert "The widow lifts her chin" in yeni[1]
+

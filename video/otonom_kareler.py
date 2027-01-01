@@ -1259,11 +1259,12 @@ def _kac_yasinda(tarif: str) -> int:
     return next((y for y in yaslar if y), 0)
 
 
-_ES_ONU = r"(?:(?:little|small|young|tiny|old|elderly|big|tall|burly|wiry)\s+)*((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?"
+_ES_ONU = (r"(?:(?:little|small|young|tiny|old|elderly|big|tall|burly|wiry|fat|thin|stout|lean|gaunt|bald|bearded|stern|angry|furious|proud|wounded|injured|exhausted|soaked|kind|gruff)\s+)*"
+           r"((?:sleeping|tired|frightened|scared|sick|poor|smiling|laughing|crying|weeping|shivering|sad|happy|curious|excited)\s+)?")
 
 
 _HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retriever shepherd collie", "cat kitten kitty feline tomcat", "horse mare stallion steed pony gelding", "donkey mule", "puppy dog pup", "kitten cat kitty", 
-                                   "foal colt filly", "whale calf", "elephant calf pachyderm", "dolphin calf", "seal pup", "deer fawn doe buck stag", "wolf cub pup", "bear cub",
+                                   "foal colt filly horse", "whale calf", "elephant calf pachyderm", "dolphin calf", "seal pup", "deer fawn doe buck stag", "wolf cub pup", "bear cub",
                                    "fox cub pup kit", "lion cub", "tiger cub", "sheep lamb ewe ram", "cow calf bull", "bird chick nestling", "eagle raptor", "pigeon dove", "falcon hawk raptor",
                                    "parrot macaw cockatoo", "giraffe calf", "hippo calf", "rhino calf", "camel calf", "swan cygnet", "owl owlet", "turtle tortoise hatchling")]
 _ISI_OLAN = (r"acrobat|performer|dancer|clown|magician|violinist|pianist|captain|boatman|ship(?:wright|builder)|boatbuilder|craftsman|stonemason|mason|locksmith|goldsmith|silversmith|watchmaker|clockmaker|cobbler|"
@@ -1374,7 +1375,8 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
             rf"\b{x[2]}\b(?!\s+(?:[\w-]+\s+)?(?:hair|beard|eyes|mustache|braids?|curls|ponytail))", re.I)).search(tarif.split("wearing", 1)[-1]) and not g.search(oteki.replace(tarif.rstrip(". "), " ")) else x[0], metin, flags=re.I)
     sozler += [y for x in _MESLEK_ESI if x[0] == m[1].split()[-1].lower() for y in x[1:] if not re.search(rf"\b{y}\b", oteki, re.I)] if not hayvan else []
     # "The redhead stands up and holds out a crumpled bill" (motorcu kadın ve otostopçu, 1 Ocak): saç rengiyle anılan, filmde o saçın tek sahibidir
-    sozler += [y for y, izi in (("redhead", r"(?:red|ginger|copper|auburn)"), ("blonde", r"(?:blonde?|golden)")) if not hayvan and re.search(rf"\b{izi}\s+(?:[\w-]+\s+){{0,2}}?(?:hair|curls|braids?|ponytail|pigtails|"
+    sozler += [y for y, izi in (("redhead", r"(?:red|ginger|copper|auburn)"), ("blonde", r"(?:blonde?|golden)")) if not hayvan and re.search(rf"\b{izi}(?:-haired\b|\s+(?:[\w-]+\s+){{0,2}}?)(?:(?<=haired)|hair|curls|"
+                                                            rf"braids?|ponytail|pigtails|"
                                                             rf"locks|bob|bun)\b", tarif, re.I)
                and not re.search(rf"\b{izi}\b", oteki.replace(tarif.rstrip(". "), " "), re.I)]
     if (kisalt := _AILE_KISA.get(m[1].split()[-1].lower())) and not re.search(rf"\b{kisalt}\b", oteki):         # "Dad lifts her over the puddle"
@@ -1398,7 +1400,9 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
         cogulu = {"child": "children", "baby": "babies", "lady": "ladies", "gentleman": "gentlemen"}.get(soz, f"{soz}s")
         if re.search(rf"\b{soz}\b", m[1], re.I) or len(re.findall(belirli, metin, re.I)) != len(re.findall(rf"\b(?:{soz}|{cogulu})\b", esya.sub(" ", metin), re.I)):
             continue
-        metin = re.sub(belirli, lambda x: f"{x[1]} {x[2] or ''}{m[1].strip()}", metin, flags=re.I)
+        # "The old seaman puts his cap on her head" (fener bekçisi ve kırkındaki kaptan, 1 Ocak): yaşlı olan kahramandır, kasketi takan kaptan olmuştu
+        baska_yasli = not hayvan and not _YASLI_SOZU.search(tarif) and _YASLI_SOZU.search(oteki)
+        metin = re.sub(belirli, lambda x: x[0] if baska_yasli and re.search(r"\b(?:old|elderly)\b", x[0], re.I) else f"{x[1]} {x[2] or ''}{m[1].strip()}", metin, flags=re.I)
     return metin
 
 
@@ -2268,31 +2272,40 @@ def _tek_sahnenin_dunyasi(ozel: str, kahraman: str, *kisiler: str) -> str:
 
 
 # "The dancer bows" balerinin filminde (1 Ocak): ikinci bir dansçı çizdirebilir, denetçi de kişileri saymaz. Aynı işi anlatan söz kahramanın tarifteki adına döner.
-_MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "policeman policewoman cop", "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist",
+_MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor physician surgeon medic", "physician doctor healer", "policeman policewoman cop officer constable",
+                                   "astronaut cosmonaut spacewoman spaceman", "pilot aviator airman balloonist", "painter artist",
                                    "sculptor artist", "carpenter craftsman woodworker joiner",
-                                   "blacksmith smith craftsman", "soldier veteran warrior fighter", "king ruler monarch sovereign", "queen ruler monarch sovereign", "emperor ruler monarch sovereign", "sultan ruler", "warrior fighter", 
+                                   "blacksmith smith craftsman", "soldier veteran warrior fighter",
+                                   "king ruler monarch sovereign", "queen ruler monarch sovereign", "pupil student schoolboy schoolgirl",
+                                   "emperor ruler monarch sovereign", "sultan ruler",
+                                   "pasha nobleman governor ruler lord", "vizier nobleman minister", "lord nobleman", "governor nobleman ruler official", "duke nobleman", "warrior fighter", 
                                    "gladiator fighter warrior", "guard sentry watchman guardsman soldier warrior", "architect builder", "slave rower oarsman prisoner captive", "messenger runner courier",
                                    "leader caravaneer caravanner guide",
-                                   "monk friar scribe brother", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan",
+                                   "monk friar scribe brother", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan craftswoman artist",
                                    "singer vocalist performer", "fisherman angler sailor seaman", "shepherd herdsman",
                                    "teacher professor", "boxer fighter champ champion veteran pugilist",
                                    "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer caver", "postman mailman courier", "firefighter fireman rescuer", "sailor seaman",
                                    "captain sailor seaman skipper commander officer seafarer mariner",
-                                   "bishop clergyman cleric priest prelate", "calligrapher scribe", "biologist scientist researcher", "bookbinder binder", "angler fisherman",
+                                   "bishop clergyman cleric priest prelate churchman", "calligrapher scribe", "biologist scientist researcher", "bookbinder binder", "angler fisherman",
                                    # 85. tur (1 Ocak): kule bekçisi "The veteran", komutan "The commander", başrahibe "The nun", nehir kılavuzu "The boatman", dağ kurtarıcısı "The climber"
                                    "watchman guard sentry lookout soldier veteran", "general commander warlord", "abbess nun sister", "abbot monk priest", "guide boatman ferryman climber mountaineer", "rescuer climber mountaineer",
                                    "founder bellmaker metalworker craftsman", "restorer watchmaker clockmaker craftswoman", "photographer cameraman camerawoman reporter",
                                    "baker cook", "jester fool clown", "stonemason mason carver sculptor stonecutter",
                                    "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer",
                                    "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
-                                   "veterinarian vet", "ranger warden gamekeeper boatman", "prince ruler", "princess ruler", "dancer performer", "thief burglar robber", "detective inspector investigator", "lumberjack woodcutter logger",
+                                   "veterinarian vet", "ranger warden gamekeeper boatman", "prince ruler", "princess ruler", "dancer performer", "thief burglar robber", "pickpocket thief",
+                                   "detective inspector investigator", "lumberjack woodcutter logger",
                                    "surgeon doctor", "hiker wanderer", "climber mountaineer", "mountaineer climber", "biker rider motorcyclist", "cyclist rider", "jockey rider", "welder worker",
                                    "miner worker", "seamstress tailor dressmaker", "tailor dressmaker", "zookeeper keeper", "handler rescuer trainer", "coach trainer", "rescuer handler",
                                    # "The showman lifts her into the saddle" (atlıkarıncacı), "The shipwright swings the blade" (Viking gemi ustası), "The scribe clasps his tonsured head" (keşiş, 1 Ocak)
                                    "operator showman", "shipbuilder shipwright boatbuilder", "shipwright shipbuilder boatbuilder", "boatbuilder shipwright shipbuilder", "walker acrobat performer", "driver racer", "racer driver",
                                    "mechanic technician repairman", "cook chef", "nurse medic", "conductor maestro", "judge magistrate", "librarian archivist", "witch sorceress enchantress", "wizard sorcerer magician mage",
-                                   "sorcerer wizard magician mage", "pirate buccaneer corsair", "hunter trapper huntsman", "barber hairdresser stylist", "hairdresser stylist barber", "diver frogman", "runner sprinter athlete",
-                                   "gymnast athlete", "goalkeeper keeper goalie goaltender",
+                                   "sorcerer wizard magician mage", "pirate buccaneer corsair rogue",
+                                   "hunter trapper huntsman", "barber hairdresser stylist", "hairdresser stylist barber", "diver frogman", "runner sprinter athlete messenger courier",
+                                   "gymnast athlete", "envoy official emissary ambassador messenger courier", "centurion officer soldier legionary commander", "whaler sailor seaman",
+                                   "storyteller bard minstrel narrator poet", "recruit apprentice trainee cadet conscript private novice", "carver stonecutter stonemason mason engraver sculptor", "player athlete sportswoman sportsman",
+                                   "medic paramedic", "musician busker",
+                                   "vet veterinarian doctor", "intern trainee assistant", "goalkeeper keeper goalie goaltender",
                                    "striker forward footballer opponent rival", "geologist scientist researcher", "archaeologist scientist researcher", "botanist scientist researcher",
                                    "zoologist scientist researcher", "chemist scientist researcher",
                                    "archeologist scientist researcher",
@@ -2307,7 +2320,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
 
 # sıfatı ve tarifteki izi: "the blind man" bulanık gözlü, "the bald man" kazınmış başlı kişidir
 _SAC_IZI = (("blond", r"blonde?"), ("blonde", r"blonde?"), ("bald", r"bald|shaved\s+head"), ("bearded", r"beard"), ("red-haired", r"red\s+hair"), ("uniformed", r"uniform"), ("hooded", r"hood|hoodie"),
-            ("tattooed", r"tattoo\w*"), ("mustached", r"mou?stache"), ("turbaned", r"turban"), ("masked", r"mask"), ("scarred", r"scar(?:red|s)?"),
+            ("tattooed", r"tattoo\w*"), ("mustached", r"mo?ustache"), ("turbaned", r"turban"), ("masked", r"mask"), ("scarred", r"scar(?:red|s)?"),
             ("blind", r"blind|sightless|(?:cloudy|clouded|milky|unseeing)\s+(?:[\w-]+\s+)?eyes"), ("grey-haired", r"grey\s+(?:hair|crew\s+cut|ponytail|bob|braids?|bun)"),
             ("one-legged", r"(?:wooden|missing|false|prosthetic|iron|peg)\s+leg|one\s+leg|one-legged"), ("one-armed", r"(?:missing|wooden|prosthetic)\s+arm|one\s+arm|one-armed|hook\s+for\s+a\s+hand"),
             ("one-eyed", r"eye\s*patch|one\s+eye|one-eyed|missing\s+eye"), ("silver-haired", r"silver\s+(?:hair|bob|braids?|bun|ponytail)"), ("white-haired", r"white\s+(?:hair|bob|braids?|bun|ponytail)"))
@@ -2329,7 +2342,9 @@ def _kahraman_esi(metin: str, yanlar: str = "") -> str:
     govde = metin[len(c[0]):]
     for soz in sozler:
         belirli = rf"\b(the\s+(?:(?:young|old|elderly|tired|weary|exhausted|big|proud|brave|poor|weathered)\s+)?){soz}\b"
-        if re.search(rf"\b{soz}s?\b", c[0], re.I) or not re.search(belirli, govde, re.I) or len(re.findall(belirli, govde, re.I)) != len(re.findall(rf"\b{soz}s?\b", govde, re.I)):
+        # "A stonecutter's yard under a corrugated roof": avlunun adıdır, ayrı bir taşçı yoktur (mezar taşı ustası, 1 Ocak)
+        sayilan = re.sub(rf"\ban?\s+(?:[\w-]+\s+)?{soz}['’]s\b", " ", govde, flags=re.I)
+        if re.search(rf"\b{soz}s?\b", c[0], re.I) or not re.search(belirli, govde, re.I) or len(re.findall(belirli, sayilan, re.I)) != len(re.findall(rf"\b{soz}s?\b", sayilan, re.I)):
             continue
         govde = re.sub(belirli, lambda m: f"{m[1]}{ad}", govde, flags=re.I)
     return c[0] + govde if metin.startswith(c[0]) else metin
