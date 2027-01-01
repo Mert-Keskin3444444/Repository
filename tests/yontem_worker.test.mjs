@@ -1467,3 +1467,12 @@ test("64. paket: bayram, okul, aşk, iş ve spor konuları kendi satırını bul
   for (const [konu, olmaz] of [["köpeğiyle tanışan çocuk", /^Parkta iki köpek/], ["tren biletini kaybeden kadın", /^Kişi bütün ceplerini/], ["depremde evi yıkılan aile", /^Sarı kepçe/], ["yağlı güreş", /^Pehlivan geniş/], ["at yarışı", /^Binici sol/], ["dolunayda kurt adam", /^Ay tam yuvarlak/], ["kahve falı", /^(?:Dirsek bardağa|Yeşil çekirdekler)/], ["çirkin ördek yavrusu", /^Kişinin yüzü/], ["yüzüğü kaybeden damat", /^Yüzük parmaktan/], ["gelinliği yırtılan gelin", /^Askı boştur/]])
     assert.doesNotMatch(konununIsi(konu), olmaz, konu);
 });
+
+test("65. paket: ailedeki meslek, komşunun hayvanı, çöpteki resim ve yalnızlık kendi satırını bulur; köprüdeki yalnız kişi satır almaz", () => {
+  for (const [konu, soz] of [["komşunun köpeği bahçeye girdi", /^İki bahçeyi alçak/], ["çöpten çıkan resim", /^Eşya kapağı açık/], ["pilot bayıldı", /^Kokpitte baygın/], ["annemin kazağı", /^Kazak kalın/], ["yaramaz çocuk", /^Yaramazlık önce/], ["küçük balık büyük balık", /^Büyük balık küçüğün/], ["dünya dondu", /^Şehir kar ve buz/], ["ayakkabının içinde akrep", /^Ayakkabı giyilmeden/],
+    ["misafir geldi", /^Kapı açılınca/], ["ablam evleniyor", /^Ev kalabalıktır/], ["tembel kardeş", /^Tembellik/], ["yalnız yaşlı adam", /^Yalnızlık/], ["soygun planı", /^Loş depoda/], ["suçsuz adam", /^Suçlanan kişinin/], ["dansçı sakatlandı", /^Dansçı boş/], ["çalışkan öğrenci", /^Sabahın alacasında/],
+    ["dağcı ip koptu", /^Dağcı dik kayada/], ["mahalle maçı cam kırıldı", /^Top camdan/], ["kardeşim hasta", /^Hasta iki yastıkla/], ["okula geç kaldım", /^Kişi yatakta/], ["dev ve çocuk", /^Devin boyu/], ["orman korucusu", /^Gözcü kulesi/], ["akrobat ip üstünde", /^Tel iki uçta/], ["firari mahkum", /^Kaçak düz gri/], ["fakir çocuk burs kazandı", /^Haber yüzden/],
+    ["babam tamirci", /^Tamirci lacivert/], ["dayım pilot", /^Kokpitte iki koltuk/], ["babam emekli öğretmen", /^Öğretmen boş sınıfta/]]) assert.match(konununIsi(konu), soz, konu);
+  for (const konu of ["köprüde yalnız adam", "babam geldi", "babam öldü", "annem melek", "bursa ulu camı", "koyun yününden kazak"]) assert.equal(konununIsi(konu), "", konu);
+  assert.doesNotMatch(konununIsi("tembel kedi"), /^Tembellik/); assert.match(konununIsi("balerin"), /^Balerin tek ayağının/); assert.match(konununIsi("dev ve cüce"), /^İkisi aynı karededir/);
+});
