@@ -228,3 +228,49 @@ def test_orguye_geri_takilan_sapka_yok_yazilmaz():
     f = giysi_hafizasi(" ||| ".join(f"{bas} {x} Medium wide shot, eye-level. Natural film grain." for x in (
         "She rides with the eagle.", "Her hat rolls away.", "The eagle returns.", "The grandfather puts the fox hat back on her braids."))).split(" ||| ")
     assert "The girl is without the hat." in f[2] and "without the hat" not in f[3]
+
+
+_TORUN = {"girl": "A girl of ten, long black braids, wearing a red wool coat and a fox fur hat", "grandfather": "the grandfather, an old man, white beard, wearing a brown coat"}
+
+
+@pytest.mark.parametrize("cumle, okunan", [
+    ("The girl crowns him with her hat.", "The girl puts her hat on his head."),
+    ("The girl crowns the grandfather with her hat.", "The girl puts her hat on the grandfather's head."),
+    ("The girl pops her hat onto the grandfather's head.", "The girl puts her hat onto the grandfather's head."),
+    ("The grandfather bundles the girl into his coat.", "The grandfather wraps the girl in his coat."),
+    ("The grandfather bundles her into her coat.", "The grandfather dresses her in her coat."),
+    ("The grandfather tucks his coat around her.", "The grandfather puts his coat around her."),
+    ("The grandfather helps her out of the coat.", "The grandfather helps, and she takes off the coat."),
+    ("The girl helps the grandfather off with his coat.", "The girl helps, and the grandfather takes off his coat."),
+    ("She unbuttons her coat and lets it fall.", "She takes off her coat."),
+    ("The girl unbuckles the helmet and lifts it off.", "The girl takes off the helmet."),
+    ("She lets her coat slip from her shoulders.", "She takes off her coat from her shoulders."),
+    ("She folds her coat over her arm.", "She takes off her coat."),
+    ("The eagle plucks the hat from her head.", "The eagle takes the hat off her head."),
+    ("The grandfather pins the gold medal to her coat.", "The grandfather puts the gold medal on her chest."),
+    *((x, x) for x in ("She unbuttons her coat.", "She lets her hat slip over her eyes.", "She opens her coat and lets the kitten out.", "The eagle plucks a feather from her hat.", "She tucks her braids under her hat.",
+                       "The grandfather tucks the kitten into his coat.", "She carries the cat on her arm.", "Snow crowns the hill.", "She pins the map to the wall."))])
+def test_baska_sozle_giyme_ve_cikarma_taninir(cumle, okunan):
+    from otonom_giyilen import duz_soz
+
+    assert duz_soz(cumle, _TORUN) == okunan and duz_soz(okunan, _TORUN) == okunan
+
+
+@pytest.mark.parametrize("cumle, sonra", [
+    ("The girl crowns him with her hat.", "The girl is without the hat. The fox fur hat is set on the grandfather's head."),
+    ("The grandfather bundles the girl into his coat.", "The grandfather is without the coat."),
+    ("The grandfather tucks his coat around her.", "The grandfather is without the coat."),
+    ("The grandfather helps her out of the coat.", "The girl is without the coat."),
+    ("She unbuttons her coat and lets it fall.", "The girl is without the coat."),
+    ("She folds her coat over her arm.", "The girl is without the coat."),
+    ("The eagle plucks the hat from her head.", "The girl is without the hat."),
+    ("She unbuttons her coat.", ""), ("She lets her hat slip over her eyes.", ""), ("The grandfather tucks the kitten into his coat.", "")])
+def test_baska_sozle_cikan_giysi_sonraki_sahnede_geri_gelmez(cumle, sonra):
+    from otonom_ayni import giysi_hafizasi
+
+    bas = f"{_TORUN['girl']}. A windy steppe at dawn. Second character: {_TORUN['grandfather']}."
+    film = giysi_hafizasi(" ||| ".join(f"{bas} {x} Medium wide shot, eye-level. Natural film grain." for x in ("The girl and the grandfather walk.", cumle, "The girl laughs beside the grandfather.")))
+    f = film.split(" ||| ")
+    assert cumle in f[1], "yazarın cümlesi karede aynen kalır"
+    assert f[2].split("beside the grandfather. ")[1].split("Medium wide")[0].strip() == sonra
+    assert giysi_hafizasi(film) == film

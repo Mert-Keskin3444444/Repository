@@ -157,7 +157,7 @@ def _giysiler(prompt: str) -> str:
     kahraman, _, ozel, son, _ = yerlere_ayir(sahneler)
     if not kahraman:
         return prompt
-    from otonom_giyilen import _GIYSI, _TAKILAN, _gorunur, giyim
+    from otonom_giyilen import _GIYSI, _TAKILAN, _gorunur, duz_soz, giyim
 
     ikinciler, ucunculer = ikinci_ayir(sahneler)[1], ucuncu_ayir(sahneler)[1]
     cikan: dict[tuple[str, str], str] = {}          # (sahibi, giysi) -> alan kişi ya da ""
@@ -165,6 +165,7 @@ def _giysiler(prompt: str) -> str:
     takti: set[tuple[str, str]] = set()             # alan onu yalnız elinde tutmuyor, giydi
     for i, o in enumerate(ozel):
         kisiler = {_ad(t): t for t in (kahraman, ikinciler[i], ucunculer[i]) if t and _ad(t)}
+        o = duz_soz(o, kisiler)
         burada = {(ad, x) for ad, t in kisiler.items() for x in cikardigi(t, " ".join(y for z, y in kisiler.items() if z != ad), o)}
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
         for (sahibi, x), alan in list(cikan.items()):

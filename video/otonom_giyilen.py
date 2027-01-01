@@ -221,8 +221,52 @@ def _sifati(m: re.Match) -> str:
 _DUNKU = re.compile(rf"\b(?:it|them)\s+(?:back\s+)?(?:on|off){_DURUR}|\b(?:into|out\s+of)\s+(?:it|them)\b", re.I)
 
 
+# Giyme ve çıkarmanın başka sözleri, tanınan söze çevrilir. Yalnız okumak için: karenin metni yazarın sözüyle kalır.
+_GIYSILER = rf"(?:{'|'.join(_TAKILAN.values())})"
+_OBEK = rf"(?P<iye>the|an?|his|her|its|their)\s+(?:own\s+)?(?P<soz>(?:{_ARADA_OLMAZ}[\w'’-]+,?\s+){{0,4}}?{_GIYSILER})\b(?!['’-])"
+_KISI = r"(?P<kim>him|her|(?:the|his|her)\s+(?:(?!(?:and|with|of|in|into|on)\b)[\w-]+\s+){0,2}?[\w-]+)"
+_ONU_CIKARIR = (r"(?:lets?\s+it\s+(?:\w+\s+)?(?:fall|slip|slide|drop)|(?:drops|sheds|removes)\s+it|(?:lifts|slides|slips|takes|pulls|shrugs|peels|tugs)\s+it\s+off|(?:steps|slips|shrugs|wriggles|climbs)\s+out\s+of\s+it)\b")
+_TAC, _SOKAR, _SOYAR, _ACAR, _BIRAKIR, _KOLUNA, _KAPAR, _BASINA, _ILISTIRIR = (re.compile(x, re.I) for x in (
+    rf"\bcrown(?:s|ing)\s+{_KISI}\s+with\s+{_OBEK}",                                                                     # "She crowns him with the cap"
+    rf"\b(?:bundl|swaddl|snuggl)(?:es|ing)\s+{_KISI}\s+(?:up\s+)?(?:into|inside|in)\s+{_OBEK}",                         # "bundles the girl into his coat"
+    rf"\bhelp(?:s|ing)\s+{_KISI}\s+(?:(?:to\s+)?(?:take|slip|pull)\s+off|(?:to\s+)?remove|off\s+with|(?:slip\s+|step\s+)?out\s+of)\s+{_OBEK}",
+    rf"\b(?:unbutton|unzip|unbuckle|unfasten|undo|unti|unclasp|unstrap|loosen|open)(?:s|es)\s+{_OBEK}(?:\s*,)?\s+(?:and\s+)?(?:then\s+)?(?:\w+ly\s+)?{_ONU_CIKARIR}",
+    rf"\blet(?:s|ting)\s+{_OBEK}\s+(?:\w+ly\s+)?(?:fall|slip|slide|drop)\b(?!\s+(?:low|open|forward|down\s+over|over|askew|sideways)\b)",                  # "lets her coat slip from her shoulders"
+    rf"\b(?:fold|drap|sling|hang|carr)(?:s|es|ies|ing|ying)\s+{_OBEK}\s+(?:\w+ly\s+)?(?:over|on)\s+(?:his|her|one)\s+(?:own\s+)?(?:\w+\s+)?arm\b",       # "folds her coat over her arm"
+    rf"\b(?:pluck|swip|grab|nab|sweep|whisk|flick|yank|knock|lift|tug)(?:s|es|ing)\s+{_OBEK}\s+(?:right\s+|clean\s+)?(?:from|off)\s+(?=(?:his|her|its|the\s+(?:[\w-]+\s+){{0,2}}?[\w-]+['’]s)\s+(?:\w+\s+)?"
+    rf"(?:heads?|{_SAC}|shoulders|back|neck|face)\b)",                                                                      # "The eagle plucks the hat from her head"
+    rf"\b(?:pop|plop|plunk|plonk|plant|perch|clap|tuck|fold|wind|balanc|nestl)(?:s|es|ing)\s+(?={_OBEK}\s+(?:(?:\w+ly|back|down|low)\s+)?(?:on|onto|over|around|about)\s)",
+    rf"\b(?:pin|clip|fasten|attach|fix|hook|stick)(?:s|es|ning|ping|ing)\s+(?P<taki>(?:the|an?|his|her)\s+(?:{_ARADA_OLMAZ}[\w'’-]+,?\s+){{0,4}}?(?:{_TAKILAN['taki']}))\s+(?:on|onto|to)\s+"
+    r"(?P<kimin>his|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+['’]s)\s+(?:own\s+)?(?:[\w-]+\s+){0,2}?(?:chest|coat|jacket|uniform|shirt|dress|lapel|collar|vest|sweater|tunic|cardigan|blazer)\b"))      # "pins the medal to her coat"
+
+
+def duz_soz(ozel: str, kisiler: dict[str, str]) -> str:
+    """"The girl crowns him with her hat" -> "The girl puts her hat on his head": giyme ve çıkarma kalıplarının tanıdığı söz. İkinci çağrıda bir şey değişmez."""
+    def obek(m: re.Match) -> str:
+        return f"{m['iye']} {m['soz']}"
+
+    def onun(kim: str) -> str:
+        return {"him": "his", "her": "her"}.get(kim.lower(), f"{kim}'s")
+
+    def sokar(m: re.Match) -> str:                      # "The grandfather bundles the girl into her coat": kendi montunu giydirir
+        kim = next((ad for ad, t in kisiler.items() if re.search(rf"\b(?:{_adlari(ad, t)})\b", m["kim"], re.I)), "")
+        cins = {"him": "he", "her": "she"}.get(m["kim"].lower()) or _cinsi(kisiler.get(kim, ""))
+        baskasinin = m["iye"].lower() in ("his", "her") and cins and {"his": "he", "her": "she"}[m["iye"].lower()] != cins
+        return f"wraps {m['kim']} in {obek(m)}" if baskasinin else f"dresses {m['kim']} in {obek(m)}"
+
+    def soyar(m: re.Match) -> str:                      # "The grandfather helps the girl out of her coat": çıkaran kızdır
+        kim = {"him": "he", "her": "she"}.get(m["kim"].lower(), m["kim"])
+        return f"helps, and {kim} takes off {obek(m)}"
+
+    for kalip, yerine in ((_TAC, lambda m: f"puts {obek(m)} on {onun(m['kim'])} head"), (_SOKAR, sokar), (_SOYAR, soyar), (_ACAR, lambda m: f"takes off {obek(m)}"), (_BIRAKIR, lambda m: f"takes off {obek(m)}"), (_KOLUNA, lambda m: f"takes off {obek(m)}"),
+                          (_KAPAR, lambda m: f"takes {obek(m)} off "), (_BASINA, lambda m: "puts "), (_ILISTIRIR, lambda m: f"puts {m['taki']} on {m['kimin']} chest")):
+        ozel = kalip.sub(yerine, ozel)
+    return ozel
+
+
 def giyim(ozel: str, kisiler: dict[str, str], dun: str = "") -> list[Giyim]:
     """Sahnede sırasıyla giyilenler ve çıkanlar. dun: önceki sahnelerde adı geçen son giysi, "the cap"."""
+    ozel = duz_soz(ozel, kisiler)
     isler, cogullar, adlar = [], "".join(f"|{_adlari(ad, t)}" for ad, t in kisiler.items() if cogul(t)), "|".join(_adlari(ad, t) for ad, t in kisiler.items())
     onceki = daha_once = ""
     for cumle in _cumleler(ozel):
