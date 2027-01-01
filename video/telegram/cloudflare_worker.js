@@ -4473,7 +4473,7 @@ function hikayeIstegi(konu, stil, ayar, gecmis = [], ders = "") {
     (emir ? emirMetni(emir) : "") +
     (yontem && !(emir && emirMetni(emir).length > KISA_EMIR) ? `Konudaki iş buysa gerçekte böyle yapılır, olaylar ve sözler buna uyar; konu başka bir işi anlatıyorsa bu satırı yok say: ${yontem}\n` : "") +
     (emir ? "" : bilinenler(konu)) +
-    (gercek || soru ? "" : deyimSatiri(konu) + (emir?.yer || emir?.olaylar.length > 1 || yontem && soyutlar(konu)[0]?.huy ? "" : soyutSatiri(konu))) +
+    (gercek || soru ? "" : deyimSatiri(konu) + (emir?.yer || emir?.olaylar.length > 1 || ((x) => x && (yontem && x.huy || x.somut && ["doga", "asmr", "fener", "mini"].includes(tarzAnahtari(stil))))(soyutlar(konu)[0]) ? "" : soyutSatiri(konu))) +
     (gercek ? basrolHikaye(gercek) : soru ? soruSatiri(soru, doga) : cagSatiri(konu) + kisaKonu(konu, emir)) +
     (stil
       ? `Tarz: ${stil.ad} (${stil.yon})\n${stil.karakter ? `Kahraman sabit: ${stil.karakter}\n` : ""}`
