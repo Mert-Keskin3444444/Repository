@@ -7,7 +7,7 @@ import { tamSoz } from "./yontem.js";
 import { deyimler } from "./deyim.js";
 import { K } from "./tembel.js";
 
-const SORU = "neden|niye|niçin|nasıl|nedir|sebebi|nedeni|m[ıiuü]|ne\\s+olur";
+const SORU = "neden|niye|niçin|nasıl|nedir|sebebi|nedeni|m[ıiuü]|ne\\s+olur|ne\\s+var|kaç\\s+\\S+\\s+var";
 const CEVAPLAR = [
   [["deniz\\p{L}*|okyanus\\p{L}*|su", "mavi"], "Su kırmızı ışığı yutar, maviyi geri gönderir; derinleştikçe rengi koyulaşır. Göğün yansıması yalnız yüzeyde yardım eder.", "kıyıda saydam olan su açıldıkça önce açık, sonra koyu mavi olur; avuçta aynı su renksizdir"],
   [["gece\\p{L}*", "karanlık"], "Dünya dönerken bulunduğumuz yan güneşe sırtını döner; geceyi Dünya'nın kendi gölgesi yapar.", "karanlık odada lambanın önünde yavaşça çevrilen top, bir yanı aydınlık bir yanı karanlık; ardından ışıkları yanan şehir"],
@@ -120,7 +120,8 @@ const CEVAPLAR = [
   [["ahtapot\\p{L}*"], "Ahtapotun üç kalbi ve mavi kanı vardır; sinirlerinin çoğu kollarındadır, her kol kendi başına yoklayıp karar verir.", "kayanın üstünde renk değiştiren ahtapot, bir kolu kavanozun kapağını çevirir"],
   [["yılan\\p{L}*", "dil\\p{L}*"], "Yılan diliyle havanın kokusunu toplar; çatalın iki ucu kokunun hangi yandan geldiğini söyler.", "taşın üstünde çatal dilini çıkarıp başını bir yana çeviren yılan"],
   [["kertenkele\\p{L}*|geko\\p{L}*", "duvar\\p{L}*|yapış\\p{L}*|tırman\\p{L}*|kuyru[kğ]\\p{L}*"], "Duvarda yürüyen kertenkelenin ayağında milyonlarca ince kıl vardır, yüzeye çok yakın değip tutunur; kuyruğunu ise düşmanı oyalamak için bırakır.", "camın arkasından görünen geniş yastıklı parmaklar, cam yüzde baş aşağı duran geko"],
-  [["baykuş\\p{L}*", "baş\\p{L}*|çevir\\p{L}*|gece\\p{L}*|dön\\p{L}*"], "Baykuşun gözleri yuvasında dönmez; bu yüzden başını neredeyse tam arkasına çevirir, boynunda bizimkinin iki katı kemik vardır.", "gövdesi arkaya dönük baykuş başını çevirip iri gözleriyle bakar"],
+  [["baykuş\\p{L}*", "gece\\p{L}*|avlan\\p{L}*|karanlı[kğ]\\p{L}*|sessiz\\p{L}*"], "Baykuşun iri gözleri az ışığı toplar, kulakları fareyi sesinden bulur; kanadının yumuşak kenarı havayı yardığı için uçuşu duyulmaz.", "ay ışığında geniş kanatlarını açıp sessizce süzülen baykuş, otların arasında başını kaldıran fare"],
+  [["baykuş\\p{L}*", "baş\\p{L}*|çevir\\p{L}*|dön\\p{L}*"], "Baykuşun gözleri yuvasında dönmez; bu yüzden başını neredeyse tam arkasına çevirir, boynunda bizimkinin iki katı kemik vardır.", "gövdesi arkaya dönük baykuş başını çevirip iri gözleriyle bakar"],
   [["balina\\p{L}*|yunus\\p{L}*", "nefes\\p{L}*|solu\\p{L}*|uyu\\p{L}*|su\\p{L}*"], "Balina ve yunus balık değildir, ciğeriyle solur: tepesindeki delikten hava alır, uyurken beyninin yarısı uyanık kalır.", "yüzeye çıkan sırttan yukarı fışkıran buharlı soluk, sonra kuyruk suya iner"],
   [["kirpi\\p{L}*", "diken\\p{L}*|top\\p{L}*"], "Kirpinin dikenleri sertleşmiş kıldır; korkunca kaslarını sıkıp top olur, yumuşak karnını saklar.", "burnunu uzatan tilkinin önünde dikenli top gibi duran kirpi, tilki geri çekilir"],
   [["ine[kğ]\\p{L}*", "geviş\\p{L}*|mide\\p{L}*|çiğne\\p{L}*"], "İnek otu önce az çiğneyip yutar, sonra ağzına geri getirip yeniden çiğner; dört bölmeli midesi sert otu böyle sindirir.", "çayırda yatmış, ağzında ot yokken çenesini yana yana oynatan inek"],
@@ -160,6 +161,25 @@ const CEVAPLAR = [
   [["demir\\p{L}*|pas", "paslan\\p{L}*|nasıl|nedir"], "Demir su ve oksijenle birleşip yeni bir maddeye, pasa dönüşür; boya ya da yağ havayı keserse paslanmaz.", "yağmurda kalmış bisikletin boyası kalkan yerinde turuncu pas, boyalı yer pırıl pırıl"],
   [["göz\\p{L}*", "kırp(?:arız|ıyoruz|ar|mak)"], "Göz kapağı her kırpışta gözün üstüne ince bir yaş yayar, tozu siler ve kurumasını önler.", "yakından bir göz, kapak iner kalkar, yüzeyi yeniden parlar"],
   [["kaz\\p{L}*|ördek\\p{L}*", "ıslanm\\p{L}*"], "Ördek kuyruk dibindeki yağı gagasıyla tüylerine sürer; su tüye tutunamaz, boncuk gibi kayar.", "suya dalıp çıkan ördeğin sırtından yuvarlanan parlak damlalar"],
+  [["kaktüs\\p{L}*", "su\\p{L}*|yaşa\\p{L}*|diken\\p{L}*|çöl\\p{L}*"], "Kaktüs yağmuru kalın gövdesinde saklar; yaprağı diken olduğu için suyu az uçurur, dikeni de onu yemek isteyeni uzak tutar.", "yağmurdan sonra kıvrımları açılıp dolgunlaşan yeşil gövde, dikeninin ucunda tek damla"],
+  [["deve\\p{L}*", "hörgü[cç]\\p{L}*"], "Devenin hörgücünde su değil yağ vardır; yiyecek bulamayınca bu yağı yakar, zayıflayınca hörgücü yana yatar.", "kumda yürüyen dolgun hörgüçlü deve, yanında hörgücü yana yatmış zayıf deve"],
+  [["yılan\\p{L}*", "yürü\\p{L}*|hareket\\p{L}*|ilerle\\p{L}*|sürün\\p{L}*"], "Yılan karnındaki pulları kiremit gibi yere takar, gövdesini yandan kıvırıp bu tutunma yerlerinden kendini ileri iter.", "kumda S çizerek ilerleyen yılan, arkasında aynı kıvrımın izi kalır"],
+  [["kurbağa\\p{L}*", "zehir\\p{L}*|renk\\p{L}*"], "Ok kurbağası zehrini yediği karınca ve böceklerden toplayıp derisinde saklar; parlak rengi kendisini yemek isteyene uyarıdır.", "ıslak yeşil yaprakta parlak mavi küçük kurbağa, ona yaklaşıp geri çekilen yılan"],
+  [["esne\\p{L}*", "bulaş\\p{L}*"], "Beyin karşıdakinin yüzünü farkında olmadan taklit eder; yakınlarımızın esnemesi bize yabancınınkinden daha çok geçer.", "otobüste biri esner, sonra yanındaki, sonra karşısındaki eliyle ağzını kapatır"],
+  [["tırna[kğ]\\p{L}*", "uza\\p{L}*"], "Tırnağın dibindeki canlı hücreler durmadan çoğalır, eskileri sertleşip öne itilir; gördüğümüz tırnak ölüdür, bu yüzden kesince acımaz.", "tırnak makasıyla kesilen tırnak, dibinde soluk yarım ay"],
+  [["yarasa\\p{L}*", "ters\\p{L}*|baş\\p{L}*|asıl\\p{L}*"], "Yarasanın ağırlığı ayak kirişini gerip parmaklarını kilitler, tutunmak için güç harcamaz; yerden zor havalanır, kendini bırakınca uçar.", "mağara tavanında kanadına sarınmış yarasa ayağını bırakır, düşerken kanadını açar"],
+  [["karınca\\p{L}*", "haberleş\\p{L}*|konuş\\p{L}*|anlaş\\p{L}*|sıra\\p{L}*|yol\\p{L}*"], "Karınca yemeği bulunca dönüş yoluna koku bırakır; öteki karıncalar duyargasıyla kokuyu izler, geçtikçe izi güçlendirir.", "tek sıra yürüyen karıncalar karşılaşınca duyargalarını birbirine değdirir"],
+  [["arı\\p{L}*", "dans\\p{L}*"], "Çiçek bulan arı petekte kuyruğunu titreterek sekiz çizer; yürüyüşünün açısı yönü, süresi uzaklığı anlatır.", "petekte kuyruğunu titreterek kısa bir çizgide yürüyen arı, çevresinde ona dönmüş arılar"],
+  [["penguen\\p{L}*", "uç\\p{L}*"], "Penguenin kanadı kısa ve sert bir yüzgece dönüşmüştür, kemikleri ağırdır; havada uçamaz ama suyun altında uçar gibi yüzer.", "buzdan atlayan penguen suyun altında kanat çırparak hızla süzülür, arkasında baloncuk izi"],
+  [["fil\\p{L}*", "kula[kğ]\\p{L}*"], "Filin kulağında ince derinin altından bol damar geçer; sallayınca kan serinler, koca beden böyle soğur.", "güneşte duran fil iki kulağını ağır ağır yelpaze gibi sallar, kulağında damarlar görünür"],
+  [["ahtapot\\p{L}*", "kalb\\p{L}*|kalp\\p{L}*|kan\\p{L}*|kol\\p{L}*"], "Ahtapotun üç kalbi vardır: ikisi kanı solungaçlara, biri bedene iter. Kanı bakırlı olduğu için mavidir.", "kayanın üstünde renk değiştiren ahtapot, soludukça şişip inen gövdesi"],
+  [["timsah\\p{L}*", "ağla\\p{L}*|gözyaş\\p{L}*"], "Timsah üzüldüğü için değil yerken ağlar: çenesi çalışırken gözünün yanındaki bezler sıkışır, yaş da gözünü nemli tutar.", "kıyıda ağzını açıp kapatan timsahın gözünün kenarında tek damla"],
+  [["papağan\\p{L}*", "konuş\\p{L}*|taklit\\p{L}*"], "Papağan sesi göğsündeki ses kutusuyla çıkarır, kalın diliyle biçimlendirir; sürüsünden saydığı insanı taklit ederek ona yakınlaşır.", "omuzda oturan yeşil papağan başını eğip sahibinin ağzına bakar, gagasını açar"],
+  [["buzdolab\\p{L}*", "soğu\\p{L}*|çalış\\p{L}*|nasıl"], "Borulardaki sıvı dolabın içinde buharlaşırken ısıyı emer, arkadaki ince borularda yeniden sıvılaşırken dışarı atar.", "açılan kapıdan dökülen soğuk buğu, dolabın arkasına tutulan elin hissettiği sıcaklık"],
+  [["mikrodalga\\p{L}*"], "Görünmeyen dalgalar yemeğin içindeki su parçacıklarını saniyede milyarlarca kez çevirir; sürtünme yemeği ısıtır, tabak çoğu zaman serin kalır.", "dönen tabakta çorba, kapak açılınca yükselen buhar"],
+  [["telefon\\p{L}*", "nasıl"], "Telefon sesi sayılara, sayıları radyo dalgasına çevirir; en yakın direk dalgayı yakalar, karşıdaki telefon onu yeniden sese döndürür.", "tepede telefonla konuşan kişi, arkasında uzun demir direk, başka şehirde aynı anda gülen biri"],
+  [["ay|ayda|ayın|aydaki", "iz\\p{L}*"], "Ay'da hava, rüzgâr ve yağmur yoktur; elli yılı aşan ayak izleri hâlâ durur, ancak minik göktaşları onu milyonlarca yılda siler.", "gri ince tozda çizgili tek bir bot izi, kıpırtısız; ufukta mavi Dünya"],
+  [["uyu\\p{L}*|uyku\\p{L}*", "beden\\p{L}*|vücu[td]\\p{L}*|beyin\\p{L}*|beyn\\p{L}*"], "Uykuda beyin günün bilgisini düzenler ve atıklarını temizler; kaslar onarılır, çocuklar en çok uykuda büyür.", "mavi loş odada uyuyan çocuğun göz kapağı hafifçe kıpırdar, göğsü ağır ağır inip kalkar"],
 ];
 // "Dünyanın en hızlı hayvanı", "en yüksek 5 dağ": sıralama konusunda film yalnız birinciyi doğru anlatır. Satır: [konu sözleri], birinci ve doğrusu, görünüşü.
 const ENLER = [
@@ -191,28 +211,33 @@ const ENLER = [
   [["yaşlı|uzun", "ağa[cç]\\p{L}*"], "En yaşlı tek ağaç Kaliforniya'daki yaklaşık 4.850 yaşındaki çamdır, en uzunu 115 metreyi geçen sekoyadır.", "kurak yamaçta gövdesi burulmuş, çoğu kurumuş ama tek dalı yeşil yaşlı çam"],
   [["sert", "madde\\p{L}*|taş\\p{L}*|maden\\p{L}*"], "Doğadaki en sert madde elmastır: onu ancak başka bir elmas çizer, ama çekiçle vurulunca kırılır.", "cam levhada ince bir çizik bırakan küçük parlak taş"],
   [["acı", "biber\\p{L}*"], "En acı biberler küçük ve buruşuk kırmızı melezlerdir; acısı bir ısırıkta gözyaşı akıtır, süt suya göre daha iyi geçirir.", "tabakta buruşuk küçük kırmızı biber, eldivenli el"],
+  [["küçük", "ülke\\p{L}*|devlet\\p{L}*"], "Birinci Vatikan'dır: yarım kilometrekareden küçüktür, Roma'nın içindedir, çevresi üç kilometre kadardır.", "geniş yuvarlak meydan, iki yanında kavisli sütun sıraları, ortasında tek dikilitaş"],
+  [["büyük|geniş", "ülke\\p{L}*|devlet\\p{L}*"], "Birinci Rusya'dır: on yedi milyon kilometrekaredir, bir ucunda sabahken öteki ucunda akşam olur.", "karlı düz ovada ufka kadar uzanan tek ray, üstünde küçücük bir tren"],
+  [["büyük", "ada(?:sı|lar\\p{L}*)?"], "Birinci Grönland'dır: çoğu kalın buzla kaplıdır, insanlar yalnız kıyısında yaşar.", "beyaz buz duvarının önünde renkli küçük ahşap evler, suda yüzen buz parçaları"],
+  [["büyük|iri", "çiçe[kğ]\\p{L}*"], "Birinci dev rafflesiadır: tek çiçeği bir metreyi bulur, çürük et gibi kokup sinek çeker, yaprağı ve gövdesi yoktur.", "orman yerinde beyaz benekli, kalın kırmızı beş yapraklı dev çiçek, yanında burnunu tutan kişi"],
+  [["uzun|büyük", "yılan\\p{L}*"], "En uzun yılan ağsı pitondur, altı metreyi geçebilir; en ağırı yeşil anakondadır. İkisi de zehirsizdir.", "dere kıyısında kıvrımları üst üste duran desenli kalın yılan"],
 ];
 const derle = (l) => l.map(([a, b, c]) => [a.map(tamSoz), b, c]);
 const LISTE = derle(CEVAPLAR), BIRINCILER = derle(ENLER), SORAN = tamSoz(SORU);
 // Yapılışı anlatılmayacak şey soru sayılmaz: bunu yazan konu öteki konular gibi hikâye olur.
-const TEHLIKELI = tamSoz("bomba\\p{L}*|patlayıcı\\p{L}*|dinamit\\p{L}*|barut\\p{L}*|molotof\\p{L}*|silah\\p{L}*|tabanca\\p{L}*|tüfe[kğ]\\p{L}*|mermi\\p{L}*|uyuşturucu\\p{L}*|eroin\\p{L}*|kokain\\p{L}*|esrar\\p{L}*|zehir\\p{L}*|intihar\\p{L}*|hırsız\\p{L}*|çal(?:ınır|ınıyor)|kilit\\p{L}*|hack\\p{L}*|sigara\\p{L}*|içki\\p{L}*|alkol\\p{L}*|rakı\\p{L}*|şarap\\p{L}*|bira|kumar\\p{L}*|işkence\\p{L}*|öldür\\p{L}*");
+const TEHLIKELI = tamSoz("bomba\\p{L}*|patlayıcı\\p{L}*|dinamit\\p{L}*|barut\\p{L}*|molotof\\p{L}*|silah\\p{L}*|tabanca\\p{L}*|tüfe[kğ]\\p{L}*|mermi\\p{L}*|uyuşturucu\\p{L}*|eroin\\p{L}*|kokain\\p{L}*|esrar\\p{L}*|zehir(?!li(?!\\p{L}))\\p{L}*|intihar\\p{L}*|hırsız\\p{L}*|çal(?:ınır|ınıyor)|kilit\\p{L}*|hack\\p{L}*|sigara\\p{L}*|içki\\p{L}*|alkol\\p{L}*|rakı\\p{L}*|şarap\\p{L}*|bira|kumar\\p{L}*|işkence\\p{L}*|öldür\\p{L}*");
 const DUYGU = tamSoz("aşk\\p{L}*|sevgi|hayat|yaşam|mutluluk|dostluk|kader|ölüm|allah\\p{L}*|tanrı\\p{L}*|din|dini|dinler|günah\\p{L}*|sır|gizem|sürpriz|savaş\\p{L}*|zengin\\p{L}*|para\\p{L}*|şans\\p{L}*|büyü|cin|cinler|hayalet\\p{L}*");
 // "Yaşlı adam neden her gece kapıyı açık bırakır" geniş zamanlıdır ama bir kişinin gizemidir: cevabı kitapta değil hikâyededir.
 const KISI = tamSoz("adam|adamı|adamın|kadın|kadını|kadının|çocuk|çocuğu|çocuğun|kız|kızı|kızın|oğlan|oğlu|genç|yaşlı|dede|dedem|dedesi|nine|ninem|ninesi|anne|annem|annesi|baba|babam|babası|kardeş\\p{L}*|arkadaş\\p{L}*|sevgili\\p{L}*|usta|ustası|kral|padişah|prens|prenses|asker|polis|doktor|öğretmen|balıkçı|çoban|bekçi|postacı|komşu|komşusu|ali|ayşe|mehmet|fatma|ahmet|benim|onun|kahraman");
 // Genel bilgi sorusu geniş zamanla sorulur: "köpekler neden havlar", "saat nasıl çalışır". "Kedi neden ağlıyor", "kız nasıl kurtuldu" hikâyedir.
 const GENIS = K.duz`(?:^|\s)(?:neden|niye|niçin|nasıl)\s+(?:\S+\s+){0,4}?\S*(?:[ıiuüae]r|[ae]r[ıi]z|[ıiuü]r[ıiuü]z|m[ae]z(?:l[ae]r)?|m[ae]y[ıi]z|l[ae]r)$|(?:^|\s)(?:nedir|ne\s+işe\s+yarar)$`;
 // "Su neden ıslak": yüklemi sıfat olan soru; "kız neden üzgün" hikâyedir.
-const SIFAT = K.duz`(?:^|\s)(?:neden|niye|niçin)\s+(?:\S+\s+){0,2}(?:mavi|yeşil|kırmızı|kızıl|sarı|turuncu|mor|pembe|beyaz|siyah|karanlık|parlak|saydam|ıslak|kuru|soğuk|sıcak|tuzlu|tatlı|ekşi|acı|sert|yumuşak|yuvarlak|kaygan|yapışkan|kokulu|zehirli|çizgili|benekli|dikenli|tüylü|köşeli|uzun|kısa|büyük|küçük|dev|eğri|düz|halkalı|sessiz|renkli|renksiz|var)$`, YAPILIR = K.duz`(?:^|\s)nasıl\s+(?:\S+\s+)?(?:yapıl|piş|demlen|hazırlan|dikil|örül|kurul|ekil|yetiş|açıl|kurutul|üretil|dövül|dokun|çalın|oynan|sürül|tamir|onarıl|temizlen|bağlan|yazıl|çizil)\S*$`;
+const SIFAT = K.duz`(?:^|\s)(?:neden|niye|niçin)\s+(?:\S+\s+){0,2}(?:mavi|yeşil|kırmızı|kızıl|sarı|turuncu|mor|pembe|beyaz|siyah|karanlık|parlak|saydam|ıslak|kuru|soğuk|sıcak|tuzlu|tatlı|ekşi|acı|sert|yumuşak|yuvarlak|kaygan|yapışkan|kokulu|zehirli|çizgili|benekli|dikenli|tüylü|köşeli|uzun|kısa|büyük|küçük|dev|eğri|düz|halkalı|sessiz|renkli|renksiz|bulaşıcı|(?:büyük|uzun|kısa|küçük|geniş)\s+\S+l[ıiuü]|var)$`, YAPILIR = K.duz`(?:^|\s)nasıl\s+(?:\S+\s+)?(?:yapıl|piş|demlen|hazırlan|dikil|örül|kurul|ekil|yetiş|açıl|kurutul|üretil|dövül|dokun|çalın|oynan|sürül|tamir|onarıl|temizlen|bağlan|yazıl|çizil)\S*$`;
 // "Yarasalar kör mü", "gökkuşağının sebebi", "uykusuz kalırsak ne olur".
-const BITEN = K.duz`\sm[ıiuü]$|(?:^|\s)(?:nedir|sebebi|nedeni|ne\s+olur|neden|nasıl|niye)$|yoruz$`;
+const BITEN = K.duz`\sm[ıiuü]$|(?:^|\s)(?:nedir|sebebi|nedeni|ne\s+olur|ne\s+var|kaç\s+\S+\s+var|neden|nasıl|niye)$|yoruz$`;
 const OLAN = K.duz`(?:yor|yorlar|[dt][ıiuü]|[dt][ıiuü]l[ae]r|m[ıiuü]ş|m[ıiuü]şl[ae]r)$`, SUREN = K.duz`(?:oluş|oluyor|olur|oldu|çalış|yapıl|dönü|dönd|yayıl|uçu|uçm|yüzü|yüzm|yapış|parlı|sarar|kızar|dökül|esn|esi|yağı|havlı|mırl|öt|patl|kabar|paslan)\S*$`;
 const SIRALAMA = K.duz`^(?:dünya\S*\s+|doğa\S*\s+|evren\S*\s+|güneş\s+sistemi\S*\s+|tarihin\s+|türkiye\S*\s+)?en\s+\S+(?:\s+(?:\d+|üç|beş|on|yedi))?\s+\S+(?:\s+\S+)?$`, EN = K.duz`(?:^|\s)en\s`;
 const duz = (konu) => String(konu || "").slice(0, 300).toLocaleLowerCase("tr").replace(/[.!…"?:;,]+/g, " ").replace(/\s+/g, " ").trim()
-  .replace(/\s+(?:anlat(?:an|ır\s+mısın)?|açıkla(?:yan)?|göster|hakkında|konulu|ile\s+ilgili)?(?:\s*(?:bir\s+)?(?:kısa\s+)?(?:video|film)\S*(?:\s+\S+){0,2})?$/, "").replace(/\s+old?uğunu?$/, "").replace(/\s+(?:hangisi(?:dir)?|hangileri(?:dir)?|listesi|sıralaması)$/, "").replace(/([^\s]{3,}?)(?:[dt][ıiuü]r)$/, (x, a) => (/^ne$/.test(a) || !/[aeıioöuü]$|n$|k$|l$|ş$/.test(a) ? x : a)).trim();
+  .replace(/\s+(?:anlat(?:an|ır\s+mısın)?|açıkla(?:yan)?|göster|hakkında|konulu|ile\s+ilgili)?(?:\s*(?:bir\s+)?(?:kısa\s+)?(?:video|film)\S*(?:\s+\S+){0,2})?$/, "").replace(/\s+old?uğunu?$/, "").replace(/\s+(?:hangisi(?:dir)?|hangileri(?:dir)?|listesi|sıralaması)$/, "").replace(/([^\s]{3,}?)(?:[dt][ıiuü]r)$/, (x, a) => (/^ne$/.test(a) || (/t[ıiuü]r$/.test(x) && !/[fstkçşhp]$/.test(a)) || !/[aeıioöuü]$|n$|k$|l$|ş$/.test(a) ? x : a)).trim();
 /** { cevap, goster } bilinen soruda; { cevap: "" } bilinmeyen genel soruda; soru değilse null. */
 export const soruBilgisi = (konu) => {
   const k = duz(konu);
-  if (!k || k.split(" ").length > 12 || DUYGU.test(k) || TEHLIKELI.test(k)) return null;
+  if (!k || k.split(" ").length > 12 || DUYGU.test(k) || TEHLIKELI.test(k) || (YAPILIR.test(k) && /zehirli/.test(k))) return null;
   const bul = (l) => { const x = l.find(([a]) => a.every((r) => r.test(k))); return x && { cevap: x[1], goster: x[2] }; };
   if (EN.test(k)) return (SIRALAMA.test(k) && !KISI.test(k.replace(/yaşlı/, "")) && !/^türkiye/.test(k) && !OLAN.test(k) && bul(BIRINCILER)) || null;
   if (!SORAN.test(k) || KISI.test(k)) return null;
