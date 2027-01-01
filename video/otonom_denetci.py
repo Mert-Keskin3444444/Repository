@@ -129,7 +129,7 @@ _IKIYE_BOLUNUR = re.compile(r"\b(?:snap|break|broke|split|crack|tear|torn|cut|sa
 _BASKA_ESYA = r"two|three|four|both|pair|another|second|other|twin|identical|matching|every|each|many|several|dozens|hundreds|rows?|piles?|stacks?|shel(?:f|ves)"
 _YANSIMA = re.compile(r"\b(?:mirror\w*|reflect\w*|photo\w*|pictures?|paint\w*|posters?|drawing|murals?|screens?|copy|copies|replicas?|duplicat\w*)\b", re.I)
 _YOK = re.compile(r"\b(?:lost|missing|gone|without|empty|vanish\w*|disappear\w*|search\w*|look\w* for|remember\w*|memor\w+|dream\w*|sinks?|sank|sinking|buried|bur(?:y|ies)|"
-                  r"hidden|hid(?:es|ing)?|inside (?:his|her|its|their)|pockets?|swallow\w*|fall\w*|fell|drop\w*|slip\w*|toss\w*|throw\w*|threw|hurl\w*|snatch\w*|swept|shatter\w*|"
+                  r"hidden|hid(?:es|ing)?|inside (?:his|her|its|their)|pockets?|swallow\w*|fall\w*|fell|drop\w*|slip(?!per)\w*|toss\w*|throw\w*|threw|hurl\w*|snatch\w*|swept|shatter\w*|"
                   r"break\w*|broke\w*|explod\w*|melt\w*|burn\w*|tear\w*|torn)\b", re.I)
 _BASKA_CANLI = (r"another|others|each other|twins?|doubles?|rivals?|mates?|companions?|partners?|mother|father|parents?|siblings?|brothers?|sisters?|bab(?:y|ies)|cubs?|"
                 r"cal(?:f|ves)|chicks?|hatchlings?|nestlings?|kittens?|pupp(?:y|ies)|pups?|kits?|foals?|fawns?|lambs?|eggs?|flocks?|herds?|packs?|schools?|pods?|swarms?|"
@@ -494,6 +494,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
                   r"hero|sailor|clown|puppet|monk|wizard|beggar|general|warrior|student|conductor|champion|ballerina|pirate|knight)\b(?!['’])(?!\s+(?:who|"
                   r"walks|runs|sits|stands|comes)\b)",
                   r"\1 that", ozel, flags=re.I)          # "It cries like a child" (fok yavrusu, 1 Ocak): benzetmedeki çocuk karede değildir
+    bas = re.sub(r"\b(?:Viking|Samurai|Roman|Aztec|Spartan)(?=\s+(?:age|era|times|ship|longship|village|hall|camp|settlement|empire|city|temple|boat|harbou?r)\b)", "old", bas, flags=re.I)          # "a beach in the Viking age" (1 Ocak)
     if re.search(r"\bchess", f"{bas} {ozel}", re.I):          # "He moves the knight": satranç taşıdır, kişi ve el soruları düşmesin
         ozel = re.sub(r"\b((?:the|his|her|an?|their|one|two|last) (?:\w+ )?)(?:king|queen|knight|bishop|rook|pawn)(s?)\b", r"\1piece\2", ozel, flags=re.I)
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
@@ -505,6 +506,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    if ikinci and _insan(ikinci) == 1:          # "A yellow boot appears below the edge, then a hand in a grey glove" (dağcı ve arkadaşı, 1 Ocak): çekilen arkadaşınındır
+        ozel = re.sub(r"\b(?:an?)\s+(?:[\w-]+\s+)?(?:boot|shoe|glove|hand|arm|foot|head)(?=\s+(?:in\s+an?\s+(?:[\w-]+\s+)?(?:glove|mitten|sleeve)\b|(?:\w+ly\s+)?(?:appears|emerges)\b))", "it", ozel, flags=re.I)
     if ikinci and _insan(ikinci) == 1:          # "The two climbers plant the flag": kahramanla arkadaşıdır
         ozel = _IKISI_DE.sub(lambda m: f"{m[1]}both" if m[2].lower() in _IKILININ_ADI or re.search(rf"\b{m[2]}\b", f"{(k._cumleler(bas) or [''])[0]} {ikinci}", re.I) else m[0], ozel)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
@@ -1520,7 +1523,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
 
 
 # otonom_giyilen'in yazdığı cümle: "The courier wears the glossy red motorcycle helmet." (1 Ocak). Ana eşya olmayan giysi, hele yan kişinin şapkası, hiç sorulmuyordu.
-_GIYDIRILEN_CUMLE = re.compile(r"^The (?P<kim>[\w'-]+) wears the (?P<liste>[^.]+)\.$")
+_GIYDIRILEN_CUMLE = re.compile(r"^The (?P<kim>[\w'-]+) (?:wears|is wrapped in) the (?P<liste>[^.]+)\.$")
 
 
 def _giyilen_sorulari(bas: str, ozel: str, ikinci: str, nesne: str) -> list[tuple[str, str | int, bool]]:
