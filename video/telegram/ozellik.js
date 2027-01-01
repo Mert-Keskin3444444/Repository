@@ -6,6 +6,7 @@
  */
 import { internette } from "./arama.js";
 import { ANA, baglanti, ciz, dugme, e, gecmisOku, gun, ist, izlemeAdresi, kisa, para, say, tarih, uretimOku, uretiyorMu, yuzde } from "./panel.js";
+import { hatirlatma, vakitSozu } from "./hatirlat_sozu.js";
 import { OZELLIKLER } from "./ozellik_liste.js";
 import { gundemOku } from "./trend.js";
 
@@ -35,9 +36,10 @@ export function ozellikKusuru(x) {
 }
 
 const VAKIT = /(?:(bugün|yarın)|(\d{1,2})[./](\d{1,2})(?=\s+(?:saat\s+)?\d{1,2}[:.']))?\s*(?:saat\s+)?(\d{1,2})(?:[:.](\d\d)|\s*['’]\s*[dt][ae])(?!\d)/iu;
-/** "18:30 videoya bak", "yarın 9'da ara", "30.12 09:00 yükle": { ts, metin }. Saat yoksa null. Geçmiş saat yarın demektir. */
+/** "18:30 videoya bak", "yarın 9'da ara", "30.12 09:00 yükle", "2 saat sonra ara", "cuma akşamı ara": { ts, metin }. Vakit yoksa null. Geçmiş saat yarın demektir. */
 export function vakitOku(yazi, simdi = Date.now()) {
-  const m = String(yazi).match(VAKIT);
+  const m = String(yazi).match(VAKIT), h = m?.[2] ? null : hatirlatma(yazi, simdi) || vakitSozu(yazi, simdi);
+  if (h?.ts) return { ts: h.ts, metin: h.her ? `her ${h.her > 1 ? "hafta" : "gün"} ${h.metin}`.trim() : h.metin };
   if (!m || Number(m[4]) > 23 || Number(m[5] || 0) > 59) return null;
   const t = ist(simdi), gunu = (yil) => (m[2] ? Date.UTC(yil, m[3] - 1, m[2]) : Date.UTC(yil, t.getUTCMonth(), t.getUTCDate() + (/^y/i.test(m[1] || "") ? 1 : 0)));
   const ts = (yil) => gunu(yil) + (Number(m[4]) * 60 + Number(m[5] || 0) - 180) * 60000;
@@ -95,7 +97,8 @@ function elVer(ad, x, o, durum, altta = false) {
       o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: `🧩 ${x.ad}: ${yazi}\nBu mesaja yanıt yaz.`, reply_markup: { force_reply: true, ...(ornek && { input_field_placeholder: kisa(`Örn: ${ornek}`, 60) }) } }),
     bildir: async (satirlar, tuslar = []) => {
       if (!(await hak(ad, "mesaj", GUNLUK_MESAJ))) return false;
-      await ciz({ ...o, messageId: null }, govde(x, satirlar), [...sirala(tuslar), [kendiDugmesi("👀 Aç")]]);
+      // Hatırlatmanın saatini Mert seçti: sessiz saatte de öter. Öteki özellikler sessiz saate uyar.
+      await ciz({ ...o, messageId: null, ...(ad === "hatirlatici" && { acil: true }) }, govde(x, satirlar), [...sirala(tuslar), [kendiDugmesi("👀 Aç")]]);
       return true;
     },
     oku: async (varsayilan = null) => (kayitli = await oku(o, kendi, varsayilan)) && structuredClone(kayitli),
@@ -173,7 +176,7 @@ export async function ozellikKomutu(cmd, parts, o) {
 export async function ozellikYaniti(o, istem, metin) {
   const [ad, x] = hepsi.find(([, y]) => y.yanit && String(istem || "").startsWith(`🧩 ${y.ad}: `)) || [];
   if (!x || metin.startsWith("/")) return false;
-  await x.yanit(elVer(ad, x, o, await oku(o, DURUM, {}), true), metin.trim().slice(0, 1000));
+  await x.yanit(elVer(ad, x, o, await oku(o, DURUM, {}), true), metin.trim().slice(0, 1000), String(istem));
   return true;
 }
 
