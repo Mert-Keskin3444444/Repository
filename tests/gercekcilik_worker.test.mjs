@@ -1436,3 +1436,25 @@ test("bel planında iş yapan iki kişinin ikisi de karededir; sürünen ve uzak
   for (const [x, k] of [["He folds the letter and looks at the fire", null], ["The little boy pulls the soft blanket around his shivering body", COCUK]]) assert.doesNotMatch(son(x, k), /both faces in the frame/, x);
   assert.match(son("He hands the warm bread to the little boy", COCUK, "Waist-up medium shot of him and the little boy, 50mm lens"), /shot of him and the little boy, 50mm lens\./);
 });
+
+test("kaybolan köpek öğretmen ikinci alanını alsa da her sahnede kendi tarifiyle gelir; koridordaki final bahçeye çekilmez (274. deneme)", () => {
+  const sahneler = [
+    { yer: "", prompt: "He kneels slowly toward the thick bushes on the left, his hands trembling slightly as he reaches for the dog food packet. His hazel eyes are fixed on the dark leaves. The silver foil crinkles softly under his touch. Three-quarter front tracking shot showing the whole face, 50mm lens, handheld shot." },
+    { yer: "Inside the overgrown school garden corner", prompt: "He reaches into the dark thicket, his arms extending to pull the shivering dog toward his chest. The dog, a small golden retriever with matted fur and wet nose, leans heavily into his cobalt blue sweater. His face softens with relief. Close-up of the face, 50mm lens, handheld shot, gentle push-in." },
+    { yer: "Inside the school corridor", prompt: "He walks through the crowded hallway, both of his arms wrapped tightly around the sleeping dog. The teacher stops in her tracks, looking directly into his eyes with a warm, bright smile. His shoulders relax. Waist-up medium shot, 50mm lens, handheld shot, tracking shot moving backward in front of him." },
+  ];
+  const r = olc(paket({
+    karakter: "A 10-year-old boy with messy chestnut hair, pale skin, and wide hazel eyes, wearing a cobalt blue wool sweater with a high ribbed collar, dark charcoal cotton trousers, and worn brown leather boots",
+    ikinci: { ad: "the teacher", tarif: "A kind woman in her 40s, with soft wavy blonde hair, wearing a sage green linen blouse and beige trousers." },
+    dunya: "Exterior of a school courtyard with overgrown green bushes and damp stone paths. The school building stands on the right, the dense shrubbery lies on the left. A pale grey sky hangs over a misty morning.",
+    nesne: { ad: "the dog food packet", tarif: "a small crinkled silver foil packet with faded red edges, palm-sized" },
+    sahneler: sahneler.map((x) => ({ ara: "", seslendirme: "Herkes başka yöne bakarken o sessizce arıyordu.", ...x })),
+  }), "duygu", "Kimsenin görmediği sessiz çocuk, okulun kaybolan köpeğini tek başına bulup geri getirir");
+  const [bir, iki, uc] = r.sahneler.map((x) => x.prompt);
+  assert.ok(!/character: the dog/.test(bir), bir); // mama paketi köpeğin kendisi değildir
+  for (const x of [iki, uc]) assert.match(x, /character: the dog, a small golden retriever with matted fur and wet nose/);
+  assert.match(iki, /\. Exterior of a school courtyard/);
+  assert.match(uc, /\. Inside the school corridor/);
+  assert.match(uc, /Third character: the teacher, a kind woman/);
+  assert.ok(!r.kusurlar.includes("hikâye ana mekâna hiç dönmüyor"), r.kusurlar.join("; "));
+});

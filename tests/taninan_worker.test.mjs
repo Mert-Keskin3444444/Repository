@@ -176,6 +176,11 @@ test("Türkiye'nin bilinen yeri kendi görünüşüyle tarif edilir, benzer söz
   for (const konu of ["Boğazında lokma kalan adam", "Boğaziçi Üniversitesi öğrencisi", "Efe zeybek oynuyor", "Vana kapatan usta", "Peri çiçeği suluyor", "Ağrı kesici içen adam", ""]) assert.equal(yerGorunumu(konu), "", konu);
 });
 
+test("şehir ve dünya yerleri kendi görünüşüyle tarif edilir; oralı kişi, maç ve benzer söz yer sayılmaz (48. paket)", () => {
+  for (const [konu, iz] of [["İzmir'de saat kulesi", /clock tower/], ["Trabzon yaylasında sis", /tea bushes and spruce/], ["Diyarbakır'da karpuz satan çocuk", /basalt city walls/], ["Yerebatan'da fısıltı", /stone columns rising/], ["Paris'te kaybolan çocuk", /zinc roofs/], ["Venedik'te gondolcu", /green canals/], ["Mısır'da deve", /pyramids/], ["Sahra çölünde bedevi", /sand dunes/], ["Sibirya'da yalnız yaşayan kadın", /birch and larch/], ["Kuzey kutbunda fok", /sea ice/], ["Çin Seddi'nde bekçi", /watchtowers/]]) assert.match(yerGorunumu(konu), iz, konu);
+  for (const konu of ["Mısır patlatan çocuk", "Mısırlı prenses", "Bodrum kattaki sır", "Balatayı değiştiren usta", "Amazon kargosu bekleyen kadın", "Karşıma çıkan adam", "Trabzonspor maçı", "Japonya maçı", "Paris maçı", "Petrol bulan adam", "Rizeli dede", "Konyalı aşçı", "Sahra hastanesi", "Roman okuyan kız", "Kapadokyalı usta"]) assert.equal(yerGorunumu(konu), "", konu);
+});
+
 test("masal kahramanı kendi görünüşüyle gelir; çıplak kral giyiniktir, telifli kahramanın adı değişir", () => {
   for (const [konu, iz] of [["Pinokyo yalan söylüyor", /wooden puppet/], ["Rapunzel saçını sarkıtıyor", /golden braid/], ["Bremen mızıkacıları", /gray donkey/], ["kral çıplak", /long white undershirt/], ["üç küçük domuz", /piglets/], ["fareli köyün kavalcısı", /half red/], ["don kişot değirmene saldırıyor", /lance/], ["alice harikalar diyarında", /white rabbit/]]) assert.match(cagGorunumu(konu), iz, konu);
   for (const konu of ["Kaval çalan çoban", "alis okula gidiyor", "kralın yeni arabası", "robinson caddesi", "külkedisi filmini izleyen kız"]) assert.equal(cagGorunumu(konu), "", konu);
