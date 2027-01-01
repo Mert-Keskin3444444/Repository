@@ -4,6 +4,7 @@
 // gerçektir. Üçü eskiden körlemesine yan yana geliyordu: "Genç bir postacı, eski bir saat kulesinin tepesinde ürküp kaçan beyaz bir atı
 // sakinleştirmeye çalışıyor" (31 Aralık). Olay artık yalnız geçebileceği yerde geçer, ağır iş çocuğa düşmez, işin sebebi cümlede yazar.
 // Kişi: [ad, gücü (2 yetişkin, 1 çocuk), bulunmayacağı yerler].
+import { K } from "./tembel.js";
 const KARADA = "col gecit vadi volkan degirmen maden yayla bag kuru", DAGDA = "iskele sahil tersane liman";
 const KAHRAMANLAR = [
   ["Yaşlı bir saat ustası", 2], ["Genç bir dağ rehberi", 2, DAGDA], ["Emekli bir deniz feneri bekçisi", 2, KARADA], ["Genç bir tren makinisti", 2, "kutup yayla"], ["Köyün genç veterineri", 2, "maden"],
@@ -182,7 +183,7 @@ export const HAMLELER = [
 // köpeğe doğru sürünür" (31 Aralık). Şartın işi o yerde, o kişilerle gerçekten yapılabilen TEK iştir. kisi: yapay zekâ susarsa konu bunlardan kurulur.
 const SARTLI_ISLER = [
   {
-    sart: /iki insan ve bir hayvan/,
+    sart: K.duz`iki insan ve bir hayvan`,
     kisi: ["Genç hamal, küçük kardeşi ve", "Yaşlı seyyah, torunu ve", "Kadın tüccar, küçük oğlu ve", "Genç çırak, yaşlı ustası ve", "Yaşlı çoban, genç kızı ve"],
     yer: "eski kentin taş sokağında ",
     is: [
@@ -201,7 +202,7 @@ const SARTLI_ISLER = [
     ],
   },
   {
-    sart: /tek bir yetişkin/,
+    sart: K.duz`tek bir yetişkin`,
     kisi: ["Kadın balıkçı", "Köyün marangozu", "Genç bir baba", "Yorgun bir öğretmen", "Kadın bahçıvan", "Genç kunduracı"],
     yer: "",
     is: [
@@ -212,7 +213,7 @@ const SARTLI_ISLER = [
     ],
   },
   {
-    sart: /çocuk ya da yaşlı/,
+    sart: K.duz`çocuk ya da yaşlı`,
     kisi: ["10 yaşındaki çırak", "12 yaşındaki çoban kız", "70 yaşındaki değirmenci", "68 yaşındaki çömlekçi kadın", "75 yaşındaki taş ustası"],
     yer: "",
     son: "; sonunda iki komşusu gelir, işi birlikte bitirirler", // "son anda yardımına koşar" yazılınca komşular işi bırakıp kahramanı kurtarıyor, iş yarım kalıyordu (116 ve 118. denemeler)
@@ -275,7 +276,7 @@ export const GERCEKLIK =
 export const YALIN_KONU =
   '6-16 kelimelik TEK yalın Türkçe cümle: kim, nerede, gözle görülen hangi TEK işi yapıyor ("[kim], [nerede] [neyi] [neyle] [yapar]"). On yaşındaki çocuk bir duyuşta gözünde canlandırır; iş günlük fiille söylenir, sonucu gerçek hayattaki gibidir. ' +
   '"-arak", "-ıp", "-ken" ile ikinci iş, açıklama ya da dönüm noktası eklenmez: engeli ve sürprizi senaryo kurar';
-const BAGLI_IS = /(?<!\p{L})(?!(?:kitap|sahip|garip|rakip|erken|yelken|diken|neden|aniden|yeniden|merak|gerek|köken|cevap|hesap|dolap|kasap|çorap|şarap|kebap|galip|ekip|tulip|kulüp|grup)(?!\p{L}))\p{L}{2,}(?:[ıiuü]p|[ae]r[ae]k|ken|m[ae]d[ae]n|[ıiuü]nc[ae])(?!\p{L})|(?<!\p{L})(?:için|üzere|rağmen|yerine)(?!\p{L})/gu;
+const BAGLI_IS = K.gu`(?<!\p{L})(?!(?:kitap|sahip|garip|rakip|erken|yelken|diken|neden|aniden|yeniden|merak|gerek|köken|cevap|hesap|dolap|kasap|çorap|şarap|kebap|galip|ekip|tulip|kulüp|grup)(?!\p{L}))\p{L}{2,}(?:[ıiuü]p|[ae]r[ae]k|ken|m[ae]d[ae]n|[ıiuü]nc[ae])(?!\p{L})|(?<!\p{L})(?:için|üzere|rağmen|yerine)(?!\p{L})`;
 /** Yapay zekânın yazdığı konu tek bakışta anlaşılmıyorsa true. Mert'in yazdığı konuya bakılmaz. */
 export const karisikKonu = (metin) => {
   const x = String(metin || "").toLocaleLowerCase("tr"), kelime = x.split(/\s+/).filter(Boolean).length, is = (x.match(BAGLI_IS) || []).length;
@@ -290,9 +291,9 @@ export const hamleCekirdegi = (adet, doga) =>
 
 // "35 yaşındaki taş ustası Kemal, torunu ve keçisiyle" (31 Aralık 15:00 videosu): otuz beş yaşında dede olmaz, sekiz yaşındaki torunun yanında genç bir adam çizildi.
 // Yaş kahramanın kendi yaşıysa (sayının ardındaki kişi torun, çocuk değilse) yakınlığın tuttuğu yaşa çekilir. Yalnız botun yazdığı konuya uygulanır, Mert'in cümlesi değişmez.
-const YASLI_KAHRAMAN = /^((?:(?!torun|oğlu|kızı|dede|nine)[^\d,])*?)(\d{1,2})( yaşındaki (?:(?!torun|oğlu|kızı|çocu)[^,])*?)(,| ve | ile )(.*)$/iu, GENC_KAHRAMAN = /^genç( (?:(?!torun|oğlu|kızı)[^,])*?)(,| ve | ile )(.*)$/iu;
+const YASLI_KAHRAMAN = K.iu`^((?:(?!torun|oğlu|kızı|dede|nine)[^\d,])*?)(\d{1,2})( yaşındaki (?:(?!torun|oğlu|kızı|çocu)[^,])*?)(,| ve | ile )(.*)$`, GENC_KAHRAMAN = K.iu`^genç( (?:(?!torun|oğlu|kızı)[^,])*?)(,| ve | ile )(.*)$`;
 // "20 yaşındaki çırak, ustasının torununu kurtarır", "balıkçı, kızı kurtarır": başkasının torunu ve belirli bir kız kahramanın yakını değildir.
-const TORUNLU = /(?<!\p{L})(?<!\p{L}[ıiuü]n\s)torun(?:u(?=\s+(?:ve|ile)\s)|(?<=^torun)u(?=\s)|uyla|ları(?=\s+(?:ve|ile)\s)|larıyla)/iu, EVLATLI = /(?<!\p{L})(?<!\p{L}[ıiuü]n\s)(?:oğlu(?=\s+(?:ve|ile)\s)|oğluyla|kızı(?=\s+(?:ve|ile)\s)|kızıyla)/iu;
+const TORUNLU = K.iu`(?<!\p{L})(?<!\p{L}[ıiuü]n\s)torun(?:u(?=\s+(?:ve|ile)\s)|(?<=^torun)u(?=\s)|uyla|ları(?=\s+(?:ve|ile)\s)|larıyla)`, EVLATLI = K.iu`(?<!\p{L})(?<!\p{L}[ıiuü]n\s)(?:oğlu(?=\s+(?:ve|ile)\s)|oğluyla|kızı(?=\s+(?:ve|ile)\s)|kızıyla)`;
 export const yakininYasi = (fikir) => {
   const x = String(fikir || ""), y = x.match(YASLI_KAHRAMAN), g = x.match(GENC_KAHRAMAN);
   if (y) { const yas = Number(y[2]), enAz = TORUNLU.test(y[5]) ? 50 : EVLATLI.test(y[5]) ? 22 : 0; return yas < enAz ? `${y[1]}${enAz === 50 ? 65 : 35}${y[3]}${y[4]}${y[5]}` : x; }
@@ -304,7 +305,7 @@ const BILINEN_YER = new Set(("Türkiye Anadolu Trakya Karadeniz Akdeniz Ege Marm
   "Adana Adıyaman Afyon Amasya Ankara Antalya Ardahan Artvin Aydın Balıkesir Bartın Batman Bayburt Bilecik Bingöl Bitlis Bolu Burdur Bursa Çanakkale Çankırı Çorum Denizli Diyarbakır Düzce Edirne Elazığ Erzincan Erzurum Eskişehir Gaziantep Giresun Gümüşhane Hakkari Hatay Iğdır Isparta İstanbul İzmir Kahramanmaraş Karabük Karaman Kars Kastamonu Kayseri Kırıkkale Kırklareli Kırşehir Kilis Kocaeli Konya Kütahya Malatya Manisa Mardin Mersin Muğla Muş Nevşehir Niğde Ordu Osmaniye Rize Sakarya Samsun Siirt Sinop Sivas Şanlıurfa Urfa Maraş Antep Şırnak Tekirdağ Tokat Trabzon Tunceli Uşak Van Yalova Yozgat Zonguldak " +
   "Afrika Amerika Avrupa Asya Avustralya Antarktika Arktik Akdeniz Pasifik Atlantik Alaska Kanada Grönland İzlanda Norveç İsveç Finlandiya Danimarka İskoçya İngiltere İrlanda Galler Hollanda Belçika Fransa İspanya Portekiz İtalya Almanya Avusturya İsviçre Polonya Çekya Macaristan Romanya Bulgaristan Yunanistan Sırbistan Bosna Hırvatistan Arnavutluk Ukrayna Rusya Sibirya Gürcistan Ermenistan Azerbaycan İran Irak Suriye Lübnan Ürdün Filistin İsrail Mısır Arabistan Yemen Umman Katar Dubai Hindistan Pakistan Afganistan Nepal Tibet Bhutan Moğolistan Çin Japonya Kore Vietnam Tayland Endonezya Malezya Filipinler Bali Madagaskar Kenya Tanzanya Etiyopya Somali Sudan Libya Tunus Cezayir Fas Nijerya Gana Senegal Mali Namibya Botsvana Zambiya Sahra Meksika Küba Jamaika Brezilya Arjantin Şili Peru Bolivya Kolombiya Venezuela Patagonya Amazon Hawaii Kaliforniya Teksas Florida Arizona " +
   "Paris Londra Roma Venedik Floransa Napoli Pompei Milano Madrid Barselona Lizbon Berlin Münih Viyana Prag Budapeşte Amsterdam Brüksel Kopenhag Stockholm Oslo Helsinki Moskova Petersburg Kiev Atina Selanik Sofya Bükreş Belgrad Saraybosna Mostar Tiflis Bakü Tahran İsfahan Bağdat Basra Şam Halep Beyrut Kudüs Kahire İskenderiye Gize Mekke Medine Semerkant Buhara Delhi Mumbai Katmandu Pekin Şanghay Tokyo Kyoto Osaka Seul Bangkok Singapur Sidney Melbourne York Chicago Boston Hollywood Alpler Himalaya Everest And Niagara Nil Tuna Volga Fırat Dicle Mississippi Loch Machu Mezopotamya Babil Sümer Atlantis Mars Ay Satürn Jüpiter Venüs Dünya").split(" "));
-const YERDE = /(?<![\p{L}'’])(\p{Lu}\p{Ll}+)['’](?:da|de|ta|te|dan|den|tan|ten)(?!\p{L})(?:ki(?!\p{L}))?\s*/gu, ROMA = { I: 1, V: 5, X: 10 };
+const YERDE = K.gu`(?<![\p{L}'’])(\p{Lu}\p{Ll}+)['’](?:da|de|ta|te|dan|den|tan|ten)(?!\p{L})(?:ki(?!\p{L}))?\s*`, ROMA = { I: 1, V: 5, X: 10 };
 const romaSayisi = (x) => [...x].reduce((t, h, i) => t + (ROMA[h] < (ROMA[x[i + 1]] || 0) ? -ROMA[h] : ROMA[h]), 0);
 export const bilinenYerli = (fikir) => {
   const x = String(fikir || "").replace(/(?<!\p{L})([IVX]{1,5})\.\s*(?=(?:yüzyıl|asır))/gu, (_, r) => `${romaSayisi(r)}. `);
@@ -313,4 +314,4 @@ export const bilinenYerli = (fikir) => {
 };
 /** Botun kendi yazdığı konunun son hâli. Mert'in cümlesi buradan geçmez. */
 export const konuSade = (fikir) => yakininYasi(bilinenYerli(fikir));
-export const KONU_SADE_IZI = [[...BILINEN_YER].join(), String(YERDE), String(romaSayisi), String(bilinenYerli), String(konuSade)].join();
+export const KONU_SADE_IZI = () => [[...BILINEN_YER].join(), String(YERDE), String(romaSayisi), String(bilinenYerli), String(konuSade)].join();
