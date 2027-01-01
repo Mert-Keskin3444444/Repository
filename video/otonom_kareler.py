@@ -3106,6 +3106,7 @@ _YERI_DEGISIR = r"(?:(?:put|plac|lay|hang|bring|hand|offer|deliver|set|serv|wav|
 # "Pours green tea from the teapot": kap adı anılmadan eldedir
 _KAPTAN_DOKER = r"\b(?:pour|drink|sip|drip|spill|scoop)(?:s|ing|ping|ped)?\b[^.;]*?\b(?:from|out of)\s+(?:the|his|her)\s+(?:[\w-]+\s+){0,3}?"
 _EL_KABI = re.compile(r"\b(?:teapot|kettle|jug|pitcher|bottle|cup|mug|flask|glass|jar|can|canteen|ladle|bowl|waterskin|goblet|vial|bucket|pail)s?$", re.I)
+_KINDAN = re.compile(r"\b(?:sword|sabre|saber|katana|dagger|knife|blade|cutlass|rapier|pistol|revolver|gun|wand)s?$", re.I)       # "He draws the sword from his back"
 _ASILI_ESYA = re.compile(r"\b(?:wall|grandfather|longcase|tower|station|hanging|street|ceiling|floor|mounted|phone|sand|window|post|mail|letter)\b", re.I)
 
 
@@ -3147,6 +3148,11 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     if _ALET_ESYA.search(_ad_obegi(nesne)) and any(re.search(rf"^(?:He|She)\b[^.;]*?\bwith\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_adi(nesne))}\b(?!-)", c, re.I) for o in ozel for c in olaylar(o)):
         return True
     if _EL_KABI.search(_ad_obegi(nesne)) and any(re.search(_KAPTAN_DOKER + rf"{re.escape(_adi(nesne))}\b", c, re.I) for o in ozel for c in olaylar(o)):
+        return True
+    if _KINDAN.search(_ad_obegi(nesne)) and _ele_alinir(nesne, ozel, r"(?:draw|unsheath?e?|sheathe?)(?:s|ing)"):
+        return True
+    # "He blows on the dice and throws them on the table": eşyayı alan fiil ona zamirle bağlı
+    if any(re.search(rf"\b{re.escape(_adi(nesne))}\b(?![-'’])[^.;]*?\b(?:and|then)\s+(?:{_ELINE_ALIR}|{_YERI_DEGISIR})\s+(?:it|them)\b", c, re.I) for o in ozel for c in olaylar(o)):
         return True
     if re.search(r"\bwatering can\b", _ad_obegi(nesne), re.I) and any(re.search(r"\bwater(?:s|ing)\b(?!\s+can\b)", c, re.I) for o in ozel for c in olaylar(o)):
         return True

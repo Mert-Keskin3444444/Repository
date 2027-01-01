@@ -134,7 +134,7 @@ def genc_yuz(metin: str) -> str:
 # çıktı (Susuz Göçebe, 29 Aralık). Boyu yazan montu giyip altına bir şey yazılmamış erkeğe düz koyu pantolon eklenir. Boyu yazmayan montta model pantolonu kendi çiziyor.
 _BOYLU_MONT = re.compile(r"\b(?:knee|thigh|hip|calf|waist|mid-?(?:thigh|calf)|three-quarter)-length\s+(?:[\w-]+\s+){0,4}?(?:\w*coat|jacket|parka|cloak|cape|poncho|mackintosh|cardigan|shirt|vest|sweater)\b", re.I)
 _ALTI_VAR = re.compile(r"\b(?:trousers|pants|jeans|chinos|slacks|khakis|capris|knickerbockers|joggers|sweatpants|bottoms|leggings|tights|breeches|"
-                       r"skirt|shorts|kilt|overalls|dungarees|jumpsuit|coveralls?|\w*suit|uniform|dress|gown|\w*robes?|kimono|tunic|cassock|habit|trunks|armou?r|pa?yjamas|pajamas|"
+                       r"skirt|shorts|kilt|overalls|dungarees|jumpsuit|coveralls?|\w*suit|uniform|tuxedo|fatigues|saree?|hanbok|qipao|cheongsam|abaya|romper|leotard|tutu|dress|gown|\w*robes?|kimono|tunic|cassock|habit|trunks|armou?r|pa?yjamas|pajamas|"
                        r"nightgown|nightshirt|caftan|kaftan|thobe|djellaba|toga|chaps|stockings|outfit|costume|loincloth|sarong|scrubs|waders|bare[- ]?(?:legs|legged|knees))\b", re.I)
 _ERKEK_SOZU = re.compile(r"\b(?:his|he|(?!(?:\w*wo|hu|ger|ro|sha|talis|otto)m[ae]n)\w*m[ae]n|boy)\b", re.I)
 
@@ -181,6 +181,7 @@ _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|
 # Eşofmanlı antrenöre, boksöre ve geline kahverengi deri ayakkabı yazılıyordu (film okuması, 1 Ocak): ayakkabı giysinin türüne uyar
 _GIYSIYE_GORE = (
     (re.compile(r"\bboxing\s+(?:[\w-]+\s+)?(?:robe|shorts|trunks|gloves|gear)\b", re.I), "plain black boxing boots"),
+    (re.compile(r"\b(?:rac(?:e|ing)|flight|motorcycle|biker)\s+(?:[\w-]+\s+)?(?:suit|leathers|jacket|overalls)\b", re.I), "plain black boots"),
     (re.compile(r"\b(?:football|soccer|rugby|baseball)\s+(?:[\w-]+\s+)?(?:uniform|kit|jersey|shorts|strip)\b", re.I), "black cleats"),
     (re.compile(r"\bschool\s+uniform\b", re.I), "plain black leather shoes"),
     (re.compile(r"\b(?:track ?suits?|sweat ?(?:pants|suit)|joggers|leggings|hoodie|(?:gym|athletic|basketball|volleyball|tennis|running|track|cycling|cheerleader|sports?)\s+(?:[\w-]+\s+)?(?:shorts|jersey|shirt|kit|uniform|"

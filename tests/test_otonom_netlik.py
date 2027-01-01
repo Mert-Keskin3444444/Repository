@@ -909,7 +909,8 @@ def test_masasiz_yerde_tezgah_uydurulmaz():
     ("a blue boxing robe and red boxing gloves", "plain black boxing boots"), ("a brown suit and a striped tie", "plain brown leather shoes"),
     ("a white wedding dress with a lace coat", "plain white shoes"), ("a black top hat and a black frock coat", "plain black leather shoes"), ("a black suit jacket and trousers", "plain black leather shoes"),
     ("a green hoodie and white running shoes", ""),
-    ("a blue football uniform with shoulder pads", "black cleats"), ("a grey school uniform with a red tie", "plain black leather shoes"), ("a green army uniform", "plain brown leather boots"),
+    ("a blue football uniform with shoulder pads", "black cleats"), ("a grey school uniform with a red tie", "plain black leather shoes"), ("a green army uniform", "plain brown leather boots"), ("a red racing suit with white stripes", "plain black boots"),
+    ("a black tuxedo, a white shirt and a black bow tie", "plain black leather shoes"),
     ("a long black dress", "plain black leather shoes"), ("a yellow dress", "plain brown leather shoes"), ("a white T-shirt splattered with paint and blue jeans", "plain white sneakers"),
     ("a yellow raincoat over a grey hoodie and black trousers", "plain brown leather boots")])
 def test_ayakkabi_giysinin_turune_uyar(giysi, ayak):
