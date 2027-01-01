@@ -132,5 +132,9 @@ test("kapağın metinde geçmeyen, içinde tek harf eksik sözcüğü düzelir; 
   const M = "Astronot takvimi bekleyerek yolculuğu erteliyordu! Kutunun kapağı saklandı.";
   assert.equal(kapakImlasi("TAKİME BAK!", M), "TAKVİME BAK!"); assert.equal(kapakImlasi("Takime bak", M), "Takvime bak");
   for (const k of ["TAKVİMDE NE VAR?", "KAPAKTA NE VAR?", "SAKLADI MI?", "BEKLEYEN KİM?", "TAKIM NEREDE?", "ROKET KALKTI"]) assert.equal(kapakImlasi(k, M), k);
+  // Bir harfi fazla olan kapak (297. deneme)
+  const O = "Anne elindeki oyuncağa sarılıyordu. Oğlunun kaybettiği oyuncağı geri almak için oradaydı.";
+  assert.equal(kapakImlasi("O TOYUNCAĞA BAK!", O), "O OYUNCAĞA BAK!");
+  for (const k of ["OYUNCAKTA NE VAR?", "ANNEYE BAK!", "KAPIYA BAK!", "KARAKOLDA NE VAR?", "ALDATAN KİM?"]) assert.equal(kapakImlasi(k, O), k);
 });
 
