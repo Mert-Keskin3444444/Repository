@@ -229,7 +229,7 @@ def _adlar(liste: str) -> str:
 # sorulmuyordu. Eksik ad da zararlıdır (sağlam kare boşuna yeniden çizilir): liste sözlükteki 3.000 kişi adına bakılarak dolduruldu.
 _MESLEK = (r"[a-z]{3,}(?:woman|women)|(?!human|german|roman|norman|ottoman|talis|speci|abdo|regi|snow)[a-z]{3,}(?:man|men)|"
            r"[a-z]{3,}(?:keeper|maker|smith)s?|(?:cow|school|news|paper|ball|choir)(?:boy|girl)s?|step(?:mother|father|son|daughter|brother|sister)s?|"
-           r"(?!(?:(?:co)?ex|ins|ass|cons|res|pers|enl|(?:un)?tw|wa|wr|he?|mo|jo|gr|subs|des|(?:check|play|wish|short|guest)?l|m|f)ist)[a-z]{2,}ists?|"
+           r"(?!(?:(?:co)?ex|ins|ass|cons|res|pers|enl|(?:un)?tw|wa|wr|he?|ho|sch|mo|jo|gr|subs|des|(?:check|play|wish|short|guest)?l|m|f)ist)[a-z]{2,}ists?|"
            r"(?<!record )(?<!music )players?|(?:his|her|their) twin|" + _adlar("""
     abbot accountant acrobat actor actress admiral admirer adolescent adult adventurer agent aide ambassador analyst ancestor announcer apostle apprentice archbishop
     archer architect artisan assailant assassin assistant astronomer athlete attacker attendant auctioneer aunt auntie author aviator babysitter bachelor backpacker
@@ -533,6 +533,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add("stranger")
     if _insan(bas) == 1 and k._COCUK_SOZU.search(ilk) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
         adlar.update(("child", "kid", "youngster", "teenager", "teen"))
+    # "A Hittite messenger boy of about twelve": "the messenger" kahramanın kendisidir (84. tur, 1 Ocak); başkası sanılınca kişi, el ve ayak hiç sorulmadı
+    adlar.update(re.findall(r"[a-z]{4,}", re.split(r"[,.]|\b(?:of|in|with|who|about|aged|and|from|at|on|for|to|near|beside|behind)\b", ilk, maxsplit=1)[0].lower()))
     if k.bebek(ilk):
         adlar.update(("baby", "newborn", "infant"))
     if k.cogul(ilk):          # "Two brothers, 8-year-old twin boys": "the twins", "both kids" onların kendisidir

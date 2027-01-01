@@ -1292,7 +1292,7 @@ def test_yatakta_yatan_yan_kisi_hekimin_ayakkabisini_sildirmez():
     """Veba hekimi (uydurma film, 1 Ocak): hasta yatakta, hekim ve çırağı ayakta; üçünün de ayağında ne olduğu yazmıyordu."""
     bas = "An apprentice, a boy of fifteen, wearing a black cloak and a wide hat. A dark alley."
     hekim, anne = "Second character: the doctor, a tall man, wearing a long black coat.", "Third character: the mother, a weak woman in her 30s, wearing a white nightgown."
-    yeni = cizilir(f"{bas} {hekim} The doctor knocks on a door. ||| {bas} {hekim} {anne} The mother lies in bed and coughs. ||| {bas} {hekim} {anne} The doctor kneels by her bed.")
+    yeni = cizilir(f"{bas} {hekim} The doctor knocks on a door. ||| {bas} {hekim} {anne} The mother lies in bed and coughs. The doctor opens his bag. ||| {bas} {hekim} {anne} The doctor kneels by her bed.")
     assert yeni.count("wearing plain brown leather shoes, a black cloak") == 3 and yeni.count("wearing plain brown leather shoes, a long black coat") == 3 and yeni.count("wearing a white nightgown") == 2
     yeni = cizilir(f"{bas} {hekim} {anne.replace('a white nightgown', 'a blue sweater and trousers')} The mother lies in her bed and coughs.")
     assert "wearing a blue sweater" in yeni and "shoes, a black cloak" in yeni
@@ -2703,3 +2703,134 @@ def test_evcil_kopegin_tasmasi_her_sahnede_ayni():
     assert all(s.count("short glossy fur, with a plain brown leather collar around its neck.") == 1 for s in film)
     for baska in ("a stray brown dog, loyal eyes", "a loyal brown dog with a red collar"):
         assert "plain brown leather collar" not in _kapi_filmi("He strokes the dog.", "He walks on.", ek=f"Second character: the dog, {baska}. ")[0]
+
+
+_INSAAT = "The courtyard of a half-built stone mosque in the sixteenth century, rough wooden scaffolding, piles of cut limestone on packed earth. A tall wooden crane stands on the left, the unfinished pointed arch rises on the right."
+
+
+def test_eski_insaatin_vinci_kalastan_iskelesi_sirik():
+    """1 Ocak provası: on altıncı yüzyıl inşaatına kafes kirişli çelik kule vinç ve boru iskele çizildi."""
+    film = _kapi_filmi("He runs his palm over the crack.", "He looks up.", yer=_INSAAT)
+    vinc = "A tall wooden hoist of tree trunks tied with rope, a hemp rope hanging from its pulley, stands on the left"
+    assert all(vinc in s and "scaffolding of wooden poles tied with rope, piles of" in s for s in film)
+    assert cizilir(" ||| ".join(film)).split(" ||| ") == film
+    bugun = _INSAAT.replace("mosque in the sixteenth century", "school")
+    assert "A tall wooden crane stands" in _kapi_filmi("He runs his palm over the crack.", "He looks up.", yer=bugun)[0]
+    assert "A tall grey crane wades" in _kapi_filmi("He sits down.", "He looks up.", yer="An ancient marsh. A tall grey crane wades on the left.")[0]
+
+
+def test_cami_kubbesi_ve_minaresiyle_yazilir():
+    """Aynı prova: "stone mosque" tepesinde haç olan, üçgen alınlıklı bir kilise çizdirdi."""
+    film = _kapi_filmi("He runs his palm over the crack.", "He looks up.", yer=_INSAAT)
+    assert all(s.count("stone mosque with a stone dome and one minaret in the sixteenth century") == 1 for s in film)
+    avlu = _kapi_filmi("He sits down.", "He looks up.", yer="An old mosque courtyard with a marble fountain.")
+    assert "The courtyard of an old mosque with a stone dome and one minaret, with a marble fountain." in avlu[0]
+    assert "mosque with a stone dome, one minaret and white walls" in _kapi_filmi("He sits down.", "He looks up.", yer="A small mosque with white walls.")[0]
+    for ic in ("Inside a quiet mosque with a red carpet.", "The interior of an old mosque, soft light.", "A mosque with a blue dome."):
+        assert "one minaret" not in _kapi_filmi("He sits down.", "He looks up.", yer=ic)[0]
+
+
+def test_lakabiyla_anilan_hayvan_karede():
+    """83. tur (1 Ocak): "The grey hunter", "The ring-tailed guest", "the white ball of fur", "the tiny friend" diye anılan hayvan karede yoktu, denetçi de kişileri saymıyordu."""
+    kedi = "Second character: the cat, a thin grey cat with yellow eyes and a white chest."
+    yeni = _seksen_bir(_ADAM.format("monk"), kedi, "The grey hunter leaps after a moth. The feline sits down.", "He turns one print into a flower, the next into a bird. The whiskered artist watches his hand.", "The cat yawns.")
+    assert "The cat leaps after a moth. The cat sits down." in yeni[0] and kedi in yeni[0]
+    assert "The cat watches his hand" in yeni[1] and kedi in yeni[1]
+    yeni = _seksen_bir(_ADAM.format("monk"), kedi, "A grey hunter steps out of the trees.", "The grey hunter lowers his bow.", "The cat yawns.")
+    assert "The grey hunter lowers his bow" in yeni[1]
+    yavru = "Second character: the cub, a polar bear cub with black eyes and matted fur."
+    yeni = _seksen_bir(_KADIN.format("hunter"), yavru, "The small bear sniffs at the fish.", "The white ball of fur squeezes in after her.", "The bear child runs. The cub squeaks.")
+    assert "The cub sniffs" in yeni[0] and "The cub squeezes" in yeni[1] and "The cub runs" in yeni[2] and all(yavru in s for s in yeni)
+    fare = "Second character: the mouse, a tiny brown mouse with large ears."
+    yeni = _seksen_bir(_ADAM.format("watchmaker"), fare, "The mouse drags a key.", "He holds out his hand, and the tiny friend climbs onto it.", "The rodent waves.")
+    assert "and the mouse climbs onto it" in yeni[1] and "The mouse waves" in yeni[2]
+
+
+def test_ninenin_kisa_adi_kahramanindir():
+    """83-5 (1 Ocak): "Nana hangs a hide over the entrance", "His granny lays her arm": kahramanın kendisi başkası sanılıp kişi, el ve ayak soruları düşüyordu."""
+    nine = "An Inuit grandmother in her seventies, small, deeply wrinkled, wearing a sealskin parka, dark trousers and fur boots."
+    torun = "Second character: the boy, a round-faced boy of eight with black hair, wearing a brown fur parka, dark trousers and fur boots."
+    yeni = _seksen_bir(nine, torun, "The boy crawls in. Nana hangs a hide over the entrance.", "The boy waves. His granny lays her arm around his shoulders.", "The old lady holds the boy back by the hood.")
+    assert "The grandmother hangs a hide" in yeni[0] and "The grandmother lays her arm" in yeni[1] and "The grandmother holds the boy" in yeni[2]
+    yan = "Second character: the grandmother, a bent old woman in her eighties with white hair, wearing a black dress, a grey shawl and black shoes."
+    yeni = _seksen_bir(_ADAM.format("walker"), yan, "An old lady at the window on the second floor does not look up.", "The grandmother opens the window.")
+    assert "The grandmother at the window" in yeni[0] and yan in yeni[0]
+
+
+def test_kahraman_isinin_oteki_adiyla_anilir():
+    """83. tur (1 Ocak): "The showman lifts her", "The redbeard stands waist-deep", "The acrobat unbuckles his wooden legs"."""
+    for bas, olay, beklenen in (("A carousel operator in his sixties, thin.", "The showman lifts her into the saddle.", "The operator lifts her"),
+                                ("A Viking shipbuilder in his forties, braided red beard.", "The shipwright stops. The redbeard laughs.", "The shipbuilder stops. The shipbuilder laughs."),
+                                ("A stilt walker in his twenties, wiry.", "The acrobat sits down.", "The stilt walker sits down."),
+                                ("A medieval monk in his thirties, pale.", "The brother dips his quill. The scribe sighs.", "The monk dips his quill. The monk sighs.")):
+        assert beklenen in k._kahraman_esi(f"{bas} {olay}")
+    assert "The brother waves" in k._kahraman_esi("A medieval monk in his thirties. The brother waves.", "Second character: the brother, a man of thirty.")
+    assert "The redbeard waves" in k._kahraman_esi("A cook with a red beard. The redbeard waves.", "Second character: the pirate, a man with a long red beard.")
+
+
+def test_gelmemis_ucuncu_kisi_sahneye_yazilmaz():
+    """84. tur (1 Ocak): mimar "The old master", "The builder" diye anılınca bot padişahı da sahneye yazıyordu; padişah finalden önce üç karede de çiziliyordu."""
+    bas = "An old Ottoman architect in his late seventies, long white beard, wearing a white turban and a dark blue kaftan. A stone aqueduct in a green valley."
+    cirak = "Second character: the apprentice, a boy of about ten, curly brown hair, wearing a beige linen shirt and brown trousers."
+    padisah = "Third character: the sultan, a broad-shouldered man in his forties, short black beard, wearing a white turban with a red feather."
+
+    def film(*olaylar, son="The architect, the apprentice and the sultan stand beside the bridge."):
+        return cizilir(" ||| ".join(f"{bas} {cirak} {padisah} {x} Medium wide shot, eye-level, static shot." for x in (*olaylar, son))).split(" ||| ")
+    yeni = film("The old master draws a line. The apprentice holds the paper. Worry tightens his brow.", "The boy slips on the wet planks. The builder grabs him by the vest.",
+                "The architect waits beside the apprentice. Dust drifts behind them.")
+    assert all("sultan" not in s and "the apprentice, a boy of about ten" in s for s in yeni[:3]) and "the sultan, a broad" in yeni[3]
+    for olay in ("The apprentice looks up. The king raises his hand.", "The architect bows to him.", "All three walk along the river.", "The apprentice waves. A man steps out of the tent.",
+                 "The apprentice straightens the red feather of his turban.", "He sets the cap on the architect's head. The apprentice laughs."):
+        assert "the sultan, a broad" in film(olay)[0], olay
+    ulak = "A Hittite messenger boy of about twelve, dark curls, wearing a short brown wool tunic. A stone gate."
+    bekci = "Second character: the guard, a tall man in his thirties, wearing a bronze helmet and a grey tunic."
+    kral = "Third character: the king, an old man with a grey beard, wearing a long white robe."
+    yeni = cizilir(" ||| ".join(f"{ulak} {bekci} {kral} {x} Medium wide shot, eye-level, static shot." for x in (
+        "The messenger runs up the road. Dust trails behind him. The sentry crosses his spear.", "The guard lifts the child. He shouts.", "The king bows his head."))).split(" ||| ")
+    assert all("the king" not in s and "the guard, a tall man" in s for s in yeni[:2]) and "the king, an old man" in yeni[2]
+
+
+def test_gorme_engelli_mimar_ve_bekci_oteki_adiyla():
+    """84. tur (1 Ocak): "The blind man smiles", "The builder kneels", "The sentry crosses his spear" diyen sahnede o kişi yoktu."""
+    baba = "Second character: the father, a thin man in his sixties with clouded blind eyes, wearing a grey robe."
+    assert "The father smiles" in _seksen_bir(_KADIN.format("painter"), baba, "The father sits.", "The blind man smiles.", "He takes the father's hand.")[1]
+    for bas, olay, beklenen in (("An Ottoman architect in his seventies.", "The builder kneels.", "The architect kneels."), ("A galley slave in his twenties.", "The rower looks up.", "The slave looks up."),
+                                ("A Hittite messenger boy of about twelve.", "The runner points at the smoke.", "The messenger points at the smoke.")):
+        assert beklenen in k._kahraman_esi(f"{bas} {olay}")
+
+
+def test_yan_kisi_cocugu_ve_rengiyle_anilir():
+    """83. tur (1 Ocak): "His boy drags a plank", "the youth", "The lad", "The guy in white" diye anılan yan kişi sahneye tarifiyle gelmiyordu."""
+    ogul = "Second character: the son, a lanky boy of thirteen with straight blond hair, wearing a blue wool tunic, brown trousers and brown leather shoes."
+    yeni = _seksen_bir(_ADAM.format("shipbuilder"), ogul, "His boy drags a plank through the snow.", "The son raises the axe.", "The lad climbs to the dragon head.")
+    assert "The son drags a plank" in yeni[0] and "The son climbs" in yeni[2] and all(ogul in s for s in yeni)
+    surucu = "Second character: the driver, a slim man in his thirties with a dark goatee, wearing a white racing suit and white boots."
+    yeni = _seksen_bir(_KADIN.format("mechanic"), surucu, "The racer pulls off his helmet.", "The guy in white jumps out.", "The driver laughs.")
+    assert "The driver pulls off" in yeni[0] and "The driver jumps out" in yeni[1] and all(surucu in s for s in yeni)
+
+
+def test_eldeki_alet_ve_sey_esyanin_kendisidir():
+    """83-3, 83-1 (1 Ocak): "She shakes the orange tool", "She throws the thing aside", "swings the blade into a beam": eşyanın fotoğrafı ve tarifi sahneye gelmiyordu."""
+    tabanca = "Key object: the wheel gun, a heavy orange air gun with a black hose."
+    yeni = _seksen_bir(_KADIN.format("mechanic"), tabanca, "She presses the gun onto the nut.", "She shakes the orange tool.", "She throws the thing aside.")
+    assert "shakes the wheel gun" in yeni[1] and "throws the wheel gun aside" in yeni[2] and all(tabanca in s for s in yeni)
+    balta = "Key object: the axe, a broad iron axe with a carved ash handle."
+    yeni = _seksen_bir(_ADAM.format("shipbuilder"), balta, "He swings the blade into a beam.", "He lifts the axe.")
+    assert "swings the axe into a beam" in yeni[0] and balta in yeni[0]
+
+
+def test_karga_paltonun_icine_alininca_palto_ustunde_kalir():
+    """Korkuluk filmi (1 Ocak): paltosunu kargaya sarınca çıkarmış sayılıyor, sahne onu paltosuz istiyordu."""
+    korkuluk, karga = "A scarecrow with a burlap face, wearing a long brown coat, a straw hat and black trousers.", "the crow, a small black crow with a bent wing."
+    assert k.cikardigi(korkuluk, karga, "The scarecrow wraps its coat around the crow.") == []
+    assert k.cikardigi(korkuluk, karga, "He takes off his coat and wraps it around the crow.") == ["coat"]
+    assert k.cikardigi(korkuluk, "the girl, a girl of eight with braids, wearing a white dress.", "He wraps his coat around the girl.") == ["coat"]
+
+
+def test_finalde_biten_kemer_bitmis_yazilir():
+    """Yapı ustası ve çırağı (1 Ocak provası): "stand under the finished arch" finalinde dünya cümlesi "the unfinished pointed arch" diyordu."""
+    bas = "An old master builder in a white turban. A tall tripod stands on the left, the unfinished pointed arch rises on the right. A half-built stone mosque."
+    assert "the finished pointed arch rises" in k.biten_yapi(bas, "They stand under the finished arch.") and "A half-built stone mosque" in k.biten_yapi(bas, "They stand under the finished arch.")
+    assert "A completed stone mosque" in k.biten_yapi(bas, "The sun rises behind the completed mosque.")
+    assert k.biten_yapi(bas, "He looks at the unfinished arch. He holds the finished bowl in his hands.") == bas
+    assert "the finished pointed arch" in k.sahne_promptu(bas, "They stand under the finished arch. Wide shot, eye-level, static shot.", "Real live-action film frame.")
