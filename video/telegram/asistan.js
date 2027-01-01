@@ -1468,7 +1468,13 @@ export async function asistanYanitla(o, yazi) {
   }
 
   // Ekibin bildiği sorunun ve kodun yaptığı hesabın yanıtı hazırdır. Araç verilmez: istek üçte birine iner, model soruyu iş sanamaz. Yazamazsa bilginin ya da hesabın kendisi gider, bot susmaz.
-  if (hazirYanit) {
+  if (tur_.yukleme && !env.YETKI) {
+    // Nedeni yapay zekâ bilemez, kayıttadır: düğmesiyle birlikte kod söyler.
+    const takilan = d.gecmis.find((k) => k.durum === "yuklenemedi"), son = d.gecmis[0];
+    if (!takilan) satirlar.push(`Kayıtlarımda YouTube'a yüklenemeyen video görünmüyor.${son ? ` Son biten video ${tirnak(son.baslik)}, durumunu Geçmiş'te görürsün: /gecmis` : ""}`);
+    else await yap([{ is: "yukle_tekrar", id: takilan.id }]);
+    bitti = true;
+  } else if (hazirYanit) {
     satirlar.push(cikan.join(" "));
     bitti = true;
   } else if (yalnizBilgi || yalnizHesap) {

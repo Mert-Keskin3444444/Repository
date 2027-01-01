@@ -13,8 +13,8 @@ const EK = String.raw`(?:den|dan|de|da|ler\p{L}*)?`, ULKELER = "t[uü]rkiye|alma
 const YER = new RegExp(String.raw`(?<!\p{L})(?:hangi\s+(?:[uü]lke|memleket|[sş]ehir|yer)${EK}|ner(?:e)?den|nerelerden|nereli(?:ler)?|(?:[uü]lke|[sş]ehir)\p{L}*\s+(?:g[oö]re|da[gğ][ıi]l[ıi]m\p{L}*|s[ıi]rala\p{L}*)|yurt\s*d[ıi][sş][ıi]\p{L}*|yabanc[ıi](?:lar\p{L}*|\s*m[ıi])|(?:${ULKELER})\p{L}*\s*(?:m[ıi]|izleyen\s+(?:var|[cç]ok)))(?!\p{L})`, "u");
 const YAS = /(?<!\p{L})(?:(?:ka[cç]|hangi|ne)\s+ya[sş]\p{L}*|ya[sş](?:[ıi]|lar[ıi])?\s+(?:ka[cç]|ne)(?!\p{L})|izleyen\p{L}*\s+ya[sş]\p{L}*|ya[sş]\s*(?:gru[bp]|aral[ıi][gğk]|ortalama|da[gğ][ıi]l[ıi]m)\p{L}*|(?:[cç]ocuk|gen[cç]|ya[sş]l[ıi])\p{L}*\s*m[ıiuü](?!\p{L}))/u;
 const CINS = /(?<!\p{L})(?:kad[ıi]n|bayan|bay|k[ıi]z|erkek)(?:lar|ler)?\s*m[ıi](?!\p{L})/u;
-const KIM = new RegExp(String.raw`^(?:(?:peki|ya|bu|bizi|videolar\p{L}*|kanal\p{L}*)\s+)*kim(?:ler)?\s+(?:bizi\s+)?(?!izl(?:ice|iye|eye))(?:izl|seyr|bak)\p{L}*|(?<!\p{L})(?:izleyen|izleyici|kitle)\p{L}*\s+(?:kitle\p{L}*\s+)?kim(?:ler)?(?!\p{L})`, "u");
-const DEGIL = /(?<!\p{L})(?:yorum|yazm[ıi][sş]|demi[sş]|diye|dedi|diyor|sahne|hik[aâ]ye|senaryo)\p{L}*/u; // "izleyenler ne yazmış" yorumlardır, öteki sahne tarifidir
+const KIM = new RegExp(String.raw`^(?:(?:peki|ya|bu|bizi|videolar\p{L}*|kanal\p{L}*)\s+)*kim(?:ler)?\s+(?:bizi\s+)?(?!izl(?:ice|iye|eye))(?:izl|seyr|bak)\p{L}*|(?<!\p{L})(?:izleyen|izleyici|kitle|abone)\p{L}*\s+(?:kitle\p{L}*\s+)?kim(?:ler)?(?!\p{L})`, "u");
+const DEGIL = /(?<!\p{L})(?:yorum|yazm[ıi][sş]|demi[sş]|diye|dedi|diyor|sahne|hik[aâ]ye|senaryo|televizyon|belli|ge[cç]sin|olsun|oynas[ıi]n)\p{L}*/u; // "izleyenler ne yazmış" yorumlardır, öteki sahne tarifidir
 
 /** Hangi dökümü soruyor: { yer, sehir, yas, cins, fikir: yanında öneri de istiyor } ya da null. */
 export function izleyiciSorusu(metin) {
