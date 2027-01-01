@@ -2322,7 +2322,7 @@ const YERDE_YATAN = /^(?:the|an?)\s+([\w' -]{3,50}?)\s+(?:lies|sits|rests)\s+(?:
 const DURDUGU_YER = /^(?:the|an?)\s+([\w' -]{3,50}?)\s+(?:lies|stands|sits|rests)\s+(?:\w+(?:ing|ed)\s+)?on\s+the\s+(?:left|right)(?:,\s+(?:resting|leaning|sitting|standing|lying|propped)\b[^,]*)?[.!]?$/i;
 // Kapı, vana, kol ve perde çekilse de yerinde durur.
 const YERINDE_CALISAN = /\b(?:doors?|gates?|hatch|lid|shutters?|windows?|curtains?|levers?|valve|switch|wheel|drawer|rope|chain|bridge|sail|flag)$/i;
-const yerindenOynar = (metin, ad) => !YERINDE_CALISAN.test(ad) && new RegExp(`\\b(?:push|pull|drag|haul|heav|lift|hoist|carri|roll|shov)(?:e?s|es)\\s+(?:up\\s+)?the\\s+(?:[\\w-]+\\s+){0,2}?${ad}\\s+(?:aside|away|up|upwards?|down|into|onto|out|across|along|from|towards?|off|through|back)\\b`, "i").test(metin);
+const yerindenOynar = (metin, ad) => !YERINDE_CALISAN.test(ad) && new RegExp(`\\b(?:push|pull|drag|haul|heav|lift|hoist|carri|roll|shov)(?:e?s|es)\\s+(?:up\\s+)?the\\s+(?:[\\w-]+\\s+){0,2}?${ad}\\s+(?:aside|away|up|upwards?|down|into|onto|out|across|along|from|towards?|off|through|back)\\b|\\b${ad}\\s+tied\\s+to\\s+the\\s+other\\s+end\\s+rises\\b`, "i").test(metin);
 const canliyiAl = (dunya, sahneler, nesne) => {
   const esya = tekSatir(nesne?.ad).replace(/^(?:the|an?)\s+/i, "").toLowerCase(), avucta = esya && /\b(?:palm|hand|fist|finger|walnut|egg|coin)[- ]sized?\b/i.test(tekSatir(nesne?.tarif));
   const elde = new RegExp(`\\b(?:grip|hold|carr|clutch|grab|catch|lift|clasp|cradl|pick)\\w*\\s+(?:up\\s+)?the\\s+(?:[\\w-]+\\s+){0,2}?${esya.split(/\s+/).at(-1)}\\b|\\b${esya.split(/\s+/).at(-1)}\\b[^.;]*\\b(?:in|between)\\s+(?:his|her|its|the\\s+[\\w'’-]+)\\s+(?:\\w+\\s+)?(?:hands?|palms?|fingers|mouth|teeth|jaws|beak|arms)\\b`, "i");
@@ -3606,34 +3606,38 @@ const unsuzTen = (p) => (UNLU_TEN.test(tekSatir(p?.karakter)) ? { ...p, karakter
 const BASKA_TASIT = /\b(?:train|subway|cable|tram|railway|rail|dining|sleeping|freight|passenger|cargo|police|fire|toy|race|mine|roller|shopping|other|second|passing|parked|approaching|oncoming|rival|enemy|lead|ice|food|golf)\b/i;
 const tasitRengi = (p) => {
   if (!Array.isArray(p?.sahneler)) return p;
-  const belli = [p.karakter, p.dunya, ...[p.ikinci, p.ucuncu, p.nesne].flatMap((k) => [k?.ad, k?.tarif])].map(tekSatir).join(" "), hepsi = p.sahneler.map((x) => `${tekSatir(x?.yer)}. ${tekSatir(x?.prompt)}`);
-  let sahneler = p.sahneler;
+  const belli = [p.karakter, ...[p.ikinci, p.ucuncu, p.nesne].flatMap((k) => [k?.ad, tekSatir(k?.tarif).replace(/\b(?:on|in|from|of|beside|under|inside|behind|against|by|off)\s+(?:the|an?|his|her|its)\s+\w+(?=\s*(?:[,.;]|$))/gi, "")])].map(tekSatir).join(" "), yerlesim = tekSatir(p.dunya), hepsi = p.sahneler.map((x) => `${tekSatir(x?.yer)}. ${tekSatir(x?.prompt)}`);
+  let sahneler = p.sahneler, dunya = p.dunya;
   for (const [adlar, varsayilan] of TASITLAR) {
     const [ad] = hepsi.join(" ").match(new RegExp(`\\b(?:${adlar})\\b`, "i")) || [];
-    if (!ad || new RegExp(`\\b(?:${adlar})s?\\b`, "i").test(belli) || (/^(?:car|cart|wagon|carriage)$/i.test(ad) && /\b(?:trains?|locomotive|rails|railway|subway|tram)\b/i.test(`${belli} ${hepsi.join(" ")}`))) continue;
+    if (!ad || new RegExp(`\\b(?:${adlar})s?\\b`, "i").test(belli) || (/^(?:car|cart|wagon|carriage)$/i.test(ad) && /\b(?:trains?|locomotive|rails|railway|subway|tram)\b/i.test(`${belli} ${yerlesim} ${hepsi.join(" ")}`))) continue;
     // Araya ikinci bir belirteç giremez: "The man drives the car" içinde renk adama yazılırdı.
     // "The fishing boat" ile sonraki sahnenin "the boat"u aynı teknedir.
     const cekirdek = /boat$/i.test(ad) ? "(?:fishing |rowing |row|sail)?boat" : /truck$/i.test(ad) ? "(?:pickup )?truck" : ad;
     const obek = new RegExp(`\\b((?:rid(?:es|ing)|driv(?:es|ing)|steers?|pedals?|mounts?|straddles?|rows?|onto|on)\\s+an?|the|his|her|its)\\s+((?:(?!(?:and|of|with|in|on|to|from|by|at|into|onto|toward|towards|over|across|under|against|is|are|as|while|beside|near|behind|the|an?|his|her|its|their)\\b)[\\w-]+,?\\s+){0,3}?)(${cekirdek})\\b(?!['’-]?s?\\s+(?:sheds?|houses?|yards?|docks?|ramps?|drivers?|horns?|wash|parks?|keys?|lanes?|tracks?)\\b)`, "gi");
-    const bulunan = hepsi.map((x) => [...x.matchAll(obek)]), obekler = bulunan.flat();
-    const renk = (sifat) => (sifat.match(new RegExp(RENK_MALZEME.source, "gi")) || []).join(" ").toLowerCase(), renkler = new Set(obekler.map((m) => renk(m[2])).filter(Boolean));
-    if (bulunan.filter((x) => x.length).length < 2 || renkler.size > 1 || obekler.some((m) => BASKA_TASIT.test(m[2]))) continue;
+    const bulunan = hepsi.map((x) => [...x.matchAll(obek)]), dunyada = [...yerlesim.matchAll(obek)], obekler = [...dunyada, ...bulunan.flat()];
+    // Dünya metni taşıtı başka bir sözle anlatıyorsa dokunulmaz. "The wooden boat" (226. deneme) rengini söylememiştir: kayık her sahnede başka boyanıyordu.
+    if (!dunyada.length && new RegExp(`\\b(?:${adlar})s?\\b`, "i").test(yerlesim)) continue;
+    const ahsapsiz = (z) => z.replace(/\bwood(?:en)?\b,?\s*/gi, ""), renk = (sifat) => (ahsapsiz(sifat).match(new RegExp(RENK_MALZEME.source, "gi")) || []).join(" ").toLowerCase(), renkler = new Set(obekler.map((m) => renk(m[2])).filter(Boolean));
+    if (bulunan.filter((x) => x.length).length + (dunyada.length ? 1 : 0) < 2 || renkler.size > 1 || obekler.some((m) => BASKA_TASIT.test(m[2]))) continue;
     // Şişme bot, sürat teknesi ve kurtarma botu ahşap değildir.
     if (!renkler.size && /wooden/.test(varsayilan) && obekler.some((m) => /\b(?:inflatable|rubber|speed|motor|rescue|patrol|life|fibergla\w+|plastic|power|jet)\b/i.test(m[2]))) continue;
     const yeni = [...renkler][0] || varsayilan;
-    sahneler = sahneler.map((x, i) => {
-      if (!bulunan[i].length || bulunan[i].some((m) => renk(m[2]))) return x;
+    const boya = (metin, varsa) => {
+      if (!varsa.length || varsa.some((m) => renk(m[2]))) return metin;
       let ilk = true;
       // Birleşik ad bölünmez: "the dark blue delivery van". Boy ve yaş sözü önde kalır: "the old red motorcycle".
-      return { ...x, prompt: tekSatir(x.prompt).replace(obek, (m, bas, sifat, t) => {
+      return tekSatir(metin).replace(obek, (m, bas, hepsiSifat, t) => {
         if (!ilk) return m;
         ilk = false;
-        const on = sifat.match(/^(?:(?:old|new|small|little|tiny|big|large|huge|empty|long|heavy|battered|broken|fallen|same|open),?\s+)*/i)[0];
+        const sifat = /\bwooden\b/.test(yeni) ? ahsapsiz(hepsiSifat) : hepsiSifat, on = sifat.match(/^(?:(?:old|new|small|little|tiny|big|large|huge|empty|long|heavy|battered|broken|fallen|same|open|overturned|weathered),?\s+)*/i)[0];
         return `${bas.replace(/\ban$/i, "a")} ${on}${yeni} ${sifat.slice(on.length)}${t}`;
-      }) };
-    });
+      });
+    };
+    dunya = boya(dunya, dunyada);
+    sahneler = sahneler.map((x, i) => { const y = boya(x?.prompt, bulunan[i]); return y === x?.prompt ? x : { ...x, prompt: y }; });
   }
-  return sahneler === p.sahneler ? p : { ...p, sahneler };
+  return sahneler.every((x, i) => x === p.sahneler[i]) && dunya === p.dunya ? p : { ...p, dunya, sahneler };
 };
 // Altmış sabit yorumun yirmisi "Bazen en büyük hazine, bir dosta ait olan hatıradır." gibi her videoya uyan bir özdeyişle açılıyordu (31 Aralık): makine yazısı
 // gibi okunur ve filmin anlamını söyler. Ardından kendi sorusu geliyorsa özdeyiş düşer, soru kalır.

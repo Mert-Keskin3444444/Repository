@@ -475,6 +475,12 @@ test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final
   assert.match(yaz([SUR, CIK, "She pushes the wet door open, shoulder first"])[0], /drives the motorcycle/);
   assert.match(yaz([SUR.replace("motorcycle", "car"), "She runs past the police car, legs driving", CIK])[0], /drives the car/);
   assert.match(yaz([SUR, ATLA, CIK], {}, "noir")[0], /drives the motorcycle/);
+  // Yalnız "wooden" denen kayık rengini söylememiştir; dünyada anılan, sepeti üstünde tarif edilen taşıt da aynı renktedir (226, 76, 232. denemeler).
+  const kayik = yaz(["She sands the curved edge of the wooden boat", "She pushes the heavy wooden boat off the rocks, back bending", CIK]);
+  assert.ok(/of the brown wooden boat/.test(kayik[0]) && /pushes the heavy brown wooden boat/.test(kayik[1]), kayik.join("\n"));
+  const kiyi = yaz(["She unties the knots on the boat", "She pushes the boat off the rocks, back bending", CIK], { dunya: "A rocky shore with wet dark stones. The small wooden boat lies on the left, the tall lighthouse stands on the right. A pale sky. Soft daylight" });
+  assert.ok(/The small brown wooden boat lies on the left/.test(kiyi[0]) && /pushes the brown wooden boat/.test(kiyi[1]), kiyi.join("\n"));
+  assert.match(yaz([SUR.replace("motorcycle", "bicycle"), ATLA.replace("motorcycle", "bicycle"), CIK], { nesne: { ad: "the medicine", tarif: "white cardboard medicine boxes, palm-sized, held in a wicker basket on the bicycle" } })[0], /drives the dark green bicycle/);
   // Birleşik ad bölünmez, malzemesi belli tekneye ahşap yazılmaz.
   const cift = (ad, oteki = ad) => yaz([`She steers the ${ad} hard to the side, leaning low`, `She pushes the ${oteki} off the rocks, back bending`, CIK]).slice(0, 2).map((x) => x.match(/(?:steers|pushes) the [\w -]*?(?= hard| off)/)[0]);
   assert.deepEqual(cift("delivery van"), ["steers the dark blue delivery van", "pushes the dark blue delivery van"]);
