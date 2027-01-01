@@ -363,6 +363,8 @@ def test_kare_dokmeden_onceki_ani_gosterir(cumle, yeni):
     # Kar pencerenin dışında: evdeki dede bot giymez
     ("An old man of seventy, wearing a grey cardigan and brown trousers. Snow falls outside the window.",
      "An old man of seventy, wearing plain brown leather shoes, a grey cardigan and brown trousers. Snow falls outside the window."),
+    # Tuz düzlüğü ayakkabı değildir
+    ("A boy of nine from the salt flats, wearing a red shirt and brown shorts.", "A boy of nine from the salt flats, wearing plain brown leather shoes, a red shirt and brown shorts."),
 ])
 def test_ayagi_yazmayan_insana_ayni_ayakkabi_yazilir(once, sonra):
     """Liman ustasının provası (31 Aralık): ayağında ne olduğu yazmayan çocuk yalınayak, eski çağın kaptanı bugünün topuklu ayakkabısıyla çizildi."""
@@ -373,7 +375,9 @@ def test_ayagi_yazmayan_insana_ayni_ayakkabi_yazilir(once, sonra):
     "A boy of nine, wearing a red shirt, brown shorts and muddy shoes.", "A girl of seven, barefoot, wearing a yellow dress.", "A boy of nine, wearing a red shirt and shorts. He walks along the beach.",
     "A woman of thirty, wearing a white nightgown. She sits up in bed.", "The mouse, a tiny brown field mouse, wearing a yellow knitted sweater.", "A baby boy wearing a yellow knitted sweater.",
     "A robot with a man's voice, wearing a red vest.", "An astronaut, a woman in her thirties, wearing a white space suit.", "A man of fifty with a grey beard and deep brown eyes.",
-    "A boy of nine, wearing a red cap.", "An old man of seventy, wearing a grey robe. The barefoot runner passes him."])
+    "A boy of nine, wearing a red cap.", "An old man of seventy, wearing a grey robe. The barefoot runner passes him.",
+    # 215. prova: "plain brown leather boots, a silk blouse, ... and black leather flats" iki ayrı ayakkabı yazıyordu
+    "A woman in her late 20s, wearing a green silk blouse, dark wool trousers, and black leather flats.", "An old man of eighty, wearing a wool vest, baggy trousers and valenki."])
 def test_ayagi_yazan_ya_da_ciplak_olan_oldugu_gibi_kalir(ayni):
     assert ayakkabili(ayni) == ayni
 

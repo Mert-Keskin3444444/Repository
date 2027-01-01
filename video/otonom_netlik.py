@@ -169,6 +169,7 @@ def pantolonlu(metin: str) -> str:
 # Liman ustasının provası (31 Aralık): ayağında ne olduğu yazmayan çocuk yalınayak, yün paltolu kaptan ince çoraplı ve bugünün topuklu ayakkabısıyla çizildi; portre bütün
 # boy sahnelere referanstır. Giysisi yazılıp ayağı yazılmayan insana aynı sade ayakkabı yazılır. Filmde çıplak ayak, su ya da yatak varsa dokunulmaz.
 _AYAKTA_VAR = re.compile(r"\b(?:\w*shoes?|boots?|booties|sandals?|slippers?|sneakers|trainers|loafers|clogs|heels|pumps|stilettos|oxfords|brogues|moccasins|espadrilles|plimsolls|flip-?flops|footwear|cleats|"
+                         r"(?<!mud )(?<!salt )(?<!tidal )flats|lace-ups|mukluks|valenki|geta|zori|tabi|waraji|babouches|huaraches|chukkas|brogans|"
                          r"skates?|flippers|fins|feet|foot|barefoot\w*|socks|stockings|tights|waders|galoshes|wellingtons|wellies|legs?|(?:space|wet|dry|diving|hazmat|pressure|rabbit|bunny|bear)[- ]?suit|"
                          r"spacesuit|costume|mascot|kilt|kimono|toga|loincloth)\b", re.I)
 _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toes|swim\w*|dives?|diving|beach|surf\w*|sauna|hammam|bath(?:tub|room|house|es|ing)?|shower|bed|mattress|asleep|sleeps?|sleeping|yoga|"
@@ -205,7 +206,7 @@ def ayakkabili(metin: str) -> str:
 # ayakkabıya türünün sade rengi yazılır. Rengi filmin başka yerinde geçen, süslü ya da başka maddeden ayakkabıya dokunulmaz.
 _RENK_SOZU = (r"(?:black|brown|white|gr[ea]y|red|crimson|scarlet|blue|navy|indigo|green|olive|yellow|gold(?:en)?|silver|tan|beige|cream|ivory|khaki|orange|pink|purple|violet|teal|turquoise|maroon|burgundy|"
               r"oxblood|dark|pale|sand\w*|rust(?:y|-\w+)?|copper|bronze|ochre|mustard|charcoal|chestnut|caramel|camel|cognac|amber|russet|tawny|\w+-colou?red|colou?rful|multi-?colou?red)")
-_AYAK_ADI = r"(?:shoes|boots|sandals|slippers|sneakers|trainers|loafers|moccasins|clogs)"
+_AYAK_ADI = r"(?:shoes|boots|sandals|slippers|sneakers|trainers|loafers|moccasins|clogs|(?<!mud )(?<!salt )(?<!tidal )flats)"
 _AYAK_MADDESI = r"(?:leather|suede|canvas|rubber|felt|wool(?:len)?|fur|cloth|rope|straw|combat|army|military|police|tactical|riding|motorcycle|work|hiking|walking|running|tennis|rain|ankle|knee-high|lace-up|cowboy|dress)"
 _RENKSIZ_AYAK = re.compile(rf"(?:(?<=,)|\b(?:and|wearing|in|into|with))\s+(?:a\s+pair\s+of\s+)?((?:(?!(?:an?|his|her|its|their|the|and|with|in|over|under|on|of|at|into|to|{_RENK_SOZU}|{_AYAK_MADDESI})\b)[\w'’-]+,?\s+){{0,3}})"
                            rf"((?:{_AYAK_MADDESI}\s+){{0,3}}{_AYAK_ADI})\b(?!\s+(?:of|in|dyed|with|that|made)\b)", re.I)
