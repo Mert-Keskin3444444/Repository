@@ -35,7 +35,7 @@ import { YONTEM_IZI, gercekHayvani, olayBilgisi, konununYontemi } from "./yontem
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
 import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, soruIsareti, YAZIM_IZI } from "./yazim.js";
 import { deyimGoruntu, deyimSatiri, soyutSatiri, soyutlar, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
-import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, yalnizSoru } from "./soru.js";
+import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soylenmeyenAd, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
 import { ucluKonu, yoktanGelen, gorunmeyenYakis, MESLEKLI, KUCUK_COCUK, COCUK_ALCAK, giysininRengi, korunanYerinde, oyuncakCikan, elindekiniArayan, getirilmeyen, otekiYok, bilinenSon, SIRTTA_DURUR, KUCAKTA_DURUR, sondaCanli, sizintidaCanli, sertOrtu, saklananDegisir, cocukluktanHayvan, yiyecektenKagit, yoldasaKarsi, gelenKadrajda, yalnizBakilan, aletinIsi, dokunulanHayvan, yakindaHayvan, doluEl, kolayDegil, iciSonraAcilir, elleTutulan, OLAY_YERI_YAZILI, engelineAykiri, durmayanSoru, olaniSoran, sureliGecmis, oburuGorunur, ayakGorunur, kabindenInen, sandalyeSozu, kimlerKadrajda, nazikDokunanHikaye, cumleliYaz, duserekBiten, rayinYaninda, yapilanMadde, bindigiyleGiden, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
@@ -4535,7 +4535,7 @@ function goruntuIstegi(konu, hikaye, stil, ayar) {
       : "") +
     gorunumKurali(stil) +
     (yazilanOlay(konu) ? gercekGorunum(yazilanOlay(konu)) + basrolGoruntu(yazilanOlay(konu)) : cagGorunumu(konu)) +
-    yerGorunumu(konu) +
+    (soruFilmi(konu, ayar.emir)?.bulus ? "" : yerGorunumu(konu)) + // "eyfel kulesi neden yapıldı": yapım günü çizilir, kulenin bugünkü hâli ve çimeni değil
     (yazilanOlay(konu) || soruFilmi(konu, ayar.emir) ? "" : deyimGoruntu(konu)) +
     (ayar.emir ? UNLU_YOK : "") +
     hayvanSatiri(ayar.emir ? konu : `${konu}. ${tekSatir(hikaye.kurgu?.kahraman)}`, uc) +
@@ -4815,6 +4815,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce) {
   if (yakini && !dolu("olmaz")) x.olmaz = `"${yakini}" Sözü edilen kişi hiçbir olayda görünmüyor, seyirci işin kime yaradığını görmez: son olayda gelir ve yapılan şeyi eline alır, giyer ya da kullanır.`;
   const yoktan = gercek ? "" : yoktanGelen(konu, hikaye.kurgu, hikaye.sahneler);
   if (yoktan && !dolu("olmaz")) x.olmaz = `"${yoktan}" Son söz filmde hiç geçmeyen bir sesi ya da kayıp kişiyi anlatıyor: son söz yalnız olaylarda görülen şeyi söyler ya da o ses ve kişi ilk olaydan başlayarak görünür.`;
+  const adsiz = soylenmeyenAd(soru, hikaye.sahneler.map((s) => s.seslendirme));
+  if (adsiz && !dolu("olmaz")) x.olmaz = `"${tekSatir(hikaye.sahneler.at(-1).seslendirme)}" Konu kim diye soruyor ama hiçbir söz cevabı söylemiyor: ${adsiz === "bilinmiyor" ? "son söz kimin bulduğunun bilinmediğini söyler" : `son söz "${adsiz}" adını söyler`}.`;
   if (!gercek && otekiYok(soyutlar(konu), hikaye.sahneler) && !dolu("olmaz")) x.olmaz = `"${tekSatir(hikaye.sahneler.at(-1).olay)}" Konu iki kişinin arasında geçer ama olaylarda yalnız kahraman var: öteki kişi en az iki olayda adıyla görünür, son olayda verilen şeyi kendi eline alır.`;
   x.soru = DIZI_BOLUMU.test(konu) || SECIMLI.test(konu) ? "" : sorulupGorunmeyen(hikaye.sahneler[0].seslendirme, hikaye.sahneler.map((s) => tekSatir(s.olay)));
   if (!soru && bilinenSon(konu, hikaye.sahneler.at(-1).seslendirme)) x.yeni = "";
