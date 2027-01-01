@@ -1771,6 +1771,8 @@ def _isiyle_anilan(ilk: str) -> tuple[str, str]:
     if (m := _ISIYLE.match(ilk)) and (isi := m[1].lower()) not in _HAYVAN_ADI | YAVRU | _YARATIKLAR | {"man", "woman", "boy", "girl", "child", "kid"}:
         if _ad(ilk[m.end():]) in _HAYVAN_ADI | _YARATIKLAR:
             return isi, ilk[m.end():]
+    if (m := re.match(r"(?:the|an?)\s+(?:[\w-]+\s+)?kid,\s+(?=an?\s)", ilk, re.I)) and _ad(ilk[m.end():]) in ("goat", "ibex"):       # "the kid, a tiny white baby goat" çocuk değildir
+        return "kid", ilk[m.end():]
     if (m := _ADLI_HAYVAN.match(ilk)) and (m[2] in _HAYVAN_ADI | _YARATIKLAR or m[2] in YAVRU and _ad(f"a {ilk[m.end():]}") == m[2]):
         return m[1].lower(), f"a {ilk[m.end():]}"
     return "", ""
@@ -2203,6 +2205,9 @@ def _kendi_isleri(bas: str, ozel: str, ikinci: str = "", yanda: bool = False) ->
         # "The boy kneels and the owl touches his shoulder": hayvanın işi yan cümlede
         yan = None if ozne.match(cumle) else re.search(rf"\b(?:and|while|as|when|then|but|until)\s+(?={adi}\s+\w)", cumle, re.I)
         on, c = (cumle[:yan.end()], cumle[yan.end():]) if yan else ("", cumle)
+        # "She crouches and holds her hand out, the duckling climbs onto her palm": virgülden önceki iş insanındır, kızın kolları kanat oluyordu (1 Ocak)
+        if _insan(ikinci) and (b := re.match(rf"((?:he|she|they|(?:the|an?)\s+(?:[\w-]+\s+){{0,2}}?(?:{'|'.join(re.escape(x) for x in {_ad(ikinci), *adlari(ikinci)} if x)}))\s+[^,]+,\s+)(?={adi}\s+\w)", c, re.I)):
+            on, c = on + b[1], c[b.end():]
         if ozne.match(c):
             isler.append((cumle, on, c))
     return isler
@@ -3098,7 +3103,7 @@ _USTUNDE_ISLER = (r"(?:(?:glue|brush|dab|smear|spread|rub|stuff|thread|stitch|se
            r"scrub|varnish|paint|appl|fit|nail|hammer|press|work|mend|repair|fix|cut|snip|knit|darn|sharpen|grind|engrave|"
            r"find|discover|try)(?:e?s|ies)?|tries|(?:glu|brush|dabb|smear|spread|rubb|stuff|thread|stitch|sew|sand|oil|trimm|wip|unscrew|screw|wind|pinch|push|pull|wrapp|ty|"
            r"knott|pok|punch|insert|slid|fasten|attach|tap|patch|solder|fil|scrap|scrubb|varnish|paint|apply|fitt|nail|hammer|press|work|mend|repair|fix|cutt|snipp|knitt|darn|sharpen|grind|engrav|find|discover|try)ing)")
-_TEZGAH_ESYASI = re.compile(r"\b(?:cane|walking stick|crutch|umbrella|parasol|kite|doll|toy|teddy bear|puppet|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|samovar|teapot|kettle|jug|vase|bowl|cup|plate|"
+_TEZGAH_ESYASI = re.compile(r"\b(?:cane|walking stick|crutch|umbrella|parasol|kite|doll|toy|rocking horse|teddy bear|puppet|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|samovar|teapot|kettle|jug|vase|bowl|cup|plate|"
                             r"lantern|lamp|flashlight|torch|clock|watch|music box|radio|camera|shoe|sandal|boot|slipper|sword|dagger|knife|axe|hatchet|hammer|shovel|bow|fishing rod|bucket|pail|box|frame|photograph|"
                             r"picture|mirror|mask|hat|glove|coat|dress|scarf|sweater|bag|satchel|purse|book|necklace|bracelet|locket|figurine|ornament|birdhouse|slingshot|broom|comb|model|helmet|shield|"
                             r"razor|scissors|saw|chisel|pen|pencil|saddle|flag|quilt|cushion|pillow|blanket|whistle|pipe|spoon|pot|pan|ring|crown|medal|suit|jacket|shirt|uniform|veil|glasses|binoculars|"

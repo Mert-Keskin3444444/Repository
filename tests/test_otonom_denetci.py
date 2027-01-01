@@ -2432,3 +2432,8 @@ def test_insan_kiligindaki_hayvan_kisi_sayilmaz(kahraman):
                                       "A dog trainer in a red cap.", "A fish market cook in an apron.", "A horse-faced teacher in a grey suit.", "A crane operator in an orange vest."])
 def test_hayvanla_calisan_ve_hayvan_kiligindaki_insan_kisi_sayilir(kahraman):
     assert d._insan(kahraman) == 1
+
+
+def test_oglak_cocuk_degildir():
+    assert d._insan("the kid, a tiny white baby goat.") == 0 and d._insan("the kid, a 7-year-old boy.") == 1 and d._insan("the kid, a young goat herder.") == 1
+

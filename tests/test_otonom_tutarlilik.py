@@ -4372,3 +4372,12 @@ def test_virgulden_sonraki_insanin_isi_kusa_gecmez():
     olay = "The crow lands on the fence, he holds out a piece of bread."
     assert k.kusun_isi("the crow, a black crow.", olay, "Real live-action film frame.", "A man in his 30s, short beard.", True) == olay
 
+
+@pytest.mark.parametrize("olay, sonuc", [
+    ("She crouches and holds her hand out, the duckling climbs onto her palm.", "She crouches and holds her hand out, the duckling climbs onto her palm."),
+    ("The girl opens the window, the duckling holds a letter.", "The girl opens the window, the duckling stands with both wings folded at its sides, a letter held in its beak."),
+    ("Snow falls, the duckling holds a letter.", "Snow falls, the duckling stands with both wings folded at its sides, a letter held in its beak.")])
+def test_virgulden_onceki_insanin_eli_kanat_olmaz(olay, sonuc):
+    """Elini uzatan kız "crouches with both wings folded at its sides" oldu (1 Ocak)."""
+    assert k.kusun_isi("the duckling, a tiny yellow duckling.", olay, "Real live-action film frame.", "A girl of 8, black bob.", True) == sonuc
+
