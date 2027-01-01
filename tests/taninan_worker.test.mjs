@@ -265,3 +265,21 @@ test("atın üstündeki adam, orka, hemşire Melek ve Hidra adası masal varlı�
   for (const konu of ["Beyaz at adamın omzuna başını koyar", "At adamla birlikte yaşlanır", "At adamı düşürür", "Orka yavrusunu kurtarır", "Orka balinası", "Orka sahile vurdu", "Hemşire Melek yere düşen hastayı kaldırır", "Hidra adasındaki eşek", "Trol teknesi ağını çeker", "İnternet trolü yakalandı"]) assert.equal(cagGorunumu(konu), "", konu);
   for (const [konu, iz] of [["sentor ormanda koşar", /kestane rengi bir at/u], ["yarı at yarı adam okçu", /kestane rengi bir at/u], ["orklar köye saldırır", /alt çenesinden/u], ["melek yere iner", /tüylü kanat/u], ["melek gökten indi", /tüylü kanat/u], ["hidra mağarada uyanır", /üç uzun boynu/u], ["trolü yenen çocuk", /üç metre/u]]) assert.match(cagGorunumu(konu), iz, konu);
 });
+
+test("çağı söylenmeyen ama yalnız eskide geçen konu kendi çağında geçer; bugünün sözleri geçmişe çekilmez (53. paket)", () => {
+  for (const [konu, desen] of [
+    ["kral kılık değiştirip halkın arasına giriyo", /masal çağı, ortaçağ/], ["hizmetçi kız prenses oluyo", /masal çağı/], ["soytarı kralı güldürüyo", /masal çağı/], ["şatoda düğün", /masal çağı/],
+    ["kale kuşatması", /ortaçağ: yüksek taş surlu kale/], ["surlara tırmanan asker", /ateşli silah, kamuflaj/], ["zindandaki adam", /ortaçağ/], ["iki ordu savaşıyo", /ortaçağ/],
+    ["sultanın kızı", /klasik Osmanlı/], ["kadı hırsızı yargılıyo", /klasik Osmanlı/], ["saray terzisi", /klasik Osmanlı/], ["ulak mektup taşıyo", /klasik Osmanlı/],
+    ["tulumbacılar yangına koşuyo", /tulumbacılar kısa beyaz keten/], ["ilk tren istanbula geliyo", /1880'lerin İstanbul'u/], ["atatürkün çocukluğu", /1890'ların Selanik'i/], ["atatürk çocuklarla konuşuyo", /1919-1938/],
+    ["mamut avı", /Taş Devri/], ["ilk ateşi yakan insan", /Taş Devri/], ["mağara resmi çizen çocuk", /Taş Devri/], ["hun çocuğu ata biniyo", /eski Türk bozkırı/],
+    ["maya tapınağı", /Orta Amerika/], ["inka çocuğu", /And Dağları/], ["çin imparatorunun bülbülü", /15\. yüzyıl Çin'i/], ["çin seddinde nöbetçi", /15\. yüzyıl Çin'i/], ["kızılderili çocuk kartalla konuşuyo", /1850'lerin/], ["siperde mektup yazan asker", /1915 dolayları/],
+  ]) assert.match(cagGorunumu(konu), desen, konu);
+  for (const konu of [
+    "küçük prens", "ay prensesi", "aslan kral", "arı kraliçesi", "kraliçe arı", "satrançta kralı koruyan çocuk", "pop kralı konserde", "kral gibi yaşayan adam", "prenses gibi giyinen kız", "prenses kostümü diken anne", "prens adalarında bisiklet", "güzellik kraliçesi", "kral dairesinde kalan adam", "terk edilmiş şato",
+    "kadıköyde yağmur", "kadıncağız evinde", "vezirini kaybeden satranççı", "siper alan polis", "zindan oyunu oynayan çocuk", "surlarda fotoğraf çeken turist", "doğu ekspresi", "maya tutmuyo", "maya ve köpeği", "inkar eden adam", "aztek altını bulan kaşif", "çin lokantası", "tulumba tatlısı",
+    "ilk insan marsta", "kampta ilk ateşi yakan çocuk", "buzda donmuş mamut", "mamut yavrusu bulan çocuk", "kızılderili kostümü giyen çocuk", "firavun mezarını bulan çocuk",
+  ]) assert.equal(cagGorunumu(konu), "", konu);
+  assert.equal(cagYili("siperde mektup yazan asker"), 1915);
+  assert.equal(cagYili("kralın kızı kayboluyo"), 1000);
+});
