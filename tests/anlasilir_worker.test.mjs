@@ -2673,6 +2673,8 @@ test("243. deneme: kayan araba durduktan sonra kaymaz, tekere kaya fırlatılmaz
   const Y = (prompt, ek = {}) => yoldasBastan({ karakter: "A man in his late 40s.", ikinci: { ad: "the son", tarif: "a 7-year-old boy" }, ucuncu: { ad: "the dog", tarif: "a golden retriever" }, nesne: { ad: A }, kurgu: { final: "Çünkü yüklerin içindeki oğlunun en sevdiği oyuncağı koruması gerekiyordu" }, sahneler: [{ prompt }, { prompt: "He runs, the son beside him, the dog near them." }], ...ek }, "Yorgun bir kervancı, oğlu ve köpeğiyle kayan yük arabasını taşla durdurur.").sahneler[0].prompt;
   assert.equal(Y("The tired merchant watches the sliding cargo cart. Medium wide shot, eye-level."), "The tired merchant watches the sliding cargo cart. The son stands a step behind him. Medium wide shot, eye-level.");
   assert.equal(Y("The sliding cargo cart stands on the road. Medium wide shot, eye-level."), "The sliding cargo cart stands on the road. Medium wide shot, eye-level.");
+  for (const x of ["The old bridge stands over the river.", "The iron gate stands open.", "The stone house stands at the top.", "The brown donkey pulls the cargo cart.", "The black horse runs ahead.", "The lighthouse stands on the cliff."]) assert.equal(Y(`${x} Medium wide shot, eye-level.`), `${x} Medium wide shot, eye-level.`);
+  for (const x of ["The old man stands by the cart.", "The weary shepherd holds the lantern.", "The young woodcutter walks uphill."]) assert.match(Y(`${x} Medium wide shot, eye-level.`), /The son (?:stands|walks)/, x);
 });
 
 test("244. deneme: çamura saplanan eşek kurtulana dek batmış görünür, üstüne basılan tahta avuç kadar değildir (40. paket)", () => {
