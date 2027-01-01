@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import aile_adiyla, aletle_isler, tekerlekli, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
+from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
 from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -1034,7 +1034,56 @@ _YARISCI = "A racer, a woman in her 20s, short blonde hair{}, wearing a yellow t
 
 @pytest.mark.parametrize("bir, iki, sandalye", [
     ("She sits in her racing wheelchair.", "She throws her arms up.", ", sitting in a racing wheelchair"), ("She sits in her wheelchair.", "She stands up and walks.", ""),
-    ("She pushes her father's wheelchair.", "She smiles.", ""), ("She sits on the grass.", "She smiles.", "")])
+    ("She pushes her father's empty wheelchair.", "She smiles.", ""), ("She sits on the grass.", "She smiles.", "")])
 def test_tekerlekli_sandalye_her_sahnede_yazilir(bir, iki, sandalye):
     yeni = tekerlekli(_YARISCI.format("", bir, "", iki))
     assert yeni == _YARISCI.format(sandalye, bir, sandalye, iki) and tekerlekli(yeni) == yeni
+
+
+@pytest.mark.parametrize("giyen, ayak", [
+    ("knight, a man in his 30s, wearing {}chainmail under a blue tabard", "plain brown leather boots, "), ("nurse, a woman in her 30s, wearing {}white scrubs", "plain white sneakers, "),
+    ("mechanic, a man in his 30s, wearing {}blue overalls and a cap", "plain dark brown leather boots, "), ("baby, a baby boy, wearing {}blue overalls", ""),
+    ("farmer, a man in his 50s, wearing {}denim overalls over a shirt and black boots", "")])
+def test_tanimliksiz_baslayan_giyside_de_ayakkabi_yazilir(giyen, ayak):
+    """"Wearing white scrubs", "wearing chainmail": "a" ile başlamayan giyside ayakkabı hiç yazılmıyordu (1 Ocak)."""
+    film = "A boy of eight, wearing a brown tunic and brown leather shoes. A castle yard. Second character: the {}. He waves."
+    assert ayakkabili(film.format(giyen.format(""))) == film.format(giyen.format(ayak))
+
+
+@pytest.mark.parametrize("olay, giyer", [("He falls asleep in the old armchair.", True), ("He sleeps at his desk.", True), ("He sleeps in his bed.", False), ("He is asleep.", False)])
+def test_koltukta_uyuyanin_ayakkabisi_yazilir(olay, giyer):
+    assert ("leather shoes" in ayakkabili(f"A man in his 60s, wearing a grey sweater and dark trousers. An old house. {olay}")) is giyer
+
+
+@pytest.mark.parametrize("kisi, ayak", [
+    ("A detective in his mid 40s, wearing {}a long grey trench coat, a dark suit and a grey fedora", "plain black leather shoes, "), ("A woman in her 30s, wearing {}a red evening dress and a white fur stole", "plain black leather shoes, "),
+    ("A hunter in his 40s, wearing {}a fur coat and a cap", "plain brown leather boots, "), ("A man in his 40s, wearing {}a grey diving suit", "")])
+def test_uzun_palto_ve_kurk_etol_ayakkabiyi_bozmaz(kisi, ayak):
+    """Uzun paltolu dedektife ayakkabı yazılmıyor, kürk etollü gece elbisesine çizme yazılıyordu (1 Ocak)."""
+    film = kisi + ". A street. The child sleeps curled up on the last seat."
+    assert ayakkabili(film.format("")) == film.format(ayak)
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("He pushes his father's wheelchair along the path.", "He pushes the wheelchair, his father sitting in it, along the path."), ("She pushes the old man's black wheelchair.", "She pushes the black wheelchair, the old man sitting in it."),
+    ("He pushes his father's empty wheelchair.", "He pushes his father's empty wheelchair."), ("He pushes his father's car.", "He pushes his father's car.")])
+def test_itilen_tekerlekli_sandalyede_oturan_yazilir(once, sonra):
+    film = "A man in his 40s, wearing plain brown leather shoes, a blue shirt and brown trousers. A park. {}"
+    assert tekerlekli(film.format(once)) == film.format(sonra) and "leather shoes" in ayakkabili(film.format(once).replace("plain brown leather shoes, ", ""))
+    assert "leather shoes" in ayakkabili("A man in his 40s, wearing a blue shirt and jeans. A bar. They arm-wrestle on a table.")
+
+
+_TAKSI = "A taxi driver, a man in his 50s, wearing a shirt. A night street. {} ||| A taxi driver, a man in his 50s, wearing a shirt. A night street. Second character: the passenger, a woman in her 30s, wearing a red coat. {}"
+
+
+@pytest.mark.parametrize("bir, iki, sonuc", [
+    ("He drives the yellow taxi.", "The passenger sits in the back seat and cries, the driver turns around. Medium wide shot, eye-level, both whole in the frame. Film look.",
+     "Inside the yellow taxi, seen from the side through its open windows, he sits in the driver's seat at the steering wheel. The passenger sits in the back seat behind him and cries, the driver turns around. "
+     "Medium shot, eye-level, static shot, both faces in the frame. Film look."),
+    ("He waits.", "Rain falls. The passenger gets into the front seat.",
+     "Rain falls. Inside the taxi, seen from the side through its open windows, he sits in the driver's seat at the steering wheel. The passenger sits in the front seat beside him."),
+    ("He waits.", "The passenger looks at the back seat.", "The passenger looks at the back seat."), ("He rides a motorcycle.", "The passenger sits on the back seat.", "The passenger sits on the back seat.")])
+def test_arka_koltuktaki_yolcu_aracin_icindedir(bir, iki, sonuc):
+    """Taksi provası (1 Ocak): taksi çizilmedi, yolcu yağmurda yolun ortasında bir sandalyede oturdu."""
+    yeni = arabanin_icinde(_TAKSI.format(bir, iki))
+    assert yeni == _TAKSI.format(bir, sonuc) and arabanin_icinde(yeni) == yeni

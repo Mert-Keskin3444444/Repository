@@ -115,6 +115,7 @@ def test_bel_ustu_karede_yerde_duran_esyanin_yarim_cumlesi_kalmaz():
     ("the dog, a scruffy brown terrier.", "The hound barks at the hounds.", "The hound barks at the hounds."),
     ("the owl, a big white owl.", "The bird spreads a wing.", "The owl spreads a wing."), ("the owl, a big white owl.", "The bird joins the other birds.", "The bird joins the other birds."),
     ("the granddaughter, a girl of six, wearing a dress.", "He crowns the little princess.", "He crowns the granddaughter."),
+    ("the calf, a newborn brown calf.", "He rubs the newborn calf dry.", "He rubs the newborn calf dry."), ("the calf, a newborn brown calf.", "He rubs the newborn dry.", "He rubs the calf dry."),
     # Başka çocuk, çoğul, hayvan yavrusu ve adın kendisi değişmez
     ("the grandson, a 5-year-old boy, wearing a shirt.", "Another child waves at the child.", "Another child waves at the child."),
     ("the baby, a newborn infant, wrapped in a cloth.", "The children sing to her.", "The children sing to her."),
@@ -127,6 +128,21 @@ def test_ikinci_kisi_es_anlamli_sozle_anilinca_kendi_adini_alir(ikinci, once, so
 @pytest.mark.parametrize("bas, sonuc", [("A bride, a woman in her late 20s, wearing a dress.", "The grandmother dances with the bride."), ("A nurse, a woman in her 70s.", "The old lady dances with the bride.")])
 def test_iki_kadindan_yaslisi_ikinci_kisidir(bas, sonuc):
     assert k.ikinciyi_adiyla(f"{bas} The old lady dances with the bride.", "the grandmother, a woman in her 80s, tiny and hunched.") == f"{bas} {sonuc}"
+
+
+_BERBER, _TORUN = "the barber, a man in his 30s, wearing a white coat.", "the granddaughter, a girl of six, wearing a dress."
+
+
+@pytest.mark.parametrize("ikinci, olay, ek", [
+    (_BERBER, "The barber cuts his hair with scissors.", " He sits on a wooden chair, both hands resting in his lap, the barber standing right behind him."),
+    (_TORUN, "He combs the granddaughter's hair.", " The granddaughter sits on a wooden chair, both hands resting in her lap, him standing right behind her."),
+    (_TORUN, "He gently brushes her long hair and smiles.", " The granddaughter sits on a wooden chair, both hands resting in her lap, him standing right behind her."),
+    (_TORUN, "The granddaughter combs her hair.", ""), (_BERBER, "He combs his hair.", ""), (_BERBER, "The barber shaves his head. He sits in the old chair.", ""), (_TORUN, "He cuts the rope.", ""),
+    ("the dog, a brown dog.", "He brushes the dog's hair.", "")])
+def test_saci_kesilen_kisi_oturur(ikinci, olay, ek):
+    """"The barber cuts his hair": berberle yüz yüze ayakta duran adamın saçı kesiliyordu (1 Ocak)."""
+    bas = "A man in his 60s, short white hair, wearing a grey sweater."
+    assert k.sac_isi(f"{bas} {olay}", ikinci) == f"{bas} {olay}{ek}"
 
 
 def test_yavru_hayvan_gercek_bedeniyle_ve_annesi_kendi_turuyle_cizilir():
@@ -2591,9 +2607,19 @@ CIFTCI = "An old farmer in his seventies, with a bushy white mustache, wearing a
     ("He puts his straw hat on the boy's head.", ["hat"]), ("His hat flies off.", ["hat"]), ("He takes off his coat and wraps it around the boy.", ["coat"]), ("He drapes his coat over her shoulders.", ["coat"]),
     ("He hands the boy his coat.", ["coat"]), ("He holds his hat to his head in the wind.", []), ("He puts his hat on his head.", []), ("He pulls his coat over his shoulders.", []),
     ("His hat falls over his eyes.", []), ("His coat trails behind him.", []), ("He lifts his hat.", []), ("He throws the hat back on his head.", []), ("He looks at the hat on the table.", []), ("He holds his hat in the strong wind.", []),
-    ("He grips his hat against the wind and runs.", []), ("He holds his hat in place with one hand.", []), ("He twists his hat between his fingers.", ["hat"]), ("He holds his hat in both hands.", ["hat"])])
+    ("He grips his hat against the wind and runs.", []), ("He holds his hat in place with one hand.", []), ("He twists his hat between his fingers.", ["hat"]), ("He holds his hat in both hands.", ["hat"]),
+    ("He covers the sleeping boy with his coat.", ["coat"]), ("He wraps him up in his warm coat.", ["coat"]), ("He covers his face with his coat.", []), ("He ties his coat around the boy's waist.", ["coat"])])
 def test_ustunden_cikan_giysi_taninir(olay, cikan):
     assert k.cikardigi(CIFTCI, "", olay) == cikan and k.cikardigi(CIFTCI, "the boy, a boy of seven in a hat and a coat.", olay) == []
+
+
+@pytest.mark.parametrize("olay, yeni", [
+    ("The snowman wraps his scarf around the cat.", "The snowman wraps his red wool scarf around the cat."), ("He puts his hat on the cat.", "He puts his black top hat on the cat.")])
+def test_verilen_atki_ve_sapka_rengiyle_yazilir(olay, yeni):
+    """Tarifinden düşen atkının rengi de düşüyordu: kedinin boynundaki kırmızı atkı başka renkte çizilebilirdi (1 Ocak)."""
+    bas = "A small snowman with a carrot nose, wearing a red wool scarf and a black top hat. A street."
+    kim, olan, _ = k.cikani_yaz(bas, olay, "the cat, a small grey kitten.")
+    assert olan.startswith(yeni) and len(kim) < len(bas)
 
 
 @pytest.mark.parametrize("tarif, ad, kalan", [
@@ -2612,7 +2638,7 @@ def test_sapkasini_atanin_basi_acik_cizilir():
     yurur = k.sahne_promptu(bas, "He walks to the well. Full-body shot, 35mm lens.", "Film look.")
     assert "wearing a straw hat" in yurur and "is bare" not in yurur
     ikili = k.sahne_promptu(bas, "The boy waves his cap. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a red cap and a grey sweater.")
-    assert "The head of the boy is bare." in ikili and "red cap" not in ikili and "a straw hat" in ikili
+    assert "The head of the boy is bare." in ikili and "waves his red cap." in ikili and ikili.count("red cap") == 1 and "a straw hat" in ikili
     veren = k.sahne_promptu(bas, "He puts his straw hat on the boy's head. Full-body shot, 35mm lens.", "Film look.", ikinci="the boy, a boy of seven with a grey sweater and brown trousers.")
     assert "The head of the farmer is bare." in veren and "own clothes" not in veren
 
