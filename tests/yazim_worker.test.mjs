@@ -154,3 +154,10 @@ test("harfi yarım basılan konu tamamlanır: köpek kop-ek değildir, evine don
   ]) assert.equal(duzgunYaz(a), b);
   for (const x of ["yaslı kadın mezarlıkta ağlıyor", "gemi sise giriyor", "çocuk çöpleri topluyor", "su çarkı dönüyor", "asker sırtını duvara yaslıyor", "fırında kor ateş yanıyor"]) assert.equal(duzgunYaz(x), x);
 });
+
+test("306. deneme: mi ile biten söz ünlemle değil soru işaretiyle biter", () => {
+  const S = (x) => soruIsareti({ sahneler: [{ seslendirme: x }] }).sahneler[0].seslendirme;
+  assert.equal(S("Peki, bu küçük kutu kardeşleri birbirine düşürecek kadar kıymetli mi!"), "Peki, bu küçük kutu kardeşleri birbirine düşürecek kadar kıymetli mi?");
+  assert.equal(S("Gördüğü gerçek miydi!"), "Gördüğü gerçek miydi?");
+  for (const x of ["Kim bilebilirdi ki!", "Kutudan bir mızıka çıktı!", "Olur mu hiç!"]) assert.equal(S(x), x);
+});
