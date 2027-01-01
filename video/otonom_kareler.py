@@ -1263,7 +1263,7 @@ _COCUK_SOZU = re.compile(r"\b(?:child|kid|girl|boy|teen\w*|toddler|baby|(?:\d|1\
 _YASLI_SOZU = re.compile(r"\b(?:(?<!year-)(?<!year )(?<!years )(?<!years-)old|older|elderly|aged|retired|[6-9]\ds|[6-9]\d(?=[- ]years?[- ]old)|(?<=aged )[6-9]\d|(?:six|seven|eigh|nine)ty|(?:six|seven|eigh|nine)ties)\b", re.I)
 _DEV_YAPAR = (r"['’]s\b|[.,;!?]|\s+(?:\w+ly\s+)?(?:and|who|rises|stands|sits|lifts|laughs|grins|smiles|nods|bends|kneels|shakes|steps|walks|turns|looks|grabs|takes|holds|stops|frowns|growls|roars|leans|raises|lowers|points|puts|"
               r"wipes|scratches|stares|waves|bows|cries|sighs|hands|gives|carries|pulls|pushes|opens|closes|slams|blinks|crouches|reaches|shrugs|whispers|snores|sleeps|circles|glides|swims|floats|dives|drifts|"
-              r"nudges|moves|stomps|lumbers|lunges|charges|runs|jumps|leaps|climbs|falls|stumbles|swings|throws|catches|drops|follows|waits|watches|eats|drinks|rubs|picks|sinks|drags|blocks|guards|salutes|hugs)\b")
+              r"nudges|moves|stomps|lumbers|trumpets|bellows|snorts|yawns|lunges|charges|runs|jumps|leaps|climbs|falls|stumbles|swings|throws|catches|drops|follows|waits|watches|eats|drinks|rubs|picks|sinks|drags|blocks|guards|salutes|hugs)\b")
 _ERGEN_YAS = re.compile(r"\b(?:1[6-9]|sixteen|seventeen|eighteen|nineteen)\b", re.I)
 _GENC_YAS = re.compile(r"\b(?:young|twent(?:y|ies)|2\d(?:s|[- ]years?[- ]old)?|(?:1[89]|eighteen|nineteen)[- ]years?[- ]old)\b", re.I)
 _YASI_YAZAR = re.compile(r"\b(?:(?:of|aged)\s+(?:about\s+|around\s+|only\s+|just\s+|almost\s+)?(\d{1,2}|[a-z]+)(?=\s*[,.]|\s+(?:with|wearing|and|in)\b|$)|(\d{1,2}|[a-z]+)[- ]years?[- ]old\b)", re.I)
@@ -1293,7 +1293,7 @@ _ISI_OLAN = (r"acrobat|performer|dancer|clown|magician|violinist|pianist|captain
 _ESKI_USTA = (r"shepherd|herdsman|fisherman|sailor|farmer|baker|blacksmith|carpenter|tailor|potter|hunter|miner|musician|violinist|pianist|painter|teacher|soldier|captain|boatman|ferryman|weaver|beekeeper|"
               r"gardener|watchmaker|clockmaker|cobbler|shoemaker|miller|woodcutter|lumberjack|cook|master|wizard|monk")
 _YAVRU_ADI = {"pup", "puppy", "kitten", "cub", "kit", "foal", "lamb", "calf", "chick", "nestling"}
-_AILE_KISA = {"father": r"(?:Dad|Daddy|Papa)", "mother": r"(?:Mom|Mommy|Mum|Mummy|Mama)", "grandfather": r"(?:Grandpa|Grandad|Granddad|Gramps)", "grandmother": r"(?:Grandma|Granny|Nana)",
+_AILE_KISA = {"father": r"(?:Dad|Daddy|Papa)", "mother": r"(?:Mom|Mommy|Mum|Mummy|Mama)", "grandfather": r"(?:Grandpa|Grandad|Granddad|Gramps)", "grandmother": r"(?:Grandma|Granny|Gran|Nana)",
               "grandma": r"(?:Granny|Nana)", "granny": r"(?:Grandma|Nana)", "grandpa": r"(?:Grandad|Granddad|Gramps)", "grandad": r"(?:Grandpa|Gramps)"}
 
 
@@ -1404,7 +1404,7 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
                                                             rf"locks|bob|bun)\b", tarif, re.I)
                and not re.search(rf"\b{izi}\b", oteki.replace(tarif.rstrip(". "), " "), re.I)]
     if (kisalt := _AILE_KISA.get(m[1].split()[-1].lower())) and not re.search(rf"\b{kisalt}\b", oteki):         # "Dad lifts her over the puddle"
-        metin = re.sub(rf"\b(?:((?:[Hh]er|[Hh]is|[Tt]heir|[Tt]he)\s+)(?i:{kisalt})|{kisalt})\b", lambda x: (x[1] or f"{'The' if re.search(r'(?:^|[.!?] )$', metin[:x.start()]) else 'the'} ") + m[1].strip(), metin)
+        metin = re.sub(rf"\b(?:((?:[Hh]er|[Hh]is|[Tt]heir|[Tt]he)\s+)(?i:{kisalt})|{kisalt})\b", lambda x: (x[1] or f"{'The' if re.search(r'(?:^|[.!?|] )$', metin[:x.start()]) else 'the'} ") + m[1].strip(), metin)
     if hayvan and _ad(ikinci) in _KUS_ADI and not re.search(r"\bbirds?\b", oteki.replace(tarif, " "), re.I):
         sozler.append("bird")
     # "The mother sways from foot to foot, her belly huge" (hayvan bakıcısı ve doğuran fil, 1 Ocak): filmde insan anne yoksa tarifinde anne yazan hayvandır
@@ -2376,7 +2376,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "sheriff lawman", "viking norseman warrior", "juggler performer entertainer", "puppeteer performer", "photographer "
                                    "cameraman", "journalist reporter", "reporter journalist", "writer author novelist", "author writer novelist", "composer musician maestro", "drummer musician", "trumpeter musician", "saxophonist "
                                    "musician", "cellist musician", "accordionist musician", "falconer handler", "priest clergyman cleric", "paramedic medic", "pharmacist apothecary", "fisherwoman angler", "stuntman daredevil",
-                                   "bagpiper piper musician", "student pupil learner trainee", "apprentice pupil student novice trainee disciple", "uncle relative", "aunt relative", "cousin relative", "constable policeman officer bobby")]
+                                   "bagpiper piper musician", "clown joker jester comedian buffoon", "colleague workmate coworker teammate", "bride fiancee newlywed", "student pupil learner trainee", "apprentice pupil student novice trainee disciple", "uncle relative", "aunt relative", "cousin relative", "constable policeman officer bobby")]
 
 
 # sıfatı ve tarifteki izi: "the blind man" bulanık gözlü, "the bald man" kazınmış başlı kişidir
