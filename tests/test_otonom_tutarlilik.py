@@ -4613,3 +4613,42 @@ def test_sinira_sigmayan_metinde_mekanin_adi_kalir():
 def test_donusen_esya_yeni_halinin_yaninda_durmaz(nesne, olay, var):
     sahne = f"A baker, a woman in her 50s, wearing a blue apron. Interior of an old bakery with a tree at the door. Key object: {nesne}. {olay} Medium wide shot, eye-level."
     assert bool(k.nesne_ayir([sahne])[1][0]) is var
+
+
+@pytest.mark.parametrize("olay, var", [
+    ("A ship's horn answers and they hug.", True), ("The lamp shines as they both smile.", True), ("He pins the hem of her dress.", True), ("He buttons up her coat.", True),
+    ("The dogs bark and they run.", False), ("He holds her scarf in his hands.", False), ("He sews her dress.", False), ("He waves.", False)])
+def test_cumlenin_sonunda_ya_da_ustundeki_giysiyle_anilan_kisi_sahnededir(olay, var):
+    """Fener bekçisiyle çocuğun kucaklaştığı sahnede çocuk, eteği iğnelenen gelinin sahnesinde gelin yoktu (uydurma filmler, 1 Ocak)."""
+    bas, yan = "A tailor, a man in his 40s, wearing a grey vest. A small shop.", "the bride, a woman in her 20s, wearing a white wedding dress."
+    sahneler = [f"{bas} Second character: {yan} The bride laughs.", f"{bas} {olay}"]
+    assert k.ikinci_ayir(sahneler)[1] == [yan, yan if var else ""]
+
+
+_YAGMURLUKLU_KIZ, _SAKALLI_DENIZCI = "the girl, a girl of six, wearing a red raincoat.", "the sailor, a man in his 30s, short beard, wearing a white shirt."
+_SOKAK_KOPEGI, _BAHCE_ROBOTU = "A street dog, a scruffy brown dog. A rainy alley.", "A robot gardener, a tall rusty robot. A greenhouse."
+_TURKUAZ_DENIZKIZI = "A mermaid, a young woman with long turquoise hair and a shimmering green fish tail. An underwater cave."
+_PIYANO_OGRETMENI, _PIYANO_OGRENCISI = "A teacher, a woman in her 60s, wearing a navy cardigan. A room.", "the student, a boy of seven, wearing a striped shirt."
+
+
+@pytest.mark.parametrize("bas, yan, olay, var", [
+    (_TURKUAZ_DENIZKIZI, _SAKALLI_DENIZCI, "She drags him onto the beach.", True),
+    (_TURKUAZ_DENIZKIZI, _SAKALLI_DENIZCI, "She swims away.", False), (_SOKAK_KOPEGI, _SAKALLI_DENIZCI, "The dog licks his face.", True), (_SOKAK_KOPEGI, _SAKALLI_DENIZCI, "The dog shakes his head.", False),
+    (_SOKAK_KOPEGI, _SAKALLI_DENIZCI, "He runs.", False),
+    (_SOKAK_KOPEGI, _YAGMURLUKLU_KIZ, "The dog leads her home.", True), (_SOKAK_KOPEGI, _YAGMURLUKLU_KIZ, "The dog wags her tail.", False), (_BAHCE_ROBOTU, _YAGMURLUKLU_KIZ, "The robot lifts her up.", True),
+    (_BAHCE_ROBOTU, _YAGMURLUKLU_KIZ, "The robot waits for her.", False), (_PIYANO_OGRETMENI, _PIYANO_OGRENCISI, "She places her hands over his on the keys.", True), (_PIYANO_OGRETMENI, _PIYANO_OGRENCISI, "At dawn they shake hands.", True),
+    (_PIYANO_OGRETMENI, _PIYANO_OGRENCISI, "As the sun sets, they walk home.", True),
+    (_PIYANO_OGRETMENI, _PIYANO_OGRENCISI, "At dawn the dogs bark and they run.", False), (_PIYANO_OGRETMENI, _PIYANO_OGRENCISI, "In the garden she waters her roses.", False)])
+def test_insan_olmayan_kahramanin_yanindaki_ve_zaman_sozuyle_acilan_sahne(bas, yan, olay, var):
+    """Deniz kızının kumsala çektiği denizci, köpeğin yaladığı adam o sahnede yoktu (uydurma filmler, 1 Ocak)."""
+    ad = yan.split(",")[0]
+    assert k.ikinci_ayir([f"{bas} Second character: {yan} A light shines on {ad}.", f"{bas} {olay}"])[1] == [yan, yan if var else ""]
+
+
+@pytest.mark.parametrize("olay, var", [
+    ("She sniffs the lens and sits down next to him.", True), ("He lowers the camera and they watch the sunset side by side.", True), ("It licks his hand.", True), ("At night, it curls up at his feet.", True),
+    ("He sits down in the grass.", False), ("It falls into the water.", False), ("She is gone.", False)])
+def test_zamirle_anilan_hayvan_sahnededir(olay, var):
+    """Fotoğrafçının yanına oturan dişi aslan iki sahnede de yoktu (uydurma film, 1 Ocak)."""
+    bas, yan = "A photographer, a man in his 40s, wearing a khaki vest. A savanna at golden hour.", "the lioness, a large tawny lioness."
+    assert k.ikinci_ayir([f"{bas} Second character: {yan} The lioness walks.", f"{bas} {olay}"])[1] == [yan, yan if var else ""]

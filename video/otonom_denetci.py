@@ -163,7 +163,7 @@ _KAZAK = "".join(f"(?<!{x} )" for x in "ski base bungee long high triple smoke s
 _UST = (rf"raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|sweater|{_KAZAK}|hoodie|cardigan|dress|gown|kaftan|caftan|robes?|tunic|cloak|cape|suit|"
         r"jumpsuit|pantsuit|spacesuit|kimono|vest|waistcoat|shirt|blouse|t-shirt|overalls|uniform|armou?r|breastplate|p[ay]jamas|apron|pinafore|frock|smock|blazer|"
         r"pullover|turtleneck|windbreaker|tracksuit|wetsuit|doublet|jerkin|dungarees|sari|toga|sweatshirt|scrubs|nightgown|"
-        r"bathrobe|swimsuit|leotard|corset|chainmail|kurta|abaya|hanbok|tuxedo|tailcoat|jersey|bodysuit|onesie|undershirt|singlet|(?<!\bon )(?<!\bthe )top(?!\s+(?:hat|of|half|knot))")
+        r"bathrobe|swimsuit|leotard|tutu|corset|chainmail|kurta|abaya|hanbok|tuxedo|tailcoat|jersey|bodysuit|onesie|undershirt|singlet|(?<!\bon )(?<!\bthe )top(?!\s+(?:hat|of|half|knot))")
 _DIS = re.compile(r"\b(?:raincoat|overcoat|trench ?coat|coat|jacket|parka|anorak|poncho|cloak|cape|jumpsuit|spacesuit|armou?r|breastplate|uniform|apron)$", re.I)
 _BASTA = r"hat|cap|beanie|beret|turban|helmet|headscarf|glasses|spectacles|goggles|eyepatch|scarf"
 _TARIF_BOL = re.compile(r"[,;.]|(?<!-)\b(?:and|with|wears?|wearing|dressed in|over|under|in|has|have|on|around|matted|tied|pulled|wrapped|worn|buttoned)\b(?!-)", re.I)
@@ -824,8 +824,11 @@ def _gorunum_sorulari(tarif: str, kim: str, ozel: str = "", arkadan: bool = Fals
     orten = {m[0].lower() for m in _GORUNMEZ.finditer(ozel)}
     if k.COGUL.match(tarif) or orten - {"helmet", "visor", "mask"}:
         return []
+    tarif = k.yenisini_giyer(tarif, "", ozel)            # kask takanın "red cap"i aranmaz
     ak, tarif = _SAC_AKI.search(tarif), _SAC_AKI.sub("hair", tarif)
     g, insan, hayvan = _gorunum(tarif), _insan(tarif), _tur(tarif)
+    if any(m["kim"].lower() == k._ad(tarif) and re.search(rf"\b(?:{k._MONT_ADI}|robe|blanket)\b", m["liste"], re.I) for m in filter(None, map(_GIYDIRILEN_CUMLE.match, k._cumleler(ozel)))):
+        g.pop("ust", None)          # üstüne giydiği yağmurluk altındakini örter
     if orten:       # maske ve miğfer yalnız başı örter: dalgıcın giysisi "bubbles rise from his mask" yazan sahnede hiç sorulmuyordu
         g = {tur: x for tur, x in g.items() if tur == "ust"}
     if "sac" in g:
@@ -1182,6 +1185,8 @@ def _gozden_kayip(metin: str, nesne: str) -> bool:
         onunla = re.search(rf"\b{ad}\b", yan, re.I)
         yan = re.sub(rf"\b(?:broken|empty|torn|burning)\s+(?=(?:[\w-]+\s+){{0,2}}?(?:{ad}|rope|string|strap|chain|ribbon)\b)|\bdrops?\s+of\b|\b(?:throw|toss|hurl|drop)\w*\s+\w+sel(?:f|ves)\b", "", yan, flags=re.I)
         yan = re.sub(r"\bburn\w*", "", yan, flags=re.I) if _ISIK_ESYA.search(ad) else yan          # yanan fener görünür
+        if re.match(rf"\s*(?:he|she|the\s+(?!{ad}\b)[\w-]+)\s+(?:drops?|falls?|slips?)\s+(?:in|into|down|onto|over)\b.*\bon\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,2}}?{ad}\b", yan, re.I):
+            continue            # "She drops into the bowl on the skateboard" (1 Ocak): inen kendisidir, kaykay altındadır
         if (onunla or re.match(r"\s*(?:it|which)\b", yan, re.I)) and _YOK.search(yan):
             return True
     return False
@@ -1325,7 +1330,7 @@ def _yaninda_biri(ozel: str, yan: str) -> bool:
 
 def _hayvan_var(bas: str, ozel: str, hayvan: str) -> list[tuple[str, str | int, bool]]:
     """Olayda kendi işi olan hayvan karede mi: köpekli, tilkili altı kareye en az 0,95, hayvansız iki kareye en çok 0,04. Yakın planda kadraj dışında kalabilir."""
-    if not (tur := _tur(hayvan)) or k._kadraj_no(ozel, bas) in (k.AYRINTI, 2, k.YAKIN_YUZ) or not _isi_var(ozel, hayvan):
+    if not (tur := _tur(hayvan)) or k._kadraj_no(ozel, bas) in (k.AYRINTI, 2, k.YAKIN_YUZ) or not (_isi_var(ozel, hayvan) or _yaninda_biri(ozel, hayvan)):
         return []
     return [("tur", NESNE.format(("an " if tur[0] in "aeio" else "a ") + tur), True)]
 
@@ -1477,7 +1482,25 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
             + (_gorunum_sorulari(ikinci, _anilan(ikinci, bas) or _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, altta=_giydirilen(_tarifi(bas), ozel))
                if ikinci and not uzakta else []) + ([] if uzakta or not ikinci else _oteki_isler(bas, ozel, ikinci) + _ortulen_yuz(bas, ozel, (bas, ikinci), nesne) + _kucaktaki(ozel, _tarifi(bas), ikinci))
-            + ([] if uzakta else _agiz_sorusu(bas, ozel, _tarifi(bas), ikinci) + _sac_sorusu(bas, ozel) + _disinda_sorusu(bas, ozel)))
+            + ([] if uzakta else _agiz_sorusu(bas, ozel, _tarifi(bas), ikinci) + _sac_sorusu(bas, ozel) + _disinda_sorusu(bas, ozel)) + _giyilen_sorulari(bas, ozel, "" if uzakta else ikinci, nesne))
+
+
+# otonom_giyilen'in yazdığı cümle: "The courier wears the glossy red motorcycle helmet." (1 Ocak). Ana eşya olmayan giysi, hele yan kişinin şapkası, hiç sorulmuyordu.
+_GIYDIRILEN_CUMLE = re.compile(r"^The (?P<kim>[\w'-]+) wears the (?P<liste>[^.]+)\.$")
+
+
+def _giyilen_sorulari(bas: str, ozel: str, ikinci: str, nesne: str) -> list[tuple[str, str | int, bool]]:
+    """Önceki sahnede giyilen şapka, kask, mont bu karede de üstünde mi. Küçük takı, eldiven ve ayakkabı sorulmaz: kadraja girmeyebilir ya da seçilmez."""
+    if (no := k._kadraj_no(ozel, bas)) == k.AYRINTI:
+        return []
+    sorular, secilir = [], rf"{k._MONT_ADI}|robe|apron|dress|blanket" + (rf"|vest|mask|{k._BASLIK_ADI}" if no != len(k.KADRAJLAR) - 1 else "")          # geniş planda şapka küçüktür
+    for m in filter(None, map(_GIYDIRILEN_CUMLE.match, k._cumleler(ozel))):
+        kim = next((ad for t, ad in ((_tarifi(bas), _anilan(bas, ikinci) or k._ad(bas)), (ikinci, ikinci and (_anilan(ikinci, bas) or _kim(ikinci)))) if t and k._ad(t) == m["kim"].lower()), "")
+        for giysi in re.split(r",\s+the\s+|\s+and\s+the\s+", m["liste"]) if kim else []:
+            giysi = giysi.split(" with ")[0].split(" on ")[0]
+            if re.search(rf"\b(?:{secilir})$", giysi, re.I) and not (nesne and re.search(rf"\b{re.escape(giysi.split()[-1])}\b", nesne.split(",")[0], re.I)):
+                sorular.append(("gorunum", GIYSILI.format(kim, _sade(f"a {giysi}")), True))
+    return sorular
 
 
 def _duran(cumle: str, ad: str) -> bool:

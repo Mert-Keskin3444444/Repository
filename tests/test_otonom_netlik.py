@@ -1132,3 +1132,19 @@ def test_yer_degisen_filmde_dunya_cumlesi_olay_sanilmaz():
 
 def test_bale_giysisine_patik_yazilir():
     assert "soft white ballet slippers" in cizilir("A ballerina, a girl of twelve, black hair, wearing a pink tutu. An empty old theatre. She dances. Wide full-body shot, eye-level.")
+
+
+def test_yatakta_uyumayanin_ayakkabisi_yazilir():
+    """Torunun el arabasında uyuduğu filmde dedenin de ayağı çıplaktı (uydurma film, 1 Ocak)."""
+    film = "A gardener, a man in his 70s, wearing blue overalls and a checkered shirt. A {}. The boy falls asleep {}. Wide full-body shot, eye-level."
+    assert "plain dark brown leather boots" in cizilir(film.format("rose garden", "in the wheelbarrow")) and "boots" not in cizilir(film.format("small bedroom", "on the bed"))
+
+
+@pytest.mark.parametrize("film, ayak", [
+    ("A goalkeeper, a boy of eleven, wearing a green jersey and black shorts. A muddy football field. He dives and stops the ball.", "black cleats"),
+    ("A monk, an old man with a shaved head, wearing an orange robe. A mountain temple. He sweeps the yard.", "plain brown leather sandals"),
+    ("A diver, a man in his 40s, wearing a grey shirt and blue shorts. A wooden pier. He dives into the sea.", "")])
+def test_sahadaki_ve_tapinaktaki_ayakkabi(film, ayak):
+    """Kalecinin dalışı yüzme sanılıyor, iki çocuk da ayakkabısız kalıyordu; keşişe deri ayakkabı yazılıyordu (uydurma filmler, 1 Ocak)."""
+    yeni = cizilir(f"{film} Wide full-body shot, eye-level.")
+    assert f"wearing {ayak}," in yeni if ayak else not re.search(r"shoes|boots|sandals|cleats", yeni)
