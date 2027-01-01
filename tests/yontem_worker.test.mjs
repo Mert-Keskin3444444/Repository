@@ -1209,3 +1209,8 @@ test("uzun cümleyle yazılan konular: satırı olmayan konu kalmasın, eski sat
   for (const [konu, olmaz] of [["adam eski bir saatin içinde gizli bir not bulur", "Oda dev dişlilerin"], ["bir çocuk sessizce ağlayan babasını görür", "Her ses havada"], ["kral halkının arasında dilenci gibi dolaşır", "Dilenci duvar dibinde"], ["usta memleketine döner", "Et, dik duran"], ["usta eve döner", "Et, dik duran"], ["altın balıkçı", "Balık bir karıştan"], ["köpekten korkan adam kaçar", "Kişi önce sırtını"], ["gizli örgüt toplantısı", "Duvarda tek bir"], ["çölde yürüyen adam", "Kuyu kumun"], ["ayıyı iple bağlayan adam", "Gökteki ay"], ["torununun mezuniyetine giden dede", "Yaşlı öğrenci"], ["örümcek ağına takılan kelebek", "Ağ teknenin"]]) assert.ok(!konununYontemi(konu).startsWith(olmaz), konu);
   for (const [konu, bas] of [["saatin içinde yaşayan usta", "Oda dev dişlilerin"], ["sesleri gören çocuk", "Her ses havada"], ["dilenci zengin çıkar", "Dilenci duvar dibinde"], ["usta döner keser", "Et, dik duran"]]) assert.ok(konununYontemi(konu).startsWith(bas), konu);
 });
+
+test("trol teknesi canavar değildir, orka balığın değil orkanın satırını alır (52. paket)", () => {
+  assert.ok(konununYontemi("Trol teknesi ağını çeker").startsWith("Ağ suyun içinden")); assert.ok(konununYontemi("trol köprünün altında yaşar").startsWith("Canavarın tek"));
+  assert.ok(konununYontemi("Orka yavrusunu kurtarır").startsWith("Orkanın sırtı")); assert.ok(konununYontemi("orkestra şefi sahneye çıkar").startsWith("Şef orkestraya"));
+});
