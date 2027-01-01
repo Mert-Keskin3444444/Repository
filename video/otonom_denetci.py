@@ -679,6 +679,10 @@ def _cinsi(tarif: str) -> str:
     ilk = (k._cumleler(tarif) or [""])[0]
     if (m := re.match(r"(?:an?\s+|the\s+)?(fe)?male\b(?:\s+(?:[\w-]+\s+){0,2}?(child|kid|toddler|teen\w*)\b)?", ilk, re.I)) and _insan(tarif):
         return "" if m[2] and "teen" in m[2].lower() else ("girl" if m[1] else "boy") if m[2] else "woman" if m[1] else "man"
+    # "A lion tamer's son, nine years old" (1 Ocak): sahnede "the boy" diye anılınca başkası sanılıp kişi ve el soruları düşüyordu
+    if (m := re.match(r"(?:an?|the)\s+(?:[\w'’-]+\s+){0,4}?(?:(grandson|son|nephew|prince)|(?:granddaughter|daughter|niece|princess)),", ilk, re.I)) and re.search(
+            r"\b(?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)[- ]years?[- ]old\b", ilk, re.I):
+        return "boy" if m[1] else "girl"
     yas = _YASI_BELLI.search(ilk)
     return "" if not yas or "teens" in yas[0].lower() else {"his": "man", "her": "woman"}.get(yas[0].split()[1].lower(), "")
 

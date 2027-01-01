@@ -1795,6 +1795,48 @@ _ADAM, _KADIN = "A {}, a man in his 50s, wearing a brown wool coat. A wide hall.
      ["1 It watches the merchant.", "2 The thief jumps.", "2 He grabs him by the ear. The thief cries."], ["merchant", "thief"], ""),
     ("A monkey, a small brown monkey. A spice market.", ["the merchant, a fat man, wearing a purple robe.", "the thief, a boy of eleven, wearing a green shirt."],
      ["1 It watches the merchant.", "2 The thief jumps.", "0 It puts the coin into his hand."], ["thief"], ""),
+    # 60-63. tur: "they" insansız filmde önceki sahnedekilerdir; "he" diye ağlayan bebektir; kapıdaki baba yatanlardan değildir
+    ("A cat, a fat black cat. A tower full of books.", ["the wizard, an old man, wearing a dark blue robe.", "the apprentice, a boy of twelve, wearing a brown tunic."],
+     ["12 The wizard points at the apprentice.", "0 They mop the floor together until midnight. It sits on the windowsill."], ["wizard", "apprentice"], ""),
+    ("A beaver, a young brown beaver. A quiet river.", ["the otter, a slim dark otter."], ["1 The otter dives after him.", "0 A small lake shines where the river was. They sit on the dam side by side."], ["otter"], ""),
+    ("A robot, a tall white robot with a screen for a face. A nursery.", ["the baby, a chubby baby with one curl, wearing a yellow romper.", "the father, a man in his 30s, wearing grey pajamas."],
+     ["1 The baby cries in the crib. It tilts its head.", "2 The father opens the door.", "1 The baby laughs.", "0 It juggles three rattles. He stops and stares."], ["baby"], ""),
+    ("A robot, a tall white robot with a screen for a face. A nursery.", ["the baby, a chubby baby with one curl, wearing a yellow romper.", "the father, a man in his 30s, wearing grey pajamas."],
+     ["1 The baby laughs. It waves.", "2 The father opens the door with a bottle in his hand. They both lie on the carpet."], ["baby", "father"], ""),
+    ("A robot, a tall white robot with a screen for a face. A nursery.", ["the baby, a chubby baby with one curl, wearing a yellow romper.", "the father, a man in his 30s, wearing grey pajamas."],
+     ["1 The baby laughs. It waves.", "2 The father opens the door.", "0 He sits down on the floor and leans against it. It covers them with a blanket."], ["baby", "father"], ""),
+    # kuş, buzağı, deve: dalıp konan, kalbi dinlenen, karnının arkasına sığınılan, eyeri olan
+    (_ADAM.format("falconer"), ["the apprentice, a girl of sixteen, wearing a red felt vest.", "the falcon, a grey falcon."],
+     ["12 The falcon stares at the apprentice.", "1 It drops like a stone and lands on her fist. The apprentice laughs."], ["apprentice", "falcon"], "The falcon drops like a stone"),
+    (_KADIN.format("climber"), ["the partner, a man in his 30s, wearing a blue jacket.", "the eagle, a golden eagle."],
+     ["12 The eagle sweeps past the partner.", "1 The partner finds the ice.", "0 They reach the top at sunset. It circles below them. He pours her a cup."], ["partner", "eagle"], "The eagle circles below them."),
+    (_KADIN.format("doctor"), ["the farmer, a man in his 50s, wearing a green coat.", "the calf, a small brown calf."],
+     ["12 The farmer carries the calf.", "1 She listens to its heart with the stethoscope. The farmer bites his nails."], ["farmer", "calf"], "the calf's heart"),
+    (_KADIN.format("doctor"), ["the farmer, a man in his 50s, wearing a green coat.", "the calf, a small brown calf."],
+     ["12 The farmer carries the calf.", "1 The farmer waves.", "0 The sun comes out over the roofs. It stands up on its thin legs. They laugh."], ["farmer", "calf"], "The calf stands up"),
+    (_ADAM.format("nomad"), ["the camel, a tall brown camel with a red saddle.", "the merchant, a fat man, wearing a purple robe."],
+     ["12 The merchant feeds the camel.", "2 The merchant gets down from the saddle."], ["camel", "merchant"], "the camel's saddle"),
+    (_KADIN.format("chimney sweep"), ["the kitten, a grey kitten.", "the old lady, a woman in her 80s, wearing a lilac robe."],
+     ["1 The kitten sneezes.", "2 She climbs down the ladder with it inside her hat. The old lady waits."], ["kitten", "old lady"], "with the kitten inside her hat"),
+    (_KADIN.format("astronaut"), ["the robot, a round yellow robot."], ["1 The robot waves.", "0 She puts on her helmet. It opens the hatch for her."], ["robot"], "The robot opens the hatch"),
+    # "They" öteki koşucudur; arkasına saklanılan baba; kucağına bırakılan asker; cinsiyeti tamlayan söylemez; "the fat man"; dövmeci
+    (_ADAM.format("runner"), ["the young runner, a woman in her 20s, wearing a pink shirt.", "the child, a boy of eight, wearing a yellow raincoat."],
+     ["12 They walk arm in arm. The young runner laughs. The child claps.", "2 The child holds up his scarf between two poles. They run through it together."], ["young runner", "child"], ""),
+    (_KADIN.format("painter"), ["the father, a thin man, wearing a brown cardigan.", "the landlord, a fat man, wearing a black fur coat."],
+     ["1 The father carves a nose.", "2 The landlord kicks the door open. He empties his pockets. She hides behind his back."], ["father", "landlord"], ""),
+    (_KADIN.format("painter"), ["the father, a thin man, wearing a brown cardigan.", "the landlord, a fat man, wearing a black fur coat."],
+     ["1 The father carves a nose.", "2 The landlord shouts.", "0 The fat man stops with one foot in the air."], ["landlord"], ""),
+    (_ADAM.format("bread seller"), ["the soldier, a young man on crutches, wearing a green uniform.", "the baker, a woman in her 60s, wearing a white apron."],
+     ["12 The soldier looks at the baker.", "1 The soldier sits on the steps.", "0 He puts one ring in his lap and runs off. She sees it from the corner."], ["soldier", "baker"], "in the soldier's lap"),
+    ("An old fisherman's widow, 70 years old, a black headscarf, wearing a black wool dress. A small harbor.", ["the boy, a boy of eight, wearing a brown jacket.", "the captain, a tall man, wearing a navy coat."],
+     ["12 The captain looks at the boy. She stops knotting.", "0 He takes the cap and puts it on his head. She turns away."], ["boy"], ""),
+    ("An old farmer, 75 years old, bent back, wearing a faded blue shirt. A dry field.", ["the granddaughter, a girl of seven, wearing a white dress.", "the donkey, a grey donkey."],
+     ["12 The donkey pulls the plow. He wipes his neck. The granddaughter waits.", "0 He gives the last cup to the animal. She looks at the empty jug."], ["granddaughter", "donkey"], ""),
+    (_KADIN.format("tattoo artist"), ["the sailor, a man in his 80s, wearing a striped shirt."], ["1 The sailor rolls up his sleeve.", "0 She wipes the skin with a cloth."], ["sailor"], "the sailor's skin"),
+    (_ADAM.format("storm chaser"), ["the daughter, a girl of seventeen, wearing a grey hoodie.", "the dog, a small black dog."],
+     ["12 The dog barks at the daughter.", "1 The daughter runs.", "0 Silence. She films it, then she lowers the camera and hugs him."], ["daughter"], ""),
+    ("A lion tamer's son, nine years old, wearing a gold vest. A circus tent.", ["the lion, an old lion.", "the lion tamer, a man in his 50s, wearing a red tailcoat."],
+     ["12 The lion tamer feeds the lion.", "0 He stamps on his hat. The boy looks through a gap in the curtain."], ["lion tamer"], ""),
 ])
 def test_son_sahnede_kim_var(bas, yanlar, sahneler, kisiler, soz):
     """Adı geçmeden olayda bulunan kişi ve hayvan karede yazılır; sahnenin başındaki rakamlar orada adı geçen yan kişilerdir."""
@@ -1861,3 +1903,60 @@ def test_it_salyangozun_kendisiyse_esya_yazilmaz_bas_asagi_mektup():
     assert "She carries it past the fence." in son
     hemsire, asker = "A nurse, a woman in her 30s, wearing a white dress. A tent.", "Second character: the soldier, a young man, wearing a khaki uniform."
     assert "upside to" not in cizilir(f"{hemsire} {asker} The soldier holds a letter upside down. ||| {hemsire} {asker} She reads it to him.")
+
+
+@pytest.mark.parametrize("bas, esya, sahneler, olaylar", [
+    # eşya: boş değilse o sahnede ana eşyanın tarifi de olmalı (60-63. tur uydurma filmler, 1 Ocak)
+    (_KADIN.format("climber"), "the lantern, an old brass lantern.", ["He hands her the lantern.", "The big lamp is dark. Rain beats the glass. She holds it up as high as she can.", "His foot slips. She puts it down and runs."],
+     ["", "She holds the lantern up", "She puts the lantern down"]),
+    (_KADIN.format("photographer"), "the camera, an old silver camera.", ["She raises the camera.", "He pours tea without spilling a drop. She drinks.", "She lifts it again. The shutter clicks."], ["", None, "She lifts the camera again."]),
+    (_KADIN.format("net maker"), "the net, a large old net.", ["She mends the net by the window.", "She looks at the sea.", "Spring. The three of them stand in the boat. They throw it out together."],
+     ["", None, "They throw the net out together."]),
+    (_ADAM.format("puppeteer"), "the puppet, a leather dragon puppet on two sticks.", ["The dragon's shadow opens its mouth.", "A wing tears. He sighs.", "He moves it again, very slowly.", "He lays the puppet in a box."],
+     ["The dragon puppet's shadow", "A wing of the puppet tears.", "He moves the puppet again", ""]),
+    (_ADAM.format("collector"), "the train, a small red tin train.", ["The train hits the wall.", "He presses a wheel back on. He holds his breath. He winds it again.", "It runs in a circle around his feet."],
+     ["", "He winds the train again.", "The train runs in a circle"]),
+    (_ADAM.format("taxi driver"), "the cello, a large cello in a black case.",
+     ["He runs with the cello on his back. The taxi stops in a puddle.", "It does not fit into the trunk. He pushes.", "Now it sits in the front seat with a seat belt.",
+                                                                     "The hall is empty. He plays for one man in the first row."],
+     ["", "The cello does not fit", "Now the cello sits in the front seat", "He plays the cello for one man"]),
+    (_KADIN.format("witch"), "the broom, an old twig broom.", ["She sits on the broom.", "She shakes it and it shoots away.", "She picks it up and sighs.", "They fly over the chimney."],
+     ["", "She shakes the broom", "She picks the broom up", "They fly over the chimney on the broom."]),
+    (_ADAM.format("bread seller"), "the basket, a flat basket full of bread rings.", ["He carries the basket.", "He looks at the bread and looks away.", "In the evening it is empty."], ["", "", "In the evening the basket is empty."]),
+    (_ADAM.format("storm chaser"), "the car, an old red pickup truck.", ["The car will not start.", "Silence. The pickup hangs in a tree."], ["", "The car hangs in a tree."]),
+    (_KADIN.format("lace maker"), "the veil, a long white lace veil.", ["She holds the veil up to the light.", "Bells ring outside. It flies behind her like a white bird."], ["", "The veil flies behind her"]),
+    (_KADIN.format("astronaut"), "the photo, a small photo of a dog.", ["The photo floats away.", "The capsule shakes and burns. She presses it against her chest."], ["", "She presses the photo against her chest."]),
+])
+def test_ana_esya_it_diye_anilinca(bas, esya, sahneler, olaylar):
+    son = cizilir(" ||| ".join(f"{bas} {f'Key object: {esya} ' if esya.split(',')[0][4:] in x else ''}{x}" for x in sahneler))
+    for x, olay in zip(son.split(" ||| "), olaylar):
+        assert ("Key object:" in x) is (olay is not None) and (olay or "") in x, x
+    assert cizilir(son) == son
+
+
+def test_hayvanli_filmde_esya_ve_indirilen_tufek():
+    kadi, kurbaga, supurge = "A little witch, a girl of eight, wearing a purple dress and brown boots. A crooked house.", "Second character: the dog, a small brown dog.", "Key object: the broom, an old twig broom."
+    son = cizilir(f"{kadi} {kurbaga} {supurge} She sits on the broom. The dog yawns. ||| {kadi} She shakes it and it shoots away. ||| {kadi} She throws it on the ground.").split(" ||| ")
+    assert "She shakes the broom" in son[1] and "She throws the broom on the ground." in son[2]
+    kunduz, samur, kutuk = "A beaver, a young brown beaver. A quiet river.", "Second character: the otter, a slim dark otter.", "Key object: the log, a thick birch log."
+    son = cizilir(f"{kunduz} {samur} {kutuk} The log rolls into the river. The otter dives after him. ||| {kunduz} He pushes from behind. They wedge it between two rocks.").split(" ||| ")[-1]
+    assert kutuk in son and "They wedge the log between two rocks." in son and "character: the otter," in son
+    uzay, robot, foto = "An astronaut, a woman in her 40s, wearing a white spacesuit. A space station.", "Second character: the robot, a round yellow robot.", "Key object: the photo, a small photo of a dog."
+    assert "The robot turns the photo over and over." in cizilir(f"{uzay} {robot} {foto} The robot catches the photo. ||| {uzay} {robot} The robot turns it over and over.")
+    ayi, korucu = "A bear, a big brown bear. A snowy forest.", "Second character: the ranger, a man in his 40s, wearing a green parka."
+    assert "He lowers the rifle." in cizilir(f"{ayi} {korucu} The ranger raises his rifle. ||| {ayi} {korucu} He lowers it. The ranger smiles.")
+
+
+def test_oyuncakci_torunu_insandir_ve_eldeki_kamera_olaydir():
+    """"A toy maker's grandson, seven years old" (1 Ocak): torun oyuncak sanılıyor, bedeni ve kişi sayısı hiç sorulmuyordu."""
+    from otonom_denetci import _cinsi, _insan
+
+    for t in ("A toy maker's grandson, seven years old, freckles, wearing a striped sweater.", "A puppet maker's daughter, ten years old, wearing a red dress."):
+        assert _insan(t) == 1 and k._makine(k.ANATOMI, t) == k.ANATOMI, t
+    for t in ("A toy soldier, a small tin soldier with a red coat.", "A robot, a tall white robot."):
+        assert _insan(t) == 0, t
+    assert k._ERIL.search("The king's daughter") is None and k._DISIL.search("A fisherman's widow's son, a boy") is None and k._ERIL.search("he's asleep")
+    assert _cinsi("A lion tamer's son, nine years old, thin arms, wearing a gold vest.") == "boy" and _cinsi("A queen's niece, seven years old, wearing a dress.") == "girl"
+    assert k.olaylar("She lowers the camera and hugs him. The camera moves closer.") == ["She lowers the camera and hugs him."]
+    yan = "the landlord, a fat man in his 50s with a gold chain, wearing a black fur coat."
+    assert k.ikinciyi_adiyla("A painter, a thin woman. Second character: " + yan + " The fat man stops.", yan).endswith("The landlord stops.")
