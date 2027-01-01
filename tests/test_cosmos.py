@@ -464,7 +464,7 @@ def uretim(model, tmp_path, monkeypatch):
     for i in range(4):
         Image.fromarray(np.random.default_rng(i).integers(0, 255, (120, 70, 3), dtype=np.uint8)).save(tmp_path / f"{i}.png")
         isler.append({"metin": f"A man lifts axe {i}. <AUDCAP>wind<ENDAUDCAP>", "kare": None if i == 1 else str(tmp_path / f"{i}.png"), "tohum": i, "yol": str(tmp_path / f"{i}.mp4")})
-    olay, kusurlu = [], set()
+    olay, kusurlu, duzgun = [], set(), {}              # duzgun: tohum -> ikinci çizime verilen metin
 
     class Denetim:
         notlar = ["parça 3/4 üretim sırasında yeniden çizildi (el), düzeldi"]
@@ -475,7 +475,7 @@ def uretim(model, tmp_path, monkeypatch):
         def en_iyi(self, ciz, tohum, ad, sirttan, metin, son=None):
             c = ciz(tohum)
             olay.append(ad)
-            return ciz(tohum + 50) if tohum in kusurlu else c
+            return ciz(tohum + 50, **({"metin": duzgun[tohum]} if tohum in duzgun else {})) if tohum in kusurlu else c
 
         def ozet(self):
             return "klip denetimi: 4 klibe bakıldı"
@@ -485,7 +485,7 @@ def uretim(model, tmp_path, monkeypatch):
     asil = hat.ciz
     hat.ciz = lambda istekler, anlat: (olay.append([(n, t, r is not None) for n, t, r in istekler]), asil(istekler, anlat))[1]
     ciz = lambda **ek: cosmos.ciz(isler, hat, yer_bekle=lambda gb: olay.append(gb), **ek)
-    return types.SimpleNamespace(isler=isler, olay=olay, kusurlu=kusurlu, ciz=ciz, hat=hat)
+    return types.SimpleNamespace(isler=isler, olay=olay, kusurlu=kusurlu, duzgun=duzgun, ciz=ciz, hat=hat)
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
@@ -512,6 +512,24 @@ def test_parcalar_birlikte_suren_parca_sonraki_turda_cizilir(uretim, model, monk
     o = json.loads(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=width,height,nb_read_frames", "-of", "json", uretim.isler[3]["yol"]],
                                   capture_output=True, check=True).stdout)["streams"][0]
     assert (o["width"], o["height"], int(o["nb_read_frames"])) == (18, 32, 8)        # tam 9:16'ya kırpılır, fazladan çizilen son kare düşer
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")
+def test_ikinci_cizim_bakacagi_yer_yazilmis_metinle_yapilir(uretim, model, monkeypatch):
+    """Metinde bakacağı yer yokken tohumu değiştirmek yetmedi, iki çizim de kameraya baktı (1 Ocak, cy4ya4ut). Yeni metin baştan işlenir."""
+    from PIL import Image
+    import otonom_klip_denetimi
+    import otonom_render
+    yazilan, yeni = {}, uretim.isler[2]["metin"].replace(" <", " His face stays turned toward the axe. <")
+    monkeypatch.setattr(otonom_render, "video_yaz", lambda kareler, yol, fps: yazilan.__setitem__(Path(yol).stem, kareler.copy()))
+    monkeypatch.setattr(otonom_klip_denetimi, "bakisli_metin", lambda m: yeni if m == uretim.isler[2]["metin"] else m, raising=False)
+    uretim.isler[1]["kare"] = uretim.isler[0]["kare"]
+    uretim.kusurlu.add(2)
+    uretim.duzgun[2] = yeni
+    uretim.ciz()
+    assert [o for o in uretim.olay if isinstance(o, list)] == [[(0, 0, False), (1, 1, False), (2, 2, False), (3, 3, False)], [(4, 52, False)]]
+    asil = _asil(model, [{"metin": cosmos.metin_yap(yeni, 32, 64), "resim": Image.open(uretim.isler[2]["kare"]).convert("RGB"), "w": 32, "h": 64, "kare": 9, "tohum": 52}])[1][0]
+    assert np.array_equal(yazilan["2"], asil[:-1])
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg yok")

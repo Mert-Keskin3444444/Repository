@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -433,6 +434,21 @@ def test_saklama_hatasi_disari_cikmaz_disk_doluysa_saklanmaz(disk, monkeypatch, 
     monkeypatch.setattr(y, "EN_AZ_BOS", 1e30)
     (kok / "yok.wav").write_bytes(b"x")
     assert y.sakla("a", kurgu, okuma) == [] and "yer az" in capsys.readouterr().out and (kok / "g.mp4").exists()
+
+
+def test_disk_azalinca_en_eski_kayit_silinir_yenisine_yer_acilir(disk, monkeypatch, capsys):
+    """Ağ diskinde boş yer 27 GB'tan 24'e indi (1 Ocak); 20'nin altında yeni videonun sahnesi değiştirilemezdi, eski kayıtlar bir hafta dururdu."""
+    kok, *_ = disk
+    for i in range(4):
+        _kayit(kok, f"v{i}", i, boyut=1000)
+    (kok / "biten.mp4").write_bytes(b"v" * 5000)
+    monkeypatch.setattr(y.shutil, "disk_usage", lambda _: types.SimpleNamespace(free=1000 if (kok / "kurgu" / "v2").exists() else 3500))
+    durum = lambda: sorted(p.name for p in (kok / "kurgu").iterdir())
+    monkeypatch.setattr(y, "EN_AZ_BOS", 9000)           # hepsi silinse de yetmez
+    assert y._yer_ac() == 1000 and durum() == ["v0", "v1", "v2", "v3"]
+    monkeypatch.setattr(y, "EN_AZ_BOS", 3000)
+    assert y._yer_ac() >= 3000 and durum() == ["v0", "v1"] and (kok / "biten.mp4").exists() and "silindi: v3" in capsys.readouterr().out
+    assert y._yer_ac() == 3500 and durum() == ["v0", "v1"] and not capsys.readouterr().out
 
 
 @pytest.fixture

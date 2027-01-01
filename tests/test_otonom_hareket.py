@@ -383,10 +383,10 @@ def test_kahramanin_uzun_isi_dusmez_kisalir():
     ("He walks along the pier and folds the map.", "", True, None),
     ("He wipes the dust from his chin.", "", True, None),
     *[(x, "", True, None) for x in ("He opens the door.", "He opens the curtains.", "He opens the umbrella.", "He fills his lungs with cold air.",
-                                    "He brushes the snow off his shoulders.", "He ties the horse to the post.", "He folds his arms.", "He cuts through the field.", "He weaves between the stalls.",
+                                    "He brushes the snow off his shoulders.", "He folds his arms.", "He cuts through the field.", "He weaves between the stalls.",
                                     "He wraps the scarf tighter.", "He hammers on the gate.")],
     *[(x, "", True, x + " His eyes stay on what his hands are doing.") for x in ("He opens the old wooden box.", "He rolls the dough thin.", "He fills the kettle.", "He brushes mud from a spiral stone.",
-                                                                                "He ties the red ribbon.", "He carves a small wooden bird.", "He turns the brass key.")],
+                                                                                "He ties the red ribbon.", "He ties the horse to the post.", "He carves a small wooden bird.", "He turns the brass key.")],
     *[(x, "", True, x + " His eyes stay on what his hands are doing.") for x in (
         "He grips the medicine box in one hand and wipes the rain from it with his thumb.", "He slides a round loaf into the brick oven with a long wooden peel.", "He tightens a bolt with a wrench.",
         "He lifts the golden fish out of the crushed ice with both hands.", "He brushes mud from a spiral stone with his fingers.", "He digs with both hands.", "He picks up the letter.",
@@ -410,12 +410,28 @@ def test_bakisin_yeri_klip_metninde_kalir(eylem, sahne, yalniz, beklenen):
     ("He lifts the grandson into his arms. His smile widens, eyes bright with relief.", "He lifts the grandson into his arms. His eyes stay on the grandson. His smile widens, eyes bright with relief."),
     ("He feeds the small white goat.", "He feeds the small white goat. His eyes stay on the goat."),
     ("He runs from the goat, eyes wide with fear.", None),
-    ("He holds the goat’s rope.", None),
+    ("He holds the goat’s rope.", "He holds the goat’s rope. His eyes stay on the goat."),
     ("He lifts the grandson and looks up at the sky.", None),
     ("He holds the grandson. His eyes brighten at the sight of the sea.", None)])
 def test_kucagina_aldigina_bakar(eylem, beklenen):
     """"Eyes bright with relief" bakışın yeri değildir: torununu kucağına alan adam son üç saniye kameraya gülümsedi (31 Aralık, bipddbg3)."""
     assert oh._bakisli(eylem, eylem, DEMIRCI, False, ["boy", "grandson", "goat"]) == (beklenen or eylem)
+
+
+@pytest.mark.parametrize("eylem, bakis", [
+    ("He straightens and exhales. His shoulders relax as a relieved smile spreads across his face. The dog sits at his feet.", (1, "His", "the dog")),
+    ("The dog barks. He reaches for the rusted chain.", (2, "His", "what his hands are doing")),       # elindeki iş yanındakinden öncedir
+    ("The dog barks. He grips the rusted chain.", (2, "The blacksmith's", "the dog")),                              # bir şeyi yalnız tutan yanındakine bakar
+    ("He stands at the rail, eyes narrowed against the wind, fixed on the distant light.", (1, "His", "the distant light")),
+    ("He braces the beam. The dog waits.", (1, "His", "what his hands are doing")),
+    *[(x, None) for x in ("He stands still. His shoulders relax.", "He pulls the sled behind him. The dog runs ahead.", "He rides the horse. The dog follows.", "He rows the boat. The dog sits at the bow.",
+                          "He listens to the wind. The dog sits.", "He smiles at the camera. The dog sits.", "She grips the rusted chain. The dog sits.", "He hugs the dog and the boy.")]])
+def test_bakacagi_yer_yazilmamis_kisi_isine_ya_da_yanindakine_bakar(eylem, bakis):
+    """Son sahnede nereye baktığı yazılmıyordu: adam bir saniyede kameraya dönüp dört saniye poz verdi (1 Ocak, cy4ya4ut)."""
+    c = oh._cumleler(eylem)
+    if bakis:
+        c.insert(bakis[0], f"{bakis[1]} eyes stay on {bakis[2]}.")
+    assert oh._bakisli(eylem, eylem, DEMIRCI, False, ["dog"]) == " ".join(c)
 
 
 DOKUMACI = "An elderly woman in her seventies, slight and stooped, wearing a long moss-green wool dress."
@@ -431,8 +447,10 @@ DOKUMACI = "An elderly woman in her seventies, slight and stooped, wearing a lon
     ("She hands the warm bread to Yusuf.", "Yusuf"),
     ("She gives the boy a wooden horse.", "the boy"),
     ("She wipes the tear from the boy's cheek.", "the boy"),
+    ("She laughs with Yusuf over the map.", "Yusuf"),
+    ("She holds the boy's hand.", "the boy"),
     *[(x, None) for x in ("She walks beside Yusuf through the bazaar.", "She embraces Yusuf and Emine.", "She passes the bread to the left side of the table.",
-                          "She puts her hand on Yusuf's shoulder and points at the hills.", "She laughs with Yusuf over the map.", "She holds the boy's hand.", "She looks at Emine and pours the tea.")]])
+                          "She puts her hand on Yusuf's shoulder and points at the hills.", "She looks at Emine and pours the tea.")]])
 def test_yaninda_biri_varken_de_isine_bakar(eylem, bakis):
     """Bakış yalnız tek kişilik sahnede yazılıyordu; üç kişilik karede işi yapan kişinin yüzü kameraya kalıyordu."""
     c = oh._cumleler(eylem)

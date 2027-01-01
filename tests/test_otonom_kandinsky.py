@@ -485,6 +485,24 @@ def test_iki_kareli_parcada_resim_yolu_verilmez(tmp_path, monkeypatch):
                      {"text": "m", "seed": 1, "image": "a.png", "visual_cond_scheme": k.RESIM_YOLU}]
 
 
+def test_ikinci_cizimin_metni_onceden_kodlanir_ve_modele_gider(tmp_path, monkeypatch):
+    """Metinde bakacağı yer yokken tohumu değiştirmek yetmedi, iki çizim de kameraya baktı (1 Ocak, cy4ya4ut)."""
+    pytest.importorskip("PIL")
+    import otonom_kandinsky_hiz
+    import otonom_klip_denetimi
+    kodlanan, cagri = [], []
+    monkeypatch.setattr(otonom_kandinsky_hiz, "metinleri_kodla", lambda _, metinler: kodlanan.extend(metinler))
+    monkeypatch.setattr(otonom_klip_denetimi, "bakisli_metin", lambda m: m + " toward the dog", raising=False)
+    monkeypatch.setattr(otonom_klip_denetimi.Denetim, "en_iyi", lambda self, ciz, tohum, *_, **__: (ciz(tohum), ciz(tohum + 1000, metin="m toward the dog"))[1])
+    monkeypatch.setattr(u.render, "video_yaz", lambda *_: None)
+
+    def pipe(**kw):
+        cagri.append((kw["text"], kw["seed"]))
+        return types.SimpleNamespace(frames=[_Tensor(np.zeros((3, 121, 16, 16), np.uint8))], audio=None)
+    k.ciz([{"metin": "m", "kare": "a.png", "tohum": 1, "yol": str(tmp_path / "a.mp4")}], lambda: pipe)
+    assert cagri == [("m", 1), ("m toward the dog", 1001)] and set(kodlanan) == {t for t, _ in cagri}
+
+
 def test_yana_donen_sahnenin_klip_metninde_karede_olmayan_ay_ve_duzen_yazilmaz(tmp_path):
     """Kamera yana dönünce ilk karede ay da "solda kule" de yoktur; metinde kalırsa klip onları sonradan kadraja sokar."""
     bas = ("A boy of twelve with short black hair, in a white shirt. A narrow cobbled street of tall timber houses at night, a bright full moon hangs above. "
@@ -650,7 +668,7 @@ def test_yakin_planda_kadrajda_ne_kaldigi_yazilir(tmp_path):
     m = _metinler(tmp_path, ["He looks up at the beam. A close-up shot, shallow depth of field.", "He holds the rope. Waist-up medium shot.",
                              "He turns away from the window. Close-up shot.", "He walks to the window. Wide shot.",
                              "He looks up. Close-up shot. The camera slowly pulls back to reveal the flooded room."])
-    kalan = [k.KADRAJDA.format("the face, turned toward the beam, and the shoulders"), k.KADRAJDA.format("the face and the chest")]
+    kalan = [k.KADRAJDA.format("the face, turned toward the beam, and the shoulders"), k.KADRAJDA.format("the face, turned down toward the work, and the chest")]
     assert kalan[0] in m[0] and kalan[1] in m[1] and not any("framing never changes" in x for x in m[2:4])
     assert ["boots" in x for x in m[:4]] == [False, False, False, True] and all(x.count(k.MEKAN) == 1 for x in m)
 

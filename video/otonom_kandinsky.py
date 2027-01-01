@@ -549,7 +549,9 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
     onden_oku(cizim_agi=None if bol else False)
     pipe = yukle()
     acilis = time.time() - t0           # programın kendisi (kitaplıklar, ağların kuruluşu); kalanı metin modelinin yüklenmesi ve işi
-    onceden = otonom_kandinsky_hiz.metinleri_kodla(pipe, [i["metin"] for i in eksik])
+    # Kameraya bakılan klibin ikinci çizimi, bakacağı yer yazılmış metinle yapılır; o metin de şimdi kodlanır, metin modeli bir daha yüklenmesin
+    duzelten = getattr(otonom_klip_denetimi, "bakisli_metin", lambda metin: metin)
+    onceden = otonom_kandinsky_hiz.metinleri_kodla(pipe, [m for i in eksik for m in (i["metin"], duzelten(i["metin"]))])
     ag = otonom_kandinsky_hiz.derle(pipe) if os.environ.get("KANDINSKY_DERLE", "1") != "0" else {"durum": "derlemesiz"}
     if not bol:
         onden_oku(cizim_agi=True)
@@ -565,9 +567,9 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
         # İki kareyle model kendi yolunu seçer (ilk ve son kare); RESIM_YOLU yalnız ilk kare içindir
         kaynak = {"image": [[kare, i["son"]]]} if i.get("son") else {"image": kare, "visual_cond_scheme": RESIM_YOLU}
 
-        def klip(tohum, i=i, kaynak=kaynak):
+        def klip(tohum, i=i, kaynak=kaynak, metin=None):
             cizim.append(tohum)
-            cikti = pipe(text=i["metin"], seed=tohum, **kaynak)
+            cikti = pipe(text=metin or i["metin"], seed=tohum, **kaynak)
             c = cikti.frames[0].permute(1, 2, 3, 0).cpu().numpy()     # (3, T, H, W) -> (T, H, W, 3), uint8
             if len(c) != KARE:
                 raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
