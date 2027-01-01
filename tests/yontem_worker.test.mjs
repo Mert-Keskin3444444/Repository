@@ -1130,6 +1130,7 @@ test("çekimli fiille yazılan konu da satırını bulur: kaybediyor, buldu, bar
     ["adam köpeğini kaybediyor sonra buluyor", /^Arayan elinde boş tasma/], ["iki kardeş barıştı", /^Aralarındaki uzaklık/], ["Timur okula geç kalıyor", /^Kişi yatakta birden doğrulur/],
     ["Dede eve döner", /^Dönenin ayakkabısı tozludur/], ["Buzlar çatlıyor", /^Buz beyaz çatlaklarla/],
   ]) { assert.equal(yontemBilgisi(konu), "", konu); assert.match(konununYontemi(konu), bas, konu); }
+  for (const [konu, bas] of [["adam kar küreliyor", /^Geniş küreğin ağzı/], ["adam kar kürüyor", /^Geniş küreğin ağzı/], ["kar küreleri toplayan kız", /^Kar küresi avuç kadar/], ["kar küresi yapan dede", /^Kar küresi avuç kadar/]]) assert.match(konununYontemi(konu), bas, konu);
   // Kendi satırı olan konu eskisi gibi kalır.
   for (const konu of ["Köpeğini kaybeden adam", "at koşuyor", "Ekmek nasıl yapılır"]) assert.equal(konununYontemi(konu), yontemBilgisi(konu), konu);
 });

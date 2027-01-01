@@ -382,7 +382,7 @@ const SANILAN = K.u`(?<!\p{L})(?:san(?:ır|dığı|dı|ıyor|an|ılan|ıp)|zanne
 const BUGUNKU = tembel(() => new RegExp(`(?<!\\p{L})(?:${["kostüm", "kılığı(?:nda|na|ndaki)(?!\\p{L})", "kıyafet(?:li|i(?:yle|nde|ni)?)(?!\\p{L})(?! değiş)", "maskesi", "maket", "oyunca(?:k(?!ç)|ğ)", "oyunu(?!n)", "heykel(?!t)(?!\\p{L}* (?:\\p{L}+ )?(?:yont|yap|oy|dik|inşa))", "biblo", "figürü", "kukla", "gölge oyun", "çıkartma", "poster", "afiş", "dövme(?:si|li)(?!\\p{L})",
   "satranç (?:taş|takım)", "lego", "puzzle", "yapboz", "film", "sinema", "tiyatro", "dizisi", "çizgi roman", "konser", "festival", "partisi", "cadılar bayram", "lunapark", "(?:adlı|adında|isimli|ismini|lakaplı)(?!\\p{L})", "adını (?:ver|koy)", "makyajı(?!n)", "saç model"].join("|")})`, "u"));
 // Çağın kendisini bugüne taşıyan sözler: müzedeki mumya yine mumyadır, müzedeki Truva atı Tunç Çağı değildir.
-const BUGUNDEN = tembel(() => new RegExp(`(?<!\\p{L})(?:${["müze", "sergi", "arkeolog", "kazı(?:da|sı|cı|lar)", "turist", "tur rehber", "gezisi", "harabe", "kalıntı", "ören ?yeri", "üniversite", "lisesi", "okul", "öğretmen", "caddesi", "sokağı(?!n)", "mahallesi(?!n)", "bulvarı", "mehmet köprü", "hastane", "metro(?!\\p{L}*pol)", "otobüs", "taksi", "minibüs", "feribot", "belediye", "stadyum", "stadı", "otel", "plaj",
+const BUGUNDEN = tembel(() => new RegExp(`(?<!\\p{L})(?:${["müze", "günümüzde(?!n)", "bugünün(?!\\p{L})", "bugün$", "sergi", "arkeolog", "kazı(?:da|sı|cı|lar)", "turist", "tur rehber", "gezisi", "harabe", "kalıntı", "ören ?yeri", "üniversite", "lisesi", "okul", "öğretmen", "caddesi", "sokağı(?!n)", "mahallesi(?!n)", "bulvarı", "mehmet köprü", "hastane", "metro(?!\\p{L}*pol)", "otobüs", "taksi", "minibüs", "feribot", "belediye", "stadyum", "stadı", "otel", "plaj",
   "(?<!bell(?:'in)? (?:\\p{L}+ ){0,2})telefon", "televizyon", "bilgisayar", "internet", "selfie", "kupası(?!n)", "turnuva", "öğrenci(?!\\p{L})"].join("|")})`, "u"));
 // "Wright kardeşler gibi uçak yapan çocuk": ad yalnız benzetmedir, çocuk 1903'te yaşamaz. "Pompei'yi gezen aile" de bugündedir.
 const BENZEYEN = K.u`^\p{L}*(?:['’]\p{L}+)?(?:(?:\s+\p{L}+)?\s+(?:gibi|misali|kadar)(?!\p{L})|(?<=[ıiuü])\s+(?:gez|ziyaret)\p{L}*)`;
@@ -555,6 +555,8 @@ export const ozgunAd = (metin) => {
   return metin == null ? metin : x;
 };
 // Türkiye'nin bilinen yerleri: model "Kapadokya"yı kızıl Amerika kanyonuna, "Pamukkale"yi kara, "Sultanahmet"i dört minareye çevirir.
+// "Trabzon hurması soyan kız", "Sibirya kurdu", "İsviçre çakısı": yer adı eşyanın ya da hayvanın adıdır, film o ülkede geçmez. "Rize çayı toplayan kadınlar" o yerdedir.
+const YER_URUNU = "hurma|çayı|çayın|ekme[kğ]|elma|portakal|mandalina|karpuz|üzüm|incir|muz|peynir|kaşar|gravyer|somon|çakı|saat|kahve|çikolata|biber|dalga|şapka|maske|ete[kğ]|kurd|kebab|köfte|ciğer|lokum|tatlı|baklava|pizza|viski|parfüm|halı|kilim|keçi|işi(?!\\p{L})|mutfa[kğ]|yeme[kğ]";
 const YERLER = [
   ["kapadokya|göreme|ürgüp|peri ?baca", "tall pale beige cone-shaped rock pillars with darker flat cap stones, small cave windows carved into the soft rock, dusty valleys between them"],
   ["pamukkale", "bright white stone terraces on a hillside, each holding a shallow pale turquoise pool; the white is smooth stone, not snow, and people walk on it barefoot"],
@@ -586,23 +588,23 @@ const YERLER = [
   ["yerebatan", "a vast dim underground hall, hundreds of stone columns rising from shallow still water, warm orange lamps at their bases"],
   ["ortaköy", "a small ornate white stone mosque with two thin minarets at the water's edge, a huge suspension bridge right behind it"],
   ["balat(?!a)", "a steep cobbled street of narrow tall old houses painted red, yellow and blue, laundry lines stretched across it"],
-  ["izmir(?='| saat| kordon)|izmir saat kulesi", "a wide seafront square with palm trees, one small ornate white stone clock tower in its middle, a calm bay with ferries"],
-  ["ankara(?='| kalesi| kedisi sokakta)", "a dry-hill city of plain apartment blocks and broad avenues, worn reddish castle walls on a steep hill in the distance"],
-  ["mevlana (?:müzesi|türbesi)|konya'", "a ribbed turquoise-tiled tower with a cone roof above low gray domes, a wide flat plain around the city"],
+  ["izmir(?='| saat| kordon|e(?!\\p{L})|[dt][ae](?:ki|n)?(?!\\p{L}))|izmir saat kulesi", "a wide seafront square with palm trees, one small ornate white stone clock tower in its middle, a calm bay with ferries"],
+  ["ankara(?='| kalesi| kedisi sokakta|ya(?!\\p{L})|[dt][ae](?:ki|n)?(?!\\p{L}))", "a dry-hill city of plain apartment blocks and broad avenues, worn reddish castle walls on a steep hill in the distance"],
+  ["mevlana (?:müzesi|türbesi)|konya(?='|ya(?!\\p{L})|[dt][ae](?:ki|n)?(?!\\p{L}))", "a ribbed turquoise-tiled tower with a cone roof above low gray domes, a wide flat plain around the city"],
   ["(?:trabzon|rize|artvin)(?!spor)", "steep dark green hills covered with tea bushes and spruce, scattered wooden houses on stone bases, low fog drifting between them"],
   ["diyarbakır(?!spor)", "long black basalt city walls with round towers, narrow streets of black and white stone houses with courtyards"],
   ["hasankeyf", "a sand-colored cliff full of caves above a wide calm river, two broken stone bridge piers standing in the water"],
   ["göbekli ?tepe", "rings of tall T-shaped limestone pillars carved with animals, standing in a dug pit on a bare dry hill"],
-  ["selimiye cami|edirne'", "one great dome on a gray stone mosque with four very tall thin minarets, a low old town around it"],
-  ["kars'|ani harabe", "a ruined reddish stone church standing alone on a bare windy grass plateau above a deep gorge"],
+  ["selimiye cami|edirne(?='|ye(?!\\p{L})|[dt][ae](?:ki|n)?(?!\\p{L}))", "one great dome on a gray stone mosque with four very tall thin minarets, a low old town around it"],
+  ["kars(?='|a(?!\\p{L})|[dt][ae](?:ki|n)?(?!\\p{L}))|ani harabe", "a ruined reddish stone church standing alone on a bare windy grass plateau above a deep gorge"],
   ["erzurum(?!spor)", "a wide snowy high plain ringed by white mountains, an old stone gate with two tall brick minarets"],
   ["amasya", "old white timber houses leaning over a narrow green river, rock tombs cut high in the cliff behind them"],
   ["bodrum(?='| kalesi| sahil)", "a square-towered stone castle on a small headland, white cube houses with pink bougainvillea, moored wooden boats"],
   ["antalya(?!spor)|kaleiçi", "a small old harbor under high tan cliffs, narrow lanes of stone and timber houses, steep blue mountains across the bay"],
   ["eyfel|eiffel", "one very tall brown iron lattice tower with four curved legs narrowing to a single tip, standing over a long lawn"],
-  ["paris(?='|te|teki| sokak)", "cream stone apartment buildings of equal height with gray zinc roofs and thin black iron balconies along a tree-lined avenue"],
+  ["paris(?='|e(?!\\p{L})|[dt][ae](?:ki|n)?(?!\\p{L})| sokak)", "cream stone apartment buildings of equal height with gray zinc roofs and thin black iron balconies along a tree-lined avenue"],
   ["venedik", "narrow green canals instead of streets, faded ochre and pink houses rising straight from the water, small arched stone bridges"],
-  ["kolezyum|roma'(?:da|ya|dan)", "a huge oval ruin of pale stone arches stacked in four rings, one side broken away, umbrella-shaped pines around it"],
+  ["kolezyum|roma'?(?:ya|[dt][ae](?:ki|n)?)(?!\\p{L})", "a huge oval ruin of pale stone arches stacked in four rings, one side broken away, umbrella-shaped pines around it"],
   ["pisa kulesi", "a round white marble bell tower with eight rings of small arches, clearly leaning to one side"],
   ["new york|manhattan", "straight streets between very tall glass and brick towers, yellow taxis, iron fire stairs on the brick fronts"],
   ["özgürlük (?:heykeli|anıtı)", "a huge pale green copper statue of a robed woman raising a torch, on a stone pedestal on a small harbor island"],
@@ -612,9 +614,9 @@ const YERLER = [
   ["fuji dağ", "one perfectly even snow-capped volcanic cone above a calm lake"],
   ["çin seddi", "a wide gray stone wall with square watchtowers running along the ridges of steep green hills to the horizon"],
   ["tac mahal", "a white marble domed tomb with four slender towers, reflected in a long narrow pool"],
-  ["mısır'|kahire|mısır piramit|gize piramit", "huge sand-colored stepped stone pyramids at the flat edge of the desert, palm trees beside a wide slow river"],
-  ["sahra(?='| çöl)", "endless smooth orange sand dunes with sharp curved crests, long shadows, pale blue sky"],
-  ["petra(?!\\p{L})", "a tall temple front carved into a rose-red cliff at the end of a narrow canyon"],
+  ["mısır'|mısır(?:a|da(?:ki|n)?)(?!\\p{L})(?=.*(?<!\\p{L})(?:piramit|mezar|firavun|mumya|arkeolo|sfenks|deve(?!\\p{L}*[lt])))|(?<=(?<!\\p{L})(?:piramit|mezar|firavun|mumya|arkeolo|sfenks|deve(?!\\p{L}*[lt])).*)mısır(?:a|da(?:ki|n)?)(?!\\p{L})|kahire|mısır piramit|gize piramit", "huge sand-colored stepped stone pyramids at the flat edge of the desert, palm trees beside a wide slow river"],
+  ["sahra(?='| çöl|ya(?!\\p{L})|[dt][ae](?:ki|n)?(?!\\p{L}))", "endless smooth orange sand dunes with sharp curved crests, long shadows, pale blue sky"],
+  ["petra(?='|ya(?!\\p{L})|[dt][ae](?:ki|n)?(?!\\p{L}))|petra(?!\\p{L})", "a tall temple front carved into a rose-red cliff at the end of a narrow canyon"],
   ["machu picchu|maçu piçu", "terraced gray stone ruins on a narrow green mountain ridge, a steep pointed peak behind them, clouds below"],
   ["büyük kanyon|grand canyon", "layered red and orange rock walls dropping in giant steps to a thin river far below"],
   ["stonehenge", "a ring of huge upright gray stones with flat stones across their tops on an open green plain"],
@@ -627,11 +629,11 @@ const YERLER = [
   ["sibirya", "a flat white forest of thin birch and larch, a small log house with carved window frames half buried in snow"],
   ["antarktika|güney kutbu", "flat white ice to the horizon, steep blue-white ice cliffs at the sea's edge, one small raised red research hut"],
   ["kuzey kutbu", "broken white sea ice with dark water between the floes under a low pale sun, flat white ice to the horizon"],
-  ["amazon(?='| orman| nehri)", "a wide brown river winding through dense wet rainforest, giant trunks with buttress roots, hanging vines, mist"],
+  ["amazon(?='| orman| nehri|da(?:ki)?(?!\\p{L})(?!.*(?:kargo|sipariş|alışveriş|satış|satan|satıcı|ürün|indirim)))", "a wide brown river winding through dense wet rainforest, giant trunks with buttress roots, hanging vines, mist"],
   ["meksika", "low plaster houses in bright yellow, pink and blue along a cobbled street, tall cacti on the dry hills behind"],
   ["rio de janeiro|brezilya", "steep green hills above a curved white beach, small brick houses painted in bright colors stacked on the hillside"],
   ["van kedi", "a white long-haired cat with one blue eye and one amber eye"],
-].map(([r, g]) => [soz(`(?:${r})(?!l[ıiuü])(?!\\p{L}* (?:maç|takım|milli|üniversite))`), g]); // "Rizeli dede", "Japonya maçı" yer değildir
+].map(([r, g]) => [soz(`(?:${r})(?!l[ıiuü])(?!\\p{L}* (?:maç|takım|milli|üniversite))(?! (?:${YER_URUNU})\\p{L}*(?!\\p{L})(?! (?:topla|bahçe|tarla|hasa[dt]|yetiştir|ağac|tezg[âa]h)))`), g]); // "Rizeli dede", "Japonya maçı" yer değildir
 /** Konuda adı geçen gerçek yerin görünüşü, görüntü yazarına. En çok iki yer. */
 export const yerGorunumu = (konu) => {
   const k = kucuk(konu), x = YERLER.filter(([r]) => r.test(k)).slice(0, 2).map(([, g]) => `"${g}"`);
