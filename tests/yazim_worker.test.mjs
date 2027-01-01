@@ -89,3 +89,8 @@ test("iste- kökü bozulmaz, iki okunuşlu söz ek alınca da yazıldığı gibi
   for (const k of ["yasalar çok değişti", "yasaya karşı gelen kadın", "maliye müfettişi şaşırdı", "buyurun küçük hanım", "ahiret düşüncesi", "köyün doğusunda", "sen uzmanısın", "sen dostusun gözüm", "editörüsün", "senaristisin güzel", "işi aksamada çözen şef"]) assert.equal(duzgunYaz(k), k);
   assert.equal(duzgunYaz("kirmizi çiçek"), "kırmızı çiçek");
 });
+
+test("çalan can çandır, cam ormanı çam ormanıdır, resital reşital olmaz", () => {
+  for (const [k, y] of [["katedralin cani caliyor", "katedralin çanı çalıyor"], ["kilisenin can kulesi", "kilisenin çan kulesi"], ["cam ormaninda kaybolan cocuk", "çam ormanında kaybolan çocuk"], ["piyano resitali veren kiz", "piyano resitali veren kız"], ["cam kirigi eline batti", "cam kırığı eline battı"], ["cani calismak istemeyen cocuk", "canı çalışmak istemeyen çocuk"]]) assert.equal(duzgunYaz(k), y);
+  assert.equal(duzgunYaz("Piyano resitaline geç kalan kız"), "Piyano resitaline geç kalan kız");
+});

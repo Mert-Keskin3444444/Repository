@@ -2105,3 +2105,23 @@ test("ana eşya görünmez yazılmaz: ince ip soluktur ama ışığı yakalar (2
   assert.equal(q.nesne.tarif, "a thin pale monofilament line, catching the light, coiled around a wrist"); assert.equal(q.sahneler[0].prompt, "He unties the line. The pale line snaps.");
   for (const x of [{ nesne: { ad: "the glass marble", tarif: "a transparent marble" }, sahneler: [{ prompt: "He rolls it." }] }, { nesne: { ad: "the red thread", tarif: "a bright red thread" }, sahneler: [{ prompt: "She ties the red thread." }] }, { sahneler: [{ prompt: "He walks." }] }]) assert.equal(gorunenIp(x), x);
 });
+
+test("asansörde mahsur kalan iki kişi baştan birlikte görünür; dışarıdan gelen sonradan gelir (215. deneme)", async () => {
+  const { kapaliKutu } = await import("../video/telegram/anlasilir.js");
+  const film = (degisen = {}) => ({ karakter: "A woman in her late 20s, slender build, wearing a green blouse", ikinci: { ad: "the old man", tarif: "an elderly man in his 70s, thin white hair" }, dunya: "Interior of a cramped elevator, steel walls. The doors stand on the right.", sahneler: [
+    { olay: "Kadın titreyen elleriyle paketi tutarak yere çöker.", prompt: "She sinks to the floor. Medium wide shot, eye-level, gentle push-in." },
+    { olay: "Kadın yanındaki yaşlı adamın omzuna yaslanır.", prompt: "She leans against the old man's shoulder. Waist-up medium shot, eye-level." },
+    { olay: "Kapı açılır, adam kadının elini tutar.", prompt: "The old man holds her hand. Medium shot." }], ...degisen });
+  const konu = "Asansörde mahsur kalan iki yabancı", f = film(), y = kapaliKutu(f, konu);
+  assert.match(y.sahneler[0].prompt, /^She sinks to the floor\. The old man stands against the back wall one step behind her, looking at her, quiet and still\. Medium wide shot/);
+  assert.equal(y.sahneler[1].prompt, f.sahneler[1].prompt); assert.equal(y.sahneler[2].prompt, f.sahneler[2].prompt);
+  for (const [p, k] of [[film({ dunya: "A quiet village square, stone fountain." }), konu], [film(), "Asansörde mahsur kalan kadın"], [film({ dunya: "Interior of a narrow elevator shaft." }), konu], [film({ ikinci: { ad: "the cat", tarif: "a small grey cat" } }), konu],
+    [film({ sahneler: film().sahneler.map((x, i) => (i === 1 ? { ...x, olay: "Kapak açılır, yaşlı adam yukarıdan iner." } : x)) }), konu]]) assert.equal(kapaliKutu(p, k), p);
+});
+
+test("iki eli dolu kişi üçüncü elle başka şey kaldırmaz (216. deneme)", async () => {
+  const { doluEl } = await import("../video/telegram/anlasilir.js"), yaz = (olay) => doluEl({ sahneler: [{ olay }] }).sahneler[0].olay;
+  assert.equal(yaz("Haydutlar kılıçlarını çekmek üzereyken, samuray iki eliyle tuttuğu kılıçları kınından çıkarmadan aynayı havaya kaldırır."), "Haydutlar kılıçlarını çekmek üzereyken, samuray kılıçları kınından çıkarmadan aynayı havaya kaldırır.");
+  for (const o of ["Adam iki eliyle tuttuğu aynayı havaya kaldırır.", "Kız iki eliyle tuttuğu mumu söndürmeden yürür.", "Paslı vanayı iki eliyle çevirmeye çalışır, vana dönmez."]) assert.equal(yaz(o), o);
+  const bos = { sahneler: [{ olay: "Kedi uyur." }] }; assert.equal(doluEl(bos), bos); assert.equal(doluEl(undefined), undefined);
+});
