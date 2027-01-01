@@ -2044,7 +2044,9 @@ const icininYani = (yazilan) => {
     const kalan = cumlele(c).map((x) => { const y = x.replace(/[.]$/, "").split(/,\s+(?:and\s+|while\s+)?/).filter((z) => !disari.test(z)).join(", "); return !disari.test(x) ? x : y && `${y[0].toUpperCase()}${y.slice(1)}.`; }).filter(Boolean).join(" ");
     return kalan.replace(gokte, (x, bir, gok) => (/^[A-Z]/.test(x) ? `${yalin(dis[1]).replace(/^t/, "T")} and ${bir ? `${bir.toLowerCase()}${gok}` : `the ${gok[0].toLowerCase()}${gok.slice(1)}`} visible` : `${yalin(dis[1]).replace(/^The/, "the")} and ${bir || "the "}${gok} visible`));
   }
-  return c.replace(disari, (_, ne, yan) => `${yalin(ne)} ${/(?:waves|mountains)$/i.test(yalin(ne)) ? "show" : "shows"} through the ${/\bporthole\b/i.test(c) && !/\bwindow/i.test(c) ? "porthole" : "windows"} on the ${yan}`);
+  // "The window stands on the right, the street lies on the left" (291. deneme): sokak pencerenin olduğu yandadır, sola ikinci bir pencere açılmaz.
+  const tekPencere = /\bthe\s+(?:[\w-]+\s+){0,2}window(?:\s+frame)?\s+(?:stands|is|lies|sits)\s+on\s+the\s+(?:left|right)\b/i.test(c);
+  return c.replace(disari, (_, ne, yan) => `${yalin(ne)} ${/(?:waves|mountains)$/i.test(yalin(ne)) ? "show" : "shows"} through the ${tekPencere ? "window" : `${/\bporthole\b/i.test(c) && !/\bwindow/i.test(c) ? "porthole" : "windows"} on the ${yan}`}`);
 };
 // Dünyada "the distant village" sağda dururken finalde "She pulls the sled into the village": yer yazılmayınca köye varan kadın yine uçağın enkazı
 // yanında çizilir. Uzakta denen yerleşime giren son sahne oradadır.

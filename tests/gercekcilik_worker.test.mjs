@@ -739,6 +739,8 @@ test("atölyenin içinde ikinci atölye ve odanın ortasında deniz çizilmez, k
   assert.match(yaz(undefined, { dunya: ATOLYE.replace("the workshop stands on the right", "the workshop door stands on the right") })[0], /shows through the windows on the left, the workshop door stands on the right/);
   assert.match(yaz(undefined, { dunya: "A dim seaside workshop on a cliff. The stormy sea lies on the left, the workshop stands on the right. Twilight" })[0], /The stormy sea lies on the left, the workshop stands on the right/);
   // Göğün göründüğü lomboz ya da pencere yazılıysa deniz de oradan görünür, ikinci pencere açılmaz (210. deneme).
+  // Tek pencerenin yanı söylenmişse sokak ondan görünür, öbür yanda ikinci pencere açılmaz (291. deneme).
+  assert.match(yaz(undefined, { dunya: "Interior of a dim, quiet living room with dark oak floorboards. The window stands on the right, the street lies on the left. Midnight, deep indigo sky" })[0], /the street shows through the window\. Midnight/);
   const kamara = yaz(undefined, { dunya: "Interior of a rustic wooden ship cabin, aged oak walls. The ocean waves lie on the left, the massive wooden helm stands on the right. Late afternoon, a pale grey sky visible through the porthole" })[0];
   assert.match(kamara, /The massive wooden helm stands on the right\. Late afternoon, the ocean and a pale grey sky visible through the porthole/); assert.doesNotMatch(kamara, /ocean waves lie|shows through/);
   assert.match(yaz(undefined, { dunya: "Interior of a rustic wooden ship cabin, aged oak walls. The ocean waves lie on the left, the massive wooden helm stands on the right. Late afternoon" })[0], /The ocean shows through the windows on the left, the massive wooden helm/);
