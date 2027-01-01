@@ -2305,18 +2305,21 @@ const YERLESIM = /^(?:the\s+)?([\w' -]{3,50}?)\s+(?:(?:lies?|stands?|sits?|rises
 const ORTADA = /^the\s+([\w' -]{3,50}?)\s+(?:lies|stands|sits|rests|is)\s+(?:[^,;.]*\s)?in\s+the\s+(?:cent(?:er|re)|middle)(?=\s*[,.!?]|$)/i;
 const ortadaDegil = (c, dunya) => { const ad = c.match(ORTADA)?.[1]; return Boolean(ad) && new RegExp(`\\bthe\\s+(?:[\\w-]+\\s+){0,3}?${ad.replace(/(?<=\w)\s+(?:opening|mouth|entrance|rim|structure|itself)$/i, "").split(/\s+/).at(-1)}\\s+(?:lies|stands|sits|rests|rises|is)\\s+on\\s+the\\s+(?:left|right)\\b`, "i").test(dunya); };
 // "The flour jar sits on the left, the stone hearth stands on the right" üç sahnede de (238. deneme): ocağı dünya zaten söyledi, yinelenince ikinci bir ocak çizilir. Cümlenin yalnız yeni yarısı kalır.
+const ORTADA_DUZ = /^the\s+([\w' -]{3,50}?)\s+(?:lies|stands|sits|rests|is)\s+in\s+the\s+(?:cent(?:er|re)|middle)[.!]?$/i;
+const soylendi = (x, dunya) => {
+  const [, ad, yan] = x.match(YERLESIM) || [], orta = ad ? "" : x.match(ORTADA_DUZ)?.[1]; // "The workbench sits in the center, the heavy wooden door stands on the right" (239. deneme): ortadaki de dünyada yazılıdır
+  const son = (ad || orta || "").replace(/(?<=\w)\s+(?:opening|mouth|entrance|rim|structure|itself)$/i, "").split(/\s+/).at(-1);
+  return Boolean(son) && new RegExp(`\\b${son}\\b[^,.;]*\\b${ad ? `on the ${yan}` : "in the (?:cent(?:er|re)|middle)"}\\b`, "i").test(dunya);
+};
 const yarimYerlesim = (c, dunya) => {
   const p = c.replace(/[.!?]+$/, "").split(/,\s+(?:and\s+|while\s+)?|\s+and\s+(?=the\s)/i);
-  if (p.length !== 2 || !p.every((x) => YERLESIM.test(x))) return c;
-  const yeni = p.filter((x) => { const [, ad, yan] = x.match(YERLESIM); return !new RegExp(`\\b${ad.split(/\s+/).at(-1)}\\b[^,.;]*\\bon the ${yan}\\b`, "i").test(dunya); });
+  if (p.length !== 2 || !p.every((x) => YERLESIM.test(x) || ORTADA_DUZ.test(x))) return c;
+  const yeni = p.filter((x) => !soylendi(x, dunya));
   const x = yeni.length === 1 && yeni[0].replace(/(?<!\b(?:lies?|stands?|sits?|rises?|remains?|stretch(?:es)?|floats?|is|are))\s+(?=on\s+the\s+(?:left|right)$)/i, " is "); // "The ocean lies on the left, the boat on the right": kalan yarı eylemsiz kalmaz
   return x ? `${x.charAt(0).toUpperCase()}${x.slice(1)}.` : c;
 };
 const yerlesimsiz = (metin, dunya, acilis = false) =>
-  cumleAt(cumlele(metin).map((c) => yarimYerlesim(c, dunya)).join(" "), (c) => acilis && ortadaDegil(c, dunya) || c.split(/,\s+(?:and\s+|while\s+)?|\s+and\s+(?=the\s)/i).every((x) => {
-    const [, ad, yan] = x.match(YERLESIM) || [];
-    return ad && new RegExp(`\\b${ad.split(/\s+/).at(-1)}\\b[^,.;]*\\bon the ${yan}\\b`, "i").test(dunya);
-  }));
+  cumleAt(cumlele(metin).map((c) => yarimYerlesim(c, dunya)).join(" "), (c) => acilis && ortadaDegil(c, dunya) || c.split(/,\s+(?:and\s+|while\s+)?|\s+and\s+(?=the\s)/i).every((x) => soylendi(x, dunya)));
 // "The wounded lamb lies on the left, the giant snake stands on the right" dünyanın düzeni diye yazılmış, oysa yılan kuzuyu sarıyor. Dünya her sahneye ve hepsinin kaynağı
 // olan ana kareye girer: iki ayrı hayvan bir kez orada, bir kez de olayın içinde çizilir. En az iki sahnenin adıyla andığı canlı dünyadan düşer; heykel ve sürü kalır.
 const CANLI_YERI = /^(?:the|an?)\s+([\w' -]{3,50}?)\s+(?:lies|stands|sits|rests|waits|crouches|is)\s+(?:\w+(?:ing|ed)\s+)?on\s+the\s+(?:left|right)[.!]?$/i;
