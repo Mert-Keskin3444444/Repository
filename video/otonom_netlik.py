@@ -979,19 +979,26 @@ def dusen_esya(metin: str) -> str:
     return _DUSEN.sub(lambda m: f"{m['ne']} is in mid-air, falling {m['nerden']} toward {m['nere']}", metin)
 
 
-# "He crawls face-down along the silver aluminum ladder" (224. deneme, 1 Ocak): merdiven iki ayağı açık, dik çizildi, adam üstünden aştı.
-_UZANAN = re.compile(r"\b(?:crawl(?:s|ing)|inch(?:es|ing)|l(?:ies|ying))\b[^.;!?|]{0,60}?\b(?:on|along|across|over)\s+(?:the|his|her)\s+"
-                     r"(?P<ad>(?:(?!(?:and|beside|near|with|to|towards?|from|by|under|behind|at|in|on|against)\b)[\w-]+\s+){0,4}?(?:ladder|plank|board))\b[^.!?|]*[.!?]", re.I)
+# "He crawls face-down along the silver aluminum ladder" (224. deneme, 1 Ocak): merdiven iki ayağı açık, dik çizildi, adam üstünden aştı. "Crawls" karede yarı doğrulmuş
+# bir adam ve ikinci bir köpek verdi; "lies flat on his stomach ... both arms reaching forward" adamı buza yatırdı, merdiveni altına koydu.
+_MERDIVEN = r"(?P<ad>(?:(?!(?:and|beside|near|with|to|towards?|from|by|under|behind|at|in|on|against|along|across|over|the|his|her)\b)[\w-]+\s+){0,4}?(?:ladder|plank|board))\b"
+_UZANAN = re.compile(rf"\b(?:crawl(?:s|ing)|inch(?:es|ing)|l(?:ies|ying))\b[^.;!?|]{{0,60}}?\b(?:on|along|across|over)\s+(?:the|his|her)\s+{_MERDIVEN}[^.!?|]*[.!?]", re.I)
+_SURUNUR = re.compile(rf"\b(?P<kim>he|she)\s+(?:\w+ly\s+)?(?:crawls|inches)\s+(?:(?:\w+ly|forward|flat|face-down|on\s+(?:his|her)\s+(?:stomach|belly))\s+)*(?:on|along|across|over)\s+(?:the|his|her)\s+"
+                      rf"{_MERDIVEN}(?P<nereye>\s+towards?\s+(?:(?!from\b)[\w'’-]+\s*){{1,7}}?)?(?:\s+from\s+(?:left\s+to\s+right|right\s+to\s+left))?(?=[,.;!?])", re.I)
+_YATARAK = re.compile(rf"\blying\s+(?:flat|face-down|on\s+(?:his|her)\s+(?:stomach|belly))\s+on\s+(?:the|his|her)\s+{_MERDIVEN},\s+(?P<kim>he|she)\s+(?=[a-z]+s\b)", re.I)
 
 
 def yatik_merdiven(metin: str) -> str:
-    """Üstünde sürünülen merdiven ya da kalas yerde boylu boyunca yatar."""
+    """Üstünde sürünülen merdiven ya da kalas yerde boylu boyunca yatar, sürünen kişi de üstüne yüzüstü uzanır."""
     def bir(sahne: str) -> str:
         m = _UZANAN.search(sahne)
         if not m or re.search(rf"\b{re.escape(m['ad'].split()[-1])}\b[^.]{{0,40}}\blies\s+(?:flat|stretched)\b", sahne, re.I):
             return sahne
         yer = next((y for y in ("ice", "snow", "mud", "sand") if re.search(rf"\b{y}\b", sahne[max(0, m.start() - 700):m.end() + 300], re.I)), "ground")
-        return f"{sahne[:m.end()]} The {m['ad']} lies flat on the {yer}, stretched out full length under the body.{sahne[m.end():]}"
+        onun = lambda x: ("his", "him") if x["kim"].lower() == "he" else ("her", "her")  # noqa: E731
+        cumle = _SURUNUR.sub(lambda x: f"{x['kim']} lies flat on {onun(x)[0]} stomach on top of the {x['ad']}, stretched out low along the {yer}, both arms reaching forward{x['nereye'] or ''}", m.string[:m.end()])
+        cumle = _YATARAK.sub(lambda x: f"{x['kim'].capitalize()} lies flat on {onun(x)[0]} stomach on top of the {x['ad']}, {onun(x)[0]} chest, belly and legs down on it, and ", cumle)
+        return f"{cumle} The {m['ad']} lies flat on the {yer}, under the body.{sahne[m.end():]}"
     return " ||| ".join(map(bir, metin.split(" ||| "))) if _UZANAN.search(metin) else metin
 
 
