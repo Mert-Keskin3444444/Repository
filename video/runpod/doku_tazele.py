@@ -1397,7 +1397,7 @@ def hepsini_ciz(klasor: str, hizli: str, cihaz: str = "cuda", plan_dosyasi: str 
         sureler.append(f"{ne} {time.time() - bas:.0f}")
         bas = time.time()
     if plan_dosyasi:
-        for metin in (hizli_ciz.METIN, METIN, METIN_BAS, METIN_SAKALSIZ):       # kodları diskte saklıdır, metin modeli yalnız ilk videoda yüklenir
+        for metin in (hizli_ciz.METIN, hizli_ciz.DUZENLI, METIN, METIN_BAS, METIN_SAKALSIZ):       # kodları diskte saklıdır, metin modeli yalnız ilk videoda yüklenir
             metin_kodu(k, cihaz, metin)
         boru = k.cizici_yukle(cihaz)
         gecti("planlar sürerken klein yüklemesi")
@@ -1407,7 +1407,7 @@ def hepsini_ciz(klasor: str, hizli: str, cihaz: str = "cuda", plan_dosyasi: str 
     isler = [x for x in (("HIZLI_CIZIM", hizli_ciz.METIN, hizli_ciz.ciz, hizli), ("DOKU_CIZIM", METIN, ciz, klasor)) if x[3]]
     plan, satirlar = json.loads(Path(klasor, "plan.json").read_text(encoding="utf-8")) if klasor else {}, []
     if boru is None:
-        for metin in dict.fromkeys([x[1] for x in isler] + _bas_metinleri(plan)):
+        for metin in dict.fromkeys([x[1] for x in isler] + [hizli_ciz.DUZENLI] * bool(hizli) + _bas_metinleri(plan)):
             metin_kodu(k, cihaz, metin)                       # metin modeli çizen modelden önce yüklenip kalkar
         gecti("metinler")
         boru = k.cizici_yukle(cihaz)

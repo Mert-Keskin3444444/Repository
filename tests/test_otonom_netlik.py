@@ -10,6 +10,7 @@ KOK = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
+import otonom_netlik as k_netlik  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, eksik_yan, hep_birlikte, ikiye_bolen, yatik_merdiven  # noqa: E402
 from otonom_netlik import evladin_yasi  # noqa: E402
@@ -3112,3 +3113,27 @@ def test_tarifteki_sifatla_anilan_hayvan():
     deve = "the camel, a huge shaggy brown camel with a red tasseled bridle."
     son = cizilir(f"{oglan} Second character: {deve} The boy pats the camel. Wide shot, both whole in the frame. ||| {oglan} The boy laughs. The shaggy animal grunts. Wide shot, both whole in the frame.").split(" ||| ")
     assert _kisiler(son[1]) == ["camel"] and "The camel grunts." in son[1]
+
+
+_KOVALI = "A boy of ten, chestnut hair, wearing a linen shirt, brown trousers and brown boots. A stone well chamber. A wooden bench stands on the left."
+
+
+@pytest.mark.parametrize("olay, cekim, yeni", [
+    ("He gently tips the bucket, letting a cool stream flow over the animal.", "A waist-up medium shot follows his movement.", "A full-body shot follows his movement."),
+    ("The cat, a small ginger tabby, drags the bowl across the tiles.", "Waist-up medium shot, tracking shot, eye-level.", "A full-body shot, tracking shot, eye-level."),
+    ("He plays the flute while the dog lies at his feet.", "A medium shot, slow push-in.", "A full-body shot, slow push-in."),
+    ("He kneels while the dog lies at his feet.", "A medium shot, slow push-in.", None), ("The dog lies on the bench.", "A medium shot, slow push-in.", None),
+    ("The dog lies at his feet.", "Medium wide shot, eye-level.", None), ("The dog lies at his feet.", "Close-up of his hands, static shot.", None),
+    ("He holds the puppy in his arms and the dog waits at his feet.", "A medium shot, static camera.", None), ("He pours the milk into the bowl.", "A medium shot, static camera.", None)])
+def test_yerdeki_hayvanla_gecen_is_boydan_cekilir(olay, cekim, yeni):
+    """21:00 videosu (1 Ocak): yerdeki köpek "everything below the chest is outside the frame" denen karede istendi."""
+    metin = f"{_KOVALI} He smiles. Medium shot, static camera. ||| {_KOVALI} {olay} {cekim}"
+    assert k_netlik.yerdeki_is(metin) == (metin.replace(cekim, yeni) if yeni else metin)
+    assert cizilir(cizilir(metin)) == cizilir(metin)
+
+
+def test_sahne_basindaki_it_ana_esyaysa_da_adini_alir():
+    usta = "A glass blower, a woman in her 40s with burned forearms, wearing a leather apron over a grey shirt. A dark workshop."
+    cirak = "Second character: the apprentice, a teenage boy with long hair, wearing a linen shirt."
+    son = cizilir(f"{usta} {cirak} Key object: the pipe, a long iron blowpipe. The woman turns the pipe in the fire. Medium wide shot. ||| {usta} {cirak} She holds it out to him. Medium wide shot.").split(" ||| ")
+    assert "She holds the pipe out to him." in son[1]

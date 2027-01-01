@@ -86,7 +86,7 @@ test("üretim notlarından kesin kusurlar okunur, düzelen ve teknik olanlar ayr
     "1080x1920 60 fps 30.0 sn",
     "klip denetimi: 6 klibe bakıldı, 2 yeniden çizim, 5 sn",
   ]);
-  assert.deepEqual(k, { gorunum: [5], fazla_kisi: [2], el: [5], donen: [1, 3], donuk: [4, 6] });
+  assert.deepEqual(k, { gorunum: [], uzak: [5], fazla_kisi: [2], el: [5], donen: [1, 3], donuk: [4, 6] });
   assert.deepEqual(teknik, ["yazılı kapak üretilemedi", "yüz, hareket ve doku adımları bırakıldı, görüntü onlarsız yeniden büyütüldü"]);
   assert.deepEqual(nottanKusur(["parça 3/4 üretim sırasında yeniden çizildi (kişi işini bırakıp kameraya bakıyor), kameraya bakış azaldı, bitmedi, kalan kusur: kişi işini bırakıp kameraya bakıyor"]).k, { bakis: [3] });
   const eksik = nottanKusur(["DİKKAT: klip denetimi eksik kaldı: 3 klibin 3 tanesinde bakış çalışmadı, 0 yeniden çizim, 8 sn (RuntimeError: ModuleNotFoundError: No module named 'cv2')"]);

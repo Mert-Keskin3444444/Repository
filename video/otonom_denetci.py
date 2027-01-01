@@ -1160,6 +1160,32 @@ _KAPIYA_DAYALI = re.compile(r"\b(?:right at|leans hard into) the shut (?:[\w-]+\
 KAPIDA_EL = "Is the {} facing a closed door with {} hands on it?"
 
 
+# "He lifts the wooden bucket with both arms" karesinde kova asılı duruyor, çocuk yalnız ipi tutuyordu; kare 0,93 ile geçti, klip eksik kovayı kadrajın dışından uçurdu (dazzpn08, 1 Ocak). Gerçek
+# videoların karelerinde elde tutulan eşya en az 0,87, tutulmayan (asılı kova, yerdeki sandık, sandalyenin üstündeki kitap) en çok 0,29 aldı.
+_ELDE_GORULUR = (r"plank|board|log|basket|bucket|pail|lantern|crate|box|rope|sack|suitcase|broom|shovel|spade|axe|hammer|umbrella|stool|book|candle|torch|kettle|pot|jug|jar|tray|drum|guitar|violin|oar|sword|shield|"
+            r"spear|letter|toolbox|lamp|bottle|bowl|cup|mug|vase|amphora|scroll|bag|knife|chisel|paintbrush|flashlight|cloth|blanket|stone|rock|teapot|trophy|cake|clock|map|mirror|camera|telescope|plant")
+_ELIYLE_TUTAR = re.compile(rf"^(?:\w+ly,?\s+)?(he|she|the\s+(?:[\w-]+\s+){{0,2}}?[\w-]+)\s+(?:\w+ly\s+)?(?:lifts|holds|carries|raises|hoists|grips|clutches|cradles|swings|tilts|tips|wields|grasps)\s+"
+                           r"(?:up\s+|out\s+)?(?:the|his|her|an?|one)\s+"
+                           rf"(?:(?!(?:and|with|of|to|from|on|in|at|over|by|against|off|onto|into|out|under|inside|through|behind|for)\b)[\w-]+,?\s+){{0,4}}?({_ELDE_GORULUR})"
+                           r"(?=\s*[.,;!]|\s+(?:and|with|in|to|from|on|up|high|low|aloft|overhead|back|above|over|against|toward|towards|into|out|as|while|between|close|tight|at|near|beside|before|under|upward|\w+ly)\b)(.*)", re.I | re.S)
+_ELLE_DEGIL = re.compile(r"\b(?:on|over|across|under)\s+(?:his|her|one|both)\s+(?:back|shoulders?|head|arm|elbow)\b|\bhang(?:s|ing)\b|\busing\b|\bby\s+(?:the|an?|its)\b|"
+                         r"\bwith\s+(?!(?:[\w-]+\s+){0,3}?(?:hands?|arms?|fingers|palms?|fists?|care|effort|ease|strength|might|pride|joy|smile|grin|groan|sigh)\b)", re.I)
+TUTULAN = "Is the {} holding {} {} in {} hands?"
+
+
+def _elde_sorusu(bas: str, ozel: str, *yanlar: str) -> list[tuple[str, str | int, bool]]:
+    """Sahnenin ilk işi elle tutulan bir eşyaysa: o eşya gerçekten kişinin elinde mi?"""
+    if k._kadraj_no(ozel, bas) in (0, k.AYRINTI, k.YAKIN_YUZ) or not (m := _ELIYLE_TUTAR.match(next(iter(k.olaylar(ozel)), ""))) or _ELLE_DEGIL.search(re.split(r"[,;]|\b(?:as|while)\b", m[3])[0]):
+        return []
+    kisiler = [x for x in (bas, *yanlar) if x and _insan(x) == 1 and not k.cogul(x) and not k._uzuvsuz(x)]
+    ozne, adlari_ = m[1].lower(), [k._ad(x).lower() for x in kisiler]
+    kim = (bas if bas in kisiler and k._isini_soyler(m[0], bas) else None) if ozne in ("he", "she") or ozne.split()[-1] in {*k.adlari(bas)} else next((x for x, a in zip(kisiler, adlari_) if a == ozne.split()[-1]), None)
+    if not kim or adlari_.count(k._ad(kim).lower()) != 1:
+        return []
+    ne = m[2].lower()
+    return [("itis", TUTULAN.format(k._ad(kim), "an" if ne[0] in "aeiou" else "a", ne, "her" if k._DISIL.search(kim) and not k._ERIL.search(kim) else "his"), True)]
+
+
 def _disinda_sorusu(bas: str, ozel: str) -> list[tuple[str, str | int, bool]]:
     """Kayığı, arabayı iten kişi (otonom_netlik.agir_is) itmesi gereken şeyin içinde mi, kapıyı iten (otonom_netlik.kapiyi_iter) ona dokunuyor mu?"""
     m = _DISINDA.search(ozel)
@@ -1524,7 +1550,8 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     ozel = _giysisinin_adi(ozel, f"{bas} {ikinci} {ucuncu}")
     if ucuncu and ikinci and bas:
         s = _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))
-        s = [x for i, x in enumerate(s) if x[0] not in ("eylem", "itis") or not i and '"' in x[1]] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu) + _disinda_sorusu(bas, ozel)
+        s = [x for i, x in enumerate(s) if x[0] not in ("eylem", "itis") or not i and '"' in x[1]] + _oteki_isler(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu)
+        s += _disinda_sorusu(bas, ozel) + _elde_sorusu(bas, k.tek_olcek(ozel, bas), ikinci, ucuncu)
         s = [x for x in s if x[0] != "bas"] + _ortulen_yuz(bas, k.tek_olcek(ozel, bas), (bas, ikinci, ucuncu), nesne) + _kucaktaki(ozel, _tarifi(bas), ikinci, ucuncu) + _agiz_sorusu(bas, k.tek_olcek(ozel, bas), _tarifi(bas), ikinci, ucuncu)
         return [("eylem", re.sub(r'"(.+)"', lambda m: f'"{_adi_kim(m[1], bas, ikinci, ucuncu)}"', x[1]), *x[2:]) if x[0] == "eylem" else x for x in s]
     if not bas:         # tek sahnelik işte tarif olaydan ayrılamaz: ilk cümle kahramanın boyunu anlatır
@@ -1585,7 +1612,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
                                 k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, _giydirilen(ikinci, ozel))
             + (_gorunum_sorulari(ikinci, _anilan(ikinci, bas) or _kim(ikinci), ozel, genis=k._kadraj_no(ozel, bas) == len(k.KADRAJLAR) - 1, altta=_giydirilen(_tarifi(bas), ozel))
                if ikinci and not uzakta else []) + ([] if uzakta or not ikinci else _oteki_isler(bas, ozel, ikinci) + _ortulen_yuz(bas, ozel, (bas, ikinci), nesne) + _kucaktaki(ozel, _tarifi(bas), ikinci))
-            + ([] if uzakta else _agiz_sorusu(bas, ozel, _tarifi(bas), ikinci) + _sac_sorusu(bas, ozel) + _disinda_sorusu(bas, ozel)) + _giyilen_sorulari(bas, ozel, "" if uzakta else ikinci, nesne))
+            + ([] if uzakta else _agiz_sorusu(bas, ozel, _tarifi(bas), ikinci) + _sac_sorusu(bas, ozel) + _disinda_sorusu(bas, ozel) + _elde_sorusu(bas, ozel, ikinci)) + _giyilen_sorulari(bas, ozel, "" if uzakta else ikinci, nesne))
 
 
 # otonom_giyilen'in yazdığı cümle: "The courier wears the glossy red motorcycle helmet." (1 Ocak). Ana eşya olmayan giysi, hele yan kişinin şapkası, hiç sorulmuyordu.

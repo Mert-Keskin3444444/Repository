@@ -93,19 +93,21 @@ export const KUSURLAR = {
   },
   // Denetçinin "ters" kusuru: kişi değişmiyor, yanındakinin giysisi ya da saçı onda. 1 Ocak'ta (cy4ya4ut) rapor bunu "yüzü ya da giysisi değişiyor" diye yazdı
   karisan: { ad: "iki kişinin giysisi ya da saçı birbirine karışmış" },
+  // Bütün karenin ana görsele benzerliği: duruş ya da öne geçen bir hayvan da düşürür (1 Ocak, dazzpn08: çocuk ve giysisi aynıydı). Yüz değişti denmez
+  uzak: { ad: "sahne ana görsele az benziyor" },
   yuz: { ad: "yüz bozuk", en: "a clearly distorted face" },
   ten: { ad: "ten oyuncak gibi duruyor" },
   renk: { ad: "renkler patlıyor" },
   atlama: { ad: "sahnenin ortasında görüntü atlıyor" },
 };
 // Kusurun nottan götürdüğü: hikâyeyi bozan ve gözü tırmalayan çok, yalnız süsü bozan az.
-const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, ten: 12, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, karisan: 8, esya: 8, eylem: 7, kadraj: 10, bakis: 7, ayni_kadraj: 6, yazi: 5, donen: 4 };
+const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, ten: 12, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, karisan: 8, uzak: 4, esya: 8, eylem: 7, kadraj: 10, bakis: 7, ayni_kadraj: 6, yazi: 5, donen: 4 };
 const IKINCI_GOZ = new Set(["el", "yuz"]); // görsel modelin bunlardaki sözü kesin sayılmaz
 
 // Poddaki denetçinin adları (video/otonom_denetci.py) ve üretim notlarının sözleri (otonom_uretim.py, otonom_klip_denetimi.py)
 export const DENETCI = {
   kisi: "fazla_kisi", kimse: "fazla_kisi", ikiz: "fazla_kisi", el: "el", kol: "el", ayak: "el", uzuv: "el", pati: "el", eylem: "eylem", renk: "renk",
-  nesne: "esya", sonuk: "esya", yirtik: "esya", acik: "esya", islak: "gorunum", tek: "esya", iki: "esya", cift: "esya", sizma: "esya", benzerlik: "gorunum", gorunum: "gorunum", yas: "gorunum", orta: "gorunum",
+  nesne: "esya", sonuk: "esya", yirtik: "esya", acik: "esya", islak: "gorunum", tek: "esya", iki: "esya", cift: "esya", sizma: "esya", benzerlik: "uzak", gorunum: "gorunum", yas: "gorunum", orta: "gorunum",
   cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "karisan", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
   bacak: "gorunum", bassiz: "gorunum", ten: "ten", itis: "eylem",
 };

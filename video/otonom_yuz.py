@@ -8,7 +8,9 @@ Kalan kare değişmez. Ek model yoktur; bulucu YuNet (MIT, 230 KB). Hata olursa 
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import sys
 import time
 import urllib.request
 
@@ -59,6 +61,20 @@ def bulucu_yolu() -> str:
         if not tamam():
             raise RuntimeError("yüz bulucu dosyası bozuk")
     return BULUCU
+
+
+def yuz_alti(yollar: list[str]) -> list[float | None]:
+    """Resim başına, en büyük yüzün çenesinden karenin altına kadar kaç yüz boyu yer kaldığı; yüz bulunmazsa None."""
+    import cv2
+
+    sonuc = []
+    for yol in yollar:
+        k = cv2.imread(yol)
+        h, w = k.shape[:2]                  # okunamayan resim hata verir: yanlış ölçüyle metin değişmesin
+        b = cv2.FaceDetectorYN.create(bulucu_yolu(), "", (w, h), ESIK, 0.3, 20).detect(k)[1]
+        y = None if b is None else max(b, key=lambda x: x[3])
+        sonuc.append(None if y is None else round(float((h - y[1] - y[3]) / y[3]), 2))
+    return sonuc
 
 
 def yuzleri_bul(kareler) -> list[list[tuple[float, float, float]]]:
@@ -217,3 +233,7 @@ def onar(pipe, kareler, kod, tohum: int, cihaz) -> tuple[np.ndarray, str]:
         return k8, f"yüz {boy:.0f} piksel, onarıldı ({time.time() - t0:.0f} sn)"
     except Exception as exc:        # onarım hiçbir koşulda hazır klibi düşürmesin
         return kareler, f"UYARI: bozuk yüzlerin onarımı atlandı: {type(exc).__name__}: {exc}"[:200]
+
+
+if __name__ == "__main__":          # otonom_kandinsky.bacagi_gorunen: üretimin python'unda cv2 yok
+    print(json.dumps(yuz_alti(sys.argv[1:])))
