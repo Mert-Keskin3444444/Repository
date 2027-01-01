@@ -92,3 +92,13 @@ test("yalnız iki ad söyleyen konuda ikisi de olayın içindedir: adam ve köpe
   for (const k of ["Adam köpeğini arıyor", "kız ve atı yarışı kazanıyor", "iki kardeş küsüyor", "deniz ve özgürlük", "çocuk ve kutu", "iki ekmek", "anne sütü", "mahalle bakkalı", "ateş ve su arasında kalan kız", "iki adam dövüşüyor"]) assert.deepEqual(soyutlar(k), [], k);
   assert.match(soyutSatiri("Bir baba ve kızı", ilk), /^Konu iki yakının bağıdır/);
 });
+
+test("gündelik konuda geçen deyim anlamıyla okunur, sözün eşyası ve hareketi kareye girmez (59. paket)", () => {
+  for (const [konu, anlam] of [
+    ["kelle koltukta gezen asker", "ölümü göze"], ["mum gibi eriyen hasta", "zayıflamak"], ["kafayı yiyen profesör", "tuhaf davranmak"], ["dilini yutan adam", "konuşamamak"], ["çam deviren misafir", "sözle birini kırmak"],
+    ["arkasından kuyu kazan iş arkadaşı", "gizlice kötülük"], ["bulutların üstünde gezen aşık", "mutluluktan"], ["dağları deviren anne", "üstesinden gelmek"], ["başından kaynar sular dökülen kadın", "sarsılmak"], ["kalbini kıran sevgili", "çok üzmek"],
+    ["ocağına düşen adam", "yardım istemek"], ["ağzını bıçak açmayan baba", "hiç konuşmamak"], ["hapı yutan adam", "kötü duruma"],
+  ]) assert.ok(deyimler(konu)[0]?.anlam.includes(anlam), konu);
+  // Söz gerçek anlamıyla söylenmiş.
+  for (const konu of ["baltayla çam deviren oduncu", "nehirde akıntıya kürek çeken kanocu", "ilacını alırken yanlış hapı yutan hasta", "bulutların üstünde yürüyen kız", "rüyasında bulutların üstünde gezen çocuk", "yüzüne gözüne çikolata bulaştıran çocuk", "okçunun elindeki ok yaydan çıkıyor", "oyuncağının kalbi kırılan çocuk"]) assert.deepEqual(deyimler(konu), [], konu);
+});
