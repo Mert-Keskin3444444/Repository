@@ -456,6 +456,10 @@ def _yandakinin_isi(cumleler: list[str], adlar) -> str:
     return " ".join(c if re.match(rf"{o}(?!['’-])(?!.*\b(?:as|while)\b)", c, re.I) else " ".join(m[0] for m in re.finditer(isi, c, re.I)) for c in cumleler)
 
 
+_BIRLIKTE = re.compile(r"\b(?:they|both of them|the two of them)\s+(?:(?:all|both|\w+ly)\s+)?(?:gaze|look|stare|peer|watch)(?:\s+(?:down|up|out|together|quietly|silently))*(?:\s+(?:at|into|towards?|over))?\s+"
+                       r"((?:the|his|her|its|their|an?)\s+(?:[\w’'-]+\s+){0,3}?[\w’'-]+)(?=\s+(?:that|which|while|as|and|with|on|in|under|behind|beside|before|until|from|\w+ing)\b|[,.;]|$)", re.I)
+
+
 def yandakilerin_yuzu(sahneler: list[str]) -> dict[str, str]:
     """{sahne: kahramanın yanındaki kişilerin yüzünün klip boyunca döndüğü yer}. Metin yalnız kahramanın yüzünü anlatınca öteki kişi kameraya dönüyordu; ilk karede yandan
     görünen yüzün önünü model kendisi uydurduğu için kişi de değişmiş görünüyor (31 Aralık, bipddbg3, 12. saniye). İşi olan işine, olmayan kahramana bakar.
@@ -473,6 +477,9 @@ def yandakilerin_yuzu(sahneler: list[str]) -> dict[str, str]:
         adlar = {t: a for t in (ikinci, ucuncu) if t and _insan(t) == 1 and (a := _anilanlar(t, k))}
         hepsi = [a for x in adlar.values() for a in x]
         if _hizli(olay[0]) or (m := _YUZU_GEZER.search(_yaninda_ne_yapiyor(olay[0], hepsi))) and len(olay[0][:m.start()].split()) <= 4:     # birlikte yürüyorlar
+            continue
+        if adlar and (m := next((m for c in olay if (m := _BIRLIKTE.search(c))), None)):       # "They gaze at a small wooden box": biri kutuya, öteki onun eline bakmaz
+            sonuc[s] = f" They keep their faces turned toward {m[1]} from start to end."
             continue
         isleyen, bakan = [], []                      # işini yapan: (adı, başı eğik mi)
         for t, a in adlar.items():
