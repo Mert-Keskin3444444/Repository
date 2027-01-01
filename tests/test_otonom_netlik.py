@@ -2790,6 +2790,37 @@ def test_gelmemis_ucuncu_kisi_sahneye_yazilmaz():
     assert all("the king" not in s and "the guard, a tall man" in s for s in yeni[:2]) and "the king, an old man" in yeni[2]
 
 
+def test_isiyle_anilan_dede_ve_gelmeyen_hayvan():
+    """85. tur (1 Ocak): "The old shipwright" dededir, kaptan o sahnede yoktur; kılavuz suya girerken susamuru adı geçmeden çiziliyordu."""
+    bas = "A shipyard carpenter's daughter of about nine, two brown braids, wearing a grey linen dress. A Roman harbor."
+    dede = "Second character: the grandfather, a stooped man in his seventies with a bald head, wearing a brown wool tunic."
+    kaptan = "Third character: the captain, a tall man in his forties with short grey hair, wearing a red cloak and a bronze breastplate."
+    yeni = cizilir(" ||| ".join(f"{bas} {dede} {kaptan} {x} Medium wide shot, eye-level, static shot." for x in (
+        "The old shipwright throws his shoulder under the beam.", "The old sailor waves.", "The girl, the grandfather and the captain stand on the deck. The officer bows."))).split(" ||| ")
+    assert "the captain" not in yeni[0] and "the grandfather, a stooped man" in yeni[0] and "the captain, a tall man" in yeni[2]
+    assert k._es_adiyla(f"{bas} {kaptan} The old shipwright throws his shoulder under the beam.", dede[18:]).endswith("The grandfather throws his shoulder under the beam.")
+    bas = "A river guide in his forties, wiry, wearing a faded blue shirt. A wide jungle river."
+    kadin, hayvan = "Second character: the photographer, a slim woman in her twenties, wearing a beige vest.", "Third character: the otter, a giant otter with wet dark fur."
+    yeni = cizilir(" ||| ".join(f"{bas} {kadin} {hayvan} {x} Medium wide shot, eye-level, static shot, {y}." for x, y in (
+        ("The guide wades into the water. The young woman screams.", "both of them whole in the frame"), ("The photographer points. Its tail slaps the water.", "both of them whole in the frame"),
+        ("The boatman pulls the photographer back. The sleek swimmer dives.", "all three whole in the frame"), ("The guide pulls out the thorn.", "static camera")))).split(" ||| ")
+    assert "the otter" not in yeni[0] and all("the otter" in s for s in yeni[1:]) and "The otter dives" in yeni[2]
+    assert "The guide pulls" in k._kahraman_esi(f"{bas} The boatman pulls the photographer back.")
+
+
+def test_kahraman_ninesi_ve_ceketinin_rengiyle_anilir():
+    """85. tur (1 Ocak): "Grandma holds the doll", "The woman in orange throws herself flat", "under the man's boots" diyen sahnelerde denetçi kişileri saymıyor, dağcı karede olmuyordu."""
+    terzi = "A retired seamstress in her eighties, white hair in a loose bun, wearing a lilac housedress. A sunny kitchen."
+    bebek = "Key object: the doll, a small rag doll with one button eye."
+    yeni = _seksen_bir(terzi, bebek, "The seamstress picks up the doll.", "Grandma holds the toy up to the light.", "The old lady sits the ragdoll on the windowsill.")
+    assert "The seamstress holds the" in yeni[1] and "sits the doll on" in yeni[2] and "ragdoll cat" not in yeni[2]
+    dagci = "Second character: the hiker, a chubby man in his fifties with a grey beard, wearing a green rain jacket and brown shorts."
+    kadin = "A mountain rescuer in her thirties, freckled face, wearing an orange jacket and a white helmet. A rock ledge."
+    yeni = _seksen_bir(kadin, dagci, "The hiker clings to the rock.", "The ledge breaks away under the man's boots. The woman in orange grabs his wrist.", "She smiles.")
+    assert "under the hiker's boots. The rescuer grabs his wrist" in yeni[1] and "the hiker, a chubby man" in yeni[1]
+    assert "the man's boots" in _seksen_bir(kadin, dagci, "The hiker waves.", "A man sits on the ledge. Snow covers the man's boots.", "She smiles.")[1]
+
+
 def test_gorme_engelli_mimar_ve_bekci_oteki_adiyla():
     """84. tur (1 Ocak): "The blind man smiles", "The builder kneels", "The sentry crosses his spear" diyen sahnede o kişi yoktu."""
     baba = "Second character: the father, a thin man in his sixties with clouded blind eyes, wearing a grey robe."

@@ -193,7 +193,7 @@ _CINS_ARDI = (r"(?=\s*(?:[,.;!?]|$|['’]s\b)|\s+(?:with|who|that|which|whose|na
               r"along|against|wearing|(?:\w+ly\s+)?\w*[^\Ws]s)\b)")
 CINSLER = (
     (re.compile(rf"\b({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),
-    (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|tomcat|maine\s+coon|ragdoll|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
+    (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|tomcat|maine\s+coon|ragdoll\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears|purrs?)\b)|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
     (re.compile(rf"\b((?:barn|tree|cliff)\s+swallow|(?:blue|steller['’]?s)\s+jay|(?:sky|wood|meadow)?lark){_CINS_ARDI}", re.I), r"\1 bird"),
     # Türün adındaki renk boya sanıldı: "a yellow baboon" limon sarısı çizildi (29 Aralık). "A blue monkey with grey fur" türdür, "a small blue monkey" mavi oyuncak olabilir
     (re.compile(r"\b(?:yellow|olive)\s+(?=baboons?\b)", re.I), ""),
@@ -1255,6 +1255,8 @@ _HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retri
                                    "foal colt filly", "whale calf", "elephant calf", "dolphin calf", "seal pup", "deer fawn doe buck stag", "wolf cub pup", "bear cub",
                                    "fox cub pup kit", "lion cub", "tiger cub", "sheep lamb ewe ram", "cow calf bull", "bird chick nestling", "eagle raptor", "pigeon dove", "falcon hawk raptor",
                                    "parrot macaw cockatoo", "giraffe calf", "hippo calf", "rhino calf", "camel calf", "swan cygnet", "owl owlet", "turtle tortoise hatchling")]
+_ISI_OLAN = (r"ship(?:wright|builder)|boatbuilder|craftsman|stonemason|mason|locksmith|goldsmith|silversmith|watchmaker|clockmaker|cobbler|shoemaker|woodcarver|carver|sculptor|glassblower|cooper|saddler|gardener|cook|"
+             r"fisherman|sailor|farmer|baker|blacksmith|smith|carpenter|tailor|potter|hunter|miner|musician|painter|weaver|beekeeper|shepherd|seamstress|healer|master|maker|builder|artisan|veteran|soldier|nurse|teacher|miller")
 _ESKI_USTA = (r"shepherd|herdsman|fisherman|sailor|farmer|baker|blacksmith|carpenter|tailor|potter|hunter|miner|musician|violinist|pianist|painter|teacher|soldier|captain|boatman|ferryman|weaver|beekeeper|"
               r"gardener|watchmaker|clockmaker|cobbler|shoemaker|miller|woodcutter|lumberjack|cook|master|wizard|monk")
 _YAVRU_ADI = {"pup", "puppy", "kitten", "cub", "kit", "foal", "lamb", "calf", "chick", "nestling"}
@@ -1281,7 +1283,7 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
     elif bebek(tarif):
         sozler = ["infant", "newborn", "baby"] * (not bebek(oteki)) + ["child", "little one"] * (not cocuk)
     elif _COCUK_SOZU.search(tarif):
-        sozler = ["child", "kid", "youngster", "teenager", "teen", "little one", "pupil", "student", "youth", 
+        sozler = ["child", "kid", "youngster", "teenager", "teen", "little one", "pupil", "student", "youth",
                   *(["lad"] if _ERIL.search(tarif) else ["lass"])] * (not cocuk) + ["baby"] * bool(re.search(r"\btoddler\b", ikinci.split(",")[0], re.I) and not bebek(oteki))
         # "The young man waves. She puts an arm around his shoulders" (on yedisindeki tayfa, 1 Ocak)
         genc = "woman" if _DISIL.search(tarif) else "man"
@@ -1314,6 +1316,10 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
         meslek = {y for y in re.findall(r"[a-z]+", f"{kim.split(',')[0]} {tarif}".lower()) if re.fullmatch(_ESKI_USTA, y)} | {"fellow", "storyteller"}
         if _YASLI_SOZU.search(tarif) and not _YASLI_SOZU.search(oteki) and not re.search(rf"\b(?:an?|another|two|other)\s+(?:old|elderly|aged)\s+(?:{'|'.join(meslek)})s?\b", metin.replace(tarif, " "), re.I):
             metin = re.sub(rf"\b(the)\s+(?:old|elderly|aged)\s+(?:{'|'.join(sorted(meslek))})\b(?!['’]s\s+(?:hut|house|shop|boat|grave)\b)", rf"\1 {m[1].strip()}", metin, flags=re.I)
+            # "The old shipwright throws his shoulder under the beam" (marangozun kızı ve dedesi, 1 Ocak): filmde işi yazmayan dede; bot onu üçüncü kişi sanıp kaptanı da çizdiriyordu
+            if re.search(r"\b(?:grand(?:father|mother|pa|ma)|father|mother|uncle|aunt)$", m[1].strip(), re.I):
+                metin = re.sub(rf"\b(the)\s+(?:old|elderly|aged)\s+(?:{_ISI_OLAN})\b(?!['’]s\s+(?:hut|house|shop|boat|grave)\b)", lambda x: x[0] if re.search(
+                    rf"\b{re.escape(x[0].split()[-1])}s?\b", oteki.replace(tarif.rstrip(". "), " "), re.I) else f"{x[1]} {m[1].strip()}", metin, flags=re.I)
     # "the landlord, a fat man in his 50s. ... The fat man stops with one foot in the air" (kuklacının kızı, 1 Ocak): yalnız onun tarifindeki sıfatla anılan da odur
     if not hayvan and (t := re.match(r"(?:an?|the)\s+((?:[a-z-]+,?\s+){1,3}?)(man|woman|boy|girl|lady)\b", tarif.split(",", 1)[-1].strip(), re.I)):
         for sifat in re.findall(r"[a-z-]+", t[1].lower()):
@@ -2243,6 +2249,9 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "teacher professor", "boxer fighter champ champion veteran pugilist",
                                    "knight warrior swordsman", "samurai warrior swordsman", "explorer adventurer", "postman mailman courier", "firefighter fireman", "sailor seaman",
                                    "captain sailor seaman skipper commander officer",
+                                   # 85. tur (1 Ocak): kule bekçisi "The veteran", komutan "The commander", başrahibe "The nun", nehir kılavuzu "The boatman", dağ kurtarıcısı "The climber"
+                                   "watchman guard sentry lookout soldier veteran", "general commander warlord", "abbess nun sister", "abbot monk priest", "guide boatman ferryman", "rescuer climber mountaineer",
+                                   "founder bellmaker metalworker craftsman", "restorer watchmaker clockmaker craftswoman", "photographer cameraman camerawoman reporter",
                                    "baker cook", "jester fool clown", "stonemason mason carver sculptor stonecutter",
                                    "violinist musician", "pianist musician", "guitarist musician", "farmer villager", "clown performer entertainer", "acrobat performer",
                                    "magician illusionist performer conjurer entertainer trickster", "researcher scientist biologist", "scientist researcher",
