@@ -1,10 +1,10 @@
 // Botla kendi sistemimizden konuşma ve botun kendi alıştırması. Kafes açar, bu yüzden adı onarici_ ile başlar: botun kendi test turu bunu koşmaz.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dosyalariOku } from "../tools/onarim/is.mjs";
+import { dosyalariOku, kopyada } from "../tools/onarim/is.mjs";
 import { alistirma, bilgiAlistirmasi, GOREVLER } from "../tools/onarim/alistirma.mjs";
 import { BILGI, bilgiAdi, bilgiBul } from "../video/telegram/bilgi_defteri.js";
-import { konusmaKusuru, konusmaOku, sohbetEt } from "../tools/onarim/sohbet.mjs";
+import { birMesaj, konusmaKusuru, konusmaOku, sohbetEt } from "../tools/onarim/sohbet.mjs";
 
 test("sohbet ölçümü: soru kafesin dışında yanıtlanır, bot işi yapar; uzun ve teknik söz kusur sayılır", async () => {
   const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname);
@@ -75,4 +75,16 @@ test("sohbet sınavında senaryo yazılmış sayılır: iş kuyruğa girer, sonr
   assert.match(s[0].yanit, /Balık tutan kediler[^]*yazılmış sayıldı/);
   const son = JSON.parse(s[1].kv.uret_kuyruk).at(-1);
   assert.deepEqual([son.konu, son.sure, /köpek olsun/.test(son.istek)], ["Balık tutan kediler", 20, true], JSON.stringify(son));
+});
+
+test("günlük sorular yapay zekâya gitmez, yanına başka bilgi eklenmez; paranın yettiği video sayısı hesaptan söylenir", async () => {
+  await kopyada(dosyalariOku(new URL("../video/telegram", import.meta.url).pathname), async (klasor) => {
+    const yanit = async (soz) => (await birMesaj(klasor, soz, async () => assert.fail(`yapay zekâya gitti: ${soz}`), {})).yanit;
+    assert.match(await yanit("bugün kaç video yüklendi"), /^Bugün 3 video bitti: [^$]*$/);
+    assert.match(await yanit("kaç abonem var"), /^Kanalın 110 abonesi ve toplam 5\.000 izlenmesi var\./);
+    assert.match(await yanit("onay bekleyen var mı"), /Video g1[^]*\[/);
+    let soru = "";
+    await birMesaj(klasor, "bugün kaç video yapabiliriz", async (m) => (soru = m.at(-1).content, { metin: "Bu parayla en çok 11 video çıkar." }), {});
+    assert.match(soru, /hesap soruyor[^]*en çok 11 video çıkar/);
+  });
 });
