@@ -2292,3 +2292,18 @@ test("yataktaki, sepet yanındaki, dere yatağındaki öteki kişi kadrajın dı
   assert.equal(son("He heaves a heavy slab upward. The little girl is visible beneath the shadow of the rock.", "him", [{ ad: "little girl", insan: true }]), "him and the little girl both whole in the frame.");
   for (const [m, y] of [["He stands in the wicker basket, the boy beside him.", { ad: "boy", insan: true }], ["He grips the steering wheel. The girl sits beside him.", { ad: "girl", insan: true }], ["He waves. The crowd cheers.", { ad: "crowd", insan: true }], ["He walks. The dog is a dot in the distance.", { ad: "dog", insan: false }]]) assert.equal(son(m, "him", [y]), "the whole face and both hands in the frame.", m);
 });
+
+test("alet, kolye ve hayvan yanlış okunmaz: iki ayrı iş, eylem ve deyim, boyundan çıkan kolye, giden köpek (988. paketin denetimi)", async () => {
+  const { aletinIsi, aletAdi, olayinEsyasi, dokunulanHayvan } = await import("../video/telegram/anlasilir.js");
+  const is = (olay) => aletinIsi({ sahneler: [{ olay, prompt: "He works." }] }).sahneler[0].olay;
+  for (const o of ["Usta testereyle tahtayı keser, çekiçle çivi çakar.", "Terzi makasla ipi keser, iğneyle diker.", "Usta çekiçle vurur, çocuk boyar.", "Usta çekiçle vurur ve çocuk sandığı boyar.", "Adam testereyle kesilen tahtayı çakar.", "Usta çekiçle duvarı kırıp yeni tuğlayı keser."]) assert.equal(is(o), o);
+  assert.equal(is("Adam testereyle çivi çakıyor."), "Adam çekiçle çivi çakıyor.");
+  const ad = (nesne, olay) => aletAdi({ nesne: { ad: nesne, tarif: `an old ${nesne}` }, sahneler: [{ olay, prompt: `He holds the ${nesne}.` }] }).nesne.ad;
+  for (const [n, o] of [["knife", "Adam kazmaya başlar."], ["hammer", "Rüzgâr bıçak gibi keser."], ["hammer", "Çocuk balta girmemiş ormanda yürür."], ["scissors", "Kadın saçını fırçalar."], ["scissors", "Çocuk dişini fırçalar."], ["hammer", "Buzlar bıçaklar gibi parlar."], ["hammer", "Makas değiştiren tren geçer."], ["paper plane", "Çocuk testereyi kaldırır."], ["anchor", "Denizci bıçağı çeker."], ["brush", "Kadın makasla saçını keser, sonra fırçalar."]]) assert.equal(ad(n, o), n, o);
+  for (const [n, o, y] of [["old wood chisel", "Ustanın çekicini alır.", "old hammer"], ["saw", "Oduncu baltasıyla ağacı keser.", "axe"], ["hammer", "Köylü kazmasını kaldırır.", "pickaxe"]]) assert.equal(ad(n, o), y, o);
+  const boyun = (olay) => olayinEsyasi({ nesne: null, sahneler: [{ olay, prompt: "She smiles warmly." }] }).sahneler[0].prompt;
+  assert.equal(boyun("Kadın boynundaki kolyeyi çıkarıp kıza verir."), "She smiles warmly."); assert.equal(boyun("Kızın boynundaki madalyayı koparır."), "She smiles warmly.");
+  assert.match(boyun("Kadın boynundaki kolyeye dokunur."), /necklace hangs around her neck/);
+  for (const m of ["He holds a hot dog in his hand.", "He holds the cup with the bird on it.", "The dog is gone.", "The cat leaves the room."]) assert.deepEqual(dokunulanHayvan(m), [], m);
+  for (const m of ["The dog sits beside him.", "He strokes the old brown dog."]) assert.equal(dokunulanHayvan(m)[0].ad, "dog");
+});
