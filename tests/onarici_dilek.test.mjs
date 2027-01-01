@@ -169,6 +169,10 @@ test("kaydın alanını okumak işlev çağırmak sayılmaz; işi başlatan kod 
   assert.equal(neden(dugmesi('dugme("🗑 Boşalt", "/uret_temizle", "danger")'), mert), "");
   for (const [kod, ek] of [['dugme("🗑 Boşalt", "/uret_temizle", "danger")'], ['dugme("🗑 Boşalt", "/uret_sil", "danger")', mert], ['dugme("Yenile", "/uret_temizle")', mert], ["dugme(`${o.x}`, \"/uret_temizle\", \"danger\")", mert], [`${SIL}, dugme("Aç", "/uret_baslat")`, mert]])
     assert.match(neden(dugmesi(kod), ek), /silme düğmesi/, kod);
+  // Yapay zekâ hangi satıra dokunduğunu ve ne yapacağını okur.
+  assert.match(neden(dugmesi('dugme("🗑 Boşalt", "/uret_temizle", "danger")')), /\/uret_temizle.*ayrı satır|\/uret_temizle.*yalnız ekran açar/);
+  const durdur = '"/hepsinikapat", "danger")]';
+  assert.match(neden(dosyalar["panel.js"].replace(durdur, `${durdur}, [dugme("Kuyruk", "/kuyruk")]`)), /\/hepsinikapat.*olduğu gibi kalır, yeni düğme altına ayrı satır/);
 });
 
 test("kaydın durum alanı yalnız okunur: hangi yoldan yazılırsa yazılsın geçmez, her türlü okuması geçer", () => {
