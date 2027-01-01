@@ -2986,3 +2986,85 @@ test("filmde sırttan inip açılan mat kahramanın tarifinde kalmaz, inene kada
   assert.match(q.karakter, /strapped to his back/);
   assert.doesNotMatch(kur("A man, gray coat.", "the tin cup", ["Adam sırtındaki matarayla yürür.", "Durur.", "Kupayı açar."], ["He walks.", "He stops.", "He opens it."]).sahneler[0].prompt, /back/);
 });
+
+test("deniz mağarasını sel basmaz, beline kadar suda emeklenmez, kafes avuca sığmaz (261. deneme)", async () => {
+  const A = await import("../video/telegram/anlasilir.js");
+  const su = (dunya, prompt = "Waist-deep in the water, he pulls the box.") => A.suSeviyesi(film([prompt, "He lifts the box."], { dunya })).dunya;
+  const MAGARA = "Interior of a dark, cavernous sea cave with wet, jagged granite walls. The churning ocean lies on the left.";
+  assert.equal(su(MAGARA), MAGARA);
+  // Sıfatları virgülle ayrılan yerde söz yerin adından sonra girer.
+  assert.equal(su("Interior of a dark, narrow stone cellar with wet walls."), "Interior of a dark, narrow stone cellar, the whole cellar flooded waist-deep with murky brown water from wall to wall, with wet walls.");
+  assert.match(su("Interior of a cellar, wet walls."), /^Interior of a cellar, the whole cellar flooded waist-deep .* from wall to wall, wet walls\.$/);
+  const yurur = (x) => m(A.derindeYurur(film(x)));
+  assert.equal(yurur("Waist-deep in the water, he crawls from right to left toward the cave."), "Waist-deep in the water, he wades from right to left toward the cave.");
+  assert.equal(yurur("Chest-deep in the river, the soldier slowly crawls forward."), "Chest-deep in the river, the soldier slowly wades forward.");
+  for (const x of ["Waist-deep in the snow, he runs toward the door.", "Waist-deep in golden wheat, he runs.", "Waist-deep in the water, he crawls out onto the bank.", "Waist-deep in the water, he climbs the rope.", "He crawls through the narrow tunnel.",
+    // Akan suyun kendisidir, yürümez (denetim, #1042).
+    "The waist-deep water rushes past her.", "The river runs neck-deep between the rocks.", "Waist-deep in the water, the strong current rushes past him."]) assert.equal(yurur(x), x);
+  const kafes = (ad, tarif, x = "He holds it with his arms wrapped tightly around the empty bird cage.") => A.icineSigan(film(x, { nesne: { ad, tarif } })).nesne.tarif;
+  assert.equal(kafes("the empty bird cage", "a small, rusted iron bird cage, palm-sized."), "a small, rusted iron bird cage, about as tall as a forearm.");
+  assert.equal(kafes("the iron cage", "a heavy iron cage, palm-sized.", "He lifts the iron cage."), "a heavy iron cage, knee-high.");
+  assert.equal(kafes("the brass key", "a small brass key, palm-sized.", "He lifts the brass key."), "a small brass key, palm-sized.");
+  // Kuş kafesi kuş değildir, kadraj kuşu beklemez.
+  const KUYRUK = "Waist-up medium shot, eye-level, the whole face and both hands in the frame.";
+  for (const x of ["He crawls, his arms wrapped tightly around the empty bird cage.", "He holds the dog leash.", "She lifts the sheep wool."]) assert.equal(A.yakindaHayvan(`${x} ${KUYRUK}`), `${x} ${KUYRUK}`);
+  assert.match(A.yakindaHayvan(`She sits, her arms wrapped tightly around the small dog. ${KUYRUK}`), /both hands and the dog in the frame/);
+});
+
+test("metnin ortasındaki kamera cümlesi gösterdiği şeye döner (261. deneme)", async () => {
+  const A = await import("../video/telegram/anlasilir.js");
+  const f = (x) => m(A.ortadaKamera(film(x)));
+  assert.equal(f("He sits. A waist-up medium shot captures his trembling hands. Waist-up medium shot, 35mm film."), "He sits. His trembling hands are clearly visible. Waist-up medium shot, 35mm film.");
+  assert.equal(f("She runs. A close-up of the face shows intense determination. Close-up of the face, 35mm film."), "She runs. Her face shows intense determination. Close-up of the face, 35mm film.");
+  assert.equal(f("He digs. A close-up of the face shows his brow furrowed in extreme concentration. Close-up, 50mm."), "He digs. His brow is furrowed in extreme concentration. Close-up, 50mm.");
+  assert.equal(f("He sits. A waist-up medium shot captures the quiet moment of discovery. Waist-up medium shot, 35mm."), "He sits. Waist-up medium shot, 35mm.");
+  // Bulma yalnız bu cümlede yazıyorsa kendi cümlesi olarak kalır (denetim, #1042).
+  assert.equal(f("He digs. A medium shot captures the moment he finds the ring. Medium shot, 35mm."), "He digs. He finds the ring. Medium shot, 35mm.");
+  assert.equal(f("He digs. A medium shot captures the exact moment when the lid opens. Medium shot, 35mm."), "He digs. The lid opens. Medium shot, 35mm.");
+  // Tek kamera cümlesi, boyu başka yerde yazmayan çekim ve kimleri gösterdiğini söyleyen çekim kalır.
+  for (const x of ["He sits. A close-up of the face shows his narrowed eyes.", "He sits. A close-up of the face shows his narrowed eyes. The camera performs a slow push-in on his face.", "He sits. A wide shot shows the king and the dragon together. Wide shot, 35mm."]) assert.equal(f(x), x);
+});
+
+test("yamanan uçurtma tarifinde yırtık kalmaz, kumaş yazarın dediği yerden kesilir, gömleğin rengi yazılır (262. deneme)", async () => {
+  const A = await import("../video/telegram/anlasilir.js");
+  const p = film([{ olay: "Genç kız bahçede diz çöküp gömleğinin eteğinden bir parça kumaş keser.", prompt: "She kneels on the grass as she cuts a piece of fabric from the hem of her cobalt blue shirt. The scissors snip through the thick linen." },
+    { olay: "Kız iğneyle kumaşı uçurtmanın büyük yırtığına diker.", prompt: "She sews the blue patch onto the jagged tear of the kite." }, { olay: "Kız yamalı uçurtmanın ipini çekip onu gökyüzüne yükseltir.", prompt: "She pulls the string of the kite. Medium wide shot." }],
+  { karakter: "A woman in her early 20s, hazel eyes. She wears a short-sleeved linen shirt, blue trousers. Her shirt has a missing triangular piece at the bottom hem, revealing a patch of skin.", dunya: "A lush green garden with overgrown grass. The torn kite lies on the grass. A wooden fence stands on the right.",
+    nesne: { ad: "the kite", tarif: "a large kite made of thin white paper, now featuring a jagged tear on one wing." } });
+  const h = A.halDegisen(p);
+  assert.equal(h.nesne.tarif, "a large kite made of thin white paper.");
+  assert.match(h.sahneler[0].prompt, /The torn kite is right in front of her\./);
+  assert.match(h.sahneler[1].prompt, /the torn kite/);
+  assert.doesNotMatch(h.sahneler[2].prompt, /torn|tear/);
+  assert.doesNotMatch(h.dunya, /kite/);
+  // Onarılmayan uçurtmanın yırtığı kalır.
+  assert.match(A.halDegisen({ ...p, sahneler: [p.sahneler[0], { olay: "Kız uçurtmanın yırtığına bakar.", prompt: "She looks at the kite." }, p.sahneler[2]] }).nesne.tarif, /jagged tear/);
+  const k = A.kendiKumasi(p, "Genç kız yırtılan uçurtmayı kendi gömleğinden kestiği kumaşla yamalar");
+  assert.match(k.sahneler[0].prompt, /snip through the hem of her own shirt/);
+  assert.doesNotMatch(`${k.karakter} ${k.sahneler[0].prompt}`, /missing/);
+  assert.equal(k.sahneler[2].prompt, "She pulls the string of the kite. A piece is missing from the hem of her shirt. Medium wide shot.");
+  const renk = (karakter, ...x) => A.giysininRengi({ karakter, sahneler: x.map((prompt) => ({ prompt })) }).karakter;
+  assert.equal(renk("A man, wearing an old linen shirt.", "He wipes his emerald green shirt."), "A man, wearing an old emerald green linen shirt.");
+  assert.equal(renk("A man, wearing a linen shirt and blue trousers."), "A man, wearing a cream linen shirt and blue trousers.");
+  assert.equal(renk("A man wearing a long wool coat over a white shirt."), "A man wearing a long charcoal grey wool coat over a white shirt.");
+  for (const x of ["A boy wearing a striped cotton shirt.", "A man wearing a shirt with red stripes, jeans.", "A man, wearing a denim jacket.", "A king wearing an ornate dress."]) assert.equal(renk(x), x);
+  // Renk yalnız kahramanın giydiğinden alınır: çocuğun gömleği, dikilen gömlek, askıdaki palto onun değildir (denetim, #1042).
+  const K = "A woman in her 30s, wearing a linen shirt.";
+  for (const x of ["The boy pulls his red shirt.", "She helps the boy with his red shirt."]) assert.equal(renk(K, x), "A woman in her 30s, wearing a cream linen shirt.");
+  assert.equal(renk("An old man, wearing a linen shirt.", "He sews the blue shirt on the table."), "An old man, wearing a cream linen shirt.");
+  assert.equal(renk("A man, wearing a wool coat.", "He takes the red coat off the hanger."), "A man, wearing a charcoal grey wool coat.");
+  assert.equal(renk("A man, wearing a linen shirt.", "The man wipes his green shirt."), "A man, wearing a green linen shirt.");
+  // Kimin olduğu belli değilse renk yazılmaz.
+  assert.equal(renk("A man, wearing a linen shirt.", "The boy tugs his red shirt."), "A man, wearing a linen shirt.");
+});
+
+test("korunan şeyin yanına bir şey bırakmak onu korumaz (261. deneme)", async () => {
+  const A = await import("../video/telegram/anlasilir.js");
+  const f = (final, olay, seslendirme = "Her şey sessizdi.") => A.korunanYerinde({ final }, [{ olay: "Balıkçı mağaraya girer." }, { olay, seslendirme }]);
+  assert.ok(f("Kuş yuvasını korumak için dalgalara göğüs geriyordu", "Balıkçı boş kafesi küçük kuş yuvasının yanına usulca bırakır."));
+  for (const [final, olay] of [["Fidanı korumak için koşmuştu", "Kadın fidanın üstüne cam kavanozu kapatır."], ["Kediyi kurtarmak için gelmişti", "Kız kediyi kucağına alıp annesinin yanına bırakır."], ["Yuvayı korumak için gelmişti", "Balıkçı yuvanın önüne taştan bir duvar örer."], ["Aslında eski dostunu arıyordu", "Adam çiçeği mezarın yanına bırakır."],
+    // Kurtulan canlının yanında durulur (denetim, #1042).
+    ["Köpeği kurtarmak için koştu", "Adam köpeğin yanına çöker, köpek elini yalar."], ["Yavrusunu korumak için koştu", "Kurt yavrusunun yanına uzanır."]]) assert.equal(f(final, olay), "", olay);
+  // Önceki sahnede kaldırılan yuva artık güvendedir.
+  assert.equal(A.korunanYerinde({ final: "Yuvayı korumak için geldi" }, [{ olay: "Balıkçı yuvayı ağacın dalına kaldırır." }, { olay: "Balıkçı yuvanın yanına oturur.", seslendirme: "" }]), "");
+});
