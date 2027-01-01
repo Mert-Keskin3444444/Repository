@@ -485,6 +485,12 @@ test("tarifi yazılmayan taşıt her sahnede aynı renktedir, yanan evdeki final
   // Birleşik ad bölünmez, malzemesi belli tekneye ahşap yazılmaz.
   const cift = (ad, oteki = ad) => yaz([`She steers the ${ad} hard to the side, leaning low`, `She pushes the ${oteki} off the rocks, back bending`, CIK]).slice(0, 2).map((x) => x.match(/(?:steers|pushes) the [\w -]*?(?= hard| off)/)[0]);
   assert.deepEqual(cift("delivery van"), ["steers the dark blue delivery van", "pushes the dark blue delivery van"]);
+  // Yük arabası yük treni değildir; tekerin altına konan taş avuç kadar değildir (43. paket, 253. deneme).
+  assert.deepEqual(cift("cargo cart"), ["steers the brown wooden cargo cart", "pushes the brown wooden cargo cart"]);
+  assert.deepEqual(cift("cargo boat"), ["steers the cargo boat", "pushes the cargo boat"]);
+  const tas = (son) => yaz(["She grips the grey stone with both hands", son, CIK], { nesne: { ad: "the grey stone", tarif: "a large, smooth grey granite stone with rounded edges, palm-sized" } }).slice(0, 2).join(" ");
+  assert.doesNotMatch(tas("She thrusts the grey stone under the spinning wheel"), /palm-sized/);
+  assert.match(tas("She lays the grey stone on the wall"), /palm-sized/);
   assert.deepEqual(cift("old fishing boat", "boat"), ["steers the old brown wooden fishing boat", "pushes the brown wooden boat"]);
   for (const x of ["rescue boat", "speed boat", "inflatable boat"]) assert.deepEqual(cift(x), [`steers the ${x}`, `pushes the ${x}`]);
   // Renk yalnız taşıtın öbeğine girer; özneye, ele, dalgaya yazılmaz.
