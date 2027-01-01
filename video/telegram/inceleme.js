@@ -107,7 +107,8 @@ export const DENETCI = {
   cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "gorunum", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
   bacak: "gorunum", bassiz: "gorunum", ten: "ten",
 };
-const NOTLAR = [[/kameraya dön/, "donen"], [/başı kadrajdan çık/, "kadraj"], [/başka bir şeye dönüş/, "esya"], [/bırakıp kameraya bak/, "bakis"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"]];
+const NOTLAR = [[/kameraya dön/, "donen"], [/başı kadrajdan çık/, "kadraj"], [/başka bir şeye dönüş/, "esya"], [/bırakıp kameraya bak/, "bakis"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"],
+  [/uydurma yazı.* silinemedi/, "yazi"]]; // otonom_yazi.py: silme tutmadı; not sahnesini söylemez
 
 const oku = async (o) => ({ videolar: [], dersler: {}, tutan: {}, ...(await o.a.kvGet(o.env, "inceleme", null, "json")) });
 const yaz = (o, k) => o.env.CHAT_MEMORY.put("inceleme", JSON.stringify(k));
