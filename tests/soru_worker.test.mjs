@@ -273,3 +273,12 @@ test("58. paket: altmış birincilik ve yirmi altı merak sorusu cevabını bulu
     assert.equal(soruBilgisi(konu)?.cevap || "", "", konu);
   for (const [, cevap, goster] of soruSatirlari()) { assert.ok(cevap.length <= 240, cevap); assert.ok(goster.length <= 260, goster); assert.doesNotMatch(cevap + goster, /"/); }
 });
+
+test("otuz yeni merak sorusu doğru cevabı bulur, hikâye soruları cevap almaz (59. paket)", () => {
+  for (const [k, c] of [["karıncalar nasıl iletişim kurar", "koku"], ["ay'da neden ayak izi kalıyor", "rüzgâr"], ["mars'ta su var mı", "buz"], ["deve hörgücünde ne saklar", "yağ"], ["kutup ayısının derisi ne renk", "siyah"], ["elektrikli yılan balığı nasıl çarpar", "pil"], ["kartal ne kadar uzağı görür", "üç kilometre"], ["arılar bal yapmayı nasıl öğreniyor", "doğuştan"], ["insanlar neden solak olur", "genler"], ["denizatının erkeği mi doğurur", "erkek doğurur"], ["kurbağa neden vraklar", "eş çağırmak"], ["muz neden eğri", "ışığa"], ["kahve nasıl uyandırır", "kafein"], ["mum neden yanar", "buharı"], ["saat neden sağa döner", "gölgesi"], ["bir saat neden 60 dakika", "Babilliler"], ["dil nasıl ortaya çıktı", "bilinmiyor"], ["para neden icat edildi", "Lidyalılar"], ["trafik ışığı neden kırmızı", "dağılan"], ["okul neden icat edildi", "Sümer"], ["hipnoz gerçek mi", "dikkat"], ["zaman nedir", "değişimle"], ["ay dünyadan uzaklaşıyor mu", "dört santimetre"], ["jüpiter'e inilir mi", "gaz"], ["denizin altında nehir var mı", "Karadeniz"], ["sahra çölü eskiden yeşil miydi", "göllü"], ["antarktika'da kim yaşar", "bilim insanı"], ["ölünce tırnak uzar mı", "uzamaz"], ["mürekkep balığı neden mürekkep atar", "mürekkep balığı"]]) {
+    const s = soruBilgisi(k);
+    assert.ok(s?.cevap.includes(c), k);
+    assert.ok(s.cevap.length <= 240 && s.goster.length <= 260, k);
+  }
+  for (const k of ["ne zaman yağmur yağar", "solak kedi ne yaptı", "trafikte kırmızı araba neden durdu", "hörgüçlü deve neden küstü", "okul neden kapandı", "para neden yandı", "60 dakikada ne yapılır", "mum neden söndü", "kurbağa neden zıpladı", "antarktika'da hangi hayvanlar yaşar"]) assert.ok(!soruBilgisi(k)?.cevap, k);
+});
