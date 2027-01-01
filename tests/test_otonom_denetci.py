@@ -2446,3 +2446,12 @@ def test_meslegin_adini_tasiyan_esya_kisi_degildir(olay, sorulur):
     sorular = d.sahne_sorulari("A man in his 50s, short grey beard, wearing a navy sweater and black trousers.", olay + " Medium shot, eye-level.")
     assert any(x[0] == "kisi" for x in sorular) is sorulur
 
+
+def test_tek_kisilik_masa_ve_asansordeki_yabanci_baskasi_degildir():
+    """213. ve 215. provalar (1 Ocak): "single-person wooden table" ile "comfort from the stranger" yüzünden kişi ve el hiç sorulmuyordu."""
+    terzi = "An elderly man in his 70s, wearing a grey wool coat. Interior of a tailor shop. The empty single-person wooden table stands on the left."
+    kadin, yasli = "A woman in her late 20s, wearing a green silk blouse. Interior of an elevator.", "the old man, an elderly man in his 70s, wearing a navy sweater."
+    soru = "She leans her head against the old man's shoulder, seeking comfort from {} stranger. Medium shot."
+    assert not d._baskasi(terzi, "He sews a small piece of fabric. Medium shot.") and not d._baskasi(kadin, soru.format("the"), yasli)
+    assert d._baskasi(kadin, soru.format("a"), yasli) and d._baskasi(kadin, "The stranger looks at her. Medium shot.")
+

@@ -966,6 +966,11 @@ def test_yuzey_kivilcim_ve_uyuyan_kedi_ayakkabiyi_dusurmez(olay, yazilir):
     assert ("plain brown leather shoes" in ayakkabili(kisi + olay)) is yazilir
 
 
+def test_uyuyan_bebegin_tarifi_ninenin_ayakkabisini_dusurmez():
+    """228. prova: "Second character: the baby, ..., sleeping peacefully" örgü ören nineyi yalınayak bıraktı."""
+    assert "wearing plain brown leather shoes, a long blue dress" in ayakkabili("A woman of seventy, wearing a long blue dress. Second character: the baby, a newborn infant, sleeping peacefully. She rocks the baby.")
+
+
 @pytest.mark.parametrize("eski, yeni", [
     ("He sets the empty pea box down on the desk as the little boy enters the frame, hugging him tightly.",
      "The little boy hugs him tightly around the waist, his own arms wrapped around the little boy's shoulders. The empty pea box lies on the desk."),

@@ -260,7 +260,7 @@ _MESLEK = (r"[a-z]{3,}(?:woman|women)|(?!human|german|roman|norman|ottoman|talis
     veteran veterinarian vicar victim viewer vigilante viking villager villain visitor vizier volunteer waiter waitress walker wanderer warden warlock warlord weaver
     weightlifter welder widower windsurfer winner witch witness wives wizard woodcutter wrestler writer wrongdoer youngster youth"""))
 # Üçüncü tekil fiil ("he guides the boat", "she judges the distance") ve kişisiz kullanım
-_KISI_DEGIL = (r"(?!(?:guide|judge|guard|coach|host|witness|recruit|suspect|marshal|nurse|pilot|cook|shepherd|usher|captain|father|mother|man|spi|champion)e?s\s+"
+_KISI_DEGIL = (r"(?<!single-)(?<!one-)(?<!two-)(?<!three-)(?<!four-)(?!(?:guide|judge|guard|coach|host|witness|recruit|suspect|marshal|nurse|pilot|cook|shepherd|usher|captain|father|mother|man|spi|champion)e?s\s+"
                r"(?:the|an?|his|her|its|their|it|him|them)\b|crooks? of|"
                r"guard[- ]?rails?|couple of|general (?:store|direction|shape|area)|kid gloves|tramps (?:through|across|over|along)|"
                r"police (?:cars?|vans?|sirens?|stations?|lights?|boats?|helicopters?|tape)|teams? of (?:horses|dogs|oxen|huskies)|fairy (?:lights?|tales?))")
@@ -480,6 +480,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add(c or ("woman" if kadin and not erkek or re.match("female", ilk, re.I) else "" if kadin and erkek else "man"))
     elif not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
+    if ikinci and _insan(ikinci) == 1:          # "seeking comfort from the stranger" (215. prova): asansördeki yaşlı adamın kendisidir; "a stranger" yine başkasıdır
+        adlar.add("stranger")
     adlar.update(k._yakinligi(bas, ikinci))         # "The granddaughter hugs her grandfather": kahramanın kendisidir, kişi ve el soruları düşmesin
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or

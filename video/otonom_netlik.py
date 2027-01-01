@@ -208,7 +208,8 @@ _ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athe
 
 def ayakkabili(metin: str) -> str:
     """"... boy ..., wearing a cream linen tunic and brown trousers" -> "... wearing plain brown leather shoes, a cream linen tunic and brown trousers". Metin filmin bütünüdür."""
-    if _AYAGI_ACIK.search(_AYAGI_ACMAZ.sub(" ", _TARIF_CUMLESI.sub(lambda m: re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin))):
+    if _AYAGI_ACIK.search(_AYAGI_ACMAZ.sub(" ", _TARIF_CUMLESI.sub(lambda m: "" if re.search(r"^\W*(?:Second|Third)\s+character:\s+(?:the|his|her)\s+(?:[\w-]+\s+)?(?:baby|infant|newborn)\b", m[0], re.I)
+                                                                          else re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin))):
         return metin
     olayda = {x.lower() for x in _OLAYDAKI_AYAK.findall(_TARIF_CUMLESI.sub(" ", metin))}
     karli = re.search(r"\b(?:snow(?!drop|[- ]white)\w*|blizzard|mud|muddy|flood(?!light)\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
