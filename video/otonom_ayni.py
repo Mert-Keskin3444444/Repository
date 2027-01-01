@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, IKINCI, KAMERA, NESNE, UCUNCU, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _ad_obegi, _cumleler, _kadraj_no, _ozel_ad, _yan_adlari, _yan_ozu, cikardigi, giysi_sozu,
+from otonom_kareler import (AYRINTI, GIYDI, GIYDIGI, IKINCI, KAMERA, NESNE, UCUNCU, _BASLIK_ADI, _CIKARIR, _KAMERAYA, ONSUZ, _ad, _ad_obegi, _cumleler, _dunya, _kadraj_no, _ozel_ad, _yan_adlari, _yan_ozu, cikardigi, giysi_sozu,
                             ikinci_ayir, nesne_ayir, tek_olcek, ucuncu_ayir, yerlere_ayir)
 
 _VERIR = r"\b(?:wrap|drap|put|plac|lay|throw|slip|set|pull|tuck|tug|fasten|button|settl)\w*\s+(?:{giysi})\s+(?:[\w-]+\s+)?(?:around|over|on|onto|about|across)\s+(?P<kime>[^,.;]+)"
@@ -255,6 +255,60 @@ def kayisi_belli(metin: str) -> str:
     return _KAYIS.sub(lambda m: f"{m['bas']}{m['kayis']} running in one single diagonal line over the outside of {m['kim']} clothes from one shoulder down to the opposite hip", metin)
 
 
+# "With a single amber stripe on the left cuff" (clbi6f7x, 1 Ocak 09:00): ana karede kollar sıvalıydı, şerit görünmedi; üç sahne onu kolun üstüne, öteki
+# manşete ve cebe koydu. "Long sleeves down to the wrists" yazınca da kollar sıvalı, şerit sağ kolda çizildi. Aynı renk yakada hiçbir açıda kaybolmaz, yanı da yoktur.
+# Omuzdaki şerit ve yama üç filmde de yerinde kaldı, onlara dokunulmaz.
+_BOYA = (r"(?:(?:bright|deep|dark|pale|light|soft|warm|faded|muted|vivid|burnt|brick|royal|rust)[\s-]+)*(?:red|crimson|scarlet|burgundy|maroon|orange|amber|ochre|rust|yellow|mustard|gold(?:en)?|green|"
+         r"olive|emerald|teal|turquoise|cyan|blue|cobalt|indigo|purple|violet|lavender|magenta|pink|coral|copper)(?:[\s-]+(?:red|orange|yellow|green|blue|purple|violet|pink))?")
+_TEK_YANDA = (rf"(?:an?|one)\s+(?:(?!(?:and|with|of|on|in)\b|{_BOYA}\b)[\w-]+,?\s+){{0,4}}?(?P<boya>{_BOYA})\s+(?:(?:fabric|cloth|wool|silk|cotton|canvas|leather|stitched|sewn|woven|reflective)\s+)?"
+              r"(?:stripe|band|patch|trim|piping)\s+(?:(?:sewn|stitched|running|painted|worn)\s+)?(?:on|onto|around|across|along|down|at|over)\s+(?:the\s+(?:edge|end|top)\s+of\s+)?(?:the|his|her|one)\s+"
+              r"(?:(?:left|right|upper|shirt|jacket|coat|tunic|rolled(?:-up)?)\s+){0,3}(?:cuff|sleeve)\b(?:\s+of\s+(?:the|his|her)\s+(?:[\w-]+\s+)?(?:shirt|jacket|coat|tunic|blouse|suit))?"
+              r"(?:,?\s+(?:is\s+)?(?:the|his|her)\s+(?:only|sole|single)\s+[^,.;]*)?(?=\s*(?:[,.;]|$)|\s+and\b)")
+_GIYSIDE = re.compile(rf"\s+(?:with|bearing|featuring)\s+{_TEK_YANDA}", re.I)
+_AYRICA = re.compile(rf"(?P<on>\s*[,;]\s*(?:and\s+)?|\s+and\s+|(?:^|(?<=[.!?]))\s*)(?:(?:He|She)\s+(?:has|wears)\s+|(?:with|has|bearing)\s+)?{_TEK_YANDA}", re.I)
+_YAKALI = re.compile(r"\b(?:an?|its)\s+(?P<sifat>(?:(?!(?:and|with|of)\b)[\w-]+,?\s+){0,4})collar\b(?!\s+(?:of|in|bone|made)\b)", re.I)
+_YAKA_TAKILIR = re.compile(r"(?<![\w-])(?P<giysi>shirt|jacket|coat|overcoat|raincoat|parka|blouse|tunic|jumpsuit|coveralls?|uniform|dress)\b(?P<ile>\s+with\b)?(?!\s+(?:collar|sleeves?|buttons?|pocket))", re.I)
+_YAKASI_RENKLI = re.compile(rf"\b(?:{_BOYA}|navy|white|cream|ivory|black|gr[ae]y|silver|brown|tan|beige|khaki|charcoal|fur|lace|metal|dog)\b", re.I)
+_BOYNU_ORTULU = re.compile(r"\b(?:scarf|scarves|neckerchief|bandana|kerchief|shawl|cowl|turtleneck|hood|hooded|helmet|space ?suit|neck\s+ring|cloak|cape|poncho|necktie|bow\s+tie|collarless)\b", re.I)
+
+
+def isareti_yakada(tarif: str) -> str:
+    """"A navy work shirt with a single amber stripe on the left cuff" -> "a navy work shirt with a solid amber collar". Yakası renkli, boynu örtülü ya da yakasız
+    giyinmiş kişinin tarifi olduğu gibi kalır."""
+    if _CIPLAK.search(tarif) or _BOYNU_ORTULU.search(tarif) or not (m := _GIYSIDE.search(tarif) or _AYRICA.search(tarif)):
+        return tarif
+    yaka, giyside, on, son = _YAKALI.search(tarif), m.re is _GIYSIDE, tarif[:m.start()], tarif[m.end():]
+    if yaka and _YAKASI_RENKLI.search(yaka["sifat"]) or not yaka and re.search(r"\bcollar", tarif, re.I):
+        return tarif
+    if not giyside and not m["on"].strip():         # işaret başlı başına bir cümledir
+        son = son.removeprefix(".")
+    if yaka:
+        son = re.sub(r"^\s+and\s+(?=(?:an?|its)\s+(?:[\w-]+,?\s+){0,4}?collar\b)", " with ", son) if giyside else son
+        return _YAKALI.sub(lambda y: f"{y[0][:-6]}{m['boya']} collar", on + son, count=1)
+    if giyside and _YAKA_TAKILIR.search(on.rsplit(",", 1)[-1]):
+        return f"{on} with a solid {m['boya']} collar{son}"
+    giysi = _YAKA_TAKILIR.search(on + son)
+    return f"{(on + son)[:giysi.end('giysi')]} with a solid {m['boya']} collar{' and' if giysi['ile'] else ''}{(on + son)[giysi.end():]}" if giysi else tarif
+
+
+def isaretler_yakada(sahneler: list[str]) -> list[str]:
+    """Kahramanın ve yanındakilerin tek yana yazılmış renkli işareti bütün sahnelerde yakaya geçer. Sahnelerden biri o işareti ya da manşeti anlatıyorsa dokunulmaz."""
+    if not any(re.search(_TEK_YANDA, s, re.I) for s in sahneler):
+        return sahneler
+    iki, ikinciler = ikinci_ayir(ucuncu_ayir(sahneler)[0])
+    bas = yerlere_ayir(nesne_ayir(iki)[0])[0]
+    ortak, kisi = _cumleler(bas), []
+    for c in ortak:
+        if c in _dunya(ortak):
+            break
+        kisi.append(c)
+    for tarif in dict.fromkeys(filter(None, [" ".join(kisi), *ikinciler, *ucuncu_ayir(sahneler)[1]])):
+        yeni = isareti_yakada(tarif)
+        if yeni != tarif and all(tarif in s for s in sahneler if tarif[:40] in s) and not any(re.search(r"\b(?:stripe|cuffs?|patch|armband)\b", s.replace(tarif, ""), re.I) for s in sahneler):
+            sahneler = [s.replace(tarif, yeni) for s in sahneler]
+    return sahneler
+
+
 # "The soft firelight from a nearby hearth flickers on the wet wood" yazan nehir kıyısında ateş kayığın içinde ve kalasların üstünde yandı (bvjcs0b9, 31 Aralık
 # 21:00): ocak evin eşyasıdır, dışarıda yeri yazılmayınca model ateşi bulduğu ağaca koyar.
 _OCAKLI = re.compile(r"\b(?:hearth|fire ?place)s?\b", re.I)
@@ -294,9 +348,9 @@ def disarida_ates(sahneler: list[str]) -> list[str]:
 
 
 def sahne_hafizasi(prompt: str) -> str:
-    """Bütün senaryonun metni: çapraz kayış tek biçimde, dışarıdaki ateş yerinde, yalnız anılan kişi sahneden çıkmış, görülen el karede."""
+    """Bütün senaryonun metni: çapraz kayış tek biçimde, tek yandaki işaret yakada, dışarıdaki ateş yerinde, yalnız anılan kişi sahneden çıkmış, görülen el karede."""
     eski = [s.strip() for s in prompt.split("|||") if s.strip()]
-    sahneler = [kayisi_belli(s) for s in disarida_ates(eski)]
+    sahneler = [kayisi_belli(s) for s in isaretler_yakada(disarida_ates(eski))]
     if len(sahneler) > 1:
         sahneler = uzanan_el(sahnede_olmayan(sahneler))
     return " ||| ".join(sahneler) if sahneler != eski else prompt

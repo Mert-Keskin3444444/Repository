@@ -258,6 +258,56 @@ KIYI = ("A young boy, about ten, short messy black hair, wearing a linen shirt. 
 KIYI_STILI = "Real live-action period film frame, natural film grain."
 
 
+BALIKCI = ("A man in his forties, medium-built, tanned skin, short salt-and-pepper hair, wearing {ust}, rugged denim overalls, and scuffed brown leather boots{son}. The small wooden dock stretches "
+           "over rippling water under a pale blue sky. The boat lies on the left, the dock stands on the right.")
+SERITLI, YAKALI = "a faded navy work shirt with a single amber stripe on the left cuff", "a faded navy work shirt with a solid amber collar"
+
+
+def _balikci(ust, *isler, son=""):
+    return " ||| ".join(f"{BALIKCI.format(ust=ust, son=son)} {x} {KIYI_STILI}" for x in isler)
+
+
+BEZ, TAHTA = "He presses the wet cloth into the crack.", "He slides a heavy board over the cloth, his collar damp."
+
+
+def test_mansetteki_serit_butun_sahnelerde_yakaya_gecer():
+    f = a.giysi_hafizasi(_balikci(SERITLI, BEZ, TAHTA))
+    assert f == _balikci(YAKALI, BEZ, TAHTA) and a.giysi_hafizasi(f) == f
+
+
+@pytest.mark.parametrize("ust, son, yeni", [
+    ("a short-sleeved navy cotton shirt with a stiff collar", "; one single bright amber stripe on his shirt sleeve", "a short-sleeved navy cotton shirt with a stiff bright amber collar"),
+    ("a wool coat with brass buttons", ", and one small brick red patch on his right sleeve, the only color not found in nature", "a wool coat with a solid brick red collar and brass buttons"),
+    ("a grey shirt with a red stripe around the left cuff and a wide flat collar", "", "a grey shirt with a wide flat red collar"),
+    ("a plain grey shirt", ". One single mustard yellow band around his left cuff", "a plain grey shirt with a solid mustard yellow collar"),
+    ("a plain grey shirt", ". He has one thin teal stripe on the edge of his right sleeve", "a plain grey shirt with a solid teal collar")])
+def test_isaret_nerede_yazilirsa_yazilsin_giysinin_yakasi_olur(ust, son, yeni):
+    assert a.giysi_hafizasi(_balikci(ust, BEZ, TAHTA, son=son)) == _balikci(yeni, BEZ, TAHTA)
+
+
+@pytest.mark.parametrize("ust, son", [
+    ("a navy jumpsuit with a high collar", "; one single violet stripe on her left shoulder"),                 # omuzdaki üç filmde de yerinde kaldı
+    ("a navy shirt with a white collar", ", and a red stripe on his left sleeve"),                              # yakanın rengi var
+    ("a navy shirt with a red stripe on the left cuff, a grey wool scarf", ""),                                 # boynu örtülü
+    ("a fitted white pressure suit, a clear round bubble helmet with a dark neck ring", ", and one bright orange stripe on his left sleeve"),
+    ("a blue t-shirt with a red stripe on the left sleeve", ""), ("a brown leather apron", ", a teal stripe on his left sleeve"),      # yakası yok
+    ("a yellow raincoat with a torn left cuff", ""), ("a navy shirt with amber stripes on both sleeves", "")])
+def test_yakaya_gecemeyen_isaret_oldugu_gibi_kalir(ust, son):
+    f = _balikci(ust, BEZ, TAHTA, son=son)
+    assert a.isaretler_yakada(f.split(" ||| ")) == f.split(" ||| ")
+
+
+@pytest.mark.parametrize("is_", ["He wipes his brow with his cuff.", "The amber stripe catches the light as he rows."])
+def test_sahnenin_anlattigi_isaret_ve_manset_yerinde_kalir(is_):
+    assert a.giysi_hafizasi(_balikci(SERITLI, BEZ, is_)) == _balikci(SERITLI, BEZ, is_)
+
+
+def test_yanindakinin_manseti_de_yakaya_gecer():
+    oglu = "Second character: the boy, a thin ten-year-old boy in a green jacket with an orange stripe on the left sleeve and grey trousers."
+    f = a.isaretler_yakada(_balikci("a grey shirt", f"{oglu} The boy waves.", TAHTA).split(" ||| "))
+    assert "a green jacket with a solid orange collar and grey trousers." in f[0] and "stripe" not in " ".join(f)
+
+
 def _kiyi(bas, *isler):
     return " ||| ".join(f"{bas} {x} {KIYI_STILI}" for x in isler)
 
