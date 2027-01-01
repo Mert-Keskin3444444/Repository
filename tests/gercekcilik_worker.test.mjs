@@ -1410,6 +1410,20 @@ test("dışarıda bulunan eşya içerinin dünyasına yazılmaz; baştan görün
   for (const [ilk, son] of [["The small lantern glows beside his sleeping bag", "Dağcı çadırın hemen dışındaki tilkiyi görür."], ["He holds his breath inside the sleeping bag", "Dağcı küçük feneri yakar."]]) assert.match(film([ilk, "He pulls the zipper downward with trembling fingers", SON], son), /small lantern lies on the left/, son);
 });
 
+test("surun üstündeki nöbetçi avluda durmaz, hendeğe düşen anahtarın yanında beline kadar çizilmez, anahtar el boyundadır (271. deneme)", () => {
+  const film = (olaylar, istemler, yerler = ["", "", "Elsewhere, in the dark moat below the rampart"], konu = "Nöbetçi kalenin kapısını kilitler, anahtarı surlardan düşürür") => olc({ ...paket({ dunya: "A stone castle courtyard, grey granite walls and uneven cobblestone floor. The castle gate stands on the right, the rampart stands on the left. Overcast grey sky, dim daylight.", nesne: { ad: "the key", tarif: "a massive iron key, arm-long, heavy and pitted with rust, dark grey metal" } }), sahneler: istemler.map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, olay: olaylar[i], prompt: x })) }, "tarih", konu);
+  const KAPI = "He slams the heavy wooden castle gate shut with both arms. Medium wide shot, eye-level.", SUR = "He leans against the stone teeth, eyes wide. The massive iron key slips from his trembling fingers. Waist-up medium shot, eye-level.", HENDEK = "The key falls through the air and strikes the stone wall. He watches from above, shoulders sagging in despair. The heavy iron key splashes into the murky moat. Waist-up medium shot, eye-level, tracking shot moving down toward the water, deep focus.";
+  const r = film(["Nöbetçi kapıyı kapatır.", "Nöbetçi surun taş dişleri arasında dururken kemerindeki halkaya bakar.", "Demir anahtar karanlık hendeğe yuvarlanır."], [KAPI, SUR, HENDEK]).sahneler.map((x) => x.prompt);
+  assert.match(r[1], /on top of the high stone rampart, between its stone teeth/);
+  assert.match(r[1], /hand-long iron key slips/);
+  assert.match(r[2], /in the dark moat below the rampart/);
+  assert.match(r[2], /High above, he leans over the edge, small against the sky\..*Low-angle wide shot, static camera, the high edge and the dark water below both in the frame/);
+  assert.ok(!r.some((x) => /massive iron key|arm-long|watches from above|Waist-up medium shot, eye-level, tracking/.test(x)));
+  // Surlara aşağıdan bakan nöbetçi avludadır; konu dev bir anahtar istiyorsa boyu kalır.
+  assert.doesNotMatch(film(["Nöbetçi kapıyı kapatır.", "Nöbetçi avludan surlara doğru bakar.", "Demir anahtar karanlık hendeğe yuvarlanır."], [KAPI, SUR, HENDEK]).sahneler[1].prompt, /on top of the high stone rampart/);
+  assert.match(film(["Nöbetçi kapıyı kapatır.", "Nöbetçi avluda durur.", "Anahtar hendeğe düşer."], [KAPI, SUR, HENDEK], undefined, "Dev anahtarı taşıyan nöbetçi").sahneler[1].prompt, /massive iron key/);
+});
+
 test("bel planında iş yapan iki kişinin ikisi de karededir; sürünen ve uzaktaki kişide çekim açılır, yalnız kişide kalır (269. deneme)", () => {
   const COCUK = { ad: "the little boy", tarif: "a 6-year-old boy, messy dark hair, pale face, wearing a faded blue cotton shirt and grey linen shorts" }, HEYKEL = { ad: "the statue man", tarif: "an adult man coated in thick matte grey stone paint, grey coat and grey trousers" }, KOMSU = { ad: "the old neighbor", tarif: "an elderly man in his 70s, thin white hair, wearing a grey wool cardigan and brown trousers" };
   const son = (is, ikinci = null, kamera = "Waist-up medium shot, 50mm lens") => olc({ ...paket({ dunya: "Interior of a rustic stone cottage, earthen floor. The wooden table stands on the right, the hearth lies on the left. Warm lamp light.", ikinci }), sahneler: ["He walks into the cottage, snow on his shoulders", "He rubs his hands by the hearth", is].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. ${i === 2 ? kamera : "Medium wide shot, 50mm lens"}` })) }, "duygu", "Yorgun bir öğretmen küçük çocuğa bakar").sahneler[2].prompt;
@@ -1421,4 +1435,52 @@ test("bel planında iş yapan iki kişinin ikisi de karededir; sürünen ve uzak
   assert.match(son("He smiles. The little boy crawls out from under the table", COCUK), /Medium wide shot, 50mm lens, him and the little boy both whole in the frame/);
   for (const [x, k] of [["He folds the letter and looks at the fire", null], ["The little boy pulls the soft blanket around his shivering body", COCUK]]) assert.doesNotMatch(son(x, k), /both faces in the frame/, x);
   assert.match(son("He hands the warm bread to the little boy", COCUK, "Waist-up medium shot of him and the little boy, 50mm lens"), /shot of him and the little boy, 50mm lens\./);
+});
+
+test("kaybolan köpek öğretmen ikinci alanını alsa da her sahnede kendi tarifiyle gelir; koridordaki final bahçeye çekilmez (274. deneme)", () => {
+  const sahneler = [
+    { yer: "", prompt: "He kneels slowly toward the thick bushes on the left, his hands trembling slightly as he reaches for the dog food packet. His hazel eyes are fixed on the dark leaves. The silver foil crinkles softly under his touch. Three-quarter front tracking shot showing the whole face, 50mm lens, handheld shot." },
+    { yer: "Inside the overgrown school garden corner", prompt: "He reaches into the dark thicket, his arms extending to pull the shivering dog toward his chest. The dog, a small golden retriever with matted fur and wet nose, leans heavily into his cobalt blue sweater. His face softens with relief. Close-up of the face, 50mm lens, handheld shot, gentle push-in." },
+    { yer: "Inside the school corridor", prompt: "He walks through the crowded hallway, both of his arms wrapped tightly around the sleeping dog. The teacher stops in her tracks, looking directly into his eyes with a warm, bright smile. His shoulders relax. Waist-up medium shot, 50mm lens, handheld shot, tracking shot moving backward in front of him." },
+  ];
+  const r = olc(paket({
+    karakter: "A 10-year-old boy with messy chestnut hair, pale skin, and wide hazel eyes, wearing a cobalt blue wool sweater with a high ribbed collar, dark charcoal cotton trousers, and worn brown leather boots",
+    ikinci: { ad: "the teacher", tarif: "A kind woman in her 40s, with soft wavy blonde hair, wearing a sage green linen blouse and beige trousers." },
+    dunya: "Exterior of a school courtyard with overgrown green bushes and damp stone paths. The school building stands on the right, the dense shrubbery lies on the left. A pale grey sky hangs over a misty morning.",
+    nesne: { ad: "the dog food packet", tarif: "a small crinkled silver foil packet with faded red edges, palm-sized" },
+    sahneler: sahneler.map((x) => ({ ara: "", seslendirme: "Herkes başka yöne bakarken o sessizce arıyordu.", ...x })),
+  }), "duygu", "Kimsenin görmediği sessiz çocuk, okulun kaybolan köpeğini tek başına bulup geri getirir");
+  const [bir, iki, uc] = r.sahneler.map((x) => x.prompt);
+  assert.ok(!/character: the dog/.test(bir), bir); // mama paketi köpeğin kendisi değildir
+  for (const x of [iki, uc]) assert.match(x, /character: the dog, a small golden retriever with matted fur and wet nose/);
+  assert.match(iki, /\. Exterior of a school courtyard/);
+  assert.match(uc, /\. Inside the school corridor/);
+  assert.match(uc, /Third character: the teacher, a kind woman/);
+  assert.ok(!r.kusurlar.includes("hikâye ana mekâna hiç dönmüyor"), r.kusurlar.join("; "));
+});
+
+test("kar meleği yukarıdan görünür ve kanat çizdirmez; bakılan ayak izi ve yerdeki oyuncak kadraja girer (276. deneme)", () => {
+  const kur = (prompt, ek = {}) => olc(paket({
+    karakter: "A girl, 7 years old, petite build, bright blue eyes, messy blonde hair under a bright violet wool beanie; a thick navy blue padded jumpsuit with a high collar, matching waterproof boots",
+    ikinci: { ad: "the father", tarif: "A man in his late 30s, short brown hair, wearing a heavy charcoal grey parka and dark trousers." },
+    dunya: "An expansive snowy field under a pale morning sky. The small wooden fence stands on the right, the distant pine forest lies on the left.",
+    nesne: { ad: "the small teddy bear", tarif: "a palm-sized, soft light brown plush teddy bear with stitched dark eyes" },
+    sahneler: [prompt, prompt, prompt].map((x) => ({ yer: "", ara: "", seslendirme: "Babası onu izlemek için sessizce yanına gelmişti.", prompt: x })), ...ek,
+  }), "duygu", "Karda melek yapan kız, ertesi sabah kendi izinin yanında ikinci bir iz bulur").sahneler[0].prompt;
+  const melek = kur("She lies on the fresh snow, arms spreading wide to form large angel wings. Her rosy cheeks glow. Medium wide shot, eye-level, gentle push-in.");
+  assert.match(melek, /arms spreading wide to press a wide snow-angel shape into the snow\./);
+  assert.match(melek, /High-angle medium wide shot from straight above, the whole body and the shape in the snow in the frame/);
+  assert.ok(!/angel wings/.test(melek), melek);
+  // Melek gibi yüz kanat değildir; biçimi yapan kişi değilse kar meleği sayılmaz.
+  assert.match(kur("She makes an angelic face in the snow. Medium wide shot, eye-level."), /makes an angelic face in the snow/);
+  assert.match(kur("She watches. The snow forms angel wings on the statue. Medium wide shot, eye-level."), /The snow forms angel wings on the statue/);
+  const iz = kur("She kneels in the snow, eyes fixed on a second set of footprints beside her own. She reaches out a gloved hand toward the mysterious trail. Close-up of the face, 50mm lens, gentle handheld movement.");
+  assert.match(iz, /Medium wide shot from slightly above, the whole body and the footprints on the ground in the frame/);
+  assert.match(iz, /reaches out a hand toward/); // tarifinde eldiven yok
+  for (const [karakter, cumle] of [["A surgeon in her 40s, light skin, short dark hair, green scrubs and a surgical cap.", "She reaches out a gloved hand toward the open tray."], ["A burglar in his 30s, short dark hair, a plain black sweater and dark trousers.", "He reaches out a gloved hand toward the safe."], ["A boxer in his 20s, short black hair, red shorts and white boots.", "He raises his gloved fists."]]) assert.match(kur(`${cumle} Medium wide shot, eye-level.`, { karakter }), /gloved (?:hand|fists)/, karakter);
+  const ayi = kur("She stops at the small teddy bear, looking up at the father. The small teddy bear sits bright and soft against the white ground. Waist-up medium shot, 50mm lens, static camera.");
+  assert.match(ayi, /Medium wide shot, 50mm lens, static camera, the whole body and the small teddy bear on the ground in the frame\./);
+  // Elindeki oyuncak bel planında kalır, kanatlı gerçek melek melek kalır.
+  assert.match(kur("She holds the small teddy bear against her chest and smiles. Her boots rest on the snow. Waist-up medium shot, 50mm lens, static camera."), /Waist-up medium shot/);
+  assert.match(kur("She stares at an angel with white wings in the snow. Medium wide shot, eye-level, static camera."), /an angel with white wings/);
 });
