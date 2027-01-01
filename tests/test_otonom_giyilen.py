@@ -27,7 +27,7 @@ GIYIYOR = "The courier wears the glossy red motorcycle helmet with a clear visor
 
 def filmi(*isler, kim=KURYE, dunya=CADDE, yan="", cekim=CEKIM):
     """Her iş bir sahne. Yan kişi ve ana eşya, bot gibi, yalnız o sahnede anılıyorsa yazılır."""
-    return " ||| ".join(" ".join(x for x in (kim, dunya, yan if "boy" in s else "", KASK if "helmet" in s and kim == KURYE else "", s, cekim, TARZI) if x) for s in isler)
+    return " ||| ".join(" ".join(x for x in (kim, dunya, yan if "boy" in s or yan == BEBEK else "", KASK if "helmet" in s and kim == KURYE else "", s, cekim, TARZI) if x) for s in isler)
 
 
 def yazilan(*isler, **nasil):
@@ -55,7 +55,7 @@ def test_denetci_kaski_sorar_sacini_sormaz():
 
 @pytest.mark.parametrize("giyer, soz", [
     ("He pulls the yellow mask over his face.", "yellow mask"), ("He picks up the glass mask from the bench and puts it on.", "glass mask"), ("He puts the orange life vest on and sits down.", "orange life vest"),
-    ("He wraps himself in a thick wool blanket.", "thick wool blanket"), ("He ties a red scarf around his neck.", "red scarf"), ("He dons a long black cape.", "long black cape"),
+    ("He ties a red scarf around his neck.", "red scarf"), ("He dons a long black cape.", "long black cape"),
     ("He slips into the white robe and smiles.", "white robe"), ("Wearing a golden crown, he bows to the crowd.", "golden crown"), ("He puts on the straw hat and the brown leather gloves.", "straw hat and the brown leather gloves"),
     ("He pulls the red glove onto his left hand.", "red glove on his left hand"), ("He lowers the steel visor and nods.", "steel visor"), ("He raises the grey hood against the wind.", "grey hood up"), ("He puts on a fake beard and a wide black hat.", "wide black hat"), ("He tries on his father's old straw hat and spins around.", "old straw hat"),
     ("He grabs his yellow helmet and heavy coat from the truck, puts them on and runs.", "yellow helmet and the heavy coat"), ("He climbs into the white spacesuit and locks the helmet.", "white spacesuit and the helmet"),
@@ -77,6 +77,25 @@ def test_giysi_ya_da_giyen_o_degilse_yazilmaz(is_):
     "The mask lies beside him.", "He holds the mask under his arm.", "He puts the mask on the wooden bench.", "He pushes the mask up onto his forehead.", "He spreads the mask over the sail.", "The mask shatters under his boot.", "He smashes the mask against a rock."])
 def test_cikan_dusen_verilen_giysi_birakilir(cikar):
     assert yazilan("He puts on the yellow mask.", "He looks at the rocky island.", cikar, "He waves.", kim=DALGIC, dunya=DENIZ) == ["", "The diver wears the yellow mask.", "", ""]
+
+
+BEBEK = "Second character: the son, a small newborn baby boy with dark hair, boyish cheeks and a white cotton onesie."
+SARILI = "The son is wrapped in the soft blue blanket."
+
+
+@pytest.mark.parametrize("sarar", ["She wraps him tightly in the soft blue blanket.", "She wraps the soft blue blanket around the son."])
+def test_battaniye_giyilmez_sarilir_uyuyunca_da_kalir(sarar):
+    assert yazilan(sarar, "She rocks the son by the window.", "The son sleeps in her arms.", yan=BEBEK) == ["", SARILI, SARILI]
+
+
+def test_bebege_sarilan_palto_giyilmis_yazilmaz():
+    assert yazilan("She wraps the son in a thick wool coat.", "She rocks the son by the window.", yan=BEBEK)[1] == "The son is wrapped in the thick wool coat."
+    assert yazilan("She puts the red wool hat on the son's head.", "She rocks the son by the window.", yan=BEBEK)[1] == "The son wears the red wool hat."
+
+
+def test_battaniyeye_sarinan_atkisini_giyer():
+    f = yazilan("He wraps himself in a thick wool blanket and puts on a red scarf.", "He waves.", "He sleeps on the deck.", kim=DALGIC, dunya=DENIZ)
+    assert f == ["", "The diver wears the red scarf. The diver is wrapped in the thick wool blanket.", "The diver is wrapped in the thick wool blanket."]
 
 
 @pytest.mark.parametrize("anar", [

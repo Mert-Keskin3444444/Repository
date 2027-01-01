@@ -35,15 +35,30 @@ def _alan(ozel: str, ad: str, veren: str, kisiler: dict[str, str]) -> str:
     return ""
 
 
-def _ustunde(ozel: str, ad: str, veren: str, kisiler: dict[str, str]) -> bool:
-    """Sahne giysiyi yine sahibinin üstünde anlatıyor mu: "He buttons his coat", "his cap low over his eyes", "the guard's coat"."""
+# "The lamb nibbles at the brim of his hat", "Snow settles on his hat": dokunulan şapka başındadır. "The dog runs with his hat in its mouth", "sniffs his hat on the ground" değildir
+_DOKUNUR = (r"\b(?:nibbl|tug|peck|lick|nuzzl|nudg|paw|pat|tap|brush|bat|land|perch|settl|drip|drum|patter|whip|cling|pull(?=\w*\s+at\b))[\w]*\s+(?:(?!(?:and|as|while|with|his|her|its)\b)[\w-]+\s+){0,6}?")
+_BASKA_YERDE_DURUR = re.compile(r"\b(?:mouth|beak|teeth|jaws|paws|claws|hands?|ground|floor|grass|sand|mud|table|chair|bench|hook|peg|rack|shelf|bed|lying|lies|fallen|dropped|empty|floating)\b", re.I)
+
+
+def _ustunde(ozel: str, ad: str, veren: str, kisiler: dict[str, str], alan: str = "") -> bool:
+    """Sahne giysiyi yine sahibinin üstünde anlatıyor mu: "He buttons his coat", "his cap low over his eyes", "the guard's coat", "The lamb nibbles at the brim of his hat"."""
     for c in _cumleler(ozel):
-        if not re.search(rf"\b(?:(?:his|her|its)\s+(?:own\s+)?|{veren}(?:'s|’s)\s+)(?:[\w-]+\s+){{0,4}}?{ad}\b", c, re.I):
+        giysi = rf"\b(?:(?:his|her|its)\s+(?:own\s+)?|{veren}(?:'s|’s)\s+)(?:[\w-]+\s+){{0,4}}?{ad}\b"
+        if not re.search(giysi, c, re.I):
             continue
+        if not alan and re.search(_DOKUNUR + r"(?:the\s+)?" + giysi.replace(r"\b", "", 1), c, re.I) and not _BASKA_YERDE_DURUR.search(c):
+            return True
         ozne = next((x for x in kisiler if re.match(rf"(?:(?:the|an?)\s+)?(?:[\w-]+\s+){{0,3}}?{x}\b", c, re.I)), "")
         if ozne in ("", veren):
             return True
     return False
+
+
+def _geri_verir(ozel: str, ad: str, veren: str, kisiler: dict[str, str]) -> bool:
+    """Başkası çıkmış giysiyi sahibine mi uzatıyor: "The boy hands him his cap", "The boy brings the cap back to the guard"."""
+    onun, giysi = rf"(?:him|her|(?:the\s+)?(?:[\w-]+\s+){{0,2}}?{veren})\b", rf"(?:(?:the|his|her)\s+(?:[\w-]+\s+){{0,4}}?{ad}|it)\b"
+    uzatir = re.compile(rf"\b(?:hand|giv|return|pass|bring|offer)\w*\s+(?:{onun}\s+(?:back\s+)?{giysi}|{giysi}\s+(?:back\s+)?to\s+{onun})", re.I)
+    return any(re.search(rf"\b{ad}\b", c, re.I) and uzatir.search(c) and any(re.match(rf"(?:(?:the|an?)\s+)?(?:[\w-]+\s+){{0,3}}?{x}\b", c, re.I) for x in kisiler if x != veren) for c in _cumleler(ozel))
 
 
 def _elinde(ozel: str, ad: str) -> bool:
@@ -97,9 +112,13 @@ def _giysiler(prompt: str) -> str:
         burada = {(ad, x) for ad, t in kisiler.items() for x in cikardigi(t, " ".join(y for z, y in kisiler.items() if z != ad), o)}
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
         for (sahibi, x), alan in list(cikan.items()):
+            if sahibi in kisiler and _geri_verir(o, x, sahibi, kisiler):
+                del cikan[sahibi, x]
+                burada.discard((sahibi, x))
+                continue
             if (sahibi, x) in burada:
                 continue
-            if sahibi in kisiler and _ustunde(o, x, sahibi, kisiler):
+            if sahibi in kisiler and _ustunde(o, x, sahibi, kisiler, alan):
                 del cikan[sahibi, x]
                 continue
             if ayrinti:
