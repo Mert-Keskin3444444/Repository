@@ -105,3 +105,8 @@ test("kanalın sayıları sıralanmış verilir: en iyi, en zayıf, son yayın; 
   assert.deepEqual([yayinSaati(SIMDI), yayinSaati(SIMDI + 5 * 3600000), yayinSaati(SIMDI + 11 * 3600000)], ["bugün 15:00", "bugün 21:00", "yarın 12:00"]);
   assert.match(yolMetni({ oneri: true }, "sence", {}), /DURUM'daki/); // YouTube bağlı değilse eldekiyle
 });
+
+test("yüklenememe sorusu tanınır; başka hesabın, fotoğrafın ve yüklenmiş videonun sözü karışmaz", () => {
+  for (const soz of ["bi video yüklenememiş niye", "niye yüklenmiyo videolar", "youtube a yüklenemedi noldu", "niye yükleyemedin", "niye yuklenmedi", "hala niye yüklenmemiş ya", "videonun niye yüklenmediğini söyle"]) assert.ok(turleri(soz).yukleme, soz);
+  for (const soz of ["fotoğraf niye yüklenmiyo", "instagrama niye yüklenmedi", "video yüklenmedi tekrar dene", "niye yüklenmiş bu", "niye yükledin", "neden yüklenmedi diye sordu adam", "site niye yüklenmiyor", "bot neden yüklenmiyor", "uygulama niye yüklenmiyo", "model neden yüklenmemiş", "videonun yüklenme süresi neden uzun", "gemiye yükleyemediği sandık neden ağır"]) assert.ok(!turleri(soz).yukleme, soz);
+});

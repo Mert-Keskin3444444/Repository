@@ -21,6 +21,12 @@ const POD_ACIK = podDeseni(ACIK_HAL), POD_KAPALI = podDeseni("kapal[ıi]|kapand[
 const PARA_YIYOR = new RegExp(String.raw`(?<!\p{L})para\s+(?:yiyo|gidiyo|yaz[ıi]yo|harc[ıi]yo)\p{L}*?${SORU_EKI}`, "u");
 const SIRA_SORU = new RegExp(String.raw`(?<!\p{L})(?:s[ıi]rada|kuyrukta)\s+(?:(?:ne(?:ler)?|hangi\p{L}*)\s*(?:\p{L}+\s+)?(?:var|bekliyo\p{L}*|kald[ıi])(?!\p{L})|(?:bi[r]?\s*)?[sş]ey\s+(?:\p{L}+\s+)?var${SORU_EKI})|(?<!\p{L})kuyruk\s+bo[sş]${SORU_EKI}`, "u");
 const podSorusu = (x) => POD_ACIK.test(x) || POD_KAPALI.test(x) || PARA_YIYOR.test(x);
+// "Bi video yüklenememiş niye": küçük model nedeni "internet bağlantın" diye uyduruyordu. Fotoğraf, ses ve öteki hesapların yüklemesi bu soru değildir.
+const YUKLEME = /(?<!\p{L})y[uü]kle(?:(?:ne?|ye)?me(?:mi[sş]|d[iı]|z)|(?:ne?|ye)?m[iı]yo)\p{L}*/u, NIYE = /(?<!\p{L})(?:ni[yç]e|neden|ni[cç]in|sebe[pb]\p{L}*|ne oldu|noldu)(?!\p{L})/u;
+const BASKA_YUKLEME = /(?<!\p{L})(?:insta\p{L}*|ig|tik\s*tok\p{L}*|tt|face\p{L}*|foto\p{L}*|resim\p{L}*|g[oö]rsel\p{L}*|kapa[kğ]\p{L}*|ses\p{L}*|m[uü]zi[kğ]\p{L}*|altyaz\p{L}*|sayfa\p{L}*|site\p{L}*|bot\p{L}*|uygulama\p{L}*|model\p{L}*|internet\p{L}*|ekran\p{L}*|panel\p{L}*|men[uü]\p{L}*|s[uü]re\p{L}*|h[ıi]z\p{L}*)(?!\p{L})/u;
+const VIDEO_ADI = /(?<!\p{L})(?:video\p{L}*|youtube\p{L}*|yt|shorts?)(?!\p{L})/u, DOLGU = /(?<!\p{L})(?:bi|bir|bu|[sş]u|o|son|en|h[aâ]l[aâ]|ya|la|abi|kanka|acaba|ki|ne|neymi[sş]|oldu|yine|gene|d[uü]nk[uü]|bug[uü]nk[uü]|sabahki|ak[sş]amki|s[oö]yle)(?!\p{L})/gu;
+/** Sözde video ya da YouTube geçmiyorsa başka bir ad da geçmemeli: "gemiye yükleyemediği sandık neden ağır" bir hikâyedir. */
+const yuklenemediMi = (x) => YUKLEME.test(x) && NIYE.test(x) && !BASKA_YUKLEME.test(x) && (VIDEO_ADI.test(x) || !/\p{L}{2}/u.test(x.replace(YUKLEME, " ").replace(NIYE, " ").replace(DOLGU, " ")));
 const DUYGU = /(?<!\p{L})(?:can[ıi]m\s+(?:[cç]ok\s+)?s[ıi]k\p{L}*|moral\p{L}*\s+(?:[cç]ok\s+)?(?:bozuk|bozul|s[ıi]f[ıi]r)\p{L}*|b[ıi]kt[ıi]m|heves\p{L}*\s+(?:kalmad|ka[cç]t)\p{L}*|[uü]zg[uü]n[uü]m|pes\s+edi?yo\p{L}*)(?!\p{L})/u;
 // "Bıktım eller hep bozuk" dert değil video şikâyetidir, kusur kaydı açılır. "Moralim bozuk"taki "bozuk" sayılmasın diye duygu sözü önce çıkarılır.
 const SIKAYET = /(?<!\p{L})(?:el(?:i|in|ler\p{L}*)?|kol(?:u|lar\p{L}*)?|parma[kğ]\p{L}*|y[uü]z(?:[uü]|[uü]n|ler\p{L}*)?|g[oö]z(?:[uü]|ler\p{L}*)|sa[cç](?:[ıi]|lar\p{L}*)|ses(?:i|ler\p{L}*)?|bozu[kl]\p{L}*|kusur\p{L}*|hata\p{L}*)(?!\p{L})/u;
@@ -52,6 +58,7 @@ export function turleri(metin) {
   return {
     hesap: HESAP.test(x) && !SAYMA.test(x), kosul: KOSUL.test(x) && emir > 0, cok: COK_VIDEO.test(x) || (emir > 1 && /[,;\n]|(?<!\p{L})(?:ve|sonra|bi(?:r)? ?de|ayr[ıi]ca|de|da)(?!\p{L})/u.test(x)),
     kod, anlatim: ANLATIM.test(x) && !kod, oneri: ONERI.test(x), itiraz: ITIRAZ.test(x), kanal: kanalMi(x),
+    yukleme: isYok && yuklenemediMi(x) && !BASKASININ.test(x),
     durum: isYok && !BASKASININ.test(x) && (podSorusu(x) ? "pod" : SIRA_SORU.test(x) && "sira"), duygu: isYok && DUYGU.test(x) && !BASKASININ.test(x) && !SIKAYET.test(x.replace(DUYGU, " ")),
   };
 }
@@ -185,7 +192,7 @@ export function yolMetni(t, metin, d, simdi) {
     !d.kanal && t.oneri && "ÖNERİ İSTEDİ: genel öğüt sıralama. DURUM'daki ya da `bak` ile okuduğun gerçek sayıya dayanan TEK öneri ver, nedenini ve nasıl yapılacağını söyle.",
     t.kod && "KOD İSTEDİ: bu bir sohbet sorusudur, video ya da bota özellik değildir. Tek cümle açıklama yaz, sonra tam çalışan kodu ``` satırları arasına koy (en çok 40 satır). Dört cümle sınırı burada geçmez.",
     t.anlatim && "ANLATMANI İSTEDİ: ekran açma, kendin anlat. Dört cümle sınırı burada geçmez: sırayla, en çok 8 kısa cümle.",
-    t.duygu && `MORALİ BOZUK, iş istemiyor: ekran açma, iş başlatma. İlk cümlede onu anladığını kendi sözünle söyle, klişe kurma. Sonra ${d.kanal ? "yukarıdaki sayılardan" : "DURUM'dan"} gerçekten iyi giden bir şeyi göster ve bugün yapılabilecek TEK küçük adımı öner.`,
+    t.duygu && `MORALİ BOZUK, iş istemiyor: ekran açma, iş başlatma. İlk cümlede onu anladığını kendi sözünle söyle, klişe kurma, "canım" gibi hitap yazma. Sonra ${d.kanal ? "yukarıdaki sayılardan" : "DURUM'dan"} gerçekten iyi giden bir şeyi göster ve bugün yapılabilecek TEK küçük adımı öner.`,
     t.itiraz && "SENİ YANLIŞ BULDU: önceki yanıtını yineleme. Önceki mesajını kelime kelime yeniden oku, ne istediğini tek cümleyle söyle ve doğrusunu yap.",
   ].filter(Boolean);
   return l.length ? `\n\nBU MESAJ İÇİN\n${l.map((s) => `- ${s}`).join("\n")}` : "";
