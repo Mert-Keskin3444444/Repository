@@ -1,7 +1,7 @@
 // "cocuk ucurtma ucuruyo" yazılsa da konu tanınır. Harf tamamlanır, sözcük değişmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili } from "../video/telegram/yazim.js";
+import { duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili, soruIsareti } from "../video/telegram/yazim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 import { ozgunAd } from "../video/telegram/taninan.js";
 
@@ -114,4 +114,10 @@ test("harfsiz yazılan köy, gol, halı saha, anı; 'on' sayı olunca konu yaban
     ["ani kavanozlari", "anı kavanozları"], ["okcu hedefi on ikiden vurur", "okçu hedefi on ikiden vurur"], ["on kisilik aile", "on kişilik aile"]]) assert.equal(duzgunYaz(x), y, x);
   for (const x of ["koyun sesi", "koyun sürüsü", "ani fren yapan", "man on a horse", "girl on fire", "on top of a hill", "bardağı masaya koy"]) assert.equal(duzgunYaz(x), x, x);
   for (const [x, y] of [["golun ortasinda takim fotografi", "gölün ortasında takım fotoğrafı"], ["yamac golu", "yamaç gölü"], ["koyun cobani", "koyun çobanı"], ["koyun yunu kirkan kadin", "koyun yünü kırkan kadın"]]) assert.equal(duzgunYaz(x), y, x);
+});
+
+test("soru soran söz ünlemle bitmez; haber, ünleme ve 'bir neden' değişmez (50. paket)", () => {
+  const S = (seslendirme) => soruIsareti({ sahneler: [{ seslendirme }] }).sahneler[0].seslendirme;
+  for (const [x, y] of [["Marangoz, kırık bir sandalye için neden ıslak deri kullanıyordu!", "Marangoz, kırık bir sandalye için neden ıslak deri kullanıyordu?"], ["Rüzgâr fidanı kıracakken, o neden yün ipi seçti!", "Rüzgâr fidanı kıracakken, o neden yün ipi seçti?"], ["Köy uyudu. Adam neden koşuyordu! Kapı açıldı!", "Köy uyudu. Adam neden koşuyordu? Kapı açıldı!"], ["Kayanın dar boşluğundan bu kadar nasıl geçiyor!", "Kayanın dar boşluğundan nasıl geçiyor?"]]) assert.equal(S(x), y);
+  for (const x of ["Nasıl da güzel parlıyor!", "Nasıl bir fırtınaydı bu!", "Nasıl bittiyse öyle başladı!", "Neden gittiğini söylemedi!", "Nasıl kaçacağını bilmiyordu!", "Bir neden arıyordu!", "Bu kadar nasıl yedi?", "Kimse bu eski deri parçasının neden kullanıldığını anlayamadı!", "Kapı açıldı!"]) assert.equal(S(x), x);
 });
