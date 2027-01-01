@@ -560,7 +560,7 @@ test("konunun yaktığı büyük ateş son sahnede yok olmaz; sönen ateş, baş
   const K = "Taş ustası kıyıda büyük bir ateş yakıp dönen kayığa yol gösterir", ADAM = { karakter: "A 75-year-old man, tall and lean" };
   const t = (x, konu = K, ek = ADAM) => surenAtes(film(x, ek), konu).sahneler.at(-1).prompt;
   const ILK = "He piles logs and the fire catches. Medium wide shot.";
-  assert.equal(t([ILK, "He points at the boat. The neighbor holds a rope. Medium wide shot, tracking shot."]), "He points at the boat. The neighbor holds a rope. The same fire still burns on the ground near him. Medium wide shot, tracking shot.");
+  assert.equal(t([ILK, "He points at the boat. The neighbor holds a rope. Medium wide shot, tracking shot."]), "He points at the boat. The same fire still burns on the ground near him. The neighbor holds a rope. Medium wide shot, tracking shot.");
   for (const [x, konu] of [[[ILK, "He points at the boat, firelight on his face, flames behind him. Wide shot."], K], [[ILK, "The fire dies down. He sits. Wide shot.", "He sleeps. Wide shot."], K], [[ILK, "He smiles. Close-up of the face."], K], [[ILK, "He runs through the dark forest. Wide shot."], K], [[ILK, "He wades into the water. Wide shot."], K], [[ILK, "He points at the boat. Wide shot."], "Taş ustası dönen kayığa el sallar"], [["He runs. Wide shot.", "He points at the boat. Wide shot."], K]]) assert.equal(t(x, konu), x.at(-1), x.at(-1));
   const baska = surenAtes({ ...film([ILK, "He eats. Wide shot."], ADAM), sahneler: [{ prompt: ILK }, { prompt: "He eats. Wide shot.", yer: "Inside a small hut" }] }, K);
   assert.equal(baska.sahneler[1].prompt, "He eats. Wide shot.");
@@ -2171,4 +2171,14 @@ test("lambadan çıkan ruh her karede aynı bedenle görünür, dumanda kaybolma
   const iki = { ...p, ikinci: { ad: "the boy" }, ucuncu: { ad: "the dog" } }; assert.equal(lambaRuhu(iki), iki);
   const v = (prompt, olay = "Lambayı çıkarıp taşla vurur.") => yerindeYon({ sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
   assert.equal(v("He strikes the lamp with a stone, moving from right to left toward the pedestal. Dust rises."), "He strikes the lamp with a stone. Dust rises.");
+});
+
+test("karede ikisi varken kadraj yalnız birini saymaz; varılacak yerde bekleyen varsa kamera koşanın yüzüne değil yanına geçer (119, 113. denemeler)", async () => {
+  const { kimlerKadrajda } = await import("../video/telegram/anlasilir.js");
+  const IKI = [{ ad: "master", insan: true }, { ad: "dog", insan: false }], ON = "Three-quarter front tracking shot showing the whole face, moving back in front of him at running speed, eye-level.";
+  assert.match(kimlerKadrajda("The master watches from the edge. The dog is in plain sight in front of him. Medium wide shot from the side, eye-level, gentle push-in, him and the dog whole in the frame.", "him", IKI), /push-in, all of them whole in the frame\.$/);
+  assert.match(kimlerKadrajda("He pats the dog. Medium wide shot from the side, eye-level, gentle push-in, him and the dog whole in the frame.", "him", IKI), /him and the dog whole in the frame\.$/);
+  const K = [{ ad: "little brother", insan: true }];
+  assert.match(kimlerKadrajda(`He rushes toward the hut. The little brother stands by the open door. ${ON}`, "him", K), /Medium wide tracking shot from the side, moving beside him at running speed, eye-level, both of them whole in the frame\.$/);
+  for (const x of [`He runs along the street. The little brother runs beside him. ${ON}`, `He runs toward the market. ${ON}`]) assert.equal(kimlerKadrajda(x, "him", K), x);
 });
