@@ -2193,3 +2193,17 @@ test("iki komşu koşuyorsa ikisi de karededir; ayakla yapılan işte kadraj aya
   const Y = [{ ad: "grandson", insan: true }, { ad: "dog", insan: false }];
   assert.match(kimlerKadrajda(`The grandson waits by the gate. The dog stands still. The boy's sweater catches the light. ${K}`, "him", Y), /the grandson and the dog both whole in the frame\.$/);
 });
+
+test("yüksekte duran kabinden kimse inmez; yürüyemeyen kişinin bacakları vardır, sandalyesi tekerleklidir, sözü aşağılamaz (218. deneme)", async () => {
+  const { kabindenInen, sandalyeSozu, butunBeden } = await import("../video/telegram/anlasilir.js");
+  const IN = "Adam, kabinin demir korkuluğuna tutunarak kadını kucağına alır ve aşağıdaki ışıklara doğru eğilir.";
+  assert.equal(kabindenInen("dönme dolapta kalan çift", ["Adam kadına sarılır.", IN]), IN);
+  for (const o of ["Görevli kolu çevirir, kabin yavaşça aşağı iner.", "Adam kadını kucağına alır, kapı açılır ve aşağı iner.", "Çocuk aşağıdaki kalabalığa el sallar.", "Kabin yere inince adam kadını kucağına alıp indirir."]) assert.equal(kabindenInen("dönme dolapta kalan çift", [o]), "", o);
+  assert.equal(kabindenInen("yangında kalan kadın", ["İtfaiyeci kadını kucağına alıp aşağı indirir."]), "");
+  for (const [t, y] of [["Çünkü adam kadının tekerlekli sandalyeye mahkum olduğunu biliyordu.", "Çünkü adam kadının yürüyemediğini biliyordu."], ["Tekerlekli sandalyeye bağımlı olan kız dans etti.", "Tekerlekli sandalye kullanan kız dans etti."], ["O, tekerlekli sandalyeye mahkumdu.", "O, yürüyemiyordu."], ["Kaza sonrası tekerlekli sandalyeye mahkum kaldı.", "Kaza sonrası yürüyemez oldu."], ["Tekerlekli sandalyeye balonlar bağlı.", "Tekerlekli sandalyeye balonlar bağlı."]])
+    assert.equal(sandalyeSozu({ sahneler: [{ olay: "", seslendirme: t }] }).sahneler[0].seslendirme, y);
+  const p = { nesne: { ad: "the folded chair", tarif: "a black aluminum folding chair" }, sahneler: [{ olay: "Yerdeki tekerlekli sandalye görünür.", prompt: "He lowers the woman. The empty space where her legs should be rests near the folded chair. The light is warm." }] };
+  const y = butunBeden(p, "dönme dolapta kalan çift"); assert.equal(y.sahneler[0].prompt, "He lowers the woman. The light is warm."); assert.equal(y.nesne.ad, "the folded wheelchair"); assert.match(y.nesne.tarif, /two large spoked wheels/);
+  const g = { sahneler: [{ olay: "Bacağını kaybeden asker durur.", prompt: "He stands. His empty trouser leg is pinned up." }] }; assert.equal(butunBeden(g, "tek bacaklı asker").sahneler[0].prompt, g.sahneler[0].prompt);
+  const k = { sahneler: [{ olay: "Kadın katlanan sandalyeyi açar.", prompt: "She opens the folding chair." }] }; assert.equal(butunBeden(k, "piknik"), k);
+});
