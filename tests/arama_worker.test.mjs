@@ -1,7 +1,8 @@
 // İnternet araması: Vikipedi ve haberlere bakılır, sayı sorulduysa haberin içi okunur; ağ susarsa boş döner, bilgi uydurulmaz.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { disYanit, internette, yedekArama } from "../video/telegram/arama.js";
+import { disSoru, disYanit, internette, yedekArama } from "../video/telegram/arama.js";
+import { macSorusu, sonucSec, takimAdiyla } from "../video/telegram/mac_sonucu.js";
 
 const VIKI = { query: { pages: {
   2: { index: 2, title: "İstanbul", extract: "İstanbul, Türkiye'nin en kalabalık şehridir. Nüfusu 15,7 milyonu aşar." },
@@ -64,6 +65,33 @@ test("sayı soruluyorsa haberin içi açılıp okunur: yalnız sorulanla ilgili 
   assert.ok(!adresler.some((u) => u.includes("localhost")));
   const konusma = await agla(ag, () => yedekArama("telefon haberleri"));
   assert.ok(!konusma.adresler.some((u) => u.includes("example.com"))); // sayı sorulmadıysa sayfa açılmaz
+});
+
+test("maç sonucu sorulunca yalnız en yeni maçın sonucu verilir: maç öncesi yazı, başka branş, başka takım ve ara skor sona kalır, Vikipedi'ye bakılmaz", async () => {
+  const oge = (b, gun) => `<item><title>${b}</title><link>http://www.bing.com/news/apiclick.aspx?url=${encodeURIComponent(`https://s.example.com/${gun.slice(-2)}`)}</link><description>...</description><pubDate>${gun} Dec 2026 08:00:00 GMT</pubDate></item>`;
+  const bing = `<rss>${oge("Mavispor Ligde 3-0 kazandı", "Tue, 01")}${oge("Mavispor maçı kaç kaç bitti", "Mon, 21")}${oge("Mavispor maçı CANLI SKOR takibi", "Tue, 22")}${oge("Morspor maçı kaç kaç bitti", "Sat, 26")}${oge("Mavispor basketbol maçı kaç kaç bitti", "Sun, 27")}</rss>`;
+  const ag = (sayfa) => (u) => (u.includes("wikipedia") ? Response.json(VIKI) : u.includes("bing.com") ? new Response(bing) : new Response(u.includes("google") ? "" : sayfa(u.slice(-2))));
+  const yaz = async (soru, sayfa = (g) => `<p>Mavispor maçında ilk yarı 1-0 bitti.</p><p>Mavispor maçı ${{ "01": "3-0", 21: "5-1", 22: "9-9", 26: "4-4", 27: "80-70" }[g]} kazandı.</p><p>Mavispor geçen sezon 2-2 oynamıştı.</p>`) => (await agla(ag(sayfa), () => yedekArama(soru))).metin;
+  assert.match(await yaz("mavispor son maç kaç kaç"), /^Haberlerin içinden:\n- 21 Aralık 2026: Mavispor maçı 5-1 kazandı\.\nBulunan en yeni sonuç budur\.[^\n]*$/);
+  assert.match(await yaz("mavispor basketbol maçı kaç kaç bitti"), /^Haberlerin içinden:\n- 27 Aralık 2026: Mavispor maçı 80-70/);
+  assert.match(await yaz("mavispor son maç kaç kaç", () => "<p>Mavispor maçı bitti.</p>"), /^Haberlerin içinden:\n- 1 Aralık 2026: Mavispor Ligde 3-0 kazandı/); // en yenisinde skor yoksa bir öncekine bakılır
+  assert.match(await yaz("yeşilspor son maç kaç kaç", () => ""), /^Haberler, yeniden eskiye:\n/);
+});
+
+test("maçın skoru: iki günün haberlerinde çoğunluğun yazdığı tutar, kısaltma takımın adı olur, tarih ve hafta skor sayılmaz", () => {
+  const g = 86400000, sec = (...l) => sonucSec(l.map(([gun, haber, metin]) => ({ ts: gun * g, haber, metin, sayfa: 1 })), "mavispor maçı");
+  assert.deepEqual(sec([9, "a", "Mavispor rakibini geçen tur 2-1 yenen takımla oynadı"], [9, "b", "Mavispor 7-0 kazandı"], [8, "c", "Morspor: 0-7 bitti"], [2, "d", "4-4 bitti"], [2, "e", "4-4"]), { ts: 8 * g, satirlar: ["Mavispor 7-0 kazandı", "Morspor: 0-7 bitti"] });
+  for (const x of ["12-14 Ocak'ta bitti", "2026-2027 sezonu bitti", "2-3 hafta yok, maç bitti", "4-2-3-1 ile kazandı", "76-72 bitti"]) assert.equal(sec([9, "a", x]), null, x);
+  assert.equal(takimAdiyla("gs fb'nin maçı"), "galatasaray fenerbahçe maçı");
+  assert.equal(takimAdiyla("milli maç kaç kaç"), "türkiye maç kaç kaç");
+  assert.equal(takimAdiyla("fbi nedir"), "fbi nedir");
+  for (const x of ["gs kaç kaç", "fener ne yaptı", "derbiyi kim kazandı", "liverpool maçı nasıl bitti"]) assert.ok(macSorusu(x), x);
+});
+
+test("spor sorusu internete gider, maç ve takım sözü geçen video konusu gitmez", () => {
+  for (const x of ["gs kaç kaç", "fener ne yaptı", "galatasaray dün kazandı mı", "bjk son maç", "liverpool'un son maçı", "derbiyi kim kazandı", "kupayı kim kazandı", "galatasaray maçının hakemi kim", "süper lig puan durumu nasıl", "beşiktaş maçı nasıl bitti", "kadın basketbol maçı kaç kaç"]) assert.ok(disSoru(x), x);
+  for (const x of ["yaşlı boksörün son maçı", "emekli hakemin son maçı", "bir futbolcunun son maçı", "çocuğun son maçı", "Son maçı", "Beşiktaş iskelesinde martı ne yapar?", "Galatasaray lisesinde bir hayalet var mı?", "beşiktaş çarşısında kedi nerede uyur", "kaplumbağa yarışı kim kazandı", "kediler maçta ne yapar?", "derbiye giden çocuk ne yaptı",
+    "şampiyon tavşan nasıl kaybeder?", "çocuk kaç kaç diye neden bağırıyor", "atlar yarışı kim kazandı", "Fener kapıya kadar yanar mı?", "iki kedi maç yapsın kim kazandı görelim", "galatasaray maçı videosu yap", "fenerin ışığı neden sönüyor", "gs ne demek"]) assert.ok(!disSoru(x), x);
 });
 
 test("yanıttaki sayı bulunanda geçmeli; aynı sayının başka yazılışı tutar, uydurma sayı tutmaz", () => {
