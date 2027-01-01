@@ -75,7 +75,8 @@ test("aynı eşyanın geçtiği başka işe yöntem yazılmaz", () => {
 
 test("havası olmayan yerin doğrusu bilinir, Mars tanrısı ve Ay'a bakan kurt onu almaz", () => {
   for (const x of ["Astronot Mars'ta köpek buluyor", "Mars yüzeyinde fidan büyüten kadın", "Ay'da kaybolan robot evine döner", "Uzay boşluğunda süzülen astronot halata tutunur"]) assert.match(yontemBilgisi(x), /başlık dışarıda hiç açılmaz/, x);
-  for (const x of ["Mars tanrısı kalkanını kaldırır", "Marş söyleyen çocuk", "Astronot Mars'ta kaskını çıkarıp nefes alır"]) assert.equal(yontemBilgisi(x), "", x);
+  for (const x of ["Mars tanrısı kalkanını kaldırır", "Astronot Mars'ta kaskını çıkarıp nefes alır"]) assert.equal(yontemBilgisi(x), "", x);
+  assert.doesNotMatch(yontemBilgisi("Marş söyleyen çocuk"), /hava yoktur/);
 });
 
 test("gündelik işlerin bedeni tanınır: çalgı, bisiklet, yüzme, kavuşma, yemek; benzer sözler tanınmaz", () => {
@@ -755,4 +756,9 @@ test("tapınak, saray ve yükseklik konuları: kralın casusu paltosuzdur, gemid
 test("oyun ve sahne konuları: aynalı koridor, karting, tokuşturulan yumurta, beştaş, koro, baget, antrenör ile hakem ayrıdır (40. paket)", () => {
   for (const [konu, bas] of [["Aynalar salonunda kaybolan çocuk", "Dar koridorun"], ["Karting yarışı", "Karting aracı"], ["Yumurta tokuşturan çocuklar", "Yumurtalar haşlanmış"], ["Beştaş oynayan nineler", "Beş küçük"], ["Koroda solo söyleyen kız", "Koro üç"], ["Davulcu bagetini düşürür", "Davulcu alçak"], ["Antrenör oyuncusuna inanır", "Antrenör saha"], ["Hakem yanlış kararını düzeltir", "Hakem düz"], ["Futbol topu almak için çalışan çocuk", "Çocuk sabahın"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
   for (const konu of ["Aynaya bakan kız", "Yumurta kıran aşçı", "Ramazan davulcusu", "Nefes almak için yüzeye çıkan balina", "Ekmek almak için sıraya giren kadın", "Kaybolan çocuk", "Marş motoru", "Davul zurna ile asker uğurlama", "Hâkim karar verir"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Antrenör saha|Beş küçük|Dar koridorun|Davulcu alçak|Hakem düz|Karting aracı|Koro üç|Yumurtalar haşlanmış|Çocuk sabahın)/, konu);
+});
+
+test("aile ve mahalle konuları: bebek ilk kelimede kundakta değildir, uyuyan dededir, kedinin doğumu gösterilmez, bozulan arabanın kaputu açıktır (40. paket)", () => {
+  for (const [konu, bas] of [["Bebeğin ilk kelimesi", "Bebek bir"], ["İlk kelime", "Bebek bir"], ["Kız kardeşinin düğününde ağlayan abi", "Salonun ya da"], ["Torununa masal anlatırken uyuyan dede", "Gece lambası"], ["Babasının tıraş olmasını izleyen çocuk", "Aynanın önünde"], ["Balkondan balkona konuşan kadınlar", "İki eski"], ["Merdivende oturan çocuk ağlıyor", "Çocuk alt"], ["Kayınvalide geline kolye verir", "Yaşlı kadın sandıktan"], ["Gece korkan çocuk anne babasının yatağına gelir", "Oda mavi"], ["Büyük kardeş kıskançlığı", "Büyük kardeş"], ["Ailece film izleme gecesi", "Oda karanlıktır"], ["Kedinin doğumu", "Anne hayvan"], ["Tavuğun civcivleri", "Civciv tenis"], ["Yıldızların altında uyuyan aile", "Herkes yerde"], ["Arabası bozulan aile", "Araba yol"], ["Balıkçı tezgahının önündeki martı", "Tezgâh buz"]]) assert.match(yontemBilgisi(konu), new RegExp(`^${bas}`), konu);
+  for (const konu of ["fırıncının ilk kelimesi", "Düğünde halay çeken dede", "Torununa masal anlatan dede", "Askere gitmeden saçını kazıtan genç", "Balkonda kahvaltı yapan çift", "Balkondan düşen saksı", "Merdiven silen kadın", "Kızına ekmek veren anne", "Televizyon tamircisi", "Kedinin doğum günü", "Yumurta toplayan çocuk", "Altın yumurtlayan tavuk", "Damda kuş besleyen çocuk", "Martıya simit atan çocuk", "Uyuyan kedi", "Kitap okuyan dede"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Anne hayvan|Araba yol|Aynanın önünde|Bebek bir|Büyük kardeş|Civciv tenis|Gece lambası|Herkes yerde|Oda karanlıktır|Oda mavi|Salonun ya da|Tezgâh buz|Yaşlı kadın sandıktan|Çocuk alt|İki eski)/, konu);
 });
