@@ -2636,3 +2636,13 @@ def test_benzetmedeki_ogrenci_karede_sayilmaz():
     asker = "the soldier, a thin man in his nineties with a grey beard, wearing striped pajamas and brown slippers"
     assert not d._baskasi(bas, "The nurse puts a finger to her lips. He hides the trumpet behind his back like a schoolboy.", asker)
     assert d._baskasi(bas, "The nurse puts a finger to her lips. A schoolboy stands at the door.", asker)
+
+
+def test_isigin_yansidigi_su_birikintisi_ayna_sayilmaz():
+    """ "Light mirrors in the puddles" (77-6, 1 Ocak): ayna sanılınca kişi sorusu düşüyordu."""
+    bas = "A teenage boy of sixteen, tall and lanky, dark skin, short hair, wearing an orange jersey, black shorts and white sneakers."
+    ozel = "The boy throws the ball at the hoop. Light mirrors in the puddles. Wide shot, eye-level, static shot, the whole body in the frame."
+    sorular = [s for s in d.sahne_sorulari(bas, ozel, "", "", "", "")]
+    assert any(t[0] == "kisi" for t in sorular), sorular
+    aynali = ozel.replace("Light mirrors in the puddles.", "He looks at his reflection in the mirror.")
+    assert not any(t[0] == "kisi" for t in d.sahne_sorulari(bas, aynali, "", "", "", ""))
