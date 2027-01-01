@@ -274,6 +274,58 @@ def test_sahibine_uzatilan_kep_cocugun_basinda_kalmaz(uzatir):
     assert f == [[], [KEPSIZ], [], []]
 
 
+# 80. tur, 3. film: "She puts the cap on his head, crooked." sonrasında yine "The grandfather is without the cap." yazılıyordu
+DEDE = ("A grandfather, a man in his 70s, short gray beard, wearing a brown wool jacket and a flat gray cap. A quiet village street with stone houses, in daylight. "
+        "Second character: the girl, a girl about eight, long black braids, wearing a red dress. {} Natural film grain.")
+DEDE_KEPSIZ, KIZDA = "The grandfather is without the cap.", "The flat gray cap is set on the girl's head."
+
+
+def _dede(*isler):
+    f = a.giysi_hafizasi(" ||| ".join(map(DEDE.format, isler)))
+    assert a.giysi_hafizasi(f) == f
+    return [[c for c in (DEDE_KEPSIZ, KIZDA, "The girl wears the cap.") if c in s] for s in f.split(" ||| ")]
+
+
+@pytest.mark.parametrize("giyer", [
+    "She puts the cap on his head, crooked.", "She picks up the cap and puts it on his head.", "The girl catches the cap. She puts it back on his head.", "The girl sets the gray cap on the grandfather's head.",
+    "She pulls the cap down over his ears.", "The grandfather puts the cap back on.", "He puts the cap on.", "He picks up the cap. He takes a breath and puts it on."])
+def test_basina_geri_giyilen_kasket(giyer):
+    assert _dede("The wind blows the cap off his head.", giyer, "He smiles at the girl.") == [[], [], []]
+
+
+@pytest.mark.parametrize("olmaz", ["She puts the cap in his hand.", "She puts the cap on his lap.", "She puts the cap on the table.", "She puts the cap on his head, but the wind snatches it away.", "The girl puts on a blue cap of her own."])
+def test_basina_konmayan_kasket_geri_gelmez(olmaz):
+    assert _dede("The wind blows the cap off his head.", olmaz, "He smiles at the girl.") == [[], [DEDE_KEPSIZ], [DEDE_KEPSIZ]]
+
+
+@pytest.mark.parametrize("giyer", ["She puts the cap on her own head.", "She puts the cap on her head.", "He puts the cap on her head."])
+def test_kizin_basina_gecen_kasket_onda_kalir(giyer):
+    """Rengi de yazılır; "The girl wears the cap." ikinci bir kasket çizdirmesin diye düşer."""
+    assert _dede("The wind blows the cap off his head.", giyer, "He smiles at the girl.") == [[], [DEDE_KEPSIZ, KIZDA], [DEDE_KEPSIZ, KIZDA]]
+
+
+def test_ayni_sahnede_geri_giyilen_kasket():
+    assert _dede("The grandfather takes off his cap. The girl puts the cap back on his head.", "He looks at the sky.", "He smiles at the girl.") == [[], [], []]
+    assert _dede("The wind blows the cap off his head, and the girl puts it back on his head.", "He looks at the sky.", "He smiles at the girl.") == [[], [], []]
+
+
+KOPEK = " Third character: the dog, a shaggy brown dog with floppy ears."
+
+
+@pytest.mark.parametrize("giyer, kimde", [
+    ("The dog leaps onto the platform with the cap in its mouth. She puts the cap on his head, crooked.", []), ("The dog drops the cap at her feet. She picks it up. She puts it back on his head.", []),
+    ("She puts the cap on its head.", [DEDE_KEPSIZ, "The flat gray cap is set on the dog's head."]), ("She puts the cap on the dog's head.", [DEDE_KEPSIZ, "The flat gray cap is set on the dog's head."])])
+def test_sahnede_kopek_de_varken_kasket_kimin_basinda(giyer, kimde):
+    """80. tur: "his head" hem dedeye hem cinsi yazılmayan köpeğe uyuyor, kim olduğu belirsiz kalıyordu. "Its head" kızın başı sanılıyordu."""
+    f = a.giysi_hafizasi(" ||| ".join(DEDE.replace(" {}", KOPEK + " {}").format(x) for x in ("The wind blows the cap off his head.", giyer, "He smiles at the dog.")))
+    assert ekler(f) == [[], kimde, kimde] and a.giysi_hafizasi(f) == f
+
+
+@pytest.mark.parametrize("giyer", ["The boy wraps the coat around the guard's shoulders.", "The guard takes the coat and puts it on.", "The guard wears the coat again."])
+def test_geri_giyilen_palto_cocukta_kalmaz(giyer):
+    assert ekler(a.giysi_hafizasi(film(VERIR, giyer, "He smiles at the lost boy."))) == [[], [], []]
+
+
 def test_cocuga_sarilan_paltoya_dokunmak_onu_sahibine_dondurmez():
     assert ekler(a.giysi_hafizasi(film(VERIR, "The lost boy tugs at his coat.", "He smiles at the lost boy."))) == [[], [MONTSUZ, SARILI], [MONTSUZ, SARILI]]
 

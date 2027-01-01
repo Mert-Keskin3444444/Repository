@@ -61,6 +61,28 @@ def _geri_verir(ozel: str, ad: str, veren: str, kisiler: dict[str, str]) -> bool
     return any(re.search(rf"\b{ad}\b", c, re.I) and uzatir.search(c) and any(re.match(rf"(?:(?:the|an?)\s+)?(?:[\w-]+\s+){{0,3}}?{x}\b", c, re.I) for x in kisiler if x != veren) for c in _cumleler(ozel))
 
 
+def _takan(ozel: str, ad: str, sahibi: str, kisiler: dict[str, str]) -> str:
+    """Çıkmış giysiyi bu sahnenin sonunda başında ya da üstünde taşıyan kişi: "She puts the cap on his head", "The guard puts the coat back on". Kimse giymediyse boş."""
+    from otonom_denetci import _RENK
+    from otonom_giyilen import giyim
+
+    if not re.search(rf"\b(?:{ad}|{ad[-4:]})\b", ozel, re.I):
+        return ""
+    cumleler, ayni = _cumleler(ozel), lambda y: bool(y.ne) and (ad == y.ne or ad.endswith(y.ne))
+    isler = [y for y in giyim(ozel, kisiler) if ayni(y)]
+    if not isler or not isler[-1].giydi:
+        return ""
+    son = isler[-1]
+    kim = sahibi if sahibi in son.kimler else son.kimler[0] if len(son.kimler) == 1 and son.kimler[0] in kisiler else ""
+    renk, tarifte = (set(re.findall(rf"\b(?:{_RENK})\b", x.lower())) for x in (son.nasil, giysi_sozu(kisiler[sahibi], ad)))
+    # "The girl puts on a blue cap": dedenin gri kasketi değildir
+    if tarifte and renk - tarifte or kim != sahibi and re.search(rf"\b(?:an?|another|(?:his|her)\s+own)\s+(?:[\w-]+\s+){{0,4}}?{ad}\b", ozel, re.I):
+        return ""
+    # "She puts the cap on his head. The wind blows it off again."
+    n = next((n for n in range(1, len(cumleler)) if sum(map(ayni, giyim(" ".join(cumleler[:n]), kisiler))) >= len(isler)), len(cumleler))
+    return "" if ad in cikardigi(kisiler[sahibi], " ".join(t for k, t in kisiler.items() if k != sahibi), " ".join(cumleler[n:])) else kim
+
+
 def _elinde(ozel: str, ad: str) -> bool:
     """Şapka çıkıyor ama yalnız elde duruyor ya da sallanıyor mu?"""
     m = [x for x in _CIKARIR.finditer(ozel) if ad in (y.lower() for y in x.groupdict().values() if y)]
@@ -112,7 +134,8 @@ def _giysiler(prompt: str) -> str:
         burada = {(ad, x) for ad, t in kisiler.items() for x in cikardigi(t, " ".join(y for z, y in kisiler.items() if z != ad), o)}
         ayrinti = _kadraj_no(tek_olcek(o, kahraman), kahraman) == AYRINTI
         for (sahibi, x), alan in list(cikan.items()):
-            if sahibi in kisiler and _geri_verir(o, x, sahibi, kisiler):
+            takan = _takan(o, x, sahibi, kisiler) if sahibi in kisiler else ""
+            if takan == sahibi or sahibi in kisiler and not takan and _geri_verir(o, x, sahibi, kisiler):
                 del cikan[sahibi, x]
                 burada.discard((sahibi, x))
                 continue
@@ -125,14 +148,19 @@ def _giysiler(prompt: str) -> str:
                 continue
             if sahibi in kisiler:
                 sahneler[i] = _ekle(sahneler[i], son, f"The {sahibi} is without the {x}.")
+            if takan:
+                cikan[sahibi, x] = alan = takan
             if alan in kisiler and not re.search(rf"\b{x}\b", kisiler[alan], re.I):
+                # Giyilenler hafızasının "The girl wears the cap." cümlesi aynı kasketi ikinci kez, tarifsiz söyler
+                sahneler[i] = " ".join(c for c in _cumleler(sahneler[i]) if not re.fullmatch(rf"The {alan} wears the (?:[\w-]+ )*{x}\.", c))
                 kalip = GIYDI[not re.fullmatch(_BASLIK_ADI, x, re.I)]
                 sahneler[i] = _ekle(sahneler[i], son, kalip.format(giysi=sozu[sahibi, x], kim=alan))
         for sahibi, x in burada:
-            if _elinde(o, x):             # göğsüne bastırdığı, salladığı şapkayı sonra yine takar
+            takan = _takan(o, x, sahibi, kisiler)
+            if takan == sahibi or _elinde(o, x):             # göğsüne bastırdığı, salladığı şapkayı sonra yine takar
                 cikan.pop((sahibi, x), None)
             else:
-                cikan[sahibi, x] = _alan(o, x, sahibi, kisiler)
+                cikan[sahibi, x] = _alan(o, x, sahibi, kisiler) or takan
                 sozu[sahibi, x] = giysi_sozu(kisiler[sahibi], x)
     return " ||| ".join(sahneler)
 
