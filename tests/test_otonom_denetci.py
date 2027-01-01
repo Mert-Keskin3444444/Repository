@@ -2452,6 +2452,8 @@ def test_tek_kisilik_masa_ve_asansordeki_yabanci_baskasi_degildir():
     terzi = "An elderly man in his 70s, wearing a grey wool coat. Interior of a tailor shop. The empty single-person wooden table stands on the left."
     kadin, yasli = "A woman in her late 20s, wearing a green silk blouse. Interior of an elevator.", "the old man, an elderly man in his 70s, wearing a navy sweater."
     soru = "She leans her head against the old man's shoulder, seeking comfort from {} stranger. Medium shot."
+    salon = "A young woman in her early 20s, wearing a red jersey. Interior of a basketball arena, bright white spectator seating in the background."
+    assert not d._baskasi(salon, "She dribbles the basketball. Medium shot.")
     assert not d._baskasi(terzi, "He sews a small piece of fabric. Medium shot.") and not d._baskasi(kadin, soru.format("the"), yasli)
     assert d._baskasi(kadin, soru.format("a"), yasli) and d._baskasi(kadin, "The stranger looks at her. Medium shot.")
 

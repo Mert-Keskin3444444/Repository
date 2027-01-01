@@ -1087,13 +1087,16 @@ def test_kalabalik_ana_gorselden_kopyalanmaz(cumle, var):
     # Yüzlerce askerin gemi çektiği sahnede yalnız kahraman çizildi: ana görselde kimse yoktu (24 Aralık denemesi)
     p = k.sahne_promptu(f"{KAHRAMAN}. {DUNYA}.", f"{cumle} Dust rises.", f"{STIL}.")
     bas = k.BUYUK_BASI if any(x in cumle.lower() for x in ("hundreds", "crowd", "army", "dozens")) else k.KALABALIK_BASI
-    bas = bas.format("other animals" if "horses" in cumle else "other people")
+    bas = bas.format("horses" if "horses" in cumle else "other people")
     assert p.startswith(bas + cumle) is var and ("are new in this shot." in p) is var
     assert ("Same objects" in p) is not var and ("only once" in p) is not var and p.count(cumle) == 1 and "Dust rises." in p
 
 
 def test_cogul_ikinci_kisi_ve_robotlar_kalabalikta_dogru_anilir():
     bas = f"{KAHRAMAN}. {DUNYA}."
+    # 207. prova (1 Ocak): "many other animals" kuşların yanına koyun ve dana doldurdu
+    assert k._kalabalik("Thousands of tiny glowing birds erupt from the shadows.", bas)[1] == "birds"
+    assert k._kalabalik("Dozens of horses gallop past it.", "A black horse with a white star. A wide plain.")[1] == "other horses"
     cocuklar = "the village children, three small children in wool coats."
     assert k._kalabalik("The village children tug his sleeve.", bas, cocuklar) == ("", "")
     assert k._kalabalik("The men shake hands.", bas, COBAN) == ("", "")

@@ -2767,7 +2767,9 @@ def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
                 if kendi_turu and re.fullmatch("crowds?|mobs?|hordes?|arm(?:y|ies)", m[0], re.I):
                     return f"other {kendi_turu}"
                 return f"other {m[0].lower()}" if re.fullmatch("robots|zombies|demons|monsters", m[0], re.I) else "other people"
-        return "other animals" if BUYUK_KALABALIK.search(x) and any(baskasi(m, x) for m in SURU.finditer(x)) else ""
+        # "Thousands of tiny glowing birds" (207. prova, 1 Ocak): "many other animals" çocuğun çevresine koyun ve dana doldurdu. Sürü kendi adıyla istenir
+        suru = next((m[0].lower() for m in SURU.finditer(x) if baskasi(m, x)), "") if BUYUK_KALABALIK.search(x) else ""
+        return f"other {suru}" if suru and suru == cogulu else suru
 
     if turu(" ".join(_cumleler(bas)[1:])):
         return "", ""

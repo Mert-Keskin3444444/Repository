@@ -280,9 +280,9 @@ _ESYASI = (r"(?!\s+(?:style\s+)?(?:bags?|satchels?|backpacks?|hats?|caps?|berets
 # Mekândaki "a tall grandfather clock", "a captain's wheel", "a passenger train" kimseyi göstermez; duvarında ayaklı saat olan bütün sahnelerde kişi ve el
 # sayısı bu yüzden hiç sorulmamış. "A soldier's body", "a king's guard" ve "a tailor's dummy" sayılır.
 _YERDEKI_ESYA = re.compile(
-    rf"\b(?:{_INSANLAR}|{_MESLEK}|bab(?:y|ies)|passenger|neighbou?r|rider)(?:['’]s?\s+(?!(?:[\w-]+\s+){{0,2}}?(?:bod(?:y|ies)|corpses?|skeletons?|skulls?|hands?|arms?|legs?|faces?|heads?|"
+    rf"\b(?:{_INSANLAR}|{_MESLEK}|bab(?:y|ies)|passenger|spectator|neighbou?r|rider)(?:['’]s?\s+(?!(?:[\w-]+\s+){{0,2}}?(?:bod(?:y|ies)|corpses?|skeletons?|skulls?|hands?|arms?|legs?|faces?|heads?|"
     rf"silhouettes?|shadows?|ghosts?|reflections?|figures?|statues?|busts?|dumm(?:y|ies)|{_KISI_ADI}|crew|army|sons?|daughters?|assistants?|apprentices?)\b)[\w-]+|"
-    r"(?<!s)\s+(?:stations?|rooms?|doors?|train|seat|cars?|quarters|pole|block|tank|light|boats?|ship|tower|house|shops?|workshops?|studio|tent|stall|sign|lockers?|table|bug|blue|pink)\b)", re.I)
+    r"(?<!s)\s+(?:stations?|rooms?|doors?|train|seat(?:s|ing)?|cars?|quarters|pole|block|tank|light|boats?|ship|tower|house|shops?|workshops?|studio|tent|stall|sign|lockers?|table|bug|blue|pink)\b)", re.I)
 # "The blue rowboat, a man-high wooden boat", "a hand-sized map", "a hand-carved box": ölçü ve yapılış sözü kimseyi göstermez. Senaryo büyük eşyaya hep "arm-long",
 # "man-high" yazar; o filmlerde kişi ve el sayısı hiç sorulmuyordu, yüze doğru kesme de kapanıyordu.
 _OLCU = r"(?!-(?!in-law|next-door)\w)"
