@@ -174,6 +174,22 @@ def test_saci_kesilen_kisi_oturur(ikinci, olay, yeni):
     assert k.sac_isi(f"{bas} {olay}", ikinci) == f"{bas} {yeni or olay}"
 
 
+def test_kendi_sacini_kurulayan_cocuk_oturtulmaz():
+    """Kurtarma hikâyesi (1 Ocak): "The boy dries his hair" postacıyı sandalyeye oturtup arkasına çocuğu dikiyordu."""
+    bas, cocuk, dede = "A postman, a man in his 40s, wearing a blue uniform. A pier.", "the boy, a boy of nine in a red coat.", "the grandfather, a man in his 70s, white beard."
+    for ikinci, olay in ((cocuk, "The boy dries his hair with a towel."), (dede, "The grandfather combs his hair.")):
+        assert k.sac_isi(f"{bas} {olay}", ikinci) == f"{bas} {olay}"
+    assert "The boy sits on a wooden chair" in k.sac_isi(f"{bas} The postman combs the boy's hair.", cocuk)
+    assert " He sits on a wooden chair" in k.sac_isi("A little boy, a boy of six, wearing a blue shirt. A pier. The grandfather combs his hair.", dede)
+
+
+def test_yer_degisen_filmde_onlar_iki_kisidir():
+    """"They walk away": başka yerde geçen sahnesi olan filmde yan kişi yazılmıyor, denetçi tek kişi arıyordu (1 Ocak)."""
+    bas, dunya, yan = "A pilot, a woman in her 30s, wearing a brown jacket.", "The cockpit of an old plane.", "the co-pilot, a man in his 50s, wearing a blue uniform."
+    film = [f"{bas} {dunya} She pulls the stick.", f"{bas} {dunya} Second character: {yan} The co-pilot points.", f"{bas} {dunya} They laugh.", f"{bas} Elsewhere, a field. They walk away."]
+    assert k.ikinci_ayir(film)[1] == ["", yan, yan, yan]
+
+
 def test_yavru_hayvan_gercek_bedeniyle_ve_annesi_kendi_turuyle_cizilir():
     yavru, bas = "the cub, a tiny fluffy snow leopard cub.", "A snow leopard, thick grey fur."
     assert "a true snow leopard cub" in k.gercek_beden(yavru) and "a true wolf pup" in k.gercek_beden("the pup, a tiny grey wolf pup.")

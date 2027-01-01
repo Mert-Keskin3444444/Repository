@@ -1346,7 +1346,10 @@ def sac_isi(metin: str, ikinci: str) -> str:
     oteki, yapan, iye = ad[1].strip(), (m["yapan"] or (ozne[0] if ozne else "")).lower(), m["iye"].lower()
     zamir = "she" if _DISIL.search(kim) else "he"
     ikincinin = "she" if _DISIL.search(ikinci) else "he"
-    if re.fullmatch(rf"the\s+{re.escape(oteki)}", yapan, re.I) and iye in ("his", "her") and {"his": "he", "her": "she"}[iye] == zamir:          # berber kahramanın saçını keser
+    # "The boy dries his hair with a towel": ikisi de erkekse söz kendi saçıdır. Berber, çocuğun yanındaki büyük de ötekinin saçını yapar
+    ustasi = zamir != ikincinin or re.search(r"\b(?:barber|hairdresser|hair\s?stylist|stylist|coiffeur|nurse|caregiver)\b", oteki, re.I) or _COCUK_SOZU.search(kim) and not _COCUK_SOZU.search(ikinci)
+    yapan = zamir if re.fullmatch(rf"the\s+(?:{'|'.join(map(re.escape, adlari(kim)))})", yapan, re.I) else yapan
+    if ustasi and re.fullmatch(rf"the\s+{re.escape(oteki)}", yapan, re.I) and iye in ("his", "her") and {"his": "he", "her": "she"}[iye] == zamir:          # berber kahramanın saçını keser
         oturan, tarifi, onun = zamir.capitalize(), kim, zamir
     elif yapan in ("he", "she") and yapan == zamir and (re.fullmatch(rf"the\s+{re.escape(oteki)}['’]s", iye, re.I) or iye in ("his", "her") and {"his": "he", "her": "she"}[iye] == ikincinin != zamir):
         oturan, tarifi, onun = f"The {oteki}", ikinci, ikincinin
@@ -1412,7 +1415,9 @@ def _ikisi_birlikte(sahneler: list[str], tarifler: list[str]) -> list[str]:
     if len(kim) != 1 or all(tarifler) or cogul(next(iter(kim))) or cogul((_cumleler(sahneler[0]) or [""])[0]):
         return tarifler
     cumleler = [[c for c in _cumleler(s) if not re.match(r"(?:Second character|Third character|Key object):|Elsewhere\b", c)] for s in sahneler]
-    ortak = set.intersection(*map(set, cumleler))
+    from otonom_netlik import yinelenen
+
+    ortak = yinelenen(cumleler)
     ilk = [next((c for c in x if c not in ortak), "") for x in cumleler]
     yan, bas = next(iter(kim)), (_cumleler(sahneler[0]) or [""])[0]
 

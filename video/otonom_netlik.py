@@ -4,6 +4,7 @@
 altı sahnesinin üçü bulanıklığı bizden istemişti. Bu sözler önden arkaya net görüntüye çevrilir. "No blur" gibi olumsuz söz geri teptiği
 için yazılmaz. Dönüşüm her sahnede aynıdır: sahneleri ortak baş ve sondan ayıran kod bozulmaz, ikinci kez çalışınca bir şey değişmez."""
 import re
+from collections import Counter
 
 DERIN = "deep focus from the foreground to the background"
 _ZARF = r"(?:\w+ly )?"
@@ -193,6 +194,7 @@ _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|
                     r"waterproof|raincoat|snow(?!drop|[- ]white)\w*|blizzard|mud(?!-?brick)\w*|flood(?!light)\w*)\b", re.I)
 # Eşofmanlı antrenöre, boksöre ve geline kahverengi deri ayakkabı yazılıyordu (film okuması, 1 Ocak): ayakkabı giysinin türüne uyar
 _GIYSIYE_GORE = (
+    (re.compile(r"\b(?:leotard|unitard|tutu|ballet\s+(?:dress|costume|outfit|skirt))\b", re.I), "soft white ballet slippers"),
     (re.compile(r"\bboxing\s+(?:[\w-]+\s+)?(?:robe|shorts|trunks|gloves|gear)\b", re.I), "plain black boxing boots"),
     (re.compile(r"\b(?:rac(?:e|ing)|flight|motorcycle|biker)\s+(?:[\w-]+\s+)?(?:suit|leathers|jacket|overalls)\b", re.I), "plain black boots"),
     (re.compile(r"\b(?:football|soccer|rugby|baseball)\s+(?:[\w-]+\s+)?(?:uniform|kit|jersey|shorts|strip)\b", re.I), "black cleats"),
@@ -773,12 +775,19 @@ _YATARKEN = re.compile(r"^(?:he|she)\s+(?:(?:\w+ly|still)\s+)?(?:lies|sleeps|rec
 _BASKA_ZAMAN = re.compile(r"\bElsewhere\b|\b(?:later|the\s+next\s+(?:day|morning|night)|years|days|hours)\b", re.I)
 
 
+def yinelenen(sahneler: list[list[str]]) -> set[str]:
+    """Olayın değil bütün filmin cümleleri (kahraman, dünya, stil): en az iki sahnede aynen geçenler. "Elsewhere, ..." sahnesi olan filmde dünya cümlesi her sahnede yoktur; "hepsinde geçen"
+    diye arandığında dünya olay sanılıyor, film boyu süren işler o filmlerde sessizce yazılmıyordu (1 Ocak)."""
+    ortak = set.intersection(*map(set, sahneler))
+    return ortak if len(sahneler) < 3 else ortak | {x for x, n in Counter(x for c in sahneler for x in set(c)).items() if n > 1 and not x.startswith("Elsewhere")}
+
+
 def yatan_kalir(metin: str) -> str:
     """Yatan kahraman sonraki sahnede kalkmadıysa orada da yatar: "The conqueror walks toward him." -> "He still lies on the stone. The conqueror walks toward him."."""
     if not re.search(r"\b(?:lies|lying|sleeps|sprawls|reclines)\b", metin, re.I) or "|||" not in metin:
         return metin
     sahneler = [re.split(r"(?<=[.!?])\s+", x.strip()) for x in metin.split("|||")]
-    ortak = set.intersection(*map(set, sahneler))
+    ortak = yinelenen(sahneler)
     yatar, cikti = None, []
     for c in sahneler:
         olay = [i for i, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third) character:|Key object:", x)]
@@ -812,7 +821,7 @@ def elinde_kalir(metin: str) -> str:
     if "Key object:" not in metin or metin.count("|||") < 2:
         return metin
     sahneler = [re.split(r"(?<=[.!?])\s+", x.strip()) for x in metin.split("|||")]
-    ortak = set.intersection(*map(set, sahneler))
+    ortak = yinelenen(sahneler)
     elinde, cikti, degisti = None, [], False
     for i, c in enumerate(sahneler):
         olay = [j for j, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third) character:|Key object:", x)]
@@ -1305,6 +1314,33 @@ def arabanin_icinde(metin: str) -> str:
     return "|||".join(sahne(s) for s in metin.split("|||"))
 
 
+# "They all eat bread from the clay oven at a low table" (uydurma film, 1 Ocak): bot yan kişiyi yalnız adının geçtiği sahneye yazar. Ninenin yanına asker eklendi, torun
+# eksik kaldı, denetçi de "tam iki kişi" sordu. Üçlü filmde "hepsi" diyen sahneye iki yan kişinin de tarifi girer.
+_HEPSI = re.compile(r"(?:They\s+all|All\s+(?:three|of\s+them)|The\s+three(?:\s+of\s+them|\s+friends)?|The\s+(?:whole|entire)\s+family|Together,?\s+they\s+all)\b", re.I)
+_YAN_TARIFI = re.compile(r"(?:Second|Third)\s+character:\s*(the\s+[^,.]{2,40},.*)", re.I | re.S)
+
+
+def hep_birlikte(metin: str) -> str:
+    """Üç kişilik filmde "They all ..." diyen sahneye anılmayan yan kişiler de yazılır."""
+    sahneler = [re.split(r"(?<=[.!?])\s+", x.strip()) for x in metin.split("|||")]
+    yanlar = {}
+    for c in sorted(sahneler, key=lambda c: -sum(bool(_YAN_TARIFI.match(x)) for x in c)):          # ikisinin birlikte olduğu sahnenin sırası geçerlidir
+        for x in c:
+            if m := _YAN_TARIFI.match(x):
+                yanlar.setdefault(m[1].split(",")[0].lower(), m[1])
+    if len(yanlar) != 2 or not any(_HEPSI.match(x) for c in sahneler for x in c):
+        return metin
+    ortak = yinelenen(sahneler)
+    for c in sahneler:
+        olay = next((i for i, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third)\s+character:|Key object:|Elsewhere\b", x, re.I)), None)
+        if olay is None or not _HEPSI.match(c[olay]) or any(_YAN_TARIFI.match(x) for x in c[olay:]):
+            continue
+        c[:olay] = [x for x in c[:olay] if not _YAN_TARIFI.match(x)]
+        yer = next((i for i, x in enumerate(c) if x.startswith("Key object:") or _HEPSI.match(x)), 0)
+        c[yer:yer] = [f"{sira} character: {tarif}" for sira, tarif in zip(("Second", "Third"), yanlar.values())]
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
@@ -1313,8 +1349,8 @@ def cizilir(metin: str) -> str:
     yaşıyla anılan kahraman, hayvanın ardından anılan omuz ve atkı, masanın üstündeki eşyanın dünyadaki yeri, suya damlayan süt, "paired with" diye eklenen ayakkabı, hayvanın sargısı,
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven,
     gelip sarılan kişi, kumaşından kopup uçuşan iplik, kimsenin dokunmadığı eşyanın yeri,
-    "parents" ve "children" diye anılan iki kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu."""
-    for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
+    "parents" ve "children" diye anılan iki kişi, üçünün birlikte olduğu sahnede anılmayan yan kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu."""
+    for kural in (hep_birlikte, tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
                   yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde):

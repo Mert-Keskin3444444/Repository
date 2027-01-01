@@ -2559,3 +2559,25 @@ def test_tahta_cocuk_gercek_cocuk_sayilmaz():
     assert d._insan("the wood carver's boy, a boy of six in a red coat.") == 1
     assert "in the middle of its face" not in d.k._makine("x", "the teddy bear, a brown teddy bear with one button eye.")
 
+
+
+@pytest.mark.parametrize("bas, olay, ikinci, nesne", [
+    ("A chess player, a girl of ten, blonde hair, wearing a yellow sweater. A park with stone tables.", "She moves her queen and smiles.", "", ""),
+    ("A glassblower, a man in his 50s, wearing a leather apron. A hot workshop.", "The glass horse slips from his hand and shatters on the floor.", "", "the glass horse, a small blue glass horse."),
+    ("A glassblower, a man in his 50s, wearing a leather apron. A hot workshop.", "He holds the horse up to the light.", "", "the horse, a small blue glass horse.")])
+def test_satranc_tasi_ve_cam_at_kisi_sayimini_bozmaz(bas, olay, ikinci, nesne):
+    """Uydurma filmler (1 Ocak): vezir ikinci kişi, cam at patili hayvan sanılıyordu."""
+    sorular = d.sahne_sorulari(bas, f"{olay} Wide full-body shot, eye-level.", ikinci, nesne, "Film look.")
+    assert ("el", 2, True) in sorular and ("ayak", 2, True) in sorular and any(x[0] == "kisi" for x in sorular) and not any(x[0] == "tur" for x in sorular)
+
+
+@pytest.mark.parametrize("olay, var", [
+    ("The dog follows the girl through the puddles.", True), ("The dog sits beside the girl.", True), ("The dog jumps into the girl's arms.", True), ("The girl runs.", True),
+    ("The dog waits for the girl at the door.", False), ("The dog sniffs the girl's shoe.", False)])
+def test_hayvanin_yanindaki_kisi_sayilir(olay, var):
+    sorular = d.sahne_sorulari("A street dog, a scruffy brown dog with one white ear. A rainy alley.", f"{olay} Wide full-body shot, eye-level.", "the girl, a girl of six, wearing a red raincoat.", "", "Film look.")
+    assert any(x[0] == "kisi" for x in sorular) is var
+
+
+def test_pelus_ayinin_patisi_ve_okuz_arabasi_eskisi_gibi():
+    assert d._biblosuz("a plush brown bear, a wooden ox cart, an iron grey horse") == "a plush brown bear, a wooden ox cart, an iron grey horse"

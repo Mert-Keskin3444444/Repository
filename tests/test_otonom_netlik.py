@@ -11,7 +11,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
-from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
+from otonom_netlik import aile_adiyla, arabanin_icinde, aletle_isler, tekerlekli, dusen_esya, hep_birlikte, ikiye_bolen, yatik_merdiven  # noqa: E402
 from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
@@ -1104,3 +1104,31 @@ def test_arka_koltuktaki_yolcu_aracin_icindedir(bir, iki, sonuc):
     """Taksi provası (1 Ocak): taksi çizilmedi, yolcu yağmurda yolun ortasında bir sandalyede oturdu."""
     yeni = arabanin_icinde(_TAKSI.format(bir, iki))
     assert yeni == _TAKSI.format(bir, sonuc) and arabanin_icinde(yeni) == yeni
+
+
+_NINE = "A grandmother in her 80s, white headscarf, wearing a grey cardigan. A village courtyard, a clay oven. {} Film look."
+_ASKER, _TORUN = "the soldier, a man in his 20s, wearing a green uniform.", "the boy, a boy of five, wearing a red sweater."
+
+
+def test_hepsi_diyen_sahnede_uc_kisi_de_yazilir():
+    """Uydurma film (1 Ocak): "They all eat bread" sahnesinde torun yoktu, denetçi iki kişi arıyordu."""
+    film = " ||| ".join(_NINE.format(x) for x in (
+        "She sits under the fig tree.", f"Second character: {_ASKER} Third character: {_TORUN} The soldier lifts the boy.", "They all eat bread at a low table.", "They both laugh."))
+    yeni = hep_birlikte(film)
+    assert yeni.split(" ||| ")[2] == _NINE.format(f"Second character: {_ASKER} Third character: {_TORUN} They all eat bread at a low table.") and hep_birlikte(yeni) == yeni
+    assert [x for i, x in enumerate(yeni.split(" ||| ")) if i != 2] == [x for i, x in enumerate(film.split(" ||| ")) if i != 2]
+    ayri = " ||| ".join(_NINE.format(x) for x in (f"Second character: {_TORUN} The boy runs.", f"Second character: {_ASKER} The soldier waves.", f"Second character: {_ASKER} All three hug."))
+    assert hep_birlikte(ayri).split(" ||| ")[2] == _NINE.format(f"Second character: {_TORUN} Third character: {_ASKER} All three hug.")
+    iki = " ||| ".join(_NINE.format(x) for x in (f"Second character: {_TORUN} The boy runs.", "They all laugh."))
+    assert hep_birlikte(iki) == iki
+
+
+def test_yer_degisen_filmde_dunya_cumlesi_olay_sanilmaz():
+    """Başka yerde geçen sahnede dünya cümlesi yoktur; film boyu süren işler o filmlerde yazılmıyordu (1 Ocak)."""
+    bas, dunya = "A man in his 30s, wearing a grey coat.", "A quiet room with a bed."
+    film = f"{bas} {dunya} He lies on the bed. ||| {bas} {dunya} The cat walks toward him. ||| {bas} Elsewhere, a sunny park. He walks. ||| {bas} Elsewhere, a sunny park. He waves."
+    assert yatan_kalir(film).split(" ||| ")[1] == f"{bas} {dunya} He still lies on the bed. The cat walks toward him."
+
+
+def test_bale_giysisine_patik_yazilir():
+    assert "soft white ballet slippers" in cizilir("A ballerina, a girl of twelve, black hair, wearing a pink tutu. An empty old theatre. She dances. Wide full-body shot, eye-level.")
