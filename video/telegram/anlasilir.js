@@ -3268,7 +3268,7 @@ export const yoldasBastan = (p, konu = "") => {
 };
 // "Tarihçi Kemal, torunu ve köpeğiyle ... kapısını iterek açar" (1 Ocak 15:00 videosu): konu iki yoldaşı da söylüyordu, ilk sahnede üçü birlikteydi, torun sonra filmden kayboldu. Üç düzeltme hakkı da ilk sahnenin "yanında iki kişi var"
 // sayılmasına gitti. Konunun kendisi üçünü anlatıyorsa ilk ve son sahnede üçü birliktedir; ara sahnede biri yeter.
-const YANDAKI_TR = "(?:torun|oğl|kız|çıra[kğ]|köpe[kğ]|kedi|eşe[kğ]|karde[şs]|karıs|kocas|eş(?=i)|baba|anne|dede|nine|arkadaş|dost|çocu[kğ]|bebe[kğ]|keçi|kuzu|papağan|maymun|at(?=ı))";
+const YANDAKI_TR = "(?:torun|usta(?=s)|yeğen|ikiz|nişanl|sevgili|komşu|öğrenci|yavru|oğl|kız|çıra[kğ]|köpe[kğ]|kedi|eşe[kğ]|karde[şs]|karıs|kocas|eş(?=i)|baba|anne|dede|nine|arkadaş|dost|çocu[kğ]|bebe[kğ]|keçi|kuzu|papağan|maymun|at(?=ı))";
 const UCLU_KONU = tembel(() => new RegExp(`(?<!\\p{L})(${YANDAKI_TR})\\p{L}*[ıiuü]\\s+ve\\s+(?:\\p{L}+\\s+)?(${YANDAKI_TR})\\p{L}*(?:[ıiuü]yl[ae]|[ıiuü]\\s+ile)(?!\\p{L})`, "u"));
 export const ucluKonu = (konu) => { const t = String(konu || "").slice(0, 400).toLocaleLowerCase("tr"); return UCLU_KONU.test(t) && !YOLDA_YOK.test(t); };
 const YANINDA_DURMAZ = K.i`\b(?:rows?|paddles?|drives?|rides?|swims?|climbs?|hangs?|flies|dives?|falls?|crawls?|balances?|boat|raft|rope|ladder|roof|saddle|steers?)\b`;

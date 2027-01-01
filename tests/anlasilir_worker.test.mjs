@@ -3190,7 +3190,7 @@ test("kepenek, şalvar, kuşak gibi giysi adları görüntü yapay zekâsının 
 
 const KEMAL = "65 yaşındaki tarihçi Kemal, torunu ve köpeğiyle eski kentin taş sokağında yıllardır açılmayan ağır kent kapısını omzuyla iterek açar";
 test("konu iki yoldaşı birlikte söylüyorsa ilk ve son sahnede üçü birliktedir; aranan, bekleyen ya da konuda olmayan yoldaşa dokunulmaz (1 Ocak 15:00 videosu, 49. paket)", () => {
-  for (const x of [KEMAL, "Kadın oğlu ve kızıyla denize gider", "Yaşlı seyyah, torunu ve atıyla yola çıkar", "Genç hamal, küçük kardeşi ve köpeğiyle arabayı durdurur", "Adam karısı ve iki çocuğuyla taşınır"]) assert.ok(ucluKonu(x), x);
+  for (const x of [KEMAL, "Kadın oğlu ve kızıyla denize gider", "Yaşlı seyyah, torunu ve atıyla yola çıkar", "Genç hamal, küçük kardeşi ve köpeğiyle arabayı durdurur", "Adam karısı ve iki çocuğuyla taşınır", "Genç çırak, yaşlı ustası ve eşeğiyle yolu açar"]) assert.ok(ucluKonu(x), x);
   for (const x of ["Dede torunuyla balık tutar", "Adam kaybolan torunu ve köpeğini arar", "Kızı ve köpeği evde bekleyen adam", "Kadın ekmek ve peyniriyle yola çıkar", "Kedi ve köpek kavga eder", ""]) assert.ok(!ucluKonu(x), x);
   const p = (...x) => ({ karakter: "A man in his late sixties", ikinci: { ad: "the grandson", tarif: "a boy of ten" }, ucuncu: { ad: "the dog", tarif: "a brown dog" }, sahneler: x.map((prompt) => ({ prompt })) });
   const a = p("He thrusts his shoulder against the gate, his grandson and the dog beside him. Wide shot.", "He pushes. The dog barks. Wide shot.", "He opens the gate. The dog springs forward. Medium wide shot.");
