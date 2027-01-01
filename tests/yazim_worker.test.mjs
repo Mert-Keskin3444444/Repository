@@ -104,3 +104,7 @@ test("uzun ve tekrarlı söz yazım kuralını kilitlemez; harfsiz yasa, maliye,
   const bas = process.hrtime.bigint(); for (const x of ["İ", "a", "ılı", "ıc"]) duzgunYaz(x.repeat(6000)); assert.ok(Number(process.hrtime.bigint() - bas) / 1e6 < 400);
   for (const [k, y] of [["yasalar cok degisti", "yasalar çok değişti"], ["maliye mufettisi", "maliye müfettişi"], ["buyurun kucuk hanim", "buyurun küçük hanım"], ["yasayan olu", "yaşayan ölü"], ["baslicaklar", "başlayacaklar"], ["okuyucaz", "okuyacağız"], ["cocuk yavrucak", "çocuk yavrucak"]]) assert.equal(duzgunYaz(k), y);
 });
+
+test("harfsiz can, yanında kilise ya da çalan biri yoksa çan olmaz (984 denetimi)", () => {
+  for (const [k, y] of [["canini kurtaran asker", "canını kurtaran asker"], ["canini veren baba", "canını veren baba"], ["kopegin canini kurtaran cocuk", "köpeğin canını kurtaran çocuk"], ["canini disine takan isci", "canını dişine takan işçi"], ["kilisenin canini calan adam", "kilisenin çanını çalan adam"], ["kilisenin canini onaran usta", "kilisenin çanını onaran usta"], ["cani caliyor", "çanı çalıyor"]]) assert.equal(duzgunYaz(k), y);
+});

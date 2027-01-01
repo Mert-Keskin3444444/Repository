@@ -2207,3 +2207,24 @@ test("yüksekte duran kabinden kimse inmez; yürüyemeyen kişinin bacakları va
   const g = { sahneler: [{ olay: "Bacağını kaybeden asker durur.", prompt: "He stands. His empty trouser leg is pinned up." }] }; assert.equal(butunBeden(g, "tek bacaklı asker").sahneler[0].prompt, g.sahneler[0].prompt);
   const k = { sahneler: [{ olay: "Kadın katlanan sandalyeyi açar.", prompt: "She opens the folding chair." }] }; assert.equal(butunBeden(k, "piknik"), k);
 });
+
+test("sandalye, kabin, çark, bel, lamba, sal ve iki komşu kuralları benzer sözde uyanmaz (984 denetimi)", async () => {
+  const A = await import("../video/telegram/anlasilir.js"), K = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.", ADAM = "A man in his 40s, wearing a grey coat";
+  const soz = (t) => A.sandalyeSozu({ sahneler: [{ olay: t }] }).sahneler[0].olay;
+  for (const [t, y] of [["Tekerlekli sandalyeye bağlı adam pencereden bakar.", "Tekerlekli sandalye kullanan adam pencereden bakar."], ["Kadın tekerlekli sandalyeye mahkum kaldığını öğrenir.", "Kadın yürüyemediğini öğrenir."], ["Kız tekerlekli sandalyeye mahkum.", "Kız yürüyemiyor."], ["Artık tekerlekli sandalyeye mahkum kalacağını sanıyordu.", "Artık yürüyemeyeceğini sanıyordu."], ["Tekerlekli sandalyeye bağlı balonlar havalanır.", "Tekerlekli sandalyeye bağlı balonlar havalanır."], ["Tekerlekli sandalyeye bağlı bir balon uçar.", "Tekerlekli sandalyeye bağlı bir balon uçar."]]) assert.equal(soz(t), y);
+  for (const o of ["Kabin yeniden çalışır ve aşağı iner.", "Dolap tekrar hareket eder, çift aşağı iner.", "Kar taneleri aşağı süzülür."]) assert.equal(A.kabindenInen("dönme dolapta kalan çift", [o]), "", o);
+  for (const o of ["Adam kadını kucağına alıp aşağı indirir.", "Adam kabinden aşağı iner."]) assert.equal(A.kabindenInen("dönme dolapta kalan çift", [o]), o);
+  const film = (prompt, olay = "", ek = {}) => ({ karakter: ADAM, dunya: "A room.", sahneler: [{ olay, prompt: `${prompt} ${K}` }], ...ek }), ayni = (f, p) => assert.deepEqual(A[f](p), p, `${f}: ${p.sahneler[0].prompt}`);
+  for (const m of ["She runs her hands up the clay spinning on the wheel.", "He puts both hands on the wooden wheel.", "He packs the grease in a wheel.", "He walks in the shadow of the wheel."]) ayni("carktaYuruyen", film(m));
+  assert.match(A.carktaYuruyen(film("He walks heavily inside the giant wooden wheel.")).sahneler[0].prompt, /camera stays still/);
+  for (const m of ["The bandit keeps one hand on the dagger at his belt.", "He lays the sword on the grass at his side.", "He stares at the guard with a sword at his belt."]) ayni("belindeki", film(m));
+  assert.match(A.belindeki(film("He rests one hand on the sword at his hip.")).karakter, /one sheathed sword at his hip/);
+  for (const o of ["Kandilin ışığı yükselirken dedenin ruhu huzur bulur.", "Lambadan çıkan ışık dev bir el gölgesi yapar.", "Şişeden çıkan mektubu okur, ruhu hafifler.", "Cin Ali lambadan kitabını okur."]) ayni("lambaRuhu", film("He looks up.", o));
+  for (const o of ["Genç adam, dumanın içinden çıkan devasa insan yüzüne doğru geri çekilir.", "Lambadan dev bir cin çıkar."]) assert.match(A.lambaRuhu(film("He looks up.", o)).sahneler[0].prompt, /smoke spirit/);
+  const iki = { ikinci: { ad: "the first neighbor", tarif: "an old man" }, ucuncu: { ad: "the second neighbor", tarif: "a young man" } };
+  ayni("ikisiBirden", film("The first neighbor knocks on the door.", "İki komşudan biri kapıyı çalar.", iki));
+  assert.match(A.ikisiBirden(film("The first neighbor watches from the door.", "İki komşu kapıdan izler.", iki)).sahneler[0].prompt, /The second neighbor stands right beside the first neighbor\./);
+  const sal = { karakter: ADAM, dunya: "Inside a small orange life raft on the open sea.", ikinci: { ad: "the old man", tarif: "an old man with a grey beard" }, sahneler: [1, 2, 3].map((n) => ({ olay: "İki adam bekler.", prompt: `He waits${n > 1 ? " and the old man looks at the sea" : ""}. ${K}` })) };
+  assert.match(A.kapaliKutu(sal, "salda kalan iki adam").sahneler[0].prompt, /The old man sits close beside him in the boat/);
+  const s = A.butunBeden({ sahneler: [{ olay: "Kadın tekerlekli sandalyede oturur.", prompt: "She sits in the black chair." }] }, ""); assert.equal(s.sahneler[0].prompt, "She sits in the black wheelchair.");
+});

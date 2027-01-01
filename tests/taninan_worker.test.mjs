@@ -223,3 +223,8 @@ test("yirmi üç yeni ad kendi çağında ve kılığında durur; aynı adlı bu
     ["Aşil'in topuğu", /Tunç Çağı/], ["Alaaddin'in sihirli lambası", /brass oil lamp/], ["Ali Baba ve kırk haramiler", /woodcutter/], ["Sinbad denizde", /Basra/], ["Romeo ve Juliet", /Verona/], ["Hamlet", /Danimarka/], ["Houdini zincirleri çözüyor", /^1910/], ["Anne Frank'ın günlüğü", /^1943/], ["Gandhi tuz yürüyüşünde", /^1930/], ["Alan Turing şifreyi çözüyor", /^1941/], ["Ada Lovelace", /^1843/], ["Drakula", /Transilvanya/], ["Battal Gazi", /8\. yüzyıl/], ["Graham Bell ilk telefonu açıyor", /^1876/]]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
   for (const konu of ["Kerem ile Aslı okulda", "Kerem aslında korkuyordu", "Leyla ile Mecnun dizisini izleyen nine", "Alaaddin köyde muhtar oluyor", "Ali baba bahçede çalışıyor", "Atilla abi kavga ediyor", "Alparslan sınavı kazanıyor", "Köpek Herkül kayboluyor", "Ikarus otobüsüyle yolculuk", "Aşil tendonu kopan futbolcu", "Anne Frankfurt'a gidiyor", "Bell marka telefonu kırılan kız", "Drakula kostümü giyen çocuk"]) assert.equal(cagi(konu), null, konu);
 });
+
+test("ünlü ad amcaya, sokağa, okula, örümceğe konmuşsa çağı gelmez (984 denetimi)", () => {
+  for (const k of ["Attila amca bahçesini suluyor", "Gagarin sokağında kaybolan kedi", "Battal Gazi ilkokulunda okuyan kız", "Herkül örümceği avlanıyor"]) assert.equal(cagi(k), null, k);
+  for (const k of ["Attila ordusuyla Roma'ya yürüyor", "Gagarin uzaya gidiyor", "Battal Gazi kaleye tırmanıyor", "Herkül aslanla dövüşüyor", "Osmanlı mahallesinde gezen kedi"]) assert.ok(cagi(k)?.gorunum, k);
+});

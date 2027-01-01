@@ -477,7 +477,7 @@ test("konunun satırı yoksa sahnedeki el işinin görünüşü sorulur; meslek,
 });
 
 test("benzer söz yanlış satır uyandırmaz: hız sınırı, dost olan aslan, izlenen film, aşçı düellosu (977 denetimi, ikinci tur)", () => {
-  for (const konu of ["Hız sınırını geçen kadın", "Aslan ile ceylan dost oluyor", "Dünyanın doğuşunu izleyen astronot", "Muz kabuğu soyan maymun",  "Aşçıların düellosu", "Yabancı dil konuşamayan turist", "Buz çağı filmi izleyen çocuk", "Deprem belgeseli izleyen aile"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
+  for (const konu of ["Hız sınırını geçen kadın", "Dünyanın doğuşunu izleyen astronot", "Muz kabuğu soyan maymun",  "Aşçıların düellosu", "Yabancı dil konuşamayan turist", "Buz çağı filmi izleyen çocuk", "Deprem belgeseli izleyen aile"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
   for (const [konu, iz] of [["Yemek yeme yarışması", /^Uzun masada yarışmacılar/], ["Kedi ile selfie çeken kız", /^Telefonu tutan kol/], ["Selfie çeken maymun", /^Hayvan telefonu/], ["Buz çağı", /^Düzlük bembeyaz/], ["Dünyanın doğuşu", /^Başta Dünya/], ["Pasta yarışması", /^Yarışma mutfağında/], ["Muz kabuğuna basan adam", /^Muz kabuğu yerde/], ["Konuşamayan küçük kız", /^Konuşmayan kişinin/]]) assert.match(yontemBilgisi(konu), iz, konu);
 });
 
@@ -492,4 +492,10 @@ test("el işi ve gündelik konular doğru satırı alır: çan onarımı döküm
     ["Sapı kırılan baltaya sap takan oduncu", /^Yeni sap/], ["Odun kıran dede", /^Odun kalın/], ["Yanmış ekmek teknesini onaran fırıncı", /^Ekmek teknesi tek parça/], ["Yağmurda koşan at", /^Islanan hayvanın/], ["yağmurda top oynayan çocuklar", /^Saçlar alna/], ["bakıcı robot", /^Robotun gövdesi mat/], ["Teleferik kabininde mahsur kalan çift", /^Camlı kabin kalın/], ["dönme dolapta kalan çift", /^Çember durur/], ["dönme dolap", /^Dönme dolap dikey/], ["ayda futbol", /^Ay'da toz gri/],
     ["tek kolu olan saatçi", /^Bir kolu omzun/], ["annesini arayan çocuk", /^Kaybolan çocuk/], ["Ağaçta asılı kalan paraşütçü", /^Paraşütün açık/], ["ağacın dalına sıkışan uçurtma", /^Uçurtma yüksek/], ["Çatının kırık kiremidini değiştiren adam", /^Çatıda çalışan/], ["Kuyunun ipini bağlayan kadın", /^Kuyunun taş ağzının/]]) assert.match(yontemBilgisi(k), m, k);
   for (const k of ["ekmek teknesi olan küçük dükkân", "ayda bir kez buluşan iki arkadaş", "yağmurdan kaçan kuşlar", "yanan halı fabrikası", "kırık kalpli bastonlu adam", "pilotun son uçuşunda motor duruyor", "emniyet kayışı", "çatlak çanak"]) assert.equal(yontemBilgisi(k), "", k);
+});
+
+test("sihirli değnek baston, bebek arabası otomobil, ekmek teknesi gemi, aslanla ceylan insanla yırtıcı değildir; Ay'daki top uzay giysisiyle oynanır (984 denetimi)", () => {
+  for (const [k, m] of [["sihirli değneği kırılan peri", /^Sihirli değnek/], ["kırık bastonunu onaran dede", /^Kırık baston/], ["bebek arabasını tamir eden baba", /^Bebek arabası ters/], ["dedesinin arabasını tamir eden genç", /^Kaput açık/], ["ekmek teknesi yanan adam", /^Ekmek teknesi tek parça/], ["yanan gemi", /^Duman önce/],
+    ["konuşmayan çocuk", /^Konuşmayan kişinin/], ["babasıyla konuşmayan kız", /^Aralarındaki uzaklık/], ["aslanla ceylanın dostluğu", /^İki hayvan da/], ["Aslan ile ceylan dost oluyor", /^İki hayvan da/], ["aslanla karşılaşan çoban", /^İnsan ile yırtıcı/], ["Ay'da futbol", /uzay|giysili/], ["ayda futbol maçı", /uzay giysisi/]]) assert.match(yontemBilgisi(k), m, k);
+  for (const k of ["uzay gemisinin dümeni", "uzay gemisinin dümenindeki kız", "Battal Gazi kaleye tırmanıyor", "Aslan Bey'in koyunları ve arkadaşı"]) assert.equal(yontemBilgisi(k) || "", "", k);
 });
