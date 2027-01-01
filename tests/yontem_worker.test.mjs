@@ -1064,3 +1064,12 @@ test("nasıl yapılır sorusu ve yarım kalan konular (45. paket)", () => {
   const yeni = ["Açık mavi denizin", "Bembeyaz tek bir", "Damarın içi sıcak", "Deri önce tahta", "Hırsız yaşlı kadının", "Kapı çalınır, elinde", "Kapının üstüne boş", "Kerpiç evler bal", "Kişi gözünü siyah", "Kişi masanın başında", "Kişi toprağa diz", "Koyu süt bakır", "Küçük fide parmakla", "Robot saçağın altında", "Seven kişi elini", "Tanık loş odada", "Yeşilimsi kalın camlı", "Yıkanan yeşil ve"];
   for (const konu of ["Zeytin toplayan kadın", "Zeytinyağlı el kremi kuru elleri yumuşatır", "Domates toplayan kız", "Dondurma yiyen çocuk", "Kapıyı açan dükkâncı", "Fırıncı un çuvalını açar", "Fırının kapısını açan fırıncı", "Yağmurda yürüyen adam", "Posta güvercini", "Güvercin besleyen adam", "Hırsızı yakalayan polis", "Bermuda şortlu adam", "Nikâh tanığı", "Otobüsü bekleyen nine", "Ninesinin çantasını taşıyan çocuk", "Botla denize açılan adam", "Gül diken terzi", "Çiçek satan kız", "Dükkânı soyan hırsız", "Ağdaki balık", "Kardan adam nasıl yapılır", "Kedi nasıl yapılır", "Video nasıl yapılır"]) assert.ok(!yeni.some((x) => yontemBilgisi(konu).startsWith(x)), konu);
 });
+
+test("buyruk kipindeki at hayvan değildir; boşaltma, tuzak ve bekleyen kedi kendi satırını bulur (45. paket)", () => {
+  for (const konu of ["çocuk çöpü at evde", "taşı at balkondan", "Çöpü balkondan at", "topu at"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Hayvan gerçek|At dörtnal)/, konu);
+  for (const konu of ["kırmızı at", "Yeni at", "Kızıl at"]) assert.match(yontemBilgisi(konu), /^At dörtnal/, konu);
+  for (const konu of ["volkan patlayınca köyü boşaltan muhtar", "yanardağ patlarken okulu boşaltan öğretmen", "Yanardağ patlarken köyü boşaltan jandarma"]) assert.match(yontemBilgisi(konu), /^Muhtar ya da öğretmen meydandaki/, konu);
+  assert.match(yontemBilgisi("mağarada tuzağa düşen kaşif"), /^Dar taş koridorda/);
+  assert.doesNotMatch(yontemBilgisi("bebeğini bekleyen anne kedi"), /beşik/); assert.match(yontemBilgisi("Bebeğini bekleyen anne"), /beşik/);
+  assert.equal(yontemBilgisi("nazi gaz odası"), ""); assert.doesNotMatch(yontemBilgisi("Yanardağın ağzındaki bilim insanı"), /^Tezgâh/);
+});

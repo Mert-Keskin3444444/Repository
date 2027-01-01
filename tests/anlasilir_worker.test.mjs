@@ -2970,6 +2970,9 @@ test("kucakta taşınan hayvan yere inene kadar her sahnede kollardadır; yere b
   const b = kur("the kitten", ["Kız kediyi kucağına alıp koşar.", "Merdivenden iner.", "Kapıyı çalar."], ["She runs with the kitten in her arms.", "She hurries down the stairs.", "She knocks on the door."], "A girl, red coat.");
   assert.match(b[1], /The kitten lies in her arms/); assert.match(b[2], /The kitten lies in her arms/);
   for (const olay of ["Adam köpeği yere bırakır.", "Köpek önden koşar.", "Adam köpeğin bacağını sarar."]) assert.doesNotMatch(kur("the dog", ["Adam köpeği kucağında taşır.", olay, "Birlikte yürürler."], ["He carries the dog in his arms.", "He stops.", "They walk."]).join(" "), /The dog lies in/, olay);
+  // Hayvanın başka yerde durduğu yazılıysa ya da iş iki el isterse kollara yazılmaz, sonraki sahneye de taşınmaz: karede iki köpek çıkardı.
+  for (const [olay, en] of [["Köpek sobanın yanındaki minderde uyur.", "The dog sleeps on a cushion by the stove."], ["Veteriner köpeği masada muayene eder.", "The vet examines the dog on the steel table."], ["Adam köpeği sepete yerleştirir.", "He settles the dog into the basket."], ["Adam iki eliyle merdivene tırmanır.", "He climbs up."], ["Adam ilerler.", "He rows the boat across the lake."], ["Adam duraksar.", "The dog walks beside him."]])
+    assert.doesNotMatch(kur("the dog", ["Adam köpeği kucağında taşır.", olay, "Yola çıkar."], ["He carries the dog in his arms.", en, "He sets off down the road."]).join(" "), /The dog lies in/, olay);
   for (const olay of ["Köpek kucağında uyur.", "Adam köpeği okşar.", "Köpek adamın kucağına atlar."]) assert.doesNotMatch(kur("the dog", [olay, "Adam pencereye bakar.", "Güneş doğar."], ["He sits.", "He looks out.", "He smiles."]).join(" "), /The dog lies in/, olay);
 });
 
