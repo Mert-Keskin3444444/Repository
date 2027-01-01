@@ -36,17 +36,25 @@ const EDER = "(?: (?:eder|ediyo|ediyor|yapar|yapiyo|yapiyor|tutar|tutuyo|tutuyor
 const ONCE = "(?:(?:peki|ya|abi|kanka|knk|acaba|simdi|su an|bugun|bizim|benim|toplam) )*";
 const NEKADAR = "(?:kac(?: para)?|ne kadar|kac (?:LIRA)|(?:LIRA) olarak (?:kac|ne kadar))".replaceAll("LIRA", LIRA), KACLIRA = `(?:kac (?:${LIRA})|(?:${LIRA}) olarak (?:kac|ne kadar))`;
 const kalip = (x) => new RegExp(`^${ONCE}${x}${EDER}$`, "u");
-const KURU = kalip(`(?:bir )?(${DOLAR}|${EURO})(?: kuru| fiyati)? (?:${NEKADAR}|ne|ne durumda|ne oldu|nerede)`);
-const CEVIR = kalip(`n (${DOLAR}|${EURO}|${LIRA}) (?:kac|ne kadar) ?(${DOLAR}|${EURO}|${LIRA})?`);
-const BIZIM = [
-  ["bakiye", kalip(`(?:bakiye(?:m|miz)?|param(?:iz)?|kalan para(?:m|miz)?|runpodda(?:ki)? para(?:m|miz)?) ${KACLIRA}`)], ["bakiye", kalip("kac (?:lira(?:m|miz)|tl(?:m|miz)) (?:var|kaldi|kalmis)")],
-  ["video", kalip(`(?:(?:bir|1|tek|her) )?video(?:nun|muz)?(?: basi(?:na)?| maliyeti| tutari)? ${KACLIRA}(?: (?:mal|patliyo|patliyor))?`)],
-  ["kuyruk", kalip(`(?:kuyruk(?:takiler|taki videolar)?|siradakiler|siradaki videolar) ${KACLIRA}`)],
-];
+/** Kalıplar ilk para sözünde kurulur: bot açılırken iş yapılmaz (soz_defteri.js, açılış sınırı). */
+const PARA_SOZU = /dolar|euro|avro|l[iİ]ra|usd|eur|(?<!\p{L})(?:tl|try)|[$€₺]/iu;
+let kalipKaydi;
+const kaliplar = () => (kalipKaydi ??= (() => {
+  const KURU = kalip(`(?:bir )?(${DOLAR}|${EURO})(?: kuru| fiyati)? (?:${NEKADAR}|ne|ne durumda|ne oldu|nerede)`);
+  const CEVIR = kalip(`n (${DOLAR}|${EURO}|${LIRA}) (?:kac|ne kadar) ?(${DOLAR}|${EURO}|${LIRA})?`);
+  const BIZIM = [
+    ["bakiye", kalip(`(?:bakiye(?:m|miz)?|param(?:iz)?|kalan para(?:m|miz)?|runpodda(?:ki)? para(?:m|miz)?) ${KACLIRA}`)], ["bakiye", kalip("kac (?:lira(?:m|miz)|tl(?:m|miz)) (?:var|kaldi|kalmis)")],
+    ["video", kalip(`(?:(?:bir|1|tek|her) )?video(?:nun|muz)?(?: basi(?:na)?| maliyeti| tutari)? ${KACLIRA}(?: (?:mal|patliyo|patliyor))?`)],
+    ["kuyruk", kalip(`(?:kuyruk(?:takiler|taki videolar)?|siradakiler|siradaki videolar) ${KACLIRA}`)],
+  ];
+  return { KURU, CEVIR, BIZIM };
+})());
 const birim = (s) => (!s ? "" : new RegExp(`^(?:${LIRA})$`, "u").test(s) ? "TRY" : new RegExp(`^(?:${EURO})$`, "u").test(s) ? "EUR" : "USD");
 
 /** Lira sorusu: { ne: "cevir", tutar, kaynak, hedef } ya da { ne: "bakiye" | "video" | "kuyruk" }; değilse null. sade: gun_sorusu.js'in sadeleştirmesi. */
 export function kurSorusu(metin, sade) {
+  if (!PARA_SOZU.test(metin)) return null;
+  const { KURU, CEVIR, BIZIM } = kaliplar();
   let tutar = 1;
   const yazi = String(metin).toLocaleLowerCase("tr").replace(/([$€₺])\s*(\d+(?:[.,]\d+)*)/g, "$2 $1").replace(/\$/g, " dolar ").replace(/€/g, " euro ").replace(/₺/g, " lira ").replace(/\?/g, " ");
   const rakam = yazi.match(SAYI)?.[0];

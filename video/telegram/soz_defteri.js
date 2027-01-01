@@ -25,20 +25,35 @@ const BILINEN =
 const GERCEK = new Set(
   "acar aciklami aciklanab aciklanac aciklanam aciklanan aciklanm aciklay altyap anlatil anlatim anlatirim anlatiriz arar atar ayak ayarla ayik bakir bakiyor bala bali bari basik basli bast beklemeni beklen bekleyec bekleyel bekleyem bekleyer bekleyi besle bila bildig bildird bildiri bildirme bildirmis bile bilin bilir biricik birini bise bosala bosaldi bosalir bosaliy bosalma bosalmi cevir ceviz cevril cevrim degisir degisti demi durdu durur duzeld duzelec duzeli duzelme gecis gecme gecmiyo gelm gemisi gezm gondo hatirlama hatirlami hatirlan hatirlar hatirlatac hatirlatal hatirlatan hatirlatay hatirlati hatirlatti hatirlaya hazirlam hazirlan hepiniz hepsind hepsine ikind ikiniz islenmek islenmem islenmes izleme izleneb izlenec izlenen izlener izlenmis kalitim kalits kalp kazan kisalig klip maki okla okum okunm okunup okunur okunuy oynama oynan oynatan sala sensi sesiz sessio siradi siral siray sonucu sonunu sunu sura takd takim taks takt takviye telegrap temize temizli ucucu ucunu uretici uretil uretip uretir uretiyo uretme uretmis yaki yaygi yayilac yayilan yayilar yayim yedi yenik yenil zamana zamand zamanli zamans".split(" "));
 const SADE = { ı: "i", İ: "i", ş: "s", ç: "c", ğ: "g", ö: "o", ü: "u", â: "a", î: "i", û: "u" };
+// Bot açılırken bu dosyadaki ve bilgi defterindeki binden çok söz dizine girer. Cloudflare açılışa 1 saniye verir, aşan sürüm yayına girmez (1 Ocak 2027'de oldu);
+// dizin ilk mesajda da kurulamaz, mesajın işlemci hakkı 10 ms'dir. O yüzden buradaki işlevler gereksiz iş yapmamalı: node --cpu-prof ile ölç.
+const DEGISECEK = /[^\0-@[-\x7f]/; // büyük harf ya da Türkçe harf
 /** Türkçe harfleri düşmüş yazı da aynı sayılır: "goster" = "göster". */
-export const sadele = (x) => x.toLocaleLowerCase("tr").replace(/[ıİşçğöüâîû]/g, (h) => SADE[h]);
+export const sadele = (x) => (DEGISECEK.test(x) ? x.toLocaleLowerCase("tr").replace(/[ıİşçğöüâîû]/g, (h) => SADE[h]) : x);
 const iskelet = (x) => sadele(x).replace(/[aeiou]/g, "");
 const BILINEN_SADE = BILINEN.map((b) => [b, sadele(b), iskelet(b)]);
+/** Baş harfine göre: bir söz yalnız aynı harfle başlayanlarla karşılaştırılır. Son öğe yumuşamış hâlidir ("kuyrug"). */
+const BASTAN = {};
+for (const [b, s] of BILINEN_SADE) (BASTAN[s[0]] ||= []).push([b, s, s.endsWith("k") ? `${s.slice(0, -1)}g` : ""]);
 /** Kaç harf değişince biri ötekine dönüşür (yan yana yer değiştiren harf bir sayılır); en çoktan büyükse en çok + 1. */
 function uzaklik(a, b, enCok) {
   if (Math.abs(a.length - b.length) > enCok) return enCok + 1;
-  const t = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 0; j <= b.length; j++) t[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-    t[i][j] = Math.min(t[i - 1][j] + 1, t[i][j - 1] + 1, t[i - 1][j - 1] + (a[i - 1] !== b[j - 1]));
-    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) t[i][j] = Math.min(t[i][j], t[i - 2][j - 2] + 1);
+  let iki, bir = [], su = [];
+  for (let j = 0; j <= b.length; j++) su.push(j);
+  for (let i = 1; i <= a.length; i++) {
+    (iki = bir), (bir = su), (su = [i]);
+    let en = i;
+    for (let j = 1; j <= b.length; j++) {
+      let n = bir[j - 1] + (a[i - 1] !== b[j - 1]);
+      if (bir[j] + 1 < n) n = bir[j] + 1;
+      if (su[j - 1] + 1 < n) n = su[j - 1] + 1;
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] && iki[j - 2] + 1 < n) n = iki[j - 2] + 1;
+      su.push(n);
+      if (n < en) en = n;
+    }
+    if (en > enCok + 1) return en; // kalan harfler farkı ancak bir azaltabilir
   }
-  return t[a.length][b.length];
+  return su[b.length];
 }
 /** Tek sözün açılmış hâli; bilinmiyorsa kendisi. Aynı söz bir mesajda birkaç kez sorulur, bir kez hesaplanır. */
 const acilanlar = new Map();
@@ -57,15 +72,16 @@ function sozuAc(soz) {
   const ekli = govde.match(/^(.{4,}?)([dt][ae]n?|[dt][ae]ki|n?[ıiuü]n|y?[aeıiuü])$/); // "yutupta", "tiktka"
   if (ekli && Object.hasOwn(KISALTMA, ekli[1]) && !KISALTMA[ekli[1]].startsWith(govde) && !govde.startsWith(KISALTMA[ekli[1]])) return `${KISALTMA[ekli[1]]}'${ekli[2]}`;
   if (/\d/.test(govde) || govde.length < 2) return soz;
-  if (BILINEN_SADE.some(([, s]) => s.endsWith("k") && sade.startsWith(`${s.slice(0, -1)}g`))) return soz; // kuyruğu, başlığı: yumuşayan k yazım hatası değildir
-  const tam = BILINEN_SADE.find(([, s]) => sade.startsWith(s));
+  const bastan = BASTAN[sade[0]] || [];
+  if (bastan.some(([, , g]) => g && sade.startsWith(g))) return soz; // kuyruğu, başlığı: yumuşayan k yazım hatası değildir
+  const tam = bastan.find(([, s]) => sade.startsWith(s));
   if (tam) return tam[0] + govde.slice(tam[0].length); // yalnız Türkçe harfi eksikti
   if (!/[aeiou]/.test(sade)) return sade.length < 3 ? soz : BILINEN_SADE.find(([, , k]) => k === sade)?.[0] || BILINEN_SADE.find(([, , k]) => k.length > 3 && sade.length > 3 && (k.startsWith(sade) || sade.startsWith(k)))?.[0] || soz;
   for (let n = 4; n <= sade.length; n++) if (GERCEK.has(sade.slice(0, n))) return soz;
   // Yazım hatası: sözün, bilinen söz boyundaki başı ona bir iki harf uzaksa. Kısa sözlerde gerçek başka bir söz olabilir, dokunulmaz.
   let en = null;
-  for (const [b, s] of BILINEN_SADE) {
-    if (s.length < 6 || sade.length < 5 || sade[0] !== s[0]) continue;
+  if (sade.length >= 5) for (const [b, s] of bastan) {
+    if (s.length < 6) continue;
     const izin = s.length >= 9 ? 2 : 1;
     for (const boy of [s.length, s.length + 1, s.length - 1]) {
       const n = boy > sade.length ? izin + 1 : uzaklik(sade.slice(0, boy), s, izin);
@@ -79,7 +95,7 @@ const EN_COK_SOZ = 12; // uzun yazı hikâyedir: içindeki sözler hattın sözl
 export function yaziyiAc(metin) {
   const sozler = String(metin).trim().split(/\s+/);
   if (sozler.length > EN_COK_SOZ) return "";
-  const acik = sozler.map((s) => { const [, on, ic, son] = s.match(/^([^\p{L}\d]*)(.*?)([^\p{L}\d]*)$/su); return ic ? on + sozAc(ic) + son : s; });
+  const acik = sozler.map((s) => { if (/^[\p{L}\d]+$/u.test(s)) return sozAc(s); const [, on, ic, son] = s.match(/^([^\p{L}\d]*)(.*?)([^\p{L}\d]*)$/su); return ic ? on + sozAc(ic) + son : s; });
   const once = sozler.map((s) => sadele(s)).join(" "), sonra = acik.map((s) => sadele(s)).join(" ");
   return once === sonra ? "" : acik.join(" ");
 }
@@ -229,7 +245,7 @@ export const DEFTER = [
 /** Örneklerdeki yer tutucu sözler ("ne değişecek", "fikrin tamamı"): küçük model bunları da aynen kopyalayabiliyor. */
 export const ORNEK_SOZLER = new Set(DEFTER.flatMap(([, k]) => (typeof k === "string" ? [] : k.flatMap((x) => [x.metin, x.konu]))).filter(Boolean));
 
-const uclu = (x) => { const s = ` ${x} `; return new Set(Array.from({ length: Math.max(1, s.length - 2) }, (_, i) => s.slice(i, i + 3))); };
+const uclu = (x) => { const s = ` ${x} `, l = new Set([s.slice(0, 3)]); for (let i = 1; i < s.length - 2; i++) l.add(s.slice(i, i + 3)); return l; };
 /**
  * [[sözler "a | b", karşılık]] listesinde arayan işlev: ara(metin, enCok) → yazıya en çok benzeyenler [{ soz, karsilik, puan }], her satırdan en iyisi.
  * Dizin bir kez, bot açılırken kurulur; mesaj gelince yalnız ortak kökü ya da üçlüsü olan sözlere bakılır: işlemci hakkı 10 ms.
