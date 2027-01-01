@@ -176,3 +176,9 @@ test("314. deneme: 'Peki' ile açılan soru her zaman soru işareti alır; bilin
     // Denetim (#1100): soru sözü geçen her söz soru değildir.
     "Peki, ne güzel bir gün!", "Peki, ne olursa olsun pes etmeyecek!", "Peki, kim ne derse desin o gitti!", "Peki, nasıl da parlıyor!", "Peki, nereye baksa aynı kapıyı görüyor!", "Peki, kime sorsa susuyor!", "Peki, ne annesi ne babası geldi!"]) assert.equal(S(x), x);
 });
+
+test("319. deneme: eki ortada olan soru ünlemle bitmez; koşul, pekiştirme ve nota değişmez", () => {
+  const S = (seslendirme) => soruIsareti({ sahneler: [{ seslendirme }] }).sahneler[0].seslendirme;
+  for (const x of ["Herkes sadece ilgi beklediğini mi sanıyor", "Onu sen mi çağırdın", "Kedi mi geldi", "Yoksa onu mu bekliyordu", "Bu iz ayıdan mı kaldı", "Ateş mi yaktılar"]) assert.equal(S(`${x}!`), `${x}?`);
+  for (const x of ["Kapı açıldı mı kaçıyordu!", "Bir baktı mı herkes susuyordu!", "Gökyüzü mavi mi maviydi!", "Soğuk mu soğuk bir gece!", "Mi notasını çaldı!", "Gelir mi hiç!", "Onu sen mi çağırdın?"]) assert.equal(S(x), x);
+});

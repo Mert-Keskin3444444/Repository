@@ -11,8 +11,8 @@ import { sahneleriAyir } from "../video/telegram/istek.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `ucuncu_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler };\n");
-const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi };\n");
+const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const KONU = "Yaşlı balıkçı fırtınada torununu ve köpeğini kurtarmak için sandala atlar";
 const BALIKCI = "An old fisherman in his seventies, stout and stooped, with a thick white beard, pale grey eyes and deep wrinkles, wearing a mustard yellow waterproof jacket, dark wool trousers and black rubber boots";
@@ -665,4 +665,73 @@ test("adıyla anılmayan yan kişi de tanınır: zamiri, çoğulu, sıfatı ve g
   const gizli = yanKisiler({ ikinci: mahsur }, MAGARA, el).ikinci, rahmetli = yanKisiler({ ikinci: { ad: "late wife", tarif: "a woman with soft wavy chestnut hair and a gentle smile, seen only in a small faded photograph" } }, MAGARA, el).ikinci;
   assert.deepEqual(el.map((x) => gizli.geciyor(x)), [true, false, false]);
   assert.ok(!el.some((x) => rahmetli.geciyor(x)));
+});
+
+test("filmdeki tek yan hayvan 'the animal' ve 'its tail' ile, tek yan insan 'his companion' ve 'the other man' ile tanınır (64. paket)", () => {
+  const USTA = "A carpenter, about forty-five, short grey hair, wearing a brown leather apron and a white linen shirt";
+  const kopek = { ad: "dog", tarif: "a large brown sheepdog with floppy ears, a white chest and a worn green collar" }, musteri = { ad: "customer", tarif: "a tall man of about sixty, bald head, grey moustache, wearing a black wool coat and polished shoes" }, kizi = { ad: "daughter", tarif: "a girl of about nine, two brown braids, freckled face, wearing a yellow dress and white sandals" };
+  const bak = ([ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, USTA, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  bak([kopek], { "The animal limps toward him.": "2", "Its tail sweeps the dust.": "2", "The creature lifts its head and sniffs his hand.": "2", "A crow lands on the sill. Its wings fold.": "", "He carves the wooden animal with a small knife.": "", "He sharpens the blade, its edge flashing.": "", "He hammers a nail. It bends.": "" });
+  bak([musteri], { "The stranger nods and sets down the chair.": "2", "The other man kneels by the crate.": "2", "His companion lifts the lamp.": "2", "He nods.": "", "The visitor's letter lies on the bench.": "", "The villagers greet their friends. The stranger passes.": "" });
+  bak([kizi], { "The stranger nods and sets down the chair.": "", "The other man kneels by the crate.": "", "Her braids swing as she laughs.": "2", "He lifts her onto the bench.": "2", "He carves her name into the wood.": "", "He remembers her laugh.": "" });
+  // "She hugs" ile başlayan sahne marangozun değil kızınındır: kahramanın cinsi filmin "his" sözünden okunur.
+  bak([kizi, kopek], { "The animal limps toward him.": "3", "She hugs the animal.": "23", "Its tail sweeps the dust.": "3", "She lifts the hammer.": "2", "His friend waves from the road.": "2" });
+});
+
+test("'a small mother cat' tarifi eksik bir anne sayılmaz, 'the mother bears' annedir (317. deneme)", () => {
+  const kedi = { ad: "the cat", tarif: "a small grey tabby cat with white paws, a striped tail and bright green eyes" };
+  const film = (son) => olc({ ...paket([ILK[0], "He lowers the light toward the moss, back bending", son]), ikinci: kedi, ucuncu: null }, "Yaşlı balıkçı kayalıkta bir kedi bulur").kusurlar;
+  for (const x of ["A small mother cat steps out of the shadows toward him, tail raised", "The father penguin walks past the cat, wings out"]) assert.ok(![TARIFSIZ_UCUNCU, TARIFSIZ_KISI].some((k) => film(x).includes(k)), x);
+  assert.ok([TARIFSIZ_UCUNCU, TARIFSIZ_KISI].some((k) => film("The young mother bears the cat in her arms and walks toward him").includes(k)));
+  // 86. deneme: yan kişi "the mother lion" ise "the fur of the mother" onundur; kız kardeş ise hâlâ tarifi yazılmamış biridir.
+  const aslan = { ad: "the mother lion", tarif: "a massive adult lioness with a scarred muzzle, thick tawny fur and deep amber eyes" };
+  const suru = (son) => olc({ ...paket([ILK[0], "He lowers the light toward the moss, back bending", son]), ikinci: aslan, ucuncu: null }, "Yaşlı balıkçı kayalıkta bir aslan görür").kusurlar;
+  assert.ok(!suru("The mother lion steps out of the shadows toward him, the light catching the thick fur of the mother").includes(TARIFSIZ_UCUNCU));
+  assert.ok(suru("The mother lion steps out of the shadows toward him, the sister walking behind her").includes(TARIFSIZ_UCUNCU));
+});
+
+test("kahramanın cinsi ara tanımından, sakalından ve kendi adının öznesinden okunur; yan kişi işinin eş adıyla ve saç rengiyle tanınır (denetimin 308 filmi)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const savasci = { ad: "warrior", tarif: "a tall man of about forty, long black topknot, scarred cheek, wearing dark red lacquered armor" }, kesis = { ad: "monk", tarif: "a thin man of about thirty, shaved head, wearing a black robe and rope belt" };
+  const kiz = { ad: "girl", tarif: "a girl of about eight, two black braids, wearing a yellow dress and sandals" }, kralice = { ad: "empress", tarif: "a tall woman of about thirty, black hair under a gold crown, wearing a purple silk robe" };
+  const yegen = { ad: "niece", tarif: "a girl of about sixteen, long red braid, freckled face, wearing a yellow raincoat" }, kaptan = { ad: "captain", tarif: "a stocky man of about fifty, bald head, wearing a black wool coat and white cap" };
+  bak("A Japanese tea master of seventy-eight, a tiny woman with a white bun, wearing a grey kimono and white socks", [savasci], { "The man in armor bows.": "2", "She pours the tea.": "", "The man takes the bowl with both hands.": "2", "The swordsman lowers his head.": "2", "The warrior's armor stands in the corner.": "" });
+  bak("A Byzantine bell ringer of sixty-six, hunched, half deaf, a grey beard, wearing a brown wool robe", [kesis, kiz], { "The churchman holds the ladder.": "2", "The ringer pulls the rope with his whole weight.": "", "The girl claps.": "3", "She covers her ears.": "3", "The priest nods.": "2", "The priest's letter lies on the step.": "" });
+  bak("A Byzantine mosaic master of sixty-eight, nearly blind, white hair, wearing a grey tunic and leather sandals", [kralice], { "The master feels the wall with his fingertips.": "", "The crowned woman guides it.": "2", "He sets the last gold stone.": "", "She smiles.": "2" });
+  bak("A lighthouse keeper, about sixty, white beard, wearing a navy sweater and rubber boots", [yegen, kaptan], { "The redhead snatches the matches and runs up.": "2", "The red paint peels from the rail.": "", "The keeper throws the rope.": "", "The blonde waves from the pier.": "" });
+  // Eş ad kahramanın kendi işiyse ya da saç rengi ikisinde de varsa söz kimseye yazılmaz.
+  bak("A fisherman, about seventy, white beard, wearing a yellow raincoat", [{ ad: "angler", tarif: "a young man of about twenty, short black hair, wearing a green vest and waders" }], { "The fisherman lowers the net.": "", "The angler laughs.": "2" });
+  bak("A baker, about thirty, a woman with long red hair, wearing a white apron", [yegen], { "The redhead opens the oven.": "", "The girl carries the tray.": "2" });
+});
+
+test("adı hiç anılmayan hayvan uzvuyla, iki kişilik filmde öteki kişi kadrajıyla tanınır; tarifsiz üçüncü kişi ya da başka hayvan varsa kimse eklenmez (denetimin 123-125. turu)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const KAPTAN = "A whaling captain, about fifty, grey beard, wearing a navy wool coat and black boots", BEKCI = "A museum guard, about fifty, grey moustache, wearing a navy uniform and black shoes";
+  const kalamar = { ad: "giant squid", tarif: "a giant red squid with two huge yellow eyes, eight thick arms and two long pale tentacles" }, dinozor = { ad: "baby dinosaur", tarif: "a dog-sized green baby dinosaur with round amber eyes and a short tail" };
+  const fok = { ad: "seal", tarif: "a young grey seal with huge black eyes, long whiskers and two broad front flippers" }, cocuk = { ad: "boy", tarif: "a boy of about nine, short brown hair, wearing a red jacket, blue jeans and white sneakers" };
+  bak(KAPTAN, [kalamar], { "A huge eye opens in the dark water.": "2", "A tentacle curls around the mast.": "2", "The creature sinks.": "2", "He swings the axe.": "", "He keeps an eye on the horizon.": "", "Medium shot at eye level, the captain's eyes wide.": "", "The tail of the rope snaps.": "" });
+  bak(BEKCI, [dinozor], { "The little creature sneezes.": "2", "He kneels and offers a biscuit to the tiny visitor.": "2", "He locks the gate.": "", "The visitor's chair stands empty.": "" });
+  // Hiç tanınmadıysa kuyruğu ya da gözü yeter; tanındıysa yetmez, "the tail of the kite" onun olmayabilir.
+  bak(BEKCI, [dinozor], { "He locks the gate.": "", "A short green tail slips behind the crate.": "2", "He lifts the lamp.": "" });
+  // Fok hayvandır: adı anılmayan sahnede insan zamiriyle çağrılmaz, yüzgeciyle tanınır.
+  bak(BEKCI, [fok, cocuk], { "The seal rolls onto its back.": "2", "A flipper slaps the wet floor.": "2", "The boy claps.": "3", "He locks the gate.": "" });
+  const USTA = "A chess master of seventy, white beard, wearing a brown wool coat and grey trousers", rakip = { ad: "rival", tarif: "a thin man of about forty, black hair, round glasses, wearing a navy suit and a white shirt" };
+  bak(USTA, [rakip], { "He makes his move. The other leans forward.": "2", "He moves the knight. Medium wide shot, both of them whole in the frame.": "2", "One hand holds the cup. The other trembles.": "", "He picks one pawn. The other falls.": "", "He stares at the board.": "" });
+  bak(USTA, [rakip], { "He makes his move. The other leans forward.": "", "He moves the knight. Medium wide shot, both of them whole in the frame.": "", "A waiter brings tea.": "" });
+  bak(USTA, [rakip], { "He strokes the horse. Medium wide shot, both of them whole in the frame.": "", "The rival nods.": "2" });
+});
+
+test("işinin adında geçen eşya kahramanın kendisi sayılmaz, tarifi filmde kalır: piyano taşıyıcısı, saat onarıcısı (denetimin 125. turu)", () => {
+  const tarif = (ad) => `an old black upright ${ad} with a cracked side panel and two brass pedals`;
+  const esyasi = (ad, karakter) => olc({ ...paket([0, 1, 2].map((i) => `The ${ad} stands in the middle of the yard. ${ILK[i]}`)), karakter, ikinci: null, ucuncu: null, nesne: { ad, tarif: tarif(ad) } }, "Taşıyıcı ağır yükü tek başına taşır");
+  const yaz = (x) => JSON.stringify(x);
+  assert.match(yaz(esyasi("piano", "A deaf piano mover, about fifty, thick neck, wearing a grey vest and brown boots")), /Key object: the piano/);
+  assert.match(yaz(esyasi("clock", "An old clock repairer, about seventy, round glasses, wearing a black waistcoat")), /Key object: the clock/);
+  assert.doesNotMatch(yaz(esyasi("piano", "A small white piano with a cracked lid and four thin wooden legs")), /Key object: the piano/);
+});
+
+test("fok, sırtlan, öküz, yılan balığı, mamut gibi hayvanlar da hayvan sayılır; balmumu mühür, inşaat vinci ve hayvanla çalışan kişi sayılmaz", () => {
+  for (const x of "seal,hyena,ox,yak,eel,porcupine,skunk,trout,goldfish,clownfish,narwhal,wasp,mosquito,mammoth,unicorn,triceratops,puma,wildcat,ibex,marmot,mongoose,condor,ram,calf,cobra,python,axolotl,starfish,shrimp,seal pup,ox calf".split(",")) assert.ok(hayvanMi(`A small grey ${x} with bright dark eyes`), x);
+  assert.ok(hayvanMi("A tall white crane with a black neck and grey wings"));
+  for (const x of ["A red wax seal with a crest", "A yellow construction crane with a steel hook", "A fly fisherman with a grey beard", "A crane operator in a yellow helmet", "A cricket player in white", "A swift, agile boy with black hair", "A mammoth ship with three masts", "A puma trainer in a red coat", "A mammoth hunter in furs", "A woman with a mole on her cheek"]) assert.ok(!hayvanMi(x), x);
 });
