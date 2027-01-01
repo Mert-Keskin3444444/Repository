@@ -467,7 +467,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
         ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
-        ozel = re.sub(r"\b(?:the (?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
     if _insan(bas):         # "He feeds the baby elephant", "the guard dog barks": hayvandır, kişi sayısı değişmez
         ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)
@@ -539,6 +539,9 @@ def _ikiz_sorulari(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str
     turler = [x for x in tur.split() if x in _TURLER or x in k.YAVRU]
     benzer = next((adlar.split() for *_, adlar in k.HAYVANLAR if set(turler) & set(adlar.split())), [])
     metin = " ".join([*k._dunya(k._cumleler(bas)), ozel, ikinci])
+    # "He and his sister follow the dog": kız kardeş insandır, ikinci bir köpek değil
+    if ikinci and _insan(ikinci) and (yakin := set(re.findall(r"\b(?:mother|father|parent|sibling|brother|sister|twin|rival|partner|companion|mate)\b", ikinci.lower()))):
+        metin = re.sub(rf"\b(?:{'|'.join(yakin)})s?\b", " ", metin, flags=re.I)
     # Kahramanın kendisi: "the small hatchling", "the dragon"
     adlari = "|".join(x for x in re.findall(r"\w+", k._ad_obegi(bas).lower()) if x not in ("a", "an", "the"))
     metin = re.sub(rf"\b(?:the|this|its|his|her)\s+(?:(?!(?:{_BASKA_CANLI}|other|second)\b)[\w-]+\s+){{0,3}}?(?:{adlari})(?:\s+(?:{adlari}))*\b", " ", metin, flags=re.I)

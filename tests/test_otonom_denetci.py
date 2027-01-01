@@ -2470,7 +2470,7 @@ def test_ikizler_ve_yeni_evliler_kendileridir():
     ikiz = "Two brothers, 8-year-old twin boys with curly red hair, both wearing blue overalls. A dusty attic."
     assert not d._baskasi(ikiz, "The twins push the lid open. Both kids laugh.") and d._baskasi(ikiz, "A man opens the door.")
     assert not d._baskasi("A bride, a woman in her 20s, wearing a white dress. A village square.", "The newlyweds dance.", "the groom, a man in his 20s, wearing a dark blue suit.")
-    for ikisi in ("The two of them dance slowly.", "Both of them laugh.", "The pair of them wave."):
+    for ikisi in ("The elderly couple sit side by side.", "The two of them dance slowly.", "Both of them laugh.", "The pair of them wave."):
         assert not d._baskasi("A bride, a woman in her 20s, wearing a white dress. A village square.", ikisi, "the groom, a man in his 20s, wearing a dark blue suit."), ikisi
 
 
@@ -2489,3 +2489,11 @@ def test_tek_cocuk_kahraman_cocuk_diye_anilinca_sayilir(olay):
 def test_iki_yaslinin_birlikte_anilmasi_baska_kisi_degildir():
     bas, yan = "An elderly man in his 70s, wearing a green sweater. A workshop.", "the old friend, an elderly man in his 70s, wearing a cap."
     assert not d._baskasi(bas, "Both elders laugh. The two old friends hug.", yan)
+
+
+def test_kiz_kardes_ikinci_kopek_sayilmaz():
+    """"He and his sister follow the dog": "sister" hayvanın kardeşi sanılıp tek köpek sorusu düşüyordu (1 Ocak)."""
+    bas, kiz, kopek = "A man in his 30s, wearing a beige shirt. A maze of stone alleys.", "the sister, a woman in her 20s, wearing a white blouse.", "the dog, a scruffy brown terrier."
+    sorular = [s[1] for s in d.sahne_sorulari(bas, "He and his sister follow the dog through the alley.", kiz, "", "", kopek) if s[0] == "ikiz"]
+    assert sorular == ["Can you see more than one dog in this image?"]
+    assert not [s for s in d.sahne_sorulari(bas, "The dog plays with another dog.", kiz, "", "", kopek) if s[0] == "ikiz"]

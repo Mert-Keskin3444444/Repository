@@ -988,7 +988,8 @@ def aletle_isler(metin: str) -> str:
 _MASA = re.compile(r"\b(?:a|an|the)\s+((?:(?!(?:and|of|on|in|with|near|beside|under|behind)\b)[\w-]+\s+){0,3}?(?:workbench|worktable|work\s+table|table|desk))\b(?!\s+(?:lamp|clock|legs?|edge|cloth|top))", re.I)
 _MASADA_YAPAR = re.compile(r"^(?P<o>He|She)\s+(?:(?:[\w-]+ly|then)\s+){0,2}(?:glues|brushes|dabs|smears|spreads|applies|sews|stitches|threads|stuffs|sands|oils|trims|polishes|unscrews|screws|winds|wraps|ties|knots|patches|"
                            r"solders|files|scrapes|varnishes|paints|fits|attaches|fastens|inserts|carves|whittles|engraves|mends|repairs|fixes|darns|tapes|presses|pinches|pokes|punches|snips|cuts|restores|assembles|"
-                           r"(?:pushes|pulls|draws|passes|runs|works)\s+(?:a|the)\s+(?:[\w-]+\s+){0,3}?(?:needle|awl|thread)|takes\s+(?:the|his|her)\s+(?:[\w-]+\s+){1,4}?apart|(?:takes|pulls|pries)\s+apart)\b", re.I)
+                           r"(?:pushes|pulls|draws|passes|runs|works)\s+(?:a|the)\s+(?:[\w-]+\s+){0,3}?(?:needle|awl|thread)|cleans(?=\s+(?:the|an?)\s)|rebuilds|dismantles|disassembles|"
+                           r"removes(?=\s+[^.]*?\s+from\s+(?:the|his|her)\s)|takes\s+(?:the|his|her)\s+(?:[\w-]+\s+){1,4}?apart|(?:takes|pulls|pries)\s+apart)\b", re.I)
 _DURUSU_VAR = re.compile(r"\b(?:sits?|sitting|seated|stands?|standing|kneel\w*|crouch\w*|squat\w*|lies|lying|walk\w*|runs?|climb\w*|lap|knees?|floor|ground|grass|stool|chair|bed|sofa|ladder|workbench|worktable|table|desk|counter|"
                          r"wall|window|door|outside|horse|deck|street|garden|field|(?:his|her|its|their|[\w-]+['’]s)\s+(?:[\w-]+\s+)?(?:neck|arm|leg|foot|feet|shoulders?|waist|wrist|head|back))\b", re.I)
 _MASAYA_SIGAR = re.compile(r"\b(?:cane|walking\s+stick|crutch|umbrella|parasol|kite|doll|toy|bear|puppet|marionette|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|teapot|kettle|jug|vase|bowl|cup|plate|pot|lantern|lamp|"
@@ -1055,7 +1056,8 @@ def tezgahta(metin: str) -> str:
             return x
         ad, olay = esya[1].strip(), " ".join(y for y in c[i:] if not re.search(r"\b(?:shot|close-?up|lens)\b", y, re.I))
         masa = next((y for z in c[1:i] if not re.match(r"(?:Key object|(?:Second|Third) character)\b", z) for y in _MASA.findall(z)), "")
-        if not masa or not re.search(rf"\b{re.escape(ad.split()[-1])}\b", c[i], re.I) or _DURUSU_VAR.search(olay.replace(ad, " ")) or re.search(r"\bwearing\b", c[i]):
+        icinden = re.search(r"\bremoves\b.*?\bfrom\s(.*)", c[i], re.I)          # "removes the cylinder from the music box" eşyanın içindendir, "removes the coat from the hook" değil
+        if not masa or not re.search(rf"\b{re.escape(ad.split()[-1])}\b", icinden[1] if icinden else c[i], re.I) or _DURUSU_VAR.search(olay.replace(ad, " ")) or re.search(r"\bwearing\b", c[i]):
             return x
         onun = ("his", "her")[m["o"].lower() == "she"]
         c.insert(i + 1, f"{m['o']} sits at the {masa}, the {ad} lying on it right under {onun} hands.")

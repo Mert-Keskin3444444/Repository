@@ -111,6 +111,8 @@ def test_bel_ustu_karede_yerde_duran_esyanin_yarim_cumlesi_kalmaz():
     ("the nurse, a woman in her 30s, wearing a uniform.", "The lady helps him.", "The nurse helps him."),
     ("the lamb, a tiny white newborn lamb.", "He wraps the baby in his cloak. The animal sleeps.", "He wraps the lamb in his cloak. The lamb sleeps."),
     ("the robot, a small round white robot with one blue eye.", "The machine rolls next to him.", "The robot rolls next to him."),
+    ("the dog, a scruffy brown terrier.", "The pup wags its tail. The terrier digs.", "The dog wags its tail. The dog digs."), ("the bear, a huge brown bear.", "The cub hides behind the bear.", "The cub hides behind the bear."),
+    ("the dog, a scruffy brown terrier.", "The hound barks at the hounds.", "The hound barks at the hounds."),
     # Başka çocuk, çoğul, hayvan yavrusu ve adın kendisi değişmez
     ("the grandson, a 5-year-old boy, wearing a shirt.", "Another child waves at the child.", "Another child waves at the child."),
     ("the baby, a newborn infant, wrapped in a cloth.", "The children sing to her.", "The children sing to her."),
@@ -3017,6 +3019,7 @@ def test_ikinci_kisi_aile_ve_meslek_adiyla_da_odur(bas, ikinci, once, sonra):
     ("A bald eagle keeper, a man in his forties with short grey hair, wearing a green vest.", " with short grey hair"), ("A girl with two brown braids, wearing a coat.", " with two brown braids"),
     ("A nurse with a tight blond bun, wearing a dress.", " with a tight blond bun"), ("A little girl of six with brown pigtails, wearing a coat.", " with brown pigtails"),
     ("An old man with short grey hair and a thick white beard, wearing a coat.", " with short grey hair"), ("A man with a bald head and a long red beard, wearing a kilt.", " with a bald head"),
+    ("An explorer, a woman in her 20s, freckled face, red braid, wearing a shirt.", " with a red braid"), ("A woman, auburn afro, wearing a coat.", " with an auburn afro"),
     ("the little girl, a 6-year-old girl, two brown pigtails, wearing a yellow coat.", " with two brown pigtails"), ("the boy, a small boy, one long black braid, wearing a vest.", " with one long black braid"),
     ("the baker, an old man eating a bun, wearing an apron.", ""), ("A woman wearing a coat with a braid on the sleeve.", "")])
 def test_iki_kisilik_cumle_kazinmis_basi_soyler(tarif, basi):
@@ -4329,7 +4332,7 @@ def test_fil_ve_robotla_insan_dizden_yukari_cizilir(kahraman, genis):
 
 def test_beden_sifati_sacin_onune_yazilmaz():
     m = k.sahne_promptu("A samurai of forty, stocky, black topknot, wearing a dark blue kimono. A snowy grove.", "The samurai faces the rival. A wide shot.", "Film look.", k.KIMLIK, DUELLO_RAKIBI)
-    assert "with black topknot in a dark blue kimono" in m and "stocky, black topknot in" not in m
+    assert "with a black topknot in a dark blue kimono" in m and "stocky, black topknot in" not in m
 
 
 def test_hayvanli_sahnede_yuzun_insan_oldugu_soruyla_sorulur():
@@ -4487,3 +4490,12 @@ def test_sinira_sigmayan_metinde_mekanin_adi_kalir():
     metin = k.sahne_promptu(bas, sahne, "Real live-action fantasy film frame, soft natural backlight, real costume fabric and creature detail, true-to-life colors, film grain.", k.KIMLIK, cin, lamba)
     assert "Interior of a vast, ancient sand-filled cavern" in metin and len(metin) <= k.PROMPT_HARF
     assert "The tunnel lies on the left" in metin          # önce sahnenin aynen söylediği lamba cümlesi düşer
+
+
+@pytest.mark.parametrize("nesne, olay, var", [
+    ("the dough, a large soft ball of pale dough", "She slides the baked loaf out of the oven.", False), ("the dough, a large soft ball of pale dough", "She shapes the dough into a loaf.", True),
+    ("the dough, a large soft ball of pale dough", "She wipes her hands.", True), ("the clay, a wet lump of brown clay", "He lifts the finished vase to the light.", False),
+    ("the yarn, a ball of blue yarn", "She wraps the scarf around the boy.", False), ("the bell, a small bronze bell", "He rings it under the tree.", True)])
+def test_donusen_esya_yeni_halinin_yaninda_durmaz(nesne, olay, var):
+    sahne = f"A baker, a woman in her 50s, wearing a blue apron. Interior of an old bakery with a tree at the door. Key object: {nesne}. {olay} Medium wide shot, eye-level."
+    assert bool(k.nesne_ayir([sahne])[1][0]) is var
