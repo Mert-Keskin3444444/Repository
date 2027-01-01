@@ -812,15 +812,33 @@ def gurlemesiz(metin: str) -> str:
 
 
 # "His breath fogging" diyen yakın plan karesinde yüzü örten yoğun duman çizildi, klip bununla başladı (3fx2t8g5).
-_NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|their|the\s+[\w-]+['’]s)\s+)?(?:[\w-]+\s+)?breaths?\s+(?:(?:is|are|comes?|coming|hangs?|hanging|rises?|rising)\s+)?"
+_NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|their|the\s+[\w-]+['’]s)\s+)?(?:[\w-]+\s+)?breath(?:s|ing)?\s+(?:(?:is|are|comes?|coming|hangs?|hanging|rises?|rising)\s+)?"
                     r"(?:(?:\w+ly|out|in|thick|pale|white|small|short|faint)\s+)*(?:(?:fogg?|steam|mist|smok|billow|condens|whiten)(?:e?s|ing|e)?\b|(?:cloud|plum|puff)(?:e?s|ing)?\b(?!\s+(?:the|his|her|its|an?)\b)|"
                     r"(?:form|turn)(?:s|ing)\s+(?:[\w-]+\s+){0,3}(?:clouds?|plumes?|mist|fog|steam|vapou?r)\b|visible\b)[^,.;!?]*", re.I)
 
 
+# "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede
+# verilen nefes inen omuzdur. Eline, cama, ateşe üfleyen, duman çıkaran ve hayvan olduğu gibi kalır.
+_VERILEN_NEFES = re.compile(r"\b(?:(?P<e>exhal(?:es|ing)|breath(?:es|ing)\s+out)(?:\s+(?:(?:a|an|one|his|her)\s+)?(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?|air)\b|(?:\s+\w+ly\b){0,2}(?:\s+(?:in|with)\s+relief\b)?)|"
+                            r"(?P<l>let(?:s|ting)\s+out|releas(?:es|ing)|blow(?:s|ing)\s+out)\s+(?:a|an|one|his|her)\s+(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?)\b)(?:\s+of\s+relief\b)?"
+                            r"(?!\s+(?:(?:[\w-]+,?\s+){0,4}?(?:smoke|fire|flames?|steam|bubbles?|breaths?)|on|onto|into|over|against|at|across)\b)", re.I)
+
+
+def _omzu_iner(c: str) -> str:
+    kim = re.search(r"\b(he|his|she|her)\b", c, re.I)
+    if not kim or re.search(r"\b(?:smok\w*|cigar\w*|pipe|hookah)\b", c, re.I):
+        return c
+    onun = "his" if kim[1].lower() in ("he", "his") else "her"
+    return _VERILEN_NEFES.sub(lambda m: f"{'lowering' if re.match(r'(?:exhaling|breathing|letting|releasing|blowing)', m[0], re.I) else 'lowers'} {onun} shoulders", c, count=1)
+
+
 def dumansiz(metin: str) -> str:
     """Kare metninden nefesin buharını çıkarır."""
-    if not re.search(r"\bbreaths?\b", metin, re.I):
+    if _VERILEN_NEFES.search(metin):
+        metin = " ".join(map(_omzu_iner, _cumleler(metin)))
+    if not re.search(r"\bbreath(?:s|ing)?\b", metin, re.I):
         return metin
+    metin = re.sub(r"\b(breath(?:ing)?\s+is\s+[\w-]+)\s+and\s+visible\b(?:\s+in\s+the\s+(?:[\w-]+\s+){0,2}?air)?", r"\1", metin, flags=re.I)
     cumleler = []
     for c in _cumleler(metin):
         parcalar = re.split(r"(?<=[,;])\s+", c)
@@ -829,6 +847,8 @@ def dumansiz(metin: str) -> str:
             cumleler.append(c)
         elif kalan:
             y = re.sub(r"[\s,;.!?]+$", "", re.sub(r"^and\s+", "", " ".join(kalan), flags=re.I))
+            kim = re.match(r"(?:his|her|its)\b", c, re.I)
+            y = f"{kim[0]} {y[:1].lower()}{y[1:]}" if kim and re.match(r"(?:eyes|gaze|jaw|brows?|mouth|lips|teeth|fists?|hands?|shoulders)\b", y, re.I) else y
             cumleler.append(y[:1].upper() + y[1:] + (c[-1] if c[-1] in ".!?" else ""))
     return " ".join(cumleler) or metin
 
@@ -1414,19 +1434,35 @@ _SONRA_IKISI = re.compile(r"\b(?:and|as|while|until|then|before)\s+they\s+(?:\w+
                           r"hold\s+hands|cheer|celebrate|sit|walk|run|stand|look\s+at\s+each|share|sing|eat|drink|wave|watch)\b", re.I)
 _HAYVAN_YAPAR = (r"sniff|lick|bark|howl|growl|purr|roar|nuzzle|nudge|wag|jump|leap|run|walk|trot|sit|lie|sleep|curl|climb|follow|eat|drink|look|stare|watch|tilt|lift|lower|rest|press|swim|fly|land|perch|hop|chase|"
                  r"snatch|steal|grab|drop|drag|pull|bring|lead|guard|stand|stop|turn|crouch|creep|sneak|snuggle|lean|paw")
-_USTUNDEKI = r"(?:pin|hem|adjust|straighten|fasten|zip|button|unbutton|tie|lace|smooth|fix|brush|dust|lift)(?:s|es)?\s+(?:up\s+|off\s+)?(?:the\s+(?:hem|collar|sleeves?|train|veil|back|buttons?|ribbon)\s+of\s+)?{}\s+(?:[\w-]+\s+){{0,2}}?" \
-    r"(?:dress|gown|skirt|collar|sleeves?|tie|bow\s+tie|coat|jacket|shirt|vest|veil|scarf|necklace|hat|cap|hem|train|shoes?|boots?|shoelaces?|laces|uniform|costume|kimono|sash|belt|cloak)\b"
+_USTUNDEKI = r"(?:pin|hem|adjust|straighten|fasten|zip|button|unbutton|tie|lace|smooth|fix|brush|dust|lift|tuck|plump|fluff|change)(?:s|es)?\s+(?:up\s+|off\s+|in\s+)?(?:the\s+(?:hem|collar|sleeves?|train|veil|back|buttons?|" \
+    r"ribbon)\s+of\s+)?{}\s+(?:[\w-]+\s+){{0,2}}?" \
+    r"(?:dress|gown|skirt|collar|sleeves?|tie|bow\s+tie|coat|jacket|shirt|vest|veil|scarf|necklace|hat|cap|hem|train|shoes?|boots?|shoelaces?|laces|uniform|costume|kimono|sash|belt|cloak|blankets?|pillows?|quilt|bandages?|" \
+    r"sling|oxygen\s+mask)\b"
 _UZAKTA_ANAR = re.compile(r"\b(?:think|miss|remember|wait|dream|search|look(?:s|ing)?\s+for|call|phon|writ|letter|photo|portrait|picture|video|memor|voice|grave|imagin|gone|disappear|vanish)\w*", re.I)
 
 
 # "The goat grabs his hat and trots away. ||| She chases it down the steps", "The foal stumbles. ||| He strokes it" (1 Ocak): bir önceki sahnede anılan hayvan bu sahnede yalnız "it" ise karede yoktu
-_ONU_SEVER = re.compile(r"\b(?:(?:chas|strok|cuddl|pet|pat|hug|feed|calm|rid|sooth|sadd?l|groom|milk|sheer|comfort|kiss|tam)(?:e?s|les|es|ing|ting)?|(?:run|rush|race|hurr|sprint|dash|call|crawl)\w*\s+(?:after|to|toward|towards)|"
+# "whispers in its ear and gives it a carrot", "throws it a piece of his sandwich", "the squire rides on its back" (eşekli, köpekli, atlı uydurma filmler, 1 Ocak): hayvan karede yoktu
+_ONA_VERIR = re.compile(r"\b(?:giv|feed|throw|toss|offer|bring|hand|buy|show)(?:s|es)\s+it\s+(?:an?|the|some|his|her|their)\s+(?:[\w-]+\s+){0,3}?(?:carrots?|food|fish|bread|meat|milk|water|sandwich|bone|apples?|hay|oats|"
+                        r"seeds?|nuts?|grain|treats?|"
+                        r"cookies?|cheese|drink|bath|hug|kiss|pat|name|scratch|pieces?|crumbs?|sugar|ball|stick|leaf|grass|corn|berr(?:y|ies)|sausage)\b|"
+                        r"\bits\s+(?:[\w-]+\s+)?(?:ears?|fur|mane|muzzle|nose|paws?|belly|hoof|hooves|beak|feathers|snout|forehead|chin|cheeks?|eyes)\b|\b(?:rid|sit|climb|jump|get|hop)\w*\s+(?:up\s+)?(?:on|onto)\s+its\s+back\b|"
+                        r"\b(?:strok|pat|pet|kiss|scratch|rub|bandag|comb)\w*\s+its\s+(?:[\w-]+\s+){0,2}?(?:neck|head|back|side|wings?|tail|face|legs?|feet|foot|wounds?)\b|"
+                        r"^it\s+(?:\w+ly\s+)?(?:eat|drink|sniff|lick|bark|howl|growl|purr|roar|nuzzle|nudge|wag|blink|nod|smile|yawn|snuggle|curl|chew|nibble|limp|trot|gallop|hop|whimper|whine|meow|chirp|bleat|neigh|grin|giggle|wave)s\b|"
+                        r"^(?:he|she|they|the\s+(?:[\w-]+\s+){1,2}?)\s*(?:walk|run|rid|kneel|sit|stand|li|sleep|crouch|play|danc)(?:e?s|ies)?\s+(?:down\s+)?(?:beside|next\s+to|with|alongside|behind)\s+it\b", re.I)
+# "The boy pulls the lamb out. ||| The boy carries it on his shoulders": taşınan, son anılan hayvandır
+_ONU_TASIR = re.compile(r"\b(?:carr(?:y|ies)|holds?|cradles?|lifts?|rocks|warms|dries|washes|bathes|wraps|covers|leads|guides|rescues)\s+it\b|\b(?:lays|puts|sets|places)\s+it\b[^.,;]*\b(?:lap|arms|shoulders?|bed|nest|crib)\b", re.I)
+_ONU_SEVER = re.compile(r"\b(?:(?:chas|strok|cuddl|pet|pat|hug|feed|calm|rid|sooth|sadd?l|groom|milk|sheer|comfort|kiss|tam)(?:e?s|les|le|es|e|ing|ting)?|(?:run|rush|race|hurr|sprint|dash|call|crawl)\w*\s+(?:after|to|toward|towards)|"
                         r"(?:scratch|rub|tickl)\w*\s+(?=it\s+(?:behind|under|on))|(?:wrap|throw|put)\w*\s+(?:his|her|both)\s+arms\s+around)\s+it\b(?!\s+(?:into|onto|through|open|shut)\b)", re.I)
 
 
 def onunki(olay: str, onceki: str, yan: str) -> bool:
     """Olay, önceki sahnede anılan hayvanı "it" diye mi anlatıyor?"""
-    return bool(re.search(rf"\bthe\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yan))}\b", onceki, re.I) and _ONU_SEVER.search(olay))
+    son = list(re.finditer(rf"\bthe\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yan))}\b(?!['’])", onceki, re.I))
+    if not son:
+        return False
+    return bool(_ONU_SEVER.search(olay) or _ONA_VERIR.search(olay) or _ONU_TASIR.search(olay) and not re.search(
+        r"\b(?:the|an?|his|her|its)\s+\w+", re.sub(r"\b(?:out\s+of|from|into|onto|in|on|under|behind|over|at|to|through|near|across|down|up|off|between)\s+(?:the|an?|his|her|its)\s+\w+", " ", onceki[son[-1].end():], flags=re.I), re.I))
 
 
 def onunla(bas: str, yan: str, olay: str) -> bool:
@@ -1454,13 +1490,14 @@ def onunla(bas: str, yan: str, olay: str) -> bool:
         beden = rf"{onun}\s+(?:legs|knees|feet|shoulders|lap|hands?)"
         # "closes the door behind him", "the flour falls around him" kendisidir: yalnız fiilin hemen ardındaki zamir ötekini gösterir
         if re.match(rf"{o}\b(?:[^.]*?\b(?:and|then)\s+|\s+)(?:\w+ly\s+)?[a-z]+s\s+{onu}", olay, re.I) or re.search(
-                rf"^{o}\b[^.]*?\b(?:kiss(?:es)?\s+{onun}\s+(?:forehead|cheeks?|hands?)|kneels?\b[^.]*\b(?:around|over|on)\s+{beden})\b", olay, re.I):
+                rf"^{o}\b[^.]*?\b(?:kiss(?:es)?\s+{onun}\s+(?:forehead|cheeks?|hands?)|(?:pats|claps|slaps|squeezes|taps)\s+{onun}\s+(?:shoulders?|back|hands?)|kneels?\b[^.]*\b(?:around|over|on)\s+{beden})\b", olay, re.I):
             return not _baskasi(bas, olay, yan)
     once = m[0] if (m := re.match(r".*?(?=\b(?:and|as|while|until|then|before)\s+they\b)", olay, re.I)) else ""
     cogul_ozne = re.search(r"\b(?:the|two|three|his|her|some|many)\s+(?:[\w-]+\s+){0,2}?(?!(?:his|is|as|was|has|this|its)\b)[a-z]+s\s+(?![\w-]*s\b)[a-z]+", once, re.I)           # "The dogs bark and they run"
     ikili = (_IKISI_ARADA.search(olay) or _SONRA_IKISI.search(olay) and not cogul_ozne) and not (_HAYVAN_ADI | YAVRU) & set(re.findall(r"[a-z]+", olay.lower()))         # "She tickles her, they both laugh"
     ustunde = zamir and re.search(_USTUNDEKI.format("her" if kiz else "his"), olay, re.I)
-    gosterir = re.match(rf"{'he' if kiz is False and oglan else 'she'}\s+(?:\w+ly\s+)?(?:shows?|hands?|gives?|passes|offers?|tells?)\s+(?:him|her)\b", olay, re.I)        # "She shows him a photo"
+    gosterir = re.match(r"(?:he|she)\s+(?:\w+ly\s+)?(?:shows?|hands?|gives?|passes|offers?|tells?|reads?)\s+(?:(?:him|her)(?=\s+(?:the|an?|his|her|some)\b)|(?:the|an?|his|her)\s+[^.,;]{1,40}?\s+to\s+(?:him|"
+                        r"her)\b)", olay, re.I)        # "She shows him a photo"
     resimsiz = re.sub(r"\b(?:an?|the|his|her|their)\s+(?:[\w-]+\s+){0,5}?(?:photo\w*|portrait|picture|drawing)\b(?:\s+of\s+[^.!?]*)?", "it", olay, flags=re.I) if gosterir else olay
     # "The audience claps, he watches her from behind the curtain" (1 Ocak): salondaki kalabalık, "he" denen hademeyi sahneden düşürüyordu
     resimsiz = re.sub(r"\bthe\s+(?:whole\s+|entire\s+)?(?:audience|crowd|orchestra|class|jury)\b", "it", resimsiz, flags=re.I) if zamir else resimsiz
@@ -4802,6 +4839,7 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
     import otonom_gercek
 
     ozel = tek_olcek(ozel, bas)
+    nesne = onarilmis(nesne, ozel)
     no, yakin = _kadraj_no(ozel, bas), "outside the frame" in kadraj(ozel, bas)
     if no != AYRINTI:
         bas, ozel, ikinci = cikani_yaz(bas, ozel, ikinci)
@@ -4860,12 +4898,36 @@ def hayvansiz(ozel: str, hayvanlar: list[str]) -> str:
     return " ".join(kalan)
 
 
+# "the coat, a small red wool child's coat with one missing button": düğmesi dikilip "the finished red coat" diye kaldırılan mont final karesinde yine eksik düğmeliydi,
+# "the mended fishing net" ortası delik çizildi (1 Ocak, d2 ve 200. prova). Eşyanın fotoğrafı ilk hâlidir; onarıldığını söyleyen sahnede hasarı tarifinden düşer, bütün olduğu yazılır.
+_ONARIK = r"(?:mended|repaired|fixed|restored|finished|completed|healed|patched(?:-up)?|rebuilt|reassembled|renewed)"
+_HASARLI = r"(?:missing|broken|cracked|torn|ripped|chipped|shattered|split|snapped|bent|frayed|loose|lost|detached|dented)"
+_HASAR_EKI = re.compile(rf",?\s+with\s+(?:(?:an?|one|two|its|some|several)\s+)?(?:(?:single|small|thin|long|deep|large|jagged|big|fine|tiny|visible)\s+)*(?:{_HASARLI}(?:\s+[\w-]+){{1,2}}|(?:hole|tear|crack|rip|gash|chip|split)s?\b[^,.;]*|"
+                        rf"one\s+(?:ear|eye|arm|leg|wing|wheel|sleeve|handle))(?=[,.;]|\s+and\b|$)|,\s+{_HASARLI}\s+(?:in|at|on|along|down|near|across|right)\b[^,.;]*|(?<=\s)(?:{_HASARLI},?\s+)(?=[a-z])", re.I)
+
+
+def onarilmis(tarif: str, ozel: str) -> str:
+    """Ana eşyanın bu sahnedeki tarifi: sahne onarılmış anlatıyorsa hasarı düşmüş, "now mended, whole and complete" eklenmiş, değilse olduğu gibi."""
+    ad, _, geri = tarif.partition(",")
+    son_soz = re.escape(ad.strip().split()[-1]) if ad.strip() else ""
+    if not son_soz or not geri or not _HASAR_EKI.search(f",{geri}") or not re.search(
+            rf"\b{_ONARIK}\s+(?:[\w-]+\s+){{0,3}}?{son_soz}\b|\b(?:whole|complete|intact)\s+again\b|\bgood\s+as\s+new\b|"
+            rf"\b{son_soz}\s+(?:is|looks|hangs|stands|lies)\s+(?:(?:now|finally|already|once\s+more)\s+)?(?:whole|complete|{_ONARIK})\b", ozel, re.I):
+        return tarif
+    geri = " " + geri.strip()
+    geri = _HASAR_EKI.sub(lambda m: " with" if re.match(r",?\s+with\b", m[0]) and re.match(r"\s+and\s", geri[m.end():]) else "", geri)
+    geri = re.sub(r"\bwith\s+and\s", "with ", geri).strip().rstrip(" .,")
+    ad = re.sub(rf"(?<=\w)\s+{_HASARLI}(?=\s)", "", ad.strip(), count=1, flags=re.I)
+    return f"{ad}, {geri}, now mended, whole and complete."
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = (), ucuncu: str = "") -> str:
     """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
     kahramanın genel tarifi ve anılmayan mekân ayrıntısı düşer (referans görsel gösteriyor), sahnenin doku ve ön plan cümleleri
     düşer, en son kahramanın göz, saç ve giysisi."""
     ozel, bas = tek_olcek(ozel, bas), elindeki_esya(bas, ozel)
+    nesne = onarilmis(nesne, ozel)
     no, olcek = _kadraj_no(ozel, bas), kadraj(ozel, bas)
     if no == 0:
         olcek = OMUZ_IKILI if ikinci else olcek

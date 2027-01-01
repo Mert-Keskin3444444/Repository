@@ -1174,6 +1174,13 @@ _FIRINCI_TARIF = "the baker, a large man with a brown beard, wearing a white apr
     (_FIRINCI_TARIF, "1 The girl waves.", "2 The baker waves with both hands.", "2"),
     (_KOPEK_TARIF, "1 The girl waves.", "2 The dog drops the map on his head and they laugh.", "12"),
     (_KOPEK_TARIF, "2 The dog finds a bone.", "1 The girl picks it up.", "1"),
+    (_KOPEK_TARIF, "2 The dog sits down.", "1 The girl whispers in its ear and gives it a piece of bread.", "12"),
+    (_KOPEK_TARIF, "2 The dog stops.", "1 The girl carries it in her arms.", "12"),
+    (_KOPEK_TARIF, "2 The dog drops a bone.", "1 The girl carries it home.", "1"),
+    (_KOPEK_TARIF, "2 The dog limps.", "1 The girl walks beside it.", "12"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 They walk down the pier, the dog at their feet.", "12"),
+    (_KOPEK_TARIF, "1 The girl waves.", "2 He shows her the photo and the dog barks.", "12"),
+    (_FIRINCI_TARIF, "12 The girl hides behind the baker.", " He hands the letter to her and she reads it.", "1"),
     ("the baby, a baby wrapped in a white cloth.", "12 The girl hands the baby to him.", "2 He holds the baby and smiles, she stands beside him.", "12"),
 ])
 def test_uc_karakterli_filmde_zamirle_anilan_sahneye_yazilir(oteki, once, sahne, beklenen):
@@ -1186,3 +1193,23 @@ def test_uc_karakterli_filmde_zamirle_anilan_sahneye_yazilir(oteki, once, sahne,
     son = yeni.split(" ||| ")[1]
     assert "".join(no for no, t in (("1", _KIZ_TARIF), ("2", oteki)) if t in son) == beklenen
     assert son.count("Second character:") == bool(beklenen) and son.count("Third character:") == (len(beklenen) == 2) and eksik_yan(yeni) == yeni
+
+
+def test_kovalanan_hayvanin_ardindaki_iki_insan_sahnededir():
+    """"The fox snatches the map. ||| They chase it": kovalayan iki insan, tilki ise kaçandır; kardeş karede yoktu (uydurma film, 1 Ocak)."""
+    s = [_LIMAN.format(f"Second character: {_KOPEK_TARIF} The dog snatches his hat and runs up the stairs."), _LIMAN.format("They chase it over the wet stones."),
+         _LIMAN.format(f"Second character: {_KIZ_TARIF} The girl laughs.")]
+    son = eksik_yan(" ||| ".join(s)).split(" ||| ")[1]
+    assert _KOPEK_TARIF in son and _KIZ_TARIF in son and "They chase the dog over the wet stones." in son
+
+
+@pytest.mark.parametrize("yan, sahneler, sonuc", [
+    ("the foal, a newborn brown foal.", ["The foal falls into the straw.", "He strokes its wet neck and lifts it on its feet."], "He strokes the foal's wet neck and lifts it on its feet."),
+    ("the monster, a small furry purple monster with one eye.", ["The monster blinks at him.", "He offers it a cookie.", "It eats the cookie and purrs."], "The monster eats the cookie and purrs."),
+    ("the lamb, a small white lamb.", ["The lamb bleats.", "He opens the box and looks into it."], ""),
+    ("the girl, a girl of five.", ["The girl waves.", "He strokes its neck."], "")])
+def test_tek_hayvanli_filmde_it_diye_anilan_hayvan_yazilir(yan, sahneler, sonuc):
+    """"He strokes its wet neck" (tay), "It eats the cookie" (canavar): yalnız zamirle anılan hayvan karede yoktu (uydurma filmler, 1 Ocak)."""
+    once = [_LIMAN.format(f"Second character: {yan} {sahneler[0]}"), *map(_LIMAN.format, sahneler[1:])]
+    son = eksik_yan(" ||| ".join(once)).split(" ||| ")[-1]
+    assert (yan in son and sonuc in son) if sonuc else son == once[-1]
