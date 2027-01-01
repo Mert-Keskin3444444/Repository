@@ -11,8 +11,8 @@ import { sahneleriAyir } from "../video/telegram/istek.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `ucuncu_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler };\n");
-const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi };\n");
+const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const KONU = "Yaşlı balıkçı fırtınada torununu ve köpeğini kurtarmak için sandala atlar";
 const BALIKCI = "An old fisherman in his seventies, stout and stooped, with a thick white beard, pale grey eyes and deep wrinkles, wearing a mustard yellow waterproof jacket, dark wool trousers and black rubber boots";
@@ -697,4 +697,36 @@ test("kahramanın cinsi ara tanımından, sakalından ve kendi adının öznesin
   // Eş ad kahramanın kendi işiyse ya da saç rengi ikisinde de varsa söz kimseye yazılmaz.
   bak("A fisherman, about seventy, white beard, wearing a yellow raincoat", [{ ad: "angler", tarif: "a young man of about twenty, short black hair, wearing a green vest and waders" }], { "The fisherman lowers the net.": "", "The angler laughs.": "2" });
   bak("A baker, about thirty, a woman with long red hair, wearing a white apron", [yegen], { "The redhead opens the oven.": "", "The girl carries the tray.": "2" });
+});
+
+test("adı hiç anılmayan hayvan uzvuyla, iki kişilik filmde öteki kişi kadrajıyla tanınır; tarifsiz üçüncü kişi ya da başka hayvan varsa kimse eklenmez (denetimin 123-125. turu)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const KAPTAN = "A whaling captain, about fifty, grey beard, wearing a navy wool coat and black boots", BEKCI = "A museum guard, about fifty, grey moustache, wearing a navy uniform and black shoes";
+  const kalamar = { ad: "giant squid", tarif: "a giant red squid with two huge yellow eyes, eight thick arms and two long pale tentacles" }, dinozor = { ad: "baby dinosaur", tarif: "a dog-sized green baby dinosaur with round amber eyes and a short tail" };
+  const fok = { ad: "seal", tarif: "a young grey seal with huge black eyes, long whiskers and two broad front flippers" }, cocuk = { ad: "boy", tarif: "a boy of about nine, short brown hair, wearing a red jacket, blue jeans and white sneakers" };
+  bak(KAPTAN, [kalamar], { "A huge eye opens in the dark water.": "2", "A tentacle curls around the mast.": "2", "The creature sinks.": "2", "He swings the axe.": "", "He keeps an eye on the horizon.": "", "Medium shot at eye level, the captain's eyes wide.": "", "The tail of the rope snaps.": "" });
+  bak(BEKCI, [dinozor], { "The little creature sneezes.": "2", "He kneels and offers a biscuit to the tiny visitor.": "2", "He locks the gate.": "", "The visitor's chair stands empty.": "" });
+  // Hiç tanınmadıysa kuyruğu ya da gözü yeter; tanındıysa yetmez, "the tail of the kite" onun olmayabilir.
+  bak(BEKCI, [dinozor], { "He locks the gate.": "", "A short green tail slips behind the crate.": "2", "He lifts the lamp.": "" });
+  // Fok hayvandır: adı anılmayan sahnede insan zamiriyle çağrılmaz, yüzgeciyle tanınır.
+  bak(BEKCI, [fok, cocuk], { "The seal rolls onto its back.": "2", "A flipper slaps the wet floor.": "2", "The boy claps.": "3", "He locks the gate.": "" });
+  const USTA = "A chess master of seventy, white beard, wearing a brown wool coat and grey trousers", rakip = { ad: "rival", tarif: "a thin man of about forty, black hair, round glasses, wearing a navy suit and a white shirt" };
+  bak(USTA, [rakip], { "He makes his move. The other leans forward.": "2", "He moves the knight. Medium wide shot, both of them whole in the frame.": "2", "One hand holds the cup. The other trembles.": "", "He picks one pawn. The other falls.": "", "He stares at the board.": "" });
+  bak(USTA, [rakip], { "He makes his move. The other leans forward.": "", "He moves the knight. Medium wide shot, both of them whole in the frame.": "", "A waiter brings tea.": "" });
+  bak(USTA, [rakip], { "He strokes the horse. Medium wide shot, both of them whole in the frame.": "", "The rival nods.": "2" });
+});
+
+test("işinin adında geçen eşya kahramanın kendisi sayılmaz, tarifi filmde kalır: piyano taşıyıcısı, saat onarıcısı (denetimin 125. turu)", () => {
+  const tarif = (ad) => `an old black upright ${ad} with a cracked side panel and two brass pedals`;
+  const esyasi = (ad, karakter) => olc({ ...paket([0, 1, 2].map((i) => `The ${ad} stands in the middle of the yard. ${ILK[i]}`)), karakter, ikinci: null, ucuncu: null, nesne: { ad, tarif: tarif(ad) } }, "Taşıyıcı ağır yükü tek başına taşır");
+  const yaz = (x) => JSON.stringify(x);
+  assert.match(yaz(esyasi("piano", "A deaf piano mover, about fifty, thick neck, wearing a grey vest and brown boots")), /Key object: the piano/);
+  assert.match(yaz(esyasi("clock", "An old clock repairer, about seventy, round glasses, wearing a black waistcoat")), /Key object: the clock/);
+  assert.doesNotMatch(yaz(esyasi("piano", "A small white piano with a cracked lid and four thin wooden legs")), /Key object: the piano/);
+});
+
+test("fok, sırtlan, öküz, yılan balığı, mamut gibi hayvanlar da hayvan sayılır; balmumu mühür, inşaat vinci ve hayvanla çalışan kişi sayılmaz", () => {
+  for (const x of "seal,hyena,ox,yak,eel,porcupine,skunk,trout,goldfish,clownfish,narwhal,wasp,mosquito,mammoth,unicorn,triceratops,puma,wildcat,ibex,marmot,mongoose,condor,ram,calf,cobra,python,axolotl,starfish,shrimp,seal pup,ox calf".split(",")) assert.ok(hayvanMi(`A small grey ${x} with bright dark eyes`), x);
+  assert.ok(hayvanMi("A tall white crane with a black neck and grey wings"));
+  for (const x of ["A red wax seal with a crest", "A yellow construction crane with a steel hook", "A fly fisherman with a grey beard", "A crane operator in a yellow helmet", "A cricket player in white", "A swift, agile boy with black hair", "A mammoth ship with three masts", "A puma trainer in a red coat", "A mammoth hunter in furs", "A woman with a mole on her cheek"]) assert.ok(!hayvanMi(x), x);
 });
