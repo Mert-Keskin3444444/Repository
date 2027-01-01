@@ -246,3 +246,7 @@ test("uzay, uyku, korku ve beden sorusu cevapsız kalmaz (56. paket)", () => {
   for (const k of ["düşen telefon nerede", "köpeğin kemiği kaç", "yatağın altında ne var", "neden aşık olduğu kadını bıraktı", "mars'a bilet kaç para"]) assert.ok(!soruBilgisi(k)?.cevap, `${k} => ${soruBilgisi(k)?.cevap}`);
 });
 
+test("metro hattı Dünya'nın çekirdeği, ejderha meyvesi ejderha, yüzen deve su içen deve cevabını almaz (denetim notu, #1079)", () => {
+  for (const k of ["yerin altında kaç metro hattı var", "yerin altında şehir var mı", "ejderha meyvesi gerçek mi", "deve suyun içinde yüzer mi"]) assert.ok(!soruBilgisi(k)?.cevap, k);
+  for (const [k, iz] of [["yerin altında ne var", /kabuk elma kabuğu/], ["ejderha gerçek mi", /Komodo/], ["deve ne kadar su içer", /yüz litreden/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+});

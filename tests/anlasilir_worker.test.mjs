@@ -3446,3 +3446,14 @@ test("deri seleli bisiklet deri bisiklet olmaz; kardeş kahramana benzer; bakan 
   const s = { ...P, sahneler: [{ ...P.sahneler[0], olay: "Küçük çocuk gidona dokunur." }, P.sahneler[1]] }; assert.equal(bakanBuyuk(s).sahneler[0].prompt, s.sahneler[0].prompt);
 });
 
+test("büyük yalnız bakan özneyse ve çocuğun yanındaysa kareye girer; beklenen, telefondaki ya da uzaktaki büyük girmez (denetim notu, #1079)", () => {
+  const F = (olay, ek = "") => ({ ikinci: { ad: "the boy", tarif: "a 7-year-old boy, short black hair" }, karakter: "A woman in her thirties", sahneler: [{ olay, prompt: `The boy presses his forehead to the window.${ek} Close-up of his face.` }, { olay: "Babası içeri girer.", prompt: "The father walks in. Medium shot." }] });
+  for (const olay of ["Oğlan gemi yapar, babası ona bakar.", "Oğlan gemi yaparken babası arkasında gülümser.", "Baba, oğlunu izler." .replace(",", ""), "Çocuk suya taş atar, baba sessizce oğlunu seyreder.", "Küçük çocuk gidona dokunurken, babası bisikleti kurdeleli haliyle yerde bırakıp ona bakıyor."])
+    assert.match(bakanBuyuk(F(olay)).sahneler[0].prompt, /The father steps up right behind him, watching him\. Medium wide shot, .*both of them whole/, olay);
+  for (const olay of ["Oğlan pencerede babasını bekler.", "Oğlan telefonda babayı izler, gülümser.", "Oğlan babasına bakar.", "Oğlan babasının saatine bakar.", "Babası kapıda bekler.", "Babası kapıdan ona bakar.", "Babası uzaktan ona bakar.", "Babası telefona bakar.", "Fotoğraftaki babası ona bakar.", "Oğlan babası gibi ona bakar.", "Oğlan babasını arar, kedi ona bakar.", "Babası ona bakmıyor.", "Babası uyurken kedi ona bakar.", "Babası gidince köpek ona bakar.", "Babası gelir ve kedi ona bakar.", "Babası bahçede odun keserken kedi ona bakar."])
+    assert.equal(bakanBuyuk(F(olay)).sahneler[0].prompt, F(olay).sahneler[0].prompt, olay);
+  assert.match(bakanBuyuk(F("Kadın çorbayı karıştırır, oğlan izler, babası ona bakar.", " The woman stirs the soup.")).sahneler[0].prompt, /all three of them whole in the frame\.$/);
+  const IKI = { ...F("Oğlan gemi yapar, babası ona bakar."), sahneler: [...F("Oğlan gemi yapar, babası ona bakar.").sahneler, { olay: "Annesi gelir.", prompt: "The mother opens the door." }] };
+  assert.match(bakanBuyuk(IKI).sahneler[0].prompt, /The father steps up/);
+});
+
