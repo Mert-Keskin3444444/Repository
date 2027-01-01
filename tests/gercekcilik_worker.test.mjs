@@ -1383,3 +1383,10 @@ test("finalde işi yapan hayvan sahneyi açar, kahraman ona bakar; yalnız yüz�
   assert.match(son("The donkey steps onto the wooden planks, lifting its hooves from the mud. His face relaxes into a relieved smile. Medium wide shot, eye-level."), /He watches as the donkey steps onto the wooden planks, lifting its hooves from the mud\. His face relaxes/);
   assert.match(son("The donkey stands in the yard. He strokes its neck with one hand. Medium wide shot, eye-level."), /He strokes its neck with one hand\. The donkey stands in the yard/);
 });
+
+test("kişinin baktığı, masada duran küçük eşya yüz çekiminde kadraja girer; anılmayan ya da bakılmayan eşya yüz çekimini bozmaz (255. deneme, 43. paket)", () => {
+  const orta = (prompt) => olc(paket({ sahneler: ["She closes the door.", prompt, "She opens the window."].map((x) => ({ yer: "", ara: "", seslendirme: "Kimi bekliyor?", prompt: /Close/.test(x) ? x : `${x} Medium wide shot, eye-level.` })) })).metin;
+  assert.match(orta("She looks toward the glass, her expression heavy. A single empty tea glass sits on the dark wooden table. Close-up of the face, handheld shot, eye-level."), /Waist-up medium shot, the whole face and the tea glass in the frame/);
+  assert.match(orta("She looks toward the door, her expression heavy. A single empty tea glass sits on the dark wooden table. Close-up of the face, eye-level."), /Close-up of the face/);
+  assert.match(orta("She looks down, a tear on her cheek. Close-up of the face, eye-level."), /Close-up of the face/);
+});
