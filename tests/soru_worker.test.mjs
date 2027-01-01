@@ -239,3 +239,10 @@ test("hayal varlığı, eski çağın sofrası ve hayvanın suyu kendi cevabın�
   for (const k of ["kıyıda deniz kızı bulan balıkçı", "köyde yeti var mı diye soran çocuk", "kızı neden evden gitti"]) assert.ok(!soruBilgisi(k)?.cevap, k);
   assert.match(soruBilgisi("neden susarız")?.cevap || "", /^Bedenin yarısından/);
 });
+
+test("uzay, uyku, korku ve beden sorusu cevapsız kalmaz (56. paket)", () => {
+  for (const [k, iz] of [["mars'a nasıl gidilir", /^Roket önce/], ["aya nasıl gidilir", /üç gün/], ["uzaya nasıl çıkılır", /yirmi sekiz bin/], ["uzayda tuvalete nasıl gidilir", /hava emerek/], ["uzayda ne yenir", /lavaş/], ["astronotlar nasıl uyur", /uyku tulumunda/], ["karadelik nedir", /^Çok büyük bir yıldız/], ["karadeliğe düşersek ne olur", /yakın ucu uzak ucundan/],
+    ["buzullar neden eriyor", /ısıyı tutar/], ["yerin altında ne var", /katı demir/], ["neden öksürürüz", /süpürgesidir/], ["kaç kemiğimiz var", /206/], ["çocuklar neden karanlıktan korkar", /hayal gücü/], ["neden aşık oluruz", /ödül maddeleri/], ["deja vu nedir", /tanıdık saydığı/], ["uyurgezerlik nedir", /bilinci uyur/], ["uyku felci nedir", /kaslar kilitlenir/], ["kabus neden görülür", /rüya evresinde/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+  for (const k of ["düşen telefon nerede", "köpeğin kemiği kaç", "yatağın altında ne var", "neden aşık olduğu kadını bıraktı", "mars'a bilet kaç para"]) assert.ok(!soruBilgisi(k)?.cevap, `${k} => ${soruBilgisi(k)?.cevap}`);
+});
+
