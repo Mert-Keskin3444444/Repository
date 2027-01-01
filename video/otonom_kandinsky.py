@@ -62,6 +62,15 @@ _SERT = re.compile(r"\b(?:wood(?:en)?|oak|pine|walnut|timbers?|planks?|boards?|l
                    r"anvil|hammer|bell|blade|chain|wheel|gears?|lock|key|hinge|lantern|clock|compass|glass|clay|ceramic|porcelain)\b(?! (?:light|glow|dust|sparks?|chips?|shavings?|honey|oil|juice|liquid))", re.I)
 _BOZULUR = re.compile(r"\b(?:break|crack|split|splinter|snap|shatter|smash|burst|explod|crumbl|crush|melt|bend|twist|warp|fold|unfold|open|clos|carv|chisel|saw|cut|slic|chop|peel|tear|burn|char|collaps|mould|mold|bloom|grow)"
                       r"(?:s|es|ing|ning|ping|ting)?\b(?!-)|\bblows? up\b", re.I)      # "the dented lip", "one bent rib" eşyanın kendi hâlidir
+# Elde tutulan bez klibin içinde ikiye, sonra üçe ayrıldı (1 Ocak, clbi6f7x, 2,7-4,7. ve 12-14,7. saniye): elle tutulan kumaşın tek parça kaldığı
+# söylenir. Kesilen, yırtılan ya da birden çok olan kumaşta söylenmez.
+TEK_PARCA = " The {} stays one single piece from start to end."
+_KUMAS_ADI = r"((?:(?!of\b)[\w’'-]+\s+){0,4}?(?:cloth|rag|blanket|towel|shawl|scarf|napkin|handkerchief|tarp|quilt|fabric|silk))"
+_KUMAS = re.compile(r"\b(?:press|push|pull|lift|rais|hold|grip|clutch|grab|squeez|wring|stuff|jam|wedg|lay|plac|spread|drap|tuck|wrap|shak|fold|unfold|drag|gather|rub|wip|wav|stitch|sew|seal|slid|over|under|lower|remov|dip|soak)"
+                    r"(?:s|es|ing|ging|ping|ming|ting)?\s+(?:(?:up|down|away|back|off|out|on|over|around|in|into|with|from)\s+)?(?:the|his|her|its|their|an?)\s+" + _KUMAS_ADI +
+                    r"(?=[.,;:]|\s+(?:to|into|in|on|onto|over|under|against|around|from|with|while|as|and|deep\w*|down|up|through|across|toward|tight\w*|close\w*|away|back|off|out|at|near|by|between|above|below|behind|beneath|inside|aside|\w+ing)\b|$)"
+                    r"|\b(?:the|his|her|its|their)\s+" + _KUMAS_ADI + r"\s+(?:shift|slip|slid|mov|lift|com)(?:s|es|ing|ping)\b", re.I)
+_COK_PARCA = re.compile(r"\b(?:tear|tore|torn|rip|rips|ripped|ripping|cut|cuts|cutting|slic|split|shred|divid|strips?|pieces?|half|halves|second|two|three|another|both (?:cloths|rags)|unravel|sever|burn|scraps?)\w*", re.I)
 # Sahnenin kendisi dönmesini istiyorsa söylenmez; "turns the key" dönmek değildir
 _DONER = re.compile(r"\b(?:turn(?:s|ing|ed)?\b(?! (?:the|an?|its|this|that) )|(?:spin(?:s|ning)?|(?:whirl|pivot|swivel)(?:s|ing)?)\b|wheel(?:s|ing) (?:a?round|about)|"
                     r"(?:look|glanc|star|peer|gaz|smil)\w* (?:back\b|over (?:his|her|its|their|one) shoulder|(?:in)?to the (?:camera|lens)|at the (?:camera|viewer|lens))|"
@@ -237,9 +246,12 @@ def bakisli(kadraj: str, eylem: str) -> str:
 
 
 def kati(eylem: str) -> str:
-    """Kişisiz ara planda ("Macro insert shot of the oak planks") sert eşyanın biçimini koruyacağını söyleyen cümle ya da ""."""
+    """Kişisiz ara planda ("Macro insert shot of the oak planks") sert eşyanın biçimini, elde tutulan kumaşın tek parça kaldığını söyleyen cümle ya da ""."""
     m = _KATI.search(eylem)
-    return KATI.format(m[1].strip()) if m and _SERT.search(m[1]) and not _BOZULUR.search(eylem[:m.start()]) else ""
+    if m:
+        return KATI.format(m[1].strip()) if _SERT.search(m[1]) and not _BOZULUR.search(eylem[:m.start()]) else ""
+    m = _KUMAS.search(eylem)
+    return TEK_PARCA.format(m[1] or m[2]) if m and not _COK_PARCA.search(eylem) else ""
 
 
 def sirttan(sahneler: list[str]) -> set[str]:
@@ -295,7 +307,7 @@ def cosmos():
 
 
 def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir: str, konusma=(), motor=None) -> list[dict]:
-    """Parça başına {metin, kare, son, tohum, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
+    """Parça başına {metin, kare, son, tohum, bitis, yol}. Yol model adını ve bütün girdileri taşır: yarım kalan iş Wan parçasıyla karışmaz.
     kare None ise parça bir önceki parçanın son karesinden sürer. son: sahnenin son parçası bu karede biter; yoksa None.
     konusma: parça başına, ekranda konuşan kişinin kaydı ya da None (otonom_uretim.konusan_parcalar). O parçalar "ses", "sira" ve "anlatim"
     taşır: önce S2V dener (otonom_konusma), çizemediğini buradaki metinle Kandinsky 6 çizer.
@@ -332,7 +344,10 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()]), *([motor.SURUM] if motor else [])]).encode()).hexdigest()[:8]
-    return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i,
+    # Ara planlar sahnelerin arkasına yazılır ama filmin ortasında gösterilir: filmi bitiren klip, kişisiz ayrıntı olmayan son parçadır
+    ayrinti = cizim.get("ayrinti") or [False] * len(cizim["kareler"])
+    bitis = max((i for i, s in enumerate(sahne) if not ayrinti[s]), default=len(sahne) - 1)
+    return [{"metin": metin[i], "kare": None if i and promptlar[i - 1] == p else k, "son": son[i], "tohum": tohum + i, "bitis": i == bitis,
              **({"sirttan": True} if p in arkadan else {}),
              **({"ses": konusan[i]["ses"], "sira": konusan[i]["sira"], "anlatim": anlatim[i]} if konusan[i] else {}),
              "yol": os.path.abspath(os.path.join(out_dir, f"otonom_chunk_{etiket}_{ozet}_{i:02d}.mp4"))}
@@ -540,7 +555,7 @@ def ciz(isler: list[dict], yukle=boru_hatti, karti_bekle=lambda: None) -> str:
                 raise RuntimeError(f"{KARE} kare beklenirken {len(c)} kare üretildi")
             return c, cikti.audio
 
-        c, ses = denetim.en_iyi(klip, i["tohum"], f"parça {no + 1}/{len(isler)}", i.get("sirttan", False), i["metin"])
+        c, ses = denetim.en_iyi(klip, i["tohum"], f"parça {no + 1}/{len(isler)}", i.get("sirttan", False), i["metin"], son=i.get("bitis"))
         # Son kare kırpılmadan saklanır: devam parçası modelin ürettiği kadrajla başlar
         Image.fromarray(c[-1]).save(i["yol"] + ".son.png")
         try:

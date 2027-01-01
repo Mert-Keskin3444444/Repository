@@ -272,6 +272,15 @@ def test_isler_uzun_sahneyi_surdurur_ve_ozet_girdiye_baglidir(tmp_path):
     assert isler[0]["yol"] != yap()[0]["yol"]
 
 
+@pytest.mark.parametrize("ayrinti, biten", [(None, 3), ([False, False], 3), ([False, True], 1), ([True, True], 3)], ids=["eski kayıt", "ara plansız", "ara planlı", "hep ayrıntı"])
+def test_filmi_bitiren_parca_ara_plandan_onceki_sahnedir(tmp_path, ayrinti, biten):
+    """Klip denetimi filmin son anındaki bakışı ayrıca sorar. Ara plan işlerin sonuna yazılır ama filmin ortasında gösterilir."""
+    yollar = _kareler(tmp_path)
+    (tmp_path / "kareler.json").write_text(json.dumps({"kareler": yollar, **({"ayrinti": ayrinti} if ayrinti else {})}))
+    isler = k.isler_yap(PROMPT, 4, str(tmp_path / "kareler.json"), 7, "is1", str(tmp_path))
+    assert [i["bitis"] for i in isler] == [n == biten for n in range(4)]
+
+
 def test_son_kare_sahnenin_son_parcasina_gider(tmp_path):
     """Uzun sahnede yalnız son parça son karede biter; son karesiz işin dosya adı (yarım işin devamı) değişmez."""
     yollar = _kareler(tmp_path)
@@ -722,6 +731,21 @@ def test_konusmayanin_klibinde_ses_yalniz_ortamdir(tmp_path):
     ses = {"kisi": {"kim": "kahraman", "ses": "erkek_genc1", "ad": ""}, "soz": "Gel.", "satir": 0, "sira": 0, "ses": "a.wav"}
     konusan = _metinler(tmp_path, olay, konusma=[ses])[0]
     assert k.SESSIZ not in konusan and konusan.count("<AUDCAP>") == 1
+
+
+@pytest.mark.parametrize("eylem, kumas", [
+    ("He leans forward, both arms pressing the soaked cloth deep into the crack.", "soaked cloth"),
+    ("He pulls the oars, the damp feather-covered soaked cloth shifting and revealing a kitten.", "damp feather-covered soaked cloth"),
+    ("She presses a silver emergency blanket against the cracked glass.", "silver emergency blanket"),
+    ("He trembles under the weight of the heavy fabric.", ""),
+    ("She tears the white cloth and presses the cloth on the wound.", ""),
+    ("He lays the cloth beside a second cloth.", ""),
+    ("He lifts the heavy burlap sack.", ""), ("Both arms are wrapped around the rag doll.", ""), ("His red scarf flutters in the wind.", "")])
+def test_elde_tutulan_kumas_tek_parca_kalir(tmp_path, eylem, kumas):
+    """Çatlağa bastırılan tek bez klibin içinde ikiye, sonra üçe ayrıldı (1 Ocak, clbi6f7x)."""
+    assert k.kati(eylem) == (k.TEK_PARCA.format(kumas) if kumas else "")
+    m = _metinler(tmp_path, [eylem, "He walks along the wall."])
+    assert ("stays one single piece" in m[0]) == bool(kumas) and "single piece" not in m[1]
 
 
 @pytest.mark.parametrize("eylem, esya", [
