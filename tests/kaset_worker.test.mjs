@@ -210,7 +210,8 @@ test("yama ucu günlük hakkı aşmaz; Groq doluysa Cloudflare'e geçer", async 
   assert.equal((await (await b.uc("yama", { mesajlar: [] })).json()).hata, "günlük hak doldu");
 });
 
-test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun hakkından yemez, yanıtsız istek sayılmaz", async () => {
+test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun hakkından yemez, yanıtsız istek sayılmaz", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 30, 10) });
   let kapali = true, metin = "yama", okunan = 4500;
   const modeller = [];
   const b = kur({}, (url, govde) => {
@@ -240,6 +241,18 @@ test("botun kendi fikirleri günlük hakkın tamamını yiyemez; ölçüm botun 
   assert.deepEqual([(await yama({ olcum: true })).dolu, (await yama({ olcum: true, alistirma: true })).dolu], [true, undefined]);
   b.store.set(`onarim_olcum:${gun}`, "40");
   assert.equal((await yama({ olcum: true, alistirma: true })).dolu, true);
+});
+
+test("gündüz iki fikir yazan bot, yapamadığını gece artan hakla yeniden dener; Mert'e yine yer kalır", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 30, 19, 59) });
+  const b = kur({ "onarim_yz:2026-12-30": "12" }, (url) => (url.includes("groq.com") ? Response.json({ choices: [{ message: { content: "yama" } }] }) : null));
+  const yama = async (x) => (await b.uc("yama", { mesajlar: [], ...x })).json();
+  assert.equal((await yama({ kendi: true })).dolu, true);
+  t.mock.timers.setTime(Date.UTC(2026, 11, 30, 20));
+  for (let i = 0; i < 5; i++) assert.equal((await yama({ kendi: true })).metin, "yama"); // bir iş: yerini seçer, üç kez yazar, sayıları bir kez daha hesaplatır
+  assert.equal((await yama({ kendi: true })).dolu, true);
+  for (let i = 0; i < 3; i++) assert.equal((await yama()).metin, "yama");
+  assert.equal((await yama()).dolu, true);
 });
 
 test("kısa istekte düşünmeye ve yazmaya daha çok yer kalır, istekle yanıt birlikte Groq'un dakikalık sınırını aşmaz", async () => {
