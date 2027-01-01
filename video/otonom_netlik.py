@@ -190,6 +190,11 @@ def ayakkabili(metin: str) -> str:
     karli = re.search(r"\b(?:snow\w*|blizzard|mud|muddy|flood\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
 
     tur = olayda.pop() if len(olayda) == 1 else "sandals" if _ILK_CAG.search(metin) and not karli else ""
+    # Onarılan ya da verilen ayakkabı filmin eşyasıysa kahramanınki ona benzemez: ikisi de kahverengi olunca onarılan çift onun ayağında çizilirdi
+    esya = re.search(r"\bKey object:\s+[^,.|]*\b(shoe|boot|sandal|sneaker|slipper)s?\b(?=\s*[,.])([^.|]*)", metin, re.I)
+    renk = "black" if esya and not re.search(r"\bblack\b", esya[0], re.I) else "brown"
+    if esya:
+        tur = "shoes" if esya[1].lower() == "boot" else "boots"
 
     def yaz(m: re.Match) -> str:
         c = m[0]
@@ -198,7 +203,7 @@ def ayakkabili(metin: str) -> str:
             return c
         if not _INSAN_SOZU.search(c[:giyer.start()]) or _INSAN_DEGIL.search(c[:giyer.start()]) or _ALTI_ACIK.search(c):
             return c
-        return f"{c[:giyer.end()]}plain brown leather {tur or ('boots' if _BOTLU.search(c) or karli else 'shoes')}, {c[giyer.end():]}"
+        return f"{c[:giyer.end()]}plain {renk} leather {tur or ('boots' if _BOTLU.search(c) or karli else 'shoes')}, {c[giyer.end():]}"
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
 
@@ -648,10 +653,12 @@ def tam_boy(metin: str) -> str:
 _GIYECEK = (r"(?:tunic|shirt|t-shirt|blouse|sweater|jumper|hoodie|cardigan|pullover|jersey|vest|waistcoat|\w*coat|jacket|blazer|dress|gown|robe|kaftan|caftan|kimono|cloak|cape|toga|uniform|suit|overalls|"
             r"dungarees|apron|pyjamas|pajamas|trousers|pants|jeans|skirt|shorts|breastplate|armou?r|tracksuit|cap|hat|beret|beanie|turban|headscarf|scarf|shawl|boots|shoes|sandals|"
             r"(?:cloth|rags?|sheet|hide|pelt|fur)(?=\s+(?:(?:wrapped|draped|tied|slung)\s+)?(?:around|over|about)\s+(?:his|her)\b))")
-_GIYECEK_DEGIL = r"(?:and|with|of|in|on|under|over|holding|carrying|hair|beard|m(?:o)?ustache|stubble|eyes?|eyebrows|face|skin|nose|cheeks|freckles|bun|braids?|pigtails|ponytail|build|scars?|smile|wrinkles|glasses|an?|the)"
+_GIYECEK_DEGIL = (r"(?:and|with|of|in|on|under|over|holding|carrying|hair|beard|m(?:o)?ustache|stubble|eyes?|eyebrows|face|skin|nose|cheeks|freckles|bun|braids?|pigtails|ponytail|build|scars?|smile|wrinkles|glasses|an?|the|[\w-]+-year-old|"
+                  r"(?:boy|girl|m[ae]n|wom[ae]n|child|kid|teen\w*|(?:grand)?(?:mother|father|son|daughter)|sister|brother|lady)(?!['’]))")
 _ILK_GIYECEK = re.compile(rf"([,;]\s+(?:and\s+)?|\s+(?:and|with)\s+)(?=(?:an?\s+|his\s+|her\s+)?(?:(?!{_GIYECEK_DEGIL}\b)[\w'’-]+,?\s+){{0,6}}?"
                           rf"{_GIYECEK}\b(?!['’-]|\s+(?:racks?|hooks?|hangers?|buttons?|pockets?|collar|in\s+(?:his|her)\s+hands?)\b))", re.I)
-_GIYINMIS = re.compile(rf"\b(?:wear(?:s|ing)?|dressed|clad|naked|shirtless|bare-chested|carrying|holding)\b|\bin\s+(?:an?\s+|his\s+|her\s+|plain\s+)?(?:(?!(?:his|her|their|early|mid|late)\b)[\w-]+,?\s+){{0,6}}?{_GIYECEK}\b", re.I)
+_GIYINMIS = re.compile(rf"\b(?:wear(?:s|ing)?|dressed|clad|naked|shirtless|bare-chested|carrying|holding)\b"
+                       rf"|\bin\s+(?:an?\s+|his\s+|her\s+|plain\s+)?(?:(?!(?:his|her|their|early|mid|late|\d0s|teens|\w+ties)\b)[\w-]+,?\s+){{0,6}}?{_GIYECEK}\b", re.I)
 _BASINDA = re.compile(r"[,;]\s+(?:and\s+)?(an?\s+(?:(?!(?:and|with|of|in|on)\b)[\w-]+,?\s+){0,4}?(?:cap|hat|beret|beanie|turban|hood|helmet|headscarf|crown|fez|bonnet))"
                       r"\s+(?:sits|rests|perches|is)\s+(?:\w+ly\s+)?(?:up)?on\s+(his|her)\s+head(?=\s*[,.;|]|$)", re.I)
 
@@ -662,6 +669,8 @@ _SONDAKI_BEDEN = re.compile(r"[,;]\s+(?:and\s+)?((?:(?!(?:with|under|over|in)\b)
 def giyen(metin: str) -> str:
     """"A man ... with long gray hair, a dark red wool tunic and leather boots; a flat cap sits on his head." -> "..., wearing a dark red wool tunic and leather boots, a flat cap on his head."."""
     def yaz(m: re.Match) -> str:
+        if re.match(r"\W*Key object\b", m[0], re.I):
+            return m[0]             # "Key object: the coat, a small red wool child's coat": dikilen mont kişi değildir, "the coat, wearing a small red ..." yazılıyordu
         c = _BASINDA.sub(r", \1 on \2 head", m[0])
         if not _INSAN_SOZU.search(c) or _INSAN_DEGIL.search(c) or _GIYINMIS.search(c):
             return c
@@ -931,7 +940,8 @@ def aletle_isler(metin: str) -> str:
             return x
         onun, ad = ("his", "her")[m["o"].lower() == "she"], m["ne"].split()[-1]
         uc = "the tip of the" if re.search(r"(?:brush|needle|awl|chisel|gouge|driver|tweezers|knife|iron|spatula)$", m["alet"], re.I) else "the"
-        c.insert(i + 1, f"{m['o']} bends close over the {m['ne'].split(None, 1)[1]}, {uc} {m['alet']} touching it, {onun} other hand resting on it.")
+        onu = "them" if re.search(r"(?<![su])s$", ad, re.I) and not re.search(r"^(?:canvas|lens|atlas|iris)$", ad, re.I) else "it"
+        c.insert(i + 1, f"{m['o']} bends close over the {m['ne'].split(None, 1)[1]}, {uc} {m['alet']} touching {onu}, {onun} other hand resting on {onu}.")
         masada = r"(?:the|a|an|his|her)\s+(?:[\w-]+\s+){0,3}?(?:workbench|bench|table|worktable|desk|counter|worktop)"
         yan = re.compile(rf"^((?:The|His|Her)\s+(?:[\w'’-]+\s+){{0,4}}?{re.escape(ad)}\s+(?:lies|rests|sits|stands)\s+on\s+{masada})\s+(?:on|at|to)\s+(?:the|his|her)\s+(?:left|right)\.$", re.I)
         return " ".join(yan.sub(rf"\1 right under {onun} hands.", y) for y in c)

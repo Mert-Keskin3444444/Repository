@@ -2822,7 +2822,13 @@ def test_oyuncak_boyu_esya_ana_kareye_konmaz(nesne, olay, tasinir):
     ("the rowing boat, a long blue boat", "He hauls the rowing boat onto the sand.", False), ("the oak table, a long table", "She polishes the oak table.", False),
     ("the violin, a dark mahogany violin", "He plays a gentle lullaby, the violin tucked under his chin.", True), ("the oil lamp, a brass lamp", "The oil lamp is pressed against her chest.", True),
     ("the oil lamp, a brass lamp", "The oil lamp is balanced on a wall.", False),
-    ("the glass of water, a clear glass", "He leans toward the glass of water.", False), ("the iron stove, a small stove", "She wraps a shawl around the iron stove.", False)])
+    ("the glass of water, a clear glass", "He leans toward the glass of water.", False), ("the iron stove, a small stove", "She wraps a shawl around the iron stove.", False),
+    # Yerini değiştiren, bulunan, biçilen ve aletin kendisi olan eşya (1 Ocak, on sekiz el işi filmi)
+    ("the razor, a folding steel razor", "He shaves the old man's cheek with the razor.", True), ("the saddle, a brown leather saddle", "He puts the saddle on the horse.", True),
+    ("the glove, a single red knitted glove", "He finds the glove in the snow.", True), ("the wedding dress, a white lace dress", "She cuts a loose thread on the wedding dress.", True),
+    ("the lamp, a green glass lamp", "She places the lamp on the sill.", True), ("the lamp, a green glass lamp", "She places her hand on the lamp.", False),
+    ("the stone statue, a marble statue", "He lays flowers near the stone statue.", False), ("the clock tower, a tall brick tower", "He finds the clock tower in the fog.", False),
+    ("the lantern, a brass lantern", "A woman with the lantern walks past.", False), ("the key, a long iron key", "He opens the gate with the key.", True)])
 def test_elde_islenen_esya_ana_kareye_konmaz(nesne, olay, tasinir):
     """Yoğrulan hamur ana karede arkadaki masada da durdu, ilk sahnede iki hamur çizildi (201. deneme)."""
     assert k.elde_tasinir(f"A tall woman in a green dress. {DUNYA}.", ["She walks.", olay], nesne) is tasinir

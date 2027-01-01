@@ -3091,11 +3091,18 @@ def _ele_alinir(nesne: str, ozel: list[str], alir: str) -> bool:
 # "He brushes glue onto the broken end of the cane", "stuffs cotton into the torn side of the doll": fiilin nesnesi tutkaldır ama iş eşyanın üstünde, ellerin arasında yapılır. Ekmek hamurunda olduğu gibi
 # ana karede duran ikincisi sahneye kopyalanmasın diye o da elde sayılır. Yalnız kucağa ya da tezgâha sığan eşya; halı, yelken, duvar saati yerinde kalır.
 _USTUNDE_ISLER = (r"(?:(?:glue|brush|dab|smear|spread|rub|stuff|thread|stitch|sew|sand|oil|trim|wipe|unscrew|screw|wind|pinch|push|pull|wrap|tie|knot|poke|punch|insert|slide|fasten|attach|tape|patch|solder|file|scrape|"
-           r"scrub|varnish|paint|appl|fit|nail|hammer|press|work|mend|repair|fix)(?:e?s|ies)?|(?:glu|brush|dabb|smear|spread|rubb|stuff|thread|stitch|sew|sand|oil|trimm|wip|unscrew|screw|wind|pinch|push|pull|wrapp|ty|"
-           r"knott|pok|punch|insert|slid|fasten|attach|tap|patch|solder|fil|scrap|scrubb|varnish|paint|apply|fitt|nail|hammer|press|work|mend|repair|fix)ing)")
+           r"scrub|varnish|paint|appl|fit|nail|hammer|press|work|mend|repair|fix|cut|snip|knit|darn|sharpen|grind|engrave|"
+           r"find|discover|try)(?:e?s|ies)?|tries|(?:glu|brush|dabb|smear|spread|rubb|stuff|thread|stitch|sew|sand|oil|trimm|wip|unscrew|screw|wind|pinch|push|pull|wrapp|ty|"
+           r"knott|pok|punch|insert|slid|fasten|attach|tap|patch|solder|fil|scrap|scrubb|varnish|paint|apply|fitt|nail|hammer|press|work|mend|repair|fix|cutt|snipp|knitt|darn|sharpen|grind|engrav|find|discover|try)ing)")
 _TEZGAH_ESYASI = re.compile(r"\b(?:cane|walking stick|crutch|umbrella|parasol|kite|doll|toy|teddy bear|puppet|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|samovar|teapot|kettle|jug|vase|bowl|cup|plate|"
                             r"lantern|lamp|flashlight|torch|clock|watch|music box|radio|camera|shoe|sandal|boot|slipper|sword|dagger|knife|axe|hatchet|hammer|shovel|bow|fishing rod|bucket|pail|box|frame|photograph|"
-                            r"picture|mirror|mask|hat|glove|coat|dress|scarf|sweater|bag|satchel|purse|book|necklace|bracelet|locket|figurine|ornament|birdhouse|slingshot|broom|comb|model|helmet|shield)s?$", re.I)
+                            r"picture|mirror|mask|hat|glove|coat|dress|scarf|sweater|bag|satchel|purse|book|necklace|bracelet|locket|figurine|ornament|birdhouse|slingshot|broom|comb|model|helmet|shield|"
+                            r"razor|scissors|saw|chisel|pen|pencil|saddle|flag|quilt|cushion|pillow|blanket|whistle|pipe|spoon|pot|pan|ring|crown|medal|suit|jacket|shirt|uniform|veil|glasses|binoculars|"
+                            r"compass|typewriter|marionette|(?:toy|model)\s+[\w-]+)s?$", re.I)
+# "He shaves the old man's cheek with the razor", "She puts the lamp on the sill": alet eldedir, yeri değişen eşya da ana karedeki yerinde durmaz
+_ALET_ESYA = re.compile(r"\b(?:knife|dagger|razor|shovel|spade|hoe|rake|pickaxe|axe|hatchet|hammer|mallet|saw|chisel|file|scissors|shears|pliers|wrench|screwdriver|needle|(?:paint)?brush|pen|pencil|quill|broom|"
+                        r"comb|spoon|ladle|key|cane|stick|flashlight|torch|lantern|oar|paddle|fishing rod|whip|sword|bow|hose|bucket|cloth|towel|rag)$", re.I)
+_YERI_DEGISIR = r"(?:(?:put|plac|lay|hang|bring|hand|offer|deliver)(?:e?s|ing)|putting)"
 _ASILI_ESYA = re.compile(r"\b(?:wall|grandfather|longcase|tower|station|hanging|street|ceiling|floor|mounted|phone|sand|window|post|mail|letter)\b", re.I)
 
 
@@ -3113,6 +3120,10 @@ _GIYSI_ESYA = re.compile(r"\b(?:gloves?|mittens?|gauntlets?|shoes?|boots?|slippe
                          r"cloaks?|capes?|coats?|jackets?|glasses|goggles|wristwatch|medals?|sash|wig|veil)$", re.I)
 
 
+# Yeşil elbiseli terzinin diktiği gelinlik, ustanın onardığı çocuk ayakkabısı kendi üstündeki elbise, ayakkabı değildir
+_BASKASI_ICIN = re.compile(r"\b(?:wedding|bridal|baby|(?:child(?:ren)?|boy|girl|doll|father|mother|grand\w+|husband|wife|son|daughter|brother|sister|soldier)['’]s)\b", re.I)
+
+
 def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     """Eşya bir sahnede ele alınıyorsa ana kareye konmaz: dağcının ipi ana karede bacaklarının arasından sarktı, sonraki sahne onu kopyalayıp
     eline ikinci bir ip verdi. Eşyanın görünüşünü zaten her sahnede kendi portresi taşır. Giyilen, sabit ve büyük eşya ana karede kalır."""
@@ -3125,11 +3136,14 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
     dunya = _dunya(ortak)
     # "A newspaper boy", "a fish seller": işin adındaki söz kahramanın üstündeki eşya değildir
     kendi = re.sub(rf"\b{re.escape(_adi(nesne) or '-')}[\s-]+(?={re.escape(_ad(bas) or '-')}\b)", "", " ".join(c for c in ortak if c not in dunya), flags=re.I)
-    if not nesne or not bas or _gecer(nesne, kendi) or _sabit_esya(nesne) or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
+    if not nesne or not bas or (_gecer(nesne, kendi) and not _BASKASI_ICIN.search(nesne)) or _sabit_esya(nesne) \
+            or _GIYILI.search(nesne) or re.search(r"\b(?:embedded|mounted|fixed|bolted|growing|carved)\s+(?:in|into|on|to|from)\b", nesne, re.I):
         return False
     if _elinde_islenir(nesne, ozel):
         return True
-    return any(re.search(rf"\b{re.escape(_adi(nesne))}\s+{_ELINDE_DURUR}", o, re.I) for o in ozel) or _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
+    if _ALET_ESYA.search(_ad_obegi(nesne)) and any(re.search(rf"^(?:He|She)\b[^.;]*?\bwith\s+(?:the|his|her)\s+(?:[\w-]+\s+){{0,3}}?{re.escape(_adi(nesne))}\b(?!-)", c, re.I) for o in ozel for c in olaylar(o)):
+        return True
+    return any(re.search(rf"\b{re.escape(_adi(nesne))}\s+{_ELINDE_DURUR}", o, re.I) for o in ozel) or _ele_alinir(nesne, ozel, f"(?:{_ELINE_ALIR}|{_ELDE_ISLER}|{_YERI_DEGISIR}{f'|{_ACAR}' if _adi(nesne) in _ACILAN else ''})")
 
 
 # "The hanging stone, ... dangling from the bridge's central arch": taşın portresi ipte asılı çizildi, onu eline alan adamın karelerinde ip ve

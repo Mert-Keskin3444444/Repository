@@ -568,6 +568,28 @@ def test_wearing_yazmayan_giysi_siralamasi(eski, yeni):
     assert giyen(eski) == yeni and giyen(yeni) == yeni
 
 
+@pytest.mark.parametrize("ayni", [
+    "A woman of thirty, wearing a blue apron. Key object: the coat, a small red wool child's coat with one missing button. She sews.",
+    "Key object: the hat, an old woman's straw hat, a wide brim. She smiles."])
+def test_dikilen_giysi_kisi_sayilmaz(ayni):
+    """d2 provası (1 Ocak): "the coat, wearing a small red wool child's coat" yazılıyordu, montun portresi mont giyen çocuğa dönüyordu."""
+    assert giyen(ayni) == ayni
+
+
+@pytest.mark.parametrize("eski,yeni", [
+    ("Second character: the boy, a 7-year-old boy, red sweater, blue jeans. He runs.", "Second character: the boy, a 7-year-old boy, wearing red sweater, blue jeans. He runs."),
+    ("The fisherman, a man in his 60s, sun-tanned skin, yellow raincoat, rubber boots. He rows.",
+     "The fisherman, a man in his 60s, sun-tanned skin, wearing yellow raincoat, rubber boots. He rows.")])
+def test_wearing_kisinin_adindan_sonra_gelir(eski, yeni):
+    assert giyen(eski) == yeni and giyen(yeni) == yeni
+
+
+def test_onarilan_ayakkabi_kahramaninkine_benzemez():
+    film = "A man in his 50s, wearing a brown vest and grey trousers. Key object: the shoes, a pair of worn brown leather children's shoes. He polishes the shoes with a cloth."
+    assert "wearing plain black leather boots, a brown vest" in ayakkabili(film)
+    assert "the cloth touching them, his other hand resting on them." in cizilir(film)
+
+
 @pytest.mark.parametrize("metin", [
     "A man in a long grey coat and leather boots, a red scarf around his neck. A yard.", "A harbor seal with a smooth dark grey coat, pale spots. A shore.", "A tiny robot with a leather vest. A hall.",
     "A woman, dressed in a blue robe. A hall.", "A boy of ten, short hair, a coat rack behind him. A hall.", "A golden retriever, a dog with a thick coat. A yard.", "A barefoot man, shirtless, torn trousers. A yard."])
