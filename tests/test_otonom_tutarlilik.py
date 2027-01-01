@@ -4384,3 +4384,12 @@ def test_virgulden_onceki_insanin_eli_kanat_olmaz(olay, sonuc):
     """Elini uzatan kız "crouches with both wings folded at its sides" oldu (1 Ocak)."""
     assert k.kusun_isi("the duckling, a tiny yellow duckling.", olay, "Real live-action film frame.", "A girl of 8, black bob.", True) == sonuc
 
+
+@pytest.mark.parametrize("uzun, kisa, en_kisa", [
+    ("Interior of a vast, ancient sand-filled cavern, floor covered in fine golden silt.", "Interior of a vast, ancient sand-filled cavern.", "Interior of a cavern."),
+    ("The wet deck of an old white river ferry at night in heavy rain, lights.", "The wet deck of an old white river ferry at night in heavy rain.", "The wet deck of an old white river ferry at night in heavy rain."),
+    ("Interior of a small, dim, dusty attic, wooden beams.", "Interior of a small, dim, dusty attic.", "Interior of an attic."), ("A forest, tall pines.", "A forest.", "A forest.")])
+def test_kisalan_yer_cumlesi_mekanin_adini_dusurmez(uzun, kisa, en_kisa):
+    """217. prova (1 Ocak): mağaranın adı düşünce son sahnenin metninde "Interior of a vast." kaldı."""
+    assert k._mekan_basi(uzun) == kisa and k._mekan_basi(kisa) == en_kisa and k._mekan_basi(en_kisa) == en_kisa
+
