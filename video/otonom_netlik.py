@@ -183,7 +183,10 @@ _HAYVANIN_HALI = (r"(?:cats?|kittens?|dogs?|pupp(?:y|ies)|bab(?:y|ies)|infants?|
                   r"mouse|mice|squirrels?|hedgehogs?|dragons?|bats?|monkeys?|elephants?|crocodiles?|frogs?|snakes?|submarines?|planes?|city|town|village)")
 _AYAGI_ACMAZ = re.compile(rf"\b(?:meteor\s+showers?|showers?\s+of|(?:flower|river|garden|truck|seed|lake|stream|creek|rose|vegetable|sea|lava)\s?-?beds?|bed\s+of|"
                           rf"{_HAYVANIN_HALI}\s+(?:(?!(?:him|her|them|his|as|while|and|the|an?)\b)[\w-]+\s+){{0,3}}?(?:sleep(?:s|ing)?|asleep|dives?|diving|swim\w*)|"
-                          rf"(?:sleeping|swimming|diving)\s+(?:[\w-]+\s+){{0,2}}?{_HAYVANIN_HALI})\b", re.I)
+                          rf"(?:sleeping|swimming|diving)\s+(?:[\w-]+\s+){{0,2}}?{_HAYVANIN_HALI}|"
+                          # "He falls asleep in the armchair" (1 Ocak): ayakkabısıyla uyur, yoksa filmin bütününde ayakkabı yazılmıyordu
+                          r"(?:asleep|sleeps?|sleeping)\s+(?:\w+ly\s+)?(?:in|on|at|against|beside|under)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?"
+                          r"(?:armchair|chair|desk|table|workbench|bench|seat|train|bus|car|stairs|steps|shoulder|tree|trunk|wall|boat|counter))\b", re.I)
 _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|riders?|knights?|climbers?|mountaineers?|cowboys?|farmers?|shepherds?|pirates?|sailors?|firefighters?|miners?|lumberjacks?|"
                     r"fur|rubber|khaki|parka|(?<!school )"
                     r"(?<!nurse )(?<!nurse['’]s )(?<!waiter )(?<!waiter['’]s )(?<!maid['’]s )(?<!hotel )(?<!chef['’]s )(?<!cheerleader )(?<!sports )uniform|"

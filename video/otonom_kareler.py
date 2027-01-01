@@ -1321,6 +1321,33 @@ def ormeyi_yaz(metin: str, ikinci: str) -> str:
     return ORMEK.sub(lambda m: f"{m['yer']}, braiding {m['iye'].lower()} hair with both hands, while {'she' if m['iye'].lower() == 'her' else 'he'} looks ahead with {m['iye'].lower()} hands resting in {m['iye'].lower()} lap", metin)
 
 
+# "The barber cuts his hair with scissors" (film okuması, 1 Ocak): oturduğu yazmayan adam ayakta, berberle yüz yüze duruyordu
+_SAC_ISI = re.compile(r"(?:^|(?<=[.!?,] )|(?<=and ))(?P<yapan>He|She|he|she|[Tt]he\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+(?:\w+ly\s+)?(?:cuts|trims|combs|brushes|styles|braids|plaits|dries|curls|shaves)\s+"
+                      r"(?P<iye>his|her|the\s+(?:[\w-]+\s+){0,2}?[\w-]+['’]s)\s+(?:(?:long|short|wet|curly|thick|thin|messy|dark|brown|black|blond|red|grey|gray|white)\s+){0,2}(?:hair|beard|head|braids?)\b[^.!?]*[.!?]")
+
+
+def sac_isi(metin: str, ikinci: str) -> str:
+    """Saçı başkası tarafından kesilen, taranan, örülen kişi sandalyede oturur, öteki hemen arkasında durur."""
+    from otonom_denetci import _insan
+
+    kim = (_cumleler(metin) or [""])[0]
+    ad = re.match(r"the\s+([^,]{2,40}),", ikinci, re.I)
+    m = _SAC_ISI.search(metin, len(kim))
+    if not m or not ad or _insan(kim) != 1 or _insan(ikinci) != 1 or re.search(r"\b(?:sits?|sitting|seated|lies|lying|kneels?|kneeling|behind|chair|stool|bench|lap|bed|horse|mirror)\b", " ".join(olaylar(metin[len(kim):])), re.I):
+        return metin
+    oteki, yapan, iye = ad[1].strip(), m["yapan"].lower(), m["iye"].lower()
+    zamir = "she" if _DISIL.search(kim) else "he"
+    ikincinin = "she" if _DISIL.search(ikinci) else "he"
+    if re.fullmatch(rf"the\s+{re.escape(oteki)}", yapan, re.I) and iye in ("his", "her") and {"his": "he", "her": "she"}[iye] == zamir:          # berber kahramanın saçını keser
+        oturan, duran, onun = zamir.capitalize(), f"the {oteki} standing", zamir
+    elif yapan in ("he", "she") and yapan == zamir and (re.fullmatch(rf"the\s+{re.escape(oteki)}['’]s", iye, re.I) or iye in ("his", "her") and {"his": "he", "her": "she"}[iye] == ikincinin != zamir):
+        oturan, duran, onun = f"The {oteki}", f"{'him' if zamir == 'he' else 'her'} standing", ikincinin
+    else:
+        return metin
+    onun, ona = ("his", "him") if onun == "he" else ("her", "her")
+    return f"{metin[:m.end()]} {oturan} sits on a wooden chair, both hands resting in {onun} lap, {duran} right behind {ona}.{metin[m.end():]}"
+
+
 def opmeyi_yaz(metin: str, ikinci: str) -> str:
     """Çocuklu sahnede "kisses the granddaughter on the forehead" -> "hugs the granddaughter tightly"."""
     from otonom_denetci import _insan
@@ -1373,7 +1400,7 @@ def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(ikinci kişinin cümlesi çıkarılmış sahneler, her sahnedeki ikinci kişinin tarifi ya da "")."""
     metinler, tarifler = _isaret_ayir(IKINCI, sahneler)
     tarifler = _ikisi_birlikte(sahneler, tarifler)
-    return [_hayvana_genis(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
+    return [_hayvana_genis(sac_isi(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t), t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
 # Üç kişi göğüs planına sığmaz, çocuk kadrajın altında kalır: yakın ölçek dizden yukarısını gösteren plana döner
@@ -1392,7 +1419,7 @@ def _ucluye_genis(metin: str) -> str:
 def ucuncu_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(üçüncü kişinin cümlesi çıkarılmış, yakın ölçeği üç kişiye göre açılmış sahneler, üçü bir arada olan sahnede onun tarifi, ötekilerde "")."""
     metinler, tarifler = _isaret_ayir(UCUNCU, sahneler)
-    return [_ucluye_genis(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t)) if t else m for m, t in zip(metinler, tarifler)], tarifler
+    return [_ucluye_genis(sac_isi(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t), t)) if t else m for m, t in zip(metinler, tarifler)], tarifler
 
 
 # "the dough, a large soft ball of pale dough ... She slides the baked loaf out of the oven": hamur ekmek olmuşken hamurun görseli verilirse karede ekmeğin yanında bir top hamur da durur

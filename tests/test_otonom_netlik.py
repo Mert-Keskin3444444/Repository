@@ -1048,3 +1048,8 @@ def test_tanimliksiz_baslayan_giyside_de_ayakkabi_yazilir(giyen, ayak):
     """"Wearing white scrubs", "wearing chainmail": "a" ile başlamayan giyside ayakkabı hiç yazılmıyordu (1 Ocak)."""
     film = "A boy of eight, wearing a brown tunic and brown leather shoes. A castle yard. Second character: the {}. He waves."
     assert ayakkabili(film.format(giyen.format(""))) == film.format(giyen.format(ayak))
+
+
+@pytest.mark.parametrize("olay, giyer", [("He falls asleep in the old armchair.", True), ("He sleeps at his desk.", True), ("He sleeps in his bed.", False), ("He is asleep.", False)])
+def test_koltukta_uyuyanin_ayakkabisi_yazilir(olay, giyer):
+    assert ("leather shoes" in ayakkabili(f"A man in his 60s, wearing a grey sweater and dark trousers. An old house. {olay}")) is giyer

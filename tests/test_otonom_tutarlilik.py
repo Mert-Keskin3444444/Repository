@@ -129,6 +129,21 @@ def test_iki_kadindan_yaslisi_ikinci_kisidir(bas, sonuc):
     assert k.ikinciyi_adiyla(f"{bas} The old lady dances with the bride.", "the grandmother, a woman in her 80s, tiny and hunched.") == f"{bas} {sonuc}"
 
 
+_BERBER, _TORUN = "the barber, a man in his 30s, wearing a white coat.", "the granddaughter, a girl of six, wearing a dress."
+
+
+@pytest.mark.parametrize("ikinci, olay, ek", [
+    (_BERBER, "The barber cuts his hair with scissors.", " He sits on a wooden chair, both hands resting in his lap, the barber standing right behind him."),
+    (_TORUN, "He combs the granddaughter's hair.", " The granddaughter sits on a wooden chair, both hands resting in her lap, him standing right behind her."),
+    (_TORUN, "He gently brushes her long hair and smiles.", " The granddaughter sits on a wooden chair, both hands resting in her lap, him standing right behind her."),
+    (_TORUN, "The granddaughter combs her hair.", ""), (_BERBER, "He combs his hair.", ""), (_BERBER, "The barber shaves his head. He sits in the old chair.", ""), (_TORUN, "He cuts the rope.", ""),
+    ("the dog, a brown dog.", "He brushes the dog's hair.", "")])
+def test_saci_kesilen_kisi_oturur(ikinci, olay, ek):
+    """"The barber cuts his hair": berberle yüz yüze ayakta duran adamın saçı kesiliyordu (1 Ocak)."""
+    bas = "A man in his 60s, short white hair, wearing a grey sweater."
+    assert k.sac_isi(f"{bas} {olay}", ikinci) == f"{bas} {olay}{ek}"
+
+
 def test_yavru_hayvan_gercek_bedeniyle_ve_annesi_kendi_turuyle_cizilir():
     yavru, bas = "the cub, a tiny fluffy snow leopard cub.", "A snow leopard, thick grey fur."
     assert "a true snow leopard cub" in k.gercek_beden(yavru) and "a true wolf pup" in k.gercek_beden("the pup, a tiny grey wolf pup.")
