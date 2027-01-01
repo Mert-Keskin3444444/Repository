@@ -2472,3 +2472,13 @@ test("koca kilimi diken oturur, Türkçe çalgı adı İngilizcesiyle yazılır,
   const p = A.halDegisen({ nesne: { ad: "the cracked lute", tarif: "a wooden lute with a deep wide crack on its body" }, sahneler: [{ olay: "Kadın bağlamanın çatlağına tutkal sürer.", prompt: "She applies glue to the crack of the cracked lute." }, { olay: "Kadın tutkalın kurumasını bekler.", prompt: "She waits beside the cracked lute." }, { olay: "Kadın tellere vurur.", prompt: "She strikes the strings of the cracked lute." }] });
   assert.equal(p.nesne.ad, "the lute"); assert.equal(p.nesne.tarif, "a wooden lute"); assert.equal(p.sahneler[2].prompt, "She strikes the strings of the lute."); assert.equal(p.sahneler[1].prompt, "She waits beside the cracked lute.");
 });
+
+test("pişmiş çömlek kırığı avuçla değil taşla ezilir, sonraki sahnede tozdur (235. deneme)", async () => {
+  const { ezilenKirik } = await import("../video/telegram/anlasilir.js");
+  const film = (ad, ...prompt) => ezilenKirik({ nesne: { ad, tarif: "sharp pieces" }, dunya: "A studio. The broken pottery pieces lie on the oak workbench. The kiln stands on the right.", sahneler: prompt.map((x) => ({ prompt: x })) });
+  const p = film("the broken pottery pieces", "He crushes the broken pottery pieces with his bare hands on the workbench. Shards snap under his palms.", "He kneads the mixture of broken pottery pieces and new clay.");
+  assert.equal(p.dunya, "A studio. The kiln stands on the right.");
+  assert.deepEqual(p.sahneler.map((x) => x.prompt), ["He crushes the broken pottery pieces with a heavy round stone gripped in both hands on the workbench. Shards snap under the stone.", "He kneads the mixture of ground pottery dust and new clay."]);
+  // Ezilmeyen kırık, ezilen ot ve iki elle tutulan parça olduğu gibi kalır.
+  for (const [ad, m] of [["the broken pottery pieces", "He holds the broken pottery pieces with his bare hands."], ["the dried herbs", "She crushes the dried herbs with her hands."], ["the walnut pieces", "She crushes the walnut pieces with her palms."]]) { const q = film(ad, m); assert.equal(q.sahneler[0].prompt, m); assert.match(q.dunya, /pottery pieces lie/); }
+});
