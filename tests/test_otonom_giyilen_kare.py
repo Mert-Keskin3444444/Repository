@@ -200,3 +200,64 @@ def test_gelinin_ayakkabisi_beyazdir():
     film = "An old woman, silver hair, wearing a black dress. A room. Second character: the bride, a woman in her 20s, wearing a plain white dress. The bride kneels."
     yeni = netlik.ayakkabili(film)
     assert "wearing plain white shoes, a plain white dress" in yeni and "wearing plain black leather shoes, a black dress" in yeni
+
+
+@pytest.mark.parametrize("film,beklenen", [
+    ("A sponge diver, a man in his 30s, wearing rolled-up linen trousers. A boat. Deep under water he finds the amphora.", "barefoot, wearing rolled-up linen trousers"),
+    ("A pearl diver, a man in his 30s, wearing a diving suit. A boat. Deep under water he finds the pearl.", "in his 30s, wearing a diving suit"),
+    ("A cave painter, a girl of eleven, wearing a fur tunic. A cave. She paints the wall.", "barefoot, wearing a fur tunic"),
+    ("A mammoth hunter, a man of 30, wearing a fur coat. A snowy plain. He lifts his spear.", "wearing brown fur boots wrapped in leather straps, a fur coat"),
+    ("A cave explorer, a man of 30, wearing a red jacket and jeans. A cave. He finds a prehistoric painting.", "wearing plain brown leather"),
+    ("A Sumerian scribe, a boy of twelve, wearing a wool skirt. A mud brick courtyard. He writes.", "wearing plain brown leather sandals, a wool skirt"),
+    ("A sea captain, a man of 74, one wooden leg, wearing a navy coat and grey trousers. A ship. He shouts.", "wearing one plain black leather boot, a navy coat"),
+    ("A fireman, a man in his 40s, wearing a black firefighter suit and a helmet. A house. He finds the cat under a bed.", "wearing plain black leather boots"),
+    ("A ballet teacher, a woman in her 30s, wearing a black leotard. A dance studio. She bows.", "wearing soft white ballet slippers, a black leotard"),
+    ("A ball player, a boy of ten, wearing a blue shirt and grey trousers. A yard. He dives and keeps the ball in the air.", "wearing plain brown leather"),
+    ("A widow, a woman of 60, wearing a white nightgown. A street. She shouts.", "wearing plain grey slippers, a white nightgown"),
+])
+def test_ayaktaki_filme_uyar(film, beklenen):
+    """Uydurma filmler (1 Ocak): su altında deri ayakkabı, mağarada çizme, ayağı hiç yazmayan itfaiyeci ve tahta bacaklı kaptan."""
+    assert beklenen in netlik.cizilir(film)
+
+
+def test_satranc_tasi_insan_olmaz():
+    """"The old man moves his queen" (uydurma film, 1 Ocak): tahtası görünmeyen sahnede vezir taçlı bir kadın çizilebilir."""
+    bas = "A chess player, a boy of ten, wearing a grey uniform. A park."
+    assert netlik.satranc(f"{bas} He moves his queen and smiles.") == f"{bas} He moves his chess queen on the chess board and smiles."
+    assert netlik.satranc(f"{bas} He moves a pawn forward.") == f"{bas} He moves a chess pawn forward on the chess board."
+    kral = "The king, a man of 50, wearing a red robe. A chess room. He takes the queen by the hand."
+    assert netlik.satranc(kral) == kral
+
+
+def test_dikilen_kol_ceketin_koludur():
+    """"He sews the sleeve back on", "in the inner pocket" (uydurma film, 1 Ocak): ceket iki sahnede de yoktu."""
+    bas, ceket = "A tailor, a man in his 40s, wearing a black vest. A shop.", "Key object: the jacket, an old grey jacket with a torn sleeve."
+    film = f"{bas} {ceket} She lays the jacket on the table. ||| {bas} He sews the sleeve back on. ||| {bas} He finds a letter in the inner pocket."
+    yeni = netlik.anilmayan_esya(film).split(" ||| ")
+    assert yeni[1].endswith(f"{ceket} He sews the sleeve of the jacket back on.") and yeni[2].endswith(f"{ceket} He finds a letter in the inner pocket of the jacket.")
+
+
+def test_genc_adam_yasli_kahraman_degildir():
+    """"The young man hugs him": altmış yaşındaki kahramanın karesinde tam bir kişi aranıyordu (uydurma film, 1 Ocak)."""
+    yasli, genc = "A street sweeper, a man of 60, wearing an orange vest. An avenue.", "A messenger, a young man, wearing a blue coat. A road."
+    assert d._baskasi(yasli, "The young man hugs him.") and not d._baskasi(genc, "The young man waves.") and not d._baskasi(yasli, "The old man waves.") and d._baskasi(genc, "The old man waves.")
+
+
+def test_kuklayi_saran_kiz_kahramanin_kucaginda_degildir():
+    """"The girl picks it up and hugs it" (uydurma film, 1 Ocak): kuklacıya "iki kolu kızı tutuyor" yazılıyordu."""
+    bas, kiz = "A puppeteer, an old man, wearing a purple jacket. A theater.", "the girl, a girl of five, wearing a green dress."
+    assert k.kucaktaki(bas, "The girl picks it up and hugs it.", kiz) == "" and k.kucaktaki(bas, "The girl falls and he hugs her.", kiz) == "the girl" and k.kucaktaki(bas, "He hugs the girl.", kiz) == "the girl"
+
+
+def test_seyirci_onunde_ona_bakan_kisi_sahnededir():
+    """"The audience claps, he watches her from behind the curtain" (uydurma film, 1 Ocak): hademe karede yoktu."""
+    bas, yan = "A violin student, a girl of ten, wearing a white blouse. A school.", "the janitor, an old man with grey hair, wearing blue overalls."
+    s = [f"{bas} Second character: {yan} The janitor hums.", f"{bas} The audience claps, he watches her from behind the curtain."]
+    assert k.ikinci_ayir(s)[1] == [yan, yan]
+
+
+def test_colde_cuppeliye_sandalet_ve_deve_surucusu_insandir():
+    """Çöldeki cüppeli baba kapalı ayakkabılıydı; "camel driver" sözü deve sayılıp ayak sorusunu düşürüyordu (uydurma film, 1 Ocak)."""
+    film = "A camel driver's daughter, a girl of seven, wearing an orange dress and a white headscarf. Sand dunes at noon. She waves."
+    assert "wearing plain brown leather sandals, an orange dress" in netlik.cizilir(film) and not d._pati_var("A camel driver's daughter, a girl of seven.", "She waves.") and d._pati_var("A camel driver, a man.", "He feeds the camel.")
+    assert "sandals" not in netlik.cizilir("A pilot, a man of 30, wearing a leather jacket and khaki trousers. Sand dunes at noon. He waves.")

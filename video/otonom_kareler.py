@@ -1457,11 +1457,13 @@ def onunla(bas: str, yan: str, olay: str) -> bool:
                 rf"^{o}\b[^.]*?\b(?:kiss(?:es)?\s+{onun}\s+(?:forehead|cheeks?|hands?)|kneels?\b[^.]*\b(?:around|over|on)\s+{beden})\b", olay, re.I):
             return not _baskasi(bas, olay, yan)
     once = m[0] if (m := re.match(r".*?(?=\b(?:and|as|while|until|then|before)\s+they\b)", olay, re.I)) else ""
-    cogul_ozne = re.search(r"\b(?:the|two|three|his|her|some|many)\s+(?:[\w-]+\s+){0,2}?[a-z]+s\s+(?![\w-]*s\b)[a-z]+", once, re.I)           # "The dogs bark and they run"
+    cogul_ozne = re.search(r"\b(?:the|two|three|his|her|some|many)\s+(?:[\w-]+\s+){0,2}?(?!(?:his|is|as|was|has|this|its)\b)[a-z]+s\s+(?![\w-]*s\b)[a-z]+", once, re.I)           # "The dogs bark and they run"
     ikili = (_IKISI_ARADA.search(olay) or _SONRA_IKISI.search(olay) and not cogul_ozne) and not (_HAYVAN_ADI | YAVRU) & set(re.findall(r"[a-z]+", olay.lower()))         # "She tickles her, they both laugh"
     ustunde = zamir and re.search(_USTUNDEKI.format("her" if kiz else "his"), olay, re.I)
     gosterir = re.match(rf"{'he' if kiz is False and oglan else 'she'}\s+(?:\w+ly\s+)?(?:shows?|hands?|gives?|passes|offers?|tells?)\s+(?:him|her)\b", olay, re.I)        # "She shows him a photo"
     resimsiz = re.sub(r"\b(?:an?|the|his|her|their)\s+(?:[\w-]+\s+){0,5}?(?:photo\w*|portrait|picture|drawing)\b(?:\s+of\s+[^.!?]*)?", "it", olay, flags=re.I) if gosterir else olay
+    # "The audience claps, he watches her from behind the curtain" (1 Ocak): salondaki kalabalık, "he" denen hademeyi sahneden düşürüyordu
+    resimsiz = re.sub(r"\bthe\s+(?:whole\s+|entire\s+)?(?:audience|crowd|orchestra|class|jury)\b", "it", resimsiz, flags=re.I) if zamir else resimsiz
     return bool(_insan(bas) == _insan(yan) == 1 and (ikili or ustunde or zamir and zamir.search(olay) and (gosterir or not _UZAKTA_ANAR.search(olay))) and not _baskasi(bas, resimsiz, yan))
 
 
@@ -1478,7 +1480,11 @@ def _ikisi_birlikte(sahneler: list[str], tarifler: list[str]) -> list[str]:
     ilk = [next((c for c in x if c not in ortak), "") for x in cumleler]
     yan, bas = next(iter(kim)), (_cumleler(sahneler[0]) or [""])[0]
 
-    return [t or (yan if _IKISI.match(c) or onunla(bas, yan, c) or gercek_beden(yan) and onunki(c, o, yan) else "") for t, c, o in zip(tarifler, ilk, ["", *ilk])]
+    def onlar(olay: str, once: str) -> bool:          # "The crowd forms a circle around them": önceki sahnede yanında olan kızdır; "lays the cards down and looks at them" değildir
+        m = re.search(r"\b(?:around|toward|towards|at|for|behind|before|between|past|over|above|beside)\s+them\b", olay, re.I)
+        return bool(once and m and not re.search(r"\b(?:the|his|her|its|some|two|three|many|old|small)\s+(?:[\w-]+\s+){0,2}?[a-z]{2,}s\b", olay[olay.find(" ", 4):m.start()], re.I))
+
+    return [t or (yan if _IKISI.match(c) or onunla(bas, yan, c) or gercek_beden(yan) and onunki(c, o, yan) or onlar(c, e) else "") for t, c, o, e in zip(tarifler, ilk, ["", *ilk], ["", *tarifler])]
 
 
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
@@ -3153,6 +3159,10 @@ def kucaktaki(bas: str, ozel: str, ikinci: str) -> str:
     kucak = re.search(rf"\b(?:{_SARILIR}|{_TASIR}){nesnesi}|\b{_SARILIR}\s+(?:it|him|her)\b", ozel, re.I)
     # "The son hugs her": saran ikinci kişidir, kahramanın kolları değil
     if kucak and re.search(rf"\b{re.escape(adi.split()[-1])}\s+(?:\w+ly\s+|then\s+)?$", ozel[:kucak.start()], re.I):
+        return ""
+    # "The girl picks it up and hugs it" (kukla, uydurma film, 1 Ocak): saran kızdır; kahramana "iki kolu kızı tutuyor" yazılıyor, denetçi de onu soruyordu
+    bu = re.split(r"(?<=[.!?])\s+", ozel[:kucak.start()])[-1] if kucak else ""
+    if re.match(rf"(?:the\s+)?(?:[\w-]+\s+){{0,2}}?{re.escape(adi.split()[-1])}\b(?!['’])", bu, re.I) and not re.search(r"\b(?:and|while|as|but|then|until|before)\s+(?:he|she|it)\b|,\s+(?:he|she)\b", bu, re.I):
         return ""
     # Sırt çantasında ya da sepette taşınanı kollar tutmaz
     kapta = kucak and re.match(r"[^.;]{0,20}\b(?:in|inside)\s+(?:his|her|a|an|the)\s+(?:[\w-]+\s+){0,2}(?:\w*pack|bag|basket|sack|sling|crate|"
