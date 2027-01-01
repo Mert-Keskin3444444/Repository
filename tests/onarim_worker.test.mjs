@@ -88,17 +88,18 @@ test("Telegram'ın reddedeceği ekran kusurludur", () => {
 });
 
 /** Canlı botun yerine geçen sunucu; sahte wrangler hangi sürümün canlı olduğunu dosyaya yazar. */
-async function yayinla({ yeni, eski = () => ({}), yukleme = 0 }) {
+async function yayinla({ yeni, eski = () => ({}), yukleme = 0, redler = [], acilis = 300 }) {
   const klasor = mkdtempSync(join(tmpdir(), "yayin-"));
   const durum = join(klasor, "canli"), gunluk = join(klasor, "gunluk");
   writeFileSync(durum, "eski");
   writeFileSync(gunluk, "");
   writeFileSync(join(klasor, "wrangler.mjs"), `
-    import { appendFileSync, writeFileSync } from "node:fs";
-    const a = process.argv.slice(2);
+    import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+    const a = process.argv.slice(2), red = ${JSON.stringify(redler)}[readFileSync(${JSON.stringify(gunluk)}, "utf8").split("\\n").filter((x) => x.startsWith("deploy ")).length];
     appendFileSync(${JSON.stringify(gunluk)}, a.join(" ") + "\\n");
     if (a[0] === "deployments") console.log("uyarı\\n" + JSON.stringify({ author_email: "mert@ornek.com", versions: [{ version_id: "v-eski", percentage: 100 }] }));
-    if (a[0] === "deploy") { if (${yukleme}) process.exit(1); console.log("Author: mert@ornek.com"); writeFileSync(${JSON.stringify(durum)}, "yeni"); }
+    if (a[0] === "deploy" && red) { console.error(red + " mert@ornek.com"); process.exit(1); }
+    if (a[0] === "deploy") { if (${yukleme}) process.exit(1); console.log("Worker Startup Time: ${acilis} ms"); console.log("Author: mert@ornek.com"); writeFileSync(${JSON.stringify(durum)}, "yeni"); }
     if (a[0] === "rollback") writeFileSync(${JSON.stringify(durum)}, "eski");
   `);
   const canli = () => readFileSync(durum, "utf8");
@@ -162,4 +163,18 @@ test("günlük hak dolduysa (429) sürüm suçlanmaz; Cloudflare yüklemeyi redd
   assert.deepEqual(((s) => [s.kod, s.canli])(await yayinla({ yeni: () => ({ durum: 429 }), eski: () => ({ durum: 429 }) })), [0, "yeni"]);
   const s = await yayinla({ yeni: () => ({}), yukleme: 1 });
   assert.deepEqual([s.kod, s.canli, s.komutlar.includes("rollback")], [1, "eski", false]);
+});
+
+test("açılış süresi sınırı aşılırsa yayın iki kez daha denenir; başka hata hemen düşer", async () => {
+  const UZUN = "Error: Script startup exceeded CPU time limit.\n [code: 10021]", kac = (s) => s.komutlar.split("\n").filter((x) => x.startsWith("deploy ")).length;
+  const gecen = await yayinla({ yeni: () => ({}), redler: [UZUN, UZUN] });
+  assert.deepEqual([gecen.kod, gecen.canli, kac(gecen)], [0, "yeni", 3], gecen.cikti);
+  const dusen = await yayinla({ yeni: () => ({}), redler: [UZUN, UZUN, UZUN] });
+  assert.deepEqual([dusen.kod, dusen.canli, kac(dusen)], [1, "eski", 3]);
+  assert.match(dusen.cikti, /kabul etmedi/);
+  const bozuk = await yayinla({ yeni: () => ({}), redler: ["Error: Unexpected token"] });
+  assert.deepEqual([bozuk.kod, kac(bozuk)], [1, 1]);
+  assert.match(bozuk.cikti, /Unexpected token/); // hatanın kendisi günlükte görünür
+  assert.match((await yayinla({ yeni: () => ({}), acilis: 840 })).cikti, /açılışı 840 ms sürdü/);
+  assert.doesNotMatch(gecen.cikti, /ms sürdü/);
 });

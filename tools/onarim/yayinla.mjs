@@ -12,8 +12,9 @@ const bekle = () => new Promise((r) => setTimeout(r, ARA_MS));
 const yaz = (cikti) => console.log(cikti.replace(/[^\s"(]+@[^\s")]+/g, "***")); // wrangler yayını yapanın e-postasını da basıyor
 
 function wrangler(...ek) {
-  const r = spawnSync(WRANGLER[0], [...WRANGLER.slice(1), ...ek], { cwd: KLASOR, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  return { ok: r.status === 0, cikti: r.stdout || "" };
+  const r = spawnSync(WRANGLER[0], [...WRANGLER.slice(1), ...ek], { cwd: KLASOR, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 32 * 1024 * 1024 });
+  if (r.stderr) yaz(r.stderr);
+  return { ok: r.status === 0, cikti: r.stdout || "", hata: r.stderr || "" };
 }
 
 /** Kesin yanıt verilemiyorsa null: ağ kesintisi ve dolan günlük hak yeni sürümün suçu değildir. */
@@ -56,8 +57,19 @@ const eskiListe = (await sor("/onarim/deneme"))?.ekranlar;
 const zatenKirik = eskiListe ? await kirikEkranlar(eskiListe) : {};
 if (Object.keys(zatenKirik).length) console.log("Yayından önce de kırık olan ekranlar:", zatenKirik);
 
-const yayin = wrangler("deploy", ...YAYIN_DEGERLERI(SURUM, YEDEK_ANAHTAR));
-yaz(yayin.cikti);
+// Cloudflare yeni sürümü bir kez açar, açılış 1 saniyeyi aşarsa almaz (10021). Ölçü makineden makineye iki kat oynuyor: 1 Ocak 2027'de 555 ms'lik sürümden sonraki
+// reddedildi, aynısı ikinci denemede geçti. Yalnız bu hata yeniden denenir, ötekiler (bozuk kod, yetki) hemen düşer.
+const ACILIS_UZUN = /\b10021\b|startup exceeded CPU/i, ACILIS_UYARI_MS = 700;
+let yayin;
+for (let i = 1; i <= 3; i++) {
+  yayin = wrangler("deploy", ...YAYIN_DEGERLERI(SURUM, YEDEK_ANAHTAR));
+  yaz(yayin.cikti);
+  if (yayin.ok || i === 3 || !ACILIS_UZUN.test(yayin.hata + yayin.cikti)) break;
+  console.log(`::warning::Botun açılışı Cloudflare'in süre sınırını aştı, ${i + 1}. kez deneniyor.`);
+  await new Promise((r) => setTimeout(r, ARA_MS * 5));
+}
+const acilis = Number(yayin.cikti.match(/Startup Time: (\d+) ms/)?.[1] || 0);
+if (acilis > ACILIS_UYARI_MS) console.log(`::warning::Botun açılışı ${acilis} ms sürdü, sınır 1000 ms. Dosyaların en üstünde yapılan hesap azaltılmalı.`);
 if (!yayin.ok) {
   console.log("::error::Cloudflare yeni sürümü kabul etmedi. Bot eski sürümle çalışıyor.");
   process.exit(1);

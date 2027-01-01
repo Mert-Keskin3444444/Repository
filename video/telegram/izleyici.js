@@ -35,10 +35,11 @@ async function rapor(token, ek, simdi) {
   return d ? (Array.isArray(d.rows) ? d.rows.filter(Array.isArray) : []) : null;
 }
 
-const adlar = new Intl.DisplayNames(["tr"], { type: "region" });
+// Intl.DisplayNames açılışta 16 ms yiyordu (soz_defteri.js, açılış sınırı): sık ülkeler burada yazılı, ötekiler sorulunca okunur.
+const ULKE = Object.fromEntries("TR:Türkiye|DE:Almanya|US:Amerika|AZ:Azerbaycan|NL:Hollanda|FR:Fransa|GB:Birleşik Krallık|RU:Rusya|SA:Suudi Arabistan|AE:Birleşik Arap Emirlikleri|AT:Avusturya|BE:Belçika|BG:Bulgaristan|BA:Bosna-Hersek|CH:İsviçre|CY:Kıbrıs|CZ:Çekya|DK:Danimarka|EG:Mısır|ES:İspanya|FI:Finlandiya|GE:Gürcistan|GR:Yunanistan|HU:Macaristan|IN:Hindistan|ID:Endonezya|IQ:Irak|IR:İran|IL:İsrail|IT:İtalya|JP:Japonya|KZ:Kazakistan|KG:Kırgızistan|KR:Güney Kore|KW:Kuveyt|LB:Lübnan|LY:Libya|MA:Fas|MK:Kuzey Makedonya|MX:Meksika|NO:Norveç|PK:Pakistan|PL:Polonya|PT:Portekiz|QA:Katar|RO:Romanya|RS:Sırbistan|SE:İsveç|SY:Suriye|TN:Tunus|TM:Türkmenistan|UA:Ukrayna|UZ:Özbekistan|XK:Kosova|AL:Arnavutluk|AU:Avustralya|BR:Brezilya|CA:Kanada|CN:Çin|JO:Ürdün|DZ:Cezayir".split("|").map((x) => x.split(":")));
 const ulkeAdi = (kod) => {
   try {
-    return kod === "US" ? "Amerika" : adlar.of(kod) || kod;
+    return ULKE[kod] || new Intl.DisplayNames(["tr"], { type: "region" }).of(kod) || kod;
   } catch {
     return kod;
   }
