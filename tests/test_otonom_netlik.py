@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
-from otonom_netlik import (tezgahta, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
+from otonom_netlik import (tezgahta, yerindeki_esya, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
@@ -171,6 +171,13 @@ def test_alti_yazmayan_insana_pantolon_yazilir(once, sonra):
 ])
 def test_alti_yazan_hayvan_ve_bebek_oldugu_gibi_kalir(ayni):
     assert pantolonlu(ayni) == ayni
+
+
+def test_olaydaki_koyu_pantolon_tarifteki_rengini_korur():
+    """226. prova, 1 Ocak: kahverengi pantolonlu kadının sahnesine "dark grey canvas trousers" yazılıyordu."""
+    film = "A woman, wearing a linen tunic, dark brown canvas trousers and boots. She pushes. Mud splatters against the dark canvas trousers."
+    assert koyu_gri(film) == film
+    assert koyu_gri("A man, wearing black boots and dark trousers. He wipes his dark trousers.") == "A man, wearing black boots and dark grey trousers. He wipes his dark grey trousers."
 
 
 def test_rengi_yazmayan_koyu_pantolon_koyu_gri_yazilir():
@@ -887,6 +894,9 @@ _USTA = ("An old man in his late 60s, wearing a brown wool sweater and dark grey
     ("the cane, a dark walnut walking cane with a curved handle", "He brushes glue onto the broken end of the cane and presses the two halves together.", "He sits at the wooden workbench, the cane lying on it right under his hands."),
     ("the shoes, a pair of worn brown leather children's shoes", "He hammers a nail. He waits.", ""),
     ("the watch, a gold pocket watch", "He carefully screws the lid of the watch shut.", "He sits at the wooden workbench, the watch lying on it right under his hands."),
+    ("the boot, a small red child's boot", "He pushes a thick needle through the sole of the boot.", "He sits at the wooden workbench, the boot lying on it right under his hands."),
+    ("the wall clock, a round wooden wall clock", "The wall clock lies on the workbench. He carefully takes the wall clock apart with a screwdriver.", "He sits at the wooden workbench, the wall clock lying on it right under his hands."),
+    ("the wall clock, a round wooden wall clock", "He takes the wall clock apart with a screwdriver.", ""), ("the boot, a small red child's boot", "He pulls the boot over his foot.", ""),
     # Duruşu yazan, eşyayı giydiren, başka yerde ya da elde yapılan iş olduğu gibi kalır
     ("the cane, a dark walnut walking cane", "He wraps a cloth around the cane, sitting on a low stool.", ""), ("the cane, a dark walnut walking cane", "He stands up and leans on the cane.", ""),
     ("the scarf, a red wool scarf", "He wraps the scarf around the boy's neck.", ""), ("the boat, a long wooden fishing boat", "He paints the hull of the boat.", ""),
@@ -986,3 +996,19 @@ def test_atkinin_lifi_degil_kendisi_ucusur():
     assert cizilir("A boy of twelve. Tiny fibers of his amber scarf flutter violently in the wind.").endswith("His amber scarf flutters violently in the wind.")
     assert lifsiz("He sews loose threads of the shirt with a needle.") == "He sews loose threads of the shirt with a needle."
 
+
+
+_LAMBA = ("A man in his mid 20s, wearing a teal shirt. Interior of a sand-filled cavern. The magic lamp lies on the central stone pedestal. Key object: the magic lamp, a palm-sized brass lamp. {} Medium wide shot. ||| "
+          "A man in his mid 20s, wearing a teal shirt. Interior of a sand-filled cavern. The magic lamp lies on the central stone pedestal. Key object: the magic lamp, a palm-sized brass lamp. {} Medium wide shot.")
+
+
+@pytest.mark.parametrize("bir,iki,sonuc", [
+    ("He strikes the magic lamp with a stone.", "The broken magic lamp glimmers on the ground below.", "The broken magic lamp glimmers on the central stone pedestal."),
+    ("He walks in.", "The magic lamp lies on the sandy floor, smoke rising.", "The magic lamp lies on the central stone pedestal, smoke rising."),
+    # Düşen, alınan, yere konan lamba yerdedir; başka yerde duran da kendi yerinde kalır
+    ("The magic lamp falls from the pedestal.", "The magic lamp lies on the ground.", "The magic lamp lies on the ground."), ("He picks up the magic lamp.", "The magic lamp lies on the ground.", "The magic lamp lies on the ground."),
+    ("He walks in.", "The magic lamp glows in his hand.", "The magic lamp glows in his hand."), ("He walks in.", "The stone lies on the ground.", "The stone lies on the ground.")])
+def test_dokunulmayan_esya_yerinde_kalir(bir, iki, sonuc):
+    """217. prova (1 Ocak): son karede iki sihirli lamba vardı, biri kaidede biri kumda."""
+    yeni = yerindeki_esya(_LAMBA.format(bir, iki))
+    assert yeni == _LAMBA.format(bir, sonuc) and yerindeki_esya(yeni) == yeni

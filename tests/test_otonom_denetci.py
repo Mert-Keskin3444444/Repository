@@ -2457,3 +2457,35 @@ def test_tek_kisilik_masa_ve_asansordeki_yabanci_baskasi_degildir():
     assert not d._baskasi(terzi, "He sews a small piece of fabric. Medium shot.") and not d._baskasi(kadin, soru.format("the"), yasli)
     assert d._baskasi(kadin, soru.format("a"), yasli) and d._baskasi(kadin, "The stranger looks at her. Medium shot.")
 
+
+def test_yavru_hayvan_turuyle_sorulur():
+    """"the cub, a tiny fluffy snow leopard cub": türü virgülden sonra yazar; karede olup olmadığı hiç sorulmuyordu (1 Ocak)."""
+    yavru = "the cub, a tiny fluffy snow leopard cub."
+    sorular = d.sahne_sorulari("A snow leopard, thick grey fur. A snowy cliff.", "The cub slips, the big cat grabs it. Medium wide shot, eye-level.", yavru)
+    assert d._tur(yavru) == "snow leopard cub" and ("tur", d.NESNE.format("a snow leopard cub"), True) in sorular
+    assert d._tur("the kid, a young boy of eight.") == d._tur("the baby, a 6-month-old baby in a blanket.") == ""
+
+
+def test_ikizler_ve_yeni_evliler_kendileridir():
+    ikiz = "Two brothers, 8-year-old twin boys with curly red hair, both wearing blue overalls. A dusty attic."
+    assert not d._baskasi(ikiz, "The twins push the lid open. Both kids laugh.") and d._baskasi(ikiz, "A man opens the door.")
+    assert not d._baskasi("A bride, a woman in her 20s, wearing a white dress. A village square.", "The newlyweds dance.", "the groom, a man in his 20s, wearing a dark blue suit.")
+    for ikisi in ("The two of them dance slowly.", "Both of them laugh.", "The pair of them wave."):
+        assert not d._baskasi("A bride, a woman in her 20s, wearing a white dress. A village square.", ikisi, "the groom, a man in his 20s, wearing a dark blue suit."), ikisi
+
+
+def test_giysisinden_bilinen_meslek_kahramanin_kendisidir():
+    bas = "A woman in her 40s, curly black hair, wearing a white doctor's coat and blue trousers. A log cabin."
+    anne = "the mother, a woman in her 30s, brown hair, wearing a grey shawl."
+    assert not d._baskasi(bas, "The mother hugs the doctor.", anne) and d._baskasi(bas, "The mother hugs the nurse.", anne)
+
+
+@pytest.mark.parametrize("olay", ["The child claps.", "The kid jumps over the puddle."])
+def test_tek_cocuk_kahraman_cocuk_diye_anilinca_sayilir(olay):
+    bas = "A 10-year-old girl, brown hair, wearing a red coat. A workshop."
+    assert not d._baskasi(bas, olay) and d._baskasi(bas, "Another child claps.")
+
+
+def test_iki_yaslinin_birlikte_anilmasi_baska_kisi_degildir():
+    bas, yan = "An elderly man in his 70s, wearing a green sweater. A workshop.", "the old friend, an elderly man in his 70s, wearing a cap."
+    assert not d._baskasi(bas, "Both elders laugh. The two old friends hug.", yan)

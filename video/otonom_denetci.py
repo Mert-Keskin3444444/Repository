@@ -466,7 +466,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
-        ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)? (?:men|women|people|boys|girls|children|kids|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:the (?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
     if _insan(bas):         # "He feeds the baby elephant", "the guard dog barks": hayvandır, kişi sayısı değişmez
         ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)
@@ -482,6 +483,12 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
     if ikinci and _insan(ikinci) == 1:          # "seeking comfort from the stranger" (215. prova): asansördeki yaşlı adamın kendisidir; "a stranger" yine başkasıdır
         adlar.add("stranger")
+    if _insan(bas) == 1 and k._COCUK_SOZU.search(ilk) and not k._COCUK_SOZU.search((k._cumleler(ikinci) or [""])[0]):       # tek çocuk kahraman "the child", "the kid" diye de anılır
+        adlar.update(("child", "kid", "youngster", "teenager", "teen"))
+    if k.cogul(ilk):          # "Two brothers, 8-year-old twin boys": "the twins", "both kids" onların kendisidir
+        adlar.update({*re.findall(r"[a-z]+", ilk.lower()), "siblings", "pair"}, ("twins",) if re.search(r"\btwins?\b", ilk, re.I) else (), ("kids", "children") if k._COCUK_SOZU.search(ilk) else ())
+    # "A woman ..., wearing a white doctor's coat": sahnede "the doctor" kahramanın kendisidir
+    adlar.update(x.lower() for x in re.findall(r"\b([a-z]+)['’]s\s+(?:[\w-]+\s+){0,2}?(?:coat|uniform|hat|apron|outfit|suit|jacket|helmet|cap|robe|habit|gown|scrubs)\b", ilk))
     adlar.update(k._yakinligi(bas, ikinci))         # "The granddaughter hugs her grandfather": kahramanın kendisidir, kişi ve el soruları düşmesin
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or
@@ -516,6 +523,7 @@ def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True, pati: bool =
 def _tur(bas: str) -> str:
     """Hayvan, yaratık ya da robot kahramanın türü: "A small fox kit" → "fox kit", "A red panda" → "red panda"; insanda, eşyada ve
     çoğul kahramanda boş."""
+    bas = k._yavru_tarifi(bas)
     *once, ad = re.findall(r"\w+", k._ad_obegi(bas).lower()) or [""]
     if k.COGUL.match(bas) or not (ad in _TURLER or ad in k.YAVRU and once and once[-1] in _TURLER):
         return ""
@@ -1320,7 +1328,7 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     sayi += [("ayak", 6, True)] if sayi and n == 3 and any(x[0] == "ayak" for x in ikili + oteki) else []
     sayi += _bassiz_sorusu(ozel) if sayi else []          # üçüncünün adı ikili soruda "başkası" sayılıyor, bu soru düşüyordu
     ters = [x for a, b in ((bas, ikinci), (bas, ucuncu), (ikinci, ucuncu)) for x in _ters_sorulari(a, ozel, b) if " in the " in str(x[1])]
-    return kalan[:1] + sayi + list(dict.fromkeys(kalan[1:] + ters)) + _herkesin_cinsi(ozel, _tarifi(bas), ikinci, ucuncu)
+    return list(dict.fromkeys(kalan[:1] + sayi + kalan[1:] + ters + _herkesin_cinsi(ozel, _tarifi(bas), ikinci, ucuncu)))
 
 
 # "One of the apprentices holds the lamp": iki çıraktan kaçının karede olduğu belli değildir, kişi sayısı sorulmaz
