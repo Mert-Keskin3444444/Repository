@@ -60,3 +60,22 @@ test("GitHub anahtarı bitmeden 14 gün önce ve geçersiz olunca yazılır; ayn
   // Süresiz ya da daha uzun süreli anahtar, geçici hata ve eksik yetki haber verilmez.
   for (const ek of [{}, { biter: `${gun(40)} UTC` }, { biter: "bilinmiyor" }, { yanit: 503 }, { yanit: 403 }]) assert.equal((await bak(ek)).mesajlar.length, 0, JSON.stringify(ek));
 });
+
+test("internet araması günde bir kez denenir, kaç sonuç geldiği yazılır; arama çökse de nöbet sürer", async () => {
+  const b = bot({ kv: { onarim_nabiz: nabiz(5) } });
+  let arandi = 0, sonuc = () => "- bir\n- iki";
+  b.o.a.webSearch = async () => (arandi++, sonuc());
+  const olcum = () => JSON.parse(b.kayit.get("arama_olcumu"));
+  await onarimNobeti(b.o);
+  await onarimNobeti(b.o);
+  assert.equal(arandi, 1);
+  assert.equal(olcum().n, 2);
+  b.kayit.set("arama_olcumu", JSON.stringify({ gun: "2026-01-01", n: 2 }));
+  sonuc = () => "";
+  await onarimNobeti(b.o);
+  assert.equal(olcum().n, 0); // boş dönen arama da sayıdır
+  b.kayit.set("arama_olcumu", JSON.stringify({ gun: "2026-01-01", n: 2 }));
+  sonuc = () => { throw new Error("ağ"); };
+  await onarimNobeti(b.o);
+  assert.equal(olcum().gun, "2026-01-01");
+});

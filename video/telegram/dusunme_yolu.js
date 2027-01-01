@@ -30,6 +30,13 @@ const yuklenemediMi = (x) => YUKLEME.test(x) && NIYE.test(x) && !BASKA_YUKLEME.t
 const DUYGU = /(?<!\p{L})(?:can[ıi]m\s+(?:[cç]ok\s+)?s[ıi]k\p{L}*|moral\p{L}*\s+(?:[cç]ok\s+)?(?:bozuk|bozul|s[ıi]f[ıi]r)\p{L}*|b[ıi]kt[ıi]m|heves\p{L}*\s+(?:kalmad|ka[cç]t)\p{L}*|[uü]zg[uü]n[uü]m|pes\s+edi?yo\p{L}*)(?!\p{L})/u;
 // "Bıktım eller hep bozuk" dert değil video şikâyetidir, kusur kaydı açılır. "Moralim bozuk"taki "bozuk" sayılmasın diye duygu sözü önce çıkarılır.
 const SIKAYET = /(?<!\p{L})(?:el(?:i|in|ler\p{L}*)?|kol(?:u|lar\p{L}*)?|parma[kğ]\p{L}*|y[uü]z(?:[uü]|[uü]n|ler\p{L}*)?|g[oö]z(?:[uü]|ler\p{L}*)|sa[cç](?:[ıi]|lar\p{L}*)|ses(?:i|ler\p{L}*)?|bozu[kl]\p{L}*|kusur\p{L}*|hata\p{L}*)(?!\p{L})/u;
+// Fiyatı sorulan şey bizim video ya da pod değil: başka ürün, kur, hikâyedeki para. "youtube premium kaç para"ya video hesabı, "iphone kaç dolar"a pod ücreti yazılıyordu.
+const FIYAT = /(?<!\p{L})(?:ka[cç]\s+(?:para|dolar|lira|tl|euro|kuru[sş])|fiyat\p{L}*|[uü]cret\p{L}*|ne kadar(?=\W*$|\s+(?:para|eder|ediyo|tut|[oö]d[uü]yo)\p{L}*))(?!\p{L})/u;
+const BASKA_URUN = /(?<!\p{L})(?:premium|iphone|samsung|xiaomi|telefon\p{L}*|tablet|televizyon|laptop|araba\p{L}*|bilet\p{L}*|netflix|spotify|chatgpt|gpt|claude|gemini|midjourney|seedance|runway|kling|veo|sora|capcut|elevenlabs|higgsfield|buffer|groq|cloudflare|github|abonelik|d[oö]viz|alt[ıi]n|euro|sat[ıi]n\s+al\p{L}*|evde\s+al\p{L}*|hik[aâ]ye(?:de|deki)|filmde|masalda|(?:dolar|euro)\s+ka[cç]\s+(?:tl|lira)|dolar\s+ka[cç]\s+(?:tl|lira))(?!\p{L})/u;
+const BIZIM_FIYAT = /(?<!\p{L})(?:videoya|videoda|videonun|pod\p{L}*|vds\p{L}*|bakiye\p{L}*|kuyruk\p{L}*|harcad\p{L}*)(?!\p{L})/u;
+export const baskaFiyat = (metin) => FIYAT.test(kucuk(metin)) && BASKA_URUN.test(kucuk(metin)) && !BIZIM_FIYAT.test(kucuk(metin));
+// Buffer ile yapay zekânın ücretini bilgi defteri bilir; öteki ürünlerde defterdeki para satırı yanıltır, güncel fiyat aranır.
+export const disFiyat = (metin) => baskaFiyat(metin) && !/(?<!\p{L})(?:buffer|groq|cloudflare)/u.test(kucuk(metin));
 const BASKASININ = /(?<!\p{L})(?:diyen|dedi|diyor|diye)(?!\p{L})/u; // anlatılan birinin sözü: "canım sıkkın diyen bir çocuk"
 const KOSUL = /(?<!\p{L})(?<!ne )(?:yoksa|de[gğ]ilse|yeterse|yetmezse|yetiyorsa|varsa|fazlaysa|azsa|olmazsa|bittiyse|bitmediyse|a[cç][ıi]ksa|kapal[ıi]ysa)(?!\p{L})/u;
 const EMIR = /(?<!\p{L})(?:sil|yap|de[gğ]i[sş]tir|al|ekle|yay[ıi]nla|gizle|ba[sş]lat|durdur|kapat|a[cç]|koy|ta[sş][ıi]|s[oö]yle|g[oö]ster|yaz|haz[ıi]rla|[cç][ıi]ks[ıi]n|olsun|ertele|iptal et|[uü]ret|ba[gğ]la|d[uü]zelt)(?!\p{L})/gu;
@@ -56,7 +63,7 @@ export function turleri(metin) {
   const kod = (KOD_ISTEGI.test(x) || (KOD_DILI.test(x) && /[oö]rnek|yaz|nas[ıi]l|ne i[sş]e|nedir|ne demek|[oö][gğ]ret/u.test(x))) && !BOTUN_KODU.test(x);
   const emirler = new Set(x.match(EMIR) || []), emir = emirler.size, isYok = ![...emirler].some((e) => !/s[oö]yle|g[oö]ster/u.test(e));
   return {
-    hesap: HESAP.test(x) && !SAYMA.test(x), kosul: KOSUL.test(x) && emir > 0, cok: COK_VIDEO.test(x) || (emir > 1 && /[,;\n]|(?<!\p{L})(?:ve|sonra|bi(?:r)? ?de|ayr[ıi]ca|de|da)(?!\p{L})/u.test(x)),
+    hesap: HESAP.test(x) && !SAYMA.test(x) && !baskaFiyat(x), kosul: KOSUL.test(x) && emir > 0, cok: COK_VIDEO.test(x) || (emir > 1 && /[,;\n]|(?<!\p{L})(?:ve|sonra|bi(?:r)? ?de|ayr[ıi]ca|de|da)(?!\p{L})/u.test(x)),
     kod, anlatim: ANLATIM.test(x) && !kod, oneri: ONERI.test(x), itiraz: ITIRAZ.test(x), kanal: kanalMi(x),
     yukleme: isYok && yuklenemediMi(x) && !BASKASININ.test(x),
     durum: isYok && !BASKASININ.test(x) && (podSorusu(x) ? "pod" : SIRA_SORU.test(x) && "sira"), duygu: isYok && DUYGU.test(x) && !BASKASININ.test(x) && !SIKAYET.test(x.replace(DUYGU, " ")),
