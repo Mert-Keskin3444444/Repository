@@ -2581,3 +2581,10 @@ def test_hayvanin_yanindaki_kisi_sayilir(olay, var):
 
 def test_pelus_ayinin_patisi_ve_okuz_arabasi_eskisi_gibi():
     assert d._biblosuz("a plush brown bear, a wooden ox cart, an iron grey horse") == "a plush brown bear, a wooden ox cart, an iron grey horse"
+
+
+def test_kovalanan_tavsan_karede_aranir():
+    """Uydurma film (1 Ocak): "The fox chases the rabbit" sahnesinde tavşanın olup olmadığı sorulmuyordu."""
+    def tur(olay):
+        return [x[1] for x in d.sahne_sorulari("A fox, a red fox with a white-tipped tail. A snowy forest.", f"{olay} Wide full-body shot, eye-level.", "the rabbit, a small white rabbit.", "", "Film look.") if x[0] == "tur"]
+    assert tur("The fox chases the rabbit between the trees.") == ["Can you see a rabbit in this image?"] and tur("The fox looks for the rabbit.") == []
