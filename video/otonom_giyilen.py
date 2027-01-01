@@ -36,7 +36,7 @@ _SIFAT = (r"(?:red|blue|green|yellow|orange|purple|pink|brown|black|white|gr[ae]
 _GIYSI = re.compile(
     rf"\b(?:(?:(?:the|an?|his|her|its|their|one|both)\s+|(?P<iyesi>(?:(?:the|his|her|their)\s+)?(?:{_ARADA_OLMAZ}[\w-]+\s+){{0,2}}[\w-]+['’]s)\s+)(?:own\s+)?(?P<nasil>(?:{_ARADA_OLMAZ}[\w'’-]+,?\s+){{0,5}}?)|(?P<sade>(?:{_SIFAT},?\s+){{0,3}}))"
     rf"(?P<ne>{'|'.join(f'(?P<{yer}>{x})' for yer, x in _TAKILAN.items())})\b(?!['’-]|\s+(?:sleeves?|collar|straps?|pockets?|buttons?|hem|laces?|rack|hook|box|stand|strings?|cords?|edge|corner|brim|tail|buckle|zipper|"
-    r"shop|bag|case|tree|peg|hanger|of\s+(?:calm|indifference|courage|bravery|confidence|joy|fear|sorrow|grief|pain|anger|ice|mud|snow|dust|sweat|foam|clouds?|leaves|light))\b)", re.I)
+    r"shop|bag|case|tree|peg|hanger|of\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){0,2}?(?:car|taxi|cab|truck|van|jeep|bus|stove|tree|bottle|hill)|of\s+(?:calm|indifference|courage|bravery|confidence|joy|fear|sorrow|grief|pain|anger|ice|mud|snow|dust|sweat|foam|clouds?|leaves|light))\b)", re.I)
 
 
 def _genis(f: str) -> str:
@@ -211,7 +211,8 @@ def giyim(ozel: str, kisiler: dict[str, str]) -> list[Giyim]:
                 giydi, bas, kimler = True, fiil.start(), "kendi"
             elif (m := re.search(r"\bwith\s*$", once, re.I)) and re.match(rf"\s+(?:still\s+)?on{_DURUR}", sonra, re.I):
                 giydi, bas, kimler = True, m.start(), "kendi"
-            elif fiil and ne.startswith("hood") and (re.match(r"\s+up\b", sonra, re.I) or re.match(r"(?:rais|draw|pull)", fiil[0], re.I) and not re.match(r"\s+(?:back|down|off)\b", sonra, re.I)):
+            # "He raises the hood and steam pours out": arabanın kaputu. Kişinin kapüşonu "his hood" ya da "against the wind" yazar
+            elif fiil and ne.startswith("hood") and (re.match(r"(?:his|her|its|their)\b", g[0][0], re.I) or re.match(r"\s+(?:up\s+)?against\b", sonra, re.I)) and (re.match(r"\s+up\b", sonra, re.I) or re.match(r"(?:rais|draw|pull)", fiil[0], re.I) and not re.match(r"\s+(?:back|down|off)\b", sonra, re.I)):
                 giydi, bas, kimler = True, fiil.start(), "kendi"
             elif fiil and re.match(r"(?:lower|flip|snap|pull|slid)", fiil[0], re.I) and re.match(r"(?:mask|visor|goggles|veil)", ne) and re.match(_KAPANIR, sonra, re.I):
                 giydi, bas, kimler = True, fiil.start(), "kendi"

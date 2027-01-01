@@ -66,7 +66,7 @@ def test_giyilen_sonraki_sahnede_de_ustundedir(giyer, soz):
 @pytest.mark.parametrize("is_", [
     "He puts on a brave face.", "He puts on a show for the crowd.", "He puts on the kettle.", "He puts on weight.", "He puts on a mask of indifference.", "He picks up the kettle and puts it on the stove.", "He pulls on his coat sleeve.",
     "He puts the hat on the wooden bench.", "He ties the scarf to the mast.", "He holds the mask in his hands.", "An old man puts on a grey hat.", "He watches the old man as he puts on a grey hat.", "He throws the coat over his arm.", "An old man stands on the shore. He puts on a grey hat.",
-    "He puts on the black wetsuit.", "He takes the hat off.", "He tries to put on the hat.", "He tries on the hat, shakes his head and puts it back on the shelf.", "He tries on the hat and leaves it on the bench."])
+    "He puts on the black wetsuit.", "He takes the hat off.", "He raises the hood and steam pours out.", "He puts the map on the hood of the old truck.", "He tries to put on the hat.", "He tries on the hat, shakes his head and puts it back on the shelf.", "He tries on the hat and leaves it on the bench."])
 def test_giysi_ya_da_giyen_o_degilse_yazilmaz(is_):
     assert yazilan(is_, "He looks at the rocky island.", "He waves.", kim=DALGIC, dunya=DENIZ) == [""] * 3
 
