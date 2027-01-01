@@ -2497,3 +2497,12 @@ def test_kiz_kardes_ikinci_kopek_sayilmaz():
     sorular = [s[1] for s in d.sahne_sorulari(bas, "He and his sister follow the dog through the alley.", kiz, "", "", kopek) if s[0] == "ikiz"]
     assert sorular == ["Can you see more than one dog in this image?"]
     assert not [s for s in d.sahne_sorulari(bas, "The dog plays with another dog.", kiz, "", "", kopek) if s[0] == "ikiz"]
+
+
+@pytest.mark.parametrize("olay, baskasi", [
+    ("The coach puts a hand on the boy's shoulder and points at the goal.", False), ("The coach throws an arm around him.", False), ("He holds out a hand to the coach.", False),
+    ("A hand lands on his shoulder.", True), ("He holds a hand.", True), ("The two footballers hug.", False), ("The two friends laugh.", False), ("The two soldiers look at him.", True)])
+def test_elini_uzatan_ve_ikisi_baskasi_degildir(olay, baskasi):
+    """"The coach puts a hand on his shoulder": sahipsiz el sanılıp kişi, el ve ayak soruları hiç sorulmuyordu (1 Ocak)."""
+    bas, koc = "A footballer, a teenage boy of sixteen, wearing a red jersey. A muddy pitch.", "the coach, a man in his 50s, wearing a navy tracksuit."
+    assert d._baskasi(bas, olay, koc) is baskasi

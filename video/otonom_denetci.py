@@ -462,12 +462,22 @@ def _kendileri(ozel: str, *kisiler: str) -> str:
     return re.sub(rf"\b(?<!other )(?<!all )(?<!of )the (?:two (?:young )?)?(?:{'|'.join(sozler)})\b(?!['’]s)", "them", ozel, flags=re.I) if sozler else ozel
 
 
+_EL_KOYAR = (r"(?:(?:put|place|lay|rest|set|raise|lift|extend|offer|drop|slide|run|keep|wave|throw|drape|hook|wrap|stretch|reach|press)(?:e?s)?(?:\s+(?:out|up|down|back))?|holds?\s+(?:out|up)|"
+             r"(?:putting|placing|laying|resting|raising|lifting|extending|offering|keeping|waving|throwing|wrapping|stretching|pressing|reaching)(?:\s+(?:out|up|down|back))?)")
+_IKISI_DE = re.compile(r"(^|[.!?]\s+)the two (?:[\w-]+ ){0,2}?([a-z]+)s(?=\s+(?:\w+ly\s+)?[a-z]+\b)", re.I)
+_IKILININ_ADI = {"friend", "companion", "partner", "lover", "stranger", "traveler", "traveller", "figure", "rival", "neighbor", "neighbour"}
+
+
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
         ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
         ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
+    # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
+    ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    if ikinci and _insan(ikinci) == 1:          # "The two climbers plant the flag": kahramanla arkadaşıdır
+        ozel = _IKISI_DE.sub(lambda m: f"{m[1]}both" if m[2].lower() in _IKILININ_ADI or re.search(rf"\b{m[2]}\b", f"{(k._cumleler(bas) or [''])[0]} {ikinci}", re.I) else m[0], ozel)
     ozel = _esyasiz(_kendileri(ozel, bas, ikinci))
     if _insan(bas):         # "He feeds the baby elephant", "the guard dog barks": hayvandır, kişi sayısı değişmez
         ozel = _YAVRU.sub(lambda m: "the animal" if _hayvan(f"A {m[1]}.") else m[0], ozel)

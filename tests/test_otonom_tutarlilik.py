@@ -113,6 +113,8 @@ def test_bel_ustu_karede_yerde_duran_esyanin_yarim_cumlesi_kalmaz():
     ("the robot, a small round white robot with one blue eye.", "The machine rolls next to him.", "The robot rolls next to him."),
     ("the dog, a scruffy brown terrier.", "The pup wags its tail. The terrier digs.", "The dog wags its tail. The dog digs."), ("the bear, a huge brown bear.", "The cub hides behind the bear.", "The cub hides behind the bear."),
     ("the dog, a scruffy brown terrier.", "The hound barks at the hounds.", "The hound barks at the hounds."),
+    ("the owl, a big white owl.", "The bird spreads a wing.", "The owl spreads a wing."), ("the owl, a big white owl.", "The bird joins the other birds.", "The bird joins the other birds."),
+    ("the granddaughter, a girl of six, wearing a dress.", "He crowns the little princess.", "He crowns the granddaughter."),
     # Başka çocuk, çoğul, hayvan yavrusu ve adın kendisi değişmez
     ("the grandson, a 5-year-old boy, wearing a shirt.", "Another child waves at the child.", "Another child waves at the child."),
     ("the baby, a newborn infant, wrapped in a cloth.", "The children sing to her.", "The children sing to her."),

@@ -1251,6 +1251,9 @@ def _es_adiyla(metin: str, ikinci: str) -> str:
     sozler += [y for x in _MESLEK_ESI if x[0] == m[1].split()[-1].lower() for y in x[1:] if not re.search(rf"\b{y}\b", oteki, re.I)] if not hayvan else []
     if (kisalt := _AILE_KISA.get(m[1].split()[-1].lower())) and not re.search(rf"\b{kisalt}\b", oteki):         # "Dad lifts her over the puddle"
         metin = re.sub(rf"\b(?:((?:[Hh]er|[Hh]is|[Tt]heir|[Tt]he)\s+)(?i:{kisalt})|{kisalt})\b", lambda x: (x[1] or f"{'The' if re.search(r'(?:^|[.!?] )$', metin[:x.start()]) else 'the'} ") + m[1].strip(), metin)
+    if hayvan and _ad(ikinci) in _KUS_ADI and not re.search(r"\bbirds?\b", oteki.replace(tarif, " "), re.I):
+        sozler.append("bird")
+    sozler += ["princess"] * bool(re.search(r"\bgirl\b", tarif, re.I) and not _DISIL.search(oteki)) + ["prince"] * bool(re.search(r"\bboy\b", tarif, re.I) and not _COCUK_SOZU.search(oteki)) if not hayvan else []
     if hayvan and yavru and gercek_beden(kim) and not re.search(r"\b(?:mother|father)\b", oteki, re.I) and (tur := _tur(kim)):          # "The mother licks the cub's head": anne, kadın değil parstır
         metin = re.sub(rf"\b(the\s+(?:mother|father))(?!\s+{re.escape(tur)}\b)(?=['’]s\b|\s+(?:\w+ly\s+)?[a-z]+s\b|[,.;])", rf"\1 {tur}", metin, flags=re.I)
     for soz in sozler:
