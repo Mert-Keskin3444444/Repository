@@ -690,7 +690,7 @@ SISLI = "The misty harbor lies on the left, the wooden pier stands on the right.
     (SISLI, "Elsewhere, on the wet rocky shore.", "He grips the box.", ["kiyi"]),
     # Başka yer gerçekten başka bir yerse filmin sesi oraya taşınmaz
     (KASABA, "Elsewhere, in a quiet kitchen with a wooden table.", "He sits down.", []),
-    (KASABA, "Elsewhere, at the bottom of the deep stone well, round stone walls close on every side.", "He looks up.", []),
+    (KASABA, "Elsewhere, at the bottom of the deep stone well, round stone walls close on every side.", "He looks up.", ["magara"]),      # kasabanın kuşu değil, kuyunun damlası
     (KASABA, "Elsewhere, inside the old greenhouse.", "He waters a plant.", []),
     (SAGANAK, "Elsewhere, in a quiet kitchen with a wooden table.", "He sits down.", []),
     (SAGANAK, "Elsewhere, on a dusty desert road under a blue sky.", "He walks on.", ["ruzgar"]),
@@ -862,3 +862,25 @@ def test_acilan_kent_kapisinin_icinde_sokak_susmaz():
     ic = "Inside the dim interior of the ancient gate, a narrow stone chamber with faint light, in daylight."
     assert _film((sokak, "He leans against the gate."), (sokak, "He shifts his grip."), (ic, "He smiles.")) == [["kent"]] * 3
     assert _film((sokak, "He leans against the gate."), ("Inside the dim interior of the old house, a narrow room.", "He smiles."))[1] == []
+
+
+KUYU, CIFTLIK = "Interior of a stone well chamber, damp earthen floor, rough stone walls, a wooden bucket on a rope.", "A quiet farm yard, a stone well, a red barn."
+
+
+@pytest.mark.parametrize("yer,eylem,ses", [
+    (KUYU, "He lowers the bucket.", ["magara"]),
+    (KUYU, "He tips the bucket, letting a cool stream flow over the puppy.", ["magara"]),
+    ("Elsewhere, at the bottom of the deep stone well, round stone walls, pale daylight far above.", "He looks up.", ["magara"]),
+    ("Interior of a stone well-room, damp limestone walls.", "He looks up.", ["magara"]),
+    ("Inside the dry, sand-filled stone well, in daylight.", "He digs.", []),
+    ("In the well-lit kitchen of an inn.", "She smiles.", []),
+    (CIFTLIK, "He leans over the well and looks inside the well.", ["kus"]),
+    # Dökülen su dere değildir, ormandaki küçük dere deredir
+    (CIFTLIK, "He tips the bucket, letting a cool stream flow over the dog.", ["kus"]),
+    (CIFTLIK, "A clear stream pours from the jug into her palms.", ["kus"]),
+    ("A forest path.", "He kneels by a small stream.", ["dere"]),
+    ("Inside a small workshop.", "He rinses the cloth in the clear stream.", []),
+    ("Inside a watermill by the river, a turning wheel.", "He lifts the sack.", ["dere"]),
+])
+def test_kuyunun_ici_damlar_dokulen_su_nehir_degildir(yer, eylem, ses):
+    assert [a for a, *_ in o.sahne_sesleri(yer, eylem)] == ses

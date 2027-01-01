@@ -58,6 +58,9 @@ _SAHTE = re.compile("|".join((
     r"\blightning (?:\w+ ){0,4}(?:hands?|fingers?|fingertips|fists?|palms?|sword|blade|eyes)\b", r"\b(?:hands?|fingers?|fingertips|fists?|palms?|sword|blade|eyes)\b[^.,;]{0,30}\blightning\b",
     r"\btraffic (?:lights?|cones?|signs?|control\w*)\b", r"\b(?:air|data|network|internet|web) traffic\b", r"\b(?:jungle gyms?|concrete jungle|kelp forests?|live[ -]?streams?)\b",
     r"\b(?:thin|tiny|steady) (?:\w+ )?streams?\b",
+    # Kovadan, testiden dökülen su dere değildir (dazzpn08: "letting a cool stream flow over the animal")
+    r"\b(?:let(?:s|ting)?|pour(?:s|ing)?|send(?:s|ing)?|releas(?:es|ing)|spill(?:s|ing)?) (?:a|the) (?:[\w-]+ )?stream\b"
+    r"|\bstreams? (?:\w+ ){0,2}(?:from|out of) (?:the|a|his|her) (?:[\w-]+ )?(?:bucket|jug|jar|kettle|hose|tap|faucet|pipe|pitcher|can|bottle|cup|bowl|spout|barrel|hand|palm|roof|gutter)s?\b",
     r"\b(?:sea|ocean|forest|river)[ -](?:of|green|blue|foam green|salt|glass|shells?)\b(?: \w+)?", r"\b(?:streams?|rivers?|waves?) of (?!water)\w+",
     r"\b(?:sea|ocean|beach|forest|jungle|river)[ -](?:levels?|captains?|themed|wallpapers?|murals?|paintings?|posters?|prints?|towels?|balls?|umbrellas?|houses?|beds?|views?)\b",
     r"\bdeep[ -]sea \w+", r"\bcoast guards?\b", r"\b(?:sea|ocean) ice\b", r"\bhair\b[^.;]{0,40}\bwaves\b|\bwaves\b[^.;]{0,20}\bhair\b", r"\bcaves? in\b", r"\bdr(?:y|ied)[ -](?:up )?(?:river|creek|stream|brook|waterfall)s?\b",
@@ -344,6 +347,8 @@ _NEHIR = re.compile(r"\b(?:river(?:bank|side)?s?|river banks?|canals?)\b", re.I)
 _GOL = re.compile(r"\b(?:lakes?|lakeside|lakeshore)\b(?! (?:monster|house))", re.I)
 # Denizi, gölü, nehri söylemeden "wooden dock over gentle rippling water": iki sahne sessizdi, sonuncusunda okyanus dalgası çalıyordu (clbi6f7x)
 _SUYUN_USTU = re.compile(r"\b(?:over|on|in|above|beside|across|into|beneath|toward|against) (?:the |a )?(?:(?!of\b|a\b|the\b)[\w-]+ ){0,3}waters?\b(?!-| (?:bottle|bucket|barrel|tank|jug|pipe|pump|mill|tower|colou?r|park|bowl|trough)s?\b)|\bwater (?:\w+ly )?(?:reflects|glistens|glitters|ripples|laps|shimmers|lies|stretches)\b", re.I)
+# Kuyunun içi: nemli taş, damlayan su. Sahnenin yeri orasıysa; bahçedeki kuyuya eğilen kişi dışarıdadır (dazzpn08: ilk iki sahne sessizdi, kovadan dökülen "cool stream" duvar ardında nehir sanıldı)
+_KUYUDA = re.compile(r"\s*(?:Elsewhere,? )?(?:(?:the )?(?:dim |dark |damp )?interior of|inside|in|deep inside|(?:at |near )?(?:the )?bottom of) (?:a|an|the) (?:(?!(?:dry|dried|empty|sand-filled|waterless|of)\b)[\w-]+,? ){0,4}well(?:[- ](?:chamber|room|house|shaft))?(?![\w-]| (?:lit|kept|worn)\b)", re.I)
 _AKAN = re.compile(r"\b(?:rushing|raging|roaring|rapids?|waterfalls?|torrents?|swift|fast|wild|churning|turbulent|flood\w*|currents?|cascad\w*|white[- ]?water|rafting|swollen|foam\w*|froth\w*|crash\w*|storm\w*|surg\w*|surf|whirlpools?|(?:mountain|forest|small|narrow|shallow) (?:stream|river|brook)|streams?|brooks?|creeks?|waves|dam)\b", re.I)
 
 
@@ -384,6 +389,8 @@ def sahne_sesleri(yer: str, eylem: str = "", dindi: bool = False) -> list[tuple[
     var = {ad for ad, k in _KELIME.items() if k.search(icinde if ad in _YOLCULU else _BATAN.sub(" ", metin) if ad == "sualti" else metin)}
     if _UZAY.search(metin) or _UZAYDA.search(yeri):
         return []
+    if _KUYUDA.match(yer) and not (_KIS.search(metin) or _KURU.search(f"{yer} . {eylem}")):
+        var |= {"magara"}
     if dindi:
         var -= {*_HAVA, "ruzgar"}
     if _SONUK_ATES.search(metin):
@@ -424,6 +431,8 @@ def sahne_sesleri(yer: str, eylem: str = "", dindi: bool = False) -> list[tuple[
     if "sualti" in var:
         return [("sualti", False, 0.0)]
     icerde = _icerde(yer)
+    if icerde and not _KELIME["dere"].search(yeri):       # odanın içinde dökülen su nehir değildir
+        var -= {"dere"}
     if not icerde or _SU_BASMAZ.search(metin):
         var -= {"su"}
     if "kus" in var and _GECE.search(metin):        # gece ormanında kuş değil böcek öter
