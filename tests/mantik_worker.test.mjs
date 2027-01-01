@@ -1016,3 +1016,19 @@ test("bileğindeki halat dala uzanınca tariften düşer; bileğinde kalan halat
   assert.match(x.sahneler[0].prompt, /The amber sailor's rope is coiled tightly around his right wrist\./);
   for (const p of [uc("He looks up at the branch.", "He grips the amber sailor's rope."), uc("He looks up.", "The amber sailor's rope holds his wrist tight.")]) assert.equal(verilenParca(p).karakter, K);
 });
+
+test("kayıkta geçen iş iskelede çizilmez: zemin kayıktır, çatlağı kapatan diz çöker, kürek çeken oturur (canlı clbi6f7x)", () => {
+  const ISKELE = "The small wooden dock stretches over gentle rippling water under a pale blue sky. The dock planks are weathered gray wood. The target water lies on the left, the dock stands on the right. A light breeze creates faint ripples on the surface.";
+  const KAYIK = "The wet wooden floor of a small weathered brown wooden rowing boat with two long oars, open water all around under a pale blue sky. The pointed bow lies on the left, the flat stern stands on the right. A light breeze creates faint ripples on the surface.";
+  const film = (dunya, ...x) => ({ karakter: "A man in his forties, navy work shirt.", dunya, sahneler: x.map(([olay, prompt, yer = ""]) => ({ olay, prompt, yer })) });
+  const konu = "Kırk yaşındaki balıkçı, kayıkta su almayı önlemek için ahşap çatlağına ıslak bez batırır.";
+  const q = guvertede(film(ISKELE, ["Bezi çatlağa bastırır", "He lunges forward, both arms pressing the cloth deep into the crack. His eyes narrow."], ["Kürek çeker", "He pulls the oars. The cloth lies beside him."], ["Uyur", "He sleeps in the boat."]), konu);
+  assert.equal(q.dunya, KAYIK);
+  assert.deepEqual(q.sahneler.map((x) => x.prompt), ["He leans forward, both arms pressing the cloth deep into the crack. He kneels on the boat floor in shallow water. His eyes narrow.", "He pulls the oars. He sits on the wooden bench, one hand on each oar. The cloth lies beside him.", "He sleeps in the boat."]);
+  // Oturan, diz çöken ikinci kez anlatılmaz; yerleşimi yazan dünya kendi yönünü korur.
+  assert.equal(guvertede(film(ISKELE, ["Kürek çeker", "He sits and pulls the oars. He smiles."]), konu).sahneler[0].prompt, "He sits and pulls the oars. He smiles.");
+  assert.match(guvertede(film("The stormy sea lies on the left, the rocky cliffs stand on the right.", ["Arar", "She looks around."]), "Fırtınada kayığıyla kardeşini arayan kız").dunya, /open water all around\. The stormy sea lies on the left, the rocky cliffs stand on the right\.$/);
+  for (const [k, f] of [["Balıkçı kıyıda kayığını onarır", film(ISKELE, ["Onarır", "He hammers."])], ["Balıkçı kayıkta uyur", film(ISKELE, ["İskeleye bağlar", "He ties the rope."])], ["Balıkçı kayıkta oturur", film(ISKELE, ["Oturur", "He steps onto the wooden dock."])],
+    ["Yaşlı adam iskelede balık tutar", film(ISKELE, ["Tutar", "He holds the rod."])], ["Kız ayağında sandalla yürür", film(ISKELE, ["Yürür", "She walks."])], [konu, film("A small wooden boat on a calm lake.", ["Bastırır", "He presses the cloth."])], [konu, film("Interior of a workshop.", ["Bastırır", "He presses the cloth."])]])
+    assert.deepEqual(guvertede(f, k), f, k);
+});
