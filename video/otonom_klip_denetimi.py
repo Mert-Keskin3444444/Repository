@@ -181,9 +181,12 @@ def _sonu_bakiyor(c: np.ndarray) -> bool:
 
 _YERI_BELLI = re.compile(r"\b(?:face stays|faces stay|keep their faces|face,) turned\b", re.I)
 
+_BAKTIGI = re.compile(r"\b(?:eyes|gaze)\s+(?:(?:stays?|remains?|is|are)\s+)?(?:fixed|locked|set|trained|focused|riveted)\s+(?:up)?on\s+([^.,;:]{2,50}?)(?=\s+(?:as|while|and|in|at|with)\b|[.,;:])", re.I)
+
 
 def bakisli_metin(metin: str) -> str:
-    """Kameraya bakılan klibin ikinci çiziminde kişinin nereye bakacağı yazılır: sahnede başka biri ya da hayvan varsa ona, yoksa çevresine.
+    """Kameraya bakılan klibin ikinci çiziminde kişinin nereye bakacağı yazılır: metin bir yer söylüyorsa oraya ("eyes fixed on stone"),
+    söylemiyorsa sahnede başka biri ya da hayvan varsa ona, yoksa çevresine.
     1 Ocak'ta (cy4ya4ut) gülümseyen adamın metninde bakacağı yer yoktu, tohum değişince de dört saniye kameraya baktı. Klip gözünün ölçtüğü son üç videoda bakışın
     yeri yazılı klipler kameraya ya hiç ya da yalnız son anda baktı. Metinde yeri yazılıysa metin değişmez."""
     is_ = metin.partition("The place never changes")[0]
@@ -193,6 +196,10 @@ def bakisli_metin(metin: str) -> str:
     onun = {"h": "His", "s": "Her", "t": "Their"}[kisi[0][0].lower()] if kisi[0].lower() != "her" else "Her"
     adlar = re.findall(r"\b(?:Second|Third) character:\s*((?:the|his|her|their|an?)\s+[\w' -]{2,40}?)\s*[,.;]", metin, re.I)
     yaninda = next((a for a in adlar if re.search(rf"\b{re.escape(a.split()[-1])}\b", is_, re.I)), "")
+    from otonom_hareket import baktigi
+    yer_, kimin = baktigi(is_) or ((m[1], onun) if (m := _BAKTIGI.search(is_)) else ("", ""))
+    if yer_ and kimin.lower() in ("", onun.lower()):
+        yaninda = yer_
     cumle = f"{onun} face and eyes stay turned toward {yaninda or 'the scene around ' + {'His': 'him', 'Her': 'her', 'Their': 'them'}[onun]} from start to end. "
     yer = len(is_) if len(is_) < len(metin) else metin.find("<AUDCAP>") if "<AUDCAP>" in metin else len(metin)
     return f"{metin[:yer].rstrip()} {cumle}{metin[yer:]}".strip()

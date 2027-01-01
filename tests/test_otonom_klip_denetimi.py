@@ -379,6 +379,8 @@ _YER = "The place never changes: same. A man. Second character: the dog, a Labra
     (f"He feels the gate give way. The dog's ears perk up. {_YER} <AUDCAP>x<ENDAUDCAP>", "His face and eyes stay turned toward the dog from start to end. The place never"),
     (f"She smiles in relief. {_YER}", "Her face and eyes stay turned toward the scene around her from start to end. The place never"),   # köpek bu klipte yok
     (f"Her aunt smiles at her. {_YER}", "Her face and eyes stay turned toward her aunt from start to end."),
+    (f"He leans harder. Focused, eyes fixed on stone. The dog lunges. {_YER}", "turned toward stone from start to end."),        # metnin dediği yer köpekten önce gelir
+    (f"He works, eyes fixed on the shifting logs; the dog waits. {_YER}", "turned toward the shifting logs from start to end."),
     ("He smiles. <AUDCAP>x<ENDAUDCAP>", "He smiles. His face and eyes stay turned toward the scene around him from start to end. <AUDCAP>"),
     ("He smiles.", "around him from start to end."),
     (f"He rows. His face stays turned toward the shore from start to end. {_YER}", None),
