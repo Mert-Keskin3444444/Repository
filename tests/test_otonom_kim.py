@@ -542,3 +542,105 @@ def test_kizak_kopegi_ve_boz_dev():
     ayi, kopek = "the bear, a large brown bear with a torn ear and a light muzzle.", "the husky, a grey and white husky with one blue eye and a red harness."
     assert "The bear trots up the hill." in _ucu(bas, [ayi], "The bear sniffs. He waits.", "The brown giant trots up the hill. He waves.")[1]
     assert "The husky licks his nose." in _ucu(bas, [kopek], "The husky growls. He waits.", "The sled dog licks his nose. He laughs.")[1]
+
+
+@pytest.mark.parametrize("olay, tarif, beklenen", [
+    ("The apprentice hides.", "the pupil, a clumsy boy of eleven with ginger curls, wearing a brown doublet.", "The pupil hides"),
+    ("The aristocrat grabs one leg.", "the duke, a proud man in his forties, wearing a black coat.", "The duke grabs"),
+    ("The samurai kneels down.", "the warrior, a tall man in his thirties with a topknot, wearing black armor.", "The warrior kneels"),
+    ("The granny lowers her bag.", "the grandma, a tiny old woman, wearing a purple cardigan.", "The grandma lowers"),
+    ("The maid brings a box.", "the servant girl, a nervous girl of thirteen with a short bob, wearing a brown kimono.", "The servant girl brings")])
+def test_es_anlamli_kisi_kendi_adini_alir(olay, tarif, beklenen):
+    from otonom_kareler import _es_adiyla
+
+    assert beklenen in _es_adiyla(f"A woman of seventy, a tea master, wearing a pale grey kimono. {olay}", tarif)
+
+
+def test_usta_cirakli_filmde_kahramandir():
+    """Rönesans mucidi (1 Ocak): "The master closes his eyes" dük sanılıyor, dük daha gelmeden ilk karede duruyordu."""
+    bas = "A Renaissance inventor of sixty-seven, a thin man with a long white beard, wearing a red robe, black stockings and brown shoes. A tower room in Florence."
+    cirak, duk = "the pupil, a clumsy boy of eleven with ginger curls, wearing a brown doublet.", "the duke, a proud man in his forties with a pointed beard, wearing a black velvet coat."
+    son = _ucu(bas, [cirak, duk], f"The inventor ties a cloth to the pupil's arm. The pupil flaps it. The master closes his eyes. {IKI_BUTUN}", f"The duke walks in. The pupil hides. The inventor bows. {UC_BUTUN}")
+    assert "the duke" not in son[0] and "The inventor closes his eyes." in son[0] and "the duke" in son[1]
+    # tarifinde usta yazan başka biri varsa odur
+    usta = "the smith, an old master with a grey beard, wearing a leather apron."
+    assert "The master nods." in _ucu(bas, [cirak, usta], "The pupil waits. The smith sits. The master nods.", "The smith waits. The pupil bows.")[0]
+    # ressamın modeli, ressam ve çırağı: usta modelin kendisi değil, yanındaki ressamdır
+    model = "A Renaissance painter's model, an old woman of eighty, toothless, wearing a dark green dress and worn leather slippers."
+    ressam = "the painter, an impatient man in his thirties with a short brown beard, wearing a grey smock, black hose and brown leather shoes."
+    son = _ucu(model, [ressam, cirak], "The model falls asleep. The painter paints. The pupil yawns.", "The painter laughs. The master lays his hand on the pupil's head.")[1]
+    assert "The painter lays his hand on the pupil's head." in son
+
+
+def test_kitabin_sirti_kukla_kral_ve_catlagi_dolduran_altin():
+    bas = "A bookbinder of fifty-seven, a quiet man with thick glasses, wearing a dark green apron, a striped shirt and brown shoes. A narrow shop in Bursa."
+    kitap = "Key object: the diary, a small blue leather diary with a broken spine."
+    son = cizilir(f"{bas} He peels the old spine off with a bone knife. ||| {bas} He turns the pages slowly. ||| {bas} {kitap} He wraps the diary in paper.").split(" ||| ")
+    assert kitap in son[0] and "the old spine of the diary" in son[0] and "the pages of the diary" in son[1]
+    bas = "A puppet maker of sixty-one, a woman with silver curls, wearing a black dress, a brown apron and wooden clogs. A basement workshop in Prague."
+    kral = "Key object: the puppet, a wooden king puppet with a missing arm."
+    assert "The king puppet stares at the ceiling." in cizilir(f"{bas} The king stares at the ceiling. She waits. ||| {bas} {kral} She holds the puppet.").split(" ||| ")[0]
+    bas = "A tea master of seventy-eight, a tiny woman with a white bun, wearing a pale grey kimono and white socks. A wooden tea house in Kyoto."
+    kase, para = "Key object: the bowl, a black tea bowl with a crack filled with gold.", "Key object: the coin, an old gold coin with a hole."
+    assert "paints the gold into the crack" in cizilir(f"{bas} {kase} She holds the bowl. ||| {bas} She paints the gold into the crack.").split(" ||| ")[1]
+    assert "The coin glitters." in cizilir(f"{bas} {para} She holds the coin. ||| {bas} She smiles. The gold glitters.").split(" ||| ")[1]
+
+
+def test_boynuzlu_hayvan_yaban_kopegi_ve_siyah_gozler():
+    bas = "A fishmonger of thirty-nine, a loud man with a brown mustache, wearing a white apron, a blue shirt and green boots. A harbor at sunrise."
+    def ilk(hayvan, olay):
+        return cizilir(f"{bas} {olay} He waits. ||| {bas} Second character: {hayvan} The {hayvan.split(',')[0][4:]} looks at him.").split(" ||| ")[0]
+    fok, geyik, cakal = "the seal, a young grey seal with big black eyes and whiskers.", "the reindeer, a white reindeer with one broken antler and a red harness.", "the coyote, a skinny coyote with a grey back and a limp."
+    assert fok in (son := ilk(fok, "Two black eyes appear behind the ice.")) and "The seal's two black eyes appear" in son
+    assert geyik in (son := ilk(geyik, "The antlered animal stands still.")) and "The reindeer stands still." in son
+    assert cakal in (son := ilk(cakal, "The wild dog licks its lips.")) and "The coyote licks its lips." in son
+
+
+def test_kolu_kopuk_kuklaya_cep_yazilmaz():
+    from otonom_kareler import tek_kollu
+
+    kukla = "the puppet, a wooden king puppet with a missing arm."
+    assert tek_kollu(kukla) == kukla and "pocket" in tek_kollu("An old sailor with a missing arm, wearing a blue coat.")
+
+
+@pytest.mark.parametrize("olay, saglam", [("The puppet lifts his new arm and bows to her.", True), ("She carves a new arm.", False), ("The new arm lies on the bench.", False)])
+def test_yeni_kolu_takilan_kukla_onarilmistir(olay, saglam):
+    from otonom_kareler import onarilmis
+
+    son = onarilmis("the puppet, a wooden king puppet with a missing arm.", olay)
+    assert ("missing arm" not in son and "now mended" in son) is saglam
+
+
+def test_babanin_isinin_es_anlamlisi_da_babadir():
+    """Mezar soyguncusunun oğlu (1 Ocak): "The thief stuffs the amulet into his son's belt" sahnesinde baba karede yoktu; "Valley of the Kings" de krallar sanılıp bütün kişi soruları düşüyordu."""
+    baba, bekci = "the father, a nervous man in his forties with a broken nose, wearing a brown linen kilt and sandals.", "the guard, a broad young man with a shaved head, wearing a white kilt and sandals."
+    for isi, sozu in (("grave robber", "thief"), ("blacksmith", "smith")):
+        bas = f"A boy of thirteen, a {isi}'s son, skinny, wearing a brown shirt and brown sandals. A dark tomb in the Valley of the Kings."
+        son = _tarihi(bas, [baba, bekci], "The father lifts the cup. The boy waits.", f"The {sozu} hides the cup. The guard climbs down.", "The guard nods. The father nods.")
+        assert baba in son[1] and "The father hides the cup." in son[1]
+        assert any(t == "kisi" for t, *_ in sahne_sorulari(bas, "The father lifts the cup. The boy waits.", baba))
+
+
+@pytest.mark.parametrize("olay", ["He bows like a gentleman. She laughs.", "He holds the broom like a dance partner. She laughs."])
+def test_benzetmedeki_kisi_karede_degildir(olay):
+    bas, dansci = "A street sweeper of seventy-one, a small man with a white stubble, wearing an orange vest, grey trousers and black shoes.", "the dancer, a young woman with a silver dress, wearing silver heels."
+    assert any(t == "kisi" for t, *_ in sahne_sorulari(bas, olay, dansci))
+
+
+def test_cizgi_filmde_bocek_calgici_ve_sigilli_dev():
+    """Salyangoz, keman çalan çekirge ve kurbağa (1 Ocak): "The musician", "The insect", "The green fellow" çekirgeyi, "The warty giant" kurbağayı anlatır; karede yoktular."""
+    bas = "A cartoon snail with a striped orange shell, big eyes on long stalks and a tiny blue backpack. A rainy garden at night."
+    cekirge, kurbaga = "the grasshopper, a skinny green grasshopper with a top hat and a violin.", "the toad, a huge warty brown toad with sleepy eyes."
+    def sahne(olay, *kim):
+        return " ".join([bas, *(f"{s} character: {y}" for s, y in zip(("Second", "Third"), kim)), olay, UC_BUTUN])
+    son = cizilir(" ||| ".join([sahne("The snail points at the fence. The grasshopper laughs.", cekirge), sahne("The toad wakes up. The musician drops his bow. The warty giant opens one eye.", kurbaga),
+                                sahne("The toad grabs a leaf. The green fellow pulls at one corner.", kurbaga), sahne("The toad cries. The insect plays the violin.", kurbaga)])).split(" ||| ")
+    assert all("Third character: the grasshopper" in x or "Second character: the grasshopper" in x for x in son)
+    assert "The grasshopper drops his bow. The toad opens one eye." in son[1] and "The grasshopper pulls at one corner." in son[2] and "The grasshopper plays the violin." in son[3]
+
+
+def test_buyuk_kedi_aslandir():
+    bas = "A circus strongman of fifty-two, a giant with a bald head and a curled mustache, wearing a leopard-print leotard, black boots and a leather belt. A striped circus tent at night."
+    palyaco, aslan = "the clown, a small sad man with a red nose and a green wig, wearing a yellow coat, baggy trousers and big red shoes.", "the lion, an old lion with a grey mane and only one tooth."
+    son = cizilir(f"{bas} Second character: {palyaco} The big cat walks straight to the clown. ||| {bas} Second character: {palyaco} Third character: {aslan} The lion yawns. The funny man laughs.").split(" ||| ")
+    assert aslan in son[0] and "The lion walks straight to the clown." in son[0] and "The clown laughs." in son[1]
