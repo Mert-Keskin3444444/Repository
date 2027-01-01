@@ -12,7 +12,7 @@ sys.path[:0] = [str(KOK / "video"), str(KOK / "video/runpod")]
 import otonom_kareler as k  # noqa: E402
 import otonom_uretim as u  # noqa: E402
 from otonom_netlik import aletle_isler, dusen_esya, ikiye_bolen, yatik_merdiven  # noqa: E402
-from otonom_netlik import (tezgahta, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, elinde_kalir,  # noqa: E402
+from otonom_netlik import (tezgahta, agir_is, sargili_hayvan, ayak_renkli, ayakkabili, boynuzlu, damlali_su, esli_giysi, dokmeden, DERIN, cizilir, gelip_sarilan, lifsiz, elinde_kalir,  # noqa: E402
                            genc_yuz, giyen, havadaki_el, havuz_disinda, hayvan_izi, hayvandan_sonra, hayvanla_yuz_yuze, iki_yuz, koyu_gri, kucakta_oturan, netlestir, pantolonlu, renk_notu, tirmanan,  # noqa: E402
                            su_halkasi, takili_esya, tam_boy, tozsuz, ustunde_duran, virgullu, yasiyla_anilan, yatan_kalir)
 
@@ -917,7 +917,9 @@ def test_masasiz_yerde_tezgah_uydurulmaz():
     ("a blue boxing robe and red boxing gloves", "plain black boxing boots"), ("a brown suit and a striped tie", "plain brown leather shoes"),
     ("a white wedding dress with a lace coat", "plain white shoes"), ("a black top hat and a black frock coat", "plain black leather shoes"), ("a black suit jacket and trousers", "plain black leather shoes"),
     ("a green hoodie and white running shoes", ""),
-    ("a blue football uniform with shoulder pads", "black cleats"), ("a grey school uniform with a red tie", "plain black leather shoes"), ("a green army uniform", "plain brown leather boots"), ("a red racing suit with white stripes", "plain black boots"),
+    ("a blue football uniform with shoulder pads", "black cleats"), ("a grey school uniform with a red tie", "plain black leather shoes"), ("a green army uniform", "plain brown leather boots"),
+    ("a red racing suit with white stripes", "plain black boots"),
+    ("a grey t-shirt, a leather apron and dark jeans", "plain dark brown leather boots"), ("a white beekeeping suit", "plain dark brown leather boots"),
     ("a black tuxedo, a white shirt and a black bow tie", "plain black leather shoes"),
     ("a long black dress", "plain black leather shoes"), ("a yellow dress", "plain brown leather shoes"), ("a white T-shirt splattered with paint and blue jeans", "plain white sneakers"),
     ("a yellow raincoat over a grey hoodie and black trousers", "plain brown leather boots")])
@@ -952,4 +954,35 @@ def test_yukari_kaldirilan_fener_sapindan_tutulur():
     assert "He holds the single lantern high by its top handle, the light blazing." in cizilir("A man in his 70s. Dunes. He holds the single lantern high, the light blazing.")
     for ayni in ("He holds the lantern high by its handle.", "He holds the lantern close to his chest.", "He raises the red flag high."):
         assert "top handle" not in cizilir(f"A man in his 70s. Dunes. {ayni}")
+
+
+@pytest.mark.parametrize("olay, yazilir", [
+    ("The metal surface ripples with rapid tremors.", True), ("A shower of sparks falls on the bench.", True), ("The small grey cat curls up asleep.", True), ("He kneels beside the flower bed.", True),
+    ("The falcon dives.", True), ("He carries the sleeping baby.", True), ("He sleeps on the sofa.", False), ("He surfs the wave.", False), ("He takes a shower.", False),
+    ("He dives after the dog.", False), ("The dog watches him swim.", False), ("He lies in bed.", False)])
+def test_yuzey_kivilcim_ve_uyuyan_kedi_ayakkabiyi_dusurmez(olay, yazilir):
+    """204. prova (1 Ocak): "surface" sözü sörf sanıldı, filmin hiçbir kişisine ayakkabı yazılmadı, çocuk babasının makosenleriyle çizildi."""
+    kisi = "A man of forty, wearing a grey shirt and blue trousers. A workshop. "
+    assert ("plain brown leather shoes" in ayakkabili(kisi + olay)) is yazilir
+
+
+def test_uyuyan_bebegin_tarifi_ninenin_ayakkabisini_dusurmez():
+    """228. prova: "Second character: the baby, ..., sleeping peacefully" örgü ören nineyi yalınayak bıraktı."""
+    assert "wearing plain brown leather shoes, a long blue dress" in ayakkabili("A woman of seventy, wearing a long blue dress. Second character: the baby, a newborn infant, sleeping peacefully. She rocks the baby.")
+
+
+@pytest.mark.parametrize("eski, yeni", [
+    ("He sets the empty pea box down on the desk as the little boy enters the frame, hugging him tightly.",
+     "The little boy hugs him tightly around the waist, his own arms wrapped around the little boy's shoulders. The empty pea box lies on the desk."),
+    ("She drops the bag as her husband rushes in and hugs her.", "Her husband hugs her tightly, her own arms wrapped around her husband's back."),
+    ("He watches as the dog runs in, hugging her toy.", "He watches as the dog runs in, hugging her toy."), ("He waves while the crowd enters the hall.", "He waves while the crowd enters the hall.")])
+def test_gelip_sarilan_tek_anda_cizilir(eski, yeni):
+    """204. prova (1 Ocak): bırakma, girme ve sarılma tek karede istendi, sarılma çizilmedi, adamın elleri çocuğun boynunda durdu."""
+    assert gelip_sarilan(eski) == yeni and gelip_sarilan(yeni) == yeni
+
+
+def test_atkinin_lifi_degil_kendisi_ucusur():
+    """207. prova (1 Ocak): yolun üstünde havada duran turuncu bir iplik çizildi."""
+    assert cizilir("A boy of twelve. Tiny fibers of his amber scarf flutter violently in the wind.").endswith("His amber scarf flutters violently in the wind.")
+    assert lifsiz("He sews loose threads of the shirt with a needle.") == "He sews loose threads of the shirt with a needle."
 

@@ -260,7 +260,7 @@ _MESLEK = (r"[a-z]{3,}(?:woman|women)|(?!human|german|roman|norman|ottoman|talis
     veteran veterinarian vicar victim viewer vigilante viking villager villain visitor vizier volunteer waiter waitress walker wanderer warden warlock warlord weaver
     weightlifter welder widower windsurfer winner witch witness wives wizard woodcutter wrestler writer wrongdoer youngster youth"""))
 # Üçüncü tekil fiil ("he guides the boat", "she judges the distance") ve kişisiz kullanım
-_KISI_DEGIL = (r"(?!(?:guide|judge|guard|coach|host|witness|recruit|suspect|marshal|nurse|pilot|cook|shepherd|usher|captain|father|mother|man|spi|champion)e?s\s+"
+_KISI_DEGIL = (r"(?<!single-)(?<!one-)(?<!two-)(?<!three-)(?<!four-)(?!(?:guide|judge|guard|coach|host|witness|recruit|suspect|marshal|nurse|pilot|cook|shepherd|usher|captain|father|mother|man|spi|champion)e?s\s+"
                r"(?:the|an?|his|her|its|their|it|him|them)\b|crooks? of|"
                r"guard[- ]?rails?|couple of|general (?:store|direction|shape|area)|kid gloves|tramps (?:through|across|over|along)|"
                r"police (?:cars?|vans?|sirens?|stations?|lights?|boats?|helicopters?|tape)|teams? of (?:horses|dogs|oxen|huskies)|fairy (?:lights?|tales?))")
@@ -280,9 +280,9 @@ _ESYASI = (r"(?!\s+(?:style\s+)?(?:bags?|satchels?|backpacks?|hats?|caps?|berets
 # Mekândaki "a tall grandfather clock", "a captain's wheel", "a passenger train" kimseyi göstermez; duvarında ayaklı saat olan bütün sahnelerde kişi ve el
 # sayısı bu yüzden hiç sorulmamış. "A soldier's body", "a king's guard" ve "a tailor's dummy" sayılır.
 _YERDEKI_ESYA = re.compile(
-    rf"\b(?:{_INSANLAR}|{_MESLEK}|bab(?:y|ies)|passenger|neighbou?r|rider)(?:['’]s?\s+(?!(?:[\w-]+\s+){{0,2}}?(?:bod(?:y|ies)|corpses?|skeletons?|skulls?|hands?|arms?|legs?|faces?|heads?|"
+    rf"\b(?:{_INSANLAR}|{_MESLEK}|bab(?:y|ies)|passenger|spectator|neighbou?r|rider)(?:['’]s?\s+(?!(?:[\w-]+\s+){{0,2}}?(?:bod(?:y|ies)|corpses?|skeletons?|skulls?|hands?|arms?|legs?|faces?|heads?|"
     rf"silhouettes?|shadows?|ghosts?|reflections?|figures?|statues?|busts?|dumm(?:y|ies)|{_KISI_ADI}|crew|army|sons?|daughters?|assistants?|apprentices?)\b)[\w-]+|"
-    r"(?<!s)\s+(?:stations?|rooms?|doors?|train|seat|cars?|quarters|pole|block|tank|light|boats?|ship|tower|house|shops?|workshops?|studio|tent|stall|sign|lockers?|table|bug|blue|pink)\b)", re.I)
+    r"(?<!s)\s+(?:stations?|rooms?|doors?|train|seat(?:s|ing)?|cars?|quarters|pole|block|tank|light|boats?|ship|tower|house|shops?|workshops?|studio|tent|stall|sign|lockers?|table|bug|blue|pink)\b)", re.I)
 # "The blue rowboat, a man-high wooden boat", "a hand-sized map", "a hand-carved box": ölçü ve yapılış sözü kimseyi göstermez. Senaryo büyük eşyaya hep "arm-long",
 # "man-high" yazar; o filmlerde kişi ve el sayısı hiç sorulmuyordu, yüze doğru kesme de kapanıyordu.
 _OLCU = r"(?!-(?!in-law|next-door)\w)"
@@ -319,11 +319,17 @@ _KISI_SANILAN = re.compile(
 _SATRANC_TASI = re.compile(r"\b(?:king|queen|knight|bishop|pawn|rook)s?\b", re.I)
 
 
+# "He ties the rope to the iron bollard with a sailor's knot" (film okuması, 1 Ocak): "a" ile anılan meslek eşyanın türünü söyler, karede denizci yoktur. "The captain's hat" sahibiyle birlikte
+# görünebilir, o sayılır.
+_TURU = re.compile(rf"\ban?\s+(?:(?:old|small|long|wooden|simple|black|white|brown|tall|worn)\s+){{0,2}}{_KISI_ADI}['’]s\s+(?:(?:old|small|wooden|leather|straw|felt|woollen|wool)\s+)?(?:knots?|crook|staff|"
+                   r"baton|wand|bag|kit|case|lamp|lantern|knife|axe|hammer|chisel|needle|brush|palette|whistle|compass|cane|basket|sack|cart|chest|bell|ladder|stool|bench)\b", re.I)
+
+
 def _esyasiz(ozel: str) -> str:
     """Sahne metni, kimseyi göstermeyen sahipli eşyalar, kişisiz resimler ve kişi adına benzeyen eşya adları çıkarılmış."""
     ozel = _KISI_SANILAN.sub("thing", _RESMI.sub(lambda m: m[0] if _RESIMDEKI.search(m[1]) else "thing ", ozel))
     ozel = _SATRANC_TASI.sub("piece", ozel) if re.search(r"\bchess", ozel, re.I) else ozel
-    return _YADIGAR.sub("the thing", _SAHIPLI.sub("the thing", ozel))
+    return _YADIGAR.sub("the thing", _SAHIPLI.sub("the thing", _TURU.sub("a thing", ozel)))
 
 
 # "A stocky man with a grey crew cut", "a scout uniform", "a baby carrier", "a mirror-polished breastplate": ardından başka ad gelen söz eşyayı niteler. Yanında
@@ -474,6 +480,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add(c or ("woman" if kadin and not erkek or re.match("female", ilk, re.I) else "" if kadin and erkek else "man"))
     elif not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
+    if ikinci and _insan(ikinci) == 1:          # "seeking comfort from the stranger" (215. prova): asansördeki yaşlı adamın kendisidir; "a stranger" yine başkasıdır
+        adlar.add("stranger")
     adlar.update(k._yakinligi(bas, ikinci))         # "The granddaughter hugs her grandfather": kahramanın kendisidir, kişi ve el soruları düşmesin
     # "He sees her at the end of the pier": kahramanın olmayan zamir başka birini gösterir
     zamir = not ikinci and ((erkek and not kadin and re.search(r"\b(?:she|her)\b", ozel, re.I)) or

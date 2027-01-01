@@ -1087,13 +1087,16 @@ def test_kalabalik_ana_gorselden_kopyalanmaz(cumle, var):
     # Yüzlerce askerin gemi çektiği sahnede yalnız kahraman çizildi: ana görselde kimse yoktu (24 Aralık denemesi)
     p = k.sahne_promptu(f"{KAHRAMAN}. {DUNYA}.", f"{cumle} Dust rises.", f"{STIL}.")
     bas = k.BUYUK_BASI if any(x in cumle.lower() for x in ("hundreds", "crowd", "army", "dozens")) else k.KALABALIK_BASI
-    bas = bas.format("other animals" if "horses" in cumle else "other people")
+    bas = bas.format("horses" if "horses" in cumle else "other people")
     assert p.startswith(bas + cumle) is var and ("are new in this shot." in p) is var
     assert ("Same objects" in p) is not var and ("only once" in p) is not var and p.count(cumle) == 1 and "Dust rises." in p
 
 
 def test_cogul_ikinci_kisi_ve_robotlar_kalabalikta_dogru_anilir():
     bas = f"{KAHRAMAN}. {DUNYA}."
+    # 207. prova (1 Ocak): "many other animals" kuşların yanına koyun ve dana doldurdu
+    assert k._kalabalik("Thousands of tiny glowing birds erupt from the shadows.", bas)[1] == "birds"
+    assert k._kalabalik("Dozens of horses gallop past it.", "A black horse with a white star. A wide plain.")[1] == "other horses"
     cocuklar = "the village children, three small children in wool coats."
     assert k._kalabalik("The village children tug his sleeve.", bas, cocuklar) == ("", "")
     assert k._kalabalik("The men shake hands.", bas, COBAN) == ("", "")
@@ -4380,4 +4383,13 @@ def test_virgulden_sonraki_insanin_isi_kusa_gecmez():
 def test_virgulden_onceki_insanin_eli_kanat_olmaz(olay, sonuc):
     """Elini uzatan kız "crouches with both wings folded at its sides" oldu (1 Ocak)."""
     assert k.kusun_isi("the duckling, a tiny yellow duckling.", olay, "Real live-action film frame.", "A girl of 8, black bob.", True) == sonuc
+
+
+@pytest.mark.parametrize("uzun, kisa, en_kisa", [
+    ("Interior of a vast, ancient sand-filled cavern, floor covered in fine golden silt.", "Interior of a vast, ancient sand-filled cavern.", "Interior of a cavern."),
+    ("The wet deck of an old white river ferry at night in heavy rain, lights.", "The wet deck of an old white river ferry at night in heavy rain.", "The wet deck of an old white river ferry at night in heavy rain."),
+    ("Interior of a small, dim, dusty attic, wooden beams.", "Interior of a small, dim, dusty attic.", "Interior of an attic."), ("A forest, tall pines.", "A forest.", "A forest.")])
+def test_kisalan_yer_cumlesi_mekanin_adini_dusurmez(uzun, kisa, en_kisa):
+    """217. prova (1 Ocak): mağaranın adı düşünce son sahnenin metninde "Interior of a vast." kaldı."""
+    assert k._mekan_basi(uzun) == kisa and k._mekan_basi(kisa) == en_kisa and k._mekan_basi(en_kisa) == en_kisa
 

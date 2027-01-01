@@ -2767,7 +2767,9 @@ def _kalabalik(ozel: str, bas: str, ikinci: str = "") -> tuple[str, str]:
                 if kendi_turu and re.fullmatch("crowds?|mobs?|hordes?|arm(?:y|ies)", m[0], re.I):
                     return f"other {kendi_turu}"
                 return f"other {m[0].lower()}" if re.fullmatch("robots|zombies|demons|monsters", m[0], re.I) else "other people"
-        return "other animals" if BUYUK_KALABALIK.search(x) and any(baskasi(m, x) for m in SURU.finditer(x)) else ""
+        # "Thousands of tiny glowing birds" (207. prova, 1 Ocak): "many other animals" çocuğun çevresine koyun ve dana doldurdu. Sürü kendi adıyla istenir
+        suru = next((m[0].lower() for m in SURU.finditer(x) if baskasi(m, x)), "") if BUYUK_KALABALIK.search(x) else ""
+        return f"other {suru}" if suru and suru == cogulu else suru
 
     if turu(" ".join(_cumleler(bas)[1:])):
         return "", ""
@@ -3838,6 +3840,25 @@ def _isini_soyler(cumle: str, bas: str) -> bool:
     return bool(re.match(rf"{once}(?:{ozne}|{eli})(?:\w+ly\s+)?[a-z]+", cumle, re.I))
 
 
+# "Interior of a vast, ancient sand-filled cavern, floor covered in ..." ilk virgülden kesilince "Interior of a vast." kaldı (217. prova, 1 Ocak): mekânın adı düştü.
+_MEKAN_SIFATI = (rf"(?:{_SIFATLAR}|\w+ing(?<!building)(?<!clearing)(?<!landing)|vast|dim|dimly lit|cozy|cosy|grand|ornate|modest|busy|sunlit|moonlit|damp|cold|warm|humid|deep|low|high|steep|misty|foggy|snowy|barren|bare|open|empty|"
+                 r"remote|simple|spacious|airy|bleak|lush|rocky|sandy|windy|rainy|stormy|frozen|icy|shadowy|gloomy|murky|tidy|messy|modern|medieval|victorian|rural|urban|coastal|industrial|underground)")
+_SIFATTA_BITEN = re.compile(rf"\b(?:an?|the|one|his|her)\s+{_MEKAN_SIFATI}(?:,?\s+{_MEKAN_SIFATI})*$", re.I)
+
+
+def _mekan_basi(cumle: str) -> str:
+    """Yer cümlesinin mekânı adıyla söyleyen ilk parçası; cümle yalnız ondan oluşuyorsa sıfatları da düşer."""
+    parcalar = re.split(r",\s+", cumle.rstrip("."))
+    for i in range(1, len(parcalar) + 1):
+        bas = ", ".join(parcalar[:i])
+        if not _SIFATTA_BITEN.search(bas):
+            break
+    if i == len(parcalar) and i > 1 and _SIFATTA_BITEN.search(parcalar[0]):
+        bas = re.sub(r"\b(an?|the|one|his|her)\s+[\w'’-]+(?:\s+[\w'’-]+)*,\s.*?([\w'’-]+)$",
+                     lambda m: f"{m[1] if m[1].lower() not in ('a', 'an') else ('An' if m[2][0].lower() in 'aeiou' else 'A') if m[1][0] == 'A' else 'an' if m[2][0].lower() in 'aeiou' else 'a'} {m[2]}", bas, count=1, flags=re.I)
+    return f"{bas}."
+
+
 def _dusecek_sahne(cumleler: list[str], bas: str, tarifler: list[str]) -> int | None:
     """Sınırı aşan sahnenin ilk düşecek cümlesi: sondan başa ön plan ve doku, sonra ışık, en son kahramanın ikinci işi. Yer, ilk eylem, kamera cümlesi ve
     ikinci kişiyi ya da ana nesneyi anan cümle hiç düşmez. Susuz Göçebe'nin finalinde "He bends, cupping the clear water in his hands" düşmüş, "The raincoat is
@@ -4641,7 +4662,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             dusen.append((sahne, sahne.pop(sahne_no)))
         elif ortak_no is not None:
             dusen.append((ortak, ortak.pop(ortak_no)))
-        elif ortak and (kisa := re.split(r",\s", ortak[0])[0].rstrip(".") + ".") != ortak[0]:
+        elif ortak and (kisa := _mekan_basi(ortak[0])) != ortak[0]:
             ortak[0] = kisa     # dünya tarifi kalır: o düşünce sahnelerin ışığı ve renkleri ana görselden ayrıldı
         elif (eteksiz := re.sub(_ETEKLI, "", one)) != one:
             one = eteksiz
@@ -4651,7 +4672,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     for liste, cumle in reversed(dusen):
         yer = sum(sirasi.get(x, -1) < sirasi[cumle] for x in liste)
         # Yerin cümlesi bütün sığmazsa ilk parçası yazılır: "The wet deck of an old white river ferry at night in heavy rain."
-        ilk = [re.split(r",\s", cumle)[0].rstrip(".") + "."] if cumle == yeri else []
+        ilk = [_mekan_basi(cumle)] if cumle == yeri else []
         for soz in dict.fromkeys([cumle, *ilk]):
             liste.insert(yer, soz)
             if sigar(aday := kur()):
