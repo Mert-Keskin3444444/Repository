@@ -26,7 +26,7 @@ CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 SAKLI = os.path.join(CIKTI, "kurgu")
 EN_COK_VIDEO, EN_COK_GUN = 10, 7
 EN_COK_BAYT = 15 * 10**9        # saklananların toplamı
-EN_AZ_BOS = 20 * 10**9          # diskte bundan az yer kaldıysa saklanmaz
+EN_AZ_BOS = 20 * 10**9          # diskte bundan az yer kaldıysa önce en eski kayıtlar silinir; yetmezse saklanmaz
 EN_COK_BEKLEME = 1.5            # sözler görüntüden bundan uzunsa son kare göze batacak kadar donar (sn)
 ISARET = "kurgu:"
 KARELER = "kareler.json"        # sahne kareleri, ana görsel ve yüz portreleri; yoksa tek sahne değiştirilemez
@@ -62,6 +62,26 @@ def temizle() -> list[dict]:
     return kalan
 
 
+def _yer_ac() -> float:
+    """Disk azalınca en eski düzeltme kaydından başlayıp yer açar: yoksa yeni videonun "Sahneyi Değiştir" kaydı tutulmaz, eskilerinki bir hafta dururdu.
+    Yalnız bu klasördeki kayıtlar silinir; biten videoya ve arşive dokunulmaz. Hepsi birden yetmeyecekse hiçbiri silinmez.
+    Boş yeri (bayt) döner: ağ diski silineni geç gösterdiğinden silinenin boyu eklenmiştir."""
+    bos = shutil.disk_usage(CIKTI).free
+    if bos >= EN_AZ_BOS:
+        return bos
+    kayitlar = [(x["id"], _boyut(os.path.join(SAKLI, x["id"]))) for x in reversed(temizle())]                # en eskiden
+    print(f"[yeniden] diskte {bos / 1e9:.0f} GB boş, düzeltme kayıtları {sum(b for _, b in kayitlar) / 1e9:.1f} GB", flush=True)
+    if bos + sum(b for _, b in kayitlar) < EN_AZ_BOS:
+        return bos
+    for ad, boyut in kayitlar:
+        if bos >= EN_AZ_BOS:
+            break
+        shutil.rmtree(os.path.join(SAKLI, ad), ignore_errors=True)
+        bos += boyut
+        print(f"[yeniden] en eski düzeltme kaydı silindi: {ad}", flush=True)
+    return bos
+
+
 def sakla(is_id: str, kurgu, okuma: dict | None) -> list[dict]:
     """Yayınlanan videonun görüntüsünü ve okumasını saklar (dosyalar taşınır, kopyalanmaz) ve duranların listesini döner. Hiçbir hata dışarı çıkmaz."""
     try:
@@ -84,7 +104,7 @@ def _sakla(hedef: str, k, okuma: dict) -> None:
     kareler = _kare_kaydi(k.klasor)
     adlar |= {yol: _KARE + os.path.basename(yol) for yol in _resimleri(kareler)}
     adlar = {yol: ad for yol, ad in adlar.items() if os.path.isfile(yol)}
-    if sum(map(os.path.getsize, adlar)) > EN_COK_BAYT / 3 or shutil.disk_usage(CIKTI).free < EN_AZ_BOS:
+    if sum(map(os.path.getsize, adlar)) > EN_COK_BAYT / 3 or _yer_ac() < EN_AZ_BOS:
         print("[yeniden] diskte yer az, görüntü saklanmadı", flush=True)
         return
     kayit = {"ts": time.time(), **{a: x for a, x in k._asdict().items() if a not in _YERLER}, "parcalar": [adlar[p] for p in k.parcalar], "yuzler": k.yuzler() if k.yuzler else None,

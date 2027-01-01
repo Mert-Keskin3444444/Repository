@@ -43,7 +43,7 @@ PENCERE = (144, 288)        # çizilen karenin en küçük ve en büyük kenarı
 # En hızlı yerden başlanır, süreye sığmayan bölüm yalnız netleştirilmiş kalır. Çakıl (30 sn, çok hareketli) 28 bölüm, 141 resimdir; resim başına
 # ~2 sn tahminiyle eski 120 sn bunun yarısına yetmezdi.
 SURE = float(os.environ.get("MERT_HIZLI_CIZ_SN", "300"))
-LEVHA = 3                   # en kötü bu kadar tutmayan çizim (girdi, ilk çizim, ikinci çizim alt alta) arşive gider: neden tutmadığı yalnız orada görünür
+LEVHA = 3                   # denemelerin hiçbiri tutmayınca en kötü bu kadarı (girdi ve bütün çizimleri alt alta) arşive gider: neden tutmadığı yalnız orada görünür
 UYUM = 0.90                 # çizimle girdinin 24x24 parlaklık benzerliği; sağlam 40 çizimde en az 0,947
 
 
@@ -402,23 +402,31 @@ def ciz(klasor: str, cihaz: str = "cuda", sure: float = SURE, boru=None) -> tupl
             cizilen += 1
         sonuclar = [b.result() for b in biten]  # yazma hatası yutulmaz
     tutmayan = sorted(s for s in sonuclar if s[0] < UYUM)
-    for sira, (benzer, ad) in enumerate(tutmayan):
-        if (gecen := time.time() - bas) * (1 + 1 / resim) > sure:
-            break
-        resim += 1
+    levhalar = 0
+    for benzer, ad in tutmayan:
         g, ilk = (Image.open(dosya(on, ad)).convert("RGB") for on in ("g_", "o_"))
-        levha = [g.copy(), ilk]
-        if yedek := os.path.isfile(dosya("y_", ad)):
-            g.paste(Image.open(dosya("y_", ad)).convert("RGB"), (0, 0))
-        o = k.ciz(boru, kod, 2 * BOLME, 2 * BOLME, 7 if yedek else 8, cihaz, [g])
-        yeni = duzelt(o, g)
-        print(f"[hizli_ciz] {ad} {'ikinci örnekle' if yedek else 'başka tohumla'} yeniden çizildi: uyum {benzer:.2f} -> {yeni:.2f}", flush=True)
-        if yeni > benzer:
-            g.save(dosya("g_", ad), compress_level=1)
-            o.save(dosya("o_", ad), compress_level=1)
-        if sira < LEVHA:
-            son = Image.new("RGB", (2 * BOLME, 6 * BOLME))
-            for i, r in enumerate([*levha, o]):
+        levha, yedek = [g.copy(), ilk], os.path.isfile(dosya("y_", ad))
+        for tohum in (7, 8) if yedek else (8, 9):       # önce ikinci örnek; o da tutmazsa iyi olan örnekle başka tohum
+            if (gecen := time.time() - bas) * (1 + 1 / resim) > sure:
+                break
+            resim += 1
+            girdi = g.copy()
+            if tohum == 7:
+                girdi.paste(Image.open(dosya("y_", ad)).convert("RGB"), (0, 0))
+            o = k.ciz(boru, kod, 2 * BOLME, 2 * BOLME, tohum, cihaz, [girdi])
+            yeni = duzelt(o, girdi)
+            levha.append(o)
+            print(f"[hizli_ciz] {ad} {'ikinci örnekle' if tohum == 7 else 'başka tohumla'} yeniden çizildi: uyum {benzer:.2f} -> {yeni:.2f}", flush=True)
+            if yeni > benzer:
+                g, benzer = girdi, yeni
+                g.save(dosya("g_", ad), compress_level=1)
+                o.save(dosya("o_", ad), compress_level=1)
+            if benzer >= UYUM:
+                break
+        if benzer < UYUM and levhalar < LEVHA:          # bulanık kalan yerin nedeni arşivdeki resimden okunur
+            levhalar += 1
+            son = Image.new("RGB", (2 * BOLME, len(levha) * 2 * BOLME))
+            for i, r in enumerate(levha):
                 son.paste(r, (0, i * 2 * BOLME))
             son.save(dosya("hizli_", ad), compress_level=1)
     print(f"[zaman] hızlı yer çizimi: {resim} resim ({len(tutmayan)} tutmayan) {time.time() - bas:.1f} sn", flush=True)
