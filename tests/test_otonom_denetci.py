@@ -2646,3 +2646,15 @@ def test_isigin_yansidigi_su_birikintisi_ayna_sayilmaz():
     assert any(t[0] == "kisi" for t in sorular), sorular
     aynali = ozel.replace("Light mirrors in the puddles.", "He looks at his reflection in the mirror.")
     assert not any(t[0] == "kisi" for t in d.sahne_sorulari(bas, aynali, "", "", "", ""))
+
+
+def test_kaygan_tastaki_kova_kaybolmus_sayilmaz():
+    """ "climbs over the slippery rocks with the bucket" (78-3, 1 Ocak): "slip" sözü yüzünden elindeki kova hiç sorulmuyordu."""
+    kova = "the bucket, a yellow plastic bucket with a white handle."
+    assert d._nesne_sorulari("She climbs over the slippery rocks with the bucket pressed to her belly.", kova)
+    assert not d._nesne_sorulari("The bucket slips from her hand.", kova)
+
+
+def test_kucuk_kopek_filmdeki_yavru_kopektir():
+    yan = "the puppy, a shivering brown puppy with one white paw."
+    assert "The puppy sniffs" in k._es_adiyla("A boy of seven with black curly hair. The puppy barks. The little dog sniffs at the hand.", yan).replace("little ", "")

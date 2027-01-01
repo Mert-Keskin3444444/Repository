@@ -129,7 +129,7 @@ _IKIYE_BOLUNUR = re.compile(r"\b(?:snap|break|broke|split|crack|tear|torn|cut|sa
 _BASKA_ESYA = r"two|three|four|both|pair|another|second|other|twin|identical|matching|every|each|many|several|dozens|hundreds|rows?|piles?|stacks?|shel(?:f|ves)"
 _YANSIMA = re.compile(r"\b(?:mirror\w*|reflect\w*|photo\w*|pictures?|paint\w*|posters?|drawing|murals?|screens?|copy|copies|replicas?|duplicat\w*)\b", re.I)
 _YOK = re.compile(r"\b(?:lost|missing|gone|without|empty|vanish\w*|disappear\w*|search\w*|look\w* for|remember\w*|memor\w+|dream\w*|sinks?|sank|sinking|buried|bur(?:y|ies)|"
-                  r"hidden|hid(?:es|ing)?|inside (?:his|her|its|their)|pockets?|swallow\w*|fall\w*|fell|drop\w*|slip\w*|toss\w*|throw\w*|threw|hurl\w*|snatch\w*|swept|shatter\w*|"
+                  r"hidden|hid(?:es|ing)?|inside (?:his|her|its|their)|pockets?|swallow\w*|fall\w*|fell|drop\w*|slip(?!per)\w*|toss\w*|throw\w*|threw|hurl\w*|snatch\w*|swept|shatter\w*|"
                   r"break\w*|broke\w*|explod\w*|melt\w*|burn\w*|tear\w*|torn)\b", re.I)
 _BASKA_CANLI = (r"another|others|each other|twins?|doubles?|rivals?|mates?|companions?|partners?|mother|father|parents?|siblings?|brothers?|sisters?|bab(?:y|ies)|cubs?|"
                 r"cal(?:f|ves)|chicks?|hatchlings?|nestlings?|kittens?|pupp(?:y|ies)|pups?|kits?|foals?|fawns?|lambs?|eggs?|flocks?|herds?|packs?|schools?|pods?|swarms?|"
