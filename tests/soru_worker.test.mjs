@@ -250,3 +250,14 @@ test("metro hattı Dünya'nın çekirdeği, ejderha meyvesi ejderha, yüzen deve
   for (const k of ["yerin altında kaç metro hattı var", "yerin altında şehir var mı", "ejderha meyvesi gerçek mi", "deve suyun içinde yüzer mi"]) assert.ok(!soruBilgisi(k)?.cevap, k);
   for (const [k, iz] of [["yerin altında ne var", /kabuk elma kabuğu/], ["ejderha gerçek mi", /Komodo/], ["deve ne kadar su içer", /yüz litreden/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
 });
+
+test("tarih, beden, hayvan ve uzay soruları cevabını bulur; benzer sözlü başka konu bulmaz (57. paket)", () => {
+  for (const [k, iz] of [
+    ["karıncalar ne kadar güçlü", /onlarca katını/], ["zürafa nasıl uyur", /boynunu geriye/], ["aslan mı kaplan mı güçlü", /kesin kazanan yoktur/], ["mamutlar geri gelecek mi", /henüz geri gelmedi/], ["güneş ne renk", /beyazdır/], ["wifi zararlı mı", /kanıtlanmadı/],
+    ["virüs nedir", /kopyalatır/], ["kahve neden acı", /kavrulur/], ["biber neden yakar", /Süt/], ["deprem önceden bilinir mi", /bir yöntem yoktur/], ["insan kaç yıl yaşar", /yetmiş üç/], ["kalp durunca ne olur", /112/],
+    ["fatih istanbul'u kaç yaşında fethetti", /yirmi bir yaşında/], ["osmanlı kaç yıl sürdü", /1299/], ["çanakkale kaç gün sürdü", /sekiz buçuk ay/], ["ilk türk uçağı", /Vecihi/], ["ilk türk astronot", /Gezeravcı/], ["vikingler nereye kadar gitti", /Kanada/], ["newton elma gerçek mi", /sonradan uyduruldu/],
+    ["ay'a neden tekrar gidilmiyor", /2026/], ["kara delik ne yapar", /süpürge/], ["big bang nedir", /13,8 milyar/], ["ilk bilgisayar ne kadar büyüktü", /ENIAC/],
+  ]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+  for (const k of ["virüs bulaşan bilgisayar nasıl temizlenir", "kalbi duran adam", "aslan ile kaplan dost oluyo", "ikiz kardeşini bulan kız", "ilk filmini çeken genç", "ilk bilgisayarım", "bitcoin nasıl alınır", "para nasıl basılır", "bermudada kaybolan uçak", "acı haber nedir"]) assert.ok(!soruBilgisi(k)?.cevap, k);
+  assert.doesNotMatch(soruBilgisi("ilaç neden acı")?.cevap || "", /Biber/);
+});
