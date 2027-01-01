@@ -414,7 +414,7 @@ def kapali_kapi(sahneler: list[str]) -> list[str]:
         if i <= acilan and (c := next((c for c in cumleler if _KAPIYI.search(c)), "")):
             donuk = _KAPIYI.sub(lambda m: f"{m['is']}the {'shut ' * (i < acilan)}oak doors of the {m['sifat']}{m['kapi']}", c, count=1)
             if not any(map(_YAKIN.search, cumleler)):
-                donuk += " " + _kapiya_doner(kahraman, ikinciler[i], c, bool(_ELI_DOLU.search(o)))
+                donuk = _kapiya_doner(donuk, kahraman, ikinciler[i], bool(_ELI_DOLU.search(o)))
             s = s.replace(c, donuk)
         if i >= acilan and (i > acilan or not yerler[i] or _KAPI_ARALIK.search(o)):
             aralik = f"One of the two dark oak doors with black iron bands in the arch of the gate {'now ' if i == acilan else ''}stands {'ajar' if i == acilan else 'open'}"
@@ -426,14 +426,14 @@ def kapali_kapi(sahneler: list[str]) -> list[str]:
     return yeni
 
 
-def _kapiya_doner(kahraman: str, ikinci: str, cumle: str, dolu: bool) -> str:
-    """Kapıyı itenlerin duruşu: "both his grandson and the dog beside him" yazınca ikisi kapının önünde birbirini itti."""
-    from otonom_giyilen import _cinsi, cogul
+def _kapiya_doner(cumle: str, kahraman: str, ikinci: str, dolu: bool) -> str:
+    """Kapıyı itenler ona dönük yazılır: "both his grandson and the dog beside him" yazınca ikisi kapının önünde birbirini itti. Tek kişide duruş aynı cümlenin içindedir: ayrı cümle aynı adamı iki kez çizdirebiliyor."""
+    from otonom_giyilen import _cinsi
 
-    o = {"he": "He", "she": "She"}.get(_cinsi(kahraman), f"The {_ad(kahraman)}")
     if ikinci and _cinsi(ikinci) and re.search(rf"\b(?:{_ad(ikinci)}|both(?!\s+(?:hands|palms|arms|fists|shoulders|feet))|they|together)\b", cumle, re.I):
-        return f"{o} and the {_ad(ikinci)} stand side by side right at the doors, both facing the wood with their palms flat on it, seen from behind at an angle."
-    return f"{o} {'stand' if cogul(kahraman) else 'stands'} right at the doors, facing the wood with {'one palm' if dolu else 'both palms'} flat on it, seen from behind at an angle."
+        o = {"he": "He", "she": "She"}.get(_cinsi(kahraman), f"The {_ad(kahraman)}")
+        return f"{cumle} {o} and the {_ad(ikinci)} stand side by side right at the doors, both facing the wood with their palms flat on it, seen from behind at an angle."
+    return f"{cumle.rstrip('.!')}, facing the wood with {'one palm' if dolu else 'both palms'} flat on it, seen from behind at an angle."
 
 
 def sahne_hafizasi(prompt: str) -> str:

@@ -460,8 +460,8 @@ def test_itilen_tas_kapinin_kanadi_vardir():
 
 def test_iterken_acilan_kapi_kapali_yazilmaz_yakin_cekimde_arkasi_donmez():
     f = _kapi("He looks up at the gate.", "He pushes the heavy gate open with both hands.", "He smiles.")
-    assert "He pushes the oak doors of the heavy gate open with both hands. He stands right at the doors, facing the wood" in f[1] and f"{ACIK} now stands ajar." in f[1]
-    assert "with one palm flat on it" in _kapi("He shifts his grip on the book and leans against the gate.", "He breathes.", "He smiles.")[0]
+    assert "He pushes the oak doors of the heavy gate open with both hands, facing the wood with both palms flat on it, seen from behind at an angle." in f[1] and f"{ACIK} now stands ajar." in f[1]
+    assert "leans against the shut oak doors of the gate, facing the wood with one palm flat on it, seen" in _kapi("He shifts his grip on the book and leans against the gate.", "He breathes.", "He smiles.")[0]
     assert "seen from behind" not in "".join(_kapi("He leans against the gate. Close-up of his face.", "He breathes.", "He smiles."))
 
 
