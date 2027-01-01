@@ -169,12 +169,25 @@ def pantolonlu(metin: str) -> str:
 # Liman ustasının provası (31 Aralık): ayağında ne olduğu yazmayan çocuk yalınayak, yün paltolu kaptan ince çoraplı ve bugünün topuklu ayakkabısıyla çizildi; portre bütün
 # boy sahnelere referanstır. Giysisi yazılıp ayağı yazılmayan insana aynı sade ayakkabı yazılır. Filmde çıplak ayak, su ya da yatak varsa dokunulmaz.
 _AYAKTA_VAR = re.compile(r"\b(?:\w*shoes?|boots?|booties|sandals?|slippers?|sneakers|trainers|loafers|clogs|heels|pumps|stilettos|oxfords|brogues|moccasins|espadrilles|plimsolls|flip-?flops|footwear|cleats|"
+                         r"(?<!mud )(?<!salt )(?<!tidal )flats|lace-ups|mukluks|valenki|geta|zori|tabi|waraji|babouches|huaraches|chukkas|brogans|"
                          r"skates?|flippers|fins|feet|foot|barefoot\w*|socks|stockings|tights|waders|galoshes|wellingtons|wellies|legs?|(?:space|wet|dry|diving|hazmat|pressure|rabbit|bunny|bear)[- ]?suit|"
                          r"spacesuit|costume|mascot|kilt|kimono|toga|loincloth)\b", re.I)
 _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toes|swim\w*|dives?|diving|beach|surf\w*|sauna|hammam|bath(?:tub|room|house|es|ing)?|shower|bed|mattress|asleep|sleeps?|sleeping|yoga|"
                          r"judo|karate|sumo|wrestl\w*|ballet|gymnast\w*|mosque|tatami|prehistoric|stone age|cave ?m[ae]n|tribal|wheelchair)\b", re.I)
 _BOTLU = re.compile(r"\b(?:hunters?|soldiers?|explorers?|fisherm[ae]n|motorc\w+|riders?|knights?|climbers?|mountaineers?|cowboys?|farmers?|shepherds?|pirates?|sailors?|firefighters?|miners?|lumberjacks?|"
-                    r"fur|rubber|khaki|parka|uniform|waterproof|raincoat|snow\w*|blizzard|mud\w*|flood\w*)\b", re.I)
+                    r"fur|rubber|khaki|parka|(?<!school )"
+                    r"(?<!nurse )(?<!nurse['’]s )(?<!waiter )(?<!waiter['’]s )(?<!maid['’]s )(?<!hotel )(?<!chef['’]s )(?<!cheerleader )(?<!sports )uniform|"
+                    r"waterproof|raincoat|snow(?!drop|[- ]white)\w*|blizzard|mud(?!-?brick)\w*|flood(?!light)\w*)\b", re.I)
+# Eşofmanlı antrenöre, boksöre ve geline kahverengi deri ayakkabı yazılıyordu (film okuması, 1 Ocak): ayakkabı giysinin türüne uyar
+_GIYSIYE_GORE = (
+    (re.compile(r"\bboxing\s+(?:[\w-]+\s+)?(?:robe|shorts|trunks|gloves|gear)\b", re.I), "plain black boxing boots"),
+    (re.compile(r"\b(?:football|soccer|rugby|baseball)\s+(?:[\w-]+\s+)?(?:uniform|kit|jersey|shorts|strip)\b", re.I), "black cleats"),
+    (re.compile(r"\bschool\s+uniform\b", re.I), "plain black leather shoes"),
+    (re.compile(r"\b(?:track ?suits?|sweat ?(?:pants|suit)|joggers|leggings|hoodie|(?:gym|athletic|basketball|volleyball|tennis|running|track|cycling|cheerleader|sports?)\s+(?:[\w-]+\s+)?(?:shorts|jersey|shirt|kit|uniform|"
+                r"clothes|outfit|top|jacket|wear)|sportswear|activewear|t-?shirts?)\b", re.I), "plain white sneakers"),
+    (re.compile(r"\b(?:wedding|bridal|bride['’]?s?)\s+(?:dress|gown)\b", re.I), "plain white shoes"),
+    (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|(?:evening|ball|cocktail|black)\s+(?:[\w-]+\s+)?(?:dress|gown)|(?:business|three-piece|black|charcoal|formal)\s+(?:[\w-]+\s+)?suit)\b", re.I), "plain black leather shoes"))
+
 # "His heavy sandals clicking" (Diyojen provası, 31 Aralık): İskender'in ayağı tarifte yoktu, Diyojen'in çıplak ayağı da kuralı bütün filmde susturuyordu; bir sahnede sandalet,
 # ötekinde çizme çizildi. Tarifteki çıplak ayak yalnız o kişinindir; olayda adı geçen ayakkabı tarife yazılır, İlk Çağ'da sandalet giyilir.
 _OLAYDAKI_AYAK = re.compile(r"\b(?:his|her)\s+(?:(?!(?:and|or|hands?)\b)[\w'’-]+\s+){0,3}?(boots|shoes|sandals)\b", re.I)
@@ -186,9 +199,14 @@ def ayakkabili(metin: str) -> str:
     if _AYAGI_ACIK.search(_TARIF_CUMLESI.sub(lambda m: re.sub(r"\bbare(?:foot\w*| feet|[- ]footed)\b", "", m[0], flags=re.I), metin)):
         return metin
     olayda = {x.lower() for x in _OLAYDAKI_AYAK.findall(_TARIF_CUMLESI.sub(" ", metin))}
-    karli = re.search(r"\b(?:snow\w*|blizzard|mud|muddy|flood\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
+    karli = re.search(r"\b(?:snow(?!drop|[- ]white)\w*|blizzard|mud|muddy|flood(?!light)\w*|swamp|marsh)\b", metin, re.I) and not re.search(r"\bwindow", metin, re.I)      # pencerenin dışındaki kar
 
     tur = olayda.pop() if len(olayda) == 1 else "sandals" if _ILK_CAG.search(metin) and not karli else ""
+    # Onarılan ya da verilen ayakkabı filmin eşyasıysa kahramanınki ona benzemez: ikisi de kahverengi olunca onarılan çift onun ayağında çizilirdi
+    esya = re.search(r"\bKey object:\s+[^,.|]*\b(shoe|boot|sandal|sneaker|slipper)s?\b(?=\s*[,.])([^.|]*)", metin, re.I)
+    renk = "black" if esya and not re.search(r"\bblack\b", esya[0], re.I) else "brown"
+    if esya:
+        tur = "shoes" if esya[1].lower() == "boot" else "boots"
 
     def yaz(m: re.Match) -> str:
         c = m[0]
@@ -197,7 +215,8 @@ def ayakkabili(metin: str) -> str:
             return c
         if not _INSAN_SOZU.search(c[:giyer.start()]) or _INSAN_DEGIL.search(c[:giyer.start()]) or _ALTI_ACIK.search(c):
             return c
-        return f"{c[:giyer.end()]}plain brown leather {tur or ('boots' if _BOTLU.search(c) or karli else 'shoes')}, {c[giyer.end():]}"
+        ozel = "" if tur or karli or _BOTLU.search(re.sub(r"\b(?:football|soccer|rugby|baseball|basketball|volleyball)\s+uniform\b", " ", c, flags=re.I)) else next((ayak for k, ayak in _GIYSIYE_GORE if k.search(c, giyer.end())), "")
+        return f"{c[:giyer.end()]}{ozel or f'plain {renk} leather ' + (tur or ('boots' if _BOTLU.search(c) or karli else 'shoes'))}, {c[giyer.end():]}"
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
 
@@ -205,7 +224,7 @@ def ayakkabili(metin: str) -> str:
 # ayakkabıya türünün sade rengi yazılır. Rengi filmin başka yerinde geçen, süslü ya da başka maddeden ayakkabıya dokunulmaz.
 _RENK_SOZU = (r"(?:black|brown|white|gr[ea]y|red|crimson|scarlet|blue|navy|indigo|green|olive|yellow|gold(?:en)?|silver|tan|beige|cream|ivory|khaki|orange|pink|purple|violet|teal|turquoise|maroon|burgundy|"
               r"oxblood|dark|pale|sand\w*|rust(?:y|-\w+)?|copper|bronze|ochre|mustard|charcoal|chestnut|caramel|camel|cognac|amber|russet|tawny|\w+-colou?red|colou?rful|multi-?colou?red)")
-_AYAK_ADI = r"(?:shoes|boots|sandals|slippers|sneakers|trainers|loafers|moccasins|clogs)"
+_AYAK_ADI = r"(?:shoes|boots|sandals|slippers|sneakers|trainers|loafers|moccasins|clogs|(?<!mud )(?<!salt )(?<!tidal )flats)"
 _AYAK_MADDESI = r"(?:leather|suede|canvas|rubber|felt|wool(?:len)?|fur|cloth|rope|straw|combat|army|military|police|tactical|riding|motorcycle|work|hiking|walking|running|tennis|rain|ankle|knee-high|lace-up|cowboy|dress)"
 _RENKSIZ_AYAK = re.compile(rf"(?:(?<=,)|\b(?:and|wearing|in|into|with))\s+(?:a\s+pair\s+of\s+)?((?:(?!(?:an?|his|her|its|their|the|and|with|in|over|under|on|of|at|into|to|{_RENK_SOZU}|{_AYAK_MADDESI})\b)[\w'’-]+,?\s+){{0,3}})"
                            rf"((?:{_AYAK_MADDESI}\s+){{0,3}}{_AYAK_ADI})\b(?!\s+(?:of|in|dyed|with|that|made)\b)", re.I)
@@ -600,7 +619,8 @@ def havuz_disinda(metin: str) -> str:
 # yürütüldü, kayık film boyunca hiç itilmedi. Yandan ve bütünüyle istenince üç çizimin üçünde kıyıda durup kayığı itti.
 _BINILEN = r"boat|rowboat|canoe|raft|dinghy|kayak|skiff|barge|cart|wagon|carriage|chariot|sled|sledge|sleigh|minecart|car|van|truck|lorry|bus|jeep|taxi|tractor|motorcycle|motorbike"
 _MOTORLU = r"car|van|truck|lorry|bus|jeep|taxi|tractor|motorcycle|motorbike"
-_AGIR_IS = re.compile(rf"\b(?P<fiil>shov|push|pull|drag|haul|heav|tow|lug)(?P<cekim>e?s|ing|e?)\s+(?:the|an?|his|her|their)\s+(?:(?!(?:and|or|with|from|toy|model|small|tiny|little|miniature|paper)\b)[\w'’-]+\s+){{0,3}}?"
+_AGIR_IS = re.compile(rf"\b(?P<fiil>shov|push|pull|drag|haul|heav|tow|lug)(?P<cekim>e?s|ing|e?)\s+(?:the|an?|his|her|their)\s+"
+                      r"(?:(?!(?:and|or|with|from|over|into|onto|in|on|across|out|off|up|down|through|along|towards?|to|at|by|under|behind|past|aboard|toy|model|small|tiny|little|miniature|paper)\b)[\w'’-]+\s+){0,3}?"
                       rf"(?:(?:wheels?|stern|bow|back|side|rear|end|hull)\s+of\s+(?:the|an?|his|her|their)\s+(?:[\w-]+\s+){{0,2}}?)?(?P<ne>{_BINILEN}|boulder|tree\s+trunk|cannon|millstone"
                       r"|(?:(?<=massive\s)|(?<=huge\s)|(?<=giant\s)|(?<=heavy\s)|(?<=enormous\s)|(?<=fallen\s)|(?<=trembling\s))(?:stone|rock|log|beam|block|statue|crate|chest|barrel|wardrobe|piano|anchor))\b"
                       r"(?!['’]|-|\s+(?:doors?|windows?|seats?|keys?|horns?|hoods?|trunks?|wheels?|ropes?|hooks?|mirrors?|lids?|over\b))(?![^.!?;]*\b(?:oars?|paddles?|poles?)\b)", re.I)
@@ -647,10 +667,12 @@ def tam_boy(metin: str) -> str:
 _GIYECEK = (r"(?:tunic|shirt|t-shirt|blouse|sweater|jumper|hoodie|cardigan|pullover|jersey|vest|waistcoat|\w*coat|jacket|blazer|dress|gown|robe|kaftan|caftan|kimono|cloak|cape|toga|uniform|suit|overalls|"
             r"dungarees|apron|pyjamas|pajamas|trousers|pants|jeans|skirt|shorts|breastplate|armou?r|tracksuit|cap|hat|beret|beanie|turban|headscarf|scarf|shawl|boots|shoes|sandals|"
             r"(?:cloth|rags?|sheet|hide|pelt|fur)(?=\s+(?:(?:wrapped|draped|tied|slung)\s+)?(?:around|over|about)\s+(?:his|her)\b))")
-_GIYECEK_DEGIL = r"(?:and|with|of|in|on|under|over|holding|carrying|hair|beard|m(?:o)?ustache|stubble|eyes?|eyebrows|face|skin|nose|cheeks|freckles|bun|braids?|pigtails|ponytail|build|scars?|smile|wrinkles|glasses|an?|the)"
+_GIYECEK_DEGIL = (r"(?:and|with|of|in|on|under|over|holding|carrying|hair|beard|m(?:o)?ustache|stubble|eyes?|eyebrows|face|skin|nose|cheeks|freckles|bun|braids?|pigtails|ponytail|build|scars?|smile|wrinkles|glasses|an?|the|[\w-]+-year-old|"
+                  r"(?:boy|girl|m[ae]n|wom[ae]n|child|kid|teen\w*|(?:grand)?(?:mother|father|son|daughter)|sister|brother|lady)(?!['’]))")
 _ILK_GIYECEK = re.compile(rf"([,;]\s+(?:and\s+)?|\s+(?:and|with)\s+)(?=(?:an?\s+|his\s+|her\s+)?(?:(?!{_GIYECEK_DEGIL}\b)[\w'’-]+,?\s+){{0,6}}?"
                           rf"{_GIYECEK}\b(?!['’-]|\s+(?:racks?|hooks?|hangers?|buttons?|pockets?|collar|in\s+(?:his|her)\s+hands?)\b))", re.I)
-_GIYINMIS = re.compile(rf"\b(?:wear(?:s|ing)?|dressed|clad|naked|shirtless|bare-chested|carrying|holding)\b|\bin\s+(?:an?\s+|his\s+|her\s+|plain\s+)?(?:(?!(?:his|her|their|early|mid|late)\b)[\w-]+,?\s+){{0,6}}?{_GIYECEK}\b", re.I)
+_GIYINMIS = re.compile(rf"\b(?:wear(?:s|ing)?|dressed|clad|naked|shirtless|bare-chested|carrying|holding)\b"
+                       rf"|\bin\s+(?:an?\s+|his\s+|her\s+|plain\s+)?(?:(?!(?:his|her|their|early|mid|late|\d0s|teens|\w+ties)\b)[\w-]+,?\s+){{0,6}}?{_GIYECEK}\b", re.I)
 _BASINDA = re.compile(r"[,;]\s+(?:and\s+)?(an?\s+(?:(?!(?:and|with|of|in|on)\b)[\w-]+,?\s+){0,4}?(?:cap|hat|beret|beanie|turban|hood|helmet|headscarf|crown|fez|bonnet))"
                       r"\s+(?:sits|rests|perches|is)\s+(?:\w+ly\s+)?(?:up)?on\s+(his|her)\s+head(?=\s*[,.;|]|$)", re.I)
 
@@ -661,6 +683,8 @@ _SONDAKI_BEDEN = re.compile(r"[,;]\s+(?:and\s+)?((?:(?!(?:with|under|over|in)\b)
 def giyen(metin: str) -> str:
     """"A man ... with long gray hair, a dark red wool tunic and leather boots; a flat cap sits on his head." -> "..., wearing a dark red wool tunic and leather boots, a flat cap on his head."."""
     def yaz(m: re.Match) -> str:
+        if re.match(r"\W*Key object\b", m[0], re.I):
+            return m[0]             # "Key object: the coat, a small red wool child's coat": dikilen mont kişi değildir, "the coat, wearing a small red ..." yazılıyordu
         c = _BASINDA.sub(r", \1 on \2 head", m[0])
         if not _INSAN_SOZU.search(c) or _INSAN_DEGIL.search(c) or _GIYINMIS.search(c):
             return c
@@ -930,10 +954,45 @@ def aletle_isler(metin: str) -> str:
             return x
         onun, ad = ("his", "her")[m["o"].lower() == "she"], m["ne"].split()[-1]
         uc = "the tip of the" if re.search(r"(?:brush|needle|awl|chisel|gouge|driver|tweezers|knife|iron|spatula)$", m["alet"], re.I) else "the"
-        c.insert(i + 1, f"{m['o']} bends close over the {m['ne'].split(None, 1)[1]}, {uc} {m['alet']} touching it, {onun} other hand resting on it.")
+        onu = "them" if re.search(r"(?<![su])s$", ad, re.I) and not re.search(r"^(?:canvas|lens|atlas|iris)$", ad, re.I) else "it"
+        c.insert(i + 1, f"{m['o']} bends close over the {m['ne'].split(None, 1)[1]}, {uc} {m['alet']} touching {onu}, {onun} other hand resting on {onu}.")
         masada = r"(?:the|a|an|his|her)\s+(?:[\w-]+\s+){0,3}?(?:workbench|bench|table|worktable|desk|counter|worktop)"
         yan = re.compile(rf"^((?:The|His|Her)\s+(?:[\w'’-]+\s+){{0,4}}?{re.escape(ad)}\s+(?:lies|rests|sits|stands)\s+on\s+{masada})\s+(?:on|at|to)\s+(?:the|his|her)\s+(?:left|right)\.$", re.I)
         return " ".join(yan.sub(rf"\1 right under {onun} hands.", y) for y in c)
+
+    return " ||| ".join(map(sahne, metin.split(" ||| ")))
+
+
+# "He brushes glue onto the broken end of the cane and presses the two halves together" (baston provası, 1 Ocak): usta ana karedeki gibi atölyenin ortasında ayakta durdu, bastonu yürürken tutar
+# gibi tuttu, yapıştırma hiç görünmedi. Dünyada tezgâh ya da masa varsa ve duruş yazmıyorsa kucağa sığan eşya onun üstünde onarılır. Kişi oturmuş, kalkmış, diz çökmüş yazıyorsa dokunulmaz.
+_MASA = re.compile(r"\b(?:a|an|the)\s+((?:(?!(?:and|of|on|in|with|near|beside|under|behind)\b)[\w-]+\s+){0,3}?(?:workbench|worktable|work\s+table|table|desk))\b(?!\s+(?:lamp|clock|legs?|edge|cloth|top))", re.I)
+_MASADA_YAPAR = re.compile(r"^(?P<o>He|She)\s+(?:(?:[\w-]+ly|then)\s+){0,2}(?:glues|brushes|dabs|smears|spreads|applies|sews|stitches|threads|stuffs|sands|oils|trims|polishes|unscrews|screws|winds|wraps|ties|knots|patches|"
+                           r"solders|files|scrapes|varnishes|paints|fits|attaches|fastens|inserts|carves|whittles|engraves|mends|repairs|fixes|darns|tapes|presses|pinches|pokes|punches|snips|cuts|restores|assembles)\b", re.I)
+_DURUSU_VAR = re.compile(r"\b(?:sits?|sitting|seated|stands?|standing|kneel\w*|crouch\w*|squat\w*|lies|lying|walk\w*|runs?|climb\w*|lap|knees?|floor|ground|grass|stool|chair|bed|sofa|ladder|workbench|worktable|table|desk|counter|"
+                         r"wall|window|door|outside|horse|deck|street|garden|field|(?:his|her|its|their|[\w-]+['’]s)\s+(?:[\w-]+\s+)?(?:neck|arm|leg|foot|feet|shoulders?|waist|wrist|head|back))\b", re.I)
+_MASAYA_SIGAR = re.compile(r"\b(?:cane|walking\s+stick|crutch|umbrella|parasol|kite|doll|toy|bear|puppet|marionette|drum|guitar|violin|fiddle|lute|flute|accordion|trumpet|basket|teapot|kettle|jug|vase|bowl|cup|plate|pot|lantern|lamp|"
+                           r"clock|watch|music\s+box|radio|camera|shoes?|sandals?|boots?|slippers?|sword|dagger|knife|razor|axe|hammer|bow|box|frame|photograph|picture|mirror|mask|hat|gloves?|coat|dress|scarf|sweater|shirt|jacket|bag|"
+                           r"satchel|purse|backpack|book|album|necklace|bracelet|locket|ring|figurine|ornament|birdhouse|slingshot|model|helmet|shield|saddle|flag|cushion|pillow|typewriter|"
+                           r"compass|glasses|binoculars|(?:toy|model)\s+[\w-]+)$", re.I)
+
+
+def tezgahta(metin: str) -> str:
+    """"He brushes glue onto the broken end of the cane ..." -> "... He sits at the wooden workbench, the cane lying on it right under his hands."."""
+    def sahne(x: str) -> str:
+        c = re.split(r"(?<=[.!?])\s+", x.strip())
+        i = next((j for j, y in enumerate(c) if j and re.match(r"(?:He|She|They|It|His|Her|The\s+[\w-]+\s+(?:walks|runs|enters))\b", y)), None)
+        esya = re.search(r"\bKey object:\s+the\s+([^,.;|]+)", x, re.I)
+        m = _MASADA_YAPAR.match(c[i]) if i is not None else None
+        if not m or not esya or not _MASAYA_SIGAR.search(esya[1].strip()) \
+                or re.search(r"\b(?:wall|grandfather|longcase|street|hanging|tower|floor|huge|giant|life-size\w*|(?:man|person|waist|chest|knee)-high)\b", x[esya.start():x.find(".", esya.end())], re.I):
+            return x
+        ad, olay = esya[1].strip(), " ".join(y for y in c[i:] if not re.search(r"\b(?:shot|close-?up|lens)\b", y, re.I))
+        masa = next((y for z in c[1:i] if not re.match(r"(?:Key object|(?:Second|Third) character)\b", z) for y in _MASA.findall(z)), "")
+        if not masa or not re.search(rf"\b{re.escape(ad.split()[-1])}\b", c[i], re.I) or _DURUSU_VAR.search(olay) or re.search(r"\bwearing\b", c[i]):
+            return x
+        onun = ("his", "her")[m["o"].lower() == "she"]
+        c.insert(i + 1, f"{m['o']} sits at the {masa}, the {ad} lying on it right under {onun} hands.")
+        return " ".join(c)
 
     return " ||| ".join(map(sahne, metin.split(" ||| ")))
 
@@ -1036,6 +1095,6 @@ def cizilir(metin: str) -> str:
     aletle işlenen eşya, ikiye bölünen ekmek, düşen küçük eşya, üstünde sürünülen merdiven."""
     for kural in (tam_boy, giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, elde_isleyen, ikiye_bolen, dusen_esya, yatik_merdiven):
+                  pantolonlu, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya, yatik_merdiven):
         metin = kural(metin)
     return metin

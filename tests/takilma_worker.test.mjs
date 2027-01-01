@@ -19,14 +19,16 @@ registerHooks({
 
 const PARCA = [" ", "\n", ".", "-", "{", "\"", "'", "*", "_", "<", "<b>", "&", "a", "a ", "1", "1 ", "1.", "1,", "İ", "@a", "#a ", "/a ", "a-", "a, ", "A. ", "🎬 ", "https://", "20 saniye ", "video ", "videonun ", "2. sahne ", "ses ", "yap ", "değil ", "ikinci ", "köpek ve "];
 const YAZILAR = ["", "20 "].flatMap((bas) => PARCA.flatMap((p) => ["", "x"].map((son) => [`${bas}${p.repeat(Math.ceil(BOY / p.length))}${son}`, JSON.stringify(`${bas}${p}…${son}`)])));
+// Ortak makine ölçerken durabilir: 3 ms'lik metindenAyar 1 Ocak'ta iki kez üst üste 250 ms göründü ve ilgisiz bir PR'ı düşürdü. Duvar saati değil, işlemcinin gerçekten çalıştığı süre sayılır.
 const sure = (f, yazi) => {
-  const t = performance.now();
+  const t = performance.now(), c = process.cpuUsage();
   try {
     f(yazi);
   } catch {
     // Yazıdan başka şey bekleyen işlev: hatası değil süresi ölçülür.
   }
-  return performance.now() - t;
+  const { user, system } = process.cpuUsage(c);
+  return Math.min(performance.now() - t, (user + system) / 1000);
 };
 
 test("uzun ve tekrarlı yazı botun hiçbir kalıbını ve söz okuyan işlevini kilitlemez", async () => {
