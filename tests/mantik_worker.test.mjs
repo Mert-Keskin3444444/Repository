@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1034,4 +1034,35 @@ test("kayıkta geçen iş iskelede çizilmez: zemin kayıktır, çatlağı kapat
   for (const [k, f] of [["Balıkçı kıyıda kayığını onarır", film(ISKELE, ["Onarır", "He hammers."])], ["Balıkçı kayıkta uyur", film(ISKELE, ["İskeleye bağlar", "He ties the rope."])], ["Balıkçı kayıkta oturur", film(ISKELE, ["Oturur", "He steps onto the wooden dock."])],
     ["Yaşlı adam iskelede balık tutar", film(ISKELE, ["Tutar", "He holds the rod."])], ["Kız ayağında sandalla yürür", film(ISKELE, ["Yürür", "She walks."])], [konu, film("A small wooden boat on a calm lake.", ["Bastırır", "He presses the cloth."])], [konu, film("Interior of a workshop.", ["Bastırır", "He presses the cloth."])]])
     assert.deepEqual(guvertede(f, k), f, k);
+});
+
+test("olayın öznesi olan iş sahibi karede yoksa kusurdur: davul kendi kendine çalmaz (323. deneme)", () => {
+  for (const [olay, kahraman, kare, ad] of [
+    ["Davulcu sert bir vuruş yapar ve çocuğun gözleri titreyen deriye kilitlenir.", "meraklı bir çocuk", "He stares intensely at the drum.", "drummer"],
+    ["Çocuk kulağını kapatırken davulcu tokmağı indirir.", "çocuk", "The boy covers his ears.", "drummer"],
+    ["Askerler, ağır gemileri kızaklar üzerinde iter.", "Sultan Mehmet", "He heaves against the weight.", "soldier"],
+    ["İki polis kapıyı kırar.", "hırsız", "The thief hides under the table.", "police officer"],
+  ]) assert.equal(karesizIsSahibi(olay, kahraman, kare), ad, olay);
+  for (const [olay, kahraman, kare] of [
+    ["Davulcu tokmağı kaldırır.", "yaşlı davulcu", "He raises the mallet."], ["Davulcu tokmağı kaldırır.", "çocuk", "The drummer raises the mallet."], ["Çocuk davulcuya bakar.", "çocuk", "He looks up."],
+    ["Davulcu kıyafetli çocuk koşar.", "çocuk", "He runs."], ["Köylü çocuk demirciye sarılır.", "genç demirci", "The boy hugs him."], ["Asker ordusu yaklaşır.", "Diyojen", "Dust rises."],
+    ["Balıkçı teknesi yanaşır.", "kız", "A boat slides in."], ["Polis arabası geçer.", "kadın", "A car passes."], ["Terzi teyze kapıyı açar.", "kız", "A woman opens the door."], ["", "", ""],
+  ]) assert.equal(karesizIsSahibi(olay, kahraman, kare), "", olay);
+  const film = (olay, ek = "") => {
+    const p = paket([`He covers his ears beside the forge.${ek} A waist-up medium shot holds him at eye level.`, SAHNELER[1], SAHNELER[2]]);
+    p.sahneler[0].olay = olay;
+    return olc(p).kusurlar.join(" ");
+  };
+  assert.match(film("Davulcu tokmağı deriye indirir."), /birlikte iş gören/);
+  assert.doesNotMatch(film("Davulcu tokmağı deriye indirir.", " A drummer strikes the wide drum."), /birlikte iş gören/);
+  assert.doesNotMatch(film("Demirci kulaklarını kapatır."), /birlikte iş gören/);
+});
+
+test("gitmiş eşyanın adı kareden düşer: resim modeli yokluğu çizemez (322. deneme)", () => {
+  assert.equal(gitmisSozsuz("He steers the boat through a massive swell, the heavy fishing nets now gone from the deck, as he moves toward the light."), "He steers the boat through a massive swell, as he moves toward the light.");
+  assert.equal(gitmisSozsuz("He rows. The empty net bags are gone, leaving the boat stable."), "He rows.");
+  for (const x of ["The empty net bags are gone.", "The light is gone. He waits.", "He looks up, the storm now gone, smiling.", "The old fisherman is gone. She cries.", "Her brother is gone. She waits.", "He rows on."]) assert.equal(gitmisSozsuz(x), x);
+  const son = olc(paket([SAHNELER[0], SAHNELER[1].replace("bottle", "iron rod").replace(", crushing it", ", pressing it"), "He steps forward, the sulfur bottle now gone from the bench, planting both feet on the floor. A waist-up medium shot follows his gaze."])).sahneler[2].prompt;
+  assert.doesNotMatch(son, /sulfur bottle|Key object/);
+  assert.match(son, /He steps forward, planting both feet/);
 });
