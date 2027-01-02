@@ -4180,3 +4180,12 @@ test("penguenin ayağı perdeli, kanadı yüzgeçtir, kartalın pençesi kalır;
   const AYRI = `${KIYI} The wooden hut lies on the left, the flag stands on the right. The ground is hard ice.`;
   assert.equal(d(AYRI), AYRI);
 });
+
+test("odun bacaya değil ocağa atılır, ateş ocakta yanar; tüten baca ve temizlenen baca değişmez (371. deneme)", async () => {
+  const { ocagaOdun } = await import("../video/telegram/anlasilir.js");
+  const yaz = (olay, seslendirme = "") => ocagaOdun({ sahneler: [{ olay, seslendirme }] }).sahneler[0];
+  const x = yaz("Değirmenci yandaki evin bacasına odun atarak ateşi yakar.", "Değirmen dönmezse köydeki tek bacanın ateşi sönecekti.");
+  assert.equal(x.olay, "Değirmenci yandaki evin ocağına odun atarak ateşi yakar."); assert.equal(x.seslendirme, "Değirmen dönmezse köydeki tek ocağın ateşi sönecekti.");
+  assert.equal(yaz("Nine bacaya iki kütük atar.").olay, "Nine ocağa iki kütük atar.");
+  for (const o of ["Leylek bacaya dal taşıyıp yuva yapar.", "Usta bacasına merdiven dayar.", "Bacanın dumanı göğe yükselir.", "Kedi bacaya çıkar."]) assert.equal(yaz(o).olay, o);
+});
