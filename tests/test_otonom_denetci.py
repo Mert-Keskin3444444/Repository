@@ -2940,6 +2940,7 @@ def test_aynali_odada_yansima_sayilmadan_tek_kisi_sorulur(yer, olay, ikinci, sor
     ("a bronze statue on the left", "He climbs onto the pedestal and hugs the statue. Medium wide shot.", "", "HEYKELDEN_BASKA_TEK"),
     ("six framed photographs of people on the wall", "He sits down at the piano. Medium shot.", "", "DUVARDAKINDEN_BASKA_TEK"),
     ("old photographs of soldiers hanging on the back wall", "He sits down at the piano. Medium shot.", "", "DUVARDAKINDEN_BASKA_TEK"),
+    ("a faded fresco of a woman and an angel on the left wall", "He brushes dust from a small bowl. Medium shot.", "", "RESIMDEKINDEN_BASKA_TEK"),
     ("a grey stone statue of a king on the left", "He hands the bucket to the boy. Medium wide shot.", "the boy, a boy of ten, black hair, wearing a green shirt", ""),
     ("a grey stone statue of a king on the left", "A customer walks in. Medium wide shot.", "", ""),
     ("a grey stone statue of a king on the left", "He looks up. Close-up of the face.", "", "")])
@@ -2950,7 +2951,20 @@ def test_heykel_ya_da_duvardaki_fotograf_varken_tek_kisi_sorulur(yer, olay, ikin
     assert sorular == ([getattr(d, soru)] if soru else []) and 0.10 < d.ESIK["ikiz"] < 0.73, sorular
 
 
+def test_mekanda_yazan_tezgahin_adi_kimse_degildir():
+    """"The goat springs onto the coppersmith's stall" (Mostar, 216. tur): bakırcı kareye girmez, kişi sorusu düşüyordu."""
+    bas = "A woman in her thirties, athletic, tan skin, short black hair, wearing a green jacket, grey trousers, and yellow boots. A narrow bridge street, a coppersmith's stall on the left, a stone parapet on the right."
+    assert not d._baskasi(bas, "The goat springs onto the coppersmith's stall. Medium wide shot.", "the goat, a small brown goat")
+    assert d._baskasi(bas, "The coppersmith waves from the stall. Medium wide shot.") and d._baskasi(bas, "She walks into the baker's shop. Medium wide shot.")
+
+
 def test_arac_aynasi_kisi_sorusunu_dusurmez():
     """"A taxi interior at night, a rearview mirror above" (2 Ocak): avuç kadar cam kimseyi çoğaltmaz."""
     bas = "A man in his thirties, lean, short brown hair, wearing a teal shirt and beige trousers. A narrow taxi interior at night, a rearview mirror above."
     assert {"kisi", "el"} <= {x[0] for x in d.sahne_sorulari(bas, "He grips the steering wheel. Medium shot.")}
+
+
+@pytest.mark.parametrize("yer,yabanci", [("A frozen fjord in the age of the Vikings has a longship locked in the ice.", False), ("Pink dawn, the sky mirrored underfoot.", False), ("A Viking shipyard by a grey fjord.", False),
+                                         ("A hall full of Vikings.", True), ("A room with a tall mirror.", True)])
+def test_cagin_adi_ve_gokyuzunun_yansimasi_kimseyi_gostermez(yer, yabanci):
+    assert d._baskasi(f"A man in his forties, scarred, wearing a mail shirt and boots. {yer}", "") is yabanci

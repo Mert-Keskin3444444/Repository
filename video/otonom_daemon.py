@@ -252,7 +252,7 @@ def _runpod_graphql(sorgu: str, **degiskenler) -> dict:
 
 
 def terminate_self_pod() -> bool:
-    """Pod konteynerini siler (esp5gmxb9r ag diskine DOKUNMAZ). Silinemezse durdurmayi dener."""
+    """Pod konteynerini siler (ag diskine DOKUNMAZ). Silinemezse durdurmayi dener."""
     if not RUNPOD_API_KEY or not RUNPOD_POD_ID:
         return False
     for eylem, sorgu in (("terminate", "mutation($id: String!) { podTerminate(input: { podId: $id }) }"),

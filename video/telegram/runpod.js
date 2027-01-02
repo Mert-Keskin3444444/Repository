@@ -3,7 +3,7 @@
 const V2 = "https://api.runpod.io/v2";
 const GQL = "https://api.runpod.io/graphql";
 const SURE_MS = 10000; // düğmenin süresi 30 sn: v2 yanıtsız kalırsa eski yola da vakit kalsın
-export const AG_DISKI = "esp5gmxb9r";
+export const AG_DISKI = "n3ylkcqfn2"; // 400 GB, 2 Ocak 2027; eskisi (esp5gmxb9r, 700 GB) Mert onaylayana kadar yedekte durur
 const BOLGE = "CA-MTL-1"; // ağ diski bu merkezde
 // Pod yalnız bu kartla açılır (Mert, 30 Aralık 2026: "H100 kalıcı olucak a40 falan yok"). Saat ücretini pod da bilir, videonun tutarını onunla hesaplar.
 export const KART = "NVIDIA H100 80GB HBM3";
