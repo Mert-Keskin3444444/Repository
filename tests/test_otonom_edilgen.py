@@ -1280,3 +1280,18 @@ def test_a_kid_filmin_tek_cocugudur():
     # "He plays cards with the boy": yirmi altısındaki kemancı kendisiyle oynamaz
     kemanci = "A subway violinist of twenty-six, a pale man with round glasses, wearing a grey coat, black jeans and worn brown shoes. A tiled subway passage."
     assert "He plays cards with the boy." in cizilir(f"{kemanci} The passage is empty. ||| {kemanci} He plays cards with the boy.")
+
+
+def test_ikiz_kahramanin_filminde_hayvan_yalniz_geldiginde_cizilir():
+    """Arıcının ikizleri ve ayı (2 Ocak): yalnız pati izi olan sahnede ayı çiziliyor, kaçtığı sahnede çizilmiyordu; "A beekeeper's twins" tek kişi sayılıyor, kişi sorusu susuyordu."""
+    from otonom_denetci import sahne_sorulari
+    from otonom_kareler import cogul
+
+    ikiz = "A beekeeper's twins of nine, a boy and a girl with freckles, both wearing white bee suits and green rubber boots. A mountain meadow."
+    ayi = "Second character: the bear, a big brown bear with honey on its nose."
+    son = cizilir(f"{ikiz} Huge paw prints lead into the trees. The girl points, and her brother swallows. Wide shot, both of them whole in the frame. ||| "
+                  f"{ikiz} {ayi} The bear looks up. Wide shot, side view, all three of them whole in the frame. ||| "
+                  f"{ikiz} It sneezes and trots off. The two fall into the grass laughing. Wide shot, side view, all three of them whole in the frame.").split(" ||| ")
+    assert "the bear," not in son[0] and ayi in son[1] and ayi in son[2]
+    assert [cogul(x) for x in ("A boatman's twin sons, two boys of eleven", "Twins of nine, a boy and a girl", "A keeper's two little sons of eight", "A baker's wife of thirty", "A king's twin brother of thirty")] == [2, 2, 2, 0, 0]
+    assert any("exactly two people" in str(x[1]) for x in sahne_sorulari(ikiz, "The girl points, and her brother swallows. Wide shot, both of them whole in the frame."))

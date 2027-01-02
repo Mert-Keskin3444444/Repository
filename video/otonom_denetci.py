@@ -528,6 +528,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
     # "Wide shot, the whole man in the frame" (otobüs şoförü, 2 Ocak): kadraj cümlesi kahramanı anlatır, yabancı sanılınca kişi ve el soruları düşüyordu
     ozel = re.sub(r"(\bshot\b[^.]*?),?\s+the\s+(?:(?:whole|entire|full)\s+)?(?:[\w-]+\s+){1,3}?(?:in|inside)\s+the\s+(?:frame|shot|view)\b", r"\1", ozel, flags=re.I)
+    # "The girl points, and her brother swallows" (arıcının ikizleri, 2 Ocak): kahraman bir oğlanla bir kızsa kardeşi öbürüdür
+    if k.cogul(bas) == 2 and re.search(r"\ba\s+(?:[\w-]+\s+){0,2}?(?:boy\s+and\s+a\s+(?:[\w-]+\s+){0,2}?girl|girl\s+and\s+a\s+(?:[\w-]+\s+){0,2}?boy)\b", (k._cumleler(bas) or [""])[0], re.I):
+        ozel = re.sub(r"\b(?:her|the)\s+(?:twin\s+)?brother\b", "the boy", re.sub(r"\b(?:his|the)\s+(?:twin\s+)?sister\b", "the girl", ozel, flags=re.I), flags=re.I)
     # "A magnifying lamp on a steel arm stands on the left" (porselen onarımcısı, 2 Ocak): lambanın koludur
     ozel, bas = (re.sub(r"\b(on|from|at\s+the\s+end\s+of)\s+an?\s+(?:[\w-]+\s+)?(?:steel|metal|iron|brass|chrome|swing|swivel|folding|jointed|hinged|mechanical|robotic|wooden|crane)\s+arm\b", r"\1 a stand", y, flags=re.I) for y in (ozel, bas))
     # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez

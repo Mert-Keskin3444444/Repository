@@ -921,12 +921,13 @@ def hayvan_da_kadrajda(metin: str) -> str:
     """"He slides one across the deck, and the thief claps with both flippers ... both of them whole in the frame" (Viking aşçı ve fok, 2 Ocak): filmin tek yan kişisi hayvansa ve kadraj ikisini de istiyorsa tarifi gelir.
     "All three" denen sahnede eksik olan hayvan, parçasıyla anılınca ("a rough tongue finds them") eklenir ve parçanın sahibi yazılır."""
     from otonom_denetci import _TUM_HAYVAN, _insan
-    from otonom_kareler import KAMERA, _ad, canli_hayvan
+    from otonom_kareler import KAMERA, _ad, canli_hayvan, cogul
     from otonom_kim import _filmi, _olay_mi
 
     sahneler, yanlar, ortak = _filmi(metin)
     hayvan = [a for a, t in yanlar.items() if canli_hayvan(t)]
-    if len(sahneler) >= 2 and len(yanlar) == 1 and not _insan(sahneler[0][0]):
+    # "Huge paw prints lead into the trees ... both of them" (arıcının ikizleri ve ayı, 2 Ocak): kadrajdaki ikisi ikizlerdir, ayının yalnız izi vardır
+    if len(sahneler) >= 2 and len(yanlar) == 1 and not _insan(sahneler[0][0]) and not cogul(sahneler[0][0]):
         # "Two heads bend over the same puddle ... The smaller one drinks first ... both of them" (yaşlı aslan ve tavşan, 2 Ocak): kahramanı da hayvan olan filmde
         (ad, tarif), bas = next(iter(yanlar.items())), sahneler[0][0]
         boy = [bool(re.search(r"\b(?:small|tiny|little|baby|thumb-sized)\b", x.split(" with ")[0], re.I)) for x in (bas, tarif)]

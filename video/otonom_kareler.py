@@ -1078,7 +1078,9 @@ IKI_KOL = "The main character has only two arms and both of them hold {}."
 BEBEK_KOL = "The main character has only two arms: one forearm carries {} from below, the other hand rests flat on its back."
 _HAYVAN_ADI = {x for *_, t in HAYVANLAR for x in t.split()}
 _KUS_ADI = set(HAYVANLAR[0][2].split())
-COGUL = re.compile(r"(?:Two|Three|Four|Five|Twin|A (?:pair|couple|group|team))\b", re.I)
+# "A beekeeper's twins of nine, a boy and a girl", "A Nubian boatman's twin sons" (arıcının ikizleri ve ayı, 2 Ocak): kahraman iki kişidir; tek kişi sayılınca portresi tek çocukla çiziliyor, kişi soruları susuyordu
+_IKIZI = r"Twins\b|An?\s+(?:[\w-]+\s+){0,3}?[\w-]+['’]s\s+(?:[\w-]+\s+){0,2}?(?:twins|(?:two|twin)\s+(?:(?:little|small|young|teenage|grown|blond|blonde|red-haired|identical)\s+)?(?:sons|daughters|boys|girls|children|sisters|brothers|grandsons|granddaughters|nephews|nieces))\b"
+COGUL = re.compile(rf"(?:Two|Three|Four|Five|Twin|A (?:pair|couple|group|team))\b|{_IKIZI}", re.I)
 # Yan karakterin adı çoğul, sayısı tarifinde: "the apprentice boys, two young boys, 12 years old". Tek kişi sayılınca denetçi üç kişilik doğru kareye "exactly two people?" diye
 # soruyor, iki çırağa tek yüz portresi çiziliyordu (31 Aralık). "the princess", "the genius" ve "the sister, two years older" tek kişidir.
 _COGUL_YAN = re.compile(r"(?:the|his|her|their)\s+(?P<ikisi>two\s+)?(?:[\w'’-]+\s+){0,4}?(?:(?!\w*(?:ss|us|is)\b)[\w-]+s|[\w-]*men|children|people|couple|pair|duo|trio)\s*,\s*(?P<iki>(?:both\s+)?(?:two|twin|a (?:pair|couple) of)\b"
@@ -1284,7 +1286,7 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
 def cogul(tarif: str) -> int:
     """Çoğul karakterin kişi sayısı ("Two sisters", "the twins, two girls"): 2, sayısı ikiden çok ya da belirsizse 3; tek kişide 0."""
     m = _COGUL_YAN.match(tarif)
-    return (2 if m["iki"] or m["ikisi"] else 3) if m else 0 if not COGUL.match(tarif) else 2 if re.match(r"(?:Two|Twin|A (?:pair|couple))\b", tarif, re.I) else 3
+    return (2 if m["iki"] or m["ikisi"] else 3) if m else 0 if not COGUL.match(tarif) else 2 if re.match(rf"(?:Two|Twin|A (?:pair|couple))\b|{_IKIZI}", tarif, re.I) else 3
 
 
 def sayisini_yaz(ozel: str, *yanlar: str) -> str:

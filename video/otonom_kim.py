@@ -239,6 +239,7 @@ def adsiz_kalan(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_UCU_KADRAJDA = re.compile(r"\b(?:all|the)\s+three(?:\s+of\s+them)?\s+(?:\w+\s+)?(?:whole\s+)?in\s+(?:the\s+)?(?:frame|shot|view)\b", re.I)
 _UCU_BIRDEN = re.compile(r"\b(?:all\s+three(?:\s+of\s+them)?|the\s+three\s+of\s+them)\b(?!\s+(?!(?:is|was|has)\b)[a-z]+(?:s|ren)\b)", re.I)
 
 
@@ -250,6 +251,14 @@ def ucu_birden(metin: str) -> str:
     from otonom_netlik import _YAN_TARIFI
 
     sahneler, yanlar, ortak = _filmi(metin)
+    # "It sneezes, turns around, and trots off ... all three of them whole in the frame" (arıcının ikizleri ve ayı, 2 Ocak): kahraman iki kişiyse üçüncüsü filmin tek yan kişisidir, kaçan ayı karede yoktu
+    if len(yanlar) == 1 and len(sahneler) > 1 and cogul(sahneler[0][0]) == 2 and not cogul(tarif := next(iter(yanlar.values()))):
+        for c in sahneler:
+            olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
+            if olay and not any(_YAN_TARIFI.match(x) for x in c) and any(_UCU_KADRAJDA.search(x) and not all(x in y for y in sahneler) for x in c) and not re.search(
+                    r"\b(?:another|a|an|some)\s+(?:[\w-]+\s+){0,2}?(?:man|woman|boy|girl|child|stranger|guard|waiter|policeman)\b", " ".join(c[n] for n in olay), re.I):
+                c.insert(olay[0], f"Second character: {tarif}")
+        return " ||| ".join(" ".join(c) for c in sahneler)
     if len(yanlar) != 2 or cogul(sahneler[0][0]) or any(cogul(t) for t in yanlar.values()) or not (_insan(sahneler[0][0]) or _hayvan(sahneler[0][0])):
         return metin
     ikisi = [*yanlar.values(), " ".join(yanlar.values()), " ".join(reversed(yanlar.values()))]
