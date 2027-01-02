@@ -785,3 +785,18 @@ test("ana eşya yalnız parçasıyla anılınca da tarifi kareye girer; başka e
   bak("the wooden bird", "a palm-sized carved bird of pale wood with a chipped base", KIZ, { "A wing brushes her cheek.": false, "The wooden bird falls.": true }, ["the crow a black crow with glossy wings and a sharp beak"]);
   bak("the lantern", "an arm-long brass lantern with a cracked green glass and a brass ring", "A rider with a black horse", { "She lifts the brass ring.": true, "The horse shakes its mane.": false, "The green door opens.": false });
 });
+
+test("yalnız resimde görünen kişi, resmin tarifinde kendi yüzü ve giysisiyle yazılır; canlıysa ya da cinsi uymuyorsa resme dokunulmaz (324. deneme)", () => {
+  const KIZ = "A woman in her early 20s, slender build, hazel eyes, dark braided hair, wearing a long emerald green silk kaftan, a wide sash and simple leather slippers.";
+  const sultan = { ad: "the sultan", tarif: "An older man, heavy features, salt-and-pepper beard, wearing a large white silk turban and a gold-embroidered crimson kaftan." };
+  const tuval = { ad: "the canvas", tarif: "A large rectangular linen canvas on a wooden easel, showing a half-finished portrait of a man." };
+  const DEVAMI = "Her jaw is set and her eyes stay fixed on the linen. Soft light falls from the left. A waist-up medium shot at eye level holds her.";
+  const film = (ek, son = "She presses a fingertip onto the canvas, the sultan's portrait now complete.") => olc({ ...paket(["She brushes the canvas with dry bristles", "She leans toward the canvas with trembling hands", "x"].map((x) => x)), karakter: KIZ, ikinci: sultan, ucuncu: null, nesne: tuval, dunya: "Interior of a grand Ottoman palace chamber with blue and white tiles. The brass candlestick stands on the left, the tiled wall on the right.",
+    sahneler: ["She brushes the canvas with dry bristles, shoulders tense.", "She leans toward the canvas with trembling hands.", son].map((x, i) => ({ yer: "", prompt: `${x} ${DEVAMI}`, ara: "", seslendirme: SOZLER[i] })), ...ek }, "padişahın resmini yapan kız").sahneler[0].prompt.match(/Key object: [^.]*\./)?.[0] || "";
+  assert.match(film({}), /portrait of an older man with salt-and-pepper beard wearing a large white silk turban and a gold-embroidered crimson kaftan/);
+  assert.match(film({}, "The sultan steps into the room and looks at the canvas."), /portrait of a man/);
+  assert.match(film({ nesne: { ...tuval, tarif: tuval.tarif.replace("a man", "a woman") } }), /portrait of a woman/);
+  const istek = (olay) => goruntuIstegi("köy", { kurgu: { kahraman: "ressam kız" }, sahneler: [{ olay, seslendirme: "x" }, { olay: "Kız güler.", seslendirme: "y" }, { olay: "Kız gider.", seslendirme: "z" }] }, TARZLAR.sinematik, { sahneSayisi: 3 });
+  for (const x of ["Kız padişahın resmini yapar.", "Adam boynundaki eski fotoğrafa bakar.", "Çocuk tablodaki kadına gülümser."]) assert.match(istek(x), /kimi gösterdiğini söyler/, x);
+  for (const x of ["Fotoğrafçı tepeye tırmanır.", "Kız fotoğraf makinesini kırar.", "Resmi kıyafetli adam koşar."]) assert.doesNotMatch(istek(x), /kimi gösterdiğini söyler/, x);
+});

@@ -1498,3 +1498,11 @@ test("66. paket: tek sözcüklük ve sıfatlı kısa konu adın satırını bulu
   }
   for (const konu of ["kötü anne", "yalancı anne", "boş stadyum", "yalnız ağaç", "dünyanın en yalnız ağacı", "köprüde yalnız adam", "Köprüde bekleyen kadın", "büyük savaş", "kara para", "altın oran", "son nefes", "kör talih", "kırmızı ışık", "küçük kız ve oyuncak ayı", "gemi neden geç kaldı", "anne neden geldi"]) assert.equal(konununIsi(konu), "", konu);
 });
+
+test("67. paket: alışveriş merkezi, bozkırdaki ev, fok, tablo, kule ve çatı konuları kendi satırını bulur; aynı sözün öbür anlamı satırı almaz", () => {
+  for (const [konu, soz] of [["terk edilmiş alışveriş merkezi", /^Yürüyen merdiven durmuştur/], ["alışveriş merkezi", /^Katlar cam/], ["bozkırda yalnız ev", /^Ev düz ve sarı/], ["yavru foku kurtaran çocuk", /^Fok kıyıda ağa/], ["yaşlı kadına yardım eden genç", /^Yardım eden önce/], ["yıldızlara dokunmak isteyen kız", /^Kişi tepenin/],
+    ["yerin altında yaşayan insanlar", /^Yerin altında gün/], ["apartmanın çatısındaki çocuk", /^Düz damda/], ["teneffüs zili", /^Zil koridorun/], ["tablodaki kız", /^Tablo ağır/], ["portredeki kadın", /^Tablo ağır/], ["yüzücü ve dalga", /^Açık denizde/], ["firavunun mezarı", /^Basamaklar kuma/], ["prensesin kulesi", /^Kulenin kapısı/], ["uçan süpürge", /^Binen, sapın/]]) {
+    assert.match(konununIsi(konu), soz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu);
+  }
+  for (const [konu, soz] of [["yaşlı adam hırsıza yardım etti", /^Yardım eden önce/], ["elektrikli süpürge", /^Binen/], ["çatıdaki kedi", /^Düz damda/], ["çatıdaki adam", /^Düz damda/], ["yıldız futbolcu", /^Kişi tepenin/], ["kız kulesi prensesi", /^Kulenin kapısı/], ["ağdan kurtulan balina", /^Fok/], ["padişahın tablosunu çizen kız", /^Tablo ağır/], ["karınca yuvası yerin altında", /^Yerin altında gün/]]) assert.doesNotMatch(konununIsi(konu), soz, konu);
+});
