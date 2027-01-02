@@ -382,6 +382,8 @@ _CATLAK = r"(?:cracks?|cracking|fractures?|fissures?|splits?)\b"
 _AG = r"(?:spider(?:['’]?s)?[- ]?|cob)web"
 AG = (
     (re.compile(rf"\b{_AG}s?\s+of\s+(?=(?:[\w-]+\s+){{0,2}}{_CATLAK})", re.I), "branching network of "),
+    # "A hairline runs down the side" (çan dökümcüsü, 2 Ocak): saç çizgisi değil çatlak
+    (re.compile(r"\b(an?|the)\s+hairline(?=\s+(?:\w+ly\s+)?(?:runs|spreads|snakes|appears|splits|crosses|creeps|opens|races|zigzags)\b)", re.I), r"\1 thin crack"),
     (re.compile(rf"\b{_AG}(?:bed|bing|[- ]?(?:like|shaped|style|patterned|pattern))?\s+(?=(?:(?:fine|thin|deep|hairline|jagged)\s+)*{_CATLAK})", re.I), "branching "),
     (re.compile(rf"(\b{_CATLAK}[^.;]{{0,60}}?),?\s+like\s+(?:an?\s+|the\s+)?(?:[\w-]+\s+)?{_AG}s?\b", re.I), r"\1"),
     (re.compile(rf"\b{_AG}(?:bed|s)?\s+(?=(?:with|by|in)\s+(?:[\w-]+\s+){{0,2}}{_CATLAK})", re.I), "covered "),

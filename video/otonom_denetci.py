@@ -588,7 +588,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
                   r"lamps?|colou?rs|snow|sparks|embers|neon)\b)", r"\1 shine with ", ozel, flags=re.I)
     # "lines it up with the others on the fence" (pekmez kaynatan nine, 2 Ocak): ötekiler kavanozdur
     ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|drops?|arranges?|piles?|tucks?|pins?|slides?|stores?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,3}?[\w-]+)\s+(?:up\s+|down\s+|back\s+|in\s+)?"
-                  r"(?:with|among|beside|next\s+to|on\s+top\s+of|between|to|behind|under|above))\s+the\s+others?\b", r"\1 it", ozel, flags=re.I)
+                  r"(?:with|among|beside|next\s+to|on\s+top\s+of|between|to|behind|under|above)|\b(?:puts?|places?|sets?|hangs?|lays?|keeps?)\s+(?:it|them)\b[^.;]{0,30}?(?:apart|away)\s+from)\s+the\s+others?\b", r"\1 it", ozel, flags=re.I)
     # "She puts it on the windowsill beside eleven others" (kâğıt turna katlayan hemşire, 2 Ocak): ötekiler turnadır
     ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|pins?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+(?:(?:on|onto|in|into|at)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+,?\s+)?"
                   r"(?:with|among|beside|next\s+to|between|behind|under|above))\s+(?:the|all\s+the|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:a\s+|two\s+|three\s+)?(?:dozen|hundred|thousand)s?(?:\s+of)?|many|\d+)\s+others\b", r"\1 it", ozel, flags=re.I)

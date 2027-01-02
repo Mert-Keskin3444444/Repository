@@ -476,6 +476,7 @@ def sozsuz(metin: str) -> str:
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"^(?:Before|Until)\s+(?:(?:he|she|it|they)|(?:the|his|her)\s+(?:[\w-]+\s+){1,2}?)\s*(?:can|could)\s+[^,.;]{2,60},\s+", ""),          # "Before she can scream, his hand closes around her wrist"
+    (r",?\s+instead\s+of\s+[a-z]+ing\b[^,.;]{0,60}(?=[,.;])", ""),          # "hands the man a lamp instead of calling the guards" (Timbuktu kütüphanesi, 2 Ocak): çağrılmayan muhafız çizilir
     (r"^Instead\s+of\s+[^,.;]{2,60},\s+", ""), (r"^Instead,?\s+(?=(?:he|she|it|they|the|a|an|his|her)\b)", ""),          # "Instead of shouting, he slides a roll across the counter"
     (r",?\s+(?:and|but|yet)\s+(?:still\s+)?(?:(?:he|she|it)\s+)?(?:doesn['’]t|does\s+not|cannot|can['’]t)\s+(?:quite\s+)?(?:understand|know|believe|remember|recogni[sz]e|reali[sz]e)\b[^,.;]*(?=[,.;])", ""),
     (r",?\s+because\s+(?:his|her|their)\s+(?:late\s+|dead\s+|old\s+)?[\w-]+\s+(?:used\s+to|once|always|never|had|loved|told|taught)\b[^.;]*(?=[.;])", ""),          # "because her husband used to stand exactly like that"

@@ -1587,3 +1587,141 @@ def test_ortanin_yagmurlugu_giyenindir():
     son = cizilir(f"{bas} {dunya} {nine} The robot sweeps the floor. A yellow raincoat squeezes through the gap. ||| {bas} {dunya} {nine} {kol} The grandmother blows the dust off the joystick. The machine wakes up with a jingle. "
                            f"||| {bas} {dunya} {nine} {kol} She lifts it onto a stool and puts its broom hand on the red ball.").split(" ||| ")
     assert "The grandmother squeezes through the gap" in son[0] and "The machine wakes up" in son[1] and "She lifts it onto a stool" in son[2]
+
+
+_BULUNAN = [          # 177-181. tur (2 Ocak): film, sahne, çizilmesi gereken söz, çizilmemesi gereken söz
+    ("A night sweeper in his fifties, grey stubble, wearing a blue overall and black boots. A closed railway station, wooden benches, and a stopped clock.",
+     "the shoe", "a small silver child's shoe with a broken strap",
+     ("His broom pushes something out from under a bench. He bends down.", "He wipes the mud off with his sleeve. He tucks it inside his overall.", "He sets the silver shoe on the rim of the fountain. He waits."),
+     ((0, "pushes a small silver child's shoe out", "something"), (1, "tucks the shoe inside", " it inside"))),
+    ("A woman in her thirties, red glasses, wearing a grey jacket and muddy trousers. A half-buried Roman street, brick arches, and work lamps.",
+     "the coin", "a silver Roman coin with an emperor's head",
+     ("She brushes the earth aside. She kneels.", "Something silver rolls to her knee. An emperor looks back at her.", "She puts the coin in her palm. She smiles."),
+     ((1, "a silver roman coin rolls", "Something"), (1, "The emperor's head on the coin looks back", "An emperor"))),
+    ("A man in his forties, dark curly hair, wearing a white linen shirt and brown trousers. A foundry in a brick yard, a clay pit, and a smoking furnace.",
+     "the bell", "a huge bronze bell with a raised vine pattern",
+     ("He brushes the last clay off the bronze rim and steps back. He waits.", "He strikes the bell with a mallet. He listens.", "He laughs. He wipes his eyes."), ((0, "the bronze rim of the bell", ""),)),
+    ("A woman in her fifties, strong jaw, wearing a blue work coat and heavy boots. A clock tower room, huge iron wheels, and a glass clock face.",
+     "the gear", "a brass gear the size of a dinner plate with one missing tooth",
+     ("She lifts out the brass gear. She counts.", "She files a tiny piece of brass. She presses it into the gap.", "She steps back. She waits."), ((1, "the gap in the gear", ""),)),
+    ("A man in his sixties, bushy white eyebrows, wearing a brown corduroy jacket and dark trousers. A small repair shop, hanging frames, and a cluttered workbench.",
+     "the umbrella", "an old black umbrella with a carved duck-head handle",
+     ("He opens the umbrella. He runs his thumb along the torn seam.", "He threads the needle. The stitches climb toward the tip.", "He opens the door. He steps into the rain."),
+     ((1, "The stitches on the umbrella climb", ""),)),
+    ("A man in his seventies, thin white hair, wearing a dark green apron and a white shirt. A dusty theatre backstage, a painted backdrop, and a small lamp.",
+     "the marionette", "a wooden marionette of a knight with a tin helmet",
+     ("He untangles the marionette. He clicks his tongue.", "He bores a tiny hole in the wrist. He waits.", "He bows. The lamp flickers."), ((1, "the wrist of the marionette", ""),)),
+    ("A woman in her twenties, black bob haircut, wearing a pale pink shirt and dark trousers. A painting studio, tall shelves, and jars of brushes.",
+     "the cup", "a white porcelain cup with a half-painted blue wave",
+     ("She draws the crest of the wave. A blue drop lands on the side.", "She stares at the stain. She tilts her head.", "She turns the cup in the light. She smiles."),
+     ((0, "the wave on the cup", ""), (1, "the stain on the cup", ""))),
+    ("A woman in her thirties, long black ponytail, wearing a denim shirt and beige trousers. A rope bridge below a cliff monastery, stone steps, and prayer flags.",
+     "the drum", "a small round drum wrapped in yellow cloth",
+     ("She crosses the bridge. The planks creak.", "A plank snaps, and the yellow bundle slides to the edge. She freezes.", "She unwraps the drum. She smiles."), ((1, "the wrapped drum slides", "bundle"),)),
+    ("A girl of twelve, tangled red hair, wearing a grey wool tunic and fur boots. A village by a fjord, a longhouse, and drying fish racks.",
+     "the horn", "a curved cow horn with a silver rim",
+     ("The girl drags the horn up the rock. She blows.", "She takes a deep breath. The note shakes the gulls off the roof.", "She laughs. She sits down."), ((1, "The note of the horn", ""),)),
+    ("A man in his sixties, long white beard, wearing a thick brown coat and boots. A frozen lake, a wooden hut, and a sledge.",
+     "the plank", "a long oak plank with a dark knot",
+     ("He saws the plank. He stops.", "The saw stops at the knot. He sighs.", "He turns the plank around. He nods."), ((1, "the knot in the plank", ""),)),
+    ("A man in his sixties, white moustache, wearing a faded denim shirt and brown trousers. A workshop, hanging leather straps, and a worn wooden stand.",
+     "the saddle", "an old brown leather saddle with a split seam",
+     ("He drags the saddle onto the stand. He sighs.", "He pulls two needles through the same hole. The leather closes slowly.", "He rubs oil into the seat in slow circles. He smiles."),
+     ((1, "The leather of the saddle closes", ""), (2, "the seat of the saddle", ""))),
+    ("A man in his thirties, short ginger hair, wearing a dark blue sweater and black trousers. A workshop, shelves of bottles, and a brass magnifier.",
+     "the ship", "a tiny wooden three-masted ship lying flat",
+     ("He slides the ship through the bottle neck. He waits.", "He pulls the thread, and the masts rise. He waits.", "The sails stand. He smiles."), ((1, "the masts of the ship rise", ""), (2, "The sails of the ship stand", ""))),
+    ("An old man of seventy-eight, neat white hair, wearing a grey striped gown and blue slippers. A hospital corridor at night, white beds, and a tall window.",
+     "the music box", "a small wooden music box with a painted lid",
+     ("He winds up the music box. He waits.", "The melody reaches the last bed. He listens.", "He turns once. He smiles."), ((1, "The melody of the music box reaches", ""),)),
+]
+
+
+@pytest.mark.parametrize("bas, ad, tarif, olaylar, beklenen", _BULUNAN)
+def test_adsiz_kalan_esya_sahnede_adiyla_yazilir(bas, ad, tarif, olaylar, beklenen):
+    esya = f"Key object: {ad}, {tarif}."
+    son = cizilir(" ||| ".join(f"{bas} {esya} {o}" if ad.split()[1] in o else f"{bas} {o}" for o in olaylar)).split(" ||| ")
+    for i, var, yok in beklenen:
+        assert var.lower() in son[i].lower() and esya[:20] in son[i] and not (yok and yok in son[i].split("." + tarif)[-1]), son[i]
+
+
+def test_freskin_gozu_meleginkidir_ve_damla_vazoya_yapismaz():
+    """"touches the angel's eye ... ||| The eye looks back at her" (kubbedeki fresk, 2 Ocak): boşlukta bir göz çiziliyordu. "The drop swells like a small sun" (cam ustası): eriyik camdır, vazonun lekesi değil."""
+    bas = "A woman in her forties, dark curls, wearing a white smock and black trousers. A church scaffold under a dome, half-restored frescoes, and hanging lamps."
+    son = cizilir(f"{bas} She touches the angel's eye with a brush. She holds still. ||| {bas} She mixes grey with gold. She waits. ||| {bas} The eye looks back at her. She steps down.").split(" ||| ")
+    assert "The angel's eye looks back" in son[2]
+    bas, vazo = "A glassblower in her forties, red cheeks, wearing a grey apron and black boots. A hot workshop, a furnace, and iron pipes.", "Key object: the vase, a tall vase of blue glass."
+    son = cizilir(f"{bas} A drop of molten glass hangs from the pipe. She turns it. ||| {bas} The drop swells like a small sun. She blows. ||| {bas} {vazo} She sets the vase on the shelf. She smiles.").split(" ||| ")
+    assert "drop on the vase" not in son[1]
+
+
+_IKI_ADAM = "A boy of nine, dark skin, bright eyes, wearing an orange cotton wrap. A mud-brick library, shelves of books, and a carved wooden door."
+_ALIM = "Second character: the scholar, a tall man of sixty with a short white beard, wearing a long indigo robe and a white turban."
+_HIRSIZ = "Third character: the thief, a wiry man of thirty with a scarred chin, wearing a torn brown robe and a black head cloth."
+
+
+@pytest.mark.parametrize("olay, var", [
+    ("The scholar hands the man a lamp instead of calling the guards.", "The scholar hands the thief a lamp."),          # cümlede adı geçen değil, öteki adam
+    ("The thief kneels. The man sorts the pages.", "The thief sorts the pages."),
+    ("The thief looks at the scholar. The man laughs.", "The man laughs."),          # ikisi de anıldı, hangisi belli değil
+    ("The scholar stops him. The man laughs.", "The man laughs."),          # durdurulan gülüyor olabilir
+])
+def test_uc_kisilik_sahnede_oteki_adam(olay, var):
+    son = cizilir(f"{_IKI_ADAM} {_ALIM} {_HIRSIZ} The thief lifts the book. The scholar tears the door open. ||| {_IKI_ADAM} {_ALIM} {_HIRSIZ} {olay} The boy watches.").split(" ||| ")
+    assert var in son[1] and "guards" not in son[1], son[1]
+
+
+@pytest.mark.parametrize("olay, var", [
+    ("The shipwright grabs his ankle.", "The shipwright grabs the boy's ankle."),          # usta kendi bileğini tutmaz
+    ("The shipwright feels his forehead.", "The shipwright feels the boy's forehead."),
+    ("The shipwright grabs his hammer.", "The shipwright grabs his hammer."),
+    ("The shipwright cups his face in both hands.", "The shipwright cups his face in both hands."),
+])
+def test_tutulan_bilek_oteki_kisinindir(olay, var):
+    bas = "A boy of ten, thin, big brown eyes, wearing a coarse brown tunic and worn sandals. A medieval shipyard, a half-built galley, and stacks of oak beams."
+    usta = "Second character: the shipwright, a broad man of fifty with a grey beard, wearing a leather apron and a dark wool cap."
+    son = cizilir(f"{bas} {usta} The boy climbs the scaffold. The shipwright looks up. ||| {bas} {usta} {olay} The boy holds on to the beam.").split(" ||| ")
+    assert var in son[1], son[1]
+
+
+def test_camura_dusen_kimono_degil_giyenidir():
+    """"The red kimono lands in the mud ... ||| The girl holds out a rice ball to the boy in the mud" (yaşlı samuray ve yirmi yaşındaki rakibi, 2 Ocak): boş kimono ve filmde olmayan bir çocuk çiziliyordu."""
+    bas = "An old samurai of sixty-seven, topknot of white hair, wearing a worn black kimono and straw sandals. A bamboo grove after rain, a stone lantern, and a mossy path."
+    rakip = "Second character: the challenger, a fierce young man of twenty with a shaved forehead, wearing a deep red kimono and black trousers."
+    kiz = "Third character: the girl, a girl of six with a bowl haircut, wearing a yellow kimono with white rabbits."
+    son = cizilir(f"{bas} {rakip} {kiz} The challenger attacks with a shout. The red kimono lands in the mud. ||| {bas} {rakip} {kiz} The girl holds out a rice ball to the boy in the mud. The samurai walks on.").split(" ||| ")
+    assert "The challenger lands in the mud" in son[0] and "to the challenger in the mud" in son[1], son
+    son = cizilir(f"{bas} {rakip} {kiz} The challenger takes off his kimono. The red kimono lands in the mud. ||| {bas} {rakip} {kiz} The girl laughs. The samurai walks on.").split(" ||| ")
+    assert "The red kimono lands in the mud" in son[0]
+
+
+def test_odadan_cikan_da_ilk_karededir():
+    """"The inspector leaves ... both of them whole in the frame" (matbaadaki kız, 2 Ocak): ilk karede üçü de durur. Kurşun harf "the paper" değildir."""
+    bas = "A girl of eleven, long black hair, wearing a rust-red wool dress and wooden clogs. An old printing house, a heavy press, and drying lines."
+    usta = "Second character: the printer, a stooped man of sixty with ink-black fingers, wearing a brown doublet and a leather apron."
+    mufettis = "Third character: the inspector, a pale man of forty with a pointed beard, wearing a black cloak and a tall hat."
+    harf = "Key object: the letter, a small lead letter block."
+    son = cizilir(f"{bas} {usta} {mufettis} The inspector reads it with his nose almost on the paper. The printer waits. The girl waits. Medium wide shot, side view, all three of them whole in the frame. ||| "
+                  f"{bas} {usta} {mufettis} {harf} The inspector drops the letter into his pocket and leaves. The printer sits down. The girl opens her hand. Medium wide shot, low angle, both of them whole in the frame.").split(" ||| ")
+    assert "on the paper" in son[0] and "all three of them whole" in son[1], son
+
+
+def test_tulumlu_isci_ve_kartalin_basligi():
+    """"The worker lifts his pickaxe" (sokağın altındaki kazı) ve "She pulls the hood off with her teeth" (kartalcının kızı, 2 Ocak)."""
+    bas = "A man in his forties, bald, thick black eyebrows, wearing a blue work overall, a yellow safety vest, and heavy boots. A half-buried Roman street, brick arches, and bright lamps."
+    kadin = "Second character: the archaeologist, a small woman of thirty-five with red glasses, wearing a grey hooded jacket and muddy trousers."
+    son = cizilir(f"{bas} {kadin} The worker lifts his pickaxe and stops. The archaeologist kneels. ||| {bas} {kadin} The archaeologist smiles. He nods.").split(" ||| ")
+    assert "The man lifts his pickaxe" in son[0], son[0]
+    bas = "A girl of thirteen, wind-burnt cheeks, two black braids, wearing a fur-lined coat and felt boots. A snowy steppe, a round felt tent, and a grazing horse."
+    kartal = "Second character: the eagle, a huge golden eagle with a leather hood over its eyes."
+    son = cizilir(f"{bas} {kartal} The eagle sits on her arm. She waits. ||| {bas} She pulls the hood off with her teeth. She lifts her arm. ||| {bas} {kartal} The eagle flies. She laughs.").split(" ||| ")
+    assert "the eagle's hood off" in son[1] and "Second character:" in son[1], son[1]
+
+
+def test_cocuga_uzatan_mimardir():
+    """"The old architect lifts a hand ... ||| He holds the compass out to the boy" (cami şantiyesi, 2 Ocak): çocuk kahraman kendine uzatmaz, bir önceki sahnede kalan mimardır."""
+    bas = "A boy of eleven, dusty face, brown curls, wearing a patched grey tunic and sandals. A building site, wooden scaffolds, and blocks of pale stone."
+    mimar = "Second character: the architect, a dignified man of seventy with a long white beard, wearing a dark green caftan and a large white turban."
+    usta = "Third character: the stonemason, a muscular man of forty with a shaved head, wearing a leather apron and loose trousers."
+    son = cizilir(f"{bas} {mimar} The old architect lifts a hand. He bends over the plan. ||| {bas} {mimar} {usta} He holds the compass out to the boy. The stonemason nods. ||| {bas} {mimar} He runs to the gate. The architect smiles.").split(" ||| ")
+    assert "The architect holds the compass out to the boy" in son[1] and "The architect runs" not in son[2], son
