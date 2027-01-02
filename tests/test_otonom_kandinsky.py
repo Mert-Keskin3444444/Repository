@@ -733,6 +733,22 @@ def test_karede_olmayan_yuzun_isi_el_planinda_yazilmaz(olay, kalan):
     assert k.yuzsuz_olay(f"{olay}{k.MEKAN} A man with dark eyes.") == f"{kalan}{k.MEKAN} A man with dark eyes."
 
 
+@pytest.mark.parametrize("olay, kim", [
+    ("He smiles, then secures the basket to a sturdy branch with both hands. Close-up shot.", "he"),
+    ("She opens the chest with both hands. Waist-up medium shot.", "she"),
+    ("He drags the boat onto the sand with both hands. Waist-up medium shot.", ""),
+    ("He ties the rope with both hands and turns away. Waist-up medium shot.", ""),
+    ("He walks along the fence and ties the rope with both hands. Waist-up medium shot.", ""),
+    ("He looks up at the beam. Waist-up medium shot.", ""), ("The rope snaps. Waist-up medium shot.", "")])
+def test_isi_biten_kisi_cosmosta_isini_izler(tmp_path, olay, kim):
+    """e0r6w7s4'ün 3. klibi: sepeti bağlayan adam dördüncü saniyede yürüyüp gitti, son saniye boş kaldı (2 Ocak). Kandinsky'nin metnine yazılmaz."""
+    sahneler = [olay, "He walks to the window. Wide shot."]
+    motor = types.SimpleNamespace(SURUM="s1", kamera_basta=lambda m: m)
+    yeni, eski = _metinler(tmp_path, sahneler, motor=motor), _metinler(tmp_path, sahneler)
+    soz = f" Then {kim} stays right where {kim} is and keeps watching it. Natural motion"
+    assert (soz in yeni[0]) == bool(kim) and yeni[0].replace(soz, " Natural motion") == eski[0] and yeni[1] == eski[1]
+
+
 @pytest.mark.parametrize("sahne, kalan", [
     ("His inky finger slides across the newspaper. Extreme close-up of his finger on the newspaper, 100mm macro lens, static shot.", "his finger stays in view"),
     ("Her hands press and fold the soft dough. Extreme close-up of her hands and the dough, 85mm macro lens, static shot.", "her hands and the dough stay in view"),
