@@ -537,6 +537,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "The girl points, and her brother swallows" (arıcının ikizleri, 2 Ocak): kahraman bir oğlanla bir kızsa kardeşi öbürüdür
     if k.cogul(bas) == 2 and re.search(r"\ba\s+(?:[\w-]+\s+){0,2}?(?:boy\s+and\s+a\s+(?:[\w-]+\s+){0,2}?girl|girl\s+and\s+a\s+(?:[\w-]+\s+){0,2}?boy)\b", (k._cumleler(bas) or [""])[0], re.I):
         ozel = re.sub(r"\b(?:her|the)\s+(?:twin\s+)?brother\b", "the boy", re.sub(r"\b(?:his|the)\s+(?:twin\s+)?sister\b", "the girl", ozel, flags=re.I), flags=re.I)
+    # "A newborn lamb butts the teat away" (kuzu besleyen kadın, 2 Ocak): yeni doğan kuzudur, bebek sanılınca kişi sorusu düşüyordu
+    ozel = re.sub(r"\bnew-?born\s+(?=(?:[a-z]+\s+)?([a-z]+)\b)", lambda y: "" if any(w in k._HAYVAN_ADI for w in re.findall(r"[a-z]+", y.string[y.end():].lower())[:2]) else y[0], ozel, flags=re.I)
     # "A magnifying lamp on a steel arm stands on the left" (porselen onarımcısı, 2 Ocak): lambanın koludur
     ozel, bas = (re.sub(r"\b(on|from|at\s+the\s+end\s+of)\s+an?\s+(?:[\w-]+\s+)?(?:steel|metal|iron|brass|chrome|swing|swivel|folding|jointed|hinged|mechanical|robotic|wooden|crane)\s+arm\b", r"\1 a stand", y, flags=re.I) for y in (ozel, bas))
     # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez
