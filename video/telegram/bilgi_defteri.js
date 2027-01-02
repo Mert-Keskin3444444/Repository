@@ -6,7 +6,7 @@
  * Yazılacak bilgi kodda ya da ölçümde doğrulanmış olmalı. O an değişen şey (bakiye, kuyruk, ortalama süre) yazılmaz, DURUM'da durur.
  * Depo herkese açıktır: hesap, kimlik, anahtar ve Mert'in gerçek sözü buraya girmez.
  */
-import { KART_SAAT } from "./runpod.js";
+import { KART_ADI, KART_SAAT, KARTLAR } from "./runpod.js";
 import { kavramlari } from "./bilgi_kavram.js";
 import { benzerSozler, dizinKur, sadele, yaziyiAc } from "./soz_defteri.js";
 
@@ -18,7 +18,7 @@ export const BILGI = [
   ["neden daha uzun video yapamıyoruz | 1 dakikalık video olur mu | en uzun kaç saniye | neden 30 saniye sınırı var | 2 dakika video yapsana olur mu | 45 saniye yapabilir miyiz",
     "Tek video en çok 30 saniyedir ve her 5 saniye ayrı bir sahnedir. Süre uzadıkça üretim ve maliyet artar, kişiyi ve eşyayı her sahnede aynı tutmak zorlaşır. Daha uzunu için iki yol var: aynı kahramanla dizi yapmak ya da bitmiş bölümleri Film ekranında birleştirmek; birleştirme yeniden çizmez, en çok 13 dakikalık film olur."],
   ["video neden bu kadar uzun sürüyor | niye yavaş üretiyor | daha hızlı olamaz mı | üretim süresi neden uzun | yarım saat sürüyor niye | hızlandıramaz mıyız | videolar niye geç bitiyor | bir video neden yarım saat | neden bu kadar bekliyorum",
-    "Zamanın çoğu çizime gider: her sahnenin resmi birkaç kez denenir, sonra her sahne harekete çevrilir, en sonda doku, büyütme ve 60 kare adımı gelir. H100 kartında 15 saniyelik dikey video yaklaşık yarım saat sürer; eski A40 kartında 45 dakikaydı. Kaliteyi düşüren hızlandırma bilerek kullanılmaz. Hızlı istersen Kurgu ayarını Sade yapmak yakın planları kaldırır, 720p de 4K'dan kısa sürer."],
+    `Zamanın çoğu çizime gider: her sahnenin resmi birkaç kez denenir, sonra her sahne harekete çevrilir, en sonda doku, büyütme ve 60 kare adımı gelir. ${KART_ADI} kartında 15 saniyelik dikey video yaklaşık ${KARTLAR[KART_ADI].dk.join("-")} dakika sürer. Kaliteyi düşüren hızlandırma bilerek kullanılmaz. Hızlı istersen Kurgu ayarını Sade yapmak yakın planları kaldırır, 720p de 4K'dan kısa sürer.`],
   ["eller neden bozuk çıkıyor | parmaklar niye garip | el kol bozuk oluyor neden | eller için ne yapıyorsun | altı parmak çıkıyor niye | elleri nasıl düzeltiyorsun",
     "El, çizim modellerinin en zayıf yeridir: küçük yer kaplar, parmaklar üst üste gelir. Her karedeki elleri ayrı bir el denetçisi puanlar; bozuk el yakından büyütülüp yeniden çizilir, puanı artmazsa eskisi kalır, el başına en çok üç deneme yapılır. Gözden kaçanı \"2. sahnede eli bozuk\" diye yazarsan kaydederim ve sonraki videoların tarifini ona göre değiştiririm."],
   ["yüzler neden garip | yüz niye değişiyor sahnede | aynı adam başka biri gibi çıkıyor niye | karakter neden aynı kalmıyor | yüzü nasıl aynı tutuyorsun | gözler neden boş bakıyor",
@@ -36,13 +36,13 @@ export const BILGI = [
   ["pod kapanınca videolar gider mi | videolar kaybolur mu | podu silersem videolara ne olur | videolar nerede saklanıyor | eski videolar duruyor mu",
     "Kaybolmaz. Biten video YouTube'a yüklenir; dosyası da poddan ayrı ağ diskinde durur, pod kapansa da silinmez. Yükleme takılırsa video diskten yeniden yüklenir, baştan üretilmez. Son 10 videonun yazısız görüntüsü 6 gün daha saklanır: o sürede sesi, müziği, altyazısı ya da tek sahnesi baştan üretmeden değişir."],
   ["pod ne demek | vds ne işe yarıyor | neden pod açıyoruz | pod olmadan video olmaz mı | bu pod dediğin ne | kiralık bilgisayar mı bu | gpu ne demek | gpu nedir | ekran kartı ne işe yarıyor bizde",
-    "Pod, videoyu çizen kiralık güçlü bilgisayardır. GPU onun ekran kartıdır, görüntüyü o çizer; bizdeki H100. Ben, kuyruk ve senaryo podsuz da çalışırız, ama görüntü yalnız podda çizilir. Pod sen istediğinde ya da kurduğun otopilotla açılır, işi bitip boşta kalınca kendini kapatır."],
-  ["pod saatlik kaç para | pod açıkken ne kadar yakıyor | h100 kaç dolar | bir video ne kadara mal oluyor nasıl hesaplıyorsun | para neye gidiyor | neden bu kadar para gitti | pod kapalıyken neden para eksiliyor | disk parası niye yazıyor | disk kirası ne | disk ne kadar tutuyor | video yapmasam da para gider mi",
+    `Pod, videoyu çizen kiralık güçlü bilgisayardır. GPU onun ekran kartıdır, görüntüyü o çizer; bizdeki ${KART_ADI}. Ben, kuyruk ve senaryo podsuz da çalışırız, ama görüntü yalnız podda çizilir. Pod sen istediğinde ya da kurduğun otopilotla açılır, işi bitip boşta kalınca kendini kapatır.`],
+  ["pod saatlik kaç para | pod açıkken ne kadar yakıyor | a40 kaç dolar | h100 kaç dolar | bir video ne kadara mal oluyor nasıl hesaplıyorsun | para neye gidiyor | neden bu kadar para gitti | pod kapalıyken neden para eksiliyor | disk parası niye yazıyor | disk kirası ne | disk ne kadar tutuyor | video yapmasam da para gider mi",
     `Para iki yere gider: pod açıkken saatte ${KART_SAAT} dolar yazar, videonun tutarı podun açık kaldığı dakikadan çıkar. Bir de ağ diskinin kirası vardır, pod kapalıyken de günde yaklaşık 1,9 dolar yazar; modeller ve videolar o diskte durur. Yapay zekâ metinleri ve bot ücretsizdir.`],
-  ["neden h100 kullanıyoruz | a40 daha ucuz değil mi | başka kart olmaz mı | ucuz kart alsak | kart değiştirsek olur mu",
-    `Üretim yalnız H100 ile açılır. Saati daha pahalı (${KART_SAAT} dolar) ama aynı videoyu eski A40'tan çok daha kısa sürede çizer. Boş H100 yoksa başka karta geçmem, boşalmasını bekler ve arada yeniden denerim.`],
-  ["boş kart yok diyor ne demek | h100 bulunamadı niye | neden bekliyor üretim başlamıyor | boş h100 bekleniyor yazıyor | kart ne zaman boşalır | kart yok diyor niye | neden kart bulamıyorsun",
-    "Kiraladığımız yerde o an boş H100 kalmamış demektir, senden ya da bottan kaynaklanmaz. Üretimi başlattıysan sıraya girerim, 15 dakikada bir yeniden denerim, kart boşalınca kendiliğinden başlar; beklerken pod parası yazmaz. Ne zaman boşalacağını kimse bilemez."],
+  ["neden a40 kullanıyoruz | neden h100 kullanmıyoruz | h100 daha hızlı değil mi | a40 daha ucuz değil mi | başka kart olmaz mı | ucuz kart alsak | kart değiştirsek olur mu",
+    `Üretim yalnız A40 ile açılır, en ucuza o geliyor: saati ${KARTLAR.A40.saat} dolar, H100'ün ${KARTLAR.H100.saat} dolar. H100 aynı videoyu daha kısa sürede çizer ama video başına daha pahalıya gelir. Boş A40 yoksa başka karta geçmem, boşalmasını bekler ve arada yeniden denerim.`],
+  ["boş kart yok diyor ne demek | a40 bulunamadı niye | h100 bulunamadı niye | neden bekliyor üretim başlamıyor | boş a40 bekleniyor yazıyor | kart ne zaman boşalır | kart yok diyor niye | neden kart bulamıyorsun",
+    `Kiraladığımız yerde o an boş ${KART_ADI} kalmamış demektir, senden ya da bottan kaynaklanmaz. Üretimi başlattıysan sıraya girerim, 15 dakikada bir yeniden denerim, kart boşalınca kendiliğinden başlar; beklerken pod parası yazmaz. Ne zaman boşalacağını kimse bilemez.`],
   ["pod ne zaman kapanır | kendi kapanıyor mu pod | podu kapatmayı unutursam ne olur | boşta kalırsa para yazar mı | kapanma süresi ne işe yarar",
     "İş bitince pod, Kapanma Süresi ekranında yazdığın kadar bekler ve kendini siler; yazmadıysan 60 saniyedir. Kendini kapatamazsa ben kapatırım. Süreyi uzatmak yalnız art arda video yapacaksan işe yarar, beklediği her dakika para yazar."],
   ["neden pod olmadan önizleme yapabiliyorsun | önizleme ücretsiz mi | sahneleri önceden görebilir miyim | üretmeden önce bakabilir miyim | taslak resimler neden farklı",

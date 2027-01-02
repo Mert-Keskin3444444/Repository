@@ -1175,7 +1175,7 @@ test("dili İngilizce olan hesaba videonun yalnız İngilizcesi, ötekilere yaln
   await a.dokun("/sosyal hesap h1");
   assert.ok(veri(a.son()).includes("/sosyal dil h1 en") && !/İngilizce anlatılan/.test(a.son().text));
   await a.dokun("/sosyal dil h1 en");
-  assert.match(a.son().text, /🗣 İngilizce[\s\S]*İngilizce anlatılan[\s\S]*tahminen 4 dk fazla çalışır \(yaklaşık \$0\.29\)/);
+  assert.match(a.son().text, /🗣 İngilizce[\s\S]*İngilizce anlatılan[\s\S]*tahminen 4 dk fazla çalışır \(yaklaşık \$0\.04\)/);
   await a.birak("is1");
   assert.deepEqual(a.kayit.gonderiler.map((g) => g.girdi.channelId), ["ki"]);
   await a.birak("is1-en", EN);
@@ -1242,7 +1242,7 @@ test("pod İngilizce sürümü yalnız açık İngilizce hesap varken yapar; son
   assert.equal((await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener", sn: 203 } }, "yanlis")).kod, 401);
   assert.equal((await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener", sn: 203 } })).ok, true);
   await a.dokun("/sosyal hesap h1");
-  assert.match(a.son().text, /son videoda 3 dk fazla çalıştı \(yaklaşık \$0\.25\)/);
+  assert.match(a.son().text, /son videoda 3 dk fazla çalıştı \(yaklaşık \$0\.03\)/);
   await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener <1>", neden: "İngilizce anlatım görüntüye sığmadı (3.0 sn taştı)" } });
   assert.match(a.son().text, /İNGİLİZCE SÜRÜM YAPILAMADI[\s\S]*Fener &lt;1&gt;[\s\S]*Türkçesi etkilenmedi\. Neden: İngilizce anlatım/);
   await a.dokun("/sosyal hesap h1");

@@ -1,4 +1,4 @@
-// Boş H100 bekleyişi: iş kuyrukta durur, zamanlayıcı dener, kart boşalınca pod bir kez açılır. İş kalmadıysa ya da Mert vazgeçtiyse pod açılmamalı.
+// Boş A40 bekleyişi: iş kuyrukta durur, zamanlayıcı dener, kart boşalınca pod bir kez açılır. İş kalmadıysa ya da Mert vazgeçtiyse pod açılmamalı.
 import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
@@ -50,24 +50,24 @@ const dene = (ad, is) =>
     try { await is(); } finally { mock.timers.reset(); }
   });
 const veri = (m) => (m.reply_markup?.inline_keyboard || []).flat().map((d) => d.callback_data);
-const ACILDI = /H100 BOŞALDI/, BEKLENIYOR = /BOŞ H100 BEKLENİYOR/;
+const ACILDI = /A40 BOŞALDI/, BEKLENIYOR = /BOŞ A40 BEKLENİYOR/;
 
-dene("boş H100 yoksa iş bekler, Mert'e bir kez yazılır; kart boşalınca pod bir kez açılır", async () => {
+dene("boş A40 yoksa iş bekler, Mert'e bir kez yazılır; kart boşalınca pod bir kez açılır", async () => {
   const b = kur();
   await b.dokun("/uret_baslat");
-  assert.match(b.son().text, /Şu an boş H100 yok[\s\S]*15 dakikada bir deniyorum/);
+  assert.match(b.son().text, /Şu an boş A40 yok[\s\S]*15 dakikada bir deniyorum/);
   assert.ok(veri(b.son()).includes("/uret_baslat birak") && !veri(b.son()).includes("/uret_baslat"));
   await b.tur(4);
   assert.equal(b.acilan(), 5); // düğme ve dört tur, her birinde tek istek
   assert.equal(b.haber(BEKLENIYOR).length, 1);
   await b.dokun("/panel");
-  assert.match(b.son().text, /Üretim<\/b>: ⏳ boş H100 bekleniyor/);
+  assert.match(b.son().text, /Üretim<\/b>: ⏳ boş A40 bekleniyor/);
   assert.ok(veri(b.son()).includes("/uret_baslat birak"));
   b.hata = {};
   await b.tur();
   assert.equal(b.haber(ACILDI).length, 1);
   assert.equal(b.bekliyor(), null);
-  b.pods = [{ id: "yeni1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
+  b.pods = [{ id: "yeni1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" }];
   const acilan = b.acilan();
   await b.tur(3);
   assert.equal(b.acilan(), acilan);
@@ -129,7 +129,7 @@ dene("yanıtı kaybolan açılışta ikinci pod istenmez; pod listede görünür
   b.hata = { ac: [502, "bad gateway"] };
   await b.tur();
   assert.ok(b.bekliyor().belirsiz);
-  b.pods = [{ id: "yeni1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
+  b.pods = [{ id: "yeni1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" }];
   const once = b.acilan();
   await b.tur(2);
   assert.deepEqual([b.acilan(), b.bekliyor(), b.haber(ACILDI).length], [once, null, 1]);
@@ -146,7 +146,7 @@ dene("24 saat boş kart çıkmazsa beklemek biter ve Mert'e yazılır; başka en
   const b = kur();
   await b.dokun("/uret_baslat");
   await b.tur(98);
-  assert.equal(b.haber(/24 SAATTİR BOŞ H100 YOK/).length, 1);
+  assert.equal(b.haber(/24 SAATTİR BOŞ A40 YOK/).length, 1);
   assert.equal(b.bekliyor(), null);
   const c = kur({ gql: () => ({ errors: [{ message: "bad request" }] }) });
   await c.dokun("/uret_baslat");
@@ -159,11 +159,11 @@ dene("24 saat boş kart çıkmazsa beklemek biter ve Mert'e yazılır; başka en
 dene("deneme podu açılmadıysa nedeni /saglik'ten tek satırda okunur; konu ve pod kimliği yazılmaz", async () => {
   const b = kur({ kv: { uret_kuyruk: [{ ...IS, deneme: true }] }, ortam: { DENEME_SAATLERI: "09:00,2026-12-30 20:10" } });
   await b.tur();
-  assert.equal(await b.otopilot(), "deneme, bugün 0/6 pod • seans 20:10: 1. deneme 20:15, pod açılamadı • kuyruk 1 iş (1 deneme), seri 0 • hazır senaryo yok • son açma isteği 20:15: boş H100 yok");
+  assert.equal(await b.otopilot(), "deneme, bugün 0/6 pod • seans 20:10: 1. deneme 20:15, pod açılamadı • kuyruk 1 iş (1 deneme), seri 0 • hazır senaryo yok • son açma isteği 20:15: boş A40 yok");
   b.hata = {};
   await b.tur(2);
-  assert.match(await b.otopilot(), /bugün 1\/6 pod • seans 20:10: 2\. deneme 20:45 •[\s\S]*son açma isteği 20:45: açıldı$/);
-  b.pods = [{ id: "yeni1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
+  assert.match(await b.otopilot(), /bugün 1\/6 pod • seans 20:10: 2\. deneme 20:30 •[\s\S]*son açma isteği 20:30: açıldı$/);
+  b.pods = [{ id: "yeni1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" }];
   b.store.set("uretim_durum", JSON.stringify({ id: "a", baslik: "Fener", asama: "parça 2/4", ts: Date.now() }));
   assert.match(await b.otopilot(), /hazır senaryo yok • üretim %\d+ \(20:45\) • son açma isteği/);
   assert.ok(!/Fener|yeni1/.test(await b.otopilot()));
@@ -189,7 +189,7 @@ dene("deneme podu açıkken Mert'in bekleyen işi iki ekranda da görünür, dü
   await b.tur();
   assert.deepEqual([b.acilan(), JSON.parse(b.store.get("deneme_disi"))], [1, ["a"]]);
   assert.match(await b.otopilot(), /kuyruk 1 iş \(0 deneme, 1 ayrılmış\)/);
-  b.pods = [{ id: "yeni1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
+  b.pods = [{ id: "yeni1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING" }];
   for (const ekran of ["/panel", "/kuyruk"]) {
     await b.dokun(ekran);
     assert.match(b.son().text.replace(/<\/?b>/g, ""), /Açık pod deneme videosu üretiyor, senin 1 işin bekliyor/);

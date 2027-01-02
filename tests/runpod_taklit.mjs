@@ -1,5 +1,6 @@
 // RunPod REST v2'nin deneme taklidi: yanıtlar resmî şemanın (api.runpod.io/v2/openapi.json) alanlarını taşır, her istek kayda adıyla yazılır.
 import assert from "node:assert/strict";
+import { KART, KART_SAAT } from "../video/telegram/runpod.js";
 
 const ISLEM = { start: "surdur", stop: "durdur", terminate: "sil" };
 const DURUM = { surdur: "STARTING", durdur: "EXITED" };
@@ -23,8 +24,8 @@ export async function runpodTaklit(url, init, kayit, { pods = [], bakiye = 10, s
   const sorun = typeof h === "function" ? h(govde) : h;
   if (sorun) return Response.json({ title: "Error", status: sorun[0], detail: sorun[1] }, { status: sorun[0] });
   const bicim = (p, tek) => ({
-    id: p.id, name: p.name, status: p.desiredStatus, cost: p.costPerHr ?? 4.39, disk: 40, env: { GIZLI: "x" }, mounts: { network: [{ volumeId: "n3ylkcqfn2", path: "/workspace" }] },
-    gpu: { id: p.kart ?? "NVIDIA H100 80GB HBM3", count: 1, memory: p.memoryInGb ?? 125, vcpuCount: 16 },
+    id: p.id, name: p.name, status: p.desiredStatus, cost: p.costPerHr ?? KART_SAAT, disk: 40, env: { GIZLI: "x" }, mounts: { network: [{ volumeId: "n3ylkcqfn2", path: "/workspace" }] },
+    gpu: { id: p.kart ?? KART, count: 1, memory: p.memoryInGb ?? 125, vcpuCount: 16 },
     // Canlı yük listede gelmez, yalnız tek pod sorulunca gelir.
     runtime: tek && p.runtime ? { uptime: p.runtime.uptimeInSeconds, gpus: p.runtime.gpus.map((g) => ({ util: g.gpuUtilPercent, memoryUtil: g.memoryUtilPercent })) } : null,
   });

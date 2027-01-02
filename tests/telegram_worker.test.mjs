@@ -260,7 +260,7 @@ test("deneme podu açıkken üretim başladı denmez; ikinci pod yalnız kendi d
   assert.equal(b.acti(), false);
   await b.dokun("/uret_baslat ikinci");
   assert.equal(b.acti(), true);
-  assert.match(b.son().text, /^🟢 Yeni H100 pod açıldı/);
+  assert.match(b.son().text, /^🟢 Yeni A40 pod açıldı/);
   const f = kur({ pods: [deneme], kv });
   await f.dokun("/otofabrika ac 3 ikinci");
   assert.equal(f.acti(), true);
@@ -271,7 +271,7 @@ test("Mert'in başka projesinin 7/24 açık podu üretimi durdurmaz, alarm verdi
   const is = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
   const uret = kur({ pods: [proje], kv: is });
   await uret.dokun("/uret_baslat"); // 15:00 denemesi de bu yoldan açılır
-  assert.match(uret.son().text, /^🟢 Yeni H100 pod açıldı/);
+  assert.match(uret.son().text, /^🟢 Yeni A40 pod açıldı/);
 
   const b = kur({ pods: [proje], kv: { "pod_ilk:tzw500ubvjflyj": String(Date.now() - 9 * 3600000) } });
   await worker.scheduled({}, b.env);
@@ -910,28 +910,28 @@ test("Video Motoru durumu nabızdan okunur, yeni podda yalnız 8080 açılır", 
   const y = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) } });
   await y.dokun("/uret_baslat");
   const istek = y.kayit.runpod.find((g) => g.islem === "ac").govde;
-  assert.deepEqual([istek.ports, istek.gpu, istek.dataCenterIds, istek.mounts.network], [["8080/http"], { id: "NVIDIA H100 80GB HBM3", count: 1 }, ["CA-MTL-1"], [{ volumeId: "n3ylkcqfn2", path: "/workspace" }]]);
-  assert.deepEqual([istek.env.RUNPOD_API_KEY, istek.env.MERT_GPU_HOURLY_USD], ["K", "4.39"]); // videonun tutarını pod bu ücretle hesaplar
+  assert.deepEqual([istek.ports, istek.gpu, istek.dataCenterIds, istek.mounts.network], [["8080/http"], { id: "NVIDIA A40", count: 1 }, ["CA-MTL-1"], [{ volumeId: "n3ylkcqfn2", path: "/workspace" }]]);
+  assert.deepEqual([istek.env.RUNPOD_API_KEY, istek.env.MERT_GPU_HOURLY_USD], ["K", "0.59"]); // videonun tutarını pod bu ücretle hesaplar
   assert.ok(!("GROQ_API_KEY" in istek.env) && !y.kayit.runpod.some((g) => g.islem === "eski"));
 });
 
-test("üretim podu yalnız H100 ile açılır: duran A40'a dönülmez, açılmış olabilecek podun üstüne ikincisi istenmez", async () => {
-  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) }, H100 = "NVIDIA H100 80GB HBM3";
+test("üretim podu yalnız A40 ile açılır: duran H100'a dönülmez, açılmış olabilecek podun üstüne ikincisi istenmez", async () => {
+  const kv = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) }, A40 = "NVIDIA A40";
   const b = kur({ kv, pods: [{ ...acikPod, desiredStatus: "STARTING" }] });
   await b.dokun("/uret_baslat");
   assert.ok(!b.acti());
   assert.match(b.son().text, /zaten açık/);
   const YOK = [400, "There are no longer any instances available with the requested specifications."], hatali = [502, "bad gateway"];
-  const duran = (ek = {}) => [{ ...acikPod, desiredStatus: "EXITED", ...ek }], a40 = duran({ kart: "NVIDIA A40" });
+  const duran = (ek = {}) => [{ ...acikPod, desiredStatus: "EXITED", ...ek }], h100 = duran({ kart: "NVIDIA H100 80GB HBM3" });
   const yanitsiz = () => ({});
   for (const [pods, runpodHata, islemler, mesaj, eskiYol, komut = "/uret_baslat"] of [
-    [[], {}, ["ac"], /^🟢 Yeni H100 pod açıldı: mert-engine-h100-auto/],
-    [a40, { surdur: null }, ["ac"], /Yeni H100 pod açıldı/],
-    [a40, { surdur: null }, ["ac"], /H100 değil, açılmadı[\s\S]*Yeni H100 pod açıldı/, null, `/ac ${acikPod.id}`],
+    [[], {}, ["ac"], /^🟢 Yeni A40 pod açıldı: mert-engine-a40-auto/],
+    [h100, { surdur: null }, ["ac"], /Yeni A40 pod açıldı/],
+    [h100, { surdur: null }, ["ac"], /A40 değil, açılmadı[\s\S]*Yeni A40 pod açıldı/, null, `/ac ${acikPod.id}`],
     [duran(), { surdur: null }, ["surdur"], /Pod başlatıldı/],
-    [duran(), { surdur: [400, "not enough free GPUs on the host machine"] }, ["surdur", "ac"], /Yeni H100 pod açıldı/],
-    [duran({ name: "deneme4-bina-testi" }), { surdur: null }, ["ac"], /Yeni H100 pod açıldı/], // başkasının duran podu açılmaz
-    [[], { ac: YOK }, ["ac"], /Şu an boş H100 yok[\s\S]*kuyrukta duruyor/],
+    [duran(), { surdur: [400, "not enough free GPUs on the host machine"] }, ["surdur", "ac"], /Yeni A40 pod açıldı/],
+    [duran({ name: "deneme4-bina-testi" }), { surdur: null }, ["ac"], /Yeni A40 pod açıldı/], // başkasının duran podu açılmaz
+    [[], { ac: YOK }, ["ac"], /Şu an boş A40 yok[\s\S]*kuyrukta duruyor/],
     [duran(), { surdur: hatali }, ["surdur"], /İkinci pod açmadım/, yanitsiz],
     [[], { ac: hatali }, ["ac"], /açılmış olabilir/],
   ]) {
@@ -939,14 +939,14 @@ test("üretim podu yalnız H100 ile açılır: duran A40'a dönülmez, açılmı
     await y.dokun(komut);
     const acan = y.kayit.runpod.filter(podAcan);
     assert.deepEqual(acan.map((g) => g.islem), islemler);
-    assert.ok(acan.every((g) => g.islem !== "ac" || g.govde.gpu.id === H100));
+    assert.ok(acan.every((g) => g.islem !== "ac" || g.govde.gpu.id === A40));
     assert.match(y.son().text, mesaj);
   }
   const eskiDugme = kur({});
-  await eskiDugme.dokun("/onay_pod NVIDIA A40");
-  assert.match(eskiDugme.son().text, /H100 \(80 GB\), saati \$4\.39/);
-  await eskiDugme.dokun("/olustur_pod NVIDIA A40");
-  assert.deepEqual(eskiDugme.kayit.runpod.filter(podAcan).map((g) => g.govde.gpu.id), [H100]);
+  await eskiDugme.dokun("/onay_pod NVIDIA H100 80GB HBM3");
+  assert.match(eskiDugme.son().text, /A40 \(48 GB\), saati \$0\.59/);
+  await eskiDugme.dokun("/olustur_pod NVIDIA H100 80GB HBM3");
+  assert.deepEqual(eskiDugme.kayit.runpod.filter(podAcan).map((g) => g.govde.gpu.id), [A40]);
 });
 
 test("yeni yol isteği reddederse eski yol iş görür; pod açılmış olabilecekse ikinci istek gitmez", async () => {
@@ -960,7 +960,7 @@ test("yeni yol isteği reddederse eski yol iş görür; pod açılmış olabilec
   const b = kur({ kv, eskiYol, runpodHata: { oku: yetkisiz, ac: yetkisiz, sil: yetkisiz } });
   await b.dokun("/uret_baslat");
   assert.equal(eskiler(b).length, 1);
-  assert.equal(eskiler(b)[0].variables.input.gpuTypeId, "NVIDIA H100 80GB HBM3");
+  assert.equal(eskiler(b)[0].variables.input.gpuTypeId, "NVIDIA A40");
   assert.match(b.son().text, /eski1/);
   await b.dokun("/sil_pod p1");
   assert.match(b.son().text, /Pod silindi|PODLAR/);
@@ -979,7 +979,7 @@ test("yeni yol isteği reddederse eski yol iş görür; pod açılmış olabilec
   // Boş makine yanıtı eski yoldan gelirse de iş bekler.
   const bos = kur({ kv, runpodHata: { ac: yetkisiz }, eskiYol: () => ({ errors: [{ message: "There are no instances currently available" }] }) });
   await bos.dokun("/uret_baslat");
-  assert.match(bos.son().text, /Şu an boş H100 yok/);
+  assert.match(bos.son().text, /Şu an boş A40 yok/);
   // Yalnız bakiye okunamıyorsa podlar yine yönetilir.
   const e = kur({ kv, eskiYol: () => ({}), runpodHata: { billing: yetkisiz } });
   await e.dokun("/uret_baslat");
@@ -1022,8 +1022,8 @@ test("zaten kapalı podu kapatmak hata sayılmaz, silme boş yanıtla da başar�
   await b.dokun("/depolama");
   assert.match(b.son().text, /400 GB @ CA-MTL-1[\s\S]*mert-engine: container 40 GB/);
   await b.dokun("/gpulist");
-  assert.match(b.son().text, /H100 SXM \(80 GB\): \$4\.39/);
-  assert.doesNotMatch(b.son().text, /A40/);
+  assert.match(b.son().text, /A40 \(48 GB\): \$0\.59/);
+  assert.doesNotMatch(b.son().text, /H100/);
 });
 
 test("Video Linki poda özel kodu taşır; pod kapalıyken son videolara gider", async () => {
@@ -4983,7 +4983,7 @@ test("Oto-Fabrika'nın ilk senaryosu pod açılmadan, sonrakiler pod üretirken 
   assert.ok(!dugmeler(b.son()).some((d) => d.text.startsWith("▶️ Podu Aç")));
   await b.env.YAZAR.calistir();
   assert.equal(b.acti(), true);
-  assert.match(b.son().text, /Pod: 🟢 Yeni H100 pod açıldı/);
+  assert.match(b.son().text, /Pod: 🟢 Yeni A40 pod açıldı/);
   assert.ok(b.kayit.groq.some((g) => g.messages[1].content.includes('"okuma"'))); // metin son okumadan geçti
   assert.equal(b.kuyruk().length, 0); // pod isteyene kadar kuyruğa girmez
   pods.push(acikPod);
@@ -5097,17 +5097,17 @@ test("Oto-Fabrika: kapanmakta olan pod senaryoyu almazsa yenisi açılır; RunPo
   };
   try { await b.env.YAZAR.calistir(); } finally { globalThis.setTimeout = gercek; }
   assert.equal(b.kayit.runpod.filter((g) => g.islem === "ac").length, 1);
-  assert.match(b.son().text, /Yeni H100 pod açıldı/);
+  assert.match(b.son().text, /Yeni A40 pod açıldı/);
   const c = nesneli({ runpodHata: { pods: [500, "down"] }, groq: () => paket(3) });
   await c.dokun("/otofabrika ac 1");
   await c.env.YAZAR.calistir();
   assert.equal(c.acti(), false);
   assert.match(c.son().text, /Pod: ⚠️ açılamadı: RunPod yanıt vermedi/);
-  // Mert'in başlattığı seri üretim, senaryo yazıldıktan sonra da boş H100'ü bekler.
+  // Mert'in başlattığı seri üretim, senaryo yazıldıktan sonra da boş A40'ı bekler.
   const d = nesneli({ runpodHata: { ac: [400, "There are no longer any instances available"] }, groq: () => paket(3) });
   await d.dokun("/otofabrika ac 1");
   await d.env.YAZAR.calistir();
-  assert.match(d.son().text, /1 video bekliyor[\s\S]*Pod: ⏳ Şu an boş H100 yok/);
+  assert.match(d.son().text, /1 video bekliyor[\s\S]*Pod: ⏳ Şu an boş A40 yok/);
 });
 
 test("tarif sığmayınca giysi değil beden sözü düşer, iki kişilik dövüşte vuran görünür (170. deneme)", async () => {
