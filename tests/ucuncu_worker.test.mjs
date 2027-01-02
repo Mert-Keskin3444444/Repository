@@ -11,8 +11,8 @@ import { sahneleriAyir } from "../video/telegram/istek.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `ucuncu_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi, anaNesne };\n");
-const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi, anaNesne } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi, anaNesne, YAPMA_PARCASI };\n");
+const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi, anaNesne, YAPMA_PARCASI } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const KONU = "Yaşlı balıkçı fırtınada torununu ve köpeğini kurtarmak için sandala atlar";
 const BALIKCI = "An old fisherman in his seventies, stout and stooped, with a thick white beard, pale grey eyes and deep wrinkles, wearing a mustard yellow waterproof jacket, dark wool trousers and black rubber boots";
@@ -777,6 +777,17 @@ test("kahramanı hayvan olan filmin ekibi kareye girer; renk, giysi ve mahmuzla 
   // Kalabalık başka cümledeyse "all three of them" filmin kişileridir; üç dansçı kendileridir.
   const hasta = { ad: "the patient", tarif: "an old man of eighty with thin white hair, wearing a striped hospital gown" }, hemsire = { ad: "the nurse", tarif: "a young woman of twenty-five with a black bun, wearing a blue uniform" };
   bak("A surgeon of fifty, a man with silver hair, wearing a white coat", [hasta, hemsire], { "The dancers do not see him. Wide shot, all three of them whole in the frame.": "23", "Three dancers bow to him. Wide shot, all three of them whole in the frame.": "", "The nurse laughs.": "3" });
+});
+
+// Parçası parantezli yazılan satır ("(?:wind-up|winding)\\s+key") dikey çizgiden bölününce yarım kalıyor, oyuncak robot, kukla ya da bebek olan film hazırlanamıyordu (#1113'ten beri, denetim buldu).
+test("yapma eşyanın her türü ana eşya olabilir: hiçbir ad hata atmaz, kurma anahtarı ve ipi eşyanındır", () => {
+  const ADAM = "An old man in his 70s, grey beard, wearing a brown apron";
+  const adlar = [...new Set(YAPMA_PARCASI.flatMap(([a]) => a.replace(/\(\?[:=!<]+|[()?]|\\\\s\+/g, " ").split("|")).map((x) => x.trim()).filter(Boolean))];
+  assert.ok(adlar.includes("robot") && adlar.includes("ballerina"));
+  for (const ad of adlar) for (const s of ["toy", "wooden", "wind-up", "porcelain"]) assert.ok(anaNesne({ ad: `the ${s} ${ad}`, tarif: `a palm-sized ${s} ${ad} with a red base` }, ADAM, "", ["He holds it."], []), `${s} ${ad}`);
+  for (const [, parca] of YAPMA_PARCASI) for (const x of parca.split("|")) assert.doesNotThrow(() => new RegExp(`\\b(?:${x})\\b`, "i"), x);
+  const e = anaNesne({ ad: "the toy robot", tarif: "a palm-sized tin toy robot with square shoulders" }, ADAM, "", ["He turns the wind-up key."], []);
+  for (const [x, v] of [["He turns the wind-up key twice.", true], ["The winding key clicks.", true], ["He turns the door key.", false]]) assert.equal(e.geciyor(x), v, x);
 });
 
 test("ana eşya yalnız parçasıyla anılınca da tarifi kareye girer; başka eşyanın parçası sayılmaz (denetimin 135-137. turu)", () => {
