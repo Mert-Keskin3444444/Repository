@@ -767,7 +767,7 @@ HINDI = "the turkey, a big bronze turkey with a red wattle."
     (MUHENDIS, [KOLE, YUZBASI], "The slave shakes his head. The centurion pushes him.", "The Roman holds the other end.", "The engineer holds the other end.", ""),
     (MUHENDIS, [KOLE, YUZBASI], "The slave shakes his head. The centurion pushes him.", "The blond one ties the trunk.", "The slave ties the trunk.", KOLE),
     (BEKCI_KIZI, [FENER_BALIKCISI], "The fisherman holds the door.", "The keeper's girl waves with both arms.", "The girl waves with both arms.", ""),
-    (HOPI_NINE, [HOPI_TORUNU, HINDI], "The grandson holds the yarn. The turkey picks at it.", "The thief lays its head on his knee.", "The turkey lays its head on his knee.", HINDI),
+    (HOPI_NINE, [HOPI_TORUNU, HINDI], "The grandson holds the yarn. The turkey picks at it.", "The thief lays its head on his knee.", "The turkey lays its head on the grandson's knee.", HINDI),
 ])
 def test_baska_sozle_anilan_kendi_adini_alir(bas, yanlar, ilk, olay, beklenen, gelen):
     """108 ve 109. tur (1 Ocak): adı yerine işi, lakabı ya da görünüşüyle anılan kişi ve hayvan karede yoktu ya da denetçi onu yabancı sanıyordu."""
@@ -2061,7 +2061,7 @@ def test_ipi_cigneyen_lama_ve_gaydasini_calan_adam():
     kadraj = "Medium wide shot, side view, slow dolly-in, all three of them whole in the frame."
     son = cizilir(f"{bas} {gaydaci} {tilki} The fox sniffs at the piper. ||| {bas} {gaydaci} {tilki} It shoots between his legs and has the sausage. He spins around twice, and his kilt spins with him. The woman closes her umbrella. {kadraj} ||| "
                   f"{bas} {gaydaci} {tilki} They find it on the cathedral steps with three cubs. The piper lowers his fists. He sits down on the lowest step and plays them something slow. {kadraj}").split(" ||| ")
-    assert "The fox shoots between his legs" in son[1] and "The piper spins around twice" in son[1], son[1]
+    assert "The fox shoots between the piper's legs" in son[1] and "The piper spins around twice" in son[1], son[1]
     assert "They find the fox on the cathedral steps with three cubs" in son[2] and "plays them something slow on the bagpipes" in son[2], son[2]
 
 
