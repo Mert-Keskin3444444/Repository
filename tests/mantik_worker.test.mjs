@@ -1141,6 +1141,8 @@ test("yağmur ikinci sahnede başlıyorsa ilk sahne ıslak başlamaz, hava açı
   assert.equal(x.sahneler[0].prompt, "Frantic, he runs down the slope. The canvas trousers whip in the wind.");
   assert.equal(x.sahneler[1].prompt, "He drags the boy under the heavy downpour. Medium shot.");
   assert.equal(x.sahneler[2].prompt, "He hugs the boy. The rain has passed, the air is still. Medium shot.");
+  // Islaklık sözü ikinci cümledeyse de yeni cümle büyük harfle başlar (denetim).
+  for (const [once, sonra] of [["He holds the boy's hand. Soaked and frantic, he runs down the slope.", "He holds the boy's hand. Frantic, he runs down the slope."], ["He runs down the slope. Soaked through, she follows him.", "He runs down the slope. She follows him."]]) assert.equal(baslayanHava(film(once), KONU).sahneler[0].prompt, sonra);
   // Yağmur ilk karede gerçekten yağıyorsa, adam sudan çıkmışsa ya da konu başlayan yağmuru anlatmıyorsa dokunulmaz.
   for (const [p, k] of [[film("He runs through the pouring rain."), KONU], [film("Soaked and frantic, he runs.", "Adam dereden çıkıp koşar"), KONU], [film("Soaked and frantic, he runs."), "iki kardeş"]]) assert.equal(baslayanHava(p, k), p);
 });
