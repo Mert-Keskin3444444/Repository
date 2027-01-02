@@ -1,7 +1,7 @@
 // Mert'in küçük isteklerinde doğru yazılmış kod boşuna geri çevrilmemeli; tehlikeli kod yine geri çevrilmeli.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { beklenenGeldi, fikirBul, istekYap, kaybolan, ozellikDene } from "../tools/onarim/gelistir.mjs";
+import { beklenenGeldi, fikirBul, istekYap, kaybolan, ozellikDene, yalnizEk } from "../tools/onarim/gelistir.mjs";
 import { dosyalariOku, ekranlariCek, kopyada } from "../tools/onarim/is.mjs";
 import { sinirla, sozTekrari } from "../tools/onarim/kapi.mjs";
 
@@ -108,6 +108,23 @@ test("botun kendi fikri ekranı bakiyesiz hâliyle de çizer, satırın simgesin
   assert.match(simgesiz.denemeler[0].neden, /simgesi \(💰\) kayboldu/);
   assert.match(cift.denemeler[0].neden, /"para" sözü bir hâlde iki kez/);
   assert.match(gizliCift.denemeler[0].neden, /bakiye okunamazken aynı söz art arda iki kez yazıyor: "para: para"/);
+});
+
+test("bot doğru yazılmış sözü yazım hatası sanıp değiştiremez; yeni söz ya da sayı getiren fikri geçer", async () => {
+  const YAYIN = /\$\{MOD_ADI\[mod\]\}<\/b>`,\n.*Pod iş bitince.*\n/, satir = panel.match(YAYIN)[0];
+  const yap = (yeni, fikir = true) => istekYap({
+    dosyalar, istek: "/ayarlar ekranında yayın modu daha açık yazsın", fikir, testler: async () => "",
+    sor: async (m, x = {}) => ({ metin: x.yargic ? "EVET" : m[0].content.startsWith("You plan") ? "OKU: panel.js:ayarEkrani" : `NEDEN: Oldu.\nDOSYA: panel.js\n<<<<<<< BUL\n${satir}=======\n${yeni}>>>>>>> KOY\nDENEME: {"dokun":"/ayarlar"}` }),
+  });
+  const ekli = satir.replace("${MOD_ADI[mod]}", '${MOD_ADI[mod].replace("onayınla", "onayla").replace("otomatik", "otomatikle")}');
+  const [ek, aciklama, mertten] = await Promise.all([yap(ekli), yap(satir.replace("${MOD_ADI[mod]}</b>", '${MOD_ADI[mod]}</b>${mod === "auto" ? ", biten video hemen çıkar" : ", biten video seni bekler"}')), yap(ekli, false)]);
+  assert.match(ek.denemeler[0]?.neden || "", /Yalnız sözün eki/);
+  assert.equal(aciklama.durum, "onarildi", aciklama.denemeler[0]?.neden);
+  assert.equal(mertten.durum, "onarildi", mertten.denemeler[0]?.neden); // Mert isterse söz değişir
+  for (const [eski, yeni, beklenen] of [["onayınla", "onayla", true], ["Yayın modu: otomatik", "Yayın modu otomatik", true], ["💰 $10", "💰 Bakiye: $10", false], ["3 gün", "3 gün sonra", false], ["Abone: 950", "Abone: 950 / 1000", false], ["Kuyruk boş", "Sırada iş yok", false]]) assert.equal(yalnizEk(eski, yeni), beklenen, yeni);
+  const bul = async (...yanitlar) => { let n = 0; return [await fikirBul({ dosyalar, gecmis: [], sor: async () => ({ metin: `FIKIR: ${yanitlar[n++]}` }) }), n]; };
+  const kotu = "/ayarlar - “🚀 Yayın modu” satırındaki “onayınla” ifadesi “onayla” olarak düzeltilmeli.", iyi = '/rapor: "💰 $10" yerine "Bakiye: $10" yazsın';
+  assert.deepEqual([await bul(kotu, iyi), await bul(kotu, kotu), await bul(iyi)], [[iyi, 2], ["", 2], [iyi, 1]]);
 });
 
 test("kendi fikri var olan ekranı anlatıyorsa yeri kod bulur: yer sorusu sorulmaz, kodu yazan doğru dosyayı görür", async () => {

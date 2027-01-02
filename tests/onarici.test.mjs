@@ -397,6 +397,21 @@ test("botun kendi fikri: yeni özellik ekler, Mert'in beğendiğine benzetir, ge
   assert.equal(deftere().at(-1).durum, "geri_alindi");
 });
 
+test("kendi fikrinde tutmayan kod günlükte okunur, Mert'in isteğinde yazılan hiç görünmez", async () => {
+  kaynakKoy(saglam[DOSYA]);
+  const tutmayan = 'NEDEN: x\nKOD:\n```js\nexport default { komut: "/olmaz" };\n```\n::error::uydurma';
+  const is = { imza: "f9", ad: "istek", yer: "Gizli sözüm", istek: "Gizli sözüm", durum: "yeni", ilk: 1, son: 1, degisti: 1 };
+  defterYaz([{ ...is, kendi: true }]);
+  yz = ["YENI", tutmayan, tutmayan, tutmayan];
+  const kendi = (await onarici()).cikti;
+  assert.match(kendi, /^::group::3\. denemede yazdığı\n\| NEDEN: x[\s\S]*\/olmaz[\s\S]*^\| ::error::uydurma\n::endgroup::/m); // satır başına im konur: yazdığı şey günlüğe komut veremez
+  defterYaz([is]);
+  yz = ["YENI", tutmayan, tutmayan, tutmayan];
+  const { cikti } = await onarici();
+  assert.match(cikti, /istek: birakildi, 3 deneme/);
+  assert.doesNotMatch(cikti, /olmaz|Gizli/);
+});
+
 test("Mert yapamadıklarını yeniden başlatınca kendi fikri de denenir, sonucu ona yazılır; elle biten iş defterde kapanır", async () => {
   kaynakKoy(saglam[DOSYA]);
   const FIKIR = "Deneme ajandası: yazdığın saatte haber verir";
