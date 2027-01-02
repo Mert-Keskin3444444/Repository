@@ -14,7 +14,7 @@ registerHooks({
     return { ...y, source: `${kod}\nexport const __sabit = { ${[...new Set(adlar)].map((a) => `get ${a}() { return ${a}; }`).join(", ")} };\n` };
   },
 });
-const { K, birKez, kalipYaz, tembel } = await import(new URL("tembel.js", KOK));
+const { K, birKez, derliKalip, kalipYaz, tembel } = await import(new URL("tembel.js", KOK));
 
 test("tembel kalıp, RegExp gibi davranır", () => {
   const ciftler = [[K.gi`(el)(ma)?`, /(el)(ma)?/gi], [K.u`(?<!\p{L})gö[lz]`, /(?<!\p{L})gö[lz]/u], [K.duz`\s+`, /\s+/], [tembel(() => new RegExp("a(.)", "g")), /a(.)/g], [kalipYaz("^\\p{Lu}", "u"), /^\p{Lu}/u]];
@@ -35,6 +35,22 @@ test("tembel kalıp, RegExp gibi davranır", () => {
   const liste = birKez(() => [++kez]);
   assert.equal(liste(), liste());
   assert.equal(kez, 1);
+});
+
+// 2 Ocak 2027, 21:00 denemesi: derlenen kalıplar bırakılmadığı için senaryo yazarı Cloudflare'in 128 MB'ını doldurup iki kez öldürüldü.
+test("derlenen kalıplar belleği doldurmaz: payı aşınca eskiler bırakılır, sorulunca yeniden derlenir, yarım kalan arama kaldığı yerden sürer", () => {
+  const { pay } = derliKalip(), yarim = K.g`o`, cok = Array.from({ length: 900 }, (_, i) => kalipYaz(`^x${i}(?:${"abc|".repeat(120)}son)$`, "u"));
+  assert.ok(yarim.test("bol ot") && yarim.lastIndex === 2);
+  for (const tur of [1, 2]) {
+    for (const [i, k] of cok.entries()) {
+      assert.ok(k.test(`x${i}son`) && !k.test(`x${i}so`), `${tur}. tur, ${i}`);
+      assert.ok(derliKalip().boy <= pay);
+    }
+  }
+  assert.ok(cok.filter((k) => k.asil).length < cok.length / 2 && cok.at(-1).asil);
+  assert.deepEqual([yarim.lastIndex, yarim.test("bol ot"), yarim.lastIndex, yarim.test("bol ot")], [2, true, 5, false]);
+  const ic = tembel(() => new RegExp(`(?:${cok[0].source})|${cok[1].source}`, "u")); // parçasını başka kalıptan alan
+  assert.ok(ic.test("x1son") && !ic.test("x2son"));
 });
 
 test("botun açılışında senaryo dosyaları hiçbir kalıbı derlemez, sonra hepsi derlenir", async () => {

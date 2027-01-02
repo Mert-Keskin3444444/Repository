@@ -6,8 +6,31 @@
  * İkisi de RegExp gibi kullanılır: test, exec, replace, match, matchAll, split, source, flags, lastIndex. Yalnız dosya yüklenirken kurulan kalıplar içindir;
  * fonksiyonun içindeki /.../ zaten o satıra gelince derlenir.
  */
-function Kalip(kur, kaynak, bayrak) { this.kur = kur; this.kaynak = kaynak; this.bayrak = bayrak; this.asil = null; }
-const derlenmis = (k) => k.asil || (k.asil = k.kur ? k.kur() : new RegExp(k.kaynak, k.bayrak));
+function Kalip(kur, kaynak, bayrak) { this.kur = kur; this.kaynak = kaynak; this.bayrak = bayrak; this.asil = null; this.son = 0; this.boy = 0; }
+// Derlenen kalıp bellekte yer tutar (yazının bir harfi ~80 bayt): bir senaryo 2.400 kalıp derletip yığını 120 MB'a çıkarıyordu, Cloudflare'in sınırı 128 MB.
+// 2 Ocak 2027, 21:00 denemesi: yazar iki kez yarıda öldürüldü, video çıkmadı. Toplam dolunca uzun süredir sorulmayan kalıplar bırakılır, gerekirse yeniden derlenir:
+// yığın 78 MB, yazım yüzde on uzun. Sıradan bir mesaj bu payın yirmide birini bile doldurmaz.
+const PAY = 200000, EK_YUK = 150;
+let acik = [], dolu = 0, sira = 0;
+function bosalt() {
+  const eski = acik.sort((a, b) => b.son - a.son);
+  acik = [], dolu = 0;
+  for (const k of eski) {
+    if (dolu < PAY / 2 || k.asil.lastIndex) acik.push(k), dolu += k.boy; // lastIndex: yazının ortasında kalmış arama baştan başlamasın
+    else k.asil = null;
+  }
+}
+function derlenmis(k) {
+  k.son = ++sira;
+  if (k.asil) return k.asil;
+  const r = k.kur ? k.kur() : new RegExp(k.kaynak, k.bayrak);
+  k.asil = r, k.boy = r.source.length + EK_YUK;
+  acik.push(k), dolu += k.boy;
+  if (dolu > PAY) bosalt();
+  return r;
+}
+/** Bellekteki derlenmiş kalıplar: sayısı ve yazılarının toplam boyu. */
+export const derliKalip = () => ({ sayi: acik.length, boy: dolu, pay: PAY });
 const okunanOzellik = (ad) => ({ get() { return derlenmis(this)[ad]; } }), yapilanIs = (ad) => ({ value(...x) { return derlenmis(this)[ad](...x); } });
 Kalip.prototype = Object.create(RegExp.prototype, {
   constructor: { value: Kalip },
