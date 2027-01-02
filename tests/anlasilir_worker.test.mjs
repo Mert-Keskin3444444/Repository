@@ -1880,7 +1880,7 @@ test("göğe bakanın baktığı şey karede görünür", () => {
   const g = (olay, prompt, konu = "", karakter = "A man in his late 20s, athletic build") => gogeBakan({ karakter, sahneler: [{ olay, prompt }] }, konu).sahneler[0].prompt;
   const K = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
   assert.equal(g("Çoban gökyüzünde asılı duran ışığa bakar.", `He stands on the hill, eyes fixed on the pale light in the sky. The soft light from the sky hits his face. ${K}`, "Kuyruklu yıldızı ilk gören çoban"),
-    "He stands on the hill, eyes fixed on the comet, a soft round glow with one long faint tail, in the sky. The soft light from the sky hits his face. Medium wide low-angle shot from the side, gentle push-in, him in the lower corner with his face turned up, the comet with its long tail whole in the sky above him.");
+    "He stands on the hill, eyes fixed on the comet, a soft round glow with one long faint tail, in the sky. The soft light from the sky hits his face. Medium wide low-angle shot from the side, the camera keeps the same distance from start to end, him in the lower corner with his face turned up, the comet with its long tail whole in the sky above him.");
   assert.match(g("Kız gökyüzüne bakıp balonu izler.", `The girl looks up. The red balloon drifts in the sky. ${K}`, "", "A girl around 8 years old, slim"), /her in the lower corner with her face turned up, the red balloon whole in the sky above her\.$/);
   // Gökte bakılan şey yazılı değilse, olay göğe bakmıyorsa ya da kamera zaten alttansa değişmez.
   for (const [o, m] of [["Çocuk gökyüzüne doğru bakar.", `He looks up at the blue sky. ${K}`], ["Adam kapıya bakar.", `The bright star shines in the sky. ${K}`], ["Adam gökyüzüne bakar.", "The bright star shines in the sky. Low-angle shot of him."], ["Adam gökyüzüne bakar.", `He walks on. The soft light from the sky hits his face. ${K}`]]) assert.equal(g(o, m), m, o);
@@ -4210,8 +4210,9 @@ test("giysinin renk ölçüsü tarife geçmez, eşya kalır; yaması ana eşya o
   const X = ["He kneels in the shade, pressing a torn piece of teal cloth onto the kite's rip.", "He grips the kite's frame, threading the teal patch with a thin needle.", "He lifts the repaired kite, running toward the open sky as the kite climbs."];
   const yama = { ad: "the kite patch", tarif: "a small square of teal fabric, palm-sized, sewn onto the kite's sail" };
   const y = tarifsizEsya(film(X, { nesne: yama }), "ressam yırtılan uçurtmayı gömleğinden kestiği kumaşla yamalar");
-  for (const s of y.sahneler) assert.match(s.prompt, /plain red diamond-shaped kite/);
-  assert.match(y.sahneler[0].prompt, /onto the plain red diamond-shaped kite's rip/);
+  for (const s of y.sahneler) assert.match(s.prompt, /plain cream diamond-shaped kite/);
+  assert.match(y.sahneler[0].prompt, /onto the plain cream diamond-shaped kite's rip/);
+  assert.match(tarifsizEsya(film(X, { nesne: { ...yama, tarif: "a small square of white cloth" } }), "yırtılan uçurtma").sahneler[0].prompt, /plain red diamond-shaped kite/);
   const kendisi = film(X, { nesne: { ad: "the kite", tarif: "a cream paper kite with a long tail" } });
   assert.deepEqual(tarifsizEsya(kendisi, "uçurtma"), kendisi);
 });

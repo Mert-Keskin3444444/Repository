@@ -2092,7 +2092,7 @@ export const zamirdenAda = (p) => {
 const ESYA_GORUNUSU = [
   ["(?:sand\\s+)?hourglass", "hand-sized dark wood-framed"], ["lantern", "dented dark green metal"], ["suitcase", "worn brown leather"], ["radio", "small dark wooden"], ["ladder", "long pale wooden"], ["basket", "round brown wicker"], ["bucket", "dented grey metal"], ["umbrella", "plain black"],
   ["notebook", "small black-covered"], ["diary", "small brown leather-bound"], ["telescope", "long brass"], ["compass", "small round brass"], ["music\\s+box", "small dark wooden"], ["typewriter", "old black"], ["teapot", "round white porcelain"], ["rocking\\s+chair", "dark wooden"], ["backpack", "dark green canvas"],
-  ["kite", "plain red diamond-shaped"], ["wheelbarrow", "rusty grey metal"], ["toolbox", "dented red metal"], ["birdcage", "small round brass"],
+  ["kite", "plain red diamond-shaped", "plain cream diamond-shaped"], ["wheelbarrow", "rusty grey metal"], ["toolbox", "dented red metal"], ["birdcage", "small round brass"],
 ];
 const TARIFLI_ESYA = K.i`\b(?:red|crimson|scarlet|orange|amber|yellow|gold(?:en)?|green|blue|navy|teal|turquoise|purple|violet|pink|white|ivory|cream|beige|black|gr[ae]y|silver|brown|copper|bronze|brass|wooden|wood(?:-framed)?|oak|metal|iron|steel|tin|plastic|leather|wicker|canvas|paper|porcelain|ceramic|stone|glass(?:-\w+)?|colou?r\w*)\b`;
 const RENKLI_SOZ_TR = K.u`(?<!\p{L})(?:kırmızı|sarı(?!l)|mavi|yeşil|beyaz|siyah|mor|turuncu|pembe|kahverengi|gri|altın|gümüş|ahşap|tahta|demir|pirinç|cam|deri)(?!\p{L}{4})`;
@@ -2101,7 +2101,9 @@ const ESYA_PARCASI = K.i`\s(?:patch|button|handle|strap|lid|string|scrap|piece|t
 export const tarifsizEsya = (p, konu = "") => {
   if (!dolu(p) || p.sahneler.length < 2) return p;
   const parca = ESYA_PARCASI.test(String(p.nesne?.ad || "")) ? "" : [p.nesne?.ad, p.nesne?.tarif].join(" "), kisi = [parca, p.karakter, p.ikinci, p.ucuncu].join(" "), hepsi = [p.dunya, ...p.sahneler.map((x) => x?.prompt)].join(" "), tr = [konu, ...p.sahneler.map((x) => x?.olay)].join(" ").toLocaleLowerCase("tr");
-  for (const [ad, sozu] of ESYA_GORUNUSU) {
+  for (const [ad, olagan, yamali] of ESYA_GORUNUSU) {
+    // Yaması anlatılan uçurtmayı kare kodu krem çizer (#1190); yama da kremse kırmızı kalır ki ikisi karışmasın.
+    const sozu = yamali && !parca && new RegExp(`\\b(?:${ad})\\b`, "i").test(p.nesne.ad) && !/\b(?:cream|white|ivory|beige)\b/i.test(p.nesne.tarif || "") ? yamali : olagan;
     const gecen = new RegExp(`\\b(?:${ad})\\b`, "i");
     if (!gecen.test(hepsi) || gecen.test(kisi) || new RegExp(`\\b(?:${ad})s\\b`, "i").test(hepsi) || RENKLI_SOZ_TR.test(tr)) continue;
     const anan = new RegExp(`\\b(the|his|her|its|their|an?)\\s+((?:(?!(?:of|and|or|with|from|in|on|to|the|an?|his|her|its|their)\\b)[\\w-]+,?\\s+){0,4}?)(${ad})\\b(?!\\s+(?:light|glow|flame|beam)|['’-]?s?\\s+(?:is|made|of)\\s+(?:\\w+\\s+)?(?:red|blue|green|wood|metal|brass))`, "gi");
@@ -2982,7 +2984,7 @@ export const gogeBakan = (p, konu) => {
     if (/^lights?$/i.test(son) && !GOZE_CARPAN_ISIK.test(ne) && !/(?<!\p{L})ışı[kğ]/u.test(olay)) return m;
     if (new RegExp(`\\b(?:he|she|it)\\s+(?:\\w+ly\\s+)?(?:rides?|fl(?:y|ies)|steers?|pilots?|drives?|sits\\s+(?:in|on)|stands\\s+(?:in|on)|holds?|grips?)\\s+(?:[\\w-]+\\s+){0,4}?${son}\\b`, "i").test(m)) return m;
     if (yildiz && /\b(?:lights?|stars?|comet)$/i.test(ne)) c[k] = c[k].replace(GOKTEKI, (z) => `${/^[A-Z]/.test(z) ? "The" : "the"} comet, a soft round glow with one long faint tail,`), ne = "comet with its long tail";
-    c[j] = `Medium wide low-angle shot from the side, gentle push-in, ${onu} in the lower corner with ${onun} face turned up, the ${ne} whole in the sky above ${onu}.`;
+    c[j] = `Medium wide low-angle shot from the side, the camera keeps the same distance from start to end, ${onu} in the lower corner with ${onun} face turned up, the ${ne} whole in the sky above ${onu}.`;
     return c.join(" ");
   });
 };
