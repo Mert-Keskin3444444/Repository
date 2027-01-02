@@ -539,6 +539,10 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
     ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|sketch|signature|letter|name|shoes?|coat|dress|mittens?|"
                   r"bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
+    # "the boy answers for every one of them in a different voice" (köy okulu, 2 Ocak): kendi sesidir
+    ozel = re.sub(r"\bin\s+(?:an?|his|her|its|the\s+same)\s+(?:[\w-]+,?\s+){0,3}voice\b", "aloud", ozel, flags=re.I)
+    # "An empty boxing gym, peeling posters" (boksör ile kızı, 2 Ocak): afiş kareye dağ ve gemi resmi diye yazılıyor (tabela_resmi), filmin bütün kişi ve el soruları düşüyordu
+    bas, ozel = (k._AFIS.sub("prints", x) for x in (bas, ozel))
     # "a long mirror covered with a sheet" (kapanan berber, 2 Ocak): örtülü ayna kimseyi göstermez
     bas, ozel = (re.sub(r"\bmirrors?\s+(?:is\s+|are\s+|all\s+|now\s+)?(?:covered|draped|hidden|wrapped)\s+(?:with|by|in|under|behind)\b", "shelf covered with", x, flags=re.I) for x in (bas, ozel))
     # "It rattles across the workbench, over the ruler, past the paint pots" (oyuncakçı, 2 Ocak): cetveldir
