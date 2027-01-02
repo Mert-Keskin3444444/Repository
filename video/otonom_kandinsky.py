@@ -298,6 +298,31 @@ def yuz_altlari(kareler: list[str]) -> dict[str, float | None]:
         return {}
 
 
+_YUZ_ISI = re.compile(r"\b(?:(?:his|her|their|the (?:\w+ )?(?!(?:watch|clock|rock|cliff|mountain|coin|card|stone|moon|wall)['’])[\w-]+['’]s) (?:[\w-]+ ){0,3}?(?:eyes?|gaze|face|facial|expression|lips?|mouth|brows?|eyebrows?|jaw|cheeks?|forehead|smile)"
+                      r"|(?:he|she|they) (?:\w+ly )?(?:smiles?|frowns?|grins?|squints?|blinks?))\b", re.I)
+_GULUP = re.compile(r"^(He|She|They) (?:\w+ly )?(?:smiles?|frowns?|grins?|squints?|blinks?)(?:,? and then |, then |,? and )(?=\w+s?\b)")
+
+
+_EK_PARCA = re.compile(r"[,\s]*(?:and|then|with|as|while|before|until|his|her|their|the|an?|\w+ing|\w+ed)\b", re.I)
+
+
+def yuzsuz_olay(metin: str) -> str:
+    """Yüzü karede olmayan el planının metni: gözü, bakışı, yüz ifadesini anlatan cümle ve parçalar düşer. Cosmos metni harfiyen çizer: "His determined eyes
+    fixed on the cloth" yazan sepet planında kadraja başka bir adamın yüzünü getirdi (2 Ocak, e0r6w7s4); kim olduğu bu planın metninde yazmaz."""
+    import otonom_hareket as h
+
+    olay, ayrac, kalan = metin.partition(MEKAN)
+    cumleler, yeni = h._cumleler(olay), []
+    for c in cumleler:
+        c = _GULUP.sub(r"\1 ", c)
+        ilk, *ek = re.split(r"(?=,\s|\s(?:as|while) (?:his|her|their)\b)", c.rstrip("."))
+        if h._KAMERA.search(c) or not _YUZ_ISI.search(c) or any(_YUZ_ISI.search(x) and not _EK_PARCA.match(x) for x in ek):
+            yeni.append(c)                      # "The girl's hand, small and cold, lies on his cheek": yüklem yüz sözüyle aynı parçada
+        elif not _YUZ_ISI.search(ilk) and len(ilk.split()) > 2:
+            yeni.append("".join([ilk, *(x for x in ek if not _YUZ_ISI.search(x))]) + ".")
+    return " ".join(yeni if any(not h._KAMERA.search(c) for c in yeni) else cumleler) + ayrac + kalan
+
+
 def genis_kalan(sahneler: list[str], kilitli: set[str]) -> dict[str, str]:
     """{kamerası yaklaşmasın diye kilitlenen geniş sahne: kadrajda neyin kaldığı}. Kilit, botun "the whole face and both hands in the frame" sözünü de siler."""
     import otonom_hareket as h
@@ -446,6 +471,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     son = [sonlar[s] if sahne[i + 1:i + 2] != [s] else None for i, s in enumerate(sahne)]
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
+    metin = [yuzsuz_olay(m) if p in yuzsuz and not k else m for m, p, k in zip(metin, promptlar, konusan)]
     yandaki = otonom_hareket.yandakilerin_yuzu(promptlar)
     metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(kadrajda.get(p, ""), "" if k or p in yuzsuz else m.split(MEKAN)[0]) + ("" if k else yandaki.get(p, ""))
                        + kati(m.split(MEKAN)[0])) + MEKAN, 1)
@@ -454,6 +480,8 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     metin = [m.replace(MEKAN, AYRI.format(x.split()[0]) if _ACILMIS.search(o) else OYNAYAN.format(x), 1) if (x := oynayan(o)) else m for m, o in zip(metin, olay)]
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
+    if motor:                                   # aynı sekiz klipte (2 Ocak, e0r6w7s4) kamera cümlesi başta olunca kamera durdu, kişi kadrajda kaldı
+        metin = [motor.kamera_basta(m) for m in metin]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()]), *([motor.SURUM] if motor else [])]).encode()).hexdigest()[:8]
