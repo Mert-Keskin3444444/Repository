@@ -1642,6 +1642,14 @@ test("durup bakan hayvanın kamerası da durur; koşan, yürüyen hayvanınki gi
   for (const x of ["The dog walks along the fence from left to right", "The dog stares ahead, then trots toward the gate", "The dog sits in the cart as it rolls down the road"]) assert.match(yaz(x), /at (?:walking|running) speed/, x);
 });
 
+test("iki yana açılan kollar dikey bel planında kesilmez, çekim açılır; öne uzanan kol, resimdeki kişi ve geniş plan kalır (363. deneme)", () => {
+  const yaz = (x, cekim = "Waist-up medium shot, eye-level, push-in") => olc({ ...paket(), sahneler: ["He opens the door", x, "He closes the door"].map((y, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${y}. ${cekim}.` })) }).sahneler[1].prompt;
+  for (const x of ["He stretches his arms out wide under the spotlight", "He waits between the heavy red curtains, arms spread wide like branches", "He opens his arms wide and laughs"]) assert.match(yaz(x), /Medium wide shot, the whole face and both hands in the frame, eye-level/, x);
+  assert.match(yaz("He spreads his arms wide", "Close-up of the face, eye-level, push-in"), /Medium wide shot, the whole face and both hands in the frame/);
+  for (const x of ["He looks at the photograph of a boy, arms spread wide", "He looks at the closed door"]) assert.doesNotMatch(yaz(x), /Medium wide shot, the whole face/, x);
+  assert.match(yaz("He spreads his arms wide", "Full-body wide shot, eye-level, push-in"), /Full-body wide shot/);
+});
+
 test("lambaya uzanan kadının çekimi yalnız yüz değildir, eller de kareye girer; çocuğa uzanan el bu kurala girmez (310. deneme)", () => {
   const yaz = (x) => olc({ ...paket(), sahneler: ["He opens the door", x, "He closes the door"].map((y, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${y}. Close-up of the face, 50mm lens, eye-level, push-in shot.` })) }).sahneler[1].prompt;
   assert.match(yaz("He reaches for the lamp on the nightstand with trembling hands, fingers stretching toward the switch"), /Medium wide shot, the whole face and both hands in the frame/);
