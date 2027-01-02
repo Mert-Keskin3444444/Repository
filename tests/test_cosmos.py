@@ -254,65 +254,72 @@ def test_kamera_basa_alinir_baska_cumle_degismez(cekim, bakis):
     assert cosmos.kamera_basta(f"{OLAY} {KADRAJ} {KALAN}") == f"{OLAY} {KADRAJ} {KALAN}"           # kamera sözü yoksa metin aynı
 
 
-def _sakla(kurulum, tmp_path, sahne=6):
-    isler = []
-    for n in range(sahne):
-        (tmp_path / f"k{n}.png").write_bytes(bytes([n]))
-        isler.append({"metin": f"{OLAY} {CEKIM}" if n != 1 else OLAY, "kare": str(tmp_path / f"k{n}.png") if n != 2 else None, "son": None, "tohum": 7 + n, "yol": f"/yok/{n}.mp4"})
-    cosmos.sakla(isler)
-    return kurulum.yer / "son" / "deneme.json"
+@pytest.fixture
+def denenecek(kurulum, tmp_path, monkeypatch):
+    """Üç metinlik deneme listesi; biten videonun iki karesi saklı."""
+    import otonom_yeniden
+    monkeypatch.setattr(otonom_yeniden, "SAKLI", str(tmp_path / "kurgu"))
+    monkeypatch.setattr(cosmos, "CIKTI", str(tmp_path))
+    monkeypatch.setattr(cosmos, "DENEMELER", tmp_path / "liste.json")
+    sakli = tmp_path / "kurgu" / "abcd1234"
+    sakli.mkdir(parents=True)
+    [(sakli / f"kare_{n}.png").write_bytes(bytes([n])) for n in range(2)]
+    (sakli / "kareler.json").write_text(json.dumps({"kareler": ["kare_0.png", "kare_1.png"], "portreler": []}))
+    cosmos.DENEMELER.write_text(json.dumps([{"ad": ad, "is": is_, "sahne": n, "tohum": 7 + n, "metin": f"{ad} {OLAY}"} for ad, is_, n in (
+        ("yer", "abcd1234", 1), ("eski", "yok00000", 0), ("fazla", "abcd1234", 2), ("tempo", "abcd1234", 0))]))
+    return kurulum
 
 
-def test_kurulumdan_sonra_uretim_yolu_iki_metinle_denenir(kurulum, tmp_path, monkeypatch):
-    """İlk gerçek videodan önce üretimin programı kartta bir kez koşar; arşive solda bugünkü, sağda kamerası başa alınmış metnin klipleri gider."""
+def test_denenecek_metinler_sakli_kareden_bir_kez_cizilir(denenecek, tmp_path, capsys):
+    """Metin üretime alınmadan önce biten videonun karesiyle denenir; karesi silinmiş olan atlanır, liste değişmedikçe bir daha koşmaz."""
     if not shutil.which("ffmpeg"):
         pytest.skip("ffmpeg yok")
-    monkeypatch.setattr(cosmos, "CIKTI", str(tmp_path))
-    liste, komutlar = _sakla(kurulum, tmp_path), []
-    isler = json.loads(liste.read_text())
-    assert [(i["tohum"], Path(i["kare"]).read_bytes(), Path(i["yol"]).name, i["metin"].startswith(CEKIM)) for i in isler] == [
-        (t, bytes([t - 7]), f"{ad}_{n:02d}.mp4", ad == "basta") for n, t in enumerate((7, 10, 11, 12)) for ad in ("duz", "basta")]       # kamerasız ve kareden sürmeyen sahne girmez
+    komutlar = []
 
     def kos(komut, sure, ortam):
-        komutlar.append((*komut[2:], ortam["HF_HUB_OFFLINE"]))
+        komutlar.append(komut[2])
         if komut[2] == "indir":
-            kurulum.isaret.write_text(cosmos.SURUM)
+            denenecek.isaret.write_text(cosmos.SURUM)
             return 0
-        assert sure >= cosmos.DENEME_SN and os.path.exists(komut[-1])                # ses bekletmez: "ses bitti" dosyası zaten var
-        for i in json.loads(Path(komut[4]).read_text()):
-            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color={'red' if 'duz' in i['yol'] else 'blue'}:s=36x64:r=24:d=0.25", i["yol"]], check=True)
+        isler = json.loads(Path(komut[4]).read_text())
+        assert sure == cosmos.DENEME_SN and os.path.exists(komut[-1]) and ortam["MERT_KLIP_DENETIMI"] == "0"       # ses bekletmez, kusurlu klip yeniden çizilmez
+        assert [(i["metin"].split()[0], i["tohum"], Path(i["kare"]).read_bytes()) for i in isler] == [("yer", 8, b"\1"), ("tempo", 7, b"\0")]
+        for i, renk in zip(isler, ("red", "blue")):
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color={renk}:s=36x64:r=24:d=0.25", i["yol"]], check=True)
         return 0
-    assert cosmos.kur("7", kos) == 0 and komutlar == [("indir", "0"), ("ciz", "--isler", str(liste), "--ses-bitti", str(liste), "1")]
-    video, = tmp_path.glob("otonom_kiyas_*_kamera_720p60.mp4")
+    assert cosmos.kur("7", kos) == 0 and komutlar == ["indir", "ciz"] and "eski denenmiyor" in (cikti := capsys.readouterr().out) and "fazla denenmiyor" in cikti
+    video, = tmp_path.glob("otonom_kiyas_*_metin_720p60.mp4")
     kare = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
-    kare = np.frombuffer(kare, np.uint8).reshape(-1, 64, 72, 3)
-    assert len(kare) == 24 and (kare[:, :, 4:32, 0] > 200).all() and (kare[:, :, 40:68, 2] > 200).all()
-    assert not liste.parent.exists() and not list(tmp_path.glob("*.yarim*"))
-    assert cosmos.kur("7", kos) == 0 and len(komutlar) == 2                       # bir kez
-    _sakla(kurulum, tmp_path)
-    assert not liste.exists()                                                     # kurulduktan sonra kare ayrılmaz
+    kare = np.frombuffer(kare, np.uint8).reshape(-1, 64, 36, 3)
+    assert len(kare) == 12 and (kare[:6, :, :, 0] > 200).all() and (kare[6:, :, :, 2] > 200).all()          # listedeki sırayla
+    assert not (denenecek.yer / "son").exists() and not list(tmp_path.glob("*.yarim*"))
+    assert cosmos.kur("7", kos) == 0 and len(komutlar) == 2
+    liste = json.loads(cosmos.DENEMELER.read_text())
+    cosmos.DENEMELER.write_text(json.dumps(liste[1:2]))
+    assert cosmos.kur("8", kos) == 0 and len(komutlar) == 2 and not cosmos._liste_ozeti()                   # hiçbirinin karesi yok: kart açılmaz, bir daha sorulmaz
+    for bos in ("[]", "bozuk"):
+        cosmos.DENEMELER.write_text(bos)
+        assert cosmos.kur("9", kos) == 0 and len(komutlar) == 2
 
 
-def test_deneme_sureye_sigmazsa_sonrakine_kalir_iki_kez_duserse_birakilir(kurulum, tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cosmos, "CIKTI", str(tmp_path / "yok"))
-    liste, komutlar, saat = _sakla(kurulum, tmp_path), [], [0.0]
+def test_deneme_sureye_sigmazsa_sonrakine_kalir_iki_kez_duserse_birakilir(denenecek, monkeypatch, capsys):
+    komutlar, saat = [], [0.0]
     monkeypatch.setattr(cosmos.time, "monotonic", lambda: saat[0])
 
     def kos(komut, sure, ortam):
         komutlar.append(komut[2])
         saat[0] += 1500 if komut[2] == "indir" else 100
-        kurulum.isaret.write_text(cosmos.SURUM)
+        denenecek.isaret.write_text(cosmos.SURUM)
         return int(komut[2] == "ciz" and len(komutlar) < 3)
-    assert cosmos.kur("7", kos) == 0 and komutlar == ["indir"] and liste.exists()
+    assert cosmos.kur("7", kos) == 0 and komutlar == ["indir"]
     assert cosmos.kur("8", kos) == 1 and komutlar == ["indir", "ciz"] and cosmos.hazir()
     assert cosmos.kur("9", kos) == 1 and "deneme videosu birleşmedi" in capsys.readouterr().out          # klip çıkmadı
     assert cosmos.kur("10", kos) == 0 and len(komutlar) == 3 and "2 kez düştü" in capsys.readouterr().out
 
 
-def test_kare_ayrilamazsa_video_dusmez(kurulum, tmp_path, capsys):
-    cosmos.sakla([{"metin": CEKIM + OLAY, "kare": str(tmp_path / "yok.png"), "yol": "x"}])
-    cosmos.sakla([{"metin": f"{OLAY} {CEKIM}", "kare": str(tmp_path / "yok.png"), "yol": "x"}])
-    assert "FileNotFoundError" in capsys.readouterr().out and not (kurulum.yer / "son" / "deneme.json").exists()
+def test_depodaki_deneme_listesi_gecerli():
+    liste = json.loads(cosmos.DENEMELER.read_text(encoding="utf-8"))
+    assert len(liste) <= 6 and all({"ad", "is", "sahne", "tohum", "metin"} == set(x) and "<AUDCAP>" in x["metin"] for x in liste)        # altı klip ~5 dakika
 
 
 def test_kurulum_iki_kez_duserse_ucuncu_baslamaz(kurulum, capsys):
