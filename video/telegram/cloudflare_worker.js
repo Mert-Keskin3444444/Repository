@@ -3995,10 +3995,10 @@ const SONUC = K.u`(?<!\p{L})(?:kurtarıldı|kurtuldu|kurtardı|kurtarıyor|başa
 const sonucDer = (b) => SONUC.test(b.toLocaleLowerCase("tr")) && !/(?<!\p{L})(?:neden|nasıl|niye|niçin|kim|hangi)(?!\p{L})/u.test(b.toLocaleLowerCase("tr"));
 const baslikKusuru = (b, kurgu, konu = "") => (b.length < BASLIK_MIN ? KISA_BASLIK : b.length > 60 && b.endsWith("…") ? KESIK_BASLIK : sonucDer(b) || finaliSoyler(b, kurgu, konu) ? SONU_SOYLEYEN : BEYLIK_BASLIK.test(b.toLocaleLowerCase("tr")) ? BEYLIK_BASLIKLI : "");
 // "Yüksek Taş Yokuşunda Sırtındaki Sır" (2 Ocak 15:00): düzeltme turları susunca her videoya uyan başlık yayına çıktı, oysa yazarın öteki iki önerisi sağlamdı.
-// Başlık hâlâ kusurluysa yazarın sağlam önerisi, o da yoksa açılış cümlesi başlık olur; hiçbiri tutmazsa başlık kalır.
+// Başlık hâlâ kusurluysa yazarın sağlam önerisi geçer; sağlam öneri yoksa başlık kusuruyla birlikte kalır, Mert uyarıyı görür.
 const yedekBaslik = (baslik, adaylar, sozler, konu, kurgu, oncekiler = []) => {
   if (!baslikKusuru(baslik, kurgu, konu)) return baslik;
-  const uygun = [...(Array.isArray(adaylar) ? adaylar : []), sozler[0]].map((x) => temizBaslik(x).replace(/[.!…]+$/, "")).filter((x) => x.length <= BASLIK_ENCOK && !baslikKusuru(x, kurgu, konu) && ilgiliKapak(x, `${konu} ${sozler.join(" ")}`) && !benzeyen(x, oncekiler, konu));
+  const uygun = (Array.isArray(adaylar) ? adaylar : []).map((x) => temizBaslik(x).replace(/[.!…]+$/, "")).filter((x) => x.length <= BASLIK_ENCOK && !baslikKusuru(x, kurgu, konu) && ilgiliKapak(x, `${konu} ${sozler.join(" ")}`) && !benzeyen(x, oncekiler, konu));
   return uygun.find((x) => !duzBaslik(x)) || uygun[0] || baslik;
 };
 // Baştan sona büyük harfli başlık bağırır; özel adlar kaybolmasın diye her sözcük büyük harfle başlar.

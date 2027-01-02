@@ -4123,6 +4123,6 @@ test("sırtta taşınan köpeğin tasması tutulmaz, eller köpeği tutar; yere 
 
 test("konuda ayağı incinen hayvan her sahnede sargılı çizilir, sargı tarifin başındadır ve kısaltılınca düşmez (2 Ocak 15:00 videosu)", () => {
   const KONU = "Genç veteriner ayağı incinen köpeği sırtında taşıyarak dik yokuşu çıkar";
-  assert.match(yaraliHayvan(KOPEKLI(), KONU).ikinci.tarif, /^a medium-sized, golden-furred, three-year-old Labrador Retriever with a clean white bandage around its front left paw, /);
+  assert.match(yaraliHayvan(KOPEKLI(), KONU).ikinci.tarif, /^a medium-sized, golden-furred, three-year-old Labrador Retriever with a clean white bandage around its front left paw$/);
   for (const k of ["Genç veteriner köpeği sırtında taşıyor", "Veteriner ayağı incinen köpeğin ayağını sarıyor", "Ayağı burkulan çocuk köpeğiyle eve dönüyor", "Kız yolda ayağı incinen köpeği buluyor"]) assert.equal(yaraliHayvan(KOPEKLI(), k).ikinci.tarif, KOPEKLI().ikinci.tarif, k);
 });

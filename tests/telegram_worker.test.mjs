@@ -4133,14 +4133,14 @@ test("son okuma yalnız kusurlu sözü değiştirir; yeni kusur getiren ya da sa
   assert.equal(await son("Robot kapıyı açtı ve kardeşine sımsıkı sarıldı!"), "Robot kapıyı açtı ve kardeşine sımsıkı sarıldı!");
 });
 
-test("düzeltme turları susunca her videoya uyan başlığın yerine yazarın sağlam önerisi, o da yoksa açılış cümlesi geçer (2 Ocak 15:00 videosu)", async () => {
+test("düzeltme turları susunca her videoya uyan başlığın yerine yazarın sağlam önerisi geçer, öneri yoksa uyarı kalır (2 Ocak 15:00 videosu)", async () => {
   const yaz = async (ek) => { const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : { ...paket(6), ...ek }) }); await zaman(b); return havuz(b).liste[0].paket; };
   const BOZUK = "Ormandaki Kapının Ardındaki Büyük Sır";
   const a = await yaz({ baslik: BOZUK, baslik_adaylari: [BOZUK, "Denizdeki kaptan pusulasını neden attı?", "Ormandaki robot kapıya neden fener tutuyor?"] });
   assert.equal(a.baslik, "Ormandaki robot kapıya neden fener tutuyor?", "konuyla ilgisiz öneri alınmaz");
   assert.ok(!a.kusurlar.some((k) => /beylik başlık/.test(k))); assert.equal(a.ham.baslik, a.baslik);
   const b = await yaz({ baslik: BOZUK, baslik_adaylari: undefined });
-  assert.equal(b.baslik.toLocaleLowerCase("tr"), b.sahneler[0].seslendirme.replace(/[.!…]+$/, "").toLocaleLowerCase("tr"));
+  assert.equal(b.baslik, BOZUK); assert.ok(b.kusurlar.some((k) => /beylik başlık/.test(k)));
   assert.equal((await yaz({ baslik_adaylari: ["Ormandaki robot kapıya neden fener tutuyor?"] })).baslik, paket(6).baslik, "sağlam başlık değişmez");
 });
 
