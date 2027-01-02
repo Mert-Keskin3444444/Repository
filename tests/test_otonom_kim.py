@@ -1979,3 +1979,76 @@ def test_agzindaki_mektup_degil_kursun_harftir():
     assert "with the lead letter block between her teeth" in son, son
     son = cizilir(f"{bas} Key object: the letter, a folded yellow letter with a red seal. She crawls out with the letter between her teeth. ||| {bas} She climbs onto the stool.").split(" ||| ")[0]
     assert "with the letter between her teeth" in son, son
+
+
+def test_taranan_sac_adamin_degil_keman_yayinindir():
+    """"He holds the stick over the flame ... He combs the white hair ... He draws the bow across his own forearm" (yay ustası, 2 Ocak): adam kendi saçını tarıyor, son karede okçu yayı çiziliyordu."""
+    bas = "A man in his fifties, hollow cheeks, grey ponytail, wearing a black turtleneck, a leather apron, and grey jeans. A narrow violin bow workshop, bundles of horsehair, and a gas flame."
+    yay = "Key object: the bow, a dark wooden violin bow with an ivory tip."
+    son = cizilir(f"{bas} He holds the stick over the flame and bends it against his knee. ||| {bas} He combs the white hair and ties it with a red thread. ||| {bas} {yay} He draws the bow across his own forearm.").split(" ||| ")
+    assert "the stick of the violin bow" in son[0] and yay in son[0], son[0]
+    assert "combs the white hair of the violin bow" in son[1], son[1]
+    assert "draws the violin bow across" in son[2], son[2]
+
+
+def test_pastaya_yazilan_ad_ve_mumu_kulakligin_fincani():
+    """"He squeezes a name onto it ... He lights the candle" (gemi aşçısı), "the cup slides off her head" (radyo teleskobu, 2 Ocak): pasta karede yoktu, kafasından çay fincanı kayıyordu."""
+    bas = "A man in his thirties, close-cropped hair, wearing a white chef's jacket, a blue headscarf, and black trousers. A cramped ship's galley, swinging ladles, and a round porthole."
+    pasta = "Key object: the cake, a small round cake with one candle."
+    son = cizilir(f"{bas} {pasta} The ship leans, and the cake slides along the counter. ||| {bas} He squeezes a name onto it, letter by letter. ||| {bas} He lights the candle and shields it with his palm.").split(" ||| ")
+    assert "a name onto the cake" in son[1] and pasta in son[1], son[1]
+    assert "the candle on the cake" in son[2] and pasta in son[2], son[2]
+    bas = "A woman in her forties, strong jaw, shaved head, wearing an orange jumpsuit and white sneakers. A radio telescope control room, old screens, and a wide window."
+    kulaklik = "Key object: the headphones, large old black headphones with a coiled cord."
+    son = cizilir(f"{bas} She presses one ear cup closer and lifts a finger. ||| {bas} She pulls the cord so far that the cup slides off her head. ||| {bas} {kulaklik} She takes the headphones off.").split(" ||| ")
+    assert "one ear cup of the headphones" in son[0] and kulaklik in son[0], son[0]
+    assert "the ear cup slides off her head" in son[1], son[1]
+
+
+def test_kartalin_biraktigi_caydanlik_devrilen_peynir():
+    """"The eagle snatches the kettle. ||| It lands on the wall and lets go. The woman catches it" (Hive), "The nun puts out her foot, and it tips over and spins" (Évora, 2 Ocak)."""
+    bas = "A woman of thirty-five, wind-burned cheeks, two black braids, wearing a turquoise padded coat, a wide orange belt, and brown felt boots. A dusty bazaar street in old Khiva, clay walls, and a tall blue minaret."
+    kartal, cay = "Second character: the eagle, a big brown eagle with a leather hood.", "Key object: the kettle, a dented copper kettle."
+    son = cizilir(f"{bas} {kartal} {cay} The eagle shoots down and snatches the kettle by its handle. ||| {bas} {kartal} It lands on the wall and lets go. The woman catches it against her chest.").split(" ||| ")[1]
+    assert "The eagle lands on the wall and lets go of the kettle. The woman catches the kettle against her chest." in son and cay in son, son
+    bas = "A man in his fifties, white stubble, wearing a straw hat, a blue work shirt, grey trousers, and green rubber boots. A cobbled square in old Évora, whitewashed arches, and a stone fountain."
+    rahibe, peynir = "Second character: the nun, a short nun of seventy with round glasses, wearing a black habit and a white veil.", "Key object: the cheese, a big yellow wheel of cheese."
+    son = cizilir(f"{bas} {peynir} The cheese rolls off the cart and hops over the cobbles. ||| {bas} {rahibe} The nun puts out her foot, and it tips over and spins.").split(" ||| ")[1]
+    assert "puts out her foot, and the cheese tips over and spins" in son and peynir in son, son
+
+
+def test_adi_anilmayan_torun_zamirinden_bilinir():
+    """"The samurai throws his head back and laughs, and she climbs on his back" (1651'de samuray, keşiş ve torunu, 2 Ocak): kızın adı o sahnede hiç geçmiyordu."""
+    bas = "An old samurai of seventy, one blind eye, thin white topknot, wearing a faded indigo kimono, grey hakama trousers, and straw sandals. A mountain temple courtyard in 1651, a huge bronze bell, and a raked gravel garden."
+    kesis, kiz = "Second character: the monk, a young shaven monk of twenty, wearing a saffron robe.", "Third character: the granddaughter, a girl of six with a red ribbon, wearing a padded blue kimono."
+    son = cizilir(f"{bas} {kesis} {kiz} The granddaughter steps over the branch. ||| {bas} {kesis} {kiz} The monk swings the beam. The samurai throws his head back and laughs, and she climbs on his back. "
+                  "Medium wide shot, side view, slow dolly-in, all three of them whole in the frame.").split(" ||| ")[1]
+    assert "and the granddaughter climbs on his back" in son, son
+
+
+def test_saatin_kollari_insan_eli_degil_radyodaki_kadin_karede_degil():
+    """"He closes the lid. The hands begin to move" (saatçi), "A woman's voice reads names" (kulübede radyo dinleyen balıkçı, 2 Ocak): karede kopuk eller ve kulübede bir kadın çiziliyordu."""
+    bas = "A man in his sixties, bushy white eyebrows, wearing a brown cardigan, a white shirt, and grey trousers. A small clock repair counter, trays of tiny gears, and a brass lamp."
+    saat = "Key object: the alarm clock, a round red alarm clock with two bells."
+    son = cizilir(f"{bas} {saat} He shakes the clock next to his ear. ||| {bas} He closes the lid. The hands begin to move, rattling softly.").split(" ||| ")[1]
+    assert "The hands of the alarm clock begin to move" in son and saat in son, son
+    son = cizilir(f"{bas} {saat} He shakes the clock next to his ear. ||| {bas} A woman's voice reads names, one after another. His spoon stops over the soup.").split(" ||| ")[1]
+    assert "A voice reads names, one after another." in son and "woman" not in son, son
+    radyo = "Key object: the radio, a small old transistor radio with a broken antenna."
+    son = cizilir(f"{bas} {radyo} He turns the radio toward the window. ||| {bas} A woman's voice reads names, one after another.").split(" ||| ")[1]
+    assert "A voice from the radio reads names" in son, son
+
+
+def test_ipi_cigneyen_lama_ve_gaydasini_calan_adam():
+    """"The llama chews on the string" (Cusco'da koli), "It shoots between his legs and has the sausage ... plays them something slow" (Edinburgh'da tilki, 2 Ocak): koli, tilki ve gayda karede yoktu."""
+    bas = "A man of twenty-five, round face, wearing a red poncho, brown trousers, and leather sandals. A stone stairway in old Cusco, Inca walls, and wooden balconies."
+    lama, koli = "Second character: the llama, a white llama with a red tassel in each ear.", "Key object: the parcel, a square brown parcel tied with string."
+    son = cizilir(f"{bas} {lama} The llama blocks the stairs and chews on the string. ||| {bas} {lama} {koli} The parcel bounces down the steps.").split(" ||| ")[0]
+    assert "chews on the string of the parcel" in son and koli in son, son
+    bas = "A woman in her forties, freckled, flaming red hair in a knot, wearing a green waxed jacket, a tweed skirt, and brown boots. A steep alley in old Edinburgh, wet cobblestones, and iron lamps."
+    gaydaci, tilki = "Second character: the piper, a stout man of sixty with a red nose, wearing a tartan kilt and a black jacket.", "Third character: the fox, a skinny red fox with a white tail tip."
+    kadraj = "Medium wide shot, side view, slow dolly-in, all three of them whole in the frame."
+    son = cizilir(f"{bas} {gaydaci} {tilki} The fox sniffs at the piper. ||| {bas} {gaydaci} {tilki} It shoots between his legs and has the sausage. He spins around twice, and his kilt spins with him. The woman closes her umbrella. {kadraj} ||| "
+                  f"{bas} {gaydaci} {tilki} They find it on the cathedral steps with three cubs. The piper lowers his fists. He sits down on the lowest step and plays them something slow. {kadraj}").split(" ||| ")
+    assert "The fox shoots between his legs" in son[1] and "The piper spins around twice" in son[1], son[1]
+    assert "They find the fox on the cathedral steps with three cubs" in son[2] and "plays them something slow on the bagpipes" in son[2], son[2]

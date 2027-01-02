@@ -690,6 +690,9 @@ _ONUN_UZVU = re.compile(r"(?:\b(?:under|beneath|behind|around|from|between|again
                         r"fur|whiskers|wings?|beak|horns?|tail|trunk|tusks?|belly|ribs|ears?)\b", re.I)
 
 
+_YAVRUSUYLA = (r"\b(finds?|sees?|spots?|discovers?)\s+it\b(?=[^.]*\bwith\s+(?:its|two|three|four|five|a\s+litter\s+of)\s+(?:(?:small|tiny|little|hungry|sleeping)\s+)?(?:cubs|pups|puppies|kittens|chicks|foals|lambs|calves|ducklings|goslings|babies|young)\b)")
+
+
 def yalniz_zamirli(metin: str) -> str:
     """"The boy offers the meat with trembling fingers. At last it eats" (kartal, 2 Ocak): filmin tek hayvanı sahnede yalnız "it" diye geçince tarifi yazılmıyor, kare iki kişiyle bir et parçası oluyordu."""
     from otonom_denetci import _TUM_HAYVAN
@@ -738,6 +741,11 @@ def yalniz_zamirli(metin: str) -> str:
                 f"character: {ad}," in x for y in sahneler[max(0, i - 1):i + 2] for x in y) and _tarifi_gelsin(c, ad, yanlar[ad], ortak):
             n = olay[0] + 1
             c[n] = f"{c[n][:m.start(1)]}{'The' if m[1][0] == 'I' else 'the'} {yalin}'s{c[n][m.end(1):]}"
+            continue
+        # "They find it on the cathedral steps with three cubs" (Edinburgh'da tilki, 2 Ocak): yavrusuyla bulunan, filmin tek hayvanıdır
+        if (n := next((n for n in olay if re.search(_YAVRUSUYLA, c[n], re.I)), None)) is not None:
+            n += _tarifi_gelsin(c, ad, yanlar[ad], ortak)
+            c[n] = re.sub(_YAVRUSUYLA, rf"\1 the {yalin}", c[n], count=1, flags=re.I)
             continue
         # başka bir hayvan anılıyorsa "it" odur
         if any(y in _TUM_HAYVAN for n in olay for y in re.findall(r"[a-z]+", c[n].lower())):
