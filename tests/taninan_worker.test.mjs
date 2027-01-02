@@ -401,3 +401,10 @@ test("1700'den önceki filmde gömlek baştan geçirilir, ayakkabı bağcıksız
   for (const [konu, k] of [["samuray", "A man wearing a navy cotton tunic with a high collar, leather shoes"], ["yaşlı balıkçı", "A man wearing a gray wool tunic, brown leather shoes"], ["1850'de londra", "A man wearing a wool jacket, brown leather shoes"], ["ortaçağda bir demirci", "A man wearing a leather tunic, brown leather boots"]]) assert.equal(film(konu, k).karakter, k, konu);
   assert.match(cagGorunumu("kara veba"), /düğme, cep, bağcık ve kol saati yoktur/); for (const k of ["samuray", "1850'de londra", "yaşlı balıkçı"]) assert.doesNotMatch(cagGorunumu(k), /bağcık ve kol saati/, k);
 });
+
+test("çağ ile olay satırı aynı yeri anlatır: Pers kralı masal şatosunda, Kubilay çadırda, Timur savaş alanında, saba kraliçesi şatoda çıkmaz (82. paket)", () => {
+  for (const [k, soz] of [["kral darius ve aslan", /^antik Pers/], ["kral dareios", /^antik Pers/], ["kubilay han", /^1280 dolayı Çin/], ["timur", /^1400 dolayı Semerkant/], ["timur ordusuyla ankara savaşı", /^1402 Anadolu/], ["ankara savaşı yıldırım", /^1402 Anadolu/], ["ilk imparator", /^MÖ 220 Çin/], ["herostratos", /^MÖ 550 Efes/], ["parşömen", /^antik Bergama/],
+    ["kraliçe saba", /^kutsal kişinin kendisi hiçbir karede çizilmez/], ["saba melikesi", /^kutsal kişinin kendisi/], ["terracotta ordusu", /çömlek atölyesi/], ["kral ve soytarı", /^masal çağı/]]) assert.match(cagi(k)?.gorunum || "", soz, k);
+  for (const k of ["kubilay adında bir çocuk", "timur dede satranç oynuyor", "sabah kahvesi", "parşömen kağıda harita çizen çocuk"]) assert.equal(cagi(k)?.gorunum || "", "", k);
+  assert.doesNotMatch(cagi("napolyon").gorunum, /beyaz ata biner/); // Alp geçidinde katırın sırtındadır
+});

@@ -1905,9 +1905,8 @@ test("ünlü tarih konuları gerçek olayını gösterir; adı taşıyan kişi, 
   // Eskiden satırsızdılar, yunus balığı ya da genel bir satır almasınlar diye; şimdi kendi satırları var.
   for (const [konu, bas] of [["Yunus Emre odun taşır", "Yunus Emre ormanda"], ["Fransız Devrimi Paris", "Kalabalık taş"], ["Kartalın sırtında uçan çocuk", "Kuş at kadar"]]) assert.ok(konununIsi(konu).startsWith(bas), konu);
   for (const k of ["ilk paramı kazandım", "para kazanan çocuk"]) assert.equal(konununIsi(k), "", k);
-  // Peygamberin yüzü çizilmez: Nuh satırındaki gibi uzaktan ve arkadan görünür.
-  assert.match(konununIsi("hz. süleyman"), /yalnız uzaktan ve arkadan/);
-  assert.match(konununIsi("kraliçe saba"), /Yüzü görünmeyen hükümdar/);
+  // Kutsal kişi hiçbir karede çizilmez (taninan.js): satır onu uzaktan ya da arkadan da göstermez.
+  for (const k of ["hz. süleyman", "kraliçe saba", "nuh'un gemisi"]) { assert.ok(konununIsi(k), k); assert.doesNotMatch(konununIsi(k), /hükümdar|yaşlı adam|arkadan|uzaktan görünür/i, k); }
 });
 
 test("kedi ile köpek aynı kutuyu paylaşamayınca yağmur ikisini yan yana getirir (372. deneme)", () => {
