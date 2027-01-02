@@ -747,6 +747,12 @@ def yalniz_zamirli(metin: str) -> str:
             n += _tarifi_gelsin(c, ad, yanlar[ad], ortak)
             c[n] = re.sub(_YAVRUSUYLA, rf"\1 the {yalin}", c[n], count=1, flags=re.I)
             continue
+        # "The boy sits on the overturned crate and feeds it with the last one" (Bergen'de fok, 2 Ocak): beslenen sandık değil filmin tek hayvanıdır
+        if (n := next((n for n in olay if re.search(r"\bfeeds\s+it\b(?!\s+(?:into|through|to|back)\b)", c[n], re.I) and not re.search(rf"\b{re.escape(yalin)}\b", c[n], re.I)), None)) is not None:
+            n += _tarifi_gelsin(c, ad, yanlar[ad], ortak)
+            balik = re.search(r"\b(fish|carrots?|apples?|bread|figs?|nuts?|bananas?|berries|cookies?)\b", " ".join([*(x for x in (sahneler[i - 1] if i else []) if _olay_mi(x, ortak)), *c[:n]]), re.I)
+            c[n] = re.sub(r"\bfeeds\s+it\b(\s+with\s+the\s+last\s+one\b)?", lambda m: f"feeds the {yalin}" + (f" with the last {balik[1].lower()}" if m[1] and balik else m[1] or ""), c[n], count=1, flags=re.I)
+            continue
         # başka bir hayvan anılıyorsa "it" odur
         if any(y in _TUM_HAYVAN for n in olay for y in re.findall(r"[a-z]+", c[n].lower())):
             continue
@@ -1535,4 +1541,22 @@ def kilidin_kapisi(metin: str) -> str:
             if yeni != c[n]:
                 c[n] = yeni
                 break
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+_GECMISTE = re.compile(r"(?:\s+of\s+something)?\s+(?:(?:that|which)\s+)?(?:his|her|their)\s+(?:late\s+|dead\s+|own\s+)?(mother|father|grandmother|grandfather|wife|husband|brother|sister|teacher|son|daughter|mom|dad)\s+"
+                       r"(?:once\s+|always\s+|had\s+|used\s+to\s+|never\s+)*(?:hummed|sang|sung|made|taught|gave|left|wrote|written|built|sewed|sewn|knitted|baked|loved|played|carved|wore|worn|told|bought|painted|planted|hum|sing|make|play|tell|wear|bake)\b"
+                       r"(?:\s+(?:him|her|them|behind|for\s+(?:him|her|them)))?(?=\s*(?:[.,;!]|$)|\s+(?:and|as|while|when|until)\b)", re.I)
+
+
+def gecmisteki_kisi(metin: str) -> str:
+    """"She plays three notes of something her mother hummed" (arp onaran İrlandalı nine, 2 Ocak): eskiden mırıldanan anne karede değildir, adı geçince yanına bir kadın çiziliyor ve kişi sorusu düşüyordu."""
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    kisiler = " ".join([sahneler[0][0].split(",")[0], *yanlar]).lower()
+    for c in sahneler:
+        for n, x in enumerate(c):
+            if _olay_mi(x, ortak):
+                c[n] = _GECMISTE.sub(lambda m: m[0] if re.search(rf"\b{m[1].lower()}\b", kisiler) else "", x)
     return " ||| ".join(" ".join(c) for c in sahneler)

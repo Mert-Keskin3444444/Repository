@@ -2052,3 +2052,93 @@ def test_ipi_cigneyen_lama_ve_gaydasini_calan_adam():
                   f"{bas} {gaydaci} {tilki} They find it on the cathedral steps with three cubs. The piper lowers his fists. He sits down on the lowest step and plays them something slow. {kadraj}").split(" ||| ")
     assert "The fox shoots between his legs" in son[1] and "The piper spins around twice" in son[1], son[1]
     assert "They find the fox on the cathedral steps with three cubs" in son[2] and "plays them something slow on the bagpipes" in son[2], son[2]
+
+
+def test_bicakla_cizilen_goz_kadinin_degil_maskenindir():
+    """"She scratches the second eye with the tip of the knife ... A thin red line runs over the cheek" (ağaç maske oyan kadın, 2 Ocak): kadın bıçakla kendi gözünü çiziyor, yanağından kan akıyordu."""
+    bas = "A woman in her fifties, wide cheekbones, grey braid, wearing a sealskin parka, a knitted hat, and fur mittens. A snow shelter at night, a stone lamp, and a pile of furs."
+    maske = "Key object: the mask, a carved driftwood mask with one eye."
+    son = cizilir(f"{bas} She rubs seal oil into the wood with her thumb. ||| {bas} She scratches the second eye with the tip of the knife. The blade slips. A thin red line runs over the cheek. ||| "
+                  f"{bas} {maske} She holds the mask in front of her face.").split(" ||| ")
+    assert "into the mask with her thumb" in son[0] and maske in son[0], son[0]
+    assert "the second eye of the mask" in son[1] and "over the cheek of the mask" in son[1] and maske in son[1], son[1]
+
+
+@pytest.mark.parametrize("esya, once, sonra, yeni", [
+    ("the wrench, a long steel wrench", "She sets the wrench on the bolt.", "The bolt gives with a crack. She keeps turning, slower now.", "She keeps turning the wrench, slower now."),
+    ("the brush, a thick ink brush with a bamboo handle", "She loads the brush and holds it above the paper skin.", "She pulls a single black stroke around the curve without lifting her hand.", "a single black stroke with the brush around the curve"),
+    ("the dough, a soft round ball of white dough", "She throws the dough once above her head and catches it on her knuckles. A hole opens. She closes it with two fingers.", "She lays it over the cushion and presses it against the hot wall.",
+     "She lays the dough over the cushion")])
+def test_isi_suren_alet_ve_hamur_sonraki_sahnede_de_karede(esya, once, sonra, yeni):
+    """Asansör ustasının anahtarı, fenercinin fırçası, tandırcının hamuru (2 Ocak): iş sürüyor, eşya karede yoktu."""
+    bas = "A woman in her thirties, curly ponytail, wearing a navy jumpsuit, a tool belt, and brown boots. A narrow workshop, thick steel cables, and a huge wheel."
+    son = cizilir(f"{bas} Key object: {esya}. {once} ||| {bas} {sonra}").split(" ||| ")[1]
+    assert yeni in son and f"Key object: {esya}." in son, son
+
+
+def test_akintinin_goturdugu_legende_yavru_vardir():
+    """"The puppy drifts past in the basin. ||| The current pulls it around the corner" (Hanoi'de sel, 2 Ocak)."""
+    bas = "A woman of nineteen, long black hair, wearing a white school dress, a grey raincoat, and brown sandals. A flooded street in old Hanoi, yellow shop houses, and tangled vines."
+    yavru, legen = "Second character: the puppy, a small brown puppy with white paws.", "Key object: the basin, a large blue plastic basin."
+    son = cizilir(f"{bas} {yavru} {legen} The puppy drifts past in the basin and barks at the rain. ||| {bas} {yavru} The current pulls it around the corner. The woman throws her raincoat over the vine.").split(" ||| ")[1]
+    assert "The current pulls the basin with the puppy in it around the corner" in son and legen in son, son
+
+
+def test_eski_olan_yabanci_degil_ressamin_elidir():
+    """"The boy slides his own hand under the old one", "dips the boy's thumb in the blue" (Mısır'da duvar ressamı ve çırağı, 2 Ocak)."""
+    bas = "A boy of eight, thin, shaved head, wearing a short white linen kilt and a blue bead bracelet. A tomb chamber in ancient Egypt, high walls, and small oil lamps."
+    ressam = "Second character: the painter, a lean man of sixty with shaking hands, wearing a long white kilt and a reed belt."
+    son = cizilir(f"{bas} {ressam} The painter's hand shakes, and the line runs off. The boy slides his own hand under the old one. ||| {bas} {ressam} The painter dips the boy's thumb in the blue and presses it into the corner.").split(" ||| ")
+    assert "under the painter's hand" in son[0], son[0]
+    assert "the boy's thumb in the blue paint and presses" in son[1], son[1]
+
+
+def test_ascinin_verdigi_kisi_asci_degil_kacak_kizdir():
+    """"The captain hangs the compass around her neck. The cook gives her the biggest spoon" (1715'te korsan, 2 Ocak): iki kadından hangisi olduğu yazmıyordu."""
+    bas = "An old pirate captain of sixty-six, grey dreadlocks, wearing a faded purple coat, a red sash, and black boots. The deck of a wooden ship in 1715, a broken mast, and coils of rope."
+    asci, kiz = "Second character: the cook, a round woman of fifty, wearing a stained apron over a grey dress.", "Third character: the stowaway, a girl of ten with cropped hair, wearing an oversized sailor shirt."
+    son = cizilir(f"{bas} {asci} {kiz} The cook pulls the stowaway out of a barrel. ||| {bas} {asci} {kiz} The captain hangs the compass around her neck. The cook gives her the biggest spoon. "
+                  "Medium wide shot, side view, slow dolly-in, all three of them whole in the frame.").split(" ||| ")[1]
+    assert "around the stowaway's neck. The cook gives the stowaway the biggest spoon." in son, son
+
+
+def test_ilk_cumlede_it_denen_esya_adiyla_yazilir():
+    """"He squeezes it slowly over the bucket" (sünger avcısının ilk sahnesi) ve "He trims the edges with curved scissors, turning it like a loaf" (2 Ocak): sünger iki karede de yoktu."""
+    bas = "A man in his fifties, curly grey hair, wearing an open denim shirt, rope sandals, and rolled white trousers. A sponge diver's shed, shelves, and an old brass helmet."
+    sunger = "Key object: the sponge, a big dripping yellow sea sponge."
+    son = cizilir(f"{bas} He squeezes it slowly over the bucket. Grey water runs out. ||| {bas} He trims the edges with curved scissors, turning it like a loaf. ||| {bas} {sunger} He presses the sponge against his cheek.").split(" ||| ")
+    assert "He squeezes the sponge slowly over the bucket" in son[0] and sunger in son[0], son[0]
+    assert "the edges of the sponge with curved scissors" in son[1] and sunger in son[1], son[1]
+
+
+def test_eskiden_mirildanan_anne_karede_degildir():
+    """"She plays three notes of something her mother hummed" (arp onaran nine, 2 Ocak): yanına bir kadın çiziliyordu; filmde annesi varsa söz kalır."""
+    bas = "A woman in her sixties, pale blue eyes, a long white plait, wearing a cream jumper and a brown wool skirt. A cottage kitchen, a turf fire, and a stone floor."
+    son = cizilir(f"{bas} She plays three notes of something her mother hummed. ||| {bas} She smiles at the song her father sang, and the fire leans in.").split(" ||| ")
+    assert "She plays three notes." in son[0] and "mother" not in son[0], son[0]
+    assert "She smiles at the song, and the fire" in son[1], son[1]
+
+
+def test_yumurtadaki_atli_resimdir_duvardaki_golgesidir():
+    """"A horseman appears under the tip, no bigger than a grain of rice. ||| The riders begin to gallop over the wall" (minyatürcü kadın, 2 Ocak): odaya gerçek bir atlı çiziliyordu."""
+    bas = "A woman in her forties, strong nose, black curls, wearing a grey smock, blue jeans, and white sneakers. A miniature painter's studio, tiny pots of colour, and a low desk."
+    yumurta = "Key object: the egg, a hollow white ostrich egg."
+    son = cizilir(f"{bas} {yumurta} She blows a hair off the egg. ||| {bas} A horseman appears under the tip, no bigger than a grain of rice. ||| {bas} {yumurta} She lights the candle inside the egg. The riders begin to gallop over the wall.").split(" ||| ")
+    assert "A tiny painted horseman appears on the egg under the tip" in son[1] and yumurta in son[1], son[1]
+    assert "The shadows of the painted riders begin to gallop over the wall" in son[2], son[2]
+
+
+def test_muzu_alan_maymun_beslenen_fok_soluk_verilen_tay():
+    """"It takes the banana and keeps the key" (Zanzibar), "feeds it with the last one" (Bergen), "He blows into its nostrils" (bozkır, 2 Ocak)."""
+    bas = "A man of thirty, gold-rimmed glasses, wearing a mint green suit, a white shirt, and brown loafers. A narrow spice street in old Zanzibar, carved doors, and piles of cloves."
+    maymun = "Second character: the monkey, a small grey monkey with a red waistcoat."
+    son = cizilir(f"{bas} {maymun} The monkey sits down on the top of a door. ||| {bas} {maymun} It takes the banana and runs. The man climbs onto a sack.").split(" ||| ")[1]
+    assert "The monkey takes the banana and runs" in son, son
+    bas = "A woman of fifty, short blond hair, wearing a blue rain suit and yellow boots. A wooden wharf in old Bergen, tilted red houses, and stacked barrels."
+    fok = "Second character: the seal, a fat grey seal with long whiskers."
+    son = cizilir(f"{bas} {fok} Fish jump everywhere. The seal does not know where to look first. ||| {bas} {fok} She sits on the overturned crate and feeds it with the last one. The seal burps.").split(" ||| ")[1]
+    assert "feeds the seal with the last fish" in son, son
+    bas = "An old horse doctor of seventy, sparse grey beard, wearing a long blue quilted robe, a fur hat, and brown boots. A camp on the steppe in 1220, round white tents, and a smoking fire pit."
+    tay = "Key object: the foal, a wet newborn black foal."
+    son = cizilir(f"{bas} {tay} The doctor rubs the foal with a handful of hay. ||| {bas} He blows into its nostrils. Its ribs rise.").split(" ||| ")[1]
+    assert "He blows into the foal's nostrils" in son and tay in son, son

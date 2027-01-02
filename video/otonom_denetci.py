@@ -616,6 +616,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\b((?:puts?|places?|sets?|hangs?|lays?|stands?|leans?)\s+(?:it|them|the\s+[^.;,]{1,40}?)\s+[^.;]{0,40}?,?\s*where\s+)(?:the|all\s+the|two|three|four|five|six|seven|eight|nine|ten|a\s+dozen|many|some|several)\s+others\b", r"\1more", ozel, flags=re.I)
     # "The lady fans herself by the door", "She fans the coals" (Murano'daki cam ustası, 2 Ocak): yelpazelenir, seyirci değildir
     ozel = re.sub(r"\bfans(?=\s+(?:himself|herself|itself|themselves|him|her|(?:the|his|her)\s+(?:[a-z]+\s+)?(?:fire|flames?|coals|embers|face|smoke|steam|neck|cheeks|dough|meat|corn|grill))\b)", "cools", ozel, flags=re.I)
+    # "A tiny painted horseman appears on the egg under the tip" (minyatürcü, 2 Ocak): pirinç tanesi kadar resim kişi sayısını bozmaz
+    ozel = re.sub(r"\ba\s+tiny\s+painted\s+(?:[a-z]+\s+)?[a-z]+(?=\s+(?:appears|emerges|grows|rises|takes|comes)\b)|\bthe\s+shadows\s+of\s+the\s+painted\s+[a-z]+", "a small pattern", ozel, flags=re.I)
     # "The others on the beam hum back" (keman tamircisi, 2 Ocak): kirişte asılı duran kemanlardır
     ozel = re.sub(r"\b(the)\s+others\s+(?=(?:hanging\s+|standing\s+|lined\s+up\s+)?(?:on|from|in)\s+(?:the|a|its|his|her|their)\s+(?:[a-z]+\s+)?(?:beam|shel(?:f|ves)|rack|hooks?|nails?|wall|cabinet|drawer|box|tray|case|jar|vase|counter|workbench|rail|"
                   r"string|basket|crate|window\s+sill|windowsill|sill)\b)", r"\1 rest ", ozel, flags=re.I)

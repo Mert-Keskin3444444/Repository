@@ -2844,6 +2844,6 @@ def test_kendini_yelpazeleyen_kadin_ve_bekleyen_yaylar_kisi_sorusunu_dusurmez():
     """"The lady fans herself by the door" (Murano'da cam ustası), "where two others already wait" (yay ustası, 2 Ocak): seyirci ve başka insanlar sanılınca kişi sorusu hiç sorulmuyordu."""
     bas = "A man in his fifties, grey ponytail, wearing a black turtleneck, a leather apron, and grey jeans. A narrow workshop, and a gas flame."
     for olay in ("He fans the coals.", "He hangs it on the nail, where two others already wait.", "He fans himself by the door.", "There is a child's pencil mark on it.", "He leans out and nods to somebody below.",
-                 "A voice reads names, one after another.", "A voice from the radio reads names."):
+                 "A voice reads names, one after another.", "A voice from the radio reads names.", "A tiny painted horseman appears on the egg under the tip.", "The shadows of the painted riders begin to gallop over the wall."):
         assert not d._baskasi(bas, olay), olay
     assert d._baskasi(bas, "He waves at the fans."), "gerçek seyirci"
