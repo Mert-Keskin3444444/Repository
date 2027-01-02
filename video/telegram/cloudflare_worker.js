@@ -40,7 +40,7 @@ import { deyimGoruntu, deyimSatiri, soyutSatiri, soyutlar, deyimsiz, DEYIM_IZI, 
 import { kurSorusu } from "./kur.js";
 import { sade as soruSadesi } from "./soru_kalibi.js";
 import { istenmezKonu } from "./dilek.js";
-import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soylenmeyenAd, yalnizSoru } from "./soru.js";
+import { basligiUydur, bilgiSorulari, olayIstegi, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soylenmeyenAd, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, kurbanlik, sacmaKonu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
 import { olaydakiEsya, soruyuYineleyen, nedeniSorulan, esyaninEsi, elindekiBaska, eldeBeliren, konudanKopuk, erkenSoz, eleVer, yapilanHal, yarimYaz, gecGorunen, alinanEsya, tasinIcindeki, geridekiEsya, gorunmeyenUcurum, kaymadanYuru, ekrandakiKisi, kendininYasi, giysiCelismez, belirenCanli, gorunmeyenKacan, gorunmeyenHayvan, gizliYerSebepsiz, izinAmaci, esyayaCan, yanlisiGizli, hatirlananYabanci, KAMERA_OZNE, sokakPencerede, varisYok, yaslananKahraman, yabanciSon, izleyicisiz, sirGecmeyen, ucluKonu, yoktanGelen, gorunmeyenYakis, MESLEKLI, KUCUK_COCUK, COCUK_ALCAK, giysininRengi, korunanYerinde, oyuncakCikan, elindekiniArayan, getirilmeyen, otekiYok, bilinenSon, SIRTTA_DURUR, KUCAKTA_DURUR, sondaCanli, sizintidaCanli, sertOrtu, saklananDegisir, cocukluktanHayvan, yiyecektenKagit, yoldasaKarsi, gelenKadrajda, yalnizBakilan, aletinIsi, dokunulanHayvan, yakindaHayvan, doluEl, kolayDegil, iciSonraAcilir, elleTutulan, OLAY_YERI_YAZILI, engelineAykiri, durmayanSoru, olaniSoran, sureliGecmis, oburuGorunur, ayakGorunur, kabindenInen, sandalyeSozu, kimlerKadrajda, nazikDokunanHikaye, cumleliYaz, duserekBiten, rayinYaninda, yapilanMadde, bindigiyleGiden, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
@@ -6178,7 +6178,19 @@ async function isEkle(env, konu, tarz, ayar, paket) {
 }
 
 /** kahraman: foto.js'in kaydı; filmin kahramanı o fotoğraftakidir, tarz belli olmalı. */
+// "Hayvanlar hakkında ilginç bir bilgi", "yaşanmış bir olay": konuyu bota bıraktı. Yazar model bilgiyi ve olayı uyduruyordu; cevabı bilinen sorulardan ya da doğrulanmış
+// olaylardan daha önce anlatılmamış biri seçilir. Seçilen konu işe yazılır, "Yeniden Yaz" aynı konuyu yazar.
+async function hazirKonu(env, konu) {
+  const sorular = bilgiSorulari(konu);
+  if (!sorular.length && !olayIstegi(konu)) return null;
+  const { gecmis, dizin } = await konuHafizasi(env), yeniMi = (k) => !gecmis.includes(k) && konuYeni(dizin, k);
+  if (!sorular.length) return siradakiOlaylar(yeniMi)[0] || siradakiOlaylar(() => true)[0] || null;
+  const yeni = sorular.filter(yeniMi), sirada = yeni.length ? yeni : sorular.filter((k) => k !== gecmis.at(-1));
+  return { konu: rastgele(sirada.length ? sirada : sorular) };
+}
 async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, karar = null, benim = false, kahraman = null) {
+  const secilen = benim && !karar && !kahraman ? await hazirKonu(env, konu) : null;
+  if (secilen) [konu, tarz, benim] = [secilen.konu, tarz || secilen.tarz || "", !secilen.tarz]; // yaşanmış olay, düğmeden seçilmiş gibi kendi tarzıyla anlatılır
   const kayitli = { ...(await sihirbazAyar(env)), ...(kahraman ? { karakter: kahraman.karakter, foto: isFotosu(kahraman), konusma: "kapali" } : {}) };
   // Kalite maliyeti belirlediği için kararda da kullanıcının son ayarından gelir.
   const ayar = karar ? { ...kayitli, sure: karar.sure, yayin: karar.yayin, sahne: Math.ceil(karar.sure / PARCA_SN) } : { ...kayitli, ...(benim ? { istek: konu, sureSerbest: true } : {}) };
@@ -6208,7 +6220,7 @@ async function paketleVeKuyrugaEkle(env, chatId, messageId, konu, tarz, wizKey, 
     messageId,
     [
       karar ? `🎲 HER ŞEYE KARAR VERDİM (sıra ${sira})` : `✅ KUYRUĞA EKLENDİ (sıra ${sira})`,
-      ...(karar?.neden ? [`💡 ${karar.neden}`] : []),
+      ...(karar?.neden ? [`💡 ${karar.neden}`] : secilen ? [`💡 ${secilen.tarz ? "Doğrulanmış olaylardan birini" : "Cevabı kesin bilinen bir konu"} seçtim.`] : []),
       `${yayinAdi(is.yayin_turu)} • ${is.sure} sn • ${is.cozunurluk} • Ses: ${is.tts}`,
       `Yayın: ${{ auto: "🟢 otomatik, herkese açık", takvim: "🗓 takvimdeki ilk boş saatte herkese açılır", manuel: "⚪ gizli yüklenir, sen onaylayınca yayınlanır" }[mod]}`,
       onHesap(await kvGet(env, "uretim_gecmis", [], "json"), is),

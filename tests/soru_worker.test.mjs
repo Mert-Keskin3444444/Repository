@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soylenmeyenAd, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soruSatirlari, yalnizSoru } from "../video/telegram/soru.js";
+import { bilgiSorulari, olayIstegi, basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soylenmeyenAd, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soruSatirlari, yalnizSoru } from "../video/telegram/soru.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `soru_worker_${process.pid}.mjs`);
@@ -561,4 +561,15 @@ test("yirmi yeni merak cevabı: müziğin ürpertisi kuş tüyü, doğum günü 
     ["sarkıt ne kadar sürede oluşur", /yüz yılda/], ["şimşek mi önce gök gürültüsü mü", /aynı anda doğar/], ["müzik neden tüyleri diken diken eder", /ödül bölümünü/], ["zebranın çizgileri ne işe yarar", /at sineği/], ["zaman neden hızlı geçer", /yeni anılarla/], ["istanbul surları nasıl aşıldı", /29 Mayıs/], ["ayasofyanın kubbesi nasıl duruyor", /dört dev kemere/], ["galata kulesinden kim uçtu", /efsane olabilir/],
     ["neden 7 gün var", /Babil/], ["neden 12 ay var", /dolunay/], ["doğum gününde neden pasta kesilir", /Almanya/], ["düğün pastası neden kesilir", /gelinle damat/], ["kırmızı neden durmak demek", /en az dağılan/], ["ilk cep telefonunu kim buldu", /Martin Cooper/], ["şimşek neden çakar", /elektrik biriktirir/], ["yıldız kayması neden gündüz olmaz", /yıldız değildir/]]) assert.match(soruBilgisi(konu)?.cevap || "", cevap, konu);
   for (const konu of ["gündüz yıldızları sayan çocuk", "en yakın yıldıza yolculuk eden astronot", "doğum gününde pastası yere düşen çocuk", "yedi gün yedi gece", "çocuk neden üç gün ağladı", "doğum günümde neden kimse gelmedi", "neden bir ay hasta yattım", "bebek 12 ay sonra yürür mü", "rüzgara karşı nasıl gidilir"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+});
+
+test("bilgi isteyen konuya yalnız cevabı ve görüntüsü bilinen sorular verilir; hikâye ve bilinmeyen konu dokunulmadan kalır (80. paket)", () => {
+  const hepsi = bilgiSorulari("bunu biliyor muydunuz");
+  assert.ok(hepsi.length > 150 && new Set(hepsi).size === hepsi.length);
+  for (const k of hepsi) { const s = soruBilgisi(k); assert.ok(s?.cevap && s.goster && yalnizSoru(k), k); }
+  for (const [k, ilk] of [["hayvanlar hakkında ilginç bir bilgi", /./], ["bilinmeyen bir uzay gerçeği", /ay|güneş|yıldız|uzay|astronot|mars|satürn|dünya|uydu|gökyüzü|roket|kutup/i], ["insan vücudu hakkında şaşırtıcı bilgiler", /./], ["Köpekler hakkında ilginç bilgiler", /^Köpek(?:ler)? /], ["osmanlı tarihi hakkında ilginç bilgiler", /^Osmanlı/], ["istanbul hakkında bilinmeyenler", /^İstanbul/], ["ay hakkında ilginç bilgiler", /^Ay(?:da)? /], ["kimsenin bilmediği bir bilgi", /./]])
+    { const l = bilgiSorulari(k); assert.ok(l.length && l.every((x) => ilk.test(x)), `${k}: ${l.slice(0, 5)}`); }
+  for (const k of ["bilinmeyen gezegen", "bilinmeyen kadın", "acı gerçekler", "bilgi yarışması", "bilge adam", "japonya hakkında ilginç bilgiler", "gerçek dost", "ilginç hayvanlar", "bir bilgi", "biliyor musun anne seni özledim", "kediler neden mırlar"]) assert.deepEqual(bilgiSorulari(k), [], k);
+  for (const k of ["gerçek bir kahramanlık hikayesi", "tarihten ibretlik bir olay", "yaşanmış bir olay anlat", "gerçek hayattan alınmış bir hikâye", "tarihi bir olay"]) assert.ok(olayIstegi(k), k);
+  for (const k of ["gerçek aşk hikayesi", "tarihi bir hikaye", "kahramanlık hikayesi", "gerçek", "olay yeri", "yaşanmış korku hikayesi", "gerçek dostluk hikayesi"]) assert.ok(!olayIstegi(k), k);
 });

@@ -142,6 +142,24 @@ for (const [secim, sure, bicim] of [["video", 15, "16:9"], ["short", 30, "9:16"]
   });
 }
 
+test("ilginç bilgi istenince cevabı bilinen bir soru, yaşanmış olay istenince doğrulanmış bir olay seçilir; anlatılan yeniden seçilmez (80. paket)", async () => {
+  const b = kur({ groq: () => paket(3) });
+  await b.dokun("/uret kediler hakkında ilginç bilgiler");
+  const [is] = b.kuyruk();
+  assert.match(is.konu, /^Kedi(?:ler)? neden /);
+  assert.match(b.son().text, /Cevabı kesin bilinen bir konu seçtim/);
+  await b.dokun(`/uret_yenile ${is.id}`);
+  assert.equal(b.kuyruk()[0].konu, is.konu);
+  for (let i = 0; i < 4; i++) await b.dokun("/uret kediler hakkında ilginç bilgiler");
+  const konular = b.kuyruk().map((x) => x.konu);
+  assert.equal(new Set(konular).size, 5, konular.join(" / "));
+  await b.dokun("/uret gerçek bir kahramanlık hikayesi");
+  const olay = b.kuyruk().at(-1);
+  assert.ok(gercekOlay(olay.konu), olay.konu);
+  await b.dokun("/uret bilinmeyen gezegen");
+  assert.equal(b.kuyruk().at(-1).konu.toLocaleLowerCase("tr"), "bilinmeyen gezegen");
+});
+
 test("/uret <konu> sihirbaz ayarlarını ve tam paketi kullanır", async () => {
   const b = kur({ kv: { wiz_yayin: "video", wiz_sure: "10" }, groq: () => paket(2) });
   await b.dokun("/uret kayıp yıldız");
