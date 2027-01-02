@@ -98,7 +98,7 @@ _DONER = re.compile(r"\b(?:turn(?:s|ing|ed)?\b(?! (?:the|an?|its|this|that) )|(?
 # around him", "creep closer"); bu yüzden silinecekler değil kalacaklar yazılı.
 KILIT = "static camera locked on a tripod"
 _OLCEK = re.compile(r"\b(?:(?:extreme|tight|full|body|length|waist|chest|knee|up|head|and|shoulders?|medium|wide|long|close|macro|insert|profile|side|two|low|high|"
-                    r"over|the|angle|establishing)[ -]+)*(?:close-up|shot)\b(?:(?<=up) shot\b)?(?: of (?:(?!as\b|while\b|from\b|with\b|slowly\b|gently\b|\w+ing\b)[\w'’-]+ ?){1,5})?", re.I)
+                    r"over|the|angle|establishing)[ -]+)*(?:close-up|shot)\b(?:(?<=up) shot\b)?(?: of (?:(?!(?:as|while|from|with|slowly|gently|shows?|(?!(?:ring|string|spring|king|wing)\b)\w+ing)\b)[\w'’-]+ ?){1,12})?", re.I)
 _AKAN = re.compile(r"\b(?:handheld|tracking|follow(?:ing)?|steadicam|dolly|crane|orbit(?:al|ing)?|panning|moving|gliding|floating)\s+(?=(?:[\w-]+\s+){0,2}(?:shot|close-up)\b)", re.I)
 _KADRAJ = re.compile(r"(?:\d+ ?mm\b(?: \w+)? lens|(?:low |high )?eye[- ]level|(?:low|high)[- ]angle|over[- ]the[- ]shoulder|(?:at )?(?:chest|waist|knee|ground)[- ](?:height|level)"
                      r"|(?:\w+ )?focus\b.*|(?:\w+ )?depth of field|(?:in )?sharp\b.*)$", re.I)
@@ -107,9 +107,11 @@ _CEKIM = re.compile(r"(?!(?:he|she|it|they|his|her|its|their)\b)(?:.*\b(?:extrem
                     r"angle|shoulder|establishing|tracking|handheld|follow(?:ing)?|steadicam|dolly|crane|static|locked-off|tripod|push-in)[ -]+(?:[\w-]+ )?shot\b|.*\bclose-up\b"
                     r"|(?:(?:the|an?|static|fixed|locked(?:-off)?|handheld|slow|steady|smooth|gentle|moving|tracking)\s+)*(?:camera|steadicam)\b)", re.I)
 # Tarzın kendi cümlesindeki kamera hareketi ("gentle handheld movement", duygusal tarz) kilitli sahnede tripoda ters düşer. "Handheld game" ve
-# "smooth continuous motion" kamera değildir, kalır
-_TARZ_KAMERASI = re.compile(r",\s*(?:(?:gentle|subtle|slight|soft|slow|smooth|natural|light|loose|steady|intimate)\s+)*(?:handheld|hand-held|camera|steadicam)\s+"
-                            r"(?:camera\s+)?(?:movements?|motions?|sway|shake|drift|work|feel|energy)\b(?=\s*[,.])", re.I)
+# "smooth continuous motion" kamera değildir, kalır. "... drama look, 40mm lens, handheld camera": içinde "film" geçmeyen tarzda kalıyordu, 91 filmin kilitli
+# 81 sahnesinin 27'sinde (2 Ocak)
+_TARZ_CUMLESI = re.compile(r"\b(?:footage|film)\b|\blook,", re.I)
+_TARZ_KAMERASI = re.compile(r",\s*(?:(?:gentle|subtle|slight|soft|slow|smooth|natural|light|loose|steady|intimate|close|lively)\s+)*(?:(?:handheld|hand-held)(?=\s*[,.])|(?:handheld|hand-held) camera(?=\s*[,.])|"
+                            r"(?:handheld|hand-held|camera|steadicam)\s+(?:camera\s+)?(?:movements?|motions?|sway|shake|drift|work|feel|energy)\b(?=\s*[,.]))", re.I)
 KART_MIB = 45000                # tepe 44 GB: A40 (46068) yeter, 24 GB'lık kart yetmez
 BOL_KART_MIB, BOL_BELLEK = 70000, 100 << 30     # H100 (81559 MiB, podunda en az 125 GB bellek): bkz. bol_yer
 ERKEN_BEKLE = 5400              # erken açılan program iş gelmezse en çok bu kadar bekler (sn)
@@ -193,7 +195,7 @@ def kamerayi_kilitle(metin: str) -> str:
     kadraj = [x for x in dict.fromkeys(parca) if _KADRAJ.match(x)]
     kilitli = ", ".join(x for x in (olcek, *kadraj, KILIT) if x) + "."
     yer = cekim[0] if cekim else len(c)
-    c = [_TARZ_KAMERASI.sub("", x) if re.search(r"\b(?:footage|film)\b", x) else x for x in c]
+    c = [_TARZ_KAMERASI.sub("", x) if _TARZ_CUMLESI.search(x) else x for x in c]
     return " ".join([*c[:yer], kilitli[0].upper() + kilitli[1:], *(x for i, x in enumerate(c) if i >= yer and i not in cekim)])
 
 
@@ -201,6 +203,10 @@ _IZLER = re.compile(r"\b(?:tracking|follow(?:s|ing)?|keeps pace|moves alongside|
 # "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame": bot yerinde iş yapan kişiye bunu yazar. Model hafif
 # yaklaşmayı bilmiyor: 1,2 saniyede boydan bele indi, başın üstü kesildi, ufukta beyaz bir direk belirdi (1 Ocak, clbi6f7x, ilk sahne)
 _YAKLASIR = re.compile(r"\b(?:push|dolly|zoom)(?:es|ing|s)?[- ]in\b(?=.*\bwhole\b.*\bin the frame\b)", re.I)
+# Yalnız ellerin göründüğü yakın çekim: "Close-up of his hands and the tiny basket as he secures it". Kilitlenmeyen kamera aşağı kayıp sepeti kadrajdan
+# çıkardı, altından ikinci bir sepet çıktı (2 Ocak, e0r6w7s4, 5-10. saniye)
+_ELLER = re.compile(r"\bclose-up(?: shot)? of ((?:his|her|their|both|two|the [\w-]+['’]s) (?:(?!(?:and|on|in|with)\b)[\w-]+ ){0,3}?(?:hands?|fingers?|fingertips?|thumbs?|palms?|fists?)\b"
+                    r"(?: and (?:the|his|her|its|their|an?) (?:(?!(?:as|while|from|with|on|in|into|at|under|over|against|slowly|gently|and|that|which)\b)[\w'’-]+ ?){1,8})?)", re.I)
 _ONE_EGILIR = re.compile(r"\blean(s|ing) forward(?=,)", re.I)                     # elleri işin başında öne eğilen yürümez
 _YERINE_KOYAR = re.compile(r"\b(?:push|slid|lower|eas|press|fit|set|guid)(?:es|s|ts) (it|them|(?:the|his|her|its|their|an?) (?:[\w-]+ ){1,4}?)(?: ?(?:in|down) ?)?(?:to|into|in) (?:place|position)\b", re.I)
 
@@ -224,6 +230,25 @@ def duran_yakin(sahneler: list[str]) -> set[str]:
             o = h.VURMA_FIILI.sub("holds", o) if vurur else o               # baltayı savurmak yer değiştirmek değildir
             if denetci.yerinde_duruyor(kahraman if y else bas, o, ikinci):
                 sonuc.add(s)
+    return sonuc | set(el_kalan(farkli))
+
+
+def el_kalan(sahneler: list[str]) -> dict[str, str]:
+    """{yalnız ellerin göründüğü yakın çekim: kadrajda ellerin ve işledikleri eşyanın kaldığını söyleyen cümle}. Kişi yürüyorsa ya da kamera açılıyorsa sayılmaz."""
+    import otonom_denetci as denetci
+    import otonom_hareket as h
+    import otonom_kareler as k
+
+    farkli = list(dict.fromkeys(sahneler))
+    kahraman, bas, ozel, _, yerler = h.sahneleri_ayir(farkli)
+    sonuc = {}
+    for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1]):
+        ortak = kahraman if y else bas
+        cekim = [c for c in h._cumleler(o) if h._KAMERA.search(c)]
+        m = next((m for c in cekim if (m := _ELLER.search(c))), None)
+        if m and k._kadraj_no(k.tek_olcek(o, ortak), ortak) == k.AYRINTI and not any(_ACILAN.search(c) for c in cekim) and denetci.yerinde_duruyor(ortak, o, ikinci):
+            tek = re.search(r"\b(?:hand|finger|fingertip|thumb|palm|fist)$", m[1].strip(), re.I)
+            sonuc[s] = KADRAJDA.format(m[1].strip()).replace(" stay ", " stays " if tek else " stay ")
     return sonuc
 
 
@@ -254,18 +279,23 @@ def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
 
 def bacagi_gorunen(kareler: list[str]) -> set[str]:
     """İlk karesinde bacakları da görünen resimler: yüzün altında en az BACAK yüz boyu yer var. Ölçülemezse boş."""
+    return {k for k, x in yuz_altlari(kareler).items() if x is not None and x >= BACAK}
+
+
+def yuz_altlari(kareler: list[str]) -> dict[str, float | None]:
+    """{resim: otonom_yuz.yuz_alti ölçüsü, yüz görünmüyorsa None}. Ölçülemezse boş."""
     import otonom_yuz
 
     if not kareler:
-        return set()
+        return {}
     try:
         r = subprocess.run([goren_python(), os.path.abspath(otonom_yuz.__file__), *kareler], capture_output=True, text=True, timeout=120)
         if r.returncode:
             raise RuntimeError((r.stderr.strip().splitlines() or [f"{r.returncode} koduyla düştü"])[-1][:200])
-        return {k for k, x in zip(kareler, json.loads(r.stdout.strip().splitlines()[-1])) if x is not None and x >= BACAK}
+        return dict(zip(kareler, json.loads(r.stdout.strip().splitlines()[-1])))
     except Exception as exc:
-        print(f"[otonom_kandinsky] karede bacak görünüyor mu ölçülemedi: {type(exc).__name__}: {exc}", flush=True)
-        return set()
+        print(f"[otonom_kandinsky] ilk karedeki yüz ölçülemedi: {type(exc).__name__}: {exc}", flush=True)
+        return {}
 
 
 def genis_kalan(sahneler: list[str], kilitli: set[str]) -> dict[str, str]:
@@ -402,10 +432,13 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     donuk = {p for p, s in zip(promptlar, sahne) if donuk[s]}
     duran = duran_yakin(promptlar)
     yakin = yakin_kalan(promptlar, duran)
-    kadrajda = {**genis_kalan(promptlar, duran), **yakin}
+    eller = el_kalan(promptlar)
+    kadrajda = {**genis_kalan(promptlar, duran), **yakin, **eller}
     kare = {p: cizim["kareler"][s] for p, s in zip(promptlar, sahne)}
     gorunen = bacagi_gorunen([kare[p] for p in yakin])
     yakin = {p: x for p, x in yakin.items() if kare[p] not in gorunen}
+    yuzler = yuz_altlari([kare[p] for p in eller])
+    yuzsuz = {p for p in eller if kare[p] in yuzler and yuzler[kare[p]] is None}            # karede olmayan yüzün yönü yazılmaz: model onu çizmeye kalkar
     kisa, tam = (otonom_hareket.hareket_metni(promptlar, tam_yer=t, sirttan=arkadan, donuk=donuk, konusan={p for p, k in zip(promptlar, konusan) if k}, yakin=yakin, kilitli=duran)
                  for t in (False, True))
     ilk = [cizim["kareler"][s] for s in sahne]
@@ -414,7 +447,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     metin = [mekani_sabitle((kisa if s else tam)[p]).replace(MEKAN, NET + MEKAN, 1) for p, s in zip(promptlar, son)]
     metin = [kamerayi_kilitle(m) if s or k or p in duran else m for m, p, s, k in zip(metin, promptlar, son, konusan)]
     yandaki = otonom_hareket.yandakilerin_yuzu(promptlar)
-    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(kadrajda.get(p, ""), "" if k else m.split(MEKAN)[0]) + ("" if k else yandaki.get(p, ""))
+    metin = [m.replace(MEKAN, (SIRTTAN if p in arkadan else bakisli(kadrajda.get(p, ""), "" if k or p in yuzsuz else m.split(MEKAN)[0]) + ("" if k else yandaki.get(p, ""))
                        + kati(m.split(MEKAN)[0])) + MEKAN, 1)
              for m, p, k in zip(metin, promptlar, konusan)]       # konuşanın bakışını konuşma metni yazar
     olay = [" ".join(otonom_hareket._cumleler(m.split(MEKAN)[0])) for m in metin]

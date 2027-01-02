@@ -705,6 +705,42 @@ def test_ilk_karede_bacagi_gorunenin_pantolonu_ve_botu_yazilir(tmp_path, monkeyp
     assert ["framing never changes" in x for x in m] == [False, True, True]                     # yüz yine kadrajda kalır
 
 
+SEPET = ("He lifts the half-finished basket, tightening the final knot. His determined eyes fixed on the thin white cloth dangling nearby. Close-up of his hands and the basket as he secures it.")
+
+
+@pytest.mark.parametrize("altlar, yuz", [(lambda x: dict.fromkeys(x), False), (lambda x: dict.fromkeys(x, 2.1), True), (lambda x: {}, True)])
+def test_el_yakin_planinda_kamera_kilitlenir(tmp_path, monkeypatch, altlar, yuz):
+    """e0r6w7s4'ün 2. klibi (2 Ocak): kamera aşağı kaydı, sepet kadrajdan çıktı, altından ikinci bir sepet belirdi. Karede olmayan yüzün yönü de yazılmaz."""
+    monkeypatch.setattr(k, "yuz_altlari", altlar)
+    m = _metinler(tmp_path, [SEPET, "He walks to the window. Wide shot."])[0]
+    assert k.KILIT in m and "handheld" not in m and k.KADRAJDA.format("his hands and the basket") in m
+    assert ("His face stays turned toward the thin white cloth" in m) == yuz
+
+
+@pytest.mark.parametrize("sahne, kalan", [
+    ("His inky finger slides across the newspaper. Extreme close-up of his finger on the newspaper, 100mm macro lens, static shot.", "his finger stays in view"),
+    ("Her hands press and fold the soft dough. Extreme close-up of her hands and the dough, 85mm macro lens, static shot.", "her hands and the dough stay in view"),
+    ("His finger and thumb lower a tiny gear into the watch. Close-up of his fingers and the pocket watch with a cracked glass.", "his fingers and the pocket watch stay in view"),
+    ("He folds the card. The camera does a close-up of his hand gripping the wallet, then pulls back to a wide shot as he walks toward the exit.", ""),
+    ("The card glows. Macro insert shot of the bank card.", "")])
+def test_el_yakin_planinda_kadrajda_kalan(sahne, kalan):
+    bas = "A man in his thirties with short black hair, wearing a plain brick red wool shirt. A small garden beside a stone path."
+    son = "Intimate cinematic drama look, 50mm lens, gentle handheld movement, soft warm light."
+    sahneler = [f"{bas} {x} {son}" for x in (sahne, "He walks to the window. Wide shot.")]
+    sonuc = k.el_kalan(sahneler)
+    assert list(sonuc) == sahneler[:1] * bool(kalan) and all(f"never changes: {kalan} from start" in x for x in sonuc.values())
+    assert set(sonuc) <= k.duran_yakin(sahneler)
+
+
+@pytest.mark.parametrize("kamera", ["handheld camera", "close handheld energy", "lively handheld camera", "handheld"])
+def test_look_diye_biten_tarzda_da_elde_kamera_dusuyor(kamera):
+    """"film" geçmeyen tarzda ("Warm period drama look, 40mm lens, handheld camera") tripodla birlikte elde kamera yazıyordu: 81 kilitli sahnenin 27'si (2 Ocak)."""
+    olay = "He folds the letter. Close-up of his hands and the pocket watch of dull gold, slow push-in."
+    m = k.kamerayi_kilitle(f"{olay} Warm period drama look, 40mm lens, {kamera}, natural light.")
+    assert m == "He folds the letter. Close-up of his hands and the pocket watch of dull gold, static camera locked on a tripod. Warm period drama look, 40mm lens, natural light."
+    assert "a handheld camera" in k.kamerayi_kilitle("He takes the lens, a handheld camera, and a strap. Wide shot.")
+
+
 def test_bacak_olcusu_yuzun_altinda_kalan_yere_bakar(monkeypatch, capfd):
     import otonom_yuz
     cagri = []
@@ -714,7 +750,8 @@ def test_bacak_olcusu_yuzun_altinda_kalan_yere_bakar(monkeypatch, capfd):
         return types.SimpleNamespace(returncode=0, stdout="uyarı satırı\n[6.3, 3.3, null]\n", stderr="")
     monkeypatch.setattr(k.subprocess, "run", calistir)
     assert k.bacagi_gorunen(["a", "b", "c"]) == {"a"} and cagri == [[k.goren_python(), otonom_yuz.__file__, "a", "b", "c"]]
-    assert k.bacagi_gorunen([]) == set() and len(cagri) == 1
+    assert k.yuz_altlari(["a", "b", "c"]) == {"a": 6.3, "b": 3.3, "c": None} and len(cagri) == 2
+    assert k.bacagi_gorunen([]) == set() and len(cagri) == 2
     monkeypatch.setattr(k.subprocess, "run", lambda *_, **__: types.SimpleNamespace(returncode=1, stdout="", stderr="iz\nModuleNotFoundError: cv2"))
     assert k.bacagi_gorunen(["a"]) == set() and "ModuleNotFoundError: cv2" in capfd.readouterr().out         # ölçü düşerse video sürer
 
