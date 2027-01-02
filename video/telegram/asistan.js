@@ -33,7 +33,8 @@ import { gorselSozu } from "./ekran_yardim.js";
 import { defterim, defterMetni, isDurumu, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { ayarSozu } from "./ayar_sozu.js";
-import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, ONAY_BEKLER, raporIstegi } from "./is_sozu.js";
+import { dilekle, dilekNotu, dilekSozu } from "./dilek.js";
+import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, ONAY_BEKLER, raporIstegi, sozBaglami } from "./is_sozu.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
 import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu } from "./gun_sorusu.js";
 import { hatirlatmaKomutu, hatirlatmaParcasi } from "./hatirlat_sozu.js";
@@ -1332,7 +1333,8 @@ export async function asistanYanitla(o, yazi) {
   a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendChatAction", { chat_id: o.chatId, action: "typing" }).catch(() => {});
   const anahtar = `chat:${o.chatId}`;
   const sohbet = async () => ((x) => (Array.isArray(x) ? x : []))(await oku(o, anahtar, []));
-  let gecmis = await sohbet();
+  let [gecmis, ogrendi] = await Promise.all([sohbet(), dersOku(o).catch(() => ({ dersler: [] }))]);
+  const dilegi = env.YETKI ? {} : ogrendi.dilek || {};
   // Telegram'ın böldüğü yazının önceki parçaları: hepsi tek mesaj gibi okunur.
   const parcalar = [];
   while (gecmis.at(-1)?.role === "user" && gecmis.at(-1).parts[0].text.length >= PARCA_HARF && basla - gecmis.at(-1).ts < 2 * PARCA_MS) {
@@ -1365,7 +1367,7 @@ export async function asistanYanitla(o, yazi) {
     await sohbeteYaz(hatirlat.includes(" kur ") ? `(hatırlatma yazıldı: ${kestirme.slice(17)})` : `(ekran açıldı: ${kestirme})`);
     return true;
   }
-  const hesabi = hesapCevabi(metin) || tarihCevabi(metin);
+  const hesabi = dilekle(hesapCevabi(metin) || tarihCevabi(metin) || "", dilegi);
   if (hesabi) {
     await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: hesabi });
     await sohbeteYaz(hesabi);
@@ -1382,7 +1384,12 @@ export async function asistanYanitla(o, yazi) {
     return true;
   }
   const dusunmeSonu = Date.now() + DUSUNME_MS;
-  const d = await durumOku(o);
+  const d = await durumOku(o), dilekYaniti = await dilekSozu(o, metin, () => Boolean(env.YANITLANAN) || sozBaglami(d, gecmis));
+  if (dilekYaniti) {
+    await gonder(o, dilekYaniti);
+    await sohbeteYaz(dilekYaniti);
+    return true;
+  }
   const tools = araclar(Object.keys(a.TARZLAR));
   // Yönerge ve araçlar her mesajda harfi harfine aynıdır, değişen her şey arkalarından gelir: Groq aynı başlangıcı yeniden okumaz ve dakikalık haktan saymaz.
   const sistem = { role: "system", content: YONERGE };
@@ -1401,7 +1408,7 @@ export async function asistanYanitla(o, yazi) {
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
   const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), gunluk = env.YETKI || izleyen ? "" : gunSorusu(metin) || (d.u && !env.YANITLANAN ? ciplakSoru(metin) : "");
-  const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin); let bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler).filter((x) => x.puan >= KESIN || !disFiyat(metin));
+  const tur_ = turleri(metin); let bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler).filter((x) => x.puan >= KESIN || !disFiyat(metin));
   const acEmri = /(?<![a-zA-ZÀ-ɏ])(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
   const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum || gunluk) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
   if (gunluk && !["onay", "baglanti", "yorumlar", "yeniBaslik"].includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, metin, hesapV)));
@@ -1427,7 +1434,7 @@ export async function asistanYanitla(o, yazi) {
   const hazirYanit = gunluk && gunluk !== "baglanti" ? kayitta.length > 0 : kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
   const sohbetMi = (tur_.duygu || tur_.kanal) && !ekranAcar();
   const bilgi = bildigi.length && !yalnizBilgi ? bilgiMetni(metin, tur_.cok, ogrendi.bilgiler) : "";
-  const ekler = env.YETKI ? [] : [oneriNotu(onerilen), yalnizHesap ? "" : yolMetni(tur_, metin, { ...hesapV, kanal: tur_.kanal ? [await kanalVerisi(o), ...(izleyen ? kayitta : [])].filter(Boolean).join("\n") : "" }), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
+  const ekler = env.YETKI ? [] : [dilekNotu(dilegi), oneriNotu(onerilen), yalnizHesap ? "" : yolMetni(tur_, metin, { ...hesapV, kanal: tur_.kanal ? [await kanalVerisi(o), ...(izleyen ? kayitta : [])].filter(Boolean).join("\n") : "" }), bilgi, await onundekiMetni(env, d, env.YANITLANAN || kisaYanit(metin, gecmis)).catch(() => ""), dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, metin), await defterMetni(env, metin).catch(() => ""), bildigi.length && !tur_.cok ? "" : sozMetni(metin)].filter(Boolean); // bilgi sorusunda iş örnekleri küçük modeli işe itiyor
   let harf = sabit + istek.content.length + ekler.join("").length + onceki.reduce((t, m) => t + m.content.length, 0);
   while (onceki.length > 2 && harf > ISTEK_HARF) harf -= onceki.shift().content.length; // en eskisi düşer
   while (ekler.length && harf > ISTEK_HARF) harf -= ekler.pop().length;
@@ -1658,13 +1665,13 @@ export async function asistanYanitla(o, yazi) {
     await yaz(o, "asistan_bekleyen", sira);
     satirlar.push(...uzunlar.map((u) => u.metin), `⏱ ${hemen ? "İlkini şimdi yazıyorum, kalanlar" : "Bunlar"} yaklaşık ${Math.ceil(sira.length / ZAMANLAYICIDA) * 15} dakika içinde sırayla yazılacak; her biri bitince haber veririm.`);
   }
-  const yanit = satirlar.filter(Boolean).join("\n");
+  const yanit = dilekle(satirlar.filter(Boolean).join("\n"), dilegi);
   if (yanit) {
     // Tek onay kendi mesajının yerine geçer; birden çoksa "+" ile ötekilerin düğmeleri ekranda kalır.
     const tek = onaylar.length === 1;
     const tuslar = onaylar.map((t) => [tek || t.url ? t : { ...t, callback_data: `+${t.callback_data.replace(/^\+/, "")}` }]);
     if (tuslar.length) tuslar.push([{ text: "Vazgeç", callback_data: "/asistan_vazgec" }]);
-    await gonder(o, onaylar.length ? `${yanit}\n\n👇 Dokunmadan yapmam:` : yanit, tuslar);
+    await gonder(o, onaylar.length ? `${yanit}\n\n${dilegi.emoji === false ? "" : "👇 "}Dokunmadan yapmam:` : yanit, tuslar);
   }
   for (const e of ekranlar) {
     // Sahne çizimi dakikalar sürer: düğmesinde olduğu gibi yazara verilir.

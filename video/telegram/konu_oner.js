@@ -58,7 +58,7 @@ export const oneriNotu = (k) => (k ? `\n\nAZ ÖNCE ÖNERDİĞİN KONULAR:\n${k.k
 
 // "Kedisiz", "kedi olmaz", "kedi olmasın": o konu çıkar. Savaşı anlatan sahne savaş sözünü taşımaz, eşi buradadır.
 const ISTEMEZ = new RegExp(`(?<!${H})(${H}{3,}?)(?:s[ıiuü]z|(?:l[ıiuü]|l[ae]r)? (?:olmaz|olmas[ıi]n|istem${H}+|de[gğ]il|ge[cç]mesin))(?!${H})`, "gu"), ISTEMEZ_DEGIL = /^(?:bunlar|[sş]unlar|hi[cç]biri|konu|fikir|b[oö]yle|[oö]yle|yok|hepsi)/u;
-const ESI = [[/^sava[sş]/u, /sava[sş]|asker|nöbetçi|okçu|şövalye|sur|kılı/u], [/^hayvan/u, HAYVANLI], [/^(?:[cç]ocuk|bebek)/u, /çocuk|bebek|kız|torun|kardeş|öğrenci|şehzade/u], [/^insan/u, /sahib|yolcu|pazarc|gelin|seyis|adam|çocu|sürücü|balıkç|çiftçi|korucu|kampç|dağc|denizci|yüzücü|anne|köylü|torun|dede|kız|bekçi|usta|çoban|postacı|itfaiyeci/u]];
+export const ESI = [[/^sava[sş]/u, new RegExp(`sava[sş]|asker|nöbetçi|okçu|şövalye|(?<!${H})(?:sur(?:u|un|lar${H}*)?(?!${H})|kılı[cç])`, "u")], [/^hayvan/u, HAYVANLI], [/^(?:[cç]ocuk|bebek)/u, /çocuk|bebek|kız|torun|kardeş|öğrenci|şehzade/u], [/^insan/u, /sahib|yolcu|pazarc|gelin|seyis|adam|çocu|sürücü|balıkç|çiftçi|korucu|kampç|dağc|denizci|yüzücü|anne|köylü|torun|dede|kız|bekçi|usta|çoban|postacı|itfaiyeci/u]];
 
 /**
  * İsteğin türüne ve konusuna uyan hazır sahneler, karışık sırayla. sart: isteğin hazır sahnelerle karşılanmayan sözü ("penguenli", "düğünde geçen");
@@ -110,6 +110,7 @@ async function sinananlar(o, adaylar, istek, butce) {
  */
 export async function konulariYaz(o, { adet, istek, olmaz }) {
   const { env, a } = o, hafiza = await a.konuHafizasi(env), { sart, liste, ornek } = tohumlar(istek), secilen = [];
+  if (hafiza.dizin.istenmez?.(istek.replace(ISTEMEZ, " "))) hafiza.dizin.istenmez = null; // "hayvan videosu yapma" demişti, şimdi kendisi kedili konu istiyor: son sözü geçer
   const yeni = (f) => !olmaz.includes(f) && !secilen.some((x) => x.fikir === f) && a.konuYeni(hafiza.dizin, f);
   const hazirla = (l) => l.forEach((t) => { const fikir = t[0].toLocaleUpperCase("tr") + t.slice(1); if (secilen.length < adet && yeni(fikir)) secilen.push({ fikir, tarz: "" }); });
   hazirla(liste);

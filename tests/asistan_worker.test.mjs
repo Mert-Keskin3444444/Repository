@@ -220,6 +220,30 @@ test("ayar ve emir sözü yapay zekâya gitmeden yapılır, para harcatan iş d�
   }
 });
 
+test("sohbet dileği bir kez söylenir: kayda yazılır, her yanıta uygulanır, ekrandan unutturulur", async () => {
+  const b = kur({ yanitlar: ["Abi, bugün hava güzel 🌞 kanalın da iyi gidiyor abi.", "Yine abi, 😀 tamam."] });
+  for (const soz of ["bana abi deme", "emoji kullanma", "cevapları kısa tut"]) await b.yaz(soz);
+  assert.equal(b.kayit.ai.length, 0);
+  assert.deepEqual(b.json("asistan_ders").dilek, { demez: ["abi"], emoji: false, boy: "kisa" });
+  assert.match(b.metinler(), /sana "abi" demem/);
+  await b.yaz("canım sıkıldı biraz sohbet edelim");
+  assert.match(b.kayit.ai[0].messages.map((m) => m.content).join("\n"), /MERT'İN KALICI DİLEKLERİ: ona "abi" deme; emoji kullanma; en çok 2 kısa cümle yaz\./);
+  assert.equal(b.kayit.tg.filter((m) => m.text).at(-1).text, "Bugün hava güzel kanalın da iyi gidiyor.");
+  await b.yaz("dileklerimi göster");
+  assert.match(b.metinler(), /Sana "abi" demem\n• Sohbette emoji kullanmam\n• Kısa yazarım/);
+  await b.dokun("/onarim ders");
+  assert.ok(b.dugmeler().includes("/onarim dilek emoji"));
+  await b.dokun("/onarim dilek emoji");
+  await b.dokun("/onarim dilek demez:abi");
+  assert.deepEqual(b.json("asistan_ders").dilek, { demez: [], boy: "kisa" });
+});
+
+test("az önce video konuşulduysa \"kısa yaz\" kalıcı dilek sayılmaz", async () => {
+  const b = kur({ kv: { "chat:42": [{ role: "user", parts: [{ text: "yeni video yap" }], ts: Date.now() - 60000 }, { role: "model", parts: [{ text: "🎬 Yeni video: senaryo yazılıyor" }], ts: Date.now() - 50000, yanit: Date.now() - 60000 }] }, yanitlar: ["Tamam."] });
+  await b.yaz("kısa yaz");
+  assert.equal(b.json("asistan_ders")?.dilek, undefined);
+});
+
 test("üretilen iş değiştirilemez", async () => {
   const b = kur({ pods: [pod], kv: { uret_kuyruk: [is("a1")], uretim_durum: { id: "a1", baslik: "B", asama: "1/2", ts: Date.now() } }, yanitlar: [yap({ is: "kuyruk_kalite", id: "a1", kalite: "4K60" }), "Şu an üretiliyor."] });
   await b.yaz("ilk işi 4k yap kanka");
