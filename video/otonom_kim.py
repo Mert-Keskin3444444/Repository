@@ -1141,6 +1141,7 @@ def yerinde_anlam(metin: str) -> str:
     oyuncak_robot = re.search(r"\brobot$", ad, re.I) and not any("robot" in t for t in yanlar.values())
     yazma = re.search(r"\b(?:manuscript|codex|psalter|bible|gospel|scroll)$", ad, re.I)
     neon, otomat = re.search(r"\bneon\b", metin, re.I), re.search(r"\bvending\s+machine\b", metin, re.I) and not re.search(r"\b(?:sewing|washing|coffee|pinball|slot|fax|drum)\s+machine\b", metin, re.I)
+    ucan = re.search(r"\b(?:flying\s+machine|biplane|airplane|aeroplane|plane|glider)$", ad, re.I)
     cizelge = re.search(r"\b(?:chart|map|calendar|drawing|blueprint|plan)$", ad, re.I)
     canli_esya = ad.split()[-1].lower() if ad and not yanlar and (ad.split()[-1].lower() in _HAYVAN_ADI or re.search(r"\b(?:snail|caterpillar|worm|ladybug|ladybird|beetle|butterfly|moth|bumblebee|bee|ant|spider|hedgehog|crab)$", ad, re.I)) and _insan(sahneler[0][0]) == 1 else ""
     oyma, takildi = re.search(r"\b(?:dragon|lion|horse|wolf|eagle|serpent|bear)\s+head$|\bfigurehead$", ad, re.I) and re.search(r"\b(?:ship|boat|longship|galley)\b", metin, re.I), False
@@ -1303,6 +1304,55 @@ def yerinde_anlam(metin: str) -> str:
             # "her nose is so near to it that it pulls in one of its horns" (kaldırımda salyangoz): filmin tek canlısı ana eşyadır, üç karenin ikisinde adı yoktu
             if canli_esya and not any(re.search(rf"\b{re.escape(canli_esya)}\b", z) for z in c[:n + 1] if _olay_mi(z, ortak)) and (m := re.search(r"\bit\b(?!\s+(?:is|was|could|would|might|may|must|seems|rains|snows|will)\b)", x, re.I)) and not re.search(r"\b(?:an?|the|one|this|that|it)\s+(?!time\b)[a-z]+|\b(?:his|her)\s+(?!chin|knees?|nose|head|hands?|face|eyes?|cheek|ear|finger|feet|foot|back|palm)[a-z]+", x[:m.start()], re.I):
                 x, gelen = f"{x[:m.start()]}{'The' if not m.start() else 'the'} {ad}{x[m.end():]}", True
+            # 231. tur: "a brown hand comes down from the awning and takes the sun away from her" (Zanzibar), "what hangs on the end of it has been asleep" (fiyort), "the red begins to write" (kurdele), "It lands on his head" (pizzacı)
+            if re.search(r"\bcustomer$", next(iter(re.findall(r"^The\s+(?:[a-z]+['’]s\s+)?customer\b", x)), "")) and not any("customer" in t for t in yanlar.values()):
+                x = re.sub(r"^The\s+(?:[a-z]+['’]s\s+)?customer\s+has\s+the\s+whole\s+([a-z]+)\s+for\s+a\s+chair(?=\.)", rf"{o_} sits on a chair in the middle of the \1", x)
+            if hayvanim and ad:
+                h = hayvanim[0]
+                y = re.sub(r"\ba\s+(?:(?:small|little)\s+)?(brown|black|grey|gray|hairy|furry)\s+(hand|paw|arm)\s+(?=(?:comes|reaches|appears|slides|creeps)\b)", rf"{h}'s \1 \2 ", x) if re.search(r"\b(?:monkey|ape|chimpanzee|raccoon|cat|dog|bear|fox|lemur|kitten|puppy)$", h) else x
+                y = re.sub(r"\btakes\s+the\s+(?:sun|light)\s+away\s+from\s+(her|him)\b", rf"takes the {ad} away from \1", y) if y != x else y
+                y = re.sub(rf"^(The\s+(?:[a-z]+\s+)?{re.escape(h.split()[-1])})\s+has\s+discovered\s+what\s+it\s+can\s+do\s+with\s+it\b[^.]*(?=\.)", rf"\1 turns the {ad} in its {'hands' if re.search('monkey|ape', h) else 'paws'}", y)
+                y = re.sub(r"^Two\s+hands\s+let\s+go,\s+two\s+hands\s+catch(?=\.)", f"{h[0].upper()}{h[1:]} lets go of the {ad}, and {o_.lower()} catches it", y)
+                y = re.sub(rf"^(The\s+(?:[a-z]+\s+)?{re.escape(h.split()[-1])})\s+has\s+moved\s+in\s+on\s+the\s+other\s+side(?=\.)", rf"\1 sits on the other side of the {ad}", y)
+                once_ = next((z for z in reversed(c[:n]) if _olay_mi(z, ortak)), "")
+                if h[4:] in once_.lower():
+                    y = re.sub(r"^One\s+step,\s+two\s+steps,\s+[^.]*?\band\s+the\s+most\s+[a-z]+\s+[a-z]+\s+in\s+[^.]*?\s+is\s+gone(?=\.)", f"{h[0].upper()}{h[1:]} stretches its neck and snatches the {ad} with its {'beak' if re.search('goose|duck|swan|raven|crow|magpie|heron|gull|parrot|hen|rooster', h) else 'teeth'}", y)
+                x, gelen, hayvanli = y, gelen or f"the {ad}" in y and y != x, hayvanli or h in y.lower() and y != x
+            if ad:
+                y = re.sub(r"\bwhat\s+hangs\s+on\s+the\s+end\s+of\s+it\s+has\s+been\s+[^.]*(?=\.)", f"the {ad} hangs on the end of it", x)
+                if re.search(r"\b(?:bell|gong)$", ad):
+                    y = re.sub(r"\bis\s+allowed\s+to\s+be\s+(?:the\s+)?first(?=\.)", f"pulls the rope of the {ad}", y)
+                    y = re.sub(r"\b(scrubs|polishes|wipes)\s+(?=until\b)", rf"\1 the {ad} ", y)
+                if re.search(r"\bmirror$", ad):
+                    y = re.sub(r"\b(kisses|wipes|breathes\s+on|taps|touches)\s+the\s+glass(?=\.)", rf"\1 the glass of the {ad}", y)
+                if re.search(r"\b(?:ribbon|scarf|kite|flag|rope|shawl)$", ad):
+                    if renk := re.search(rf"\b({_RENGIYLE})\b", tarif, re.I):
+                        y = re.sub(rf"\band\s+the\s+{renk[1]}\s+begins\s+to\s+(?:write|draw|dance|sing|speak)(?=\.)", f"and the {ad} begins to curl through the air", y, flags=re.I)
+                    y = re.sub(r"^A\s+circle,\s+a\s+(?:snake|wave|spiral)\b[^.]*(?=\.)", f"The {ad} draws a big circle and a wavy line in the air", y)
+                    y = re.sub(r"\bpulls\s+it\s+in(?=,?\s+hand\s+over\s+hand\b)", f"pulls the {ad} in", y)
+                if re.search(r"\bdough$", ad):
+                    y = re.sub(r"^(?:It|The\s+dough)\s+goes\s+up\s+round\s+and\s+comes\s+down\s+rounder(?=\.)", f"{o_} tosses the {ad} spinning into the air", y)
+                if re.search(r"\bbowl$", ad) and re.search(r"\btea\b", tarif):
+                    y = re.sub(r"^Green\s+powder,\s+hot\s+water,\s+and\s+then\s+the\s+whisk\b[^.]*(?=\.)", f"{o_} whisks green powder and hot water in the {ad}", y)
+                if re.search(r"\bball$", ad):
+                    if not any(re.search(r"\bball\b", z) for z in c[:n] if _olay_mi(z, ortak)):
+                        y = re.sub(r"^It\s+(?=(?:rolls|bounces|spins|drops|hits|flies)\b)", f"The {ad} ", y)
+                        y = re.sub(r"^(He|She)\s+(bounces|dribbles|throws|kicks|shoots)\s+it\b", rf"\1 \2 the {ad}", y)
+                    if re.search(r"\bhoop\b", metin, re.I):
+                        y = re.sub(r"\bthe\s+rim\b(?!\s+of\b)", "the rim of the hoop", y)
+                        y = re.sub(r"^The\s+net\s+says\s+it\b[^.]*(?=\.)", f"The {ad} drops through the net", y)
+                        y = re.sub(r",\s+and\s+lets\s+go(?=\.)", ", and throws it", y)
+                if ucan:
+                    y = re.sub(r"^The\s+(sand|ground|grass|runway|earth|beach|water)\s+lets\s+go\s+of\s+(?:it|the\s+[a-z]+)(?=\.)", rf"The {ad} lifts off the \1 and flies low above it", y)
+                    y = re.sub(r"^It\s+comes\s+down\s+hard(?:\s+on\s+one\s+(?:foot|leg|wheel|wing))?(?=\s|,)", f"The {ad} lands hard", y)
+                    y = re.sub(r"^It\s+(?=(?:shakes|trembles|rolls|rattles|lifts|climbs|rises|tilts)\b)", f"The {ad} ", y)
+                if not any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", z) for z in c[:n] if _olay_mi(z, ortak)):
+                    y = re.sub(r"^((?:The\s+[a-z]+|He|She)\s+holds)\s+it\s+(?=up\s+between\s+(?:two|his|her)\b)", rf"\1 the {ad} ", y)
+                    if s and n == ilk and not yanlar and not re.search(r"\b(?:rain|snow|fog|smoke|water|music|song|night|sun|moon)$", ad):
+                        y = re.sub(r"^It\s+(?=(?:hangs|dangles|lands|lies|sits|sticks)\s+(?:from|on|in|over|to)\s+(?:the|his|her)\b)", f"The {ad} ", y)
+                if not yanlar and _insan(sahneler[0][0]) == 1:          # "drinks it for him": boş minderdeki kişi kareye giriyor, kişi sorusu düşüyordu (Kyoto)
+                    y = re.sub(r"\b(drinks|eats|finishes|reads)\s+it\s+for\s+(?:him|her|them)(?=\.)", r"\1 it", y)
+                x, gelen = y, gelen or y != x and f"the {ad}" in y.lower()
             # "bites off a piece, and holds it out to him" (Arizona, 229. tur): uzatılan köpek yazılıyordu
             x = re.sub(r"\b((?:bites|breaks|cuts|tears|snips)\s+off\s+a\s+piece),?\s+and\s+(holds|hands|gives|throws|passes)\s+it\b", r"\1 and \2 the piece", x)
             if calgi:          # "The last string but one gives up", "It buzzes like a wasp", "The note goes down into the valley", "One note." (gitar, boru, piyano, 229. tur): çalınan, filmin çalgısıdır

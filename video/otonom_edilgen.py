@@ -46,6 +46,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"Nobody\s+(?:on|in|at|from)\s+(?:this|the)\s+[a-z]+\s+[^.]*\.|(?:He|She)\s+(?:sees|knows|feels)\s+it\s+a\s+(?:second|moment|heartbeat)\s+before\s+it\s+happens\.|Too\s+[a-z]+\.|"          # 227. tur
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
+                     r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)(?:-[a-z]+)?\.|(?:He|She)\s+does\s+not\s+run\.|"
                      r"The\s+(?:boy|girl|man|woman)\s+does\s+not\s+(?:shout|scream|cry|speak|answer)\.|It\s+has\s+never\s+been\s+an?\s+[^.,]*\.|"
                      r"The\s+(?:wind|clock|silence)\s+keeps\s+score\.|Neither\s+of\s+(?:them|the\s+two)\s+(?:is\s+going\s+to|will|wants\s+to|means\s+to)\s+[^.]*\.|It\s+answers\.|It\s+does\s+not\s+take\s+(?:him|her|them)\s+seriously\.|"          # 225. tur
                      r"The\s+(?:last\s+|first\s+)?note\s+(?:hangs|floats|stays|lingers|trembles)\s+in\s+the\s+[a-z]+\.|The\s+dent\s+has\s+the\s+shape\s+of\s+[^.]*\.|The\s+(?:[a-z]+\s+){1,5}gets\s+it\s+back,\s+plus\s+[^.]*\.|"
@@ -502,6 +504,24 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 231. tur (Zanzibar'da ayna, fiyortta çan, kurdele, pizzacı, Kyoto'da kâse, pota, Haarlem'de lale soğanı, Kitty Hawk)
+    (r"\bcomes\s+(up|down)\s+and\s+comes\s+\1\b", r"comes \1"),
+    (r"^It\s+answers\s+with\s+(water|dust|smoke|sand)(?=\.)", lambda m: f"{m[1].capitalize()} runs out of it" if m[1] in ("water", "sand") else f"{m[1].capitalize()} rises from it"),
+    (r",?\s+and\s+that\s+is\s+the\s+end\s+of\s+(?:the|it|that)\b[^.]*(?=\.)", ""),
+    (r"\s+from\s+the\s+(?:year|day|time)\s+(?:he|she)\s+(?:started|began|came)\b[^.]*(?=\.)", ""),
+    (r",\s+(?:thinks\s+better\s+of\s+it|changes\s+(?:his|her)\s+mind),\s+and\s+", " and "),
+    (r"\b(crack|hole|mark|pattern|handle)((?:\s+(?:in|on)\s+the\s+[a-z]+)?)\s+looks\s+at\s+(her|him)(?=[.,])", r"\1\2 faces \3"),
+    (r"^There\s+is\s+(?:nobody|no\s+one)\s+(?:on|in|at)\s+the\s+((?:other|second)\s+)?(cushion|chair|bench|seat|pillow|stool|bed|sofa)(?=\.)", lambda m: f"The {m[1] or ''}{m[2]} is empty"),
+    (r"\s+all\s+the\s+same(?=[,.])", ""),
+    (r",\s+waits\s+as\s+long\s+as\s+[^,.]*(?=,)", ""),
+    (r",\s+makes\s+up\s+its\s+mind,\s+and\s+goes\s+the\s+wrong\s+way(?=\.)", " and drops off the wrong side"),
+    (r",?\s+and\s+(his|her)\s+(shirt|vest|dress|coat|sleeve|apron|trousers)\s+pays\s+for\s+it(?=\.)", r", and muddy water splashes \1 \2"),
+    (r"\ba\s+(plate|bowl|pot)\s+is\s+(?:put|set)\s+(?:down\s+)?on\s+(a|the)\s+table\b", r"a \1 of food is on \2 table"),
+    (r"^For\s+(?:this|it|that)\s+(the\s+[a-z]+|he|she)\s+would\s+give\s+[^.]*?,\s+and\s+(?:he|she)\s+says\s+so\s+(?=with\s)", lambda m: f"{m[1][0].upper()}{m[1][1:]} pleads "),
+    (r"\s+until\s+there\s+is\s+no\s+more\s+[a-z]+\s+to\s+[a-z]+(?:\s+on)?(?=\.)", ""),
+    (r"^(?:One|Two|Three|Ten|Twelve|Twenty|Thirty|Sixty)\s+(?:seconds|minutes):\s+([a-z])", lambda m: m[1].upper()),
+    (r"\s+because\s+it\s+can\s+reach\s+(?:that|it)(?=\.)", ""),
+    (r"\bhas\s+been\s+listening(?=\.)", "pricks up its ears"),
     # 230. tur (fener kayası, Napoli'de trompet, neon ustası, Racastan'da şemsiye, salyangoz, hastane, Kartaca, Prag)
     (r"^The\s+(wind|storm)\s+takes\s+the\s+words\s+out\s+of\s+(?:his|her|their|the\s+[a-z]+['’]s)\s+mouths?,?\s+so\s+(?=the\s|he\s|she\s)", r"The \1 blows hard, and "),
     (r"^The\s+(?:sea|water|tide|river)\s+puts\s+a\s+hand\s+on\s+([^.]+?)\s+and\s+takes\s+it\s+away(?:\s+again)?(?=\.)", r"A wave washes over \1 and runs back"),

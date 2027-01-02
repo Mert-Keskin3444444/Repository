@@ -448,7 +448,7 @@ _KALABALIK_YER = re.compile(
 # Çorba tezgâhının satıcısı "busy" yazmadan da çiziliyor: yağmurlu caddede temiz üç kare "tek kişi" sorusunda 0,02-0,18 aldı. Orada yalnız kişi sayısı
 # sorulmaz: el ve ayak sayımı altı karede de doğru çıktı, alkışlayan kalabalıkta çıkmadı (28 Aralık).
 _TEZGAH = re.compile(
-    r"\b(?:noodle|food|fruit|vegetable|fish|flower|tea|spice|kebab|snack|street|market|ice[- ]cream)\s+(?:stalls?|carts?|kiosks?|stands?)\b"
+    r"(?<!plate\sof\s)(?<!bowl\sof\s)(?<!dish\sof\s)(?<!tray\sof\s)(?<!pot\sof\s)(?<!basket\sof\s)\b(?:noodle|food|fruit|vegetable|fish|flower|tea|spice|kebab|snack|street|market|ice[- ]cream)\s+(?:stalls?|carts?|kiosks?|stands?)\b"
     r"|\b(?:night|fish|street|flea|farmers['’]?|open[- ]air|fruit|spice|food|grand)\s+(?:market|bazaar)\b", re.I)
 _ISSIZ = re.compile(r"\b(?:quiet|empty|closed|shuttered|abandoned|deserted|ruined|silent|lonely|derelict|sleeping)\b[^,.;]*$", re.I)
 
