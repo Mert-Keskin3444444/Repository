@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1065,4 +1065,21 @@ test("gitmiş eşyanın adı kareden düşer: resim modeli yokluğu çizemez (32
   const son = olc(paket([SAHNELER[0], SAHNELER[1].replace("bottle", "iron rod").replace(", crushing it", ", pressing it"), "He steps forward, the sulfur bottle now gone from the bench, planting both feet on the floor. A waist-up medium shot follows his gaze."])).sahneler[2].prompt;
   assert.doesNotMatch(son, /sulfur bottle|Key object/);
   assert.match(son, /He steps forward, planting both feet/);
+});
+
+// 352. deneme: "He maintains a centered stance ... The master holds the wooden sword", tarif "A man in his 50s"; yanında çırak varken üçüncü bir adam çizilebilirdi.
+test("sahnede işiyle anılan kahramanın işi bulunur; yanındakinin işi, tarifte yazan iş ve sahnede geçmeyen iş yazdırmaz", () => {
+  const cirak = "A man in his 50s the apprentice a young man in his late teens";
+  assert.equal(kahramaninIsi("ak saçlı usta ve genç çırak", cirak, ["He waits.", "The master holds the wooden sword."]), "master");
+  assert.equal(kahramaninIsi("ak saçlı kılıç ustası", "A man in his 60s", ["The master's hand rests."]), "master");
+  assert.equal(kahramaninIsi("yorgun gezgin, kardeşi ve köpeği", "A man in his 30s", ["The traveler pauses, breathing hard."]), "traveler");
+  assert.equal(kahramaninIsi("müze bekçisi ve heykel sandığı adam", "A man in his 40s", ["The guard freezes."]), "guard");
+  // Çırak ikinci kişidir; kahraman adsız bir adamsa işi yoktur.
+  assert.equal(kahramaninIsi("yaşlı adam ve genç çırak", cirak, ["The apprentice lunges."]), "");
+  assert.equal(kahramaninIsi("genç çırak ve ustası", cirak, ["The apprentice lunges."]), "");
+  // "Kaptanın kızı" kaptan değildir; iş sahnede hiç geçmiyorsa tarif uzamaz.
+  assert.equal(kahramaninIsi("kaptanın kızı", "A girl of ten", ["The captain waves."]), "");
+  assert.equal(kahramaninIsi("genç fırıncı", "A man in his 20s", ["He kneads the dough."]), "");
+  // "The captain chair" eşyadır.
+  assert.equal(kahramaninIsi("yaşlı kaptan", "A man in his 60s", ["He sits in the captain chair."]), "");
 });
