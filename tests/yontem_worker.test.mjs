@@ -284,6 +284,11 @@ test("ay, gün ve masal adı tek başına konu olunca kendi görünüşünü al�
   for (const konu of ["Ocak başında yemek yapan kız", "Ekim yapan çiftçi", "Pazarda bomba gibi patlayan domates", "Yabancı dil öğrenen papağan"]) assert.doesNotMatch(yontemBilgisi(konu), /Ocak derin kıştır|Ekimde ağaçlar|sarı şerit|Kasabaya yabancı/, konu);
 });
 
+test("meslek ve çocuk konusu kendi işini alır; yanındaki başka iş ya da eşya onu çağırmaz (71. paket)", () => {
+  for (const [konu, iz] of [["adalet", /ilk parçayı öteki çocuk seçer/], ["saçını ilk kez kestiren çocuk", /berber koltuğuna/], ["okula gitmek istemeyen çocuk", /tek çorabı arar/], ["son sırada oturan çocuk", /kalkan elini/], ["paylaşmayan çocuk", /kollarını dolar/], ["telefonun içine giren çocuk", /suya girer gibi/], ["bisiklete binen ayı", /Zile basar/], ["ıslak kedi", /yarı yarıya küçülür/], ["torununu özleyen nine", /küçük terlikler/], ["itfaiye eri", /hava tüpü/], ["savcı", /yakası kırmızı cübbe/], ["noter", /yuvarlak mühür/], ["emlakçı", /kötü evi över/], ["oduncu", /ilk çentiğin açıldığı yana/], ["motokurye", /köşeli büyük kutuyla/], ["kampçı", /küçük bir kirpidir/], ["yeni evli çift", /açılmamış koliler/]]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const [konu, olmaz] of [["telefon kabininin içinde mahsur kalan adam", /suya girer gibi/], ["otobüsün son sırasında oturan çocuk", /kalkan elini/], ["ayı bisikleti çaldı", /gökteki parlak yuvarlaktır/], ["çamaşır yıkayan kedi", /yarı yarıya küçülür/], ["kuğu eşini kaybeder", /çayı iki bardağa/], ["müdür okulu boyuyor", /ayaklarını sallar/], ["kuş ötmüyor", /göğsünü şişirir/], ["yanardağ neden patlar", /ısı giysili/]]) assert.doesNotMatch(yontemBilgisi(konu), olmaz, konu);
+});
+
 test("sıfat yanındaki yeri anlatır, hayvanın önündeki söz yemek ya da malzeme olamaz (971 denetimi)", () => {
   for (const [konu, iz] of [
     ["parlayan köy", /yumuşak mavi yeşil/], ["Işıklar sönünce parlayan köy", /yumuşak mavi yeşil/], ["uçan küçük ada", /havada kıpırdamadan/], ["terk edilmiş kasaba", /Sokakta kimse yoktur/], ["Terk edilmiş maden kasabası", /Sokakta kimse yoktur/], ["kayıp şehir", /parça parça çıkar/], ["Kayıp İnka şehri", /parça parça çıkar/], ["yasak orman", /gövdeleri kıvrık/], ["yüzen köy", /suyun üstünde/], ["sessiz kasaba", /Sessizlik görüntüden/], ["buzdan saray", /buz blok/],
