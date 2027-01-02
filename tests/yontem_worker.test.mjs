@@ -1688,7 +1688,7 @@ test("kapı çizen kızdan batan gemiye: üçüncü liste kendi satırını bulu
   for (const [konu, iz] of [
     ["duvara çizdiği kapıdan geçen kız", /tebeşirle/], ["bavulundan kedi çıkan yolcu", /Bavul bantta/], ["annesinin hastalığını öğrenen kız", /kapı aralığından/],
     ["ölen eşinin bahçesine bakan adam", /çiçekli önlüğünü/], ["dedesinin köy evini onaran genç", /Kerpiç evin/], ["nikahtan kaçan damat", /koyu takımıyla/], ["düğünden kaçan gelin", /eteğini/],
-    ["tek bacağıyla futbol oynayan çocuk", /bir bacağı vardır/], ["Merdiven yapan marangoz", /rendeyi/], ["bir kadın oğlunun askerden dönmesini bekler", /^Bekleyen/], ["sınıfta unutulan çocuk", /Zil çoktan/], ["yaşlı futbolcunun son maçı", /orta noktaya|kramponlar/], ["boksörün annesi", /başörtülü/],
+    ["tek bacağıyla futbol oynayan çocuk", /bir bacağı vardır/], ["Merdiven yapan marangoz", /rendeyi/], ["yunusu kurtaran balıkçı", /ıslak bir çarşaf/], ["yunus denizciyi kurtarıyor", /devrilmiş kayığın/], ["bir kadın oğlunun askerden dönmesini bekler", /^Bekleyen/], ["sınıfta unutulan çocuk", /Zil çoktan/], ["yaşlı futbolcunun son maçı", /orta noktaya|kramponlar/], ["boksörün annesi", /başörtülü/],
     ["köprüden düşen şapka", /kayık gibi/], ["telefonunu evde unutan adamın bir günü", /Kişi asansörde/], ["komşusunun sesini duvardan dinleyen kadın", /Aynı duvarın/],
     ["apartmanda tek başına kalan kedi", /paspasın üstünde/], ["robotun yerine geçen insan", /gri boya/], ["evini robota emanet eden adam", /metal avcuna/], ["herkesin yalan söylediği köy", /boş tepsiyi/],
     ["denizi kavanoza sığdıran çocuk", /kavanozu dalganın/], ["kesilen ağaca sarılan kız", /yanağını kabuğa/], ["savaşta düşmanına su veren asker", /matarayı/], ["dilini bilmediği okulda arkadaş bulan kız", /el ve resim/],
