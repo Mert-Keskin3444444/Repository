@@ -1249,6 +1249,28 @@ def yerinde_anlam(metin: str) -> str:
             if n and re.search(r"\bthe\s+(?:first\s+|last\s+|next\s+)?string\b", " ".join(c[max(0, n - 2):n]), re.I):
                 x = re.sub(r"\b(as|when|until|and|before)\s+it\s+(snaps|breaks|tears)\b", r"\1 the string \2", x)
             c[n] = x
+        # "He throws again and this time she catches it" (selde keçi, 250. tur): atılan halattır, tutan ablasıdır; ikisi de o sahnede hiç anılmıyordu
+        gelen_kisi = None
+        for n, x in enumerate(c):
+            if not _olay_mi(x, ortak):
+                continue
+            onceki = " ".join(z for z in c[:n] if _olay_mi(z, ortak))
+            if ad and ad.split()[-1].lower() in ("rope", "ball", "net", "line", "hook", "frisbee", "stone", "spear", "boomerang") and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", onceki, re.I):
+                x = re.sub(r"^((?:He|She)\s+(?:throws|tosses|casts|flings|hurls))\s+(?=again\b)", rf"\1 the {ad} ", x)
+            o_teki = [(a, t) for a, t in insanlari if _yan_cinsi(t) == ("E" if kadin_k else "D")]
+            if len(o_teki) == 1 and not re.search(rf"\b{re.escape(o_teki[0][0].split()[-1])}\b", f"{onceki} {x}", re.I) and (
+                    m := re.match(rf"{'She' if kadin_k else 'He'}\s+[a-z]+s\b[^.]*?(?:,\s+|\s+)(?:and|but)\s+(?:this\s+time\s+|then\s+|now\s+)?{'he' if kadin_k else 'she'}(?=\s+[a-z]+s\b)", x)):
+                # "He hands the letter to her and she reads it": cümlede ilk anılışı adıyla yazılır, sonrası zamirle kalır
+                x = re.sub(r"\b(?:him|his|he)\b" if kadin_k else r"\b(?:her|she)\b", lambda z: o_teki[0][0] + ("'s" if z[0] == "his" or z[0] == "her" and not re.match(
+                    r"[,.]|\s+(?:the|an?|his|and|but|to|up|down|in|into|on|onto|with|for|from|by|at|over|off|away|out|back|through|across)\b", x[z.end():]) else ""), x, count=1)
+                gelen_kisi = o_teki[0]
+            # "lunges, her fingertips brushing its tail. The falcon wheels toward the blue gate": kuyruk, adı sonraki cümlede geçen şahinindir
+            if hayvanim and not re.search(r"\b(?:kites?|(?:air)?planes?|comet|rocket)\b", tarif, re.I) and n + 1 < len(c) and re.match(rf"{re.escape(hayvanim[0])}\b", c[n + 1], re.I) \
+                    and not re.search(rf"\b(?:{re.escape(hayvanim[0].split()[-1])}|it)\b", f"{onceki} {x}", re.I):
+                x = re.sub(r"\bits\s+(?=(?:[a-z]+\s+)?(?:tail|wings?|feathers?|beak|talons?|claws?|paws?|muzzle|snout|fur|mane|hooves|horns?|antlers|collar)\b)", f"{hayvanim[0]}'s ", x, count=1)
+            c[n] = x
+        if gelen_kisi:
+            _tarifi_gelsin(c, *gelen_kisi, ortak)
         # "From the kitchen window she runs the whole mountain with one finger", "ninety years dig in their heels" (Faroe'de nine, 238. tur): erkek kahramanın filminde "she" ninedir, doksan yıl da odur
         if len(insanim) == 1 and bool(_DISIL.search(insanim[0][1])) != bool(kadin_k):
             a_, o_ = insanim[0][0], "his" if kadin_k else "her"

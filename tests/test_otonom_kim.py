@@ -4028,3 +4028,16 @@ def test_onarilan_kase_ve_nefesin_bugusu():
     assert "along the last crack of the bowl" in s and cizilir(s) == s, s
     assert k.dumansiz("She brushes gold on the rim, leaning so close that her breath fogs the glaze.") == "She brushes gold on the rim, leaning close."
     assert k.dumansiz("She leans so close that her hair brushes the glaze. Her breath fogs.").startswith("She leans so close that her hair brushes the glaze.")
+
+
+def test_ipi_tutan_abla_ve_sahinin_kuyrugu():
+    """250. tur: "He throws again and this time she catches it" sahnesinde ne halat ne ablası anılıyordu; kuyruk, adı sonra geçen şahinindir."""
+    bas = ("A boy of twelve, messy black hair, wearing a red raincoat. A flooded street has a stone bridge in the middle. Second character: the sister, a tall girl of seventeen, black ponytail, "
+           "wearing a navy jacket. Key object: the rope, a thick coil of hemp rope.")
+    s = cizilir(_tur227(bas, "The boy uncoils the rope.", "He throws again and this time she catches it and wraps it twice around the bridge post."))
+    assert "He throws the rope again and this time the sister catches it" in s and cizilir(s) == s, s
+    s = cizilir(_tur227(bas, "The boy uncoils the rope.", "He hands the lamp to her and she lifts it high."))
+    assert "He hands the lamp to the sister and she lifts it high" in s, s
+    bas = "A woman of thirty, dark curls, wearing a rust windbreaker. A desert town has a dry fountain in the middle. Second character: the falcon, a brown falcon with a pale chest."
+    s = cizilir(_tur227(bas, "The falcon lands on the wall.", "She lunges, her fingertips brushing its tail. The falcon wheels toward the gate."))
+    assert "her fingertips brushing the falcon's tail" in s, s

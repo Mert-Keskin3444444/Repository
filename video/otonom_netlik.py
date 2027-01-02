@@ -186,7 +186,8 @@ _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toe
 _HAYVANIN_HALI = (r"(?:cats?|kittens?|dogs?|pupp(?:y|ies)|bab(?:y|ies)|infants?|newborns?|birds?|eagles?|falcons?|hawks?|owls?|ducks?|ducklings?|swans?|geese|goose|seagulls?|gulls?|penguins?|kingfishers?|pelicans?|"
                   r"fish(?:es)?|whales?|dolphins?|sharks?|turtles?|seals?|otters?|octopus|jellyfish|lions?|cubs?|bears?|foxe?s?|wol(?:f|ves)|tigers?|horses?|foals?|lambs?|sheep|goats?|cows?|cal(?:f|ves)|rabbits?|"
                   r"mouse|mice|squirrels?|hedgehogs?|dragons?|bats?|monkeys?|elephants?|crocodiles?|frogs?|snakes?|submarines?|planes?|city|town|village)")
-_AYAGI_ACMAZ = re.compile(rf"\b(?:meteor\s+showers?|showers?\s+of|(?:flower|river|garden|truck|seed|lake|stream|creek|rose|vegetable|sea|lava)\s?-?beds?|bed\s+of|"
+# "lowers the manuscript into his hands as if it were asleep" (Timbuktu kütüphanesi, 250. tur): benzetmedeki uyku üç kişinin de ayakkabısını sildiriyordu
+_AYAGI_ACMAZ = re.compile(rf"\b(?:as\s+(?:if|though)\s+(?:he|she|it|they)\s+(?:were|was|is|are)\s+(?:\w+ly\s+|only\s+)?(?:asleep|sleeping)|like\s+an?\s+sleeping\s+\w+|meteor\s+showers?|showers?\s+of|(?:flower|river|garden|truck|seed|lake|stream|creek|rose|vegetable|sea|lava)\s?-?beds?|bed\s+of|"
                           rf"{_HAYVANIN_HALI}\s+(?:(?!(?:him|her|them|his|as|while|and|the|an?)\b)[\w-]+\s+){{0,3}}?(?:sleep(?:s|ing)?|asleep|dives?|diving|swim\w*)|"
                           rf"(?:sleeping|swimming|diving)\s+(?:[\w-]+\s+){{0,2}}?{_HAYVANIN_HALI}|"
                           # "The building yard of a great domed mosque" (Mimar Sinan'ın çırağı, 248. tur): ayakkabı camiye girerken çıkarılır, şantiyede kimsenin ayağında ne olduğu yazmıyordu
@@ -217,6 +218,7 @@ _GIYSIYE_GORE = (
     (re.compile(r"\b(?:track ?suits?|sweat ?(?:pants|suit)|joggers|leggings|hoodie|(?:gym|athletic|basketball|volleyball|tennis|running|track|cycling|cheerleader|sports?)\s+(?:[\w-]+\s+)?(?:shorts|jersey|shirt|kit|uniform|"
                 r"clothes|outfit|top|jacket|wear)|sportswear|activewear|t-?shirts?)\b", re.I), "plain white sneakers"),
     (re.compile(r"\b(?:pa?yjamas|pajamas|nightgown|nightshirt|nightdress|bathrobe|dressing gown)\b", re.I), "plain grey slippers"),
+    (re.compile(r"\b(?:cotton|linen)\s+wraps?\b", re.I), "plain brown leather sandals"),
     (re.compile(r"\b(?:scrubs|nurse['’]?s?\s+uniform)\b", re.I), "plain white sneakers"), (re.compile(r"\b(?:overalls|dungarees|coveralls)\b", re.I), "plain dark brown leather boots"),
     (re.compile(r"\b(?:wedding|bridal|bride['’]?s?)\s+(?:dress|gown)\b", re.I), "plain white shoes"),
     (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|dinner jacket|(?:evening|ball|cocktail|black|flapper|sequin(?:ed)?|satin)\s+(?:[\w-]+\s+)?(?:dress|gown)|"
@@ -233,7 +235,7 @@ _ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athe
 
 _CIPLAK = r"(?:bare\s*foot(?:ed)?(?=\s*(?:[.,;!|]|$)|\s+(?:in|on|onto|across|through|over|along|down|up|into|toward|towards|to|and|as|while|with|at|around|from|beside|by|for|under)\b)|(?:bare|bleeding)\s+(?:feet|toes)\b)"
 # Altında ne olduğunu söylemeyen ama giyinik olduğunu gösteren sözler: yalnız ayakkabı kuralı bakar
-_GIYINIK = re.compile(r"\b(?:apron|clothes|rags|garments|attire|breastplate|cuirass|cloth|loincloth|shawl|poncho)\b", re.I)
+_GIYINIK = re.compile(r"\b(?:(?:cotton|linen|wool(?:len|en)?|silk)\s+wraps?|apron|clothes|rags|garments|attire|breastplate|cuirass|cloth|loincloth|shawl|poncho)\b", re.I)
 # "The mother lies in bed and coughs" (veba hekimi, uydurma film, 1 Ocak): yatakta yatan yan kişi, hekimin ve çırağının ayakkabısını da sildiriyordu
 _YATAKTAKI = re.compile(r"\bthe\s+((?:[\w-]+\s+)?[\w-]+)\s+(?:\w+ly\s+)?(?:lies|lying|sleeps|sits|rests|is|wakes|dies|coughs|trembles)\s+(?:\w+\s+){0,2}?(?:up\s+)?(?:in|on)\s+(?:the|an?|his|her)?\s*(?:[\w-]+\s+)?(?:bed|mattress)\b", re.I)
 _YALIN_KIM = re.compile(rf"\b(?:(he|she|his|her)|the\s+([a-z][\w-]*)(?:['’]s)?)\b(?=(?:(?!\b(?:he|she|his|her|the\s+[a-z][\w-]*)\b)[^.!?|]){{0,60}}?\b{_CIPLAK})", re.I)
@@ -367,7 +369,7 @@ def ayakkabili(metin: str) -> str:
             return c            # "a long grey trench coat" pantolonu örter, ayakkabıyı örtmez (1 Ocak)
         if not karli and not tur and re.search(r"\bbride\b(?!['’])", c[:giyer.start()], re.I) and re.search(r"\b(?:white|ivory|cream)\s+(?:[\w-]+\s+){0,2}?(?:dress|gown)\b", c[giyer.end():], re.I):
             return f"{c[:giyer.end()]}plain white shoes, {c[giyer.end():]}"
-        if not tur and re.search(r"\b(?:desert|(?:sand\s+)?dunes|oasis|bedouin|caravans?)\b", metin, re.I) and re.search(
+        if not tur and re.search(r"\b(?:desert|(?:sand\s+)?dunes|oasis|bedouin|caravans?|sahara\w*|timbuktu)\b", metin, re.I) and re.search(
                 r"\b(?:robes?|tunic|turban|head(?:scarf|cloth|dress)|keffiyeh|thobe|djellaba|kaftan|caftan)\b", c[giyer.end():], re.I) and not re.search(r"\bboots\b", c, re.I):
             return f"{c[:giyer.end()]}plain brown leather sandals, {c[giyer.end():]}"          # çöldeki cüppeli babaya kapalı ayakkabı yazılıyordu (1 Ocak)
         if bale and not tur and not karli and (re.search(r"\b(?:dancer|ballerina|student|pupil|prodigy)\b", c[:giyer.start()], re.I) or re.search(r"\b(?:leggings|tights|leotard|tutu)\b", c[giyer.end():], re.I)):
@@ -439,7 +441,7 @@ _RENK_SOZU = (r"(?:black|brown|white|gr[ea]y|red|crimson|scarlet|blue|navy|indig
               r"oxblood|dark|pale|sand\w*|rust(?:y|-\w+)?|copper|bronze|ochre|mustard|charcoal|chestnut|caramel|camel|cognac|amber|russet|tawny|\w+-colou?red|colou?rful|multi-?colou?red)")
 _AYAK_ADI = r"(?:shoes|boots|sandals|slippers|sneakers|trainers|loafers|moccasins|clogs|(?<!mud )(?<!salt )(?<!tidal )flats)"
 _AYAK_MADDESI = (r"(?:leather|(?:seal|deer|sheep)skin|suede|canvas|rubber|felt|"
-                 r"wool(?:len)?|fur|cloth|rope|straw|combat|army|military|police|tactical|riding|motorcycle|work|hiking|walking|running|tennis|rain|ankle|knee-high|lace-up|cowboy|dress)")
+                 r"wool(?:len)?|fur|cloth|rope|straw|papyrus|reed|palm|combat|army|military|police|tactical|riding|motorcycle|work|hiking|walking|running|tennis|rain|ankle|knee-high|lace-up|cowboy|dress)")
 _RENKSIZ_AYAK = re.compile(rf"(?:(?<=,)|\b(?:and|wearing|in|into|with))\s+(?:a\s+pair\s+of\s+)?((?:(?!(?:an?|his|her|its|their|the|and|with|in|over|under|on|of|at|into|to|{_RENK_SOZU}|{_AYAK_MADDESI})\b)[\w'’-]+,?\s+){{0,3}})"
                            rf"((?:{_AYAK_MADDESI}\s+){{0,3}}{_AYAK_ADI})\b(?!\s+(?:of|in|dyed|with|that|made)\b)", re.I)
 _AYAGI_SUSLU = re.compile(r"\b(?:ballet|pointe|glass|crystal|wooden|metal|iron|steel|armou?red|space|magnetic|ski|ice|clown|mismatched|patterned|striped|embroidered|floral|glitter\w*|sequin\w*|matching|bright\w*|"

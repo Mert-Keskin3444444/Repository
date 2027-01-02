@@ -3365,3 +3365,13 @@ def test_eski_cagin_giysisi_bugunun_giysisi_gibi_yazilmaz():
     assert "a dark brown wool monk's habit, a rope belt" in cag("The abbot, an old man, " + kesis.format("dark brown habit, a rope belt"))
     for ayni in ("The monk, a thin man, " + kesis.format("saffron robe"), "The abbess, a tall woman, " + kesis.format("black habit")):
         assert "monk's habit" not in cag(ayni), ayni
+
+
+def test_benzetmedeki_uyku_ayakkabiyi_silmez():
+    """250. tur: "as if it were asleep" üç kişinin de ayakkabısını sildiriyordu; papirüs sandaletin rengi başa yazılır, pamuk örtü giysidir."""
+    bas = "A man of thirty-three, cropped black beard, wearing an indigo turban and a long cream cotton robe. A courtyard in Timbuktu in 1550 has a low table in the middle."
+    s = k_netlik.ayakkabili(f"{bas} He lowers the book onto the table as if it were asleep. ||| {bas} He turns a page.")
+    assert s.count("wearing plain brown leather sandals, an indigo turban") == 2, s
+    s = k_netlik.ayakkabili(f"{bas.replace('an indigo turban and a long cream cotton robe', 'a white cotton wrap')} He turns a page.")
+    assert "wearing plain brown leather sandals, a white cotton wrap" in s, s
+    assert "robe and brown papyrus sandals" in k_netlik.ayak_renkli("A thin man of sixty, wearing a long linen robe and papyrus sandals. He paints.")
