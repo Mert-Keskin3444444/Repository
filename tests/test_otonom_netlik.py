@@ -3344,6 +3344,9 @@ def test_eski_cagin_giysisi_bugunun_giysisi_gibi_yazilmaz():
 
     # Üç kişilik karenin özetinde "in a loose gray wool tunic pulled and brown boots" yazıyordu
     assert otonom_kareler._giydikleri("the brother, a boy of fifteen, wearing a loose gray wool tunic pulled over the head and brown boots", False) == ["a loose gray wool tunic", "brown boots"]
+    # Baştan geçme sözü, ardından "a leather apron" gelince de kalır
+    baba = f"A girl of nine, blonde braids, wearing a brown dress. Second character: the father, a man of forty, wearing plain brown leather boots, a loose gray wool tunic pulled over the head and a leather apron. {liman}"
+    assert "tunic pulled over the head and a leather apron" in k_netlik.esli_giysi(baba)
     assert "slippers" in cag("An old knight, a man of sixty, wearing plain brown leather shoes, a blue cape. A castle courtyard has a well on the left.")
     assert "a loose brown tunic" in cag("The mason, a man of thirty, wearing plain brown leather sandals, a brown tunic. A construction site in 52 AD has stone arches on the left.")
     for ayni in (f"A man of forty, wearing plain brown leather boots, a leather tunic. {liman}",                                     # çizme ve deri yelek doğru çiziliyor

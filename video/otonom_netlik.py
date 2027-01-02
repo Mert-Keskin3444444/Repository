@@ -1174,7 +1174,7 @@ _GIYSI_ADI = (r"(?:coat|jacket|shirt|t-shirt|tunic|dress|gown|robe|skirt|trouser
               r"apron|vest|waistcoat|sweater|cardigan|hoodie|cloak|cape|blouse|overalls|suit|leggings|breeches|chinos|headscarf|belt)")
 _ESLI = re.compile(r",?\s+(?:and\s+)?(?:(?:paired|teamed|matched|coupled|combined|completed|finished|complemented|worn|along|together)\s+(?:off\s+)?(?:with|by)|plus|as\s+well\s+as)\s+"
                    rf"(?P<ne>(?:(?:an?|his|her|the|some)\s+)?(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
-_KATLI = re.compile(rf"\b(?:layered|worn|thrown|pulled|draped|slipped)\s+over\s+(?=(?:an?|his|her|the)\s+(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
+_KATLI = re.compile(rf"\b(?:layered|worn|thrown|pulled|draped|slipped)\s+over\s+(?!(?:the|his|her)\s+(?:head|shoulders?|hips|ears|eyes)\b)(?=(?:an?|his|her|the)\s+(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
 _ASKILI = re.compile(rf"\bsuspenders\s+holding\s+up\s+(?=(?:(?:an?|his|her|the)\s+)?(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
 _GIYIMLI = re.compile(r"\b(?:wearing|wears|dressed\s+in)\s+[^.;|]+", re.I)
 
