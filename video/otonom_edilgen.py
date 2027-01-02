@@ -528,6 +528,9 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 257. tur: "crossing his arms, daring anyone to ask" (Timbuktu), "counts his face with her fingertips: forehead, nose, chin" (Kapadokya)
+    (r",\s+(?:as\s+if\s+)?daring\s+(?:anyone|anybody|someone|the\s+(?:world|others?))\s+to\s+[^.,;]+(?=[.,;])", ""),
+    (r"\bcounts\s+(his|her)\s+face\s+with\b", r"touches \1 face with"),
     # 245. tur: "a thousand hands are waving white handkerchiefs" (Viyana 1824): kareye kopuk eller giriyordu
     (r"\b(?:an?\s+(?:hundred|thousand|dozen|sea\s+of|forest\s+of)|(?:hundreds|thousands|dozens)\s+of|countless)\s+hands\s+(?=(?:are\s+)?(?:wav|clap|ris|reach|applaud)(?:e|ing)?\b)", "people in the crowd "),
     # 243. tur (enkazda köpek, demiryolunda kız, Viyana'da hamur, sörf tahtası, org borusu, parfümcü, Ren 1350, balina gemisi 1840)

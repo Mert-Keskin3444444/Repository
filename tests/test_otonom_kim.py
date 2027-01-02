@@ -4165,3 +4165,66 @@ def test_sarnica_inen_testi_ve_dizgi_harfi():
     film = f"{bas} {boru} He lifts the horn. ||| {bas} {boru} He draws a slow breath and blows, his cheeks swelling. ||| {bas} {boru} He blows the horn. A deep note rolls out over the white valley, shaking the lamps."
     son = cizilir(film)
     assert "blows into the horn, his cheeks swelling" in son and "toward the white valley." in son
+
+
+HALEP = ["A girl of around ten, small, dark olive skin, large brown eyes, black hair in a thin braid, wearing a patched indigo cotton dress and bare feet. The copper market in Aleppo in 1740 has a row of hanging lamps on the left, a stone "
+         "fountain in the middle, and a tall arched gate on the right. Second character: the coppersmith, a broad man of fifty, thick black beard, wearing a brown leather apron and a loose grey shirt. Key object: the cup, a dented copper cup with a "
+         "bird engraved on its side. ", "The girl rubs the dented cup with sand, her knuckles black, until a small bird appears beneath the grime. The coppersmith looks up from his hammer and stops."]
+
+
+def test_kabartma_kus_ve_sonda_taninan_baba():
+    """Halep bakırcılar çarşısı (256. tur): kirin altından çıkan kuş bakırdaki oymadır; bakırcının tuttuğu "his father's hand" karedeki kör adamın elidir, tarifsiz dördüncü bir adam değil."""
+    kor = "Third character: the blind man, a thin man of seventy, closed eyes, white beard, wearing a long faded green robe. "
+    son = "The blind man presses the cup to his chest. The coppersmith kneels, taking his father's hand and laying it against his own wet cheek. His fingertips find the bird."
+    film = " ||| ".join([HALEP[0] + HALEP[1], HALEP[0] + kor + son])
+    metin = cizilir(film)
+    assert "until the small engraved bird appears on the cup beneath the grime" in metin and "find the engraved bird on the cup" in metin
+    assert "taking the blind man's hand and laying it" in metin and "father" not in metin and cizilir(metin) == metin
+    # Babanın tarifi yazılıysa ya da kör adam bakırcıdan büyük değilse dokunulmaz
+    assert "taking his father's hand" in cizilir(film.replace("a thin man of seventy", "a thin man of fifty-five"))
+    assert "his father's watch" in cizilir(film.replace("taking his father's hand and laying it against his own wet cheek", "holding his father's watch"))
+
+
+def test_cam_boncuk_sogan_ve_geri_konan_tabak():
+    """Murano'da boncuk, deniz kıyısındaki lokanta, buzlu geçit, İskoçya'daki köprü (256. tur)."""
+    bas = ("A woman in her mid-thirties, slender, fair skin, wearing a dark blue wool dress and a cream apron. The glass workshop on the island of Murano in 1510 has a glowing furnace on the left, a marble slab in the middle, and shelves on the right. "
+           "Second character: the master, a bald man of sixty, grey moustache, wearing a loose white shirt. ")
+    metin = cizilir(" ||| ".join([bas + "The woman spins a thin rod in the furnace, its tip swelling into a drop of molten blue. The master watches from the doorway.",
+                                  bas + "She rolls the drop across the marble, pressing a white thread of glass into its heart with a tiny pair of tongs. The master steps closer."]))
+    assert "a drop of molten blue glass." in metin and "a white thread of glass into its center with" in metin
+    asci = "A man in his late fifties, heavyset, bald with a grey beard, wearing a navy chef's jacket and black trousers. The closed restaurant has stacked chairs on the left and a long steel counter in the middle. "
+    metin = cizilir(" ||| ".join([asci + "He slices an onion into thin moons, the knife rocking beneath his steady palm.", asci + "He sets two plates on the counter, then takes one away, then puts it back. The door handle turns."]))
+    assert "slices an onion into thin curved slices, the knife" in metin and "He sets two plates on the counter. The door" in metin
+    dag = ("A woman in her late forties, dark brown skin, short silver hair, wearing a forest green parka and heavy grey boots. The frozen mountain pass has a leaning wooden signpost on the left and a narrow snowy trail in the middle. "
+           "Second character: the teenager, a lanky boy of sixteen, curly black hair, wearing an orange ski jacket and brown boots. ")
+    ikinci = "She loops the rope around the signpost, bracing one boot against the wood and hauling him up an arm's length at a time. His gloved hand slaps onto the trail."
+    metin = cizilir(" ||| ".join([dag + "The teenager slips, his boots scraping the edge. The woman throws herself flat, catching his sleeve with both hands.", dag + ikinci]))
+    assert "hauling the teenager up an arm's length at a time" in metin and "catching his sleeve" in metin and cizilir(metin) == metin
+    kopekli = "Third character: the dog, a large white shepherd dog with one torn ear. "          # köpek "it" diye anılmıyorsa "him" o da olabilir
+    assert "hauling him up" in cizilir(" ||| ".join([dag + kopekli + "The teenager slips, his boots scraping the edge. The dog barks at him.", dag + kopekli + ikinci + " The dog waits."]))
+    kopru = ("An old man of around seventy, lean, pale weathered skin, wearing a worn navy wool coat and a flat cap. The signal house has a row of iron levers on the left and a wide window on the right. Second character: the granddaughter, a girl of nine, "
+             "freckled, red braids, wearing a grey wool dress. Third character: the driver, a burly man of forty, wearing a black jacket and a red neckerchief. ")
+    metin = cizilir(" ||| ".join([kopru + "The old man presses his forehead to the window. His granddaughter tugs his sleeve and points to the bridge. The driver waits.", kopru + "He runs along the track, swinging the lantern over his head. The driver waves."]))
+    assert "tugs the old man's sleeve" in metin
+
+
+def test_dissiz_tarak_film_makarasi_ve_son_anilanin_eli():
+    """Müzik kutusu, körüklü makine, kâğıtçı, Timbuktu kütüphanesi, tramvay deposu (257. tur)."""
+    usta = ("A man in his mid-forties, wiry, tan skin, wearing a maroon shirt and faded work jeans. The attic clock workshop has a wall of silent clocks on the left and a cluttered oak bench in the middle. "
+            "Key object: the music box, a small walnut music box with a tiny dancer on top. ")
+    metin = cizilir(" ||| ".join([usta + "He pries open the walnut music box. A broken tooth of the steel comb rolls into his palm.", usta + "He files a sliver of steel, then presses it into the gap with tweezers. His hand shakes once."]))
+    assert "presses it into the gap in the music box with tweezers" in metin and cizilir(metin) == metin
+    nine = ("A woman in her mid-seventies, petite, short white curls, wearing a lavender knitted cardigan. The sunlit conservatory has tall ferns on the left and a wicker table in the middle. "
+            "Key object: the camera, an old folding camera with black leather bellows. ")
+    metin = cizilir(" ||| ".join([nine + "She unfolds the old camera. She peers through the finder at the empty chair.", nine + "She threads the film onto the spool, her tongue caught between her teeth. The back clicks shut."]))
+    assert "onto the spool of the camera" in metin and "The back of the camera clicks shut" in metin
+    kitap = ("A woman of around fifty, deep brown skin, wearing a long ochre cotton dress. The mud-brick library has shelves of books on the left, a low wooden chest in the middle, and a carved door on the right. ")
+    son, bilgin = "Second character: the son, a lanky boy of fourteen, shaved head, wearing a white cotton tunic. ", "Third character: the scholar, a thin man of sixty-five, white beard, wearing a pale blue robe. "
+    metin = cizilir(" ||| ".join([kitap + son + bilgin + "They dig beneath the floor mat. The son drags the chest to the edge of the hole. The scholar clutches the last book to his chest.",
+                                  kitap + son + "The woman covers his hand with hers, and together they lay the book on top. The son sits down on the mat, crossing his arms, daring anyone to ask."]))
+    sonuncu = metin.split(" ||| ")[1]
+    assert "covers the scholar's hand with hers" in sonuncu and "the scholar, a thin man" in sonuncu and "crossing his arms." in sonuncu and cizilir(metin) == metin
+    depo = ("A woman in her mid-twenties, short black bob, wearing a red wool coat. The old tram depot has a rusted yellow tram on the left and rails set in cracked concrete in the middle. Second character: the brother, a tall man of thirty, wearing "
+            "a green bomber jacket. Third character: the cat, a thin ginger cat. ")
+    metin = cizilir(" ||| ".join([depo + "The cat slinks beneath the rusted tram. The brother drops onto his stomach.", depo + "The tram's lights flicker on, washing their faces in yellow. The cat leaps onto the driver's seat."]))
+    assert "Inside the tram, the lights flicker on" in metin and "The cat slinks beneath the rusted tram." in metin

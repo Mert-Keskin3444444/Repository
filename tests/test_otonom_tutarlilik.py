@@ -4749,3 +4749,16 @@ def test_baska_esyaya_dikili_yama_ana_kareye_girmez():
     bas = "A man in his thirties, wearing a teal shirt. A beach beside a stone wall."
     assert k.elde_tasinir(bas, ["He runs along the sand."], "the patch, a small square of teal fabric, sewn onto the kite's sail.")
     assert not k.elde_tasinir(bas, ["He runs along the sand."], "the star, a small yellow star sewn onto his shirt.")
+
+
+def test_elinde_ezilen_fes_basinda_sayilmaz_ve_benzetmedeki_cocuk_cizilmez():
+    """Kapadokya'da mektup, ayakkabı tamircisi, kürek (256-257. tur): fes hem elinde hem başında, "as if tucking in a child" kareye çocuk çağırıyordu."""
+    bas = "An elderly woman of eighty-two, small, grey hair beneath a black headscarf, wearing a long black wool dress. A stone courtyard has a clay oven in the middle and a low blue door on the right."
+    asker = "the soldier, a weary young man of twenty-three, black moustache, wearing a dusty brown wool uniform and a red fez."
+    postaci = "the postman, a round man of fifty, wearing a grey coat."
+    metin = k.sahne_promptu(bas, "The soldier stands in the doorway, his fez crushed in his hands. Medium wide shot, side view, all three of them whole in the frame.", "", k.KIMLIK, asker, "", (), postaci)
+    assert "his red fez crushed in his hands" in metin and "The head of the soldier is bare." in metin and metin.count("fez") == 1
+    assert "a red fez" in k.sahne_promptu(bas, "The soldier stands in the doorway. Medium wide shot, side view, all three of them whole in the frame.", "", k.KIMLIK, asker, "", (), postaci)
+    assert k.benzetmesiz("She wraps the shoe, folding the edges slowly, as if tucking in a child.") == "She wraps the shoe, folding the edges slowly."
+    assert k.benzetmesiz("The fish darkens, as if slipping underwater.") == "The fish darkens."
+    assert k.benzetmesiz("He tilts his head as if listening.") == "He tilts his head as if listening."
