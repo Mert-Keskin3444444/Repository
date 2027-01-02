@@ -362,3 +362,9 @@ test("soyadı günlük bir söz olan ünlünün adı sıradan cümleyi bozmaz; t
   for (const [konu, yeni] of [["halil mutlu", "Rekor kıran kısa boylu halterci"], ["Halil Mutlu halter kaldırıyor", "Rekor kıran kısa boylu halterci halter kaldırıyor"], ["naci görür deprem", "Yaşlı yer bilimci deprem"], ["Beren Saat bir kafede", "Zarif kadın oyuncu bir kafede"], ["beren saat dizi çekiyor", "Zarif kadın oyuncu dizi çekiyor"], ["şenol güneş maç kazanıyor", "Tecrübeli teknik direktör maç kazanıyor"], ["Murat Boz sahnede", "Sahnede parlayan erkek şarkıcı sahnede"],
     ["vehbi koçun hayatı", "Azimli tüccarın hayatı"], ["Arda güler gol atıyor", "Usta futbolcu gol atıyor"], ["Arda Güler Paris'te", "Usta futbolcu Paris'te"], ["orhan pamuk nobel alıyor", "Usta romancı nobel alıyor"], ["mete gazoz altın madalya kazanıyor", "Keskin gözlü okçu altın madalya kazanıyor"], ["Mansur Yavaş ankarada", "Devlet adamı ankarada"], ["yılmaz güney", "Karizmatik oyuncu"], ["Arda güler ve messi maç yapıyor", "İki usta futbolcu maç yapıyor"], ["cem yılmaz ile arda güler", "Neşeli komedyen ile usta futbolcu"]]) assert.equal(ozgunAd(konu), yeni, konu);
 });
+
+test("ilk otomobil ve 1900 İstanbul'u kendi dönemini alır (73. paket)", () => {
+  for (const konu of ["ilk otomobil", "bertha benz", "ilk araba yolculuğu", "arabanın icadı"]) assert.match(cagGorunumu(konu), /three-wheeled open carriage/, konu);
+  for (const konu of ["istanbul 1900", "1900'lerde istanbul", "osmanlı istanbulu"]) assert.match(cagGorunumu(konu), /atlı tramvay/, konu);
+  for (const konu of ["ilk arabasını alan genç", "ilk arabam", "istanbul'da yağmur", "arabayla yolculuk"]) assert.equal(cagGorunumu(konu), "", konu);
+});

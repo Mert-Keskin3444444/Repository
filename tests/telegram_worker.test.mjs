@@ -1061,6 +1061,21 @@ test("seri kahramanı Pıt her videoda aynı tarifle üretilir; kahraman tarifi 
   assert.match(eksik.son().text, /sabit kahraman tarifi yok/);
 });
 
+test("Son Fener tarzında konunun kendi kahramanı varsa kareler Pıt'ı değil onu tarif eder (340. deneme)", async () => {
+  const ADAM = "A man in his late 40s, sturdy build, olive skin, deep brown eyes, short salt-and-pepper hair, wearing a long charcoal wool coat, dark navy trousers and soft beige felt shoes";
+  const uret = async (fikir) => {
+    const b = kur({ kv: { "wiz:k1": JSON.stringify({ tarz: "fener", fikir }) }, groq: () => ({ ...paket(3), karakter: ADAM }) });
+    await b.dokun("/uret_sec k1");
+    return { is: b.kuyruk()[0], soru: b.kayit.groq.map((g) => g.messages.map((m) => m.content).join("\n")).join("\n") };
+  };
+  const { is, soru } = await uret("sessizliği satan adam");
+  assert.equal(is.tarz, "fener");
+  assert.ok(is.sahne_promptlari.every((x) => x.startsWith("A man in his late 40s") && /warm lantern glow/.test(x) && !/round robot/.test(x)), is.sahne_promptlari[0]);
+  assert.doesNotMatch(soru, /Kahraman sabit|kahraman her zaman Pıt|Son Fener/);
+  // Konu kimseyi söylemiyorsa kahraman yine Pıt'tır; dostluk bir kişi değildir.
+  for (const x of ["kayıp yıldız", "dostluk", "robotla çocuk"]) assert.ok((await uret(x)).is.sahne_promptlari.every((y) => y.startsWith("A knee-high round robot")), x);
+});
+
 test("kapatılıp yeniden açılan üretim podu eski sayaç yüzünden hemen durdurulmaz", async () => {
   const p = { ...acikPod, desiredStatus: "EXITED" };
   const b = kur({ pods: [p], kv: { "pod_ilk:canli9": String(Date.now() - 60 * 60000) } });
@@ -3615,6 +3630,18 @@ test("konu havada demiyorsa ana nesne asılı yazılmaz: köprünün taşı alt�
   assert.match(await kare("the hanging brass lamp", "a small dented brass lamp with a round red glass shade"), /^Key object: the hanging brass lamp, /);
 });
 
+test("örülen sepet yapıldığı sahnenin olayında yarım diye anılır, tarifi her sahnede aynı kalır (2 Ocak 09:00)", async () => {
+  const p = { ...paket(3), nesne: { ad: "the basket", tarif: "a tiny two-handful woven willow basket, pale brown wood, slightly frayed edges" } };
+  ["It weaves the willow twigs into a tight ring as it forms the small basket.", "It looks up at the dark sky.", "It hangs the basket on the door."].forEach((x, i) => { p.sahneler[i].prompt = `${x} ${p.sahneler[i].prompt}`; });
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret fırtınada sepet ören robot");
+  const kareler = b.kuyruk()[0].sahne_promptlari, tarif = (x) => x.match(/Key object: [^.]*/)?.[0];
+  assert.match(tarif(kareler[0]), /^Key object: the basket, a tiny two-handful woven willow basket/);
+  assert.equal(tarif(kareler[2]), tarif(kareler[0]));
+  assert.match(kareler[0], /as it forms the small half-woven basket\./);
+  assert.doesNotMatch(kareler.slice(1).join(" "), /half-woven/);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };
@@ -4028,7 +4055,7 @@ test("son okuma yalnız kusurlu sözü değiştirir; yeni kusur getiren ya da sa
   const yanit = (yeni) => sozler.map((_, i) => yeni[i] || dokunma);
   const degisen = await oku(() => yanit({ 1: { kusur: "bozuk", yer: "x", yeni: iyi } }));
   assert.deepEqual(degisen.sahneler.map((x) => x.seslendirme), sozler.map((x, i) => (i === 1 ? iyi : x)));
-  assert.match(degisen.ai_izi, /son okuma: 2 bozuk/);
+  assert.match(degisen.ai_izi, /son okuma: 2 bozuk \(yeniden yazıldı, eskisi: /);
   assert.deepEqual(degisen.ham.sahneler.map((x) => x.seslendirme), degisen.sahneler.map((x) => x.seslendirme));
   for (const yeni of [{ 1: { kusur: "yok", yer: "", yeni: iyi } }, { 1: { kusur: "bozuk", yer: "x", yeni: "Kısa." } }, { 1: { kusur: "cevapsiz", yer: "x", yeni: iyi } }])
     assert.deepEqual((await oku(() => yanit(yeni))).sahneler.map((x) => x.seslendirme), sozler);
@@ -4216,6 +4243,20 @@ const doluHavuz = async (kopyalar, groq) => {
 const havuzKonulari = (b) => havuz(b).liste.map((x) => x.karar.fikir);
 const okuyan = (puan, x = {}) => (g) =>
   kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : elestiriIstegi(g) ? { ...SAGLAM, puan: { kanca: puan, merak: puan, surpriz: puan, duygu: puan, akis: puan }, ...x } : paket(6);
+
+test("Mert \"hayvan videosu yapma\" dediyse hazır havuzdaki hayvan konusu verilmez, öteki verilir (dilek.js)", async () => {
+  const sec = async (dilek) => {
+    const b = await doluHavuz([{ puan: 90 }, { puan: 40 }], okuyan(9)), h = havuz(b);
+    h.liste[0].karar.fikir = "Köpeği kaybolan çocuk sisli yolda koşar"; // en yüksek puanlı
+    b.store.set("hazir_rastgele", JSON.stringify(h));
+    if (dilek) b.store.set("asistan_ders", JSON.stringify({ dilek: { konu: dilek } }));
+    await b.dokun("🎲 Rastgele");
+    const kalan = havuz(b).liste.map((x) => x.karar.fikir);
+    return ["Köpeği kaybolan çocuk sisli yolda koşar", "1. hazır konu"].filter((x) => !kalan.includes(x));
+  };
+  assert.deepEqual(await sec(null), ["Köpeği kaybolan çocuk sisli yolda koşar"]);
+  assert.deepEqual(await sec(["hayvan"]), ["1. hazır konu"]);
+});
 
 test("hazırlık yazarın kendi işlemci hakkıyla çalışır: kurallar değişse de aynı turda yeni aday yazılır, bot güncellenirse Mert'e mesaj gitmez", async () => {
   const eski = [{ puan: 80, kod: "eski" }, { puan: 40, kod: "eski" }, { puan: 70, kod: "eski" }];
@@ -4588,7 +4629,7 @@ test("konusuz istek konu sayılmaz, büyük İ ile yazılan kısa söz tanınır
   for (const soz of ["Video yap", "bölüm yap", "video yap hemen", "Üret bir video", "fikir ver", "senaryo yaz", "fikir ver abi", "hikâye anlat kanka"]) {
     const b = kur({ groq: () => paket(3) });
     await b.yaz(soz);
-    assert.equal(b.store.get("uret_kuyruk"), undefined, soz);
+    assert.ok(!b.kuyruk().some((k) => k.konu.toLocaleLowerCase("tr").includes(soz.toLocaleLowerCase("tr"))), soz); // konuyu bot seçebilir, sözün kendisi konu olmaz
     assert.ok(!b.kayit.groq.some((g) => /Konu: "|60 saniyelik/.test(JSON.stringify(g.messages.at(-1)))), soz);
   }
   const b = kur({ groq: () => paket(3) });

@@ -582,6 +582,9 @@ test("koşu kamerası yalnız koşanındır, sahipsiz gölge çizilmez, karın a
   for (const x of ["He leans his shoulder into the wind and walks along the ridge", "He pulls the scarf close to his chin, boots digging into the mud", "He sits back on the horse as it trots along the shore", "He sinks into the water and swims toward the raft", "He grips the reins, leaning forward as the horse tears across the plain", "He leans down over the handlebars, legs pumping", "He holds the lamp high, bending low as he moves down the tunnel"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   // Diz çökenin yönü elindeki işindir (244. deneme): "toward the path" onu yürütmez. Kızakta diz çöken, kalkıp koşan yol alır.
   assert.doesNotMatch(yaz("He kneels in the thick sludge, placing the wooden pieces one by one in front of the boy from right to left toward the path", YURUYUS).metin, /walking speed/);
+  // "Soaked, she reaches down ... to retrieve the cream envelope" (342. deneme): yerden bir şey alan da yürümez; alıp yürüyen yürür.
+  for (const x of ["Soaked, he reaches down from right to left toward the muddy path to retrieve the envelope", "He bends down to pick up the coin", "He reaches out to touch the cold iron bell"]) assert.doesNotMatch(yaz(x, YURUYUS).metin, /walking speed/, x);
+  for (const x of ["He bends down to pick up the coin, then walks toward the gate", "He leans forward to lift the cart, pushing it along the road", "He reaches for the far bank, wading through the river"]) assert.match(yaz(x, YURUYUS).metin, /walking speed/, x);
   for (const x of ["He kneels on the sled, sliding down toward the village", "He kneels, then rises and walks toward the gate", "He kneels at the door. He runs toward the gate"]) assert.match(yaz(x, YURUYUS).metin, /walking speed/, x);
   for (const x of ["He opens the wooden door and steps into the hall", "He opens the umbrella as the crowd surges", "He opens his arms and heads for the finish line", "He sits on the horse, crossing the shallow river", "He sits on the wooden raft, both hands on the pole", "He looks at the folded map, brows tight", "He kneels, then crawls under the beam"]) assert.match(yaz(x, YURUYUS).metin, /moving back in front of him at walking speed/, x);
   // Koşan çocuktur, kollarını açan durur (297. deneme); kollarını açıp yürüyen yol alır.
@@ -662,6 +665,20 @@ test("tamirci sahnesi yağmurlu sokağa taşınmaz, yatakta uyuyan dede saatçin
   assert.ok(a.kusurlar.some((k) => /ucuncu alanında yazılmamış/.test(k)), a.kusurlar.join(" | "));
   // Odasının eşyasını anmayan son sahne eskisi gibi ana mekâna döner.
   assert.match(yaz([KOSAR, TEZGAH, "She lifts the ticking watch high and laughs, shoulders loose"]).sahneler[2].prompt, /cobblestone street/);
+  // "The baby sleeps soundly beside her" (340. deneme): bebeğin başındaki anne, final diye gecelikle meydana taşınmaz.
+  const EVDE = ["", "Inside the dim hallway of a stone house", "Inside the dim hallway of a stone house"];
+  for (const x of ["The baby sleeps soundly beside her as she lifts the watch", "She sets the ticking watch on the table and laughs, shoulders loose"]) assert.match(yaz([KOSAR, "She carries the vintage watch from the bright doorway into the dark hallway", x], { yerler: EVDE }).sahneler[2].prompt, /Inside the dim hallway of a stone house/, x);
+  // "Side light from the window" (342. deneme): kırda geçen filmin vagon ve oda sahnesi çamurlu yola taşınmaz; penceresi, duvarı, mumu olmayan son sahne eskisi gibi döner.
+  const KIR_YOLU = "Exterior of a muddy rural path, damp earth and scattered pebbles. The muddy path lies on the left, a dense thicket of dark pine trees stands on the right. Overcast gray sky, persistent soft rain";
+  const VAGON = ["", "Inside the dark wooden train carriage, dim light", "Inside the small dim room, wooden walls"], OTURUR = "She presses the vintage watch against her chest, eyes lowered. Side light from the window illuminates her profile";
+  const v = yaz(["She reaches down toward the muddy path to retrieve the vintage watch", OTURUR, "She opens the vintage watch with both thumbs, shoulders loose. The candle flame flickers in the corner"], { yerler: VAGON, ikinci: null, dunya: KIR_YOLU }).sahneler.map((x) => x.prompt);
+  assert.match(v[0], /muddy rural path/); assert.match(v[1], /Inside the dark wooden train carriage/); assert.doesNotMatch(v[1], /muddy rural path/); assert.match(v[2], /Inside the small dim room/); assert.doesNotMatch(v[2], /muddy rural path/);
+  assert.match(yaz(["She reaches down toward the muddy path", OTURUR, "She lifts the ticking watch high and laughs, shoulders loose"], { yerler: VAGON, ikinci: null, dunya: KIR_YOLU }).sahneler[2].prompt, /muddy rural path/);
+  // Çocukluk resminde ak saçlı çocuk çizilmez; yaşlı adamın resmi ve kahramanın kendi saçı olduğu gibi kalır.
+  const resim = (x) => yaz([KOSAR, OTURUR, x], { yerler: VAGON, ikinci: null, dunya: KIR_YOLU }).sahneler[2].prompt;
+  assert.match(resim("She holds a small photograph by the window. The photograph shows a child with similar silver-tinted hair and bright eyes"), /a child with dark brown hair and bright eyes/);
+  assert.match(resim("She holds a small photograph by the window. The photograph shows an old man with silver hair and a boy"), /an old man with silver hair/);
+  assert.match(resim("Her silver hair falls over the window sill. She smiles at the photograph of a girl"), /Her silver hair falls/);
   // Yazar aynı kişiyi genel adla ("the old man") anlatmışsa dede o olabilir; saatçinin adı geçen sahnede ve dedeli saatte de kişi değişmez.
   assert.match(yaz(undefined, { ikinci: { ...SAATCI, ad: "the old man" } }).sahneler[2].prompt, /Second character: the old man/);
   for (const x of ["She hugs the watchmaker tightly, her grandfather's cap in her hand", "The old man lifts the watch to the lamp and smiles, his hands steady", "The watchmaker winds the tall grandfather clock on the wall, sleeves rolled"]) {
@@ -1627,4 +1644,16 @@ test("bıçak, çekiç ve makas kol boyunda yazılmaz; balta ve değnek boyunu k
   assert.match(yaz("the rusty bread knife", "a long, thin steel blade with a dark wooden handle, arm-long"), /dark wooden handle, forearm-long/);
   assert.match(yaz("the knife", "an arm-long iron knife with a cracked dark wooden handle"), /a forearm-long iron knife/);
   assert.match(yaz("the heavy steel axe", "a large, arm-long tool with a dark steel blade and a worn handle"), /, arm-long tool/);
+});
+
+test("robot kahraman insan sayılmaz: 'It falls' cümlesine eşyanın tarifi girmez, kolu olan robotun uzandığı bebek kadraja girer (339. deneme)", () => {
+  const ROBOT = "A human-sized dented grey steel robot with a round head and two glowing amber eyes, wearing a worn cobalt blue wool vest, standing on heavy rusted iron feet";
+  const yaz = (karakter) => olc({ ...paket({ karakter }), ikinci: { ad: "the baby", tarif: "a tiny toddler with soft blonde curls, wearing a pale cream cotton romper" }, nesne: { ad: "the metal finger", tarif: "a thick, blunt grey steel finger with a rounded tip and silver scratched edges" }, sahneler: [
+    "It falls heavily onto the wooden floor, metal joints locking. A wide tracking shot shows the whole body, 35mm", "It reaches out toward the baby, its heavy body swaying. The baby wobbles in front of it, eyes wide. A close-up of the face shows the amber eyes dimming, 35mm", "The baby grips the metal finger tightly, pulling the robot forward. Medium wide shot, 35mm",
+  ].map((prompt, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt })) }, "mini", "yürümeyi öğrenen robot").sahneler.map((x) => x.prompt);
+  const [bir, iki, uc] = yaz(ROBOT);
+  assert.doesNotMatch(bir, /Key object/);
+  assert.match(iki, /medium wide shot/i);
+  assert.doesNotMatch(iki, /close-up/i);
+  assert.match(uc, /Key object: the metal finger/);
 });

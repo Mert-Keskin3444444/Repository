@@ -496,3 +496,31 @@ test("ne olur yazmayan doğa koşulu da sorudur; hayvanlar konuşabilseydi ve ki
   for (const [konu, iz] of [["arılar yok olursa", /böceğin/], ["buzullar erirse", /altmış metreden/], ["dünya dönmezse", /savrul/], ["bir gün internet kapanırsa", /yüzlerce kablo/], ["yerçekimi bir dakika dursa", /altmış metre/], ["denizler tatlı olsaydı", /akıntılar zayıflar/], ["zaman dursaydı ne olurdu", /ışık da durur/], ["hayvanlar konuşabilseydi ne olurdu", /arı dansıyla/], ["herkes aynı dili konuşsaydı ne olurdu", /şarkılar, şakalar/], ["insanlar hiç uyumasaydı ne olurdu", /yirmi beş yıla/], ["dünya ters dönseydi ne olurdu", /batıdan doğar/], ["en sadık hayvan", /Haçiko/], ["insan günde kaç kez nefes alır", /yirmi bin/]]) assert.match(soruBilgisi(konu)?.cevap || "", iz, konu);
   for (const konu of ["hayvanlar konuşabilseydi", "zaman dursaydı", "insanlar uçabilseydi", "yaşlı adam ayağa kalkarsa", "köpeğim ölürse", "annem gelirse", "deniz kızı karaya çıkarsa", "ay düşerse", "herkes giderse"]) assert.equal(soruBilgisi(konu), null, konu);
 });
+
+test("hangi hayvan, ilk olan ve gerçekte kimdi diye soran merak cevabını bulur; aynı sözle yazılan hikâye hikâye kalır (73. paket)", () => {
+  for (const [konu, iz] of [["neden gece araba farları sarı", /kızgın bir tel/], ["arılar ölürse ne olur", /taşıdığı toza/], ["dünya dönmeyi bırakırsa ne olur", /doğuya savrul/], ["dinozorlar tüylü müydü", /torunlarıdır/], ["osmanlıda çocuklar ne oynardı", /çelik çomak/], ["tuz neden önemliydi", /tuzla saklanırdı/], ["yağmur kokusu nereden gelir", /geosmin/], ["hangi hayvan hiç uyumaz", /yarısını uyutup/], ["hangi hayvan hiç su içmez", /kanguru sıçanı/], ["hangi kuş uçamaz", /yetmiş kilometre/], ["en büyük yumurta hangi hayvanın", /yirmi dört tavuk/], ["robin hood gerçek mi", /kanıtlanamadı/], ["dracula gerçekte kimdi", /Vlad/], ["tokalaşmak nereden gelir", /Asur/], ["ilk uçak ne kadar uçtu", /on iki saniye/], ["ilk telefon konuşması neydi", /sizi görmek istiyorum/], ["ilk film neydi", /1888/], ["ilk filmi kim çekti", /1888/], ["ilk otobüs ne zaman", /1662/]]) assert.match(soruBilgisi(konu).cevap, iz, konu);
+  for (const konu of ["hiç su içmeyen çocuk", "hiç uyumayan adam", "yağmur kokusunu seven kız", "uçamayan kuşun hikayesi", "robin hood", "dracula", "ilk uçağını kaçıran adam", "osmanlıda oyun oynayan çocuklar", "arabanın farları neden yanmıyor", "en büyük yumurtayı bulan çocuk", "eskiden çocuklar nasıl büyürdü", "en iyi film hangisi"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+});
+
+test("ilk çizgi film sinemanın ilk filmi değildir, mantar neden ağaç değil, sivrisinek kimi ısırır (73. paket)", () => {
+  for (const [k, r] of [["ilk çizgi film neydi", /Émile Cohl/], ["ilk çizgi film ne zaman yapıldı", /Émile Cohl/], ["ilk film ne zaman çekildi", /Lumière|Le Prince/], ["neden mantar bitki değil", /yeşil madde/], ["mantar neden ağaç değil", /yeşil madde/], ["mantar bitki mi", /bitki değildir/],
+    ["sivrisinek kimi daha çok ısırır", /soluk veren/], ["sivrisinek kimleri ısırır", /soluk veren/], ["güneş doğmazsa ne olur", /sekiz dakika/]]) assert.match(soruBilgisi(k)?.cevap || "", r, k);
+  for (const k of ["kediyi yıkayan kız", "kedi kimi sever", "güneş bir gün doğmadı"]) assert.equal(soruBilgisi(k), null, k);
+});
+
+test("uzay sorusunda kahraman boşluğa konmaz, uzayı gökevinin kubbesinde görür (343. deneme)", () => {
+  for (const k of ["yıldızlara gidebilir miyiz", "kara delik nedir", "satürnün halkaları neden var"]) {
+    const s = soruBilgisi(k);
+    assert.match(soruSatiri(s, false, false), /her olayda vardır; uzaydaki şeyi karanlık bir gökevinin kubbesinde görür/, k);
+    assert.match(soruGorunumu(s), /gökevinin kubbesinde izler, uzay boşluğuna konmaz/, k);
+    assert.doesNotMatch(soruSatiri(s, true, false), /gökevi/, k);
+  }
+  for (const k of ["gökyüzü neden mavi", "uzayda ağlanır mı", "uzaylı var mı", "ay neden şekil değiştirir"]) assert.doesNotMatch(soruSatiri(soruBilgisi(k), false, false) + soruGorunumu(soruBilgisi(k)), /gökevi/, k);
+});
+
+test("kahve ve çay nereden geldi, susuz, telefonsuz, ölümsüz ve uykusuz dünya cevabını alır (73. paket)", () => {
+  for (const [k, iz] of [["kahve nereden geldi", /Etiyopya/], ["kahve ilk nerede içildi", /Yemen/], ["çay nereden geldi", /Çin/], ["çay ilk nerede içildi", /Çin/], ["çay nerede yetişir", /Rize/], ["su olmasa ne olur", /yaşam olmazdı/],
+    ["telefon olmasaydı ne olurdu", /telgraf/], ["insanlar ölümsüz olsaydı ne olurdu", /milyar/], ["kimse uyumasa ne olur", /Kimse uyumasa/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+  for (const k of ["su olmasa da yaşayan kaktüs", "ölümsüz olan adam", "çay içen dede", "kahve falında çıkan yol", "telefonu olmayan çocuk", "köyde kimse uyumuyor"]) assert.ok(!soruBilgisi(k)?.cevap, k);
+  for (const k of ["çay nasıl yapılır", "kahve nasıl yapılır"]) assert.equal(soruBilgisi(k).cevap, "", k);
+});
