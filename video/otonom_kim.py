@@ -917,7 +917,7 @@ def dusen_sey(metin: str) -> str:
     for i, (c, o) in enumerate(zip(sahneler, olaylar)):
         for k, n in enumerate(o):
             # "Something green shines between two fingers" (Tenoçtitlan'da yeşim boncuk, 228. tur): rengi tutan küçük ana eşyadır
-            if not i and ad and tarif not in c and (m := re.match(r"Something\s+([a-z]+)\s+(?=(?:shines|gleams|glitters|glows|glints|sparkles)\b)", c[n])) and re.search(rf"\b{m[1]}\b", tarif, re.I) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(c[y] for y in o), re.I):
+            if not i and ad and tarif not in c and (m := re.match(r"Something\s+([a-z]+)\s+(?=(?:shines|gleams|glitters|glows|glints|sparkles)\b(?!\s+(?:beneath|under)\b))", c[n])) and re.search(rf"\b{m[1]}\b", tarif, re.I) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(c[y] for y in o), re.I):
                 c[n] = f"The {ad} {c[n][m.end():]}"
                 c.insert(o[0], tarif)
                 break
