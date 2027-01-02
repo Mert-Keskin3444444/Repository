@@ -633,6 +633,20 @@ test("yan hayvan türüyle anılınca da odur: frigatebird, the bird, the black 
   assert.ok(!iki.ikinci.geciyor("The bird lands on the rail.") && !iki.ucuncu.geciyor("The bird lands on the rail."));
 });
 
+test("85. paket: cinsiyle ya da türüyle anılan yan hayvanın tarifi sahneye girer; kürk, başka hayvan, insan ve ağaç o değildir (denetim, 2 Ocak)", () => {
+  const H = "A woman in her 30s, slender build, olive skin, wearing a long cream linen blouse and a green wool skirt";
+  const metin = (ad, tarif, soz) => olc(paket(["She waits by the gate", soz, "She looks at the sea", "She walks home"], { karakter: H, ikinci: { ad, tarif } })).sahneler[1].prompt;
+  for (const [ad, tarif, soz, kunye] of [
+    ["the dog", "a large gray wolfhound with amber eyes", "The wolfhound bounds ahead", "a large gray wolfhound dog with amber eyes"], ["the horse", "a chestnut gelding with a white blaze", "The gelding rears", "a chestnut gelding horse with a white blaze"],
+    ["the monkey", "a small capuchin with a white face", "The capuchin grabs the key", "a small capuchin monkey with a white face"], ["the goat", "a white kid with tiny horns", "The kid leaps onto the rock", "a white kid goat with tiny horns"],
+    ["the companion", "a small red fox with a white chest and bright eyes", "The fox darts past her", "a small red fox with"], ["the animal", "a young brown bear cub with round ears and dark eyes", "The bear cub growls", "a young brown bear cub"],
+    ["the big cat", "a spotted snow leopard with pale green eyes", "The leopard crouches", "a spotted snow leopard with"], ["the horse", "a tall black Friesian with a long wavy mane", "The Friesian rears", "a tall black Friesian horse with"], ["the ox", "a massive black yak with long curved horns", "The yak snorts", "a massive black yak"],
+  ]) assert.ok(metin(ad, tarif, soz).includes(`Second character: ${ad}, ${kunye}`), `${ad}: ${metin(ad, tarif, soz)}`);
+  for (const [ad, tarif, soz] of [["the companion", "a small red fox with a white chest and bright eyes", "The fox fur collar warms her neck"], ["the horse", "a chestnut gelding with a white blaze", "The chestnut falls from the tree"], ["the dog", "a large gray wolfhound with amber eyes", "She opens the window"]]) assert.ok(!metin(ad, tarif, soz).includes("Second character"), soz);
+  // Türü zaten yazılı hayvan, giyinik insan ve eşya ikinci kez adlandırılmaz.
+  for (const [ad, tarif, soz] of [["the cub", "a tiny, fluffy white polar bear cub with soft, pale fur", "The cub sleeps beside her"], ["the dog", "a small brown dog with one white ear", "The dog runs beside her"]]) assert.ok(metin(ad, tarif, soz).includes(`Second character: ${ad}, ${tarif}`), metin(ad, tarif, soz));
+});
+
 test("adıyla anılmayan yan kişi de tanınır: zamiri, çoğulu, sıfatı ve giysisiyle; tarifi filmin hiçbir sahnesinden düşmez (denetimin 121 ve 122. turu)", () => {
   const CAYCI = "A tea picker, about sixty-two, sun-browned wrinkled face, wearing a flowered headscarf and a purple cardigan";
   const MAGARA = "A cave explorer, about thirty-four, short brown hair, wearing a red climbing helmet and a grey overall";

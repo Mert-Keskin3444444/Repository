@@ -1246,6 +1246,13 @@ test("elle yapılan iş: yüz çekimi iki eli de alır, çocuk ayakkabısı ikin
   assert.doesNotMatch(film([`He sews the shoe${KUYRUK}`, `He sews the coat${KUYRUK}`, `He sews the shoe${KUYRUK}`], "Inside the narrow attic").sahneler[1].prompt, /Interior of a dim cobbler workshop/);
 });
 
+test("85. paket: yapmaya çalıştığı iş de elleriyle görünür; yüzünü çeviren, adı söylenmeyen iş ve bakış yüz çekiminde kalır (378. deneme)", () => {
+  const KUYRUK = ". Her brow furrows in frustration. Close-up of the face, eye-level, handheld shot";
+  const orta = (is) => olc({ ...paket({ dunya: "Interior of a rustic kitchen, heavy oak table. The sink stands on the right." }), sahneler: [0, 1, 2].map((i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${i === 1 ? is : "She sews the shoe"}${KUYRUK}` })) }, "duygu", "Kadın çay yapraklarını fincana döker").sahneler[1].prompt;
+  for (const is of ["She struggles to pour loose tea leaves into a porcelain cup, using a small silver spoon with trembling hands", "She tries to thread the needle", "She begins to carefully write a letter"]) assert.match(orta(is), /Close-up shot, the whole face and both hands in the frame, eye-level/, is);
+  for (const is of ["She tries to remember the old song", "She struggles to breathe in the dusty air", "She begins to look around the kitchen"]) assert.match(orta(is), /Close-up of the face, eye-level/, is);
+});
+
 test("yüz çekimi işi ve yanındakini kesmez: eğilip çalışanın elleri, büyük işte bütün iş, dokunulan ya da yanında duran kişi kadrajdadır", () => {
   const COCUK = { ad: "the little boy", tarif: "a 6-year-old boy, messy dark hair, pale face, wearing a faded blue cotton shirt and grey linen shorts" }, KOPEK = { ad: "the dog", tarif: "a small brown dog with short fur and a white chest" };
   const orta = (is, ikinci = null, kamera = "Close-up of the face, 50mm lens, handheld movement") => olc({ ...paket({ dunya: "Interior of a rustic stone cottage, earthen floor. The wooden table stands on the right, the hearth lies on the left. Warm lamp light.", ikinci }), sahneler: ["He walks into the cottage, snow on his shoulders", is, "He sits down by the hearth, shoulders sinking"].map((x, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. His brow furrows. ${i === 1 ? kamera : "Medium wide shot, 50mm lens"}` })) }, "duygu", "Yorgun bir öğretmen küçük çocuğa bakar").sahneler[1].prompt;
