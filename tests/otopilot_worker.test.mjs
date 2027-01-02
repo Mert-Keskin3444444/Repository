@@ -590,6 +590,31 @@ test("denemeler: senaryoyu yazar yazarken hak düşülmüş durur, senaryo çık
     assert.deepEqual([b.acilan(), JSON.parse(b.store.get("otopilot_deneme")).acilis], [0, 0]);
   }));
 
+test("denemeler: yarıda ölen yazar günün pod hakkını yemez, 23:00 yine açılır", () =>
+  saatle(async (ilerlet) => {
+    // 2 Ocak 21:00: yazar iki kez öldü, üç pod açılmışken sayaç 5/6'ydı; bu kayıtta acilis alanı yoktu.
+    const gun = "2026-12-30", olen = { gun, seans: "21:00", hak: 1, pay: 1, verilen: 4, deneme: 2, son: Date.parse(`${gun}T21:30:00+03:00`) };
+    for (const [kayit, acilis, saat, beklenen] of [
+      [olen, 5, "22:00", 4],
+      [{ ...olen, acilis: 3 }, 4, "22:00", 4],
+      [{ ...olen, deneme: 4, acilis: 3, son: Date.parse(`${gun}T22:30:00+03:00`) }, 4, "23:00", 4], // son deneme ölünce saat değişti
+      [{ ...olen, acilis: 3, acilamadi: true, neden: "RunPod yanıt vermedi" }, 4, "22:00", 5], // açılmış olabilecek pod sayılır
+    ]) {
+      const b = kur({ ...CANLI, kv: { otofabrika_mode: "on", otofabrika_kalan: "1", otofabrika_takim: "deneme:macera", otopilot_deneme: { bas: 1, gun, acilis }, otopilot_gun: kayit } }), ad = JSON.stringify([kayit, saat]);
+      mock.timers.setTime(Date.parse(`${gun}T${saat}:00+03:00`));
+      await b.zaman();
+      assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [1, beklenen], ad);
+      // Pod gerçekten açılınca bir hak gider.
+      b.pods = [POD]; ilerlet(15 * DK); await b.zaman();
+      assert.deepEqual([b.json("otopilot_deneme").acilis, b.json("otopilot_gun").bitti], [beklenen, true], ad);
+    }
+    // Yazar üçüncü denemede başardı: pod açık, ölen iki denemenin hakkı döner.
+    const c = kur({ ...CANLI, pods: [POD], kv: { otopilot_deneme: { bas: 1, gun, acilis: 6 }, otopilot_gun: { ...olen, deneme: 3 } } });
+    mock.timers.setTime(Date.parse(`${gun}T22:15:00+03:00`));
+    await c.zaman();
+    assert.equal(c.json("otopilot_deneme").acilis, 4);
+  }));
+
 test("denemeler: senaryosu yazılamayan saat bitti sayılmaz, dört kez denenir ve sonraki saate kalır", () =>
   saatle(async (ilerlet) => {
     const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 } } });
