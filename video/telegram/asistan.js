@@ -33,6 +33,7 @@ import { gorselSozu } from "./ekran_yardim.js";
 import { defterim, defterMetni, isDurumu, onarimSozu } from "./onarim.js";
 import { parcala } from "./coklu_soz.js";
 import { devamSorusu, geriAlinacak, geriIsleri, yarimEmir } from "./devam_sozu.js";
+import { saatliSoz, saatliYanit, yapmaYaniti } from "./yapma_sozu.js";
 import { bilemedi, dersMetni, dersOku, ogren, ogrendigi } from "./ogren.js";
 import { ayarSozu } from "./ayar_sozu.js";
 import { dilekle, dilekNotu, dilekSozu } from "./dilek.js";
@@ -1386,7 +1387,7 @@ export async function asistanYanitla(o, yazi) {
     await yaz(o, anahtar, [...guncel, { role: "model", parts: [{ text: not }], yanit: basla }].slice(-10)).catch(() => {});
   };
   const [selami, oz] = env.YETKI ? ["", metin] : selamsiz(metin); // "günaydın yüklendi mi": kodun okuduğu söz selamsız hâlidir, yapay zekâ bütününü görür
-  const hatirlat = env.YETKI ? "" : hatirlatmaKomutu(oz, gecmis.findLast((m) => m.role === "user")?.parts?.[0]?.text), kestirme = hatirlat || (await kisaYol(o, oz, gecmis));
+  const hatirlat = env.YETKI ? "" : hatirlatmaKomutu(oz, gecmis.findLast((m) => m.role === "user")?.parts?.[0]?.text), kestirme = hatirlat || (!env.YETKI && saatliSoz(oz) ? "" : await kisaYol(o, oz, gecmis));
   if (kestirme) {
     await a.runCommand(kestirme, env, o.chatId, null);
     await sohbeteYaz(hatirlat.includes(" kur ") ? `(hatırlatma yazıldı: ${kestirme.slice(17)})` : `(ekran açıldı: ${kestirme})`);
@@ -1457,7 +1458,12 @@ export async function asistanYanitla(o, yazi) {
   // "Müzik açık mı"nın ardından "kapat": az önceki söz konuyu zaten söylüyor. Düğme bekleyen ya da bota sorulmuş bir şey varsa söz onundur.
   const tamamlanan = () => gunluk || izleyen || onerilen || /\?\s*$/.test(sonYanit || "") || String(sonYanit).includes(ONAY_BEKLER) ? null : yarimEmir(oz, gecmis).reduce((r, x) => r || ayarSozu(d, x, [], ogrendi.dersler), null);
   const yalin = !env.YANITLANAN && !onerilen && !sozBaglami(d, gecmis); // söz tek başına ne istediğini söylüyor
-  const kisaIs = env.YETKI ? null : konuSecimi(oz, onerilen) || (env.YANITLANAN ? null : (geriAlinacak(oz) && geriIsleri(await oku(o, GERI_KAYDI, null), gecmis)) || isSozu(d, oz, gecmis) || (await duzelme(d, oz, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, oz, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(oz, async () => (await panelAyari(o)).rapor)) || sozdenIs(ayarSozu(d, oz, gecmis, ogrendi.dersler)) || (yalin ? sozdenIs(ogrendigi(ogrendi, oz)) : null) || tamamlanan() || (gunluk || izleyen || onerilen || dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi) }, oz) ? null : parcalari()));
+  // "Pod açma", "yarın yayınlama": iş yapılmaz, kendiliğinden olacak bir şey varsa kayıttan söylenir.
+  const yapma = () => yapmaYaniti(oz, gecmis, {
+    durum: async (soru) => { const t = tamSoru(soru), h = { ...hesapV, ...(await hesapVerisi(o, d)) }; return (gunSorusu(t) ? await gunCevabi(o, gunSorusu(t), t, h) : durumlar(soru, h)).join(" "); },
+    uretilen: d.u, mod: d.mod,
+  });
+  const kisaIs = env.YETKI ? null : konuSecimi(oz, onerilen) || (env.YANITLANAN ? null : (geriAlinacak(oz) && geriIsleri(await oku(o, GERI_KAYDI, null), gecmis)) || isSozu(d, oz, gecmis) || (await duzelme(d, oz, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, oz, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(oz, async () => (await panelAyari(o)).rapor)) || (await saatliYanit(oz, { kur: (komut) => a.runCommand(komut, env, o.chatId, null), emir: (soz) => ayarSozu(d, soz, [], [])?.isler })) || sozdenIs(ayarSozu(d, oz, gecmis, ogrendi.dersler)) || (yalin ? sozdenIs(ogrendigi(ogrendi, oz)) : null) || tamamlanan() || (gunluk || izleyen || onerilen || dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi) }, oz) ? null : parcalari() || (await yapma())));
   const secilir = !env.YETKI && !kisaIs && !kodu && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
   // Dünyayı soran mesajda ("iPhone kaç para", "maç kaç kaç") aramayı kod yapar: küçük model aramadan fiyat uyduruyordu.
   // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).
