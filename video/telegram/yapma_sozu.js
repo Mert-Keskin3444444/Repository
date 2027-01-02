@@ -8,7 +8,7 @@ import { ONAY_BEKLER, yakinNot } from "./is_sozu.js";
 import { sade } from "./soru_kalibi.js";
 
 const DOLGU = "tamam|yok|hayir|dur|ya|abi|kanka|kocum|sen|sakin|lutfen|hadi|bak|simdi|simdilik|artik|hic|bence|neyse|ama|ha|hemen|sonra|begenmedim|bekle|o zaman|olur mu|tamam mi";
-const BAS = new RegExp(`^(?:(?:${DOLGU}) )+`), SON = new RegExp(`(?: (?:${DOLGU}|onu|bunu|sunu))+$`);
+const BAS = new RegExp(`^(?:(?:${DOLGU}) )+`), SON = new RegExp(`(?: (?:${DOLGU}|onu|bunu|sunu|(?:(?:biraz|bi|azicik) )?(?:dinlenelim|ara verelim|mola verelim)))+$`);
 const yapma = (f) => `(?:${f})m[ae](?:sana|sene|yin|yelim|yalim)?`;
 const SURE = "(?:\\d+|bir|bi|iki|uc|dort|bes|on) (?:gun|hafta|saat)", SUREC = `[a-z]+ kadar|${SURE}(?:ligine|lugune|lik|luk)?`;
 const GUNU = `${SUREC}|(?:bir|bi) (?:sure|muddet|sureligine)|bugun|yarin|bu (?:gun|aksam|gece|hafta)|hafta sonu|(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(?: gunu)?`;

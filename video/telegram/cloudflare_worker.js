@@ -95,7 +95,7 @@ import { ornekHikaye } from "./ornek.js";
 import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, istenenTekSoz, sahneIstegi, sahneleriAyir, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniDizi, ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
-import { AG_DISKI, agDiskleri, baskaProje, gpuFiyatlari, KART, kartMi, KART_SAAT, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
+import { AG_DISKI, agDiskleri, baskaProje, gpuFiyatlari, KART, KART_ADI, KART_GB, kartMi, KART_SAAT, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
 import { K, tembel, birKez } from "./tembel.js";
 
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
@@ -183,7 +183,7 @@ async function bizimAcikPodlar(env, pods) {
 
 // Üretim için tek pod garantisi: açık pod varsa yenisini AÇMAZ (çift GPU faturası olmasın). Açık olan deneme poduysa
 // "zaten açık" denmez, yoksa video hiç başlamaz. Yanıttaki "ikinci", kullanıcının kararını soran düğmenin yazısıdır: ona basınca ikinci=true gelir.
-// bekle: üretimi Mert başlattı, boş H100 yoksa iş bekleyişe girer (pod_bekle.js). Otopilot vermez: o kendi saatinde, kendi kotasıyla dener.
+// bekle: üretimi Mert başlattı, boş kart yoksa iş bekleyişe girer (pod_bekle.js). Otopilot vermez: o kendi saatinde, kendi kotasıyla dener.
 async function uretimPoduAc(env, ikinci, bekle) {
   if (bekle) await hepsiniVer(env); // Mert "Üret" dedi: açık olan deneme podu da onun işlerini alır
   const sonuc = await uretimPoduDene(env, ikinci, bekle);
@@ -211,8 +211,8 @@ async function uretimPoduDene(env, ikinci = false, bekle = false) {
     if (belirsiz) return { ok: false, belirsiz, not: `⏳ RunPod yanıt vermedi, ${duran.name} açılmış olabilir. İkinci pod açmadım, birazdan yeniden dene.` };
   }
   const { pod, hata, bosYok, belirsiz } = await yeniPodOlustur(env);
-  if (pod?.id) return { ok: true, not: `🟢 Yeni H100 pod açıldı: ${pod.name} (${pod.id})` };
-  if (!bosYok || !bekle || !(await uretilecekVar(env))) return { ok: false, belirsiz, not: `⏳ H100 açılamadı: ${hata}` };
+  if (pod?.id) return { ok: true, not: `🟢 Yeni ${KART_ADI} pod açıldı: ${pod.name} (${pod.id})` };
+  if (!bosYok || !bekle || !(await uretilecekVar(env))) return { ok: false, belirsiz, bosYok, not: `⏳ ${KART_ADI} açılamadı: ${hata}` };
   await beklemeyeAl(env, kvGet, ikinci);
   return { ok: false, bekliyor: true, not: BEKLEME_SOZU };
 }
@@ -225,7 +225,7 @@ async function kvGet(env, key, varsayilan = null, type = "text") {
   return v ?? varsayilan;
 }
 
-// Boş H100 beklenen üretim (pod_bekle.js): düğmelerle aynı kilitten geçer, aynı anda iki pod açılmaz.
+// Boş kart beklenen üretim (pod_bekle.js): düğmelerle aynı kilitten geçer, aynı anda iki pod açılmaz.
 const bekleyeniDene = async (env, acik) =>
   podBekle(panelOrtami(env, env.TELEGRAM_USER_ID), { acik, isVar: await uretilecekVar(env) }, async (ikinci) => {
     let pod;
@@ -6682,7 +6682,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (await ozellikKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
   if (await yarimKomutu(cmd, parts, panelOrtami(env, chatId, messageId))) return;
 
-  // Eski mesajlardaki "/onay_pod NVIDIA A40" düğmeleri de H100 açar.
+  // Eski mesajlardaki "/onay_pod NVIDIA ..." düğmeleri de bugünkü kartı açar.
   if (cmd === "/yeni_pod" || cmd === "/onay_pod" || cmd === "/olustur_pod") {
     const [acik] = await uretimPodlari(env, (await podListesi(env)).pods);
     if (acik) {
@@ -6696,7 +6696,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `⚠️ YENİ POD ONAYI\nKart: H100 (80 GB), saati $${KART_SAAT}\nDisk: mevcut ${AG_DISKI} ağ diski\n\nBaşlatılsın mı?`,
+      `⚠️ YENİ POD ONAYI\nKart: ${KART_ADI} (${KART_GB} GB), saati $${KART_SAAT}\nDisk: mevcut ${AG_DISKI} ağ diski\n\nBaşlatılsın mı?`,
       {
         inline_keyboard: [
           [
@@ -6809,7 +6809,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
         return;
       }
       if (uretimPodu && !kartMi(secilen)) {
-        await renderPodMenu(env, chatId, messageId, `${secilen.name} H100 değil, açılmadı.\n${(await uretimPoduAc(env, false, true)).not}`);
+        await renderPodMenu(env, chatId, messageId, `${secilen.name} ${KART_ADI} değil, açılmadı.\n${(await uretimPoduAc(env, false, true)).not}`);
         return;
       }
       const { ok, hata, belirsiz } = await podSurdur(env, podId);

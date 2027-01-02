@@ -281,7 +281,7 @@ test("biten iş süresi, maliyeti ve adresiyle geçmişe düşer; yinelenen bild
 test("süren üretimin yaklaşık bitiş saati geçmişteki benzerlerinden yazılır", async () => {
   const saat = (dk) => new Date(Date.now() + (dk + 180) * 60000).toISOString().slice(11, 16);
   const haber = (b, asama, is_id = "a") => b.bitti({ ilerleme: { is_id, baslik: "B", asama } });
-  const gecmis = [gecmisKaydi("g1", "yayinda", { dk: 50, usd: 3.7 }), gecmisKaydi("g2", "yayinda", { dk: 70, usd: 5.1 }), gecmisKaydi("g3", "yayinda", { sure: 60, dk: 500, usd: 37 })];
+  const gecmis = [gecmisKaydi("g1", "yayinda", { dk: 50, usd: 0.49 }), gecmisKaydi("g2", "yayinda", { dk: 70, usd: 0.69 }), gecmisKaydi("g3", "yayinda", { sure: 60, dk: 500, usd: 4.92 })];
   const b = kur({ pods: [pod], kv: { uret_kuyruk: [is("a", { sure: 10, cozunurluk: "720p60" }), is("z", { sure: 45 }), is("h", { sure: 10, cozunurluk: "720p60", hazir_video: "/v.mp4" })], uretim_gecmis: gecmis } });
   const olasi = [saat(60), saat(61)];           // dakika sınırında bir sonraki dakikaya geçebilir
   await haber(b, "1/2 Görüntü: parça 1/2 bitti");
@@ -606,19 +606,38 @@ test("iş kartı üretmeden önce tahmini süreyi ve ücreti yazar; ölçülmü�
     await b.dokun("/is a");
     return b.son().text;
   };
-  const ayni = gecmisKaydi("g1", "yayinda", { sure: 15, dk: 24, usd: 1.76 }), farkli = gecmisKaydi("g2", "yayinda", { sure: 30, dk: 50, usd: 3.66 });
-  const a40 = gecmisKaydi("g3", "yayinda", { sure: 15, dk: 45, usd: 0.44 }); // eski kartın süresi H100'ün süresi gibi gösterilmez
-  assert.match(await kart([ayni, farkli]), /⏱ Tahmini 24 dk • \$1[.,]76 \(bu ayardaki/);
-  assert.match(await kart([ayni, a40]), /⏱ Tahmini 24 dk • \$1[.,]76/);
-  assert.match(await kart([a40]), /⏱ Tahmini 26 dk • \$1[.,]94 \(H100'de henüz video çizilmedi, eski sürelerden hesaplandı\)/);
-  assert.match(await kart([farkli]), /⏱ Tahmini 50 dk • \$3[.,]66 \(son videolarının ortalaması, ayarları farklı\)/);
-  assert.match(await kart([]), /⏱ Pod açıkken saati \$4[.,]39; ilk videondan sonra/);
+  const ayni = gecmisKaydi("g1", "yayinda", { sure: 15, dk: 36, usd: 0.35 }), farkli = gecmisKaydi("g2", "yayinda", { sure: 30, dk: 70, usd: 0.69 });
+  const h100 = gecmisKaydi("g3", "yayinda", { sure: 15, dk: 20, usd: 1.46 }); // öbür kartın süresi ve parası A40'ınki gibi gösterilmez
+  assert.match(await kart([ayni, farkli]), /⏱ Tahmini 36 dk • \$0[.,]35 \(bu ayardaki/);
+  assert.match(await kart([h100, ayni]), /⏱ Tahmini 36 dk • \$0[.,]35/);
+  assert.match(await kart([h100]), /⏱ Tahmini 34 dk • \$0[.,]33 \(A40 kartında henüz video çizilmedi, eski sürelerden hesaplandı\)/);
+  assert.match(await kart([farkli]), /⏱ Tahmini 70 dk • \$0[.,]69 \(son videolarının ortalaması, ayarları farklı\)/);
+  assert.match(await kart([]), /⏱ Pod açıkken saati \$0[.,]59; ilk videondan sonra/);
   assert.ok(!/⏱/.test(await kart([ayni], { yeniden: { ses: "kadin" } })), "çizmeden düzeltme üretim gibi hesaplanmaz");
+});
+
+test("kart değişince Mert'e bir kez yazılır: bütün videolar A40'la, tahmini süre ve para, boş kart yoksa bekleme", async () => {
+  const h100 = gecmisKaydi("g1", "yayinda", { sure: 15, dk: 12, usd: 0.88 }), a40 = gecmisKaydi("g2", "yayinda", { sure: 15, dk: 36, usd: 0.35 });
+  const haberler = (b) => b.kayit.tg.filter((m) => m.metod === "sendMessage" && /KART DEĞİŞTİ/.test(m.text));
+  const b = kur({ kv: { uretim_gecmis: [h100] } }), asil = globalThis.fetch;
+  globalThis.fetch = async (url, x = {}) => (/KART DE/.test(String(x.body)) ? Response.json({ ok: false, error_code: 502 }, { status: 502 }) : asil(url, x));
+  await b.zaman();
+  assert.ok(!b.store.has("kart_haberi"), "gitmeyen haber verilmiş sayılmaz");
+  globalThis.fetch = asil;
+  await b.zaman();
+  await b.zaman();
+  assert.equal(haberler(b).length, 1);
+  assert.match(haberler(b)[0].text, /KART DEĞİŞTİ: A40[\s\S]*bütün videoların A40 kartıyla[\s\S]*saati \$0\.59, öncekinin \$4\.39[\s\S]*Cosmos3[\s\S]*30-40 dakika[\s\S]*\$0\.39[\s\S]*Boş A40 yoksa iş bekler, başka karta geçmem/);
+  for (const uretim_gecmis of [[], [a40, h100]]) {
+    const c = kur({ kv: { uretim_gecmis } });
+    await c.zaman();
+    assert.equal(haberler(c).length, 0);
+  }
 });
 
 test("yakın planı olmayan kısa video sinema kurgusu gibi gösterilmez; süre tahmini yakın planlıyla karışmaz", async () => {
   const ara = [{ sahne: 2, prompt: "x" }];
-  const gecmis = [gecmisKaydi("g1", "yayinda", { sure: 15, dk: 30, usd: 2.2, kurgu: "sinema" }), gecmisKaydi("g2", "yayinda", { sure: 15, dk: 20, usd: 1.5 })];
+  const gecmis = [gecmisKaydi("g1", "yayinda", { sure: 15, dk: 30, usd: 0.3, kurgu: "sinema" }), gecmisKaydi("g2", "yayinda", { sure: 15, dk: 20, usd: 0.2 })];
   const b = kur({ kv: { uret_kuyruk: [is("a", { kurgu: "sinema" }), is("b", { sure: 15, kurgu: "sinema", ara_cekimler: ara })], uretim_gecmis: gecmis } });
   await b.dokun("/is a");
   assert.ok(!/kurgu/i.test(b.son().text) && !veri(b.son()).some((v) => v.startsWith("/is_kurgu")));
