@@ -317,7 +317,7 @@ _RESIMDEKI = re.compile(rf"\b(?:{_KISI_ADI}|him|her|his|them|their|himself|herse
 
 # "Revealing deep amber pupils" öğrenci, "the wooden ruler" hükümdar, "his muddy trainers" antrenör sanılınca o sahnede kişi ve el sayısı hiç sorulmuyordu (197. deneme, 31 Aralık)
 _KISI_SANILAN = re.compile(
-    r"\b(?:(?:amber|golden|green|blue|brown|black|dark|deep|wide|narrow|large|tiny|round|slit|slitted|dilated|vertical)\s+pupils?|pupils?\s+(?:dilat|widen|contract|narrow|shrink|reflect)\w*|"
+    r"\b(?:(?:amber|golden|green|blue|brown|black|dark|deep|wide|narrow|large|tiny|round|slit|slitted|dilated|vertical)\s+pupils?|(?:his|her|its)\s+pupils\s+(?:are|grow|get|become|turn|shine)\s+(?:as\s+)?(?:small|tiny|big|large|huge|wide|black|narrow|thin|round|pin\w*|still|dark)|pupils?\s+(?:dilat|widen|contract|narrow|shrink|reflect)\w*|"
     r"(?:(?:table|lace|sled|sledge|sleigh|carpet|rug|metal|steel|iron|wooden|stair)\s+|(?:sled|sledge|sleigh|boat|skate)['’]s\s+)runners?|(?<=\bunder\sthe\s)runners|runners?\s+(?:\w+ly\s+)?(?:scrap|hiss|squeak|carv|"
     r"creak|screech|grind|cut)\w*|(?:vacuum|pipe|carpet)\s+cleaners?|(?<=\band\s)fans(?=\s+(?:it|him|her|himself|herself|the|his)\b)|(?<=\b[Hh]e\s)fans|(?<=\b[Ss]he\s)fans|"
     r"(?:tin|toy|lead|plastic)\s+soldiers?|(?:queen|worker|nurse)\s+(?:bees?|ants?)|(?:match|matchbox|door)\s+strikers?|(?<=on the )striker|(?:copper|metal|electrical|lightning)\s+conductors?|"
@@ -526,6 +526,8 @@ _YERIN_SAHIBI = re.compile(rf"\b(?P<y>{_YER_ADLARI})\s+of\s+(?:an?|the)\s+(?:(?!
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    # "A magnifying lamp on a steel arm stands on the left" (porselen onarımcısı, 2 Ocak): lambanın koludur
+    ozel, bas = (re.sub(r"\b(on|from|at\s+the\s+end\s+of)\s+an?\s+(?:[\w-]+\s+)?(?:steel|metal|iron|brass|chrome|swing|swivel|folding|jointed|hinged|mechanical|robotic|wooden|crane)\s+arm\b", r"\1 a stand", y, flags=re.I) for y in (ozel, bas))
     # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez
     ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+)?voices?\s+(?:crackles?|hisses|booms?|comes?|speaks?|answers?|sounds?|calls?|breaks?|rasps?|echo(?:es)?)\s+(?:\w+\s+)?(?:from|out\s+of|through|over|on)\s+the\s+"
                   r"(?:[\w-]+\s+)?(?:radio|receiver|speakers?|loudspeaker|phone|telephone|walkie-talkie|headset|intercom|set|box|earpiece)\b", "sound crackles", ozel, flags=re.I)

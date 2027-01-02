@@ -1130,3 +1130,58 @@ def test_tas_dev_kapali_kepenk_ve_gosterge_ibresi():
     assert "The needle of the round pressure gauge climbs." in _iki_sahne(makinist, [], "He hammers the ice from the wheel.", "The needle climbs. He pulls the whistle cord.")[1]
     terzi = "A tailor of about forty, short black hair, wearing a grey vest, a white shirt, black trousers and black shoes. A small sewing shop."
     assert "pressure gauge" not in _iki_sahne(terzi, [], "He threads the needle.", "The needle climbs through the cloth. He bites the thread.")[1]
+
+
+def test_cizilen_kus_haritadaki_deniz_ve_teknenin_burnu():
+    """150. tur (2 Ocak): kolundaki resim yerine canlı kuş, haritadaki deniz yerine gerçek deniz, teknenin burnu yerine kurdele çiziliyordu."""
+    kiz = "A girl of ten, thin, long black braid, wearing a faded red dress and worn leather shoes. A harbor in 1915, white tents, a wooden jetty."
+    asker = "the soldier, a young man of twenty with a thin moustache, wearing a torn khaki uniform and muddy boots."
+    son = _iki_sahne(kiz, [asker], "The soldier draws a bird on the white cloth around his own arm.", "The soldier lifts his arm, and the bird waves.")
+    assert "draws a bird on" in son[0] and "the drawn bird waves" in son[1]
+    assert "drawn bird" not in _iki_sahne(kiz, [asker], "The soldier draws a bird on the sand.", "A real bird lands. The soldier feeds the bird.")[1]
+    assert "drawn" not in _iki_sahne(kiz, [asker], "The soldier draws a bird on the wall.", "The girl touches the bird carved in the stone. The soldier waves.")[1]
+    haritaci = "An Ottoman mapmaker of fifty-eight, lean, grey beard, wearing a white turban, a dark green kaftan and yellow slippers. A palace study, a low table, a window over the Bosphorus."
+    kedi = "the cat, a fat white cat with one brown ear."
+    cirak = "the apprentice, a round-faced boy of thirteen wearing a small red cap, a beige tunic, blue trousers and brown slippers."
+    son = _iki_sahne(haritaci, [kedi, cirak], "The cat leaves four paw prints in the middle of the ocean.", "Key object: the map, a large parchment map painted with ships and coastlines. The mapmaker turns the first paw into an island and sets the culprit on the table. The apprentice bows.")
+    assert "in the middle of the painted ocean on the map." in son[0] and "the first paw print into an island and sets the cat on the table" in son[1]
+    kaptan = "An old sailor of seventy, white beard, wearing a blue sweater, brown trousers and black boots. A harbor, a red fishing boat on chains."
+    son = _iki_sahne(kaptan, [], "Pull! He drags the rope over his shoulder.", "The red bow slides onto the sand. He takes off his cap.")
+    assert "Pull!" not in son[0] and "The red bow of the boat slides" in son[1]
+    kemanci = "A violinist of thirty, black hair, wearing a black suit and black shoes. A harbor, a small boat."
+    assert "bow of the" not in _iki_sahne(kemanci, [], "He tucks the violin under his chin.", "The bow touches the strings. He closes his eyes.")[1]
+
+
+def test_yosundan_cikan_el_ve_lambanin_kolu():
+    kasif = "A cave explorer of twenty-nine, short, black curly hair, wearing a yellow helmet, an orange coverall and black rubber boots. A forest hillside, moss and grass."
+    jeolog = "the geologist, a lean man of fifty-five with a grey goatee, wearing a blue helmet, a grey coverall and green rubber boots."
+    son = _iki_sahne(kasif, [jeolog], "The explorer pulls the geologist up by the strap.", "A hand breaks through the moss. She drags herself out and reaches back for the geologist.")
+    assert "Her hand breaks through the moss. She drags herself out" in son[1]
+    onarimci = "A ceramic restorer of thirty-three, tall, short beard, wearing a white coat, grey trousers and white sneakers. A workshop. A magnifying lamp on a steel arm stands on the left."
+    for olay in ("He turns the shard with tweezers.", "Under the lamp his pupils are as small as pinheads."):
+        assert any(s[0] == "kisi" for s in d.sahne_sorulari(onarimci, f"{olay} Close medium shot, side view, both hands in the frame.")), olay
+    assert not any(s[0] == "kisi" for s in d.sahne_sorulari(onarimci, "His pupils laugh at the back of the room. Medium wide shot, side view."))
+
+
+def test_sure_ve_ses_sozu_cizilmez_tufegin_namlusu_ficidan_ayrilir():
+    """151. tur (2 Ocak): "Three seconds.", "Shhh, shhh." kareye yazı diye geçebiliyor; "the barrel" fıçı, "the young one" üçüncü bir kişi sanılıyordu."""
+    robot = "A small cleaning robot with a round white body, one green camera eye and two thin rubber arms. A deserted space station, dark corridors, a greenhouse behind glass."
+    astronot = "the astronaut, a pale man of about forty with a brown beard, wearing a grey flight suit and white socks."
+    son = _iki_sahne(robot, [astronot], "Day four hundred. It rolls past sleeping screens.", "The astronaut drags himself out, and something red and round is held out to him. He bites into it.")
+    assert "Day four" not in son[0] and "and the robot holds something red and round out to him." in son[1]
+    supurgeci = "A street sweeper of forty-three, lanky, grey stubble, wearing an orange vest, dark green trousers and black boots. A wide empty boulevard, plane trees."
+    son = _iki_sahne(supurgeci, [], "His broom pushes the leaves into a pile. Shhh, shhh. He stops.", "Night falls. Three seconds. He leans the broom against the tram.")
+    assert "Shhh" not in son[0] and "Night falls." in son[1] and "Three seconds" not in son[1]
+    avci = "An old hunter of seventy, white moustache, wearing a brown felt cloak, a grey fur cap and leather boots. A snowy birch forest."
+    assert "He lowers the rifle." in _iki_sahne(avci, [], "He steps out with a lantern and a rifle.", "Two yellow lights go out. He lowers the barrel.")[1]
+    assert "He lowers the barrel." in _iki_sahne(avci, [], "He rolls a wooden barrel to the cart, his rifle on his back.", "The cart stops. He lowers the barrel.")[1]
+    nine = "A grandmother of seventy-six, tiny, silver braid, wearing a purple vest over a flowered dress, thick socks and plastic slippers. A village kitchen, a wood stove."
+    torun = "the granddaughter, a woman of twenty-four with short blue hair, wearing a black hoodie, ripped jeans and grey socks."
+    assert "The granddaughter films with her phone." in _iki_sahne(nine, [torun], "The granddaughter kneads.", "The young one films with her phone. The granddaughter laughs.")[1]
+
+
+def test_sonradan_gelen_coban_kurdun_yaninda_degildir():
+    kurt = "A wolf with thick grey fur, yellow eyes and a scar across its muzzle. A snowy birch forest at night, a frozen stream."
+    coban = "the shepherd, an old man of about seventy with a white moustache, wearing a brown felt cloak, a grey fur cap and brown leather boots."
+    son = _iki_sahne(kurt, [coban], "The wolf digs, and a wet pink nose comes out. They stare at each other. Both of them whole in the frame.", "An old man steps out with a lantern. The shepherd waits.")
+    assert "shepherd" not in son[0] and "shepherd" in son[1]
