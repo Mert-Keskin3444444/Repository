@@ -224,7 +224,7 @@ _GIYSIYE_GORE = (
 # "His heavy sandals clicking" (Diyojen provası, 31 Aralık): İskender'in ayağı tarifte yoktu, Diyojen'in çıplak ayağı da kuralı bütün filmde susturuyordu; bir sahnede sandalet,
 # ötekinde çizme çizildi. Tarifteki çıplak ayak yalnız o kişinindir; olayda adı geçen ayakkabı tarife yazılır, İlk Çağ'da sandalet giyilir.
 _OLAYDAKI_AYAK = re.compile(r"\b(?:his|her)\s+(?:(?!(?:and|or|hands?)\b)[\w'’-]+\s+){0,3}?(boots|shoes|sandals)\b", re.I)
-_ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athens|mesopotamia\w*|persia\w*)|roman\s+(?:legion\w*|soldiers?|empire|forum|villa)|gladiators?|"
+_ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athens|mesopotamia\w*|persia\w*)|roman\s+(?:legion\w*|soldiers?|empire|forum|villa|aqueducts?|fort(?:ress)?|galleys?|senators?|emperors?|centurions?|slaves?|circus|army|camp|engineers?|masons?)|gladiators?|"
                      r"pharaohs?|sumerian?s?|babylon\w*|assyrian?s?|hittites?|phoenician?s?|minoan|mayan?|aztecs?|incas?|carthag\w+|spartans?|ancient\s+(?:city|temple|market|palace|arena|library|harbou?r)|"
                      r"biblical|pyramid\s+(?:building|construction)\s+site|building\s+(?:of\s+)?the\s+(?:great\s+)?pyramid|egyptian\s+(?:queen|king|princess|prince|priest\w*|scribe|slave|general|soldier))\b", re.I)
 
@@ -379,7 +379,7 @@ def ayakkabili(metin: str) -> str:
 
 # Eski çağın giysisi bugünün giysisi gibi çiziliyordu (Z-Image portreleri, 2 Ocak): yün cüppe bornoz, "gray wool tunic" düğmeli ve cepli ceket, "plain brown leather shoes" bağcıklı ayakkabı oldu.
 # Doğru çizilen yazılışlar: başlıklı keşiş cüppesi, baştan geçirilen bol gömlek, yumuşak düz deri terlik.
-_ESKI_YIL = re.compile(r"\bin\s+(?:the\s+year\s+)?(\d{3,4})(\s+BCE?)?\b(?:\s+(?:AD|CE))?(?=\s*(?:[,.;|]|$)|\s+(?:has|have|with|is)\b)")
+_ESKI_YIL = re.compile(r"\bin\s+(?:the\s+year\s+)?(\d{3,4}|\d{1,2}(?=\s+(?:AD|BC|CE|BCE)\b))(\s+BCE?)?\b(?:\s+(?:AD|CE))?(?=\s*(?:[,.;|]|$)|\s+(?:has|have|with|is)\b)")
 _ESKI_SOZ = re.compile(r"\b(?:medieval|middle\s+ages|vikings?|byzantin\w*|crusaders?|feudal|seljuk|renaissance|(?:[5-9]|1[0-6])th[- ]century|(?:fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|"
                        r"fifteenth|sixteenth)[- ]century)\b|\b(?-i:Ottoman)\b", re.I)
 _YENI_SOZ = re.compile(r"\b(?:museum|archaeolog\w*|historians?|tourists?|re-?enact\w*|festival|parade|\w*phone|cars?|truck|theat(?:er|re)|rehearsal|film\s+set|jeans|t-?shirt|hoodie|sneakers|photographers?|laptop|robots?)\b", re.I)
@@ -392,8 +392,9 @@ def _eski_cag_mi(metin: str) -> bool:
     if _YENI_SOZ.search(metin) or yillar:
         return bool(yillar) and max(yillar) < 1700 and not _YENI_SOZ.search(metin)
     # "Worn stone streets of an ancient city", "Narrow alleys of a medieval town" bugün de gezilir: ceketli gezgin varsa eski çağ değildir; Maya bir kız adı da olabilir
-    sade = re.sub(r"\bancient\s+(?:city|temple|market|palace|arena|library|harbou?r)\b|\b(?-i:Maya)\b", " ", metin, flags=re.I)
-    return bool(_ESKI_SOZ.search(sade) or _ILK_CAG.search(sade)) and not re.search(r"\b(?:zipped|denim|khakis?|sweater|cardigan|backpack|raincoat|parka|shorts|water\s+shoes|(?:canvas|leather|bomber|green|blue|yellow|olive|gr[ae]y|orange)\s+jacket)\b", sade, re.I)
+    sade = re.sub(r"\bancient\s+(?:city|temple|market|palace|arena|library|harbou?r)\b|\b(?-i:Maya)\b|\bKey\s+object:[^.|]*", " ", metin, flags=re.I)
+    kisi = re.search(r"(?:^|\|\|\||\bcharacter:)[^.|]*\b(?:knight|squire|minstrel)\b[^.|]*\bwearing\b", sade, re.I)          # kuklacının tahta şövalyesi eski çağ değildir
+    return bool(kisi or _ESKI_SOZ.search(sade) or _ILK_CAG.search(sade)) and not re.search(r"\b(?:zipped|denim|khakis?|sweater|cardigan|backpack|raincoat|parka|shorts|water\s+shoes|(?:canvas|leather|bomber|green|blue|yellow|olive|gr[ae]y|orange)\s+jacket)\b", sade, re.I)
 
 
 def cag_giysisi(metin: str) -> str:

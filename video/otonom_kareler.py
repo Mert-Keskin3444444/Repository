@@ -4905,7 +4905,7 @@ def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
             parca[-1] += f" and {x}"
         else:
             parca.append(x)
-    p = [re.sub(r"^with\s+|\s+(?:over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
+    p = [re.sub(r"^with\s+|\s+(?:(?:pulled|draped)\s+over|over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
     p = [re.sub(r"^An?(?=\s)", lambda m: m[0].lower(), x) for x in p]         # ayrı cümledeki "An orange life vest" listeye büyük harfle giriyordu
     if hepsi:
         return p + [t for t in _TAKTIGI.findall(kendi.replace(m[0], "")) if t.split()[-1].lower() not in " ".join(p).lower()]

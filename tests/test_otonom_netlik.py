@@ -3340,11 +3340,18 @@ def test_eski_cagin_giysisi_bugunun_giysisi_gibi_yazilmaz():
     liman = "A wooden harbor in 872 has a moored longship on the left. He ties the rope."
     s = cag(f"A man of forty, long blond beard, wearing plain brown leather shoes, dark wool trousers, a gray wool tunic and a leather belt. {liman}")
     assert "wearing soft flat brown leather slippers, dark wool trousers, a loose gray wool tunic pulled over the head and a leather belt." in s and cag(s) == s, s
+    import otonom_kareler
+
+    # Üç kişilik karenin özetinde "in a loose gray wool tunic pulled and brown boots" yazıyordu
+    assert otonom_kareler._giydikleri("the brother, a boy of fifteen, wearing a loose gray wool tunic pulled over the head and brown boots", False) == ["a loose gray wool tunic", "brown boots"]
+    assert "slippers" in cag("An old knight, a man of sixty, wearing plain brown leather shoes, a blue cape. A castle courtyard has a well on the left.")
+    assert "a loose brown tunic" in cag("The mason, a man of thirty, wearing plain brown leather sandals, a brown tunic. A construction site in 52 AD has stone arches on the left.")
     for ayni in (f"A man of forty, wearing plain brown leather boots, a leather tunic. {liman}",                                     # çizme ve deri yelek doğru çiziliyor
                  "A woman of thirty, wearing plain brown leather shoes, a white tunic. A yoga studio has a mirror on the left.",
                  "A boy of ten, wearing plain brown leather shoes, a grey tunic. A village in 1890 has a stone well.",
                  "A girl of nine, wearing plain brown leather shoes, a blue dress. A museum hall has a Viking helmet in a glass case.",
                  "A man of thirty, wearing plain brown leather shoes, khaki trousers. Narrow alleys of a medieval town wind uphill.",
+                 "A puppeteer of sixty, wearing plain brown leather shoes, a grey coat. Key object: the puppet, a wooden knight on strings. The puppet bows.",
                  "The dog wears nothing. Key object: the tunic, a gray wool tunic. A Viking farm has a barn."):
         assert cag(ayni) == ayni, ayni
     s = cag("The teacher, a man of sixty, wearing plain brown leather sandals and a long white linen robe. An ancient Greek marketplace has white columns on the left.")
