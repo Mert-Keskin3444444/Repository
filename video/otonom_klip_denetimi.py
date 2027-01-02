@@ -95,9 +95,10 @@ def yuz_dondu(yol: str, sure: float) -> bool:
 
 
 # 31 Aralık 2026, b5t229ac'ın 2. klibi: "Close-up shot ... static camera locked on a tripod" yazdığı hâlde kadraj 1,2 saniyede yüzden bacaklara indi
-# ve üç saniye orada kaldı. İlk saniyede iri görünen (en az .12) yüzün iki saniye görünmeden bitmesi, arşivdeki 12 videonun 57 beş saniyelik
-# diliminde yalnız o klipte var. Eşiğin hemen altındakiler: yüzü ,08-,10 olan robot ve 1,5 saniye dönüp ,06'lık yüzü gizlenen adam.
-IRI_BAS, BASSIZ_SN = .12, 2.0
+# ve üç saniye orada kaldı. 2 Ocak 2027'de Cosmos3'ün aynı sahnedeki dört klibinde kişi işini bitirip son 0,5-1,5 saniyede kadrajdan çıktı; kaldığı
+# klipte yüz hiç kaybolmuyor. Arşivdeki 86 beş saniyelik dilimin 27'sinde yüz iri (en az .12) başlıyor, yarım saniye ve üstü yüzsüz biten yalnız iki
+# tane: b5t229ac (3,75) ve arkasını dönen adam (clbi6f7x, 1,5).
+IRI_BAS, BASSIZ_SN = .12, .5
 # Metin bunu zaten istiyorsa kusur değildir: arkasını dönen, uzaklaşan, kadrajdan çıkan kişi, elleri ya da eşyayı gösteren yakın plan, eğilen kamera
 _BAS_GIDER = re.compile(
     r"\bturn(?:s|ing)? (?:away|a?round|back|(?:his|her|their) (?:back|head|face)|to(?:ward)? )|\b(?:walk|run|sprint|swim|ride|drive|march|head|stride|rush|race|sail|fly)\w* (?:away|off|out)\b|"
@@ -118,7 +119,7 @@ def basi_kalmali(metin: str) -> bool:
 
 
 def bas_cikti(yuzler: list) -> bool:
-    """İlk saniyede iri görünen yüz sonradan kayboluyor ve klip biterken en az iki saniyedir görünmüyor mu? yuzler: otonom_kapak.yuzleri_olc ölçümü."""
+    """İlk saniyede iri görünen yüz sonradan kayboluyor ve klip biterken en az BASSIZ_SN'dir görünmüyor mu? yuzler: otonom_kapak.yuzleri_olc ölçümü."""
     from otonom_kapak import ORNEK_FPS as hiz
 
     iri = sum(any(y[2] >= IRI_BAS for y in k) for k in yuzler[:hiz])
@@ -191,7 +192,7 @@ _YERI_BELLI = re.compile(r"\b(?:face stays|faces stay|keep their faces|face,) tu
 _BAKTIGI = re.compile(r"\b(?:eyes|gaze)\s+(?:(?:stays?|remains?|is|are)\s+)?(?:fixed|locked|set|trained|focused|riveted)\s+(?:up)?on\s+([^.,;:]{2,50}?)(?=\s+(?:as|while|and|in|at|with)\b|[.,;:])", re.I)
 
 
-def bakisli_metin(metin: str) -> str:
+def _bakis_yeri(metin: str) -> str:
     """Kameraya bakılan klibin ikinci çiziminde kişinin nereye bakacağı yazılır: metin bir yer söylüyorsa oraya ("eyes fixed on stone"),
     söylemiyorsa sahnede başka biri ya da hayvan varsa ona, yoksa çevresine.
     1 Ocak'ta (cy4ya4ut) gülümseyen adamın metninde bakacağı yer yoktu, tohum değişince de dört saniye kameraya baktı. Klip gözünün ölçtüğü son üç videoda bakışın
@@ -210,6 +211,27 @@ def bakisli_metin(metin: str) -> str:
     cumle = f"{onun} face and eyes stay turned toward {yaninda or 'the scene around ' + {'His': 'him', 'Her': 'her', 'Their': 'them'}[onun]} from start to end. "
     yer = len(is_) if len(is_) < len(metin) else metin.find("<AUDCAP>") if "<AUDCAP>" in metin else len(metin)
     return f"{metin[:yer].rstrip()} {cumle}{metin[yer:]}".strip()
+
+
+_YER_DEGISIR = re.compile(r"\b(?:walk|run|sprint|jog|swim|ride|drive|march|stride|rush|race|sail|fl(?:y|ies)|climb|crawl|leap|jump|chase|follow|cross|approach|step|dance|skate|ski|row|paddl|oar)(?:s|es|e|ing)?\b", re.I)
+
+
+def _yerinde_kalir(metin: str) -> str:
+    """İşi biten kişi kadrajdan çıkmasın diye olayın sonuna yerinde kalışı yazılır. 2 Ocak'ta Cosmos3'te aynı metin başka tohumla çizilince kişi yine
+    çıktı, bu cümleyle kaldı. Yer değiştiren ya da çıkması istenen kişiye ve hızlı tempolu klibe yazılmaz."""
+    is_ = metin.partition("The place never changes")[0]
+    yer, kisi = is_.find("Natural motion at real-time speed"), re.search(r"\b(he|his|him|she|her|they|their)\b", is_, re.I)
+    if yer < 0 or not kisi or "right where" in is_ or _YER_DEGISIR.search(is_[:yer]) or _BAS_GIDER.search(is_):
+        return metin
+    cumle = {"h": "he stays right where he is and keeps", "s": "she stays right where she is and keeps",
+             "t": "they stay right where they are and keep"}["s" if kisi[0].lower() == "her" else kisi[0][0].lower()]
+    return f"{metin[:yer]}Then {cumle} watching it. {metin[yer:]}"
+
+
+def bakisli_metin(metin: str) -> str:
+    """Kusurlu klibin ikinci çiziminin metni: kişinin bakacağı yer ve işi bitince yerinde kalışı yazılır. Çizen iki motor da bu metni baştan işler,
+    ikinci çizimin her metin düzeltmesi bu yüzden buradan geçer."""
+    return _yerinde_kalir(_bakis_yeri(metin))
 
 
 def _agirlik(kusur: list[str]) -> int:
@@ -242,7 +264,7 @@ class Denetim:
         return f"DİKKAT: klip denetimi eksik kaldı: {self.klip} klibin {self.eksik} tanesinde bakış çalışmadı, {is_} ({'; '.join(h[:120] for h in dict.fromkeys(self.hatalar))})"[:400]
 
     def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False, metin: str = "", son: bool | None = None):
-        """ciz(tohum) -> (kareler, ses); metin adlı bir girdisi de varsa kameraya bakılan klibin ikinci çizimine düzeltilmiş metin verilir. metin: klibin kendi metni. son: filmin bittiği klip mi;
+        """ciz(tohum) -> (kareler, ses); metin adlı bir girdisi de varsa kameraya bakılan ya da kişinin kadrajdan çıktığı klibin ikinci çizimine düzeltilmiş metin verilir. metin: klibin kendi metni. son: filmin bittiği klip mi;
         verilmezse addan ("parça 3/3") anlaşılır. Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
         ilk = ciz(tohum)
         if os.environ.get("MERT_KLIP_DENETIMI", "1") == "0":        # aynı tohumla kıyas koşularında kapatılır
@@ -272,9 +294,9 @@ class Denetim:
         ilk_bakis = _bakis() if "bakis" in kusur else 0.0           # ikinci bakış bunun üstüne yazar
         self.bildir(f"{ad} yeniden çiziliyor, {neden}")
         try:
-            yeni_metin = bakisli_metin(metin) if "bakis" in kusur and "metin" in inspect.signature(ciz).parameters else metin
+            yeni_metin = bakisli_metin(metin) if {"bakis", "kadraj"} & set(kusur) and "metin" in inspect.signature(ciz).parameters else metin
             if yeni_metin != metin:
-                print(f"[klip_denetimi] {ad}: ikinci çizimin metnine bakacağı yer yazıldı", flush=True)
+                print(f"[klip_denetimi] {ad}: ikinci çizimin metni düzeltildi (bakacağı yer, yerinde kalış)", flush=True)
             yeni = ciz(tohum + TOHUM_KAY, metin=yeni_metin) if yeni_metin != metin else ciz(tohum + TOHUM_KAY)
             yeni_kusur = self._bak(yeni[0], sirttan, bas, metin, son)
             # Aynı kusurlar kaldı ama kişi kameraya belirgin daha az bakıyor: bvjcs0b9'un son klibinde ilk çizim 3,09, ikinci 1,64
