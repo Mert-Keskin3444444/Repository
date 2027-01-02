@@ -7,7 +7,7 @@
  * Kalıplar izin listesidir: tanınmayan konuda hiçbir şey yazılmaz. Yaşayan kimse ve felaket kurbanının ölümü olgulara girmez.
  */
 import { GERCEK_OLAYLAR, gercekOlay } from "./gercek.js";
-import { K, tembel, kalipYaz } from "./tembel.js";
+import { K, birKez, tembel, kalipYaz } from "./tembel.js";
 const soz = (x) => kalipYaz(`(?<!\\p{L})(?:${x})`, "u");
 const kucuk = (x) => String(x || "").toLocaleLowerCase("tr").replace(/[’`]/g, "'").replace(/â/g, "a").replace(/î/g, "i").replace(/\s+/g, " ").trim();
 
@@ -741,7 +741,40 @@ const OZGUN = [
   ["devlet adamı", "^erdoğan$|cumhurbaşkanı erdoğan|(?:barack )?obama|zelenski|netanyahu|(?:emmanuel )?macron|kemal kılıçdaroğlu|ekrem imamoğlu|mansur yavaş|devlet bahçeli|kim jong[ -]?un|süleyman demirel(?! üniv)|turgut özal(?! (?:üniv|köprü|bulvar|tünel))|bülent ecevit(?! üniv)|necmettin erbakan(?! üniv)|adnan menderes(?! (?:üniv|hava|bulvar|cadde))"], ["tekerlekli sandalyeli gökbilimci", "(?:stephen )?hawking(?! (?:radyasyon|ışıma))"],
   ["usta şair", "nazım hikmet(?: ran)?(?! (?:kültür|park|merkez))|cemal süreya|can yücel|necip fazıl(?: kısakürek)?|attil[aâ] ilhan|özdemir asaf|turgut uyar|ümit yaşar oğuzcan|ahmed arif"], ["usta romancı", "yaşar kemal|orhan pamuk|aziz nesin|oğuz atay|elif şafak|ahmet ümit|zülfü livaneli|paulo coelho|stephen king|kemal tahir|rıfat ılgaz"], ["yaşlı tarihçi", "ilber ortaylı|halil inalcık|murat bardakçı"], ["yaşlı yer bilimci", "celal şengör|naci görür"], ["azimli bilim insanı", "aziz sancar|cahit arf|gazi yaşargil|oktay sinanoğlu"],
   ["neşeli genç yayıncı", "enes batur|ruhi çenet|danla bilic|orkun ışıtmak|jahrein|elraenn|pewdiepie|ishowspeed|khaby(?: lame)?|barış özcan"], ["neşeli aşçı", "czn ?burak|nusret gökçe|salt bae|gordon ramsay|somer sivrioğlu"],
-].map(([ad, r]) => [ad, tembel(() => new RegExp(`(?<!\\p{L})(?:${r})(?:['’]?(n?[ıiuü]n|[dt][ae]n|[dt][ae]|y?l[ae]|[yn]?[ae]|[yn]?[ıiuü]))?(?!\\p{L})(?!\\s+(?:adlı|adında|isimli|ismini|lakaplı))`, "u"))]);
+].map(([ad, r]) => [ad, tembel(() => new RegExp(`(?<!\\p{L})(?:${r})(?:['’]?(n?[ıiuü]n|[dt][ae]n|[dt][ae]|y?l[ae]|[yn]?[ae]|[yn]?[ıiuü]))?(?!\\p{L})(?!\\s+(?:adlı|adında|isimli|ismini|lakaplı))`, "gu"))]);
+/**
+ * Soyadı günlük bir söz olan ünlüler: "Halil mutlu bir çocuktu", "Naci görür görmez koşar", "Şenol güneş batarken" (denetimin okuması, 2 Oca 2027) ünlüyü anlatmaz.
+ * Ad yalnız tek başına yazılınca, soyadı büyük harfle yazılınca ya da işi anılınca ünlünün adıdır. Satır: [adı, işi, adı günlük söz yapan devam].
+ */
+const SOYADI_SOZ = birKez(() => {
+  const TOP = "gol|maç|futbol|milli takım|forma|penaltı|asist|frikik|saha|stad|stat|transfer|teknik direktör|şampiyon|antren|takım|lig|derbi|kadro|kupa|real madrid|galatasaray|fenerbahçe|beşiktaş|trabzonspor|inter(?!\\p{L})|liverpool|juventus", FILE = "voleybol|smaç|filenin|filede|milli takım|maç|şampiyon|olimpiyat", MADALYA = "olimpiyat|madalya|şampiyon|rekor|altın madalya";
+  const SARKI = "şarkı|konser|sahne|klip|albüm|mikrofon|plak", GULDURU = "komedi|gösteri|film|sahne|espri|şaka|stand ?up|güldür", ROL = "film|dizi|yeşilçam|sinema|oyuncu|başrol|kamera|rol(?:ü|de|ün)", KITAP = "roman|kitap|kitab|yazar|nobel|şiir|şair|öykü|imza günü", SIYASET = "belediye|başkan|seçim|siyaset|miting|ankara|meclis|parti|kürsü", ZENGIN = "holding|fabrika|iş adamı|zengin|şirket|ticaret|girişimci";
+  return [
+    ["arda güler", TOP, "ve|yüz|bir|geç|dur|gibi"], ["hakan şükür", TOP, "ed|et|eder|dua|namaz|için"], ["fatih terim", TOP, "ak|dam|kuru|boyn|sil|içinde"], ["okan buruk", TOP, "bir|gülümse|ses|yüz|buruk"], ["şenol güneş|zehra güneş", `${TOP}|${FILE}`, "doğ|bat|ışı|alt|çık|gözlü|krem|tutul|vur|yük|yan|gör|kadar|gibi|sistem|saat|panel|açı|ve"],
+    ["aykut kocaman", TOP, "bir|taş|kaya|göz|ağa|ağz|el|ev|top|adım|kucak|dağ|köpek|balı|gemi"], ["ismail kartal", TOP, "gör|uç|yuva|besle|kana|gibi|tüy|yavru|pençe|bak|yakala|kurtar|eğit"], ["eda erdem", FILE, "sahib|dolu|ve"], ["ebrar karakurt", FILE, "gör|sok|ısır|örümce|ve|kork"],
+    ["mete gazoz", `okçu|ok at|yayı|hedef|${MADALYA}`, "iç|aç|şişe|kapa|sat|ısmarla|al(?!tın)|dök|fabrika|ver|çal|ve|sev|iste|paylaş"], ["halil mutlu", `halter|${MADALYA}`, "bir|ve|ol(?!imp)|yaşa|son|gün|an|görün|bak|gül|uyan|gid|değil|et|mutlu"], ["müge anlı", "sunucu|program|yayın|stüdyo|kayıp|kayb|cinayet|katil", "şanlı"],
+    ["cem yılmaz", GULDURU, "bir|savaş|azim|irade|ve"], ["tolga çevik", GULDURU, "bir|hareket|adım|parma|ol|ve|davran|atla|koş"], ["hasan can kaya", GULDURU, "tırman|parça|üst|dib|gibi|taş|ve"],
+    ["murat boz", SARKI, "at|ayı|bulanık|renk|toprak|bir|eşe|kır|yel"], ["kenan doğulu", SARKI, "bir|genç|aile|ve"], ["zeynep bastık", SARKI, "gaz|düğme|diye|fren|bas|yer"], ["aleyna tilki", SARKI, "gör|yavru|kürk|besle|gibi|kuyru|maske|kostüm|in|ol|av|resm|kurtar|ve|bul"], ["cem karaca", SARKI, "gör|yavru|besle|av|gibi|boynuz|sürü|geyi|kurtar|vur|bul|izi"], ["zeki müren", SARKI, "balı"],
+    ["tarık akan", ROL, "su|ırma|nehir|nehr|dere|kan|yol|göz|yaş|trafi|zaman|yıldız|ter|bir|çeşme|musluk"], ["yılmaz güney", ROL, "kıyı|kutb|kutup|afrika|kore|amerika|batı|doğu|sahil|yön|rüzg|uc|il|cephe|yarım|ülke|deniz"], ["filiz akın", ROL, "akın|et|ed|karşı|var|yap"], ["beren saat", ROL, "kaç|bir(?:de|e)|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|\\d|tam|sabah|gece|öğle|akşam|kur|tak|tamir|baş|yön|kule|sor|al(?!tın)|çal|sat|ve"], ["şener şen", ROL, "bir|şakra|ve|ol|kahkaha|gül"],
+    ["vehbi koç", ZENGIN, "besle|kurban|boynuz|sürü|güt|sat|yün|burcu|gibi|al|kes|kaç|kaybol|yetiş|ve"], ["mansur yavaş", SIYASET, "yavaş|yürü|bir|adım|ve|ol|hareket|konuş|gid|ilerle|sür|iç|ye|çek|tırman|çalış"], ["devlet bahçeli", SIYASET, "ev|okul|bir|konut|lojman|bina"],
+    ["turgut uyar", KITAP, "ve|her|kural|o|ona|buna|uyan"], ["orhan pamuk", KITAP, "tarla|topla|şeker|hasa|gibi|yığın|ip|iş|balya|ek|helva|ele|çuval|prenses|kadar|taşı"], ["elif şafak", KITAP, "sök|vakt|ışı|kızıl|say|ol|at"], ["ahmet ümit", KITAP, "dolu|et|ed|bağla|ver|kes|ışı|var|içinde|ve|dağ"], ["aziz nesin", KITAP, "sen|var|yok|ki"],
+    ["murat bardakçı", "tarih|program|kitap|osmanlı|arşiv", "dükk|çarş|usta|ol|çırağ|tezg"], ["naci görür", "deprem|fay|profesör|yer bilim|sarsıntı", "görmez|ve|gibi|ama|her|gece|bir|ki|onu"],
+  ].map(([ad, is, devam]) => [new RegExp(`^(?:${ad})`, "u"), new RegExp(`(?<!\\p{L})(?:${is})`, "u"), new RegExp(`^\\s+(?:${devam})`, "u")]);
+});
+const ADIN_YANI = K.u`^['’]?\p{L}{0,4}\s*(?:(?:hayat[ıi]|hayat hikayesi|hikayesi|çocukluğu|gençliği|hakkında|için|kimdir|kim|videosu|belgeseli|üzerine|ile ilgili|temalı|konulu)[\s\p{L}]*)?[.!?\s]*$`;
+/** Metindeki ünlü adları: "arda güler ve messi maç yapıyor" sözünde yanında başka bir ünlü varsa bu da ünlüdür. */
+const unluAdlari = (k) => OZGUN.flatMap(([, r]) => [...k.matchAll(r)].filter((y) => !SOYADI_SOZ().some(([ad, , devam]) => ad.test(y[0]) && devam.test(k.slice(y.index + y[0].length)))).map((y) => y[0]));
+/** Eşleşen ad burada bir ünlünün adı değil, ad ile yanındaki günlük söz. */
+const adVeSoz = (x, k, m, unluler) => {
+  const satir = SOYADI_SOZ().find(([ad]) => ad.test(m[0]));
+  if (!satir) return false;
+  const [, is, devam] = satir, once = k.slice(0, m.index), sonra = k.slice(m.index + m[0].length);
+  const ikinci = `${once} | ${sonra}`, yaninda = unluler().some((y) => y !== m[0]), ayni = !yaninda && devam.test(sonra);
+  if (!once.trim() && ADIN_YANI.test(sonra) && !ayni) return false;
+  const soyad = x.slice(m.index, m.index + m[0].length).split(/\s+/).pop(), buyuk = /^\p{Lu}/u.test(soyad), kucukVar = (x.slice(0, m.index) + x.slice(m.index + m[0].length)).split(/\s+/).some((y) => /^\p{Ll}/u.test(y));
+  if (buyuk) return ayni && !kucukVar;
+  return ayni || !(yaninda || is.test(ikinci));
+};
 /** Türkçe ek, yeni ada göre: "Elsa'nın" "kızın", "Batman'e" "kahramana" olur. */
 const ekle = (ad, ek) => {
   if (!ek) return ad;
@@ -756,14 +789,17 @@ const ekle = (ad, ek) => {
 /** Konudaki telifli kahramanın ya da yaşayan ünlünün yerine aynı işi yapan özgün biri. */
 export const ozgunAd = (metin) => {
   let x = String(metin ?? "");
+  const ilk = x.toLocaleLowerCase("tr"), unluler = birKez(() => unluAdlari(ilk));
   for (const [ad, r] of OZGUN) {
     for (let tur = 0; tur < 4; tur++) {
-      const m = x.toLocaleLowerCase("tr").match(r);
+      const k = x.toLocaleLowerCase("tr"), m = [...k.matchAll(r)].find((y) => !adVeSoz(x, k, y, unluler));
       if (!m || HAYVANIN_ADI.test(x.slice(0, m.index).toLocaleLowerCase("tr"))) break;
       const y = ekle(ad, m[1]), bas = !x.slice(0, m.index).trim() || /[.!?]\s*$/.test(x.slice(0, m.index));
       x = x.slice(0, m.index) + (bas ? y.replace(/^\p{L}/u, (h) => h.toLocaleUpperCase("tr")) : y) + x.slice(m.index + m[0].length);
     }
   }
+  // "arda güler ile messi": ikisi de aynı adı alınca "usta futbolcu ile usta futbolcu" olmaz.
+  if (x !== metin) x = x.replace(/(?<!\p{L})(\p{L}{2,}(?: \p{L}{2,}){1,6}) (?:ile|ve) \1(?!\p{L})/giu, (_, ad) => (/^\p{Lu}/u.test(ad) ? `İki ${ad.charAt(0).toLocaleLowerCase("tr")}${ad.slice(1)}` : `iki ${ad}`));
   return metin == null ? metin : x;
 };
 // Türkiye'nin bilinen yerleri: model "Kapadokya"yı kızıl Amerika kanyonuna, "Pamukkale"yi kara, "Sultanahmet"i dört minareye çevirir.
@@ -877,6 +913,6 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = () => [String(ADI_KONAN), KISI_TARIFI, String(oburUnlu), String(ikinciUnlu), ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = () => [String(ADIN_YANI), SOYADI_SOZ().map((y) => y.map(String).join()).join(), String(ADI_KONAN), KISI_TARIFI, String(oburUnlu), String(ikinciUnlu), ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
 /** Yazımı düzelten sözlük için (yazim.js). */
 export const OZGUN_ADLAR = () => OZGUN.map(([ad, r]) => `${ad} ${r.source.replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]\??/g, " ")}`).join(" ");
