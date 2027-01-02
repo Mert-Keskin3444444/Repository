@@ -1645,6 +1645,9 @@ test("durup bakan hayvanın kamerası da durur; koşan, yürüyen hayvanınki gi
 test("lambaya uzanan kadının çekimi yalnız yüz değildir, eller de kareye girer; çocuğa uzanan el bu kurala girmez (310. deneme)", () => {
   const yaz = (x) => olc({ ...paket(), sahneler: ["He opens the door", x, "He closes the door"].map((y, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${y}. Close-up of the face, 50mm lens, eye-level, push-in shot.` })) }).sahneler[1].prompt;
   assert.match(yaz("He reaches for the lamp on the nightstand with trembling hands, fingers stretching toward the switch"), /Medium wide shot, the whole face and both hands in the frame/);
+  // Tel örgünün ardından el sallayan kardeşin eli yüz çekiminin dışında kalıyordu (362. deneme).
+  assert.match(yaz("He raises his arm toward the left, looking through the metal gaps"), /Medium wide shot, the whole face and both hands in the frame/);
+  assert.doesNotMatch(yaz("He raises his eyes toward the left, looking through the metal gaps"), /both hands in the frame/);
   assert.doesNotMatch(yaz("He reaches for the stars in the dark sky"), /Medium wide shot, the whole face and both hands/);
 });
 
