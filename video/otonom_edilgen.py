@@ -40,6 +40,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:king|queen|sultan|emperor|empress|pharaoh|tsar|boss|gods?)\s+(?:does\s+not|doesn['’]t|never|hates\s+to)\s+(?:like|likes|waits?|forgives?|forgets?|sleeps?)\b[^.!?,;]*[.!]|"          # "The king does not like to wait" (Benin, 222. tur): saraydaki kral kareye giriyordu
                      r"Not\s+a\s+(?:single\s+)?[a-z]+[.!]|"          # "Not a single hole."
                      r"(?:He|She)\s+lets\s+(?:it|him|her|them)\.|It\s+goes\s+where\s+it\s+likes\.|(?:One|Two|Three)\s+fingers?,\s+a\s+turn,\s+(?:one|two|three)\s+fingers?\.|Nobody\s+(?:says|knows|asks)\s+[^.]*\.|"          # 226. tur
+                     r"One\s+never\s+knows\.|(?:And\s+)?[Tt]here\s+it\s+comes\s+back,\s+[^.]*\.|The\s+[a-z]+\s+is\s+not\s+allowed\s+to\s+[^.]*\.|[A-Z][a-z]+\s+years\s+sit\s+down\s+[^.]*\.|It\s+walks\s+through\s+all\s+the\s+empty\s+[^.]*\.|"          # 229. tur
                      r"It\s+could\s+be\s+[^.,]+,\s+it\s+could\s+be\s+[^.]+\.|(?:He|She)\s+has\s+counted\s+(?:them|it)\s+[^.]*\.|By\s+the\s+[a-z]+\s+[a-z]+\s+they\s+have\s+come\s+to\s+an\s+agreement\.|Nobody\s+is\s+allowed\s+to\s+[^.]*\.|"          # 228. tur
                      r"For\s+[a-z]+\s+(?:days|weeks|months|years|hours|nights)\s+(?:they|he|she)\s+(?:have|has)\s+[^.]*\.|The\s+splash\s+is\s+(?:small|big|tiny|huge|loud|quiet)\.|"
                      r"Nobody\s+(?:on|in|at|from)\s+(?:this|the)\s+[a-z]+\s+[^.]*\.|(?:He|She)\s+(?:sees|knows|feels)\s+it\s+a\s+(?:second|moment|heartbeat)\s+before\s+it\s+happens\.|Too\s+[a-z]+\.|"          # 227. tur
@@ -499,6 +500,24 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 229. tur (Arizona, Siçuan'da panda, hangar, Alplerde boru, oyuncak robot, piyano, Truva, manastırda kedi)
+    (r"\s+and\s+changes\s+sides(?=\.)", ""),
+    (r",\s+with\s+the\s+(?:good\s+|best\s+)?manners\s+of\s+[^.]*(?=\.)", ""),          # "with the good manners of somebody who has all day": kişi sorusu düşüyordu
+    (r",?\s+and\s+the\s+(?:plane|car|house|truck|boat|van|tractor|robot|moon)\s+gives\s+(?:him|her)\s+a\s+look\b[^.]*(?=\.)", ""),
+    (r"\bis\s+softer\s+than\s+the\s+(?:right|left|other)\s+one(?=\.)", "is half flat"),
+    (r",?\s+and\s+for\s+a\s+while\s+there\s+is\s+an?\s+(?:discussion|argument|negotiation)(?=\.)", ""),
+    (r",\s+and\s+(?:he|she)\s+(?:runs|looks|goes)\s+after\s+none\s+of\s+them(?=\.)", ""),
+    (r"\s+is\s+longer\s+than\s+(?:his|her)\s+day\s+has\s+been(?=\.)", " is very long"),
+    (r",\s+fills\s+(?:himself|herself)\s+with\s+air\b[^.,]*(?=\.)", r" and takes a deep breath"),
+    (r"\s+out\s+of\s+(?:respect|politeness|principle|pity|spite)(?=\.)", ""),
+    (r"\btakes\s+off\s+(his|her)\s+hat\s+to\s+it(?=\.)", r"takes off \1 hat"),
+    (r"\s+and\s+lets\s+the\s+[a-z]+\s+have\s+the\s+last\s+word(?=\.)", ""),
+    (r"\blights\s+open\s+like\s+the\s+eyes\s+of\s+[^.]*(?=\.)", "lights glow"),
+    (r"\blets\s+out\s+all\s+the\s+air\s+(?:he|she)\s+has\s+been\s+[^.]*?\s+and\s+(?=[a-z]+s\b)", "breathes out and "),
+    (r",\s+stops,\s+and\s+thinks(?=\.)", " and stops"),
+    (r"\s+until\s+(?:he|she)\s+sees\s+that\s+(?:nobody|no\s+one)\s+else\s+does(?=\.)", ""),
+    (r"^The\s+smile\s+leaves\s+(his|her|the\s+[a-z]+['’]s)\s+face\b[^.]*(?=\.)", lambda m: f"{m[1][0].upper()}{m[1][1:]} face turns serious"),
+    (r"^By\s+(?:evening|morning|noon|nightfall)\s+it\s+looks\s+as\s+(?:if|though)\s+[^,.]*,\s+and\s+the\s+([a-z]+)\s+has\s+been\s+given\s+a\s+place\s+in\s+the\s+margin(?=\.)", r"The same \1 is painted in the margin of the page"),
     # 228. tur (Moğolistan, Gana, gökdelen, havuz, Lahor'da güvercin, fırın, Moskova'da çan, Tenoçtitlan)
     (r"^The\s+radio\s+has\s+found\s+an?\s+(?:voice|station|song|melody)\b[^,.]*(?=[,.])", "The radio is playing"),
     (r"^(Her|His)\s+(boots|shoes|feet)\s+have\s+their\s+own\s+(?:opinion|ideas?|plans?|mind)\b[^.]*(?=\.)", r"\1 \2 slip"),

@@ -3138,3 +3138,61 @@ def test_vincin_kolu_kisi_sorusunu_dusurmez():
     from otonom_denetci import _baskasi
     bas = "A man of thirty-nine, ginger stubble, wearing a yellow hard hat. The top of a half-built tower has steel beams in the middle, a crane arm on the left."
     assert not _baskasi(bas, "He closes the box with a click.") and _baskasi("A man of thirty-nine, wearing a yellow hard hat.", "A tattooed arm reaches in from the left.")
+
+
+def test_calinan_filmin_calgisidir():
+    """"It buzzes like a wasp", "The note goes down into the valley", "One note.": çalgı da çalan da karede yoktu (229. tur)."""
+    bas = ("A man of forty-eight, tanned, grey ponytail, wearing a faded denim shirt. A desert petrol station has two rusty pumps in the middle. Second character: the waitress, a young woman with a yellow headband, wearing a green uniform. "
+           "Third character: the dog, a three-legged brindle dog.")
+    s = cizilir(_tur227(bas, "Key object: the guitar, a battered acoustic guitar. The last string but one gives up with a noise like a slap. The dog gets up and changes sides.",
+                        "The waitress unwinds the wire from the broken sign, bites off a piece, and holds it out to him without a word.",
+                        "It buzzes like a wasp in a can, and it is the best thing that has happened here. She dances with the broom. The dog, on its three legs, keeps better time than either of them."))
+    assert "A string of the guitar snaps." in s and "bites off a piece and holds the piece out to him" in s and "He plays the guitar." in s and "hops in time" in s and "holds the dog" not in s
+    bas = "A man of sixty-six, pink face, white walrus moustache, wearing a green loden jacket. An Alpine meadow has a wooden hut on the left."
+    s = cizilir(_tur227(bas, "Key object: the alphorn, a very long wooden alphorn. He wipes the mouthpiece with his sleeve, plants his boots, fills himself with air down to the buttons.",
+                        "The note goes down into the valley and takes its time.", "And there it comes back, a little thinner, from the other side. He takes off his hat to it. Then he sits down on the grass and lets the mountain have the last word."))
+    assert "takes a deep breath" in s and "He blows the alphorn toward the valley." in s and "comes back" not in s and "last word" not in s and s.count("Key object: the alphorn") >= 2
+    bas = "A shepherd boy, ten years old, blond hair, wearing a sheepskin vest. A green mountain has a path in the middle. Second character: the grandmother, a tiny old woman, wearing a black headscarf."
+    s = cizilir(_tur227(bas, "Key object: the horn, a curved ram's horn. He blows into the horn. Only a squeak comes out.", "The grandmother takes it from him and wipes the mouthpiece. A deep note rolls over the valley."))
+    assert "The grandmother blows the horn toward the valley." in s and "He blows the horn toward" not in s
+    bas = "A woman of seventy, pale, short silver hair, wearing black wool trousers. An empty concert hall has a stage in the middle."
+    s = cizilir(_tur227(bas, "Key object: the piano, a black grand piano. She mops around the piano.", "One note. It walks through all the empty rows and comes back and finds her still there. She laughs, and then she plays with the mop leaning against her shoulder."))
+    assert "She presses one key of the piano." in s and "she plays the piano with the mop leaning" in s and "empty rows" not in s
+
+
+def test_sepetteki_panda_ve_sayfadaki_kedi():
+    """"The lunch has grown two black ears ... something follows": panda hiçbir karede yoktu; "The culprit ... washes the evidence" kedidir (229. tur)."""
+    bas = ("A girl of eight, light brown skin, black bowl cut, wearing a red padded jacket. A bamboo grove has a stone path in the middle. Second character: the grandfather, a bent man of seventy-eight, wearing a grey jacket.")
+    panda = "Third character: the panda, a fat young panda. Key object: the lunch basket, a round bamboo basket with a lid."
+    s = cizilir(_tur227(bas, f"{panda} The lunch has grown two black ears. The girl stops with one foot on the next step.",
+                        "It eats the dumplings one by one, with the good manners of somebody who has all day. The lid it has put on its head. The grandfather bows a little.",
+                        "When the basket is empty it holds it out to her, upside down. They walk home, and behind them something follows at a polite distance."))
+    assert "The panda has its face in the lunch basket, only its two black ears showing" in s and "The panda eats the dumplings one by one." in s and "It wears the lid of the lunch basket on its head" in s
+    assert "The panda holds the empty basket out to her" in s and "the panda follows behind them" in s and "somebody" not in s and s.count("the panda, a fat young panda") == 3
+    bas = ("A woman of fifty-eight, ruddy, grey hair under a white linen coif, wearing a dark green wool gown. The scriptorium of an abbey has slanted desks along the left. Second character: the novice, a girl of fifteen, wearing a white habit. "
+           "Third character: the cat, a fat orange cat.")
+    s = cizilir(_tur227(bas, "Key object: the manuscript, an illuminated manuscript with gold letters. There are four paw prints on the Gospel of Matthew. The novice has both hands over her mouth. The culprit sits on the next desk and washes the evidence.",
+                        "She reaches out, and the novice closes her eyes, but the hand only takes the brush.", "Around the first paw print there grows a small gold garden. By evening it looks as if God had planned it, and the cat has been given a place in the margin."))
+    assert "on the open page of the manuscript" in s and "The cat sits on the next desk and licks its paw." in s and "her hand only takes the brush" in s and "she paints a small gold garden" in s and "God" not in s
+    assert "The same cat is painted in the margin of the page of the manuscript." in s
+
+
+def test_oyuncak_robot_ve_tahta_at():
+    """"The screwdriver is bigger than the patient" hasta çizdiriyordu; "opens the belly" tahta atın karnıdır (229. tur)."""
+    bas = "A boy of ten, light brown skin, curly black hair, wearing a striped pyjama shirt. A bedroom at night has a bunk bed on the left, a desk in the middle."
+    s = cizilir(_tur227(bas, "One bottle cap too few. He looks under the bed.", "The screwdriver is bigger than the patient. Two red lights open like the eyes of somebody who has overslept.",
+                        "Key object: the robot, a small robot made of a tin can with bottle-cap wheels. It rolls to the edge of the desk, stops, and thinks."))
+    assert "The robot on the table is missing one bottle cap" in s and "bigger than the robot" in s and "Two red lights glow." in s and "The robot rolls to the edge of the desk and stops." in s
+    bas = ("A man of twenty-seven, sunburned, curly black hair, wearing a red tunic. The beach at Troy has black ships on the left. Second character: the carpenter, an old man of sixty-eight, wearing a brown tunic. "
+           "Third character: the boy, a boy of eleven with a shaved head, wearing a ragged sheepskin.")
+    s = cizilir(_tur227(bas, "The carpenter puts it down between them on the sand. The man laughs until he sees that nobody else does.", "Key object: the wooden horse, a small carved model of a wooden horse. The boy opens the belly with his fingernail.",
+                        "The carpenter is already drawing in the sand with a stick. The tide is not allowed to look."))
+    assert "The carpenter puts the wooden horse down between them" in s and "opens the belly of the wooden horse" in s and "tide" not in s and "nobody" not in s
+
+
+def test_ucagin_bakisi_ve_motoru():
+    """"the plane gives her a look", "It coughs, it coughs, it catches" (hangar, 229. tur)."""
+    bas = "A woman of twenty-nine, dark skin, short locs, wearing an olive flight suit. A small aircraft hangar has a tool chest on the left."
+    s = cizilir(_tur227(bas, "Key object: the plane, a yellow single-engine propeller plane. The left tyre is softer than the right one. She kicks it, twice, and the plane gives her a look through its windscreen.",
+                        "With her shoulder against the strut she pushes, and for a while there is a discussion.", "It coughs, it coughs, it catches. Her papers fly through the hangar, and she runs after none of them."))
+    assert "is half flat" in s and "a look" not in s and "she pushes the plane." in s and "discussion" not in s and "The engine of the plane starts with a puff of grey smoke" in s and "none of them" not in s

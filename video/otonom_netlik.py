@@ -2348,7 +2348,7 @@ _KIRIK_HALI = {"torn": "tear rip", "ripped": "tear rip", "tear": "tear", "cracke
 
 
 # "She finds a small key hidden in the handle" (şemsiye), "A string snaps and he keeps playing" (keman), "They plant it under the rain together" (fide): eşya yalnız parçasıyla ya da zamirle anılıyor
-_PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"antenna|dial", r"radio|transmitter"), (r"towers?|walls?|moat|gate|drawbridge", r"castle|sandcastle|fortress"), (r"crook", r"staff"), (r"shaft|tip", r"spear|arrow|lance|"
+_PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"antenna|dial", r"radio|transmitter"), (r"page", r"manuscript|codex|psalter"), (r"mouthpiece", r"alphorn|horn|trumpet|flute|bugle|trombone|tuba|pipe"), (r"towers?|walls?|moat|gate|drawbridge", r"castle|sandcastle|fortress"), (r"crook", r"staff"), (r"shaft|tip", r"spear|arrow|lance|"
                                                             r"harpoon"), (r"(?:wooden\s+)?(?:shaft|handle)", r"axe|ax|pickaxe|hammer"), (r"(?:(?:copper|brass|wooden|metal|iron)\s+)?rim", r"drum|kettledrum|cauldron|bucket|"
                                                             r"bowl|barrel|pot|bathtub|pail"), (r"strings", r"piano"), (r"(?:iron\s+|metal\s+|dented\s+)?hoops?", r"barrel|cask|keg"), (r"(?:(?:sharp|blunt|copper|iron|steel)\s+)?edge(?=\s+(?:and|then)\s+(?:strikes|hits|taps|pushes|hammers))", r"chisel|gouge|wedge"), (r"handle", r"trunk|"
                                                             r"chest|umbrella|parasol|knife|dagger|sword|axe|hammer|suitcase|bag|briefcase|basket|teapot|kettle|jug|pitcher|cup|mug|broom|shovel|lantern|"
@@ -3326,6 +3326,7 @@ def esyanin_isi(metin: str) -> str:
 # "The little thief bites into the gold", "The pendant swings from its neck" (ormandaki maymun ve muska), "points at the silver thing" (mızıka), "takes the feather from the inkwell" (tüy kalem), "She swings
 # the light in wide circles" (fener): ana eşya o sahnede başka sözle anılınca karede yoktu (botun uzun yazımıyla sekiz film, 1 Ocak). Her söz yalnız o eşyayı anlatabiliyorsa değişir.
 _ESYA_ESI = (
+    (r"alphorn", r"horn"),
     (r"amulet|necklace|pendant|medallion|locket|talisman", r"amulet|necklace|pendant|medallion|locket|talisman|charm|jewel"), (r"quill", r"feather|pen"), (r"ladle", r"scoop"), (r"mortar", r"bowl"), (r"carabiner", r"ring|clip|metal|steel"), (r"doll", r"ragdoll"), (r"blanket|"
                                                             r"quilt", r"cloth|fabric|wool"), (r"rope", r"line|"
                                                             r"cord"), (r"train", r"engine|locomotive"), (r"letter|telegram", r"paper|envelope|message|note"), (r"seedling|sapling|sprout|cactus|bonsai|orchid|tulip|"
