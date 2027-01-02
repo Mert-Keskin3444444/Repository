@@ -1252,13 +1252,17 @@ def yerinde_anlam(metin: str) -> str:
                 x = re.sub(r"\b(as|when|until|and|before)\s+it\s+(snaps|breaks|tears)\b", r"\1 the string \2", x)
             c[n] = x
         # "He throws again and this time she catches it" (selde keçi, 250. tur): atılan halattır, tutan ablasıdır; ikisi de o sahnede hiç anılmıyordu
-        gelen_kisi = None
+        gelen_kisi, gelen_esya = None, False
         for n, x in enumerate(c):
             if not _olay_mi(x, ortak):
                 continue
             onceki = " ".join(z for z in c[:n] if _olay_mi(z, ortak))
             if ad and ad.split()[-1].lower() in ("rope", "ball", "net", "line", "hook", "frisbee", "stone", "spear", "boomerang") and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", onceki, re.I):
                 x = re.sub(r"^((?:He|She)\s+(?:throws|tosses|casts|flings|hurls))\s+(?=again\b)", rf"\1 the {ad} ", x)
+            # "just as the otter reaches in again" (rıhtımdaki su samuru, 252. tur): elin girdiği, tarifi o sahnede yazılı sepettir
+            if tarif and s and re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(z for z in sahneler[s - 1] if _olay_mi(z, ortak)), re.I) and re.search(r"\b(?:basket|box|bag|jar|chest|barrel|bucket|pot|crate|sack|drawer|suitcase|backpack)$", ad, re.I) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", f"{onceki} {x}", re.I):
+                y = re.sub(r"\b(reach(?:es|ing))\s+in(?=\s+(?:again|once\s+more|with|and)\b|[.,])", rf"\1 into the {ad}", x, count=1)
+                x, gelen_esya = y, gelen_esya or y != x
             o_teki = [(a, t) for a, t in insanlari if _yan_cinsi(t) == ("E" if kadin_k else "D")]
             if len(o_teki) == 1 and not re.search(rf"\b{re.escape(o_teki[0][0].split()[-1])}\b", f"{onceki} {x}", re.I) and (
                     m := re.match(rf"{'She' if kadin_k else 'He'}\s+[a-z]+s\b[^.]*?(?:,\s+|\s+)(?:and|but)\s+(?:this\s+time\s+|then\s+|now\s+)?{'he' if kadin_k else 'she'}(?=\s+[a-z]+s\b)", x)):
@@ -1275,6 +1279,9 @@ def yerinde_anlam(metin: str) -> str:
                 sonra = " ".join(z for z in c[n + 1:] if _olay_mi(z, ortak))
                 canli = re.search(rf"\bIt\s+(?:thrashes|struggles|wriggles|squirms|kicks|bites|hisses|growls|whimpers|trembles|shivers|blinks|yelps|barks)\b|\b{re.escape(hayvanim[0].split()[-1])}\b", sonra, re.I)
                 adi = rf"\b{re.escape(ad.split()[-1])}\b"
+                # "She climbs after it on her hands and feet ... The monkey looks down and tears a corner off the map" (tapınaktaki maymun, 252. tur): peşinden gidilen, kaçan hayvandır
+                if canli and not onceki:
+                    x = re.sub(r"^((?:He|She|The\s+[a-z]+)\s+(?:climbs|runs|races|chases|scrambles|hurries|crawls|leaps|jumps|sprints|rushes|dashes|dives|swims|goes|creeps|stumbles)\s+(?:\w+ly\s+)?after)\s+it\b", rf"\1 {hayvanim[0]}", x)
                 if canli and re.search(rf"{adi}\s+(?:\w+ly\s+)?(?:over|around|under|beneath|toward|towards|onto|near|beside)\s+it\b", x, re.I):
                     x = re.sub(rf"({adi}\s+(?:\w+ly\s+)?(?:over|around|under|beneath|toward|towards|onto|near|beside))\s+it\b", rf"\1 {hayvanim[0]}", x, count=1, flags=re.I)
                 elif canli and len(insanlari) == 1 and not onceki and (m := re.match(r"They\s+((?:\w+ly\s+)?(?:carry|lift|lower|drag|haul|pull|hoist|free|wash|dry|wrap|hold|set))\s+it\b", x)) and (
@@ -1285,6 +1292,8 @@ def yerinde_anlam(metin: str) -> str:
             c[n] = x
         if gelen_kisi:
             _tarifi_gelsin(c, *gelen_kisi, ortak)
+        if gelen_esya and tarif not in c:
+            c.insert(next(n for n, x in enumerate(c) if _olay_mi(x, ortak)), tarif)
         # "From the kitchen window she runs the whole mountain with one finger", "ninety years dig in their heels" (Faroe'de nine, 238. tur): erkek kahramanın filminde "she" ninedir, doksan yıl da odur
         if len(insanim) == 1 and bool(_DISIL.search(insanim[0][1])) != bool(kadin_k):
             a_, o_ = insanim[0][0], "his" if kadin_k else "her"
@@ -2340,7 +2349,7 @@ _ROLU = (r"helper|assistant|saboteur|apprentice|trainee|learner|partner|rider|dr
          r"fighter|warrior|genius|prankster|troublemaker|culprit|spectator|listener|onlooker|witness|survivor|rescuer|patient|prisoner|intruder|stowaway|runaway|newcomer|customer|neighbou?r|villager|islander|reader|writer|sleeper|pupil|student|cook|chef")
 
 _TAKMASI = re.compile(r"\b(the)\s+(?:(?:old|young|little|small|brave|poor|tired|strange|silent|loyal|faithful|pale|wet|nervous|frightened|trembling|shivering|curious|clumsy|exhausted|shy|proud|elegant|muddy|soaked)\s+)?(guide|guest|visitor|hero|rascal|thief|friend|companion|helper|fugitive|stranger|newcomer|survivor|rescuer|"
-                      r"swimmer|climber|traveler|traveller|champion|winner|loser|dreamer|troublemaker|prisoner|intruder|stowaway|protector|guardian|messenger|fool|rogue|scoundrel|codger|devil)\b(?!['’-]|\s+(?:dog|book|post|rope|room|house|boat)\b)", re.I)
+                      r"swimmer|climber|traveler|traveller|champion|winner|loser|dreamer|troublemaker|prisoner|intruder|stowaway|protector|guardian|messenger|fool|rogue|scoundrel|codger|devil)\b(?!['’-]|\s+(?:dog|book|post|rope|lines?|rails?|wires?|horse|room|house|boat)\b)", re.I)
 _UCAN_GIYSI = re.compile(rf"The\s+(?P<renk>{_RENGI})\s+(?P<giysi>hat|cap|scarf|shawl|glove|shoe|boot|slipper|sandal|beret|helmet|turban|veil|headscarf|cloak|cape)(?=\s+(?:\w+ly\s+)?(?:flies|falls|rolls|floats|drops|lands|blows|sails|"
                          r"tumbles|slips|comes\s+off)\b)", re.I)
 

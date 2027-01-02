@@ -4054,3 +4054,26 @@ def test_battaniyenin_orttugu_fok_ve_dusen_menekse():
     bas = "A woman of thirty-four, auburn hair, wearing a slate blue dress. A studio has an oak table in the middle. Key object: the diary, a small green leather diary."
     s = cizilir(_tur227(bas, "She opens the diary. Something slides out. It is a pressed violet, brown and thin as paper.", "She closes the diary."))
     assert "A pressed violet slides out. She holds the pressed violet" in s, s
+
+
+def test_sepete_uzanan_samur_ve_haritayi_kapan_maymun():
+    """252. tur: "reaches in again" sepettir, "climbs after it" kaçan maymundur, "the guide line" rehberin ipi değil halattır."""
+    bas = ("A man of sixty-two, thick white moustache, wearing a navy sweater. A stone quay has coiled ropes on the left. Second character: the otter, a sleek brown otter with a pale throat. "
+           "Key object: the basket, a wicker basket full of silver fish.")
+    s = cizilir(_tur227(bas, "The otter takes a fish out of the basket.", "He turns around just as the otter reaches in again."))
+    assert "the otter reaches into the basket again" in s and cizilir(s) == s, s
+    bas = ("A woman of twenty-seven, black hair in a tight bun, wearing a khaki shirt. A ruined temple has vine-covered pillars on the left. Second character: the monkey, a small brown monkey with a white face. "
+           "Key object: the map, a folded parchment map with a red seal.")
+    s = cizilir(_tur227(bas, "The monkey grabs the map.", "She climbs after it on her hands and feet. The monkey looks down and tears a corner off the map."))
+    assert "She climbs after the monkey on her hands and feet" in s, s
+    bas = ("A boy of thirteen, tousled red hair, wearing a gray wool tunic. A cathedral building site in 1200 has wooden scaffolding on the left. "
+           "Second character: the master mason, a gaunt man of fifty-five, iron gray hair, wearing a long brown tunic.")
+    s = cizilir(_tur227(bas, "The master mason chisels a rose.", "The boy throws himself on the guide line and digs in his heels."))
+    assert "on the guide line" in s, s
+
+
+def test_torunun_dedesi_kahramandir_ve_soylenen_renk_cizilmez():
+    bas = ("An old man of seventy-eight, white hair, wearing a gray shawl. A courtyard has a pit loom in the middle. Second character: the granddaughter, a girl of ten, two black braids, wearing a yellow skirt. "
+           "Third character: the merchant, a stout man of forty, wearing an ivory coat.")
+    s = cizilir(_tur227(bas, "The granddaughter names the colors for him. Gold. Red. Gold again.", "The merchant frowns. The granddaughter steps in front of her grandfather and lifts her chin."))
+    assert "steps in front of the old man and lifts her chin" in s and "Gold" not in s and cizilir(s) == s, s

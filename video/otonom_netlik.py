@@ -4480,6 +4480,18 @@ def kahramanin_takma_adi(metin: str) -> str:
                 if x not in ortak and not _YAN_TARIFI.match(x):
                     c[k] = re.sub(rf"^(?:(?:His|Her|The)\s+(?:{yakini})|{'|'.join(y.capitalize() for y in yakini.split('|'))})\b(?=\s+(?:\w+ly\s+)?[a-z]+s\b)", f"The {ad}", x)
                     c[k] = re.sub(rf"\bthe\s+(?:{yakini})\b", f"the {ad}", c[k])
+    # "The granddaughter steps in front of her grandfather" (Varanasi'li dokumacı, 252. tur): tarifi "An old man" olan kahraman cümlenin içinde başka bir adla anılınca ikinci yaşlı sanılır
+    if _insan(bas) == 1 and (cins := adindan_cinsi(bas)) in ("man", "woman"):
+        for yavru, buyuk in ((t[4:], z[cins == "woman"]) for t in yanlar for y, z in _YAKIN_AKRABA.items() if re.fullmatch(rf"the\s+(?:{y})", t)):
+            from otonom_kim import yasli_adi
+            tam = yasli_adi(bas)
+            onun = "her" if re.search(r"daughter|niece|wife$", yavru) else "his" if re.search(r"son|nephew|husband$", yavru) else "(?:his|her)"
+            if buyuk == "-" or any(re.search(rf"\b(?:{buyuk})\b", t, re.I) for t in yanlar.values()) or re.search(rf"\b(?:an?|another|late|dead)\s+(?:{buyuk})\b", olay, re.I) or re.search(
+                    r"\b(?:photo\w*|picture|portrait|grave|memory|ghost|dream)\b", olay, re.I):
+                continue
+            for c in sahneler:
+                c[:] = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(rf"(?<=[a-z]\s){onun}\s+(?:{buyuk})\b(?!\s+(?:clock|chair|watch|[a-z]+ed)\b)", f"the {tam}", x)
+                        if re.match(rf"(?:The|Her|His)\s+{yavru}\b", x) else x for x in c]
     # "the tramway veteran throws his arms in the air" (emekli vatman, 1 Ocak)
     if _insan(bas) == 1 and re.search(r"\b(?:retired|former|veteran|old|elderly)\b|\bin\s+(?:his|her)\s+(?:\w+\s+)?(?:fifties|sixties|seventies|eighties)\b", bas.split(" wearing ")[0], re.I) and not any(
             re.search(r"\bveteran\b", t, re.I) for t in yanlar.values()) and len(re.findall(r"\bveterans?\b", olay, re.I)) == len(re.findall(r"\bthe\s+(?:[\w-]+\s+)?veteran\b", olay, re.I)) and not any(

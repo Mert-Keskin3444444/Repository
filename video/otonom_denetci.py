@@ -698,6 +698,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if k.canli_hayvan(bas) or ikinci and k.canli_hayvan(ikinci):          # "The chick runs toward its mother" (penguen, 1 Ocak): annesi de hayvandır
         ozel = re.sub(r"\bits\s+(?:own\s+)?(?:mother|father|parents?|brothers?|sisters?|siblings?|family)\b", "the animal", ozel, flags=re.I)
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
+    ozel = re.sub(r"\bguide\s+(?=(?:lines?|ropes?|rails?|wires?)\b)", "long ", ozel, flags=re.I)          # "throws himself on the guide line" (Chartres şantiyesi, 252. tur): rehber değil halattır
     ozel = re.sub(r"\b(bronze|copper|signal(?:l?ing)?)\s+mirror\b", r"\1 disc", ozel, flags=re.I)          # İskenderiye fenerinin tunç yansıtıcısı (251. tur): tunç kimseyi ikinci bir kişi gibi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
