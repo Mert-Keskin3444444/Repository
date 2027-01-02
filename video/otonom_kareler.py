@@ -1341,7 +1341,7 @@ _HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retri
                                    "goose gander gosling", "duck drake duckling", "aardvark anteater", "puppy dog pup", "kitten cat kitty", 
                                    "foal colt filly horse", "whale calf", "elephant calf pachyderm", "dolphin calf", "seal pup", "deer fawn doe buck stag", "wolf cub pup", "bear cub",
                                    "fox cub pup kit", "lion cub", "tiger cub", "sheep lamb ewe ram", "cow calf bull", "bird chick nestling", "eagle raptor", "pigeon dove", "falcon hawk raptor",
-                                   "parrot macaw cockatoo", "giraffe calf", "hippo calf", "rhino calf", "camel calf", "swan cygnet", "owl owlet", "turtle tortoise hatchling")]
+                                   "parrot macaw cockatoo", "seagull gull", "gull seagull", "giraffe calf", "hippo calf", "rhino calf", "camel calf", "swan cygnet", "owl owlet", "turtle tortoise hatchling")]
 _ISI_OLAN = (r"acrobat|performer|dancer|clown|magician|violinist|pianist|captain|boatman|ship(?:wright|builder)|boatbuilder|craftsman|stonemason|mason|locksmith|goldsmith|silversmith|watchmaker|clockmaker|cobbler|"
              r"shoemaker|woodcarver|carver|sculptor|glassblower|cooper|saddler|gardener|cook|"
              r"fisherman|sailor|farmer|baker|blacksmith|smith|carpenter|tailor|potter|hunter|miner|musician|painter|weaver|beekeeper|shepherd|seamstress|healer|master|maker|builder|artisan|veteran|soldier|nurse|teacher|miller")
@@ -3704,10 +3704,11 @@ def ikincinin_isi(bas: str, ozel: str, ikinci: str) -> bool:
                                                         r"\b(?:man|boy|brother|father|grandfather|husband|son|king|prince|he|his)\b"))
     # "The rival kneels in the snow and he lowers the sword": bağlaçtan sonraki yeni özne kahramandır. Düello finalinde samuray kareden düşüyor, sahne başka bir yer sayılıyordu
     from otonom_denetci import _cinsi
-    cins = _cinsi(bas)
+    cins = _cinsi(bas) or ("woman" if re.search(r"\bwearing\b[^.]*\b(?:dress|blouse|skirt|gown|sari)\b", bas, re.I) else "man" if re.search(r"\b(?:\w*beard(?:ed)?|stubble|goatee|mo?ustache)\b", bas, re.I) else "")
     if re.search(rf"[\w,]\s+(?:and|but)\s+(?:{'he' if cins in ('man', 'boy') else 'she' if cins in ('woman', 'girl') else 'he|she|it'})\s+(?!(?:is|was)\b)\w+", olay[0], re.I):
         return False
-    baskasinin = r"\b(?:he|him|his)\b" if kadin else r"\b(?:she|her|hers)\b" if erkek else r"\b(?:he|him|his|she|her|hers)\b"
+    # "In a dark chapel, the monk shelters the flame with his palm. He is smiling" (mumcu kadın ve keşiş, 2 Ocak): tarifinde cinsi yazmayan keşişe "he" denir, kahraman kadındır
+    baskasinin = r"\b(?:he|him|his)\b" if kadin or not erkek and cins in ("man", "boy") else r"\b(?:she|her|hers)\b" if erkek or cins in ("woman", "girl") else r"\b(?:he|him|his|she|her|hers)\b"
     birlikte = (r"\b(?:them|they|their|both|together|each other|one another|two|embrac\w*|hug\w*)\b|\b(?:in|into) (?:his|her) arms\b|"
                 r"\b(?:on|onto) (?:his|her) (?:lap|back|shoulders?)\b|\b(?:his|her|its) (?:rescuer|savio(?:u)?r|friend|companion|partner|owner|master)\b|"
                 # "clings to his back", "whispers in his ear", "licks its face": dokunulan kahramandır

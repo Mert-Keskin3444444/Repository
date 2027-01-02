@@ -595,6 +595,10 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "The tiny brass ballerina on the music box turns" (2 Ocak): kutunun figürüdür
     ozel = re.sub(r"\bthe\s+(?:[a-z-]+\s+){0,4}?(?:ballerina|dancer|angel|sailor|soldier|knight|horseman|rider|king|queen|prince|princess|sultan|shepherd|saint|mermaid|bride|groom|skater|fisherman|clown|acrobat|goddess|couple|lady|girl|boy|man|woman)\s+on\s+the\s+"
                   r"(?=(?:[\w-]+\s+){0,2}?(?:box|lid|vase|clock|watch|plate|coin|medal|jar|cup|teapot|ring|locket|brooch|carpet|rug|kilim|tapestry|tile|stamp|cover|card|poster|shield|hilt|globe|pendant|bowl|cake|bell|button)\b)", "part of the ", ozel, flags=re.I)
+    # "She slips the glove onto a wooden hand" (eldivenci, 2 Ocak): kalıptır, kişinin eli değil
+    ozel = re.sub(r"\ban?\s+(?:[\w-]+\s+)?(?:wooden|plaster|porcelain|ceramic|marble|plastic|bronze|brass|wax|mannequin['’]s)\s+(?:arm|hand|leg|foot|head|finger)\b", "a display form", ozel, flags=re.I)
+    # "A guard's shadow slides across the wall" (hücredeki dövmeci, 2 Ocak): duvarda yalnız gölge var
+    ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+)?[\w-]+['’]s\s+(?:[\w-]+\s+)?shadow\b", "a shadow", ozel, flags=re.I)
     # "He holds a tiny arm against the shoulder" (kukla ustası, 2 Ocak): kuklanın koludur
     if re.search(r"\b(?:puppets?|puppeteer|dolls?|marionettes?|mannequins?|toys?|toymaker|sculptor|statues?|figurines?|prosthe\w+)\b", bas, re.I):
         ozel = re.sub(r"\ba\s+(?:(?:tiny|small|little|wooden|new|missing|broken|painted|porcelain|plastic|clay|tin|carved|loose)\s+)+(?:arm|hand|leg|foot|head|face|finger)\b", "a small part", ozel, flags=re.I)
