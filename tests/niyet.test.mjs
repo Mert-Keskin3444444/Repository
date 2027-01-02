@@ -132,3 +132,19 @@ test("para, süre, altyazı ve müzik yakınmaları günlük dille de anlaşıl�
   for (const soz of ["kaç kişi geldi", "başlığa mavi kapı yaz", "altyazı değil", "iki adam birbirine benziyor mu acaba anlat"]) assert.equal(niyetBul(soz).kesin, "", soz);
   assert.equal(niyetBul("bugün paydos").adaylar[0].soz, "bugün yayınlama");
 });
+
+test("sesin kalınlığı yakınma ise erkek ses istenmez; kalan, kopan ve ters dönen de anlaşılır", () => {
+  for (const [soz, duz] of [["konuşan adam çok kalın", "anlatıcının sesini değiştir"], ["kalın ses olsun", "anlatıcı hep erkek olsun"], ["kanala düşmemiş hala", "niye yüklenmedi"], ["podu boşuna açık bırakma", "pod açık mı"], ["hazır olunca yaz bana", "bitince haber ver"], ["video bitince haber ver", "bitince haber ver"],
+    ["kolu ters dönmüş", "eli bozuk çıkmış"], ["aynı adam iki kere çıkmış", "beğenmedim"], ["görüntü donup kalıyo", "beğenmedim"], ["yüklenmiş mi yeni video", "son video ne durumda"], ["sonuncusu nasıl olmuş sence", "son videoda kusur var mı"], ["altyazı gözükmüyo", "altyazı büyük olsun"],
+    ["kapak resmi alakasız", "kapağı değiştir"], ["hangi tarzlar var", "tarzları göster"], ["tarz seç", "tarzları göster"], ["sessiz ol biraz", "beni rahatsız etme"]]) assert.equal(niyetBul(soz).kesin, duz, soz);
+  assert.deepEqual(niyetBul("dünkü gibi bi tane daha").adaylar.map((a) => a.soz), ["aynısını yap", "yeni video yap"]);
+});
+
+test("yarım, gidip gelen ve içine giren şey kusurdur; kaçıncı gün yetişeceği ve cepten çıkan para anlaşılır", () => {
+  for (const [soz, duz] of [["müzik sesi anlatanı eziyo", "müziği kıs"], ["altyazı kelimeyi yarım kesmiş", "altyazı yanlış yazıyo"], ["yazı boyu kocaman olmuş küçült", "altyazı büyük olsun"], ["başlığı ben yazıcam", "son videonun başlığını değiştir"], ["açıklamayı boş bırakmışsın", "etiketleri değiştir"],
+    ["bu konuyu sevmedim başka bul", "bana konu öner"], ["kalite düşük geldi bana", "videoların kalitesi düşük"], ["cebimden ne çıktı bu hafta", "bu hafta ne harcadık"], ["yarın sabaha yetişir mi", "video ne zaman biter"], ["yeni bölüm ne zaman", "dizi"],
+    ["kızın saçı bi sahnede başka", "kişinin yüzü değişiyor"], ["köpeğin bacağı beş tane", "eli bozuk çıkmış"], ["eli masanın içine girmiş", "eli bozuk çıkmış"], ["video hazırsa yolla bakayım", "son videonun linkini ver"], ["onu beğenmedim ama yayınla", "son videoyu yayınla"], ["eski tarza dön", "tarzları göster"], ["sıradakini öne al", "sırada ne var"]]) assert.equal(niyetBul(soz).kesin, duz, soz);
+  for (const [soz, ilk] of [["ses arada gidip geliyo", "ses kesiliyor"], ["bugünlük yeter kapat", "bugün yayınlama"], ["yarın tatil yapalım", "yarın yayınlama"], ["kuyruğa bi tane daha ekle", "yeni video yap"]]) { const n = niyetBul(soz); assert.ok(n.sor && !n.kesin, soz); assert.equal(n.adaylar[0].soz, ilk, soz); }
+  assert.equal(niyetBul("kaç saniye oluyo bunlar").adaylar[0].soz, "videolar kaç saniye"); // "bunlar" az önceki söze bakar, kesin sayılmaz
+  for (const soz of ["çocuk elini suyun içine soktu", "kedi masanın arkasına geçti"]) assert.equal(niyetBul(soz).adaylar.length, 0, soz);
+});

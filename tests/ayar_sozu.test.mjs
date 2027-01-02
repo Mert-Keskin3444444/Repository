@@ -216,7 +216,7 @@ test("kısaltılmış ve harfi eksik emir açılmış hâliyle tanınır; Mert a
 });
 
 test("kuyruktaki sıra sözden okunur; sayı, iki ayrı sıra, sahne ve başka liste kuyruk sanılmaz", () => {
-  const ek = { kuyruk: ["a1", "a2", "a3"].map((id) => ({ id, baslik: id })) }, bot = (text) => [{ role: "model", ts: SIMDI - 60000, parts: [{ text }] }], l = [["ikinciyi sil", "kuyruk_sil a2"], ["sonuncuyu kaldır", "kuyruk_sil a3"], ["kuyruktaki ilk videoyu sil", "kuyruk_sil a1"], ["3. yü sil", "kuyruk_sil a3"], ["sonuncu ilk çıksın", "kuyruk_tasi a3 bas"], ["2 yi başa al", "kuyruk_tasi a2 bas"], ["beşinciyi sil", "Kuyrukta 3 video var."]];
+  const ek = { kuyruk: ["a1", "a2", "a3"].map((id) => ({ id, baslik: id })) }, bot = (text) => [{ role: "model", ts: SIMDI - 60000, parts: [{ text }] }], l = [["ikinciyi sil", "kuyruk_sil a2"], ["sonuncuyu kaldır", "kuyruk_sil a3"], ["en alttakini sil", "kuyruk_sil a3"], ["en üsttekini sil", "kuyruk_sil a1"], ["kuyruktaki ilk videoyu sil", "kuyruk_sil a1"], ["3. yü sil", "kuyruk_sil a3"], ["sonuncu ilk çıksın", "kuyruk_tasi a3 bas"], ["2 yi başa al", "kuyruk_tasi a2 bas"], ["beşinciyi sil", "Kuyrukta 3 video var."]];
   for (const [x, is] of l) assert.equal(soyle(x, [], ek), is, x);
   for (const x of ["kuyruktaki 3 işi sil", "ikinciyi ya da üçüncüyü öne al", "ikinci sahneyi sil", "ilk videoyu sil", "ikinci bölümü sil", "birinci olan koşucu"]) assert.equal(soyle(x, [], ek), "", x);
   assert.equal(soyle("ikinciyi sil", bot("(ekran açıldı: /kuyruk)"), ek), "kuyruk_sil a2");
