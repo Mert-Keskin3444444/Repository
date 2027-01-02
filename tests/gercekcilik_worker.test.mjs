@@ -1642,9 +1642,20 @@ test("durup bakan hayvanın kamerası da durur; koşan, yürüyen hayvanınki gi
   for (const x of ["The dog walks along the fence from left to right", "The dog stares ahead, then trots toward the gate", "The dog sits in the cart as it rolls down the road"]) assert.match(yaz(x), /at (?:walking|running) speed/, x);
 });
 
+test("iki yana açılan kollar dikey bel planında kesilmez, çekim açılır; öne uzanan kol, resimdeki kişi ve geniş plan kalır (363. deneme)", () => {
+  const yaz = (x, cekim = "Waist-up medium shot, eye-level, push-in") => olc({ ...paket(), sahneler: ["He opens the door", x, "He closes the door"].map((y, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${y}. ${cekim}.` })) }).sahneler[1].prompt;
+  for (const x of ["He stretches his arms out wide under the spotlight", "He waits between the heavy red curtains, arms spread wide like branches", "He opens his arms wide and laughs"]) assert.match(yaz(x), /Medium wide shot, the whole face and both hands in the frame, eye-level/, x);
+  assert.match(yaz("He spreads his arms wide", "Close-up of the face, eye-level, push-in"), /Medium wide shot, the whole face and both hands in the frame/);
+  for (const x of ["He looks at the photograph of a boy, arms spread wide", "He looks at the closed door"]) assert.doesNotMatch(yaz(x), /Medium wide shot, the whole face/, x);
+  assert.match(yaz("He spreads his arms wide", "Full-body wide shot, eye-level, push-in"), /Full-body wide shot/);
+});
+
 test("lambaya uzanan kadının çekimi yalnız yüz değildir, eller de kareye girer; çocuğa uzanan el bu kurala girmez (310. deneme)", () => {
   const yaz = (x) => olc({ ...paket(), sahneler: ["He opens the door", x, "He closes the door"].map((y, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${y}. Close-up of the face, 50mm lens, eye-level, push-in shot.` })) }).sahneler[1].prompt;
   assert.match(yaz("He reaches for the lamp on the nightstand with trembling hands, fingers stretching toward the switch"), /Medium wide shot, the whole face and both hands in the frame/);
+  // Tel örgünün ardından el sallayan kardeşin eli yüz çekiminin dışında kalıyordu (362. deneme).
+  assert.match(yaz("He raises his arm toward the left, looking through the metal gaps"), /Medium wide shot, the whole face and both hands in the frame/);
+  assert.doesNotMatch(yaz("He raises his eyes toward the left, looking through the metal gaps"), /both hands in the frame/);
   assert.doesNotMatch(yaz("He reaches for the stars in the dark sky"), /Medium wide shot, the whole face and both hands/);
 });
 
@@ -1667,4 +1678,15 @@ test("robot kahraman insan sayılmaz: 'It falls' cümlesine eşyanın tarifi gir
   assert.match(iki, /medium wide shot/i);
   assert.doesNotMatch(iki, /close-up/i);
   assert.match(uc, /Key object: the metal finger/);
+});
+
+test("sokaktaki kapının basamağı ayrı yapı değildir, kapalı gökten güneş inmez, 'small round stone hut' aynı kulübedir (2 Ocak 15:00 videosu, 364. deneme)", () => {
+  const sokak = olc({ ...paket(), karakter: "A 28-year-old man, average height, lean build, short dark hair, hazel eyes, wearing a brick red wool coat with a high collar, dark denim trousers, and sturdy leather boots.", ikinci: {"ad": "the dog", "tarif": "a medium-sized, golden-furred, three-year-old Labrador Retriever, calm, obedient, standing about half a meter tall at the shoulder"}, ucuncu: {"ad": "the mother", "tarif": "a 70-year-old woman, silver hair in a bun, gentle face, wearing a muted gray cardigan over a soft beige dress and simple flats"}, nesne: null, dunya: "A narrow ancient stone street in an old town, cobblestones uneven and damp, stone walls on both sides, a small clinic door at the far end. The street lies on the left, the clinic stands on the right. Daylight is pale blue, soft overcast, a light mist clings to the stones, warm sunlight filters through narrow gaps, casting gentle shadows.", sahneler: [{"yer": "", "ara": "", "prompt": "He climbs the steep stone slope, both arms wrapped around the pristine white nylon leash as the dog rests on his back, shoulders heaving, feet digging into the uneven cobbles, eyes fixed on the clinic doorway ahead. The leash strains slightly under his grip, the dog's tail sways with each step. The stone dust rises in a thin cloud behind him. The street stretches forward, the ancient walls framing the ascent. Soft overcast light casts a muted glow on his coat, the high collar catching a faint highlight. Three-quarter front tracking shot, steady, following his ascent."}, {"yer": "", "ara": "", "prompt": "He pauses midway, breath ragged, while his mother watches anxiously from the street edge, hand reaching toward the leash. The leash trembles as his grip loosens, the dog's ears perk up. A thin mist curls around their legs, the stone street glistening under soft overcast light. Medium wide shot, shallow focus, background blurred."}, {"yer": "", "ara": "", "prompt": "He reaches the clinic doorway, lowers the dog gently onto the stone steps, then takes the mother's hand, both stepping together toward the entrance, the leash now slack, the dog standing close beside them. Their shoulders relax. The clinic's wooden door stands open, warm light spilling out onto the cobbles. The street behind them fades into shadow. The overcast light now catches the brick red wool coat, making it glow against the muted backdrop. Medium wide shot, steady."}].map((x, i) => ({ ...x, seslendirme: paket().sahneler[i].seslendirme })) }, "macera", "genç veteriner ayağı incinen köpeği sırtında taşıyor");
+  assert.ok(!sokak.kusurlar.some((k) => /merdiven, köprü, çatı/.test(k)), sokak.kusurlar.join()); // bu kusur sahneyi kapalı bir merdiven boşluğuna taşıttı
+  assert.doesNotMatch(sokak.sahneler[2].prompt, /overcast/); assert.match(sokak.sahneler[2].prompt, /stone steps/);
+  for (const x of sokak.sahneler) assert.match(x.prompt, /bandage around its front left paw/);
+  const kulube = (yer, dunya = "Interior of a small rustic stone hut, with a dirt floor and timber beams. The stone fireplace stands on the right, the wooden door stands on the left. Morning light through a small window.") => olc({ ...paket(), nesne: null, dunya, sahneler: ["He holds the lid with both hands", "He lies on coarse straw, slowly opening his eyes", "He places the lid on the shelf"].map((x, i) => ({ yer: i === 1 ? yer : "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, eye-level, gentle push-in.` })) }).sahneler[1].prompt;
+  assert.match(kulube("Inside the small round stone hut"), /stone fireplace stands on the right/);
+  assert.doesNotMatch(kulube("Inside the small round stone tower"), /stone fireplace stands on the right/);
+  assert.doesNotMatch(kulube("Inside the large stone hut", "Interior of a tiny crowded stone hut, with a dirt floor. The stone fireplace stands on the right. Morning light through a small window."), /stone fireplace stands on the right/, "karşıt boy başka kulübedir");
 });

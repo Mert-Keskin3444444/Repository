@@ -142,6 +142,24 @@ for (const [secim, sure, bicim] of [["video", 15, "16:9"], ["short", 30, "9:16"]
   });
 }
 
+test("ilginç bilgi istenince cevabı bilinen bir soru, yaşanmış olay istenince doğrulanmış bir olay seçilir; anlatılan yeniden seçilmez (80. paket)", async () => {
+  const b = kur({ groq: () => paket(3) });
+  await b.dokun("/uret kediler hakkında ilginç bilgiler");
+  const [is] = b.kuyruk();
+  assert.match(is.konu, /^Kedi(?:ler)? neden /);
+  assert.match(b.son().text, /Cevabı kesin bilinen bir konu seçtim/);
+  await b.dokun(`/uret_yenile ${is.id}`);
+  assert.equal(b.kuyruk()[0].konu, is.konu);
+  for (let i = 0; i < 4; i++) await b.dokun("/uret kediler hakkında ilginç bilgiler");
+  const konular = b.kuyruk().map((x) => x.konu);
+  assert.equal(new Set(konular).size, 5, konular.join(" / "));
+  await b.dokun("/uret gerçek bir kahramanlık hikayesi");
+  const olay = b.kuyruk().at(-1);
+  assert.ok(gercekOlay(olay.konu), olay.konu);
+  await b.dokun("/uret bilinmeyen gezegen");
+  assert.equal(b.kuyruk().at(-1).konu.toLocaleLowerCase("tr"), "bilinmeyen gezegen");
+});
+
 test("/uret <konu> sihirbaz ayarlarını ve tam paketi kullanır", async () => {
   const b = kur({ kv: { wiz_yayin: "video", wiz_sure: "10" }, groq: () => paket(2) });
   await b.dokun("/uret kayıp yıldız");
@@ -4109,6 +4127,21 @@ test("son okuma yalnız kusurlu sözü değiştirir; yeni kusur getiren ya da sa
   assert.equal(await ikinci("amacsiz", [{ no: 2, iyi: "B" }]), iyi);
   assert.equal(await ikinci("bozuk", []), iyi);
   assert.deepEqual((await oku(() => [dokunma])).sahneler.map((x) => x.seslendirme), sozler, "eksik yanıt alınmaz");
+  // 2 Ocak 15:00 videosu: "Veteriner köpeği yere bıraktı, annesiyle mutlu adımlarla yürüdü!" yerine "Köpeği yere bıraktı, aslında annesi için onu sırtına almıştı!" yazıldı; sorulmayan sebep görülen sonucun yerini almaz.
+  const son = async (yeni) => (await oku(() => yanit({ [sozler.length - 1]: { kusur: "cevapsiz", yer: "x", yeni } }), ["A", "B"].map((iyi) => ({ no: sozler.length, iyi })))).sahneler.at(-1).seslendirme;
+  assert.equal(await son("Robot kapıyı açtı, aslında kardeşi için onu saklamıştı!"), sozler.at(-1));
+  assert.equal(await son("Robot kapıyı açtı ve kardeşine sımsıkı sarıldı!"), "Robot kapıyı açtı ve kardeşine sımsıkı sarıldı!");
+});
+
+test("düzeltme turları susunca her videoya uyan başlığın yerine yazarın sağlam önerisi geçer, öneri yoksa uyarı kalır (2 Ocak 15:00 videosu)", async () => {
+  const yaz = async (ek) => { const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : { ...paket(6), ...ek }) }); await zaman(b); return havuz(b).liste[0].paket; };
+  const BOZUK = "Ormandaki Kapının Ardındaki Büyük Sır";
+  const a = await yaz({ baslik: BOZUK, baslik_adaylari: [BOZUK, "Denizdeki kaptan pusulasını neden attı?", "Ormandaki robot kapıya neden fener tutuyor?"] });
+  assert.equal(a.baslik, "Ormandaki robot kapıya neden fener tutuyor?", "konuyla ilgisiz öneri alınmaz");
+  assert.ok(!a.kusurlar.some((k) => /beylik başlık/.test(k))); assert.equal(a.ham.baslik, a.baslik);
+  const b = await yaz({ baslik: BOZUK, baslik_adaylari: undefined });
+  assert.equal(b.baslik, BOZUK); assert.ok(b.kusurlar.some((k) => /beylik başlık/.test(k)));
+  assert.equal((await yaz({ baslik_adaylari: ["Ormandaki robot kapıya neden fener tutuyor?"] })).baslik, paket(6).baslik, "sağlam başlık değişmez");
 });
 
 const elestiriIstegi = (g) => g.messages[1].content.includes("ilk kez gören biri gibi sırayla izle, sonra soruları");
