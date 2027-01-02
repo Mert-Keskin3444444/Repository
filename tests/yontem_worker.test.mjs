@@ -124,7 +124,7 @@ test("altmış kısa konu daha: kaza, zanaat, gök olayı, hayvan; benzer sözl�
   for (const konu of [
     "ikiz gezegen", "kadın kazandığı parayı dağıtıyor", "çocuk oyuncak arabayı itiyor", "ayıp eden çocuk", "aslanlı kapı", "deveci pehlivan", "meteoroloji uzmanı",
     "deniz adlı kız ilk kez sahneye çıkıyor", "halatı çeken gemici", "ekmek arası köfte", "pamuk prenses",
-    "klonlama deneyi", "kara delikanlı", "dağ evinde yaşlı adam", "leylak toplayan kız", "kirpikleri uzun kız", "filizlenen aşk", "dolu bardak", "bardak dolu yağmur suyu", "sevgi dolu yağmurlu gün", "gökkuşağı renkli şemsiye",
+    "klonlama deneyi", "kara delikanlı", "leylak toplayan kız", "kirpikleri uzun kız", "filizlenen aşk", "dolu bardak", "bardak dolu yağmur suyu", "sevgi dolu yağmurlu gün", "gökkuşağı renkli şemsiye",
     "Selin annesini kurtarıyor", "Köpek kurtaran çocuk", "Kapıyı açan rüzgâr", "zamanla büyüyen ağaç", "film çeken çocuk", "fildişi kolye", "fil dişi", "gorilla cam", "yunus emre", "yunus okula gidiyor", "hazine bakanı",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
@@ -273,7 +273,7 @@ test("tek başına söylenen hayvan ve tarih konusu: hayvan kendi yürüyüşüy
     ["ateşin bulunuşu", /mağara ağzında/], ["Barbaros Hayrettin Paşa", /mahmuzludur/], ["Karagöz ile Hacivat", /Beyaz perde arkadan/], ["lale devri", /kaplumbağalar gezer/], ["hat sanatı", /kamış kalem/], ["telkari ustası", /gümüş tel/], ["keçe yapan usta", /yuvarlanır/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
-    "robot kedi", "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "beyaz atlı", "ay ayı", "mayıs ayı", "ramazan ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "çöp balığı", "akrep burcu", "su kaplumbağası", "hindi dolması", "tavuk çorbası",
+    "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "beyaz atlı", "ay ayı", "mayıs ayı", "ramazan ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "çöp balığı", "akrep burcu", "su kaplumbağası", "hindi dolması", "tavuk çorbası",
     "Barbaros adlı çocuk", "Barbaros bulvarı", "Çanakkale köprüsü", "Çanakkale seramiği", "sezaryen", "Sezar salata", "Tesla otomobil",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
@@ -287,7 +287,7 @@ test("sıfat yanındaki yeri anlatır, hayvanın önündeki söz yemek ya da mal
   for (const konu of [
     "Uçan ördek evde", "Uçan kedi evde", "Terk edilmiş bebek köyde", "Terk edilmiş köpek sokakta", "Boşalan bardak sokakta", "Sessiz çocuk köyde", "Kayıp anne şehirde", "Yasak meyve ormanda", "Büyülü değnek ormanda", "Parlayan ayakkabı ormanda", "Buzdan köpek evde",
     ...["kızarmış", "ızgara", "fırında", "haşlanmış", "kuru", "tütsülenmiş", "füme"].flatMap((x) => [`${x} tavuk`, `${x} balık`, `${x} hindi`]),
-    ...["origami", "kardan", "cam", "gümüş", "demir", "mekanik", "gölge", "hayalet", "balon", "lego", "pelüş", "örgü", "şeker", "çikolata", "kum", "altın"].flatMap((x) => [`${x} köpek`, `${x} at`, `${x} kuş`]), "bilgisayar faresi", "kablosuz fare",
+    ...["origami", "kardan", "cam", "gümüş", "demir", "gölge", "hayalet", "balon", "lego", "pelüş", "örgü", "şeker", "çikolata", "kum", "altın"].flatMap((x) => [`${x} köpek`, `${x} at`, `${x} kuş`]), "bilgisayar faresi", "kablosuz fare",
     "Ev sahibi takım", "Ev sahibi maçı kaybetti", "Paris Hilton", "Efes Pilsen", "Çağlayan Adliyesi", "Düşen dişli", "Kartopu çiçeği", "kırmızı panda", "deniz aslanı heykeli", "kutup tilkisi", "kedi köpek oteli",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
@@ -1546,4 +1546,11 @@ test("68. paket: oyuncakçı, fısıldayan duvar, fazladan biri, sonsuz yol ve g
 test("meslek ile kişi sözü hangi sırada yazılırsa yazılsın mesleğin satırı gelir (68. paket)", () => {
   for (const [konu, yalin] of [["kaptan kadın", "kaptan"], ["kadın kaptan", "kaptan"], ["Doktor kadın", "doktor"], ["çiftçi teyze", "çiftçi"], ["pilot adam", "pilot"], ["genç kız astronot", "astronot"], ["kadın kameraman", "kameraman"]]) { assert.notEqual(konununIsi(yalin), "", yalin); assert.equal(konununIsi(konu), konununIsi(yalin), konu); }
   for (const konu of ["kadın düşmanı", "kaptan kadına bağırır", "doktor kadını bekliyor"]) assert.notEqual(konununIsi(konu), konununIsi("kaptan"), konu);
+});
+
+test("kaybolan ada, çığ altındaki köy, okul dersi, acil iniş ve robot kedi kendi bilgisini bulur; benzer sözlü konular dışarıda kalır (69. paket)", () => {
+  for (const [konu, iz] of [["parkta uyuyan adam", /^Uyuyan bankta/], ["çığ altında kalan köy", /^Köy yamacın dibindedir/], ["çığ", /^Çığ yamacın tepesinde/], ["kaybolan ada", /^Ada sahne sahne küçülür/], ["volkanik ada", /tek bir koni/], ["kanlı ay", /^Ay tutulmasında/], ["yolunu kaybeden çocuk", /^Kaybolan köşede/], ["ormanda yolunu kaybeden çocuk", /kendi çevresinde bir kez döner/],
+    ["bozuk saat satan adam", /^Tezgâhta onlarca saat/], ["ödevini yapmayan çocuk", /sayfa boştur/], ["otelde tek başına kalan çocuk", /^Koridor uzun ve halılıdır/], ["fen deneyi", /koruyucu gözlük/], ["reddedilen teklif", /^Diz çökmüş/], ["babadan kalan dükkan", /^Kepenk/], ["prensesin kaçışı", /kabarık eteğini/], ["acil iniş", /^Uçak burnu/], ["kayıp elmas", /^Elmas ceviz/],
+    ["robot kedi", /^Gövdesi mat metal/], ["mekanik köpek", /^Gövdesi mat metal/], ["mekanik at", /^Gövdesi mat metal/], ["mekanik kuş", /^Gövdesi mat metal/], ["dağ evinde yaşlı adam", /^Ev tek başına/], ["örümcek ağındaki çiy", /dizi dizi/], ["çiy", /^Gece boyunca/], ["balıkçı ile martı", /^Martı kayığın burnuna/], ["kışın aç kalan serçe", /^Kar her şeyi örtmüştür/]]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["bir ay boyunca kaybolan adam", "ağacın elması", "elmacı teyze", "merdiven altından geçmek neden uğursuz", "Balıkçı kayığındaki balıkları martılara atar"]) assert.equal(yontemBilgisi(konu), "", konu);
 });
