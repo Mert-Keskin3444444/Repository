@@ -3941,3 +3941,19 @@ def test_botun_kendi_yazisinda_kimin_boynu_ne_koptu_balik_canli_mi():
     assert "the wooden little fish dangling" in s and cizilir(s) == s, s
     s = cizilir(_tur227(bas, "He pauses as his fingers find a small wooden fish woven into the mesh, and a fish jumps in the bucket.", balik))          # canlısı da var: hangisi olduğu bilinmez
     assert "the little fish dangling" in s, s
+
+
+def test_oyma_ejderha_canli_degil_vinc_turna_degil_havadaki_eller_insandir():
+    """245. tur: gemi başındaki oyma ejderha canlı yazılmaz, şantiyedeki vinç kuş sayılmaz, kalabalığın "bin eli" insanlarıdır."""
+    bas = ("A girl of nine, blonde braids, wearing a brown wool dress. A Viking shipyard by a fjord in 890 has the ribs of a longship on the left. Second character: the shipwright, a broad man of sixty, white braided beard, "
+           "wearing a leather apron over a dark green tunic. Key object: the figurehead, a carved wooden dragon figurehead, unpainted oak.")
+    s = cizilir(_tur227(bas, "The girl runs her fingertips over the carved scales of the figurehead.", "She smears red paint along the dragon's tongue, standing on tiptoe."))
+    assert "along the tongue of the dragon figurehead" in s and "dragon's tongue" not in s and cizilir(s) == s, s
+    bas = ("A boy of twelve, cropped black hair, wearing a beige linen tunic. A Roman aqueduct construction site has towering stone arches on the left, a wooden crane in the middle. Second character: the engineer, a man of fifty-five, gray curly hair, "
+           "wearing a white wool toga. Third character: the mason, a muscular man of thirty, dusty beard, wearing a sleeveless brown tunic.")
+    kamera = "Medium wide shot, all three of them whole in the frame."
+    film = " ||| ".join(f"{bas} {x} {kamera}" for x in ("The boy points at the arch while the engineer and the mason look up.", "The engineer kneels, the boy and the mason beside him. Dust swirls beneath the crane."))
+    assert "turns toward the crane" not in cizilir(film) and cizilir(cizilir(film)) == cizilir(film), cizilir(film)
+    bas = "A woman of thirty, auburn hair, wearing a white blouse. A concert hall has red curtains on the left."
+    s = cizilir(_tur227(bas, "She bows slowly.", "She turns, and a thousand hands are waving white handkerchiefs."))
+    assert "people in the crowd are waving white handkerchiefs" in s and "hands" not in s, s

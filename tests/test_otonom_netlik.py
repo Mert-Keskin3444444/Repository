@@ -3332,3 +3332,26 @@ def test_tarih_filminde_nedensiz_ates_yanmaz():
     dram = "Real live-action drama film frame, 50mm lens, gentle handheld movement, soft warm light, natural skin tones, natural film grain."
     assert "soft natural light" in film("A harbor shed has coiled nets on the left. Cool early light.", "He mends the net.", "He stands up.", son=dram)
     assert "soft warm light" in film("A kitchen has a lamp on the left. Cold blue light outside, warm lamplight inside.", "He mends the net.", "He stands up.", son=dram)
+
+
+def test_eski_cagin_giysisi_bugunun_giysisi_gibi_yazilmaz():
+    """2 Ocak portreleri: "gray wool tunic" düğmeli ceket, "wool robe" bornoz, "plain brown leather shoes" bağcıklı ayakkabı çizildi; yalnız 1700'den önce geçen filmde yazılışı değişir."""
+    cag = k_netlik.cag_giysisi
+    liman = "A wooden harbor in 872 has a moored longship on the left. He ties the rope."
+    s = cag(f"A man of forty, long blond beard, wearing plain brown leather shoes, dark wool trousers, a gray wool tunic and a leather belt. {liman}")
+    assert "wearing soft flat brown leather slippers, dark wool trousers, a loose gray wool tunic pulled over the head and a leather belt." in s and cag(s) == s, s
+    for ayni in (f"A man of forty, wearing plain brown leather boots, a leather tunic. {liman}",                                     # çizme ve deri yelek doğru çiziliyor
+                 "A woman of thirty, wearing plain brown leather shoes, a white tunic. A yoga studio has a mirror on the left.",
+                 "A boy of ten, wearing plain brown leather shoes, a grey tunic. A village in 1890 has a stone well.",
+                 "A girl of nine, wearing plain brown leather shoes, a blue dress. A museum hall has a Viking helmet in a glass case.",
+                 "A man of thirty, wearing plain brown leather shoes, khaki trousers. Narrow alleys of a medieval town wind uphill.",
+                 "The dog wears nothing. Key object: the tunic, a gray wool tunic. A Viking farm has a barn."):
+        assert cag(ayni) == ayni, ayni
+    s = cag("The teacher, a man of sixty, wearing plain brown leather sandals and a long white linen robe. An ancient Greek marketplace has white columns on the left.")
+    assert "a long white linen robe draped over one shoulder." in s and cag(s) == s, s
+    kesis = "wearing plain brown leather shoes, a {}. A stone monastery has a bell on the left."
+    s = cag("The monk, a thin man, " + kesis.format("brown robe"))
+    assert "wearing plain brown leather sandals, a brown wool monk's habit with a rope belt." in s and cag(s) == s, s
+    assert "a dark brown wool monk's habit, a rope belt" in cag("The abbot, an old man, " + kesis.format("dark brown habit, a rope belt"))
+    for ayni in ("The monk, a thin man, " + kesis.format("saffron robe"), "The abbess, a tall woman, " + kesis.format("black habit")):
+        assert "monk's habit" not in cag(ayni), ayni
