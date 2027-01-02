@@ -1134,6 +1134,9 @@ def savrulan_esya(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_EYERLI = "camel|horse|donkey|mule|pony|yak|elephant|llama"
+
+
 def yerinde_anlam(metin: str) -> str:
     """İki anlamlı söz filmin işine göre yazılır: kovandan koparılan "piece of comb" tarak, mermere dökülen "amber" taş, körüğün "two puffs"ı belirsiz, çalışmayan scooter'ın "It coughs, it spits, it dies"ı öksüren biri çiziliyordu (221. tur).
     "A bee has lost her way in his moustache ... until she finds the exit": arı "her" diye anılınca kareye bir kadın giriyor, kişi sayımı da susuyordu."""
@@ -1863,6 +1866,28 @@ def yerinde_anlam(metin: str) -> str:
             if hayvanim and not any(re.search(rf"\b{re.escape(hayvanim[0].split()[-1])}\b", z) for z in c[:n + 1] if _olay_mi(z, ortak)):
                 y = re.sub(r"^Something\s+(?:small|warm|heavy|soft|furry|tiny)\s+(?=(?:has\s+fallen\s+asleep|is\s+(?:asleep|sleeping|breathing)|sleeps|snores|breathes|purrs|curls\s+up)\b)", f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} ", x)
                 x, hayvanli = y, hayvanli or y != x
+            # 253. tur: "It comes down for the leaf" (kasaların üstündeki keçi), "snips the bandage" ve "throws her arm up and the weight is gone" (sargılı kartal), "from its saddle" (Petra'daki deve)
+            if hayvanim and not any(re.search(rf"\b{re.escape(hayvanim[0].split()[-1])}\b", z) for z in c[:n + 1] if _olay_mi(z, ortak)):
+                y = re.sub(r"^It\s+(?=(?:(?:comes|climbs|jumps|hops)\s+(?:down|out|over|back)\s+(?:for|to|from|and)|trots|hops|creeps|gallops|sniffs|licks|chews|nibbles|barks|bleats|growls|purrs|yawns)\b)", f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} ", x)
+                x, hayvanli = y, hayvanli or y != x
+            for kisi, kilik in yanlar.items():
+                if (m := re.search(r"\bbandaged\s+(leg|wing|paw|ear|foot|hand|arm|knee|head)\b", kilik, re.I)) and not re.search(r"\bbandage\s+(?:on|around|from|over|of)\b", x):
+                    x = re.sub(r"\b(snips|cuts|unwinds|unwraps|removes|changes|checks|loosens|unties|undoes|peels\s+off|takes\s+off|lifts)\s+the\s+bandage\b(?!\s+[a-z]+ing\b)", rf"\1 the bandage on {kisi}'s {m[1].lower()}", x, count=1)
+            if re.search(r"\bthe\s+weight\s+is\s+gone\b", x):
+                kus = hayvanim[0] if hayvanim and re.search(rf"\b(?:{'|'.join(_KUS_ADI)})\b", hayvanim[0]) else ""
+                x = re.sub(r",?\s+and\s+(?:then\s+)?the\s+weight\s+is\s+gone(?=\.)", f", and {kus} flies off it" if kus and re.search(r"\b(?:arm|glove|hand|fist|wrist)\b", x) else "", x)
+            if not hayvanim and (m := re.search(r"(?<!on\s)(?<!in\s)\bits\s+(saddle|saddlebags?|reins|bridle|halter|hump)\b", x)) and not re.search(rf"\b(?:{_EYERLI})s?\b", x, re.I) and (
+                    binek := next((k[1].lower() for z in [*reversed(c[:n]), *(s and reversed(sahneler[s - 1]) or ()), *ortak] if (k := re.search(rf"\b({_EYERLI})s?\b", z, re.I))), "")):
+                x = f"{x[:m.start()]}the {binek}'s {m[1]}{x[m.end():]}"
+            # "lifts the lamp to see his face. It is blue with cold" (Cornwall feneri): yüz mavi çizilir
+            if (m := re.match(r"It\s+is\s+(?:blue|white|grey|gray|pale)\s+with\s+cold(?=\.)", x)) and n and (k := re.search(r"\b(his|her)\s+face\.?$", c[n - 1])):
+                x = f"{k[1].capitalize()} face is pale with cold{x[m.end():]}"
+            x = re.sub(r"\b((?:face|cheeks|skin|nose|hands?|fingers)\s+(?:is|are|has\s+turned|have\s+turned|turns?))\s+blue\s+(?=with\s+(?:the\s+)?cold\b)", r"\1 pale ", x)
+            # "He pulls it out by the ribbon" (mavi kurdeleli anahtar): çekilen ana eşyanın kendisidir
+            if ad and (m := re.search(r"\b(pulls|lifts|drags|draws|hauls|swings|holds|carries|picks)\s+it\s+((?:out|up|along|in|down)\s+)?by\s+the\s+(ribbon|cord|string|strap|handle|chain|loop)\b(?!\s+of\b)", x)) and re.search(rf"\b{m[3]}\b", tarif):
+                x, gelen = f"{x[:m.start()]}{m[1]} the {ad} {m[2] or ''}by its {m[3]}{x[m.end():]}", True
+            if ad and re.search(r"\bglass\b", tarif) and re.search(r"\bfurnace\b", metin, re.I) and not any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", z) for z in c if _olay_mi(z, ortak)):
+                x = re.sub(r"\bthe\s+stem\b(?=\s+(?:bends|sags|droops|twists|leans|cracks)\b)", "the hot glass stem", x)
             # "bites off a piece, and holds it out to him" (Arizona, 229. tur): uzatılan köpek yazılıyordu
             x = re.sub(r"\b((?:bites|breaks|cuts|tears|snips)\s+off\s+a\s+piece),?\s+and\s+(holds|hands|gives|throws|passes)\s+it\b", r"\1 and \2 the piece", x)
             if calgi:          # "The last string but one gives up", "It buzzes like a wasp", "The note goes down into the valley", "One note." (gitar, boru, piyano, 229. tur): çalınan, filmin çalgısıdır

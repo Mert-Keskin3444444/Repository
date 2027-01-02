@@ -4107,3 +4107,27 @@ def test_krem_yamanin_ucurtmasi_baska_renktir_ve_ucurtmasiz_yama_kalir():
     assert "kite" not in cizilir(diz)
     ipli = (f"{YAMACI} Key object: the kite, a red paper kite with a long tail. He lifts the kite, holding the string in one hand. The kite climbs above the wall. ||| {YAMACI} He winds the string onto the spool.")
     assert "straight line" not in cizilir(ipli)
+
+
+def test_kecinin_indigi_ve_kartalin_sargisi():
+    """253. tur: "It comes down for the leaf", "snips the bandage", "the weight is gone", "from its saddle", "blue with cold" kimin, neyin olduğunu söylemiyordu."""
+    bas = "A woman of fifty-five, tan skin, wearing a long mustard coat. A hilltop monastery has a stone well."
+    kartal = "Second character: the eagle, a golden eagle with a bandaged leg."
+    son = cizilir(f"{bas} {kartal} The eagle opens its beak. ||| {bas} {kartal} She kneels and snips the bandage, one layer at a time. ||| {bas} {kartal} She throws her arm up and the weight is gone.").split(" ||| ")
+    assert "snips the bandage on the eagle's leg, one layer at a time." in son[1] and "She throws her arm up, and the eagle flies off it." in son[2]
+    bas = "A man of thirty-eight, short black beard, wearing a rust brown leather jacket. An old harbour town has a stone archway."
+    keci = "Second character: the goat, a small white goat with a black ear."
+    film = f"{bas} {keci} The goat jumps onto a stack of crates. ||| {bas} {keci} It comes down for the leaf. He laughs."
+    assert "The goat comes down for the leaf." in cizilir(film)
+    bas = "An old man of seventy, white stubble, wearing a striped wool cloak. A caravan camp near Petra has kneeling camels on the left."
+    kadin = "Second character: the stranger, a woman of forty, wearing a dusty green travelling cloak."
+    film = f"{bas} {kadin} The stranger lifts her head. Her hands are blue with cold. ||| {bas} {kadin} The stranger unties a small bundle from its saddle."
+    son = cizilir(film)
+    assert "from the camel's saddle" in son and "blue with cold" not in son
+
+
+def test_kurdelesinden_cekilen_anahtar_ve_sola_saga():
+    bas = "A boy of fifteen, sandy hair, wearing a navy hoodie. A walled old town has a stone fountain."
+    film = f"{bas} Key object: the key, a long iron key with a blue ribbon. The key slides under the door. ||| {bas} Key object: the key, a long iron key with a blue ribbon. He pulls it out by the ribbon, covered in dust. He turns it a little, left, right. Then he laughs."
+    son = cizilir(film)
+    assert "He pulls the key out by its ribbon, covered in dust." in son and " ." not in son
