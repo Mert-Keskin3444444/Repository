@@ -1,5 +1,6 @@
 // "cocuk ucurtma ucuruyo" yazılsa da konu tanınır. Harf tamamlanır, sözcük değişmez.
 import assert from "node:assert/strict";
+import { queryObjects } from "node:v8";
 import { test } from "node:test";
 import { kapakImlasi, duzgunYaz, ekUyumu, harfFazlasi, karaDelik, konusmaDili, soruIsareti } from "../video/telegram/yazim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
@@ -231,4 +232,11 @@ test("hâlâ çocuk olan kahraman 'çocukken' değil 'küçükken' yapmıştır 
   const S = (seslendirme) => soruIsareti({ sahneler: [{ seslendirme }] }).sahneler[0].seslendirme;
   assert.equal(S("Köpeğin kulağındaki o leke, çocuğun çocukken çizdiğiydi."), "Köpeğin kulağındaki o leke, çocuğun küçükken çizdiğiydi.");
   for (const x of ["Adam çocukken bu ağaca tırmanırdı.", "Dede, oyuncağı çocukken yapmıştı.", "Çocuk koştu. Babası çocukken burada düşmüştü."]) assert.equal(S(x), x);
+});
+
+test("yazım sözlüğü bir kez kurulur, otuz bin sözcüğe ayrı tablo açmaz (21:00 denemesinde yazar belleğe sığmamıştı)", () => {
+  duzgunYaz("cocuk ucurtma ucuruyo");
+  const once = queryObjects(Map, { format: "count" });
+  assert.equal(duzgunYaz("yagmurda islanan kedi"), "yağmurda ıslanan kedi");
+  assert.ok(once < 3000, `açık tablo: ${once}`);
 });
