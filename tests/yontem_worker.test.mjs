@@ -1847,8 +1847,9 @@ test("78. paket: kısa duygu ve eşya konuları kendi satırını bulur; babası
 });
 
 test("80. paket: uyuyan şehir, aynadaki yabancı, kafese dönen kuş, yama ve bırakılan taç", () => {
-  for (const [konu, soz] of [["bütün dünya uyuyor bir kız uyanık", /^Herkes olduğu yerde/], ["aynadan başka biri bakıyor", /^Kişi yüzünü yıkar/], ["kuş kafesten kaçıp geri dönüyor", /^Kafesin kapağı açık/], ["anne gece oğlunun pantolonunu dikiyor", /^Gece tek lambanın/], ["kral tahtını çobana veriyor", /^Kral ağır tacı/]]) assert.match(yontemBilgisi(konu), soz, konu);
-  for (const [konu, yok] of [["kuşunu kafesten salan çocuk", /^Kafesin kapağı açık/], ["kralın tacını çalan hırsız", /^Kral ağır/], ["gelinlik diken terzi", /^Gece tek/], ["saat duruyor ev halkı donuyor", /^Duran saatin/], ["uyuyan bebek", /^Herkes olduğu/]]) assert.doesNotMatch(yontemBilgisi(konu), yok, konu);
+  for (const [konu, soz] of [["bütün dünya uyuyor bir kız uyanık", /^Herkes olduğu yerde/], ["aynadan başka biri bakıyor", /^Kişi yüzünü yıkar/], ["kuş kafesten kaçıp geri dönüyor", /^Kafesin kapağı açık/], ["anne gece oğlunun pantolonunu dikiyor", /^Gece tek lambanın/], ["kral tahtını çobana veriyor", /^Kral ağır tacı/], ["balın peşindeki ayı ve arılar", /^Ayı kovanın dalına/], ["sislerin içinden çıkan gemi", /^Deniz düz ve gri/], ["fotoğrafta her gün yaklaşan adam", /^Çerçeve hep aynı/],
+    ["saat on üçü vuruyor", /^Meydandaki kulenin/], ["okulun kapalı koridoru", /^Uzun koridorun/], ["köprünün altındaki ışık", /^Gece köprünün/], ["göldeki ikinci ay", /^Gökte tek ay/]]) assert.match(yontemBilgisi(konu), soz, konu);
+  for (const [konu, yok] of [["kuşunu kafesten salan çocuk", /^Kafesin kapağı açık/], ["kralın tacını çalan hırsız", /^Kral ağır/], ["gelinlik diken terzi", /^Gece tek/], ["saat duruyor ev halkı donuyor", /^Duran saatin/], ["uyuyan bebek", /^Herkes olduğu/], ["iki ay sonra dönen gemi", /^Gökte tek/], ["bodrumdaki kilitli sandık", /^Kalın tahta kapı/], ["her gün resim yapan kadın", /^Çerçeve hep/], ["bodrumda kilitli kalan çocuk", /^Uzun koridorun/]]) assert.doesNotMatch(yontemBilgisi(konu), yok, konu);
 });
 
 test("79. paket: tam cümleyle yazılan konu genel satıra değil kendi satırına gider", () => {
