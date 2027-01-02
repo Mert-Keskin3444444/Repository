@@ -56,6 +56,9 @@ test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anla�
   assert.deepEqual([s.n, s.dogru, s.dersler], [2, 1, [{ soz: sozler[0], dogru: g1[2], isler: [{ is: "ekran", deger: "bakiye" }] }]], gunluk.join("\n"));
   assert.match(gunluk.join("\n"), /belirsiz bulundu/);
   assert.deepEqual(await alistirma({ dosyalar, sira: 0, sor: async () => ({ hata: "günlük hak doldu", dolu: true }) }), { n: 0, dogru: 0, dersler: [], yarim: true });
+  const kodla = [], bildigi = await alistirma({ dosyalar, sira: 0, yaz: (x) => kodla.push(x), sor: async (m, x) => (assert.ok(x.kendi, "koddan anlaşılan söz yapay zekâya sorulmaz"), { metin: "1. bakiyeyi göster\n2. kuyruğu göster" }) });
+  assert.deepEqual([bildigi.n, bildigi.dogru], [1, 1], kodla.join("\n"));
+  assert.match(kodla.join("\n"), /✓ "bakiyeyi göster"[^]*\(yapay zekâsız\)[^]*– "kuyruğu göster" yapay zekâsız yanıtlandı: 📋 ÜRETİM KUYRUĞU/);
   const kesilen = await alistirma({ dosyalar, sira: 0, sor: async (m, x) => (x.kendi ? { metin: `1. ${sozler[0]}` } : { hata: "günlük hak doldu", dolu: true }) });
   assert.deepEqual(kesilen, { n: 0, dogru: 0, dersler: [], yarim: true });
 });

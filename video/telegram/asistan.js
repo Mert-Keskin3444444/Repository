@@ -622,7 +622,7 @@ const BAGLANTI = {
   groq: "/anahtarlar groq", runpod: "/anahtarlar runpod", github: "/anahtarlar github", buffer: "/sosyal anahtar",
 };
 /** Küçük model ekranın adını kendi türetebiliyor: "tiktok_bagla", "istatistikler". Tek karşılığı varsa o ekran, yoksa "". */
-function ekranBul(deger) {
+export function ekranBul(deger) {
   const x = sadele(String(deger || "")).replace(/[^a-z\d]+/g, "_").replace(/^_|_$/g, ""), hesap = x.replace(/_?bagla\w*$/, "");
   if (Object.hasOwn(EKRANLAR, x)) return EKRANLAR[x];
   if (Object.hasOwn(BAGLANTI, hesap)) return BAGLANTI[hesap];
@@ -1463,9 +1463,8 @@ export async function asistanYanitla(o, yazi) {
   // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).
   const disaridan = !env.YETKI && !kisaIs && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN), olcum = disaridan && (canliSoru(metin) || canliDevam(metin, onceki.findLast((m) => m.role === "user")?.content)), olculen = olcum ? await canliCevap(olcum) : "";
   const disari = disaridan && !olculen && disSoru(metin, disFiyat(metin));
-  const secim = secilir && !disari && !olculen ? await konuSec(env, metin) : null, secilen = Boolean(secim?.length) && secim[0].karsilik !== bildigi[0]?.karsilik;
-  if (secilen) bildigi = [...secim, ...bildigi.filter((x) => x.puan >= ZAYIF).slice(0, 1)]; // ikisi de olabilirse ikisi de yazılır, cümleyi yanıtlayan model seçer
-  else if (secim && !secim.length && bildigi[0]?.puan < ZAYIF) bildigi = [];
+  const secim = secilir && !disari && !olculen ? await konuSec(env, metin) : null, secilen = Boolean(secim) && (!secim.length || secim[0].karsilik !== bildigi[0]?.karsilik);
+  if (secilen) bildigi = [...secim, ...bildigi.filter((x) => x.puan >= ZAYIF).slice(0, 1)]; // ikisi de olabilirse ikisi de yazılır, cümleyi yanıtlayan model seçer; hiçbiri değilse 0 yazar
   const yalnizBilgi = !disari && !olculen && bildigi.length > 0 && yalnizSoru && !sayilacak;
   const yalnizHesap = !yalnizBilgi && cikan.length > 0 && yalnizSoru && !VIDEO_EMRI.test(metin) && (Boolean(izleyen) || hesapSorusuMu(metin));
   const hazirYanit = gunluk && gunluk !== "baglanti" ? kayitta.length > 0 : kayitta.length > 0 && yalnizHesap && metin.split(/\s+/).length <= 9; // kısa durum sorusunun yanıtı koddadır, yapay zekâya sorulmaz
