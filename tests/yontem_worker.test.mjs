@@ -1886,3 +1886,10 @@ test("yeni satırlar: bozulan tekne, düşen piyano, minaredeki kedi, kalbin gü
     ["ilk balığını tutan çocuk", /^Çocuk iskelenin/], ["apartmanın gizemli komşusu", /^Karşı pencerenin/], ["potaya yetişemeyen çocuk", /^Küçük çocuk potanın/], ["gece gökyüzünde iki ay", /^Koyu lacivert gökte/], ["çölde yağmur dansı", /^Dans edenler çatlamış/], ["maçtan sonra formasını veren futbolcu", /^Maç bitmiştir/], ["gelinle damat pasta kesiyor", /^Düğün pastası üç katlı/]]) assert.match(konununIsi(k), soz, k);
   for (const [k, yok] of [["iki ayda kilo veren adam", /^Koyu lacivert/], ["kız annesinin gelinliğini giydi", /^Gelinlik eskidir/], ["hızlı yemek yiyen dede", /^Yaşlı kişi başörtüsünü/], ["komşu kavgası", /^Karşı/], ["kırık kalp", /^Gerçek kalp/], ["kumdan kale yapan çocuk", /^Beyaz ince kum/], ["ünlü olmak isteyen kız", /^Ünlü kişi/], ["çamaşır ipi gerilen balkon", /^İki çatının/], ["forma giyen futbolcu gol atıyor", /^Maç bitmiştir/], ["iki horoz kavga ediyor", /^Panda/]]) assert.doesNotMatch(konununIsi(k), yok, k);
 });
+
+test("2 Ocak akşam satırları: Osmanlı bekçisi, antik haberci, Truva atını yapan usta, denizde doğum ve şelalenin ardı kendi satırını alır", () => {
+  for (const [konu, bas] of [["osmanlı'da gece bekçisi", "Osmanlı mahalle"], ["gece bekçisi", "Bekçinin tek ışığı"], ["antik yunan'da maraton koşan haberci", "Haberci tek"], ["maratonda düşen koşucu", "Koşucular aynı"], ["troya atını yapan marangoz", "At ev boyunda"], ["truva atının içindeki asker", "Atın karnı"],
+    ["denizin ortasında doğan bebek", "Doğumun kendisi gösterilmez. Anne"], ["şelalenin ardındaki gizli geçidi bulan kız", "Su önde perde"], ["karda izini kaybeden avcı", "Ayak izleri kişinin"], ["orta asya'da yurt kuran göçebe aile", "Yurt yuvarlaktır"], ["yurtta kalan öğrenci", "Yurt odası"], ["mahya kuran usta", "Mahyacı minarenin"]])
+    assert.ok(konununIsi(konu).startsWith(bas), `${konu}: ${konununIsi(konu).slice(0, 60)}`);
+  for (const konu of ["babasının yazıcısını bozan çocuk", "gelin pastayı neden kesmedi"]) assert.equal(konununIsi(konu), "", konu);
+});

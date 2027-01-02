@@ -1730,3 +1730,11 @@ test("yalnız ilk sahnesi başka yerde geçen film orada başlar: enkaz, şato, 
   assert.match(sato("He holds the crown with both hands", ["Inside the grand stone castle hall", "", ""]), /stone hut/, "öteki sahneler yerini yazmadıysa ilkin yeri okunmaz");
   assert.match(sato("He holds the crown with both hands", ["Inside the rustic stone hut", "Inside the small round stone hut", "Inside the small round stone hut"]), /stone hut/);
 });
+
+test("suyun altında süzülen son sahne buzun üstündeki ana mekâna taşınmaz; suyu yalnız kıyıdan gören sahne döner (370. deneme)", () => {
+  const BUZ = "The Antarctic coastline lies on the left, the icy shelf stands on the right. The ground is hard, white ice under a pale grey sky.", DERIN = "Elsewhere, in the dark churning water below the ice shelf";
+  const film = (son) => olc({ ...paket(), karakter: "A penguin with a sleek black back, a white belly and a bright orange beak", dunya: BUZ, nesne: null, sahneler: ["The penguin waddles across the hard white ice", "The penguin plunges into the dark water below the ice", son].map((x, i) => ({ yer: i ? DERIN : "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium shot, eye-level, tracking shot.` })) });
+  const kalan = film("The penguin glides through the deep ocean, its body cutting through the water");
+  assert.match(kalan.sahneler[2].prompt, /in the dark churning water below the ice shelf/); assert.doesNotMatch(kalan.sahneler[2].prompt, /hard, white ice/);
+  assert.match(film("The penguin stands on the rim and shakes its head").sahneler[2].prompt, /hard, white ice/);
+});
