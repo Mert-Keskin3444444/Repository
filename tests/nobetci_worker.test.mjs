@@ -359,11 +359,11 @@ test("GitHub jetonu yalnız depoya yazabiliyorsa saklanır", async () => {
 });
 
 test("pod açılmadan önce bakiye ve YouTube denenir; Mert isterse yine de üretir", async () => {
-  const gecmis = [{ id: "g", durum: "yayinda", dk: 80, usd: 5.85, sure: 15, res: "720p60", ts: 1 }];
+  const gecmis = [{ id: "g", durum: "yayinda", dk: 80, usd: 0.79, sure: 15, res: "720p60", ts: 1 }];
   const kuyruk = [{ id: "a", konu: "x", baslik: "B", sure: 15, cozunurluk: "720p60" }];
   const fakir = kur({ bakiye: 0.5, kv: { uret_kuyruk: kuyruk, uretim_gecmis: gecmis } });
   await fakir.dokun("/uret_baslat");
-  assert.match(fakir.son().text, /Pod açılmadı\. Bakiyen \$0\.50, sıradaki video yaklaşık \$5\.85/);
+  assert.match(fakir.son().text, /Pod açılmadı\. Bakiyen \$0\.50, sıradaki video yaklaşık \$0\.79/);
   assert.equal(fakir.acti(), 0);
   assert.ok(tuslar(fakir.son()).some((d) => d.text === "▶️ Yine de Üret" && d.callback_data === "/uret_baslat ikinci"));
   await fakir.dokun("/uret_baslat ikinci");

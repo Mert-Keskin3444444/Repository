@@ -50,9 +50,10 @@ const yaz = (o, k, v) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v));
  * Her saatte bir video; pod günde en çok DENEME_HAK kez açılır, açılıp düşen de sayılır. Mert'in kendi otopilotu açıksa onun ayarı geçerlidir,
  * kendi başlattığı videolar hiç sayılmaz. "Durdur"a basarsa denemeler kalıcı kapanır.
  * Para sınırı (DENEME_GUNLUK) yalnız takılıp uzayan pod içindir: altı deneme A40'ta 2-4 dolar eder (2 Ocak tahmini: video başına 30-45 dakika,
- * 0,30-0,60 dolar; H100'de 6-10 dolardı, sınır 20 idi). Sınır buna yakın olursa günün sonuncusu hiç açılmaz: podun süresi 15 dakikalık turlarla sayılır, gece yarısını geçen video da ertesi güne yazılır.
+ * 0,30-0,60 dolar; H100'de 6-10 dolardı, sınır 20 idi). Sınır buna yakın olursa günün sonuncusu hiç açılmaz: podun süresi 15 dakikalık
+ * turlarla sayılır, gece yarısını geçen video da ertesi güne yazılır. Kartın değiştiği gün H100'le harcanan 6-7 dolar da buna sığar.
  */
-const DENEME_HAK = 6, DENEME_GUNLUK = 8;
+const DENEME_HAK = 6, DENEME_GUNLUK = 10;
 const DISI = "deneme_disi";
 const DENEME_TARZLARI = Object.keys(DENEME_KONUSU); // saatlere sırayla dağılır, bitince baştan
 const denemeSaatleri = (env) => {
@@ -207,6 +208,8 @@ function sonrakiAn(ayar, simdi) {
   return null;
 }
 
+/** Günün pod saati. 2 Ocak 2027'den önce yalnız para yazılıyordu, kart H100'dü: o günlerin saati paradan çıkar. */
+export const gununSaati = (kayit, g) => kayit?.sureler?.[g] ?? (Number(kayit?.gunler?.[g]) || 0) / KARTLAR.H100.saat;
 /**
  * Üretim podunun açık kaldığı süreyi gün gün paraya çevirir; zamanlayıcının her turunda çağrılır. Geçmişteki tutar yalnız videonun çizildiği
  * dakikalardır: açılış, işler arası bekleme, kapanma ve yarıda düşen pod onda yoktur, kotalar yüzde 15-30 aşılırdı. Bakiyenin düşüşü ölçü
@@ -219,8 +222,10 @@ export async function podSaati(o, acikPod, ucret = 0, simdi = Date.now()) {
   const sure = !x.acik ? TUR_MS : Math.min(simdi - x.son, 2 * SAAT) / (acikPod ? 1 : 2);
   const saat = ucret || x.saat || Math.max(1, acikPod) * KART_SAAT;
   const gunler = Object.fromEntries(Object.entries(x.gunler).filter(([g]) => g > gun(simdi - 32 * GUN)));
-  gunler[gun(simdi)] = (gunler[gun(simdi)] || 0) + (sure * saat) / SAAT;
-  await yaz(o, "pod_harcama", { ...x, son: simdi, acik: acikPod > 0, saat: acikPod ? saat : undefined, gunler });
+  const sureler = Object.fromEntries(Object.keys(gunler).map((g) => [g, gununSaati(x, g)])), g = gun(simdi);
+  gunler[g] = (gunler[g] || 0) + (sure * saat) / SAAT;
+  sureler[g] = (sureler[g] || 0) + (sure * Math.max(1, acikPod)) / SAAT;
+  await yaz(o, "pod_harcama", { ...x, son: simdi, acik: acikPod > 0, saat: acikPod ? saat : undefined, gunler, sureler });
 }
 
 /** Bir videonun tutarı ortalamadan ne kadar oynuyor: son on üretimin standart sapması (ortalama ile aynı videolar), bilinmiyorsa null. */

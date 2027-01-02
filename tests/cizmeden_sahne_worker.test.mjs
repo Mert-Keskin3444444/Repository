@@ -111,11 +111,11 @@ test("sahne seçilir, istek yazılır, taslağı gelir; yalnız Sıraya Koy kuyr
   assert.match(m.text, /<b>2\.<\/b> 5-10\. saniye\nSandığın dibinden/);
   assert.deepEqual(veri(m).slice(0, 3), [1, 2, 3].map((n) => `${KOMUT} sahne ${n}`));
   m = await b.dokun(`${KOMUT} sahne 2`);
-  assert.match(m.text, /Yaklaşık 9 dakika sürer, podun açılışıyla birlikte tahmini \$0\.82/);
+  assert.match(m.text, /Yaklaşık 15 dakika sürer, podun açılışıyla birlikte tahmini \$0\.18/);
   await b.dokun(`${KOMUT} sahne 2 yaz`);
   assert.equal(b.tg.at(-1).reply_markup.force_reply, true);
   m = await b.yanitla("zincir yerine çan çıkarsın", b.tg.at(-1).text);
-  assert.match(m.text, /hızlı taslaktır[\s\S]*<b>2\. sahne<\/b> baştan çizilir, isteğin: zincir yerine çan çıkarsın[\s\S]*Yaklaşık 9 dakika[\s\S]*gizli yüklenir/);
+  assert.match(m.text, /hızlı taslaktır[\s\S]*<b>2\. sahne<\/b> baştan çizilir, isteğin: zincir yerine çan çıkarsın[\s\S]*Yaklaşık 15 dakika[\s\S]*gizli yüklenir/);
   assert.equal(b.tg.filter((x) => x.form).length, 1, "taslak yollandı");
   assert.match(b.cizilen.at(-1), /brass bell/);
   assert.match(b.istemler[0], /seslendirme bu sahnede değişmez/);
@@ -202,7 +202,7 @@ test("sahnesi değişen videoda Mert'in yüklediği müzik kalır; ilk kez yayı
   assert.doesNotMatch((await b.dokun(KOMUT)).text, /hâli de/);
   const m = await b.dokun(`${KOMUT} sahne 2 ayni`);
   assert.match(m.text, /🎵 Müzik: 🎼 Şarkım\n/);
-  assert.match(m.text, /🗣 İngilizce ve Almanca hâli de yenisinden yapılır, yaklaşık 8 dakika ve \$0\.59 ekler/);
+  assert.match(m.text, /🗣 İngilizce ve Almanca hâli de yenisinden yapılır, yaklaşık 8 dakika ve \$0\.08 ekler/);
   await b.dokun(`${KOMUT} sirala`);
   const [yeni] = b.json("uret_kuyruk");
   assert.deepEqual([yeni.muzik_kayit, yeni.yeniden], [muzik_kayit, { asil: "a1", eski: VID, ses: false, ton: false, sahne: 2, paylas: true }]);

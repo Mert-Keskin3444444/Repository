@@ -148,7 +148,7 @@ test("siteden verilen komut botla aynı işi yapar ve sohbete mesaj düşmez", a
 });
 
 test("başka projenin açık podu sitede üretim podu sayılmaz ve siteden kapanmaz", async () => {
-  const pods = [{ id: "x9", name: "baska_bir_proje", desiredStatus: "RUNNING", costPerHr: 0.06 }, { id: "p1", name: "mert-engine", desiredStatus: "RUNNING", costPerHr: 4.39 }];
+  const pods = [{ id: "x9", name: "baska_bir_proje", desiredStatus: "RUNNING", costPerHr: 0.06 }, { id: "p1", name: "mert-engine", desiredStatus: "RUNNING", costPerHr: 0.59 }];
   const b = kur({ pods }), o = await b.gir();
   const { pod } = await b.istek("durum", null, o);
   assert.deepEqual(pod.liste.map((p) => [p.id, p.acik, p.baska]), [["x9", true, true], ["p1", true, false]]);
@@ -178,13 +178,13 @@ test("deneme podu açıkken site Mert'in bekleyen işini söyler, başlatınca a
   assert.deepEqual([await disi(), b.json("deneme_disi")], [0, null]);
 });
 
-test("boş H100 beklenirken site bunu hata gibi göstermez, bekleyişi yazar ve bıraktırır", async () => {
+test("boş A40 beklenirken site bunu hata gibi göstermez, bekleyişi yazar ve bıraktırır", async () => {
   const pods = [], b = kur({ pods, hata: { ac: [400, "There are no longer any instances available with the requested specifications."] } });
   const o = await b.gir();
   const komut = (komut) => b.istek("komut", { komut }, o), bekliyor = async () => (await b.istek("durum", null, o)).podBekliyor;
   assert.equal(await bekliyor(), 0);
   const r = await komut("/uret_baslat");
-  assert.ok(r.ok && /boş H100 yok/.test(r.mesaj), JSON.stringify(r));
+  assert.ok(r.ok && /boş A40 yok/.test(r.mesaj), JSON.stringify(r));
   assert.equal(await bekliyor(), b.json("pod_bekliyor").ts);
   pods.push({ id: "p1", name: "mert-engine", desiredStatus: "RUNNING" }); // pod başka yoldan açıldı, kayıt bir tur daha durur
   assert.equal(await bekliyor(), 0);

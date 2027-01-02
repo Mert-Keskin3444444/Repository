@@ -146,7 +146,8 @@ export function ilerlemeMesaji(baslik, asama, bitis) {
 }
 
 /** resim: yazının üstünde büyük duran örnek resmin adresi. */
-export async function ciz(o, satirlar, tuslar, resim = "") {
+/** Ekranı yazar; Telegram aldıysa true. */
+async function cizildi(o, satirlar, tuslar, resim = "") {
   const govde = {
     chat_id: o.chatId,
     text: satirlar.filter((x) => x !== null && x !== undefined && x !== false).join("\n"),
@@ -157,10 +158,11 @@ export async function ciz(o, satirlar, tuslar, resim = "") {
   };
   if (o.messageId) {
     const r = await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "editMessageText", { ...govde, message_id: o.messageId });
-    if (r?.ok || /not modified/i.test(String(r?.description || ""))) return;
+    if (r?.ok || /not modified/i.test(String(r?.description || ""))) return true;
   }
-  await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", govde);
+  return Boolean((await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", govde))?.ok);
 }
+export const ciz = async (...x) => void (await cizildi(...x));
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 const yaz = (o, k, v, ttl) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v), ttl ? { expirationTtl: ttl } : undefined);
@@ -257,19 +259,19 @@ export function olculen(gecmis) {
   return yeni.length ? yeni : tam.map(cevir);
 }
 
-/** Kart değişince Mert'e bir kez yazar: son video öbür kartta çizilmiş, bot artık bununla açıyor. İlk kurulumda susar. */
+/** Kart değişince Mert'e bir kez yazar: son video öbür kartta çizilmiş, bot artık bununla açıyor. İlk kurulumda susar; gitmeyen haber sonraki turda yeniden denenir. */
 async function kartHaberi(o) {
   const son = (await gecmisOku(o)).find(uretimMi);
   if (!son || bukartta(son) || (await o.a.kvGet(o.env, "kart_haberi")) === KART_ADI) return;
-  await o.env.CHAT_MEMORY.put("kart_haberi", KART_ADI);
   const [az, cok] = KARTLAR[KART_ADI].dk, d = await otopilotAyari(o);
-  await ciz(o, [
+  const gitti = await cizildi(o, [
     `🖥 <b>KART DEĞİŞTİ: ${KART_ADI}</b>`,
     `Bundan sonra bütün videoların ${KART_ADI} kartıyla çizilir. Kartın saati ${para(KART_SAAT)}, öncekinin ${para(cizenKart(son).saat)}.`,
     `🎬 Video motoru aynı, Cosmos3. Bir video yaklaşık ${az}-${cok} dakika sürer ve ${para((KART_SAAT * cok) / 60)} kadar tutar. Bu bir tahmin, ilk video çıkınca gerçeği ekranlarda yazar.`,
     `⏳ Boş ${KART_ADI} yoksa iş bekler, başka karta geçmem.`,
     d.deneme ? `📅 Günde ${d.saatler.length} video: ${d.saatler.join(", ")}.` : null,
   ], [[dugme("📋 Kuyruk", "+/kuyruk"), dugme("⚡ Panel", "+/panel")]]);
+  if (gitti) await o.env.CHAT_MEMORY.put("kart_haberi", KART_ADI);
 }
 
 /** Aynı kalite, süre ve kurgudaki, yoksa bütün başarılı üretimlerin ortalaması. yalnizAyni: benzeri yoksa null. */

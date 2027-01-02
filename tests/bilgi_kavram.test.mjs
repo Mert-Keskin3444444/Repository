@@ -19,7 +19,7 @@ const SORULAR = [
   ["pod kapanınca videolar gider mi", "pod kapanınca üretilen video silinir mi | videolarımız nerede depolanıyo | pod silindi videolar gitti mi"],
   ["pod ne demek", "pod tam olarak nedir | sunucu dediğin şey ne oluyo | gpu dediğin şey nedir"],
   ["pod saatlik kaç para", "pod açıkken saatte ne kadar yazıyo | para en çok neye gidiyo | pod açık durdukça para gidiyo mu"],
-  ["neden h100 kullanıyoruz", "neden ucuz ekran kartı kiralamıyoruz | h100 den başkası olmuyo mu | daha uygun fiyatlı kart yok mu"],
+  ["neden a40 kullanıyoruz", "neden ucuz ekran kartı kiralamıyoruz | a40 dan başkası olmuyo mu | daha uygun fiyatlı kart yok mu | niye h100 ile çizmiyoruz"],
   ["boş kart yok diyor ne demek", "kart bulamayınca ne oluyo | neden hep boş kart yok diyo | kart dolu diyo neden"],
   ["pod ne zaman kapanır", "pod iş bitince kendi kapanıyo mu | podu açık bırakırsam ne olur | podu kim kapatıyo"],
   ["neden pod olmadan önizleme yapabiliyorsun", "önizleme pod açıyo mu | önizleme resimleri bedava mı çiziliyo | önizlemeyi nasıl çiziyosun pod yokken"],

@@ -26,9 +26,9 @@ const an = (ts) => (gun(ts) === gun() ? saat(ts) : `${gun(ts)} ${saat(ts)}`);
 
 export async function otopilotDurumu(o) {
   const { env, a } = o, oku = (k) => a.kvGet(env, k, null, "json");
-  const [ayar, d, x, kuyruk, mod, kalan, hazir, ara, yazar, bekleyen, pod, yazim, uretim] = await Promise.all([
+  const [ayar, d, x, kuyruk, mod, kalan, hazir, ara, yazar, bekleyen, pod, yazim, uretim, kartHaberi] = await Promise.all([
     otopilotAyari(o), oku("otopilot_gun"), oku("otopilot_deneme"), a.kuyrukOku(env), a.kvGet(env, "otofabrika_mode"), a.kvGet(env, "otofabrika_kalan", "0"),
-    a.kvGet(env, "otofabrika_hazir"), a.kvGet(env, "otofabrika_ara"), a.yazarDurumu(env, "fabrika"), oku("pod_bekliyor"), oku(KAYIT), oku(YAZIM), uretimOku(o),
+    a.kvGet(env, "otofabrika_hazir"), a.kvGet(env, "otofabrika_ara"), a.yazarDurumu(env, "fabrika"), oku("pod_bekliyor"), oku(KAYIT), oku(YAZIM), uretimOku(o), a.kvGet(env, "kart_haberi"),
   ]);
   const seans = d?.gun === gun() && d.seans ? d : null;
   const ayrik = kuyruk.length - (await podunIsleri(env, kuyruk)).length; // denemenin dokunmadığı işler; deneme bitince sıfırlanmalı
@@ -41,5 +41,6 @@ export async function otopilotDurumu(o) {
     bekleyen && `boş ${KART_ADI} bekleniyor`,
     yazim && `son yazım ${an(yazim.ts)}: ${yazim.sonuc}${yazim.neden ? ` (${yazim.neden})` : ""}`,
     pod && `son açma isteği ${an(pod.ts)}: ${pod.neden}`,
+    kartHaberi === KART_ADI && `kart ${KART_ADI}, haberi verildi`,
   ].filter(Boolean).join(" • ");
 }

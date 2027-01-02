@@ -1572,7 +1572,7 @@ test("kanal sorusunda videoların gerçek sayıları okunup sıralı verilir; Yo
 });
 
 test("yalnız hesap sorulunca araç verilmez, hesabı kod yapar; model yazamazsa sonuç yine gider, hikâye normal yoldan geçer", async () => {
-  const gecmis = [1, 2, 3].map((n) => ({ id: `g${n}`, baslik: `V${n}`, durum: "yayinda", dk: 30, usd: 2, ts: Date.now() - n * 86400000 }));
+  const gecmis = [1, 2, 3].map((n) => ({ id: `g${n}`, baslik: `V${n}`, durum: "yayinda", dk: 30, usd: 0.3, ts: Date.now() - n * 86400000 }));
   const soru = "cuma 20 de çıkması lazım en geç kaçta başlatmam gerek";
   const b = kur({ kv: { uretim_gecmis: gecmis }, yanitlar: ["En geç 19:10'da başlatman gerek."] });
   await b.yaz(soru);
@@ -1594,12 +1594,12 @@ test("yalnız hesap sorulunca araç verilmez, hesabı kod yapar; model yazamazsa
 });
 
 test("canlı sınavda zayıf kalan yanıtlar: durum sorusu, ekrandaki yanlış, yüklenemeyen video, bozuk moral", async () => {
-  const gecmis = [{ id: "g1", baslik: "Denizci", durum: "yuklenemedi", videoId: "", dk: 30, usd: 2, ts: Date.now() }, { id: "g2", baslik: "Kedi", durum: "yayinda", videoId: "v2", dk: 30, usd: 2, ts: Date.now() - 86400000 }];
+  const gecmis = [{ id: "g1", baslik: "Denizci", durum: "yuklenemedi", videoId: "", dk: 30, usd: 0.3, ts: Date.now() }, { id: "g2", baslik: "Kedi", durum: "yayinda", videoId: "v2", dk: 30, usd: 0.3, ts: Date.now() - 86400000 }];
   const uret_kuyruk = ["Balıkçı", "Fırıncı"].map((baslik, i) => ({ id: `k${i}`, baslik, konu: baslik, sure: 15, sahne_promptlari: ["x"], seslendirmeler: ["y"] }));
   const sor = async (soz, ...yanitlar) => { const b = kur({ kv: { uretim_gecmis: gecmis, uret_kuyruk }, yanitlar }); await b.yaz(soz); return b; };
   // Kısa durum sorusu yapay zekâya gitmez, sormadığı bakiye anlatılmaz
   const sira = await sor("sırada ne var ne zaman biter");
-  assert.match(sira.metinler(), /Sırada 2 video var: "Balıkçı", "Fırıncı"\. Kuyruktaki 2 işin hepsi [^.]* sürer, \$4\.00 tutar; şimdi başlarsa [^.]* gibi biter\./);
+  assert.match(sira.metinler(), /Sırada 2 video var: "Balıkçı", "Fırıncı"\. Kuyruktaki 2 işin hepsi [^.]* sürer, \$0\.60 tutar; şimdi başlarsa [^.]* gibi biter\./);
   assert.doesNotMatch(sira.metinler(), /en çok \d+ video çıkar/);
   const pod = await sor("pod açık mı şuan para yiyo mu");
   assert.match(pod.metinler(), /Hayır, pod kapalı, kart parası yazmıyor\./);
@@ -1608,7 +1608,7 @@ test("canlı sınavda zayıf kalan yanıtlar: durum sorusu, ekrandaki yanlış, 
   await acikPod.yaz("pod kapandı mı");
   assert.match(acikPod.metinler(), /^Hayır, pod açık, saatte \$3\.29 yazıyor/);
   assert.ok(acikPod.kayit.ai.length === 0 && acikPod.zararsiz());
-  const bikkin = kur({ kv: { uretim_gecmis: [{ id: "g2", baslik: "Kedi", durum: "yayinda", videoId: "v2", dk: 30, usd: 2, ts: Date.now() }] }, yanitlar: [yap({ is: "sorun_bildir", metin: "eller bozuk" })] });
+  const bikkin = kur({ kv: { uretim_gecmis: [{ id: "g2", baslik: "Kedi", durum: "yayinda", videoId: "v2", dk: 30, usd: 0.3, ts: Date.now() }] }, yanitlar: [yap({ is: "sorun_bildir", metin: "eller bozuk" })] });
   await bikkin.yaz("bıktım eller hep bozuk");
   assert.match(bikkin.metinler(), /KAYDETTİM/);
   assert.doesNotMatch(JSON.stringify(bikkin.kayit.ai[0].messages), /MORALİ BOZUK/);

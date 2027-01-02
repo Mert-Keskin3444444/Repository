@@ -238,7 +238,7 @@ test("otopilotun hâli ve podun neden açılmadığı kayıttan söylenir; neden
   assert.match(await sor("otopilot kapalı mı", { otopilot: { acik: true, mod: "saat", saatler: ["10:00"] } }), /^Hayır, otopilot açık/);
   assert.match(await sor("otopilot açık mı", { otopilot: { acik: true, mod: "saat", saatler: ["10:00"] } }), /^Evet, otopilot açık, saatleri 10:00\./);
   assert.match(await sor("otopilot açık mı", { otopilot_deneme: { bas: 1 } }, env), /^Senin otopilotun kapalı\. Ekibin günlük denemeleri açık, saatleri 09:00, 15:00\./);
-  assert.equal(await sor("pod niye açılmadı", { pod_son: { ts, ok: false, neden: "boş H100 yok" }, pod_bekliyor: { ts } }), "Son pod isteği 06.01 12:00, açılamadı: boş H100 yok. 15 dakikada bir yeniden deniyorum, kart boşalınca kendim başlatırım.");
+  assert.equal(await sor("pod niye açılmadı", { pod_son: { ts, ok: false, neden: "boş A40 yok" }, pod_bekliyor: { ts } }), "Son pod isteği 06.01 12:00, açılamadı: boş A40 yok. 15 dakikada bir yeniden deniyorum, kart boşalınca kendim başlatırım.");
   assert.equal(await sor("deneme niye olmadı", { pod_son: { ts: ts - 20 * SAAT, ok: true, neden: "açıldı" }, yazim_son: { ts, sonuc: "yazılamadı" } }), "Bugünkü son senaryo (06.01 12:00) yazılamadı. Son pod isteği 05.01 16:00, pod açıldı.");
   assert.equal(await sor("pod niye açılmadı"), "Kayıtta pod açma isteği yok.");
 });
