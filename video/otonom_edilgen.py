@@ -208,7 +208,7 @@ def kolun_sahibi(metin: str) -> str:
             burada = [k for k in kisiler if k[0] and any(re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(k[0])}\b", x, re.I) for x in c)]
             # "A pale hand waves weakly from behind the broken rock" (mağaracı, 2 Ocak): göçüğün altındakinin elidir, kahramanın değil
             adaylar = burada or ([k for k in kisiler if not k[0]] if len(kisiler) == 1 and not re.search(
-                r"\b(?:from\s+(?:behind|under|underneath|beneath|below|inside|within|the)|out\s+of|through|on\s+(?:his|her)|waves?|grabs|reaches\s+(?:out|up|for|toward))\b", c[n], re.I) else [])
+                r"\b(?:from\s+(?:behind|between|under|underneath|beneath|below|inside|within|the)|out\s+of|through|on\s+(?:his|her)|waves?|grabs|reaches\s+(?:out|up|for|toward))\b", c[n], re.I) else [])
             s = m["sifat"].lower()
             if re.search(r"\b(?:small|tiny|little)\b", s):
                 adaylar = [k for k in kisiler if k[0] and _yasi_kac(k[3]) <= 13] or [k for k in kisiler if _yasi_kac(k[3]) <= 13]
@@ -1123,7 +1123,7 @@ def evladin_buyugu(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
-_KABI = r"cylinder|jar|pot|flowerpot|planter|teacup|cup|mug|basin|barrel|eggshell|box|case|bottle|vase|bowl|dome|vial|tube|capsule|flask|tin|crate|basket|cage|chest|pouch|bag|sack|bucket|tank|glass"
+_KABI = r"cylinder|jar|pot|flowerpot|planter|teacup|cup|mug|basin|barrel|eggshell|ramekin|saucer|dish|skillet|box|case|bottle|vase|bowl|dome|vial|tube|capsule|flask|tin|crate|basket|cage|chest|pouch|bag|sack|bucket|tank|glass"
 
 
 _FIGUR = (r"ballerina|dancer|angel|sailor|soldier|knight|horseman|rider|king|queen|prince|princess|sultan|shepherd|saint|mermaid|bride|groom|skater|fisherman|clown|acrobat|goddess|couple|lady|girl|boy|man|woman")
@@ -1394,4 +1394,25 @@ def tarife_yazilan(metin: str) -> str:
         for c in sahneler:
             c[:] = [z.replace(tarif, yeni) if z == tarif or re.match(r"(?:Second|Third)\s+character:", z) else z for z in c]
         kisiler = [(a, b, g, yeni if t == tarif else t) for a, b, g, t in kisiler]
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def kilidin_kapisi(metin: str) -> str:
+    """"She wrenches the bronze key in the ancient lock. ||| The doorway grinds open" (çöldeki tapınak, 2 Ocak, yerel çizim): kapısı anılmayan kilit karede yoktu, anahtar iki kişinin arasında havada döndü.
+    Filmde bir kapı geçiyorsa kilit onundur; kilitli sandığı, kutusu, kasası olan filme dokunulmaz."""
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, _, ortak = _filmi(metin)
+    kapi = re.search(r"\b(door|gate|hatch|trapdoor)(?:way)?\b", metin, re.I)
+    if not kapi or re.search(r"\b(?:chests?|box|boxes|trunk|padlock|handcuffs|safe|vault|cage|lockers?|cabinet|drawer|casket|diary|book|suitcase|case|car|bicycle|shackles?|collar)\b", metin, re.I):
+        return metin
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        if any(re.search(r"\b(?:door|gate|hatch|trapdoor)", c[n], re.I) for n in olay):
+            continue
+        for n in olay:
+            yeni = re.sub(r"\b((?:in|into|inside|to)\s+the\s+(?:[a-z]+\s+)?(?:lock|keyhole))\b(?!\s+(?:of|on|in)\b|['’-])", rf"\1 of the heavy closed {kapi[1].lower()}", c[n], count=1, flags=re.I)
+            if yeni != c[n]:
+                c[n] = yeni
+                break
     return " ||| ".join(" ".join(c) for c in sahneler)

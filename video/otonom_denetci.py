@@ -446,7 +446,9 @@ _ISSIZ = re.compile(r"\b(?:quiet|empty|closed|shuttered|abandoned|deserted|ruine
 
 # "Busy harbor", "busy city street": arkada uzak insanlar çizilir, kişi sayısı sorulamaz. Sahnede kimse anılmıyorsa el ve ayak yine sayılır: on bir doğru karenin hepsi
 # 1,00 aldı, üç ayaklı gazeteci çocuk 0,00 (29 Aralık). Alkışlayan kalabalıkta sayım yanılır, orada sorulmaz.
-_ELDEKI_RESIM = re.compile(r"\b(?:the|an?|his|her|one|this|that)\s+(?:(?:small|old|creased|faded|torn|yellowed|crumpled|folded|black-and-white|little|framed|worn)\s+){0,2}(?:photograph|photo|picture|snapshot|polaroid)\b(?!\s+(?:frame|album|studio|hangs|on\s+the\s+wall)\b)", re.I)
+_ELDEKI_RESIM = re.compile(r"\b(?:the|an?|his|her|one|this|that)\s+(?:(?:small|old|creased|faded|torn|yellowed|crumpled|folded|black-and-white|little|framed|worn)\s+){0,2}(?:photograph|photo|picture|snapshot|polaroid)\b(?!\s+(?:frame|album|studio|hangs|on\s+the\s+wall)\b)"
+                           # "A photograph of a young violinist leans against the lamp" (kemancı usta, 2 Ocak): masadaki küçük resimdir
+                           r"(?:\s+of\s+(?:an?|the|his|her|two)\s+(?:[\w-]+\s+){0,3}?[\w-]+(?=\s+(?:leans|stands|lies|rests|sits|waits|is\s+propped)\b))?", re.I)
 
 
 def _yalniz_yer(bas: str, ozel: str, ikinci: str = "") -> bool:
@@ -589,6 +591,11 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "He holds a tiny arm against the shoulder" (kukla ustası, 2 Ocak): kuklanın koludur
     if re.search(r"\b(?:puppets?|puppeteer|dolls?|marionettes?|mannequins?|toys?|toymaker|sculptor|statues?|figurines?|prosthe\w+)\b", bas, re.I):
         ozel = re.sub(r"\ba\s+(?:(?:tiny|small|little|wooden|new|missing|broken|painted|porcelain|plastic|clay|tin|carved|loose)\s+)+(?:arm|hand|leg|foot|head|face|finger)\b", "a small part", ozel, flags=re.I)
+    # "The pages riffle as if someone were breathing on them" (gece kütüphanesi, 2 Ocak): benzetmedeki kişi karede değildir
+    ozel = re.sub(r",?\s+as\s+(?:if|though)\s+(?:someone|somebody|an?\s+(?:[\w-]+\s+)?(?:hand|finger|person|child|man|woman|giant|ghost))\b[^.;]*", "", ozel, flags=re.I)
+    # "A child's cough echoes from beneath the bridge" (Floransa'daki yaşlı kadın, 2 Ocak): yalnız duyulur
+    ozel = re.sub(r"\b(?:an?|the|some(?:one|body)['’]s)\s+(?:(?:[\w-]+\s+)?[\w-]+['’]s\s+)?(?:[\w-]+\s+)?(?:cough|cry|scream|shout|laugh|sob|whistle|song|lullaby|whisper|moan|yell|sneeze|call)\s+(?:echoes|rings|drifts|floats|rises|comes|carries|rolls|bounces)\b",
+                  "sound echoes", ozel, flags=re.I)
     # "The others on the beam hum back" (keman tamircisi, 2 Ocak): kirişte asılı duran kemanlardır
     ozel = re.sub(r"\b(the)\s+others\s+(?=(?:hanging\s+|standing\s+|lined\s+up\s+)?(?:on|from|in)\s+(?:the|a|its|his|her|their)\s+(?:[a-z]+\s+)?(?:beam|shel(?:f|ves)|rack|hooks?|nails?|wall|cabinet|drawer|box|tray|case|jar|vase|counter|workbench|rail|"
                   r"string|basket|crate|window\s+sill|windowsill|sill)\b)", r"\1 rest ", ozel, flags=re.I)

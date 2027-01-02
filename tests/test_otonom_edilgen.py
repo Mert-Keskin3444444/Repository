@@ -1356,3 +1356,40 @@ def test_kapiya_toslayan_keci_arkada_seyretmez_emekli_kendisidir():
     assert "stands right behind" not in film and "rams the lower hinge" in film
     vatman = "A retired tram driver of seventy-five, a tall man with a silver mustache, wearing a navy uniform. A tram depot."
     assert "The driver polishes the bell" in cizilir(f"{vatman} The pensioner polishes the bell with his sleeve. ||| {vatman} He smiles.")
+
+
+def test_kitaptan_cikan_parmak_adamin_degildir():
+    """"A thin inky finger curls out from between the pages" (gece kütüphanesi, 2 Ocak): "His thin inky finger" oluyordu."""
+    from otonom_netlik import cizilir
+
+    bas = "A man in his thirties, tall, sandy hair, wearing a tweed jacket, grey trousers and brown brogues. A night library."
+    son = cizilir(f"{bas} He opens the lock. ||| {bas} He slams the cover shut. A thin inky finger curls out from between the pages.")
+    assert "A thin inky finger curls out" in son
+
+
+@pytest.mark.parametrize("olay", [
+    "The pages riffle as if someone were breathing on them.",
+    "A child's cough echoes from beneath the bridge. He turns his head.",
+])
+def test_benzetmedeki_ve_yalniz_duyulan_kisi_yabanci_sayilmaz(olay):
+    """Gece kütüphanesi ve Floransa'daki yaşlı kadın (160. tur, 2 Ocak): kişi ve el soruları düşüyordu."""
+    assert _kisi_sorulu("A man in his thirties, tall, sandy hair, wearing a tweed jacket.", f"{olay} Medium wide shot, side view.")
+
+
+def test_lambaya_dayali_fotograf_el_sorularini_dusurmez():
+    from otonom_denetci import sahne_sorulari
+
+    turler = {x[0] for x in sahne_sorulari("A man in his sixties, thick silver eyebrows, wearing a denim shirt and a canvas apron.",
+                                           "He draws the bow. A photograph of a young violinist leans against the lamp. Medium shot, eye-level, static.")}
+    assert "el" in turler and "kisi" not in turler
+
+
+def test_kilit_kapinindir():
+    """"She wrenches the bronze key in the ancient lock. ||| The doorway grinds open" (çöldeki tapınak, 2 Ocak): yerel çizimde anahtar iki kişinin arasında havada döndü."""
+    from otonom_netlik import cizilir
+
+    bas = "A young woman of twenty-six, red braid, wearing a sand jacket, olive trousers and brown boots. A half-buried temple in the desert, sandstone columns."
+    esya = "Key object: the bronze key, a heavy bronze key shaped like a falcon."
+    son = cizilir(f"{bas} {esya} She wrenches the bronze key in the ancient lock. ||| {bas} The doorway grinds open.")
+    assert "in the ancient lock of the heavy closed door" in son
+    assert "closed" not in cizilir(f"{bas} {esya} She turns the bronze key in the lock. ||| {bas} The lid of the chest creaks open by the door.")
