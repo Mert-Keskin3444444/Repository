@@ -1675,7 +1675,7 @@ def test_ikisine_birden_sarilan_omza_alinan_ve_ayrica_anilan_hayvan():
     asker, cocuk = "Second character: the soldier, a young man, wearing a grey uniform.", "Third character: the girl, a girl of seven, wearing a brown coat."
     film = f"{kemanci} {asker} {cocuk} The girl sits down beside the soldier. ||| {kemanci} She claps, and he lifts her onto his shoulders."
     son = cizilir(film).split(" ||| ")[-1]
-    assert _kisiler(son) == ["soldier", "girl"] and "he lifts the girl onto his shoulders" in son
+    assert _kisiler(son) == ["soldier", "girl"] and "the soldier lifts the girl onto his shoulders" in son
     bekci = "Second character: the guard, a tall man, wearing chainmail and a helmet."
     oglu = "A baker's son, eleven years old, flour in his hair, wearing a patched tunic and wooden clogs. A walled town."
     assert "puts it on the boy's head" in cizilir(f"{oglu} {bekci} The guard takes off his helmet and puts it on his head.")

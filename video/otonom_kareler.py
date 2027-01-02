@@ -4056,6 +4056,9 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
         return True
     if ustune_yatilir(nesne, ozel):      # merdiven ana karede ayakta çizildi: sahnede de ayakta kaldı, adam sürüneceğine üstünden aştı (1 Ocak)
         return True
+    # "a small square of teal fabric, sewn onto the kite's sail": uçurtmasız ana karede yama gömleğin göğsüne cep gibi dikildi (18:00 videosu, 2 Ocak)
+    if nesne and (ustu := re.search(r"\b(?:sewn|stitched|glued|ironed)\s+(?:on|onto|to|into|over|across)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?([a-z]+?)s?(?=['’]s\b|[,.;]|$|\s+(?:with|and|by|in|of)\b)", nesne, re.I)) and not re.search(rf"\b{ustu[1]}", bas, re.I):
+        return True
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
     # "A newspaper boy", "a fish seller": işin adındaki söz kahramanın üstündeki eşya değildir
@@ -4870,11 +4873,22 @@ def _yurur(bas: str, ozel: str) -> bool:
     return bool(_YURUR.search(re.sub(rf"^(?:the\s+)?(?:{ad})\s+", "he ", ana, flags=re.I)))
 
 
+# "He sits on the sand with the kite across his knees" (uçurtma denemesi, 2 Ocak): bel üstü istendi, bağdaş kuran adam ayağıyla çizildi; botu metinden düştüğü için çıplak ayaklı çıktı
+_YERE_OTURAN = re.compile(r"^(?:He|She|The\s+[\w\s-]{2,40}?)\s+(?:now\s+)?(?:sits|is\s+sitting|is\s+seated)\s+(?:down\s+)?(?:cross-legged\b|(?:cross-legged\s+)?(?:on|in)\s+the\s+(?:[\w-]+\s+){0,2}?(?:ground|sand|floor|grass|snow|rug|carpet|deck|rocks?|dirt|pier|dock)\b)", re.I)
+
+
 def bacagi_gorunur(bas: str, ozel: str) -> bool:
     """Yakın kadraj istense de bacağı ve ayağı çizilen insan mı? Belinden aşağısı suyun, arabanın içindeyse değil."""
     from otonom_denetci import _insan
 
-    return bool(_insan(bas)) and not GIZLI_ALT.search(ozel) and _yurur(bas, ozel)
+    return bool(_insan(bas)) and not GIZLI_ALT.search(ozel) and (_yurur(bas, ozel) or bool((c := _cumleler(ozel)) and _isini_soyler(c[0], bas) and _YERE_OTURAN.match(c[0])))
+
+
+def belden_yukari(eylem: list[str]) -> str:
+    """Yakın kadrajın olay metni; ilk cümlenin atılan parçası işi yapanı da götürüyorsa ("He sits on the sand with the kite across his knees, both hands steady") o cümle bütün kalır."""
+    ilk = _ustu(eylem[0])
+    ilk = ilk if ilk and ilk.split()[0].lower() == eylem[0].split()[0].lower() else eylem[0]
+    return " ".join(y for y in [ilk, *map(_ustu, eylem[1:])] if y)
 
 
 # "A single bright crimson scarf hangs loosely around his neck": giyer fiili olmayan cümledeki eşya
@@ -5398,7 +5412,7 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
             kendi[0] = f"{EL_AYRINTISI} {kendi[0][:1].lower()}{kendi[0][1:]}"
     elif yakin:
         eylem = _cumleler(ozel)
-        ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
+        ozel = belden_yukari(eylem)
         if not bacagi_gorunur(bas, " ".join(eylem)):
             kendi = [y for y in map(_ustu, kendi) if y] or kendi
         dunya, ikinci, ucuncu = [y for y in map(_ustu_dunya, dunya) if y], _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
@@ -5589,7 +5603,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             altli = [y for y in (_ustu_dunya(c) if c in dunya else c for c in tam) if y]
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
         eylem = _cumleler(ozel)
-        ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
+        ozel = belden_yukari(eylem)
     elif gizli:         # suyun altındaki pantolon ve bot anılınca bacaklar suyun üstüne çıkar
         dunya = _dunya(ortak)
         ortak = [y for y in (c if c in dunya else _ustu(c) for c in ortak) if y] or ortak

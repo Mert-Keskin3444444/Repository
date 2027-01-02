@@ -532,7 +532,7 @@ def test_buz_kugunun_kanadi_ve_saatin_makinesi():
     bas = "An ice sculptor of thirty-three, a woman with a shaved head and silver earrings, wearing a black jacket, black trousers and grey boots. A frozen square in Erzurum at night."
     kugu, yakin = "Key object: the swan, a life-sized swan carved from clear ice.", "Close-up of the hands, slightly high angle, static shot."
     son = cizilir(f"{bas} She works. The lights glitter in the wing. {yakin} ||| {bas} She holds the head with both hands. The neck holds. {yakin} ||| {bas} {kugu} The sun rises behind the swan.").split(" ||| ")
-    assert kugu in son[0] and "in the wing of the swan" in son[0] and "The neck of the swan holds." in son[1] and "holds the head with" in son[1]
+    assert kugu in son[0] and "in the wing of the ice swan" in son[0] and "The neck of the ice swan holds." in son[1] and "holds the head with" in son[1]
     bas = "A watchmaker of sixty-four, thin grey hair, wearing a brown waistcoat, a white shirt and black shoes. A tiny repair shop."
     saat, tarz = "Key object: the watch, a dented silver pocket watch with a cracked glass.", "Real live-action drama film frame, gentle handheld movement."
     son = cizilir(f"{bas} {saat} He opens the watch. {tarz} ||| {bas} He drops a tiny wheel into the movement. He sighs. {tarz}").split(" ||| ")
@@ -3035,7 +3035,7 @@ def test_yufkanin_son_hali_cizilir_pirinc_parsin_kulagi():
     kiz = "A girl of nine, two puffed braids, wearing a beige linen dress with a blue bead necklace and brown sandals. A royal workshop in Benin in 1550 has clay molds on the left, a glowing furnace on the right."
     usta, pars = "Second character: the caster, a muscular man of fifty with burn scars on his arms, wearing a brown wrap cloth and brown sandals.", "Key object: the leopard, a brass leopard with a spotted back."
     son = cizilir(f"{kiz} {usta} The metal has the color of the sun. ||| {kiz} {usta} The king does not like to wait. The caster breaks the mold, and under the black crust an ear appears. ||| {kiz} {usta} {pars} She rubs the back with sand. The leopard shows its teeth.").split(" ||| ")
-    assert "king" not in son[1] and "a brass ear of the leopard appears" in son[1] and pars in son[1], son[1]
+    assert "king" not in son[1] and "a brass ear of the brass leopard appears" in son[1] and pars in son[1], son[1]
     assert "rubs the back of the brass leopard" in son[2], son[2]
 
 
@@ -4077,3 +4077,33 @@ def test_torunun_dedesi_kahramandir_ve_soylenen_renk_cizilmez():
            "Third character: the merchant, a stout man of forty, wearing an ivory coat.")
     s = cizilir(_tur227(bas, "The granddaughter names the colors for him. Gold. Red. Gold again.", "The merchant frowns. The granddaughter steps in front of her grandfather and lifts her chin."))
     assert "steps in front of the old man and lifts her chin" in s and "Gold" not in s and cizilir(s) == s, s
+
+
+YAMACI = ("A man in his early thirties, olive skin, short dark hair, wearing a teal shirt with a crisp white collar, dark denim jeans, and worn brown leather boots. "
+             "The seaside wall of weathered stone casts a cool shadow on the sand. A pale midday sky glows soft blue.")
+YAMA = "Key object: the kite patch, a small square of teal fabric, slightly frayed at the edges, palm-sized, sewn onto the kite's sail."
+
+
+def test_yamanin_ustunde_durdugu_ucurtma_ana_esyadir():
+    """18:00 videosu (2 Ocak): uçurtma tarif edilmediği için üç sahnede üç ayrı uçurtma çizildi, yama ana karede gömleğe dikildi, uçan uçurtmanın ipi 11. saniyeye kadar yoktu."""
+    film = (f"{YAMACI} He kneels in the stone wall's shade, pulling a torn piece from his teal shirt and pressing it onto the kite's rip. His hands tremble. ||| "
+            f"{YAMACI} {YAMA} He grips the kite's frame, threading the teal patch with a thin needle, both hands steady as the wind whistles. The needle pushes through the sail. ||| "
+            f"{YAMACI} {YAMA} He lifts the repaired kite, running toward the open sky, the wind catching the newly sewn teal patch. The kite soars, the wind tugging the string tight.")
+    ilk, dikis, ucus = cizilir(film).split(" ||| ")
+    assert "pressing a small torn piece of teal cloth onto the small rip in the kite with both hands" in ilk and "from his teal shirt" not in ilk
+    assert "The kite is a diamond-shaped kite of plain cream cloth on a thin wooden frame, and it lies flat on the sand in front of his knees." in ilk and "Key object" not in ilk
+    for sahne in (dikis, ucus):
+        assert "Key object: the kite, a diamond-shaped kite of plain cream cloth on a thin wooden frame, one small square teal patch in the middle of the sail." in sahne and "kite patch" not in sahne
+    assert "He sits on the sand with the kite across his knees and sews the edge of the teal patch with a thin needle." in dikis
+    assert "He holds the kite's string with both hands. The string goes in a straight line from his hands up to the kite, high in the sky above." in ucus and "running toward" not in ucus
+    assert cizilir(" ||| ".join((ilk, dikis, ucus))) == " ||| ".join((ilk, dikis, ucus))
+
+
+def test_krem_yamanin_ucurtmasi_baska_renktir_ve_ucurtmasiz_yama_kalir():
+    """Yama uçurtmanın bezinden ayrılmalı; çocuğun dizindeki yama uçurtma olmaz, ipi zaten tutulan uçurtmaya cümle eklenmez."""
+    film = (f"{YAMACI} He spreads the kite on the sand. ||| {YAMACI} Key object: the patch, a small square of white linen, sewn onto the kite. He presses the patch onto the kite. ||| {YAMACI} The kite flies above the wall.")
+    assert "a diamond-shaped kite of plain sky blue cloth on a thin wooden frame, one small square white patch in the middle of the sail" in cizilir(film)
+    diz = f"{YAMACI} Key object: the patch, a small square of red cotton, sewn onto the knee of his jeans. He sits on the wall. ||| {YAMACI} He runs along the sand."
+    assert "kite" not in cizilir(diz)
+    ipli = (f"{YAMACI} Key object: the kite, a red paper kite with a long tail. He lifts the kite, holding the string in one hand. The kite climbs above the wall. ||| {YAMACI} He winds the string onto the spool.")
+    assert "straight line" not in cizilir(ipli)
