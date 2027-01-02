@@ -46,3 +46,9 @@ test("haftalık ve aylık özet karneyi açar, günlük özet yerinde kalır (49
   for (const soz of ["özet", "günlük özet"]) assert.equal(detectNaturalIntent(soz), "/ozet", soz);
   for (const soz of ["Ay'ın yüzeyinde yürüyen robotun özeti", "haftalık filmi hazırla"]) assert.notEqual(detectNaturalIntent(soz), "/karne 30", soz);
 });
+
+test("ekran kartının anlamını soran fiyat ekranına düşmez; fiyatını soran bakiyeye değil fiyata gider (71. paket)", () => {
+  for (const soz of ["gpu nedir", "gpu ne", "GPU nedir?", "ekran kartı nedir", "gpu ne işe yarar", "gpu ne demek", "Hangi ekran kartı kullanıyorsun"]) assert.equal(detectNaturalIntent(soz), null, soz);
+  for (const soz of ["gpu", "gpu fiyatları", "gpu ne kadar", "gpu kaç dolar", "fiyat ne"]) assert.equal(detectNaturalIntent(soz), "/gpulist", soz);
+  for (const soz of ["kaç dolar kaldı", "bakiyem"]) assert.equal(detectNaturalIntent(soz), "/bakiye", soz);
+});
