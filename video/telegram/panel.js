@@ -831,7 +831,7 @@ async function ayarEkrani(o) {
       "",
       `🎛 Yeni videolar: <b>${ayarOzeti(video)}</b>`,
       `🎙 Anlatıcı: <b>${anlaticiAdi(video.anlatici)}</b> • 🔤 Altyazı: <b>${altyaziAdi(video.altyazi)}</b>`,
-      `🚀 Yayın modu: <b>${MOD_ADI[mod]}</b>`,
+      `🚀 Yayın modu: <b>${(MOD_ADI[mod]||"").replace("onayınla","onayla")}</b>`,
       `⏱ Pod iş bitince <b>${sureAdi(sn)}</b> sonra kapanır`,
     ],
     [
