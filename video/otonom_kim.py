@@ -3064,6 +3064,26 @@ def asil_adiyla(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_KABINDA = r"pot|flowerpot|planter|vase|jar|bowl|tank|aquarium|cage|frame"
+
+
+def kabi_degisen(metin: str) -> str:
+    """"the bonsai, a small old pine bonsai in a cracked blue pot ... then lowers the tree into a new gray pot. ||| He winds copper wire around a low branch" (bonsai ustası, 247. tur): yeni saksıya geçen ağaç sonraki
+    sahnelerde yine çatlak mavi saksıda yazılıyordu. Tarifteki kap, değiştiği sahneden sonra yenisidir."""
+    sahneler, yanlar, ortak = _filmi(metin)
+    kap = ""
+    for c in sahneler:
+        n = next((n for n, x in enumerate(c) if x.startswith("Key object:")), -1)
+        if n < 0 or not (m := re.search(rf"\b(?:in|inside)\s+(an?\s+(?:(?!(?:in|on|with|and|of)\b)[a-z-]+\s+){{0,3}}?({_KABINDA}))\b", c[n], re.I)):
+            continue
+        yeni = next((y[1] for x in c if _olay_mi(x, ortak) and x != c[n] and (y := re.search(
+            rf"\b(?:lowers?|sets?|places?|presses|eases?|puts?|plants?|moves?|transfers?|slips?|slides?|settles?|lifts?|repots?)\b[^.;]*?\b(?:into|in)\s+(an?\s+(?:(?:new|fresh|bigger|larger|clean|wider|deeper|whole|unbroken)\s+)(?:[a-z-]+\s+){{0,2}}?{m[2]})\b", x, re.I))), "")
+        kap = yeni or kap
+        if kap and kap.lower() != m[1].lower():
+            c[n] = f"{c[n][:m.start(1)]}{kap}{c[n][m.end(1):]}"
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 _EKRANLI = r"phone|smartphone|cellphone|tablet|laptop|computer|television|monitor"
 
 

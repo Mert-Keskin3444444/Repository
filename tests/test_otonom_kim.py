@@ -3989,3 +3989,13 @@ def test_heykel_kedi_asil_adi_ve_ekranin_sahibi():
     bas = "A man of sixty, white braided beard, wearing a leather apron. A Viking shipyard by a fjord in 890 has the ribs of a longship on the left."
     s = cizilir(_tur227(bas, "The man sharpens his chisel by the fire. Sparks drift upward from the whetstone.", "He lifts the chisel. Sparks rise from the fire."))          # elde bilenen keski kıvılcım saçmaz
     assert "whetstone" not in s and "Sparks rise from the fire." in s, s
+
+
+def test_saksisi_degisen_bonsai():
+    """247. tur: yeni saksıya geçen bonsai sonraki sahnelerde eski çatlak saksıda yazılmaz; yalnız dalı anılınca da ağacın adı yazılır."""
+    bas = "A man of thirty-five, short black hair, wearing a white linen shirt. A bonsai greenhouse has rows of clay pots on the left, a stone workbench in the middle. Key object: the bonsai, a small old pine bonsai in a cracked blue pot."
+    s = cizilir(_tur227(bas, "He loosens the cracked pot with a wooden stick, easing the bonsai out with both hands.", "He combs the roots, then lowers the tree into a new gray pot.", "He winds copper wire around a low branch, bending it gently."))
+    x = s.split("|||")
+    assert "bonsai in a cracked blue pot" in x[0] and "bonsai in a new gray pot." in x[1] and "bonsai in a new gray pot." in x[2] and "a low branch of the bonsai" in x[2] and cizilir(s) == s, s
+    s = cizilir(_tur227(bas, "He sets the bonsai on the bench.", "He sets the bonsai in a shallow tray of water."))          # kabı değişmedi
+    assert "gray" not in s and s.count("in a cracked blue pot") == 2, s
