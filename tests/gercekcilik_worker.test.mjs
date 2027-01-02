@@ -1652,6 +1652,8 @@ test("bıçak, çekiç ve makas kol boyunda yazılmaz; balta ve değnek boyunu k
   const yaz = (ad, tarif) => olc(paket({ nesne: { ad, tarif } }, { prompt: `He lifts ${ad} from the table with one hand. Waist-up medium tracking shot, 35mm lens` }), "duygu", "Fırıncı ekmeği böler").metin;
   assert.match(yaz("the rusty bread knife", "a long, thin steel blade with a dark wooden handle, arm-long"), /dark wooden handle, forearm-long/);
   assert.match(yaz("the knife", "an arm-long iron knife with a cracked dark wooden handle"), /a forearm-long iron knife/);
+  // Boyu silinen tarifin başında "a unfinished", "an wooden" kalmaz (360. deneme).
+  assert.match(yaz("the wooden boat", "a palm-sized unfinished wooden boat, dark oak texture, small star on the hull"), /boat, an unfinished wooden boat/);
   assert.match(yaz("the heavy steel axe", "a large, arm-long tool with a dark steel blade and a worn handle"), /, arm-long tool/);
 });
 
