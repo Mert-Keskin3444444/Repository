@@ -4602,7 +4602,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const konusanlar = konusanlariKur(ham.slice(0, sahneSayisi), karakter, ikinci && oteki);
   const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya, karakter, ham.map((x) => yanAdiAl(x.prompt, x.konusan)), [karakter, ikinci?.cumle, esya?.cumle, ...(ucuncu ? [ucuncu.cumle] : [])].join(" "));
   ham.slice(0, sahneSayisi).forEach((x, i) => { x.prompt = yerlesimsiz(yonDuzelt(istek ? x.prompt : yonEkle(x.prompt, yerler[i] || dunya), yerler[i] || dunya), dunya, !i && !istek && !yerler[i]); });
-  if (!istek) ham.slice(0, sahneSayisi).forEach((x) => { x.prompt = canliKadraj(x.prompt, esyaKonusu(konu, null), karakter, [p?.ikinci?.ad, p?.ucuncu?.ad].map((a) => tekSatir(a).replace(/^the\s+/i, ""))); });
+  if (!istek) ham.slice(0, sahneSayisi).forEach((x) => { x.prompt = canliKadraj(x.prompt, esyaKonusu(konu, null), karakter, [p?.ikinci?.ad, p?.ucuncu?.ad].map(kisiAdi)); });
   const sahneKur = () => ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
     eylem: x.prompt,
