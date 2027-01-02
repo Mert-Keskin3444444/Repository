@@ -2857,7 +2857,8 @@ def anilmayan_esya(metin: str) -> str:
             i, ilk_yer, onceki, son_olay, gecti, arada = i + 1, ilk_yer + 1, True, c[i + 1], True, []
             continue
         for kalip, neler in _ES_ESYA:          # "Tears fall on the paper" (mektup), "She cuts the last thread" (dikilen ceket): eşya o sahnede çizilmiyordu
-            if re.fullmatch(neler, bas) and not re.search(rf"\b{re.escape(bas)}\b", " ".join(c[i:]), re.I) and (gecti or kalip.startswith(("sleeve", "sole"))) and (ikisi := next(((k, m) for k in (
+            # "a small metal letter shaped like a leaf" (Mainz'da basımevi, 255. tur): soyulan kâğıt dizgi harfi değildir
+            if re.fullmatch(neler, bas) and not (kalip.startswith("paper") and re.search(r"\b(?:metal|lead|brass|iron|wooden|bronze|copper|stone|tin|neon)\b", tarif, re.I)) and not re.search(rf"\b{re.escape(bas)}\b", " ".join(c[i:]), re.I) and (gecti or kalip.startswith(("sleeve", "sole"))) and (ikisi := next(((k, m) for k in (
                     [i] if kalip.startswith("paper") else range(i, len(c))) if c[k] not in ortak and (m := re.search(
                     rf"\bthe\s+((?:(?:last|first|second|third|other|missing|torn|loose|left|right|new|heavy|folded|old)\s+)?)({kalip})\b(?!\s+off?\b|['’-])", c[k], re.I))), None)):
                 k, m = ikisi

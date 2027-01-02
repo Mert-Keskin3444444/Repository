@@ -1888,6 +1888,15 @@ def yerinde_anlam(metin: str) -> str:
                 x, gelen = f"{x[:m.start()]}{m[1]} the {ad} {m[2] or ''}by its {m[3]}{x[m.end():]}", True
             if ad and re.search(r"\bglass\b", tarif) and re.search(r"\bfurnace\b", metin, re.I) and not any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", z) for z in c if _olay_mi(z, ortak)):
                 x = re.sub(r"\bthe\s+stem\b(?=\s+(?:bends|sags|droops|twists|leans|cracks)\b)", "the hot glass stem", x)
+            # 255. tur: "lowering the jug on its rope" (sarnıçtaki tilki; ip tilkinin sanılıyordu), "and blows, his cheeks swelling" (bakır boru), "It lifts off over the waves" (pelikan)
+            if ad and re.search(rf"\b{re.escape(ad.split()[-1])}\b", x):
+                x = re.sub(rf"\b({re.escape(ad.split()[-1])}\s+(?:(?:down|up|slowly|back)\s+)?)(?:on|by|from)\s+its\s+(?:long\s+)?(rope|chain|cord|string)\b", r"\1on a long \2", x)
+            if re.search(r"\b(?:horn|flute|trumpet|whistle|trombone|bugle|clarinet|ocarina|conch|bagpipes?|saxophone|oboe|recorder|ney)$", ad or "") and not any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", z) for z in c[:n + 1] if _olay_mi(z, ortak)):
+                y = re.sub(r"\b(blows)(?=,|\s+and\b|\s+(?:again|once|hard|harder|softly)\b|\.)", rf"\1 into the {ad}", x, count=1)
+                x, gelen = y, gelen or y != x
+            if hayvanim and re.search(rf"\b(?:{'|'.join(_KUS_ADI)})\b", hayvanim[0]) and not re.search(r"\b(?:kite|plane|airplane|balloon|drone|helicopter|glider|rocket|lantern|feather|hat|umbrella)\b", f"{ad} {x}"):
+                y = re.sub(r"^It\s+(?=(?:lifts\s+off|takes\s+off|takes\s+to\s+the\s+(?:air|sky)|flies|soars|flaps|glides)\b)", f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} ", x)
+                x, hayvanli = y, hayvanli or y != x
             # 254. tur: "She has it by the green band" (uçan şapka), "He goes in" (sele kapılan dana), "He reads the line twice" (gözlemevi), "It sinks" (terazi), "gives it back to him" (boynuz yay), "touches the rims together" (iki fincan)
             if ad and (m := re.match(r"(He|She|The\s+[a-z]+(?:\s+[a-z]+)?)\s+(?:has|has\s+got|gets)\s+it\s+by\s+the\s+((?:[a-z]+\s+)?([a-z]+))(?=[.,])", x)) and re.search(rf"\b{m[3]}\b", tarif):
                 x, gelen = f"{m[1]} holds the {ad} by its {m[2]}{x[m.end():]}", True
@@ -1916,7 +1925,7 @@ def yerinde_anlam(metin: str) -> str:
                 if re.fullmatch(r"piano|organ|harpsichord|accordion", calgi[0]):
                     y = re.sub(r"^One\s+note\.", f"{o_} presses one key of the {ad}.", y)
                 elif re.search(r"horn|trumpet|flute|pipe|bugle|trombone|saxophone|clarinet", calgi[0]):
-                    y = re.sub(r"^(?:The|One|A)\s+(?:(?:first|long|deep|low)\s+)?note\s+(?:goes|rolls|runs|travels|flies|walks|floats)\s+(?:down\s+|out\s+|up\s+)?(?:into|over|across|through)\s+(the\s+[a-z]+)\b[^.]*(?=\.)", rf"{o_} blows the {ad} toward \1", y)
+                    y = re.sub(r"^(?:The|One|A)\s+(?:(?:first|long|deep|low)\s+)?note\s+(?:goes|rolls|runs|travels|flies|walks|floats)\s+(?:down\s+|out\s+|up\s+)?(?:into|over|across|through)\s+(the\s+(?:(?:white|green|dark|quiet|empty|misty|snowy|frozen|sleeping|deep|wide|open|long|silent)\s+)?[a-z]+)\b[^.]*(?=\.)", rf"{o_} blows the {ad} toward \1", y)
                 y = re.sub(r"\b(he|she)\s+plays\s+with\s+(the|his|her)\s+(?=[a-z]+\s+(?:leaning|resting|lying|still)\b)", rf"\1 plays the {ad} with \2 ", y)
                 x, gelen = y, gelen or y != x
             if oyuncak_robot:          # "One bottle cap too few", "The screwdriver is bigger than the patient", "It rolls to the edge of the desk" (oyuncak robot, 229. tur)

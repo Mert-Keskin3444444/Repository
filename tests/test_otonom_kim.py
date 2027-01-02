@@ -4148,3 +4148,20 @@ def test_yayi_geri_alan_torun_ve_kurdelesinden_tutulan_sapka():
     film = f"{bas} {hala} {sapka} The hat floats in the river. He goes in. ||| {bas} {hala} {sapka} He has it by the green band. His aunt pulls the rope, and it goes tight as a bar."
     son = cizilir(film)
     assert "He wades into the river." in son and "He holds the hat by its green band." in son and "as a bar" not in son
+
+
+def test_sarnica_inen_testi_ve_dizgi_harfi():
+    """255. tur: testinin ipi tilkinin sanılıyor, soyulan baskı kâğıdı "metal harf" oluyor, "the white valley" yarım kalıyordu."""
+    bas = "A man in his mid-twenties, short twists, wearing a white linen shirt. The desert citadel has an old cistern on the right."
+    tilki, testi = "Second character: the fox, a small sand-coloured fox with huge ears.", "Key object: the jug, a round clay jug with a rope handle."
+    film = f"{bas} {tilki} {testi} The fox runs from the cistern. ||| {bas} {tilki} {testi} The man lies flat at the edge of the cistern, lowering the jug on its rope into the dark. Two small eyes shine."
+    assert "lowering the jug on a long rope into the dark" in cizilir(film)
+    bas = "A boy of eleven, tangled brown hair, wearing a coarse brown linen shirt. The printing workshop in Mainz has a heavy wooden press."
+    usta, harf = "Second character: the printer, a stern man of fifty-five, wearing a dark robe.", "Key object: the letter, a small metal letter shaped like a leaf."
+    film = f"{bas} {usta} {harf} The boy lifts the metal letter. ||| {bas} {usta} {harf} The printer peels the sheet away, holding it up to the candle."
+    assert "peels the sheet away" in cizilir(film)
+    bas = "An old man of seventy-six, a long white beard, wearing a saffron cotton robe. The cliffside monastery in Ladakh has a low altar."
+    boru = "Key object: the horn, a long copper horn with silver rings."
+    film = f"{bas} {boru} He lifts the horn. ||| {bas} {boru} He draws a slow breath and blows, his cheeks swelling. ||| {bas} {boru} He blows the horn. A deep note rolls out over the white valley, shaking the lamps."
+    son = cizilir(film)
+    assert "blows into the horn, his cheeks swelling" in son and "toward the white valley." in son
