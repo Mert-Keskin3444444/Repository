@@ -800,3 +800,16 @@ test("yalnız resimde görünen kişi, resmin tarifinde kendi yüzü ve giysisiy
   for (const x of ["Kız padişahın resmini yapar.", "Adam boynundaki eski fotoğrafa bakar.", "Çocuk tablodaki kadına gülümser."]) assert.match(istek(x), /kimi gösterdiğini söyler/, x);
   for (const x of ["Fotoğrafçı tepeye tırmanır.", "Kız fotoğraf makinesini kırar.", "Resmi kıyafetli adam koşar."]) assert.doesNotMatch(istek(x), /kimi gösterdiğini söyler/, x);
 });
+
+test("çekimdeki 'both of them' kahramanla o sahnede tanınan yan kişidir; üçüncü kişi sahneye eklenmez (denetim, 2 Ocak)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const hasta = { ad: "the patient", tarif: "an old man of about eighty, thin white hair, wearing a hospital gown and striped socks" }, cerrah = { ad: "the surgeon", tarif: "a tall man of about fifty, grey hair, wearing green scrubs and a surgical cap" };
+  bak("A woman of thirty-one with black curly hair, wearing a white nurse uniform", [hasta, cerrah], {
+    "The old man rolls his drip stand down the corridor. She takes his hand. A medium wide shot captures both of them, slowly pushing in.": "2",
+    "The surgeon pulls off his cap. She laughs. A medium shot holds the two of them, handheld.": "3",
+    "The surgeon claps for the patient. A medium wide shot captures both of them, slowly pushing in.": "23",
+    "She hugs both of them. A medium wide shot, slowly pushing in.": "23",
+  });
+  const porsuk = { ad: "the badger", tarif: "a big badger with a white stripe and round spectacles" }, bocek = { ad: "the firefly", tarif: "a tiny firefly with a bright yellow light" };
+  bak("A hedgehog, small and round, with brown spines and a wet black nose", [porsuk, bocek], { "The badger comes out with a leaf on his head. A medium wide shot captures both of them, handheld.": "2", "The firefly blinks in the lantern. The badger bows.": "23" });
+});

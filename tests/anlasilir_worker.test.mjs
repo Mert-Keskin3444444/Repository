@@ -3797,7 +3797,8 @@ test("321. deneme: telefonda görünen kişi odada durmaz, ekranın içindedir; 
   const SON = " Medium wide shot, 50mm lens, eye-level, push-in, him and the old man both whole in the frame.";
   const y = ekrandakiKisi(`He holds the smartphone. The old man appears on the screen through a video call. A thin haze hangs.${SON}`, ["old man"], "his");
   assert.match(y, /through a video call\. Only the old man's head and shoulders show, small, inside the lit smartphone screen\. A thin haze/);
-  assert.match(y, /Over-the-shoulder medium shot from behind him, [^.]*the lit smartphone screen clear in the middle of the frame with the old man inside it/);
+  assert.match(y, /Over-the-shoulder medium shot from behind him, [^.]*the lit smartphone screen clear in the middle of the frame with the old man inside it\./);
+  assert.doesNotMatch(y, /face in the foreground/); // omzun üstünden görünen yüz ayrıca istenince aynı kişi iki kez çiziliyordu (denetim, 2 Ocak)
   assert.doesNotMatch(y, /both whole/);
   assert.match(ekrandakiKisi(`She sits on the sofa. The grandson smiles at her from the tablet screen.${SON}`, ["the grandson"], "her"), /inside the lit tablet screen\. Over-the-shoulder medium shot from behind her/);
   assert.match(ekrandakiKisi(`He lifts the phone. The mother's tired face fills the screen.${SON}`, ["the mother"], "his"), /Only the mother's head and shoulders/);
