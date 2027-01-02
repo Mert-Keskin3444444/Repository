@@ -450,3 +450,10 @@ test("organ, diş, tırnak, bayram ve ilkler soruları cevabını bulur; köpeğ
   }
   for (const soru of ["köpeklerin kaç dişi var", "sevgililer neden ayrılır", "babamın evrimi"]) assert.ok(!soruBilgisi(soru)?.cevap, soru);
 });
+
+test("inme nasıl sorulursa sorulsun tanınır; soğuktan uyuşma ve düşmeyen ateş kendi cevabını alır (69. paket)", () => {
+  for (const soru of ["inme nedir", "inme nasıl anlaşılır", "inme belirtileri", "inme belirtileri nelerdir", "felç belirtileri", "kalp krizi belirtileri nelerdir", "ateş neden düşmez", "yüksek ateş neden olur", "parmaklar neden uyuşur"]) { const b = soruBilgisi(soru); assert.match(b?.cevap ?? "", /112 aranır/, soru); assert.ok(b.cevap.length <= 240 && b.goster.length <= 260, soru); }
+  for (const soru of ["soğuktan parmaklar neden uyuşur", "soğukta eller neden uyuşur", "kışın ayaklar neden uyuşur"]) assert.match(soruBilgisi(soru)?.cevap ?? "", /^Vücut önce kalbi/, soru);
+  assert.match(soruBilgisi("ateş neden yanar").cevap, /^Alev/);
+  for (const soru of ["uçaktan inme nasıl olur", "ateşi düşmeyen çocuk", "aşk belirtileri", "bir kadında inme belirtileri başladı"]) assert.ok(!soruBilgisi(soru)?.cevap, soru);
+});
