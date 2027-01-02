@@ -425,6 +425,14 @@ test("sarıklı çağda yetişkin erkek başı açık gezmez, yeniçeri ak keçe
   assert.match(cagGorunumu("kral arthur ve kılıç"), /loose gray wool tunic/);
 });
 
+test("85. paket: kadınları örtülü gezen çağda yetişkin kadın başı açık çizilmez; çocuk, kraliçe, Avrupalı ve bugünün kadını değişmez", () => {
+  const k = (konu, karakter) => cagaUygun({ karakter, dunya: "A stone street.", sahneler: [{ prompt: "She walks." }] }, konu).karakter;
+  assert.match(k("1900 istanbul sokaklarında bir kadın", "A woman in her early 30s, slender, long dark hair, wearing a gray coat"), /^A woman in her early 30s in a light white headscarf, slender/);
+  assert.match(k("eski istanbul'da simit satan kadın", "An elderly woman with a lined face, wearing a brown dress"), /^An elderly woman in a light white headscarf with/);
+  for (const [konu, tarif] of [["1900 istanbul sokaklarında bir kız", "A 9-year-old girl with braided hair, in a blue dress"], ["1900 istanbul sokaklarında bir kadın", "A woman in her 40s, a French queen in a silk gown"], ["1900 istanbul sokaklarında bir kadın", "A woman in her 30s, an English traveler in a straw-colored coat"], ["1900 istanbul sokaklarında bir kadın", "A woman in her 40s with a thin veil over her hair"], ["parkta oturan kadın", "A woman in her 30s, slender, in a red coat"], ["kral arthur ve kılıç", "A woman in her 30s, slender, in a red cloak"], ["1950'lerde istanbul'da bir kadın", "A woman in her 30s, slender, in a red coat"]])
+    assert.doesNotMatch(k(konu, tarif), /headscarf/, `${konu} ${tarif}`);
+});
+
 test("84. paket: buluş filmi kendi yılında geçer, yılı konuda yazmasa da bugünün eşyası çıkar", () => {
   for (const [konu, yil] of [["asansörün icadı", 1854], ["samuraylar kimdi", 1600], ["vikingler boynuzlu miğfer takar mıydı", 1000], ["mumyanın laneti", 1922], ["türkiye'nin ilk arabası", 1961], ["ilk türk filmi", 1914], ["mikrofonun icadı", 1878], ["istanbul nasıl fethedildi", 1453], ["Uzaya çıkan ilk insan", 1961], ["ilk cep telefonu", null], ["ilk e-posta", 1971], ["tutankamon'un mezarı", 1922], ["konservenin icadı", 1810], ["mumun icadı", 0], ["ampulün icadı", 1879], ["ateşin keşfi", 0], ["ilk aşk", null], ["asansörde kalan adam", null]]) assert.equal(cagYili(konu), yil, konu);
   const p = { karakter: "a young man with short brown hair, in a gray wool tunic and brown leather shoes", dunya: "A workshop with an electric lamp.", sahneler: [{ prompt: "He opens a zipped plastic bag under a light bulb." }] };

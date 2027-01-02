@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { bilgiSorulari, olayIstegi, basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soylenmeyenAd, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soruSatirlari, yalnizSoru } from "../video/telegram/soru.js";
+import { anilmayanBulus, bilgiSorulari, olayIstegi, basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soylenmeyenAd, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soruSatirlari, yalnizSoru } from "../video/telegram/soru.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `soru_worker_${process.pid}.mjs`);
@@ -615,4 +615,11 @@ test("84. paket: buluş ve ilk olan şey kendi gerçek tarihini anlatır, hikây
 test("85. paket: ilk yerli otomobil, ilk Türk filmi, zımba ve mikrofon kendi tarihini anlatır", () => {
   for (const [konu, soz] of [["ilk türk otomobili", /Eskişehir/], ["devrim arabası", /benzini/], ["ilk türk filmi", /Uzkınay/], ["zımbanın icadı", /McGill/], ["mikrofonu kim buldu", /Hughes/], ["ilk mektup pulu", /1840/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
   for (const konu of ["devrim", "ilk arabam", "mikrofondan korkan çocuk", "zımbayla oynayan kedi", "ilk filmi çeken kız"]) assert.equal(soruBilgisi(konu), null, konu);
+});
+
+test("85. paket: buluş filminin sözleri bulunan şeyi adıyla anar (378. deneme, çay poşeti)", () => {
+  const ad = (konu, ...soz) => anilmayanBulus(konu, soruFilmi(konu), soz);
+  for (const [konu, soz] of [["çay poşetinin icadı", "Küçük ipek kese doğrudan sıcak suya atıldı."], ["ilk cep telefonu", "Adam sokakta rakibini aradı."], ["ateşin bulunuşu", "Kıvılcım kuru otu tutuşturdu."]]) assert.ok(ad(konu, soz), konu);
+  for (const [konu, soz] of [["çay poşetinin icadı", "Çay poşeti bu yanlışlıktan doğdu."], ["ilk cep telefonu", "İlk cep telefonu bir kilodan ağırdı."], ["ekmeğin tarihi", "Ekmek tarımdan önce vardı."], ["çayın keşfi", "Çay yaprağı suya düştü."], ["telefonu kim buldu", "Ses tele geçti."], ["gökyüzü neden mavi", "Işık saçılır."], ["ilk aşk", "Kız bekledi."]]) assert.equal(ad(konu, soz), "", konu);
+  assert.match(soruSatiri(soruBilgisi("çay poşetinin icadı")), /herkesin bildiği adıyla anar/);
 });
