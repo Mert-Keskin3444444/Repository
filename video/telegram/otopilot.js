@@ -58,6 +58,11 @@ const yaz = (o, k, v) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v));
 const DENEME_HAK = 6, DENEME_GUNLUK = 10, POD_VIDEO = 2;
 const DISI = "deneme_disi";
 const DENEME_TARZLARI = Object.keys(DENEME_KONUSU); // saatlere sırayla dağılır, bitince baştan
+/** Podun takımı: adet kadar film, sonuncusu saatin kendi tarzında, öncekiler ondan önceki saatlerin; arka arkaya iki film aynı tarzda olmasın (takimliAyar). */
+const denemeTakimi = (saatler, saat, adet) => {
+  const i = Math.max(0, saatler.indexOf(saat)) + DENEME_HAK * DENEME_TARZLARI.length; // geriye sayarken eksiye düşmesin
+  return DENEME_TAKIMI + Array.from({ length: Math.max(1, adet) }, (_, k) => DENEME_TARZLARI[(i - k) % DENEME_TARZLARI.length]).reverse().join(",");
+};
 const denemeSaatleri = (env) => {
   const l = String(env.DENEME_SAATLERI || "").split(",").map((s) => s.trim()).filter((s) => /^(\d{4}-\d\d-\d\d )?([01]\d|2[0-3]):[0-5]\d$/.test(s));
   return { saatler: l.filter((s) => s.length === 5).slice(0, DENEME_HAK), ek: l.filter((s) => s.startsWith(`${gun()} `)).map((s) => s.slice(11)) };
@@ -550,7 +555,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   // Önce kayıt: tur yarıda kalırsa 15 dakika sonra ikinci pod açılmasın.
   const deneme = d.deneme + 1, sonra = { deneme, son: simdi, pay, verilen: d.verilen + pay };
   await kaydet({ ...sonra, acilamadi: false });
-  if (yeni || ayar.deneme) await uretimTakimi(o, ayar.deneme ? `${DENEME_TAKIMI}${DENEME_TARZLARI[Math.max(0, ayar.saatler.indexOf(seans.ad)) % DENEME_TARZLARI.length]}` : ayar.takim);
+  if (yeni || ayar.deneme) await uretimTakimi(o, ayar.deneme ? denemeTakimi(ayar.saatler, seans.ad, yeni) : ayar.takim);
   await Promise.all([env.CHAT_MEMORY.put("otofabrika_kalan", String(yeni)), env.CHAT_MEMORY.put("otofabrika_mode", yeni ? "on" : "off")]);
   if (ayar.deneme) {
     await yaz(o, DISI, denemeDisi);
