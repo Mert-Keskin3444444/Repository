@@ -31,7 +31,7 @@ _SAHIPSIZ = re.compile(r"^(?:Suddenly,?\s+)?An?\s+(?P<sifat>(?:(?!(?:of|and|robo
 _ONUN_PARCASI = re.compile(r"^Its\s+(?=(?:[a-z-]+\s+){0,2}?(?:arms?|paws?|tail|head|ears?|eyes?|nose|snout|muzzle|wings?|beak|claws?|talons|trunk|fur|wheels?|antennas?|antennae|camera|lens|screen|legs?|hooves|hoof|horns?|antlers|mane|"
                            r"whiskers|jaws|teeth|neck|body|back|gripper|fins?|flippers?|feathers)\b)")
 _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does|Do|Did|Has)\b[^.!?]*\?|"          # "Who keeps stealing the fish?"
-                     r"(?:(?:The\s+)?(?:Days|Weeks|Months|Years|Hours|Seasons|Winters)\s+(?:pass|go|fly|slip)(?:\s+by)?|[\w-]+\s+(?:hundred\s+|thousand\s+)?(?:days|weeks|months|years|hours|minutes)\s+(?:later|pass|go\s+by))[.!]|"
+                     r"(?:(?:The\s+)?(?:Days|Weeks|Months|Years|Hours|Seasons|Winters)\s+(?:pass|go|fly|slip)(?:\s+by)?(?:\s+(?:in|with|like|to)\b[^.!?|]*)?|[\w-]+\s+(?:hundred\s+|thousand\s+)?(?:days|weeks|months|years|hours|minutes)\s+(?:later|pass|go\s+by))[.!]|"
                      r"[^.!?|]*\b(?:did\s+not|didn['’]t)\s+(?:survive|make\s+it|come\s+back|return|wake\s+up)\b[^.!?]*[.!]|"          # "The mare did not survive the night": kareye ikinci bir at çiziyordu
                      r"Sparks\s+[^.!?]*\b(?:from|off)\s+(?:the|his|her)\s+(?:whetstone|sharpening\s+stone|(?:hand\s+|wood\s+)?plane|sandpaper|chisel|wood|planks?)[.!]|"          # elde bilenen keski kıvılcım saçmaz; oğlan ejderha başına kıvılcım saçan demir tutuyordu (Viking tersanesi, 2 Ocak provası)
                      r"(?:What\s+comes\s+out|It|That|The\s+(?:[\w-]+\s+)?(?:sound|noise|note|voice|melody|song|tune|music))\s+(?:sounds?|smells?|tastes?)\s+like\s+[^.!?]+[.!]|"          # "What comes out sounds like a cat in a washing machine"
@@ -528,6 +528,9 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 257. tur: "crossing his arms, daring anyone to ask" (Timbuktu), "counts his face with her fingertips: forehead, nose, chin" (Kapadokya)
+    (r",\s+(?:as\s+if\s+)?daring\s+(?:anyone|anybody|someone|the\s+(?:world|others?))\s+to\s+[^.,;]+(?=[.,;])", ""),
+    (r"\bcounts\s+(his|her)\s+face\s+with\b", r"touches \1 face with"),
     # 245. tur: "a thousand hands are waving white handkerchiefs" (Viyana 1824): kareye kopuk eller giriyordu
     (r"\b(?:an?\s+(?:hundred|thousand|dozen|sea\s+of|forest\s+of)|(?:hundreds|thousands|dozens)\s+of|countless)\s+hands\s+(?=(?:are\s+)?(?:wav|clap|ris|reach|applaud)(?:e|ing)?\b)", "people in the crowd "),
     # 243. tur (enkazda köpek, demiryolunda kız, Viyana'da hamur, sörf tahtası, org borusu, parfümcü, Ren 1350, balina gemisi 1840)
@@ -668,6 +671,23 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\s+and\s+has\s+the\s+(window|sky|lamp|moon)\s+in\s+it(?=\.)", r" and shines in the light of the \1"),
     (r"\bsees\s+the\s+fly(?=\.)", "sees a fly on the wet paint"),
     (r",?\s+and\s+the\s+[a-z]+\s+looks?\s+at\s+(?:nobody|no\s+one)(?=\.)", ""),
+    # "Pigeons explode from the rafters" (buharlı makine, 260. tur): patlama çiziliyordu; "both of them freeze" (Masai köyü): buz kesmiş insan
+    (r"\b((?:[Pp]igeons|[Dd]oves|[Bb]irds|sparrows|crows|gulls|seagulls|ducks|geese|starlings|swallows|bats)\s+)explode\s+(?=(?:from|off|out\s+of|into|up)\b)", r"\1fly up "),
+    (r"\b(fly\s+up)\s+up\b", r"\1"),
+    (r"\b((?:both|all|the\s+(?:two|three))\s+of\s+them|they|They)\s+freeze(?=\.|,|\s+(?:in\s+place|where|at\s+once|mid))", r"\1 stand still"),
+    (r"^The\s+(grass|brush|reeds|bushes)\s+closes?,\s+and\s+nothing\s+moves(?=\.)", r"The tall \1 is still"),
+    # "He explodes forward" (koşucu, 261. tur): patlama; "flies out of it": havada uçan koşucu; "stand black against a red glow" (Pompeii); "Water answers from below" (çöl kalesi)
+    (r"\b(He|She|he|she)\s+explodes\s+(forward|ahead|out\s+of\s+the\s+blocks|off\s+the\s+line|into\s+a\s+(?:run|sprint))(?=[.,;]|\s+and\b)", lambda m: f"{m[1]} sprints {m[2] if not m[2].startswith('into') else 'forward'}"),
+    (r"\b(leans\s+into\s+the\s+(?:bend|curve|turn|corner)\s+and)\s+flies\s+out\s+of\s+it\b", r"\1 races out of it"),
+    (r"\b(stand|stands|standing)\s+black\s+against\b", r"\1 dark against"),
+    (r"^Water\s+(?:answers|replies|whispers)\s+(?:from\s+)?(?:far\s+)?(?:below|down\s+there|underneath)(?=\.)", "Dark water glints far below in the hole"),
+    (r"\b(They|they)\s+push\s+down\s+the\s+((?:[a-z]+\s+)?(?:street|lane|road|alley|path|corridor))\b", r"\1 hurry down the \2"),
+    (r"\bpulling\s+until\s+the\s+(buckle|strap|belt)\s+bites\b", r"pulling the \1 tight"),
+    (r"\buntil\s+an?\s+((?:orange|yellow|red)\s+life\s+(?:jacket|vest))\s+breaks\s+the\s+surface\b", r"until a person in an \1 comes up out of the water"),
+    (r"\ban\s+(yellow|red)\s+(life\s+(?:jacket|vest)\s+comes)\b", r"a \1 \2"),
+    (r",?\s+instead\s+of\s+(?:an?|the|his|her)\s+(?:[a-z]+\s+)?[a-z]+(?=[.,;]|\s+and\b)", ""),          # "lifts out a bundle of letters instead of a violin" (Venedik): keman da çiziliyordu
+    (r",\s+and\s+(?:nobody|no\s+one)\s+(?:moves|stops|touches|disturbs|notices|answers|claps|speaks|minds|objects|wakes)\b(?!\s+(?:but|except))[^.,;]*(?=\.)", ""),
+    (r",\s+and\s+(?:nobody|no\s+one)\s+(?:comes|walks|steps|is)\s+(?:in|there|inside)(?=\.)", ""),          # "looks up at the door as the bell rings, and nobody comes in" (berber, 259. tur)
     (r"^On\s+the\s+(front|back|cover|label)\s+(he|she)\s+has\s+written\b[^.]*(?=\.)", lambda m: f"{m[2].capitalize()} has written a few words on the {m[1]}"),
     (r",\s+as\s+(?:he|she)\s+has\s+done\s+(?:every|since|for|all)\s+[^,.]*(?=[,.])", ""),
     (r"\bthe\s+(?:face|side)\s+(?:that\s+)?it\s+(?:does\s+not|never)\s+shows?\s+[^,.]*(?=[,.])", "its lower side"),
@@ -754,7 +774,8 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\bthe\s+summer\s+runs\s+down\s+(?=(?:his|her)\b)", "the sweet juice drips down "),
     (r",?\s+and\s+(?:the\s+[a-z]+|he|she)\s+has\s+(?:already\s+)?dropped\s+it\s+(?:once|twice)(?:\s+already)?(?=\.)", ""),
     (r",?\s+and\s+the\s+[a-z]+\s+ha(?:ve|s)\s+sat\s+down\s+with\s+(?:it|him|her)(?=\.)", ""),
-    (r",\s+left,\s+right(?:,\s+left,\s+right)?(?:,\s+(?=and\b)|(?=\.))", " "),
+    (r",\s+left,\s+right(?:,\s+left,\s+right)?,\s+(?=and\b)", " "),
+    (r",\s+left,\s+right(?:,\s+left,\s+right)?(?=\.)", ""),
     (r"\s*,?\s+and\s+take\s+the\s+light\s+with\s+them(?:\s+each\s+time)?(?=\.)", ""),
     (r"\ban?\s+([a-z]+)\s+(?:that\s+is\s+)?(?:thinner|finer)\s+than\s+(?:the\s+)?(?:silence|an?\s+hair|an?\s+breath)(?=[,.])", r"a very thin \1"),
     (r"\s+as\s+one\s+(?:closes|shuts|holds|lifts|covers|carries|strokes|touches)\s+[^.,;]*(?=[.,;])", ""),

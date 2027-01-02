@@ -2093,7 +2093,7 @@ def test_altmis_alti_ve_altmis_yedinci_tur():
     son = cizilir(f"{yagmurcu} Second character: {bilgin} Third character: {esek} {davul} The old man beats the drum. The scientist shakes her head. The donkey pricks up its ears. |||"
                   f" {yagmurcu} He holds it out to her. She laughs. ||| {yagmurcu} Now they both beat it. It brays in the rhythm. |||"
                   f" {yagmurcu} {davul} The first drop hits her glasses. The second hits the drum. They drink the sky.").split(" ||| ")
-    assert "He holds the drum out to her." in son[1] and "they both beat the drum. The donkey brays" in son[2] and _kisiler(son[3]) == ["scientist", "donkey"]
+    assert "He holds the drum out to the scientist." in son[1] and "they both beat the drum. The donkey brays" in son[2] and _kisiler(son[3]) == ["scientist", "donkey"]
     nine, torun, yabanci, kapi = ("A Viking grandmother, a woman in her 70s, wearing a brown wool dress and boots. A wooden longhouse.", "the grandson, a boy of eight, wearing a leather tunic, trousers and boots.",
                                   "the stranger, a tall man with a frozen beard, wearing a black cloak, trousers and boots.", "Key object: the door, a heavy oak door.")
     son = cizilir(f"{nine} Second character: {torun} Someone knocks. The grandson hides behind her skirt. |||"
@@ -3136,7 +3136,7 @@ def test_sahne_basindaki_it_ana_esyaysa_da_adini_alir():
     usta = "A glass blower, a woman in her 40s with burned forearms, wearing a leather apron over a grey shirt. A dark workshop."
     cirak = "Second character: the apprentice, a teenage boy with long hair, wearing a linen shirt."
     son = cizilir(f"{usta} {cirak} Key object: the pipe, a long iron blowpipe. The woman turns the pipe in the fire. Medium wide shot. ||| {usta} {cirak} She holds it out to him. Medium wide shot.").split(" ||| ")
-    assert "She holds the pipe out to him." in son[1]
+    assert "She holds the pipe out to the apprentice." in son[1]          # "him" de sahnede ilk kez anılan çıraktır, adını alır (ilk_onu)
 
 
 def test_kalkan_ucak_adiyla_yazilir():

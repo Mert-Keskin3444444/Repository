@@ -48,7 +48,7 @@ Aşağıdaki adımlarda kullanıcıyı **asla** bloklayıp bekletme:
 - Canlı dal `feat/evrim-motoru`'dur, `main` değil: dallar ondan çıkar, PR'lar ona açılır. Bot bu dala birleşince kendiliğinden yayına girer, pod kodu açılışta bu daldan çeker.
 - PR açıkken dal ilerlediyse `git fetch origin feat/evrim-motoru && git merge origin/feat/evrim-motoru` ile çöz ve push et. Çakışmayı kullanıcıya sormadan çöz.
 - **Birleştirme sırası tek elde:** Mert'in 28 Aralık'taki isteğiyle PR'ları "Denetle ve düzelt tüm kod hatalarını" thread'i okur ve birleştirir. PR'ını yeşile getir, taslak bırakma, gövdesine neyi neden değiştirdiğini yaz ve bırak; kendin birleştirme.
-- **Birleştirmenin durduğu anlar:** üretim podu (`mert-engine*`) açıkken hiçbir PR; 09:00, 12:00, 15:00, 18:00, 21:00 ve 23:00 (Türkiye) denemelerinden 10 dakika önce, deneme podu açılana kadar `video/telegram` PR'ları.
+- **Birleştirmenin durduğu anlar:** üretim podu (`mert-engine*`) açıkken hiçbir PR; 09:00, 12:00, 15:00, 18:00, 21:00 ve 23:00 (Türkiye) denemelerinden 10 dakika önce, deneme podu açılana kadar `video/telegram` PR'ları. Boş A40 bulunamadığı için pod 15 dakikada açılmadıysa beklenmez, birleştirilir: bot her 15 dakikada tek istekle yeniden dener.
 - Aynı dosyada açık başka PR var mı diye önce bak (`gh api "repos/<sahip>/<depo>/pulls?state=open"`), varsa onun üstüne kur.
 
 ## 6. Branch Adlandırma

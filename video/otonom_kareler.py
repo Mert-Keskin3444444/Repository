@@ -780,6 +780,8 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = re.sub(r",?\s+as\s+(?:if|though)\s+(?:at|to|for|with|from)\s+(?:an?|the|his|her)\s+[^.,;!?|]+(?=[.,;!?])", "", metin)
     # "He covers the open box with both hands as if it were a bird", "as if the devil were behind him" (müzik kutusu, 209. tur): benzetilen kuş da şeytan da kareye girer
     metin = _SANKI.sub("", metin)
+    # "folding the edges slowly, as if tucking in a child", "the fish darkens, as if slipping underwater" (ayakkabı tamircisi, kürek, 256-257. tur): çocuk da su da karede yoktur; "as if listening" duruşu anlatır, kalır
+    metin = re.sub(r",?\s+as\s+(?:if|though)\s+[a-z]+ing\s+(?:(?:[a-z]+\s+)?under\s?water|(?:(?:in|up|down|away|off|on|out|for|to|at|over|under|with)\s+)?(?:an?|the|his|her|its|it)\b)[^.,;!?|]*(?=[.,;!?])", "", metin)
     # "opens the book the way you open a door to a sleeping child", "though she could not hold a cat", "A finger the size of a sausage" (ciltçi, şahin, İskenderiye, 221. tur): çocuk, kedi ve sosis kareye giriyordu
     metin = _NASIL_ACAR.sub("", metin)
     metin = _SIGACAK.sub(r"very \1", metin)
@@ -1949,7 +1951,7 @@ def tek_orgu(metin: str) -> str:
 
 
 # Çiftçi şapkasını havaya atarken başında ikinci bir şapka kaldı (28 Aralık): tarif onu her sahnede giydiriyordu.
-_BASLIK_ADI = r"(?:hat|cap|beret|beanie|helmet|bonnet|turban|crown|headscarf)"
+_BASLIK_ADI = r"(?:hat|cap|beret|beanie|helmet|bonnet|turban|crown|headscarf|fez|fedora|skullcap|kalpak)"
 _MONT_ADI = r"(?:coat|overcoat|raincoat|jacket|parka|cloak|cape|scarf|shawl|cardigan|blazer)"
 _AYAK_GIYSI = r"(?:shoes|boots|sandals|slippers|sneakers|heels|loafers|moccasins|clogs|trainers)"
 # "He pulls down his mask and takes a deep breath", "She takes off her glasses and rubs her eyes" (uydurma filmler, 1 Ocak): maske, gözlük ve eldiven tarifte kalıyor, yüzü yine örtülü çiziliyordu
@@ -1998,7 +2000,7 @@ _CIKARIR = re.compile("|".join((
     rf"\b(?:his|her|its|the(?:\s+[\w-]+['’]s)?)\s+(?:[\w-]+\s+){{0,4}}?(?P<g14>{_BASLIK_ADI})\s+(?:floats|drifts|bobs|sinks)\b",
     rf"\b(?:into|from|inside|beside|near|towards?)\s+(?:his|her|its)\s+(?:[\w-]+\s+){{0,3}}?(?P<g15>{_BASLIK_ADI})\s+{_YANINDAKI}",
     # "The cat sleeps ... with the cap beside her paws": kasket başında kaldı (29 Aralık)
-    rf"(?:\bwith|,)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g9>{_BASLIK_ADI})\s+(?:(?:lying|resting|placed|set|laid|left|still)\s+)?{_YANINDAKI}",
+    rf"(?:\bwith|,)\s+(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g9>{_BASLIK_ADI})\s+(?:(?:lying|resting|placed|set|laid|left|still|held|crushed|clutched|crumpled|twisted|gripped|clasped|pressed|tucked|balanced)\s+)?{_YANINDAKI}",          # "his fez crushed in his hands" (Kapadokya, 257. tur)
     rf"\b(?:his|her|its|the)\s+(?:[\w-]+\s+){{0,4}}?(?P<g10>{_BASLIK_ADI})\s+(?:lies|rests|sits|hangs|waits)\s+(?:\w+ly\s+)?{_YANINDAKI}",
     # "He covers the sleeping girl with his coat", "wraps her in his cloak"; "covers his face with his scarf" kendi üstünde kalır
     rf"\b(?:cover|wrap|bundl|swaddl|shelter|shield)(?:e?s|p?ing)?\s+(?:him|her|them|the\s+(?:[\w-]+\s+){{0,3}}?[\w-]+)\s+(?:up\s+)?(?:with|in|under)\s+(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+){{0,4}}?(?P<g11>{_MONT_ADI})\b")), re.I)
@@ -4948,7 +4950,7 @@ _KEL = re.compile(r"\b(?:(shaved|shaven|bald)\s+(?:head|scalp)|head\s+(?:is\s+)?
 
 
 # "A samurai of forty, stocky, black topknot": "the samurai with stocky, black topknot" yazılıyordu
-_BOY_POS = re.compile(r"^(?:(?:stocky|lean|thin|slim|slender|tall|muscular|athletic|heavyset|broad-shouldered|plump|petite|chubby|wiry|burly|sturdy|small),\s+)+", re.I)
+_BOY_POS = re.compile(r"^(?:(?:stocky|lean|thin|slim|slender|tall|muscular|athletic|heavyset|broad-shouldered|plump|petite|chubby|wiry|burly|sturdy|small|freckled|tanned|sunburnt|sunburned|weathered|wrinkled|gaunt|frail|skinny|lanky|stooped),\s+)+", re.I)
 _TOPLU_SAC = re.compile(r"(?:\bwith|\band|,)\s+((?:(?:an?|two|twin)\s+)?(?:(?!(?:and|or|with|of|in|his|her|the|a|an|girl|boy|woman|man|child|kid|face|skin|eyes|build|cheeks|nose|freckles|"
                         r"[\w-]+[- ]old)\b)[\w-]+,?\s+){0,4}?"
                         r"(?:braids?|plaits?|pigtails|ponytail|bun|topknot|bob|mohawk|afro|dreadlocks|cornrows|curls|mullet|(?:crew|pixie|bowl|pageboy|boy)[- ]cut))\b"
@@ -5105,6 +5107,10 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
         (biz if m["kim"].lower() == _ad(bas) else onun).insert(0, f"the {m['giysi']}")
     digeri = _giydikleri(_giyerek(ucuncu), yakin) if ucuncu and _insan(ucuncu) == 1 else []
     degisen = any(re.search(_GIYSI_DEGISIR.format(re.escape(x.split()[-1])), ozel, re.I) for x in biz + onun + digeri)
+    # "The soldier stands in the doorway, his fez crushed in his hands" (Kapadokya, 257. tur): başı açık deniyor, bu cümle fesi yine başına giydiriyordu
+    if not degisen:
+        biz, onun, digeri = ([x for x in liste if x.split()[-1].lower() not in cikan] or liste if (cikan := [y.lower() for y in cikardigi(kim, oteki, ozel) if re.fullmatch(_BASLIK_ADI, y, re.I)]) else liste
+                             for liste, kim, oteki in ((biz, bas, ikinci), (onun, ikinci, bas), (digeri, ucuncu, bas)))
     # Keşişin "wool habit"i tanınmayınca cümle bütünüyle düştü, halatı çeken üç kişiden torun hiç çizilmedi (31 Aralık): giysi yazılamıyorsa kişiler yine sayılır.
     ucu_de, giysisiz = bool(ucuncu) and _insan(ucuncu) == 1, degisen or not biz or not onun
     sayilir = giysisiz or ucu_de and not digeri

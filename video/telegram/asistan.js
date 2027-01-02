@@ -35,7 +35,7 @@ import { parcala } from "./coklu_soz.js";
 import { devamSorusu, geriAlinacak, geriIsleri, yarimEmir } from "./devam_sozu.js";
 import { saatliSoz, saatliYanit, yapmaYaniti } from "./yapma_sozu.js";
 import { bilemedi, dersMetni, dersOku, duzeltildi, duzeltiyor, esi, esYaz, ogren, ogrendigi, yalnizDuzeltme } from "./ogren.js";
-import { anlatilanVideo, niyetBul, niyetIsi, niyetIstemi, niyetOku, sorulacak, yalnizSorar, yanitOlur } from "./niyet.js";
+import { anlami, anlatilanVideo, niyetBul, niyetIsi, niyetIstemi, niyetOku, sohbetSozu, sorulacak, yalnizSorar, yanitOlur } from "./niyet.js";
 import { ayarSozu, gunluVideo } from "./ayar_sozu.js";
 import { dilekle, dilekNotu, dilekSozu } from "./dilek.js";
 import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, konusulanVideo, ONAY_BEKLER, raporIstegi, sozBaglami } from "./is_sozu.js";
@@ -1196,17 +1196,20 @@ const konuSec = (env, metin) =>
     .then((x) => String(x.d?.choices?.[0]?.message?.content || "").trim()).then((c) => (c ? konuOku(c) : null)).catch(() => null);
 
 /**
- * Kodun tanımadığı kısa sözün niyeti: düz söz, "" hiçbiri değilse. Listede olmayan bir şey yazan ya da kodun yakın anlam bulduğu (yakin) söze "hiçbiri" diyen modelin
- * yerine öteki modele de sorulur. Bütün yönergeyi, araçları ve kaydı okuyan sohbet çağrısından önce
+ * Kodun tanımadığı kısa sözün niyeti: seçilen düz sözler, hiçbiri değilse []. Listede olmayan bir şey yazan ya da kodun yakın anlam bulduğu söze (adaylar) "hiçbiri" diyen modelin
+ * yerine öteki modele de sorulur. Kodun hiç yakın bulmadığı bir anlam seçildiyse de sorulur: iki model ayrı şey derse ikisi de döner, hangisi olduğunu Mert söyler ("yavaşsın bugün" → "otopilot açık mı"). Bütün yönergeyi, araçları ve kaydı okuyan sohbet çağrısından önce
  * sorulur: istek dörtte biri kadardır, günlük hak dolarken de sığar; işi yine kod yapar, küçük model iş ya da sayı uyduramaz.
  */
-async function niyetSec(env, metin, yakin) {
+async function niyetSec(env, metin, adaylar) {
+  const secilen = [];
   for (const model of [MODELLER[0][0], MODELLER[1][0]]) {
     const r = await groqSor(env, { model, reasoning_effort: "low", messages: niyetIstemi(metin), temperature: 0, max_completion_tokens: 400 }, KONU_MS).catch(() => null);
-    const cevap = String(r?.d?.choices?.[0]?.message?.content || "").trim(), soz = niyetOku(cevap);
-    if (soz || (/^0/.test(cevap) && !yakin)) return soz;
+    const cevap = String(r?.d?.choices?.[0]?.message?.content || "").trim(), soz = ((x) => (x && yanitOlur(metin, x) ? x : ""))(niyetOku(cevap));
+    if (secilen.length) return soz === secilen[0] ? secilen : sohbetSozu(secilen[0]) ? [] : [secilen[0], sohbetSozu(soz) ? "" : soz];
+    if (soz) secilen.push(soz);
+    if (soz ? adaylar.length || sorulacak(soz, adaylar).length : /^0/.test(cevap) && !adaylar.length) break;
   }
-  return "";
+  return secilen;
 }
 
 async function bak(o, v, d) {
@@ -1522,8 +1525,8 @@ export async function asistanYanitla(o, yazi) {
   // Önceki söze bağlı olmayan kısa sözün anlamı listeden seçtirilir. Hikâye, sohbet ve dünyayı soran söz (0) her zamanki yoldan gider.
   const sondan = onceki.findLast((m) => m.role === "user")?.content, sozSayisi = oz.split(/\s+/).length; // sayı geçen sözde saat ya da adet düz söze çevrilirken düşerdi
   if (niyet && !niyet.kesin && !env.YANITLANAN && yalin && !kisaYanit(metin, gecmis) && (sozSayisi > 1 || (niyet.adaylar.length && !niyet.emir)) && sozSayisi <= 9 && !/\d/.test(oz) && !canliDevam(metin, sondan) && !anlatilanVideo(oz) && !tur_.cok && !tur_.kosul && !canliSoru(metin) && !disSoru(metin, disFiyat(metin)) && !duzeltiyor(metin) && !duzeltildi(ogrendi, oz) && !dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, oz)) { // dersi olan sözü dersi gören model okur
-    const secilen = await niyetSec(env, oz, niyet.adaylar.length > 0).then((x) => (x && yanitOlur(oz, x) ? x : ""));
-    const sorulan = sorulacak(secilen, niyet.adaylar);
+    const [secilen, oteki] = await niyetSec(env, oz, niyet.adaylar);
+    const sorulan = oteki === undefined ? sorulacak(secilen, niyet.adaylar) : sorulacak(secilen, oteki ? [anlami(oteki)] : [], false);
     if (sorulan.length) {
       await sohbeteYaz(await anlamSor(o, sorulan, oz, `${selami ? `${selami} ` : ""}${sorulan.length > 1 ? "Hangisini yapayım?" : "Bunu mu istiyorsun?"}`));
       return true;
