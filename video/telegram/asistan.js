@@ -1276,7 +1276,7 @@ async function kisaYol(o, metin, gecmis) {
   // "Bağlantısı koptu mu" durumu sorar: bağlama ekranı, bağlı hesabı yeniden bağlatıyordu.
   if (platform === "youtube" && (/bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x) || sorulan === "baglanti")) return "/youtube_bagla durum";
   // "Instagram'a gitti mi" videoyu sorar: araya yalnız hesap, bağlantı, oturum ya da anahtar girebilir.
-  if (platform && /(?:tiktok|instagram|buffer|groq|runpod|github)(?: [iıu]n)?(?: (?:bağlant[ıi]|hesa[bp]|oturum|anahtar)[a-zA-ZÀ-ɏ]*)?(?: h[aâ]l[aâ])? (?:kop(?:tu|muş|uk)|gitti|kapand[ıi]|duruyor?)\s?m[ıiu](?![a-zA-ZÀ-ɏ])/u.test(x)) return /groq|runpod|github/.test(platform) ? "/sistem" : "/sosyal";
+  if (platform && /(?:tiktok|instagram|buffer|groq|runpod|github)(?: [iıu]n)?(?: (?:bağlant[ıi]|hesa[bp]|oturum|anahtar)[a-zA-ZÀ-ɏ]*)?(?: h[aâ]l[aâ])? (?:kop(?:tu|muş|uk)|gitti|kapand[ıi]|duruyor?|bağl[ıi]|bağland[ıi]|bağlanm[ıi]ş)\s?m[ıiu](?![a-zA-ZÀ-ɏ])/u.test(x)) return /groq|runpod|github/.test(platform) ? "/sistem" : "/sosyal";
   if (platform && /bağla(?!nan|nd|nm|ma[mdz]|nt[ıi] (?:koy|ekle|at|yaz))|anahtar(?! kelime)|oturum(?:u)? aç/.test(x)) return BAGLANTI[platform];
   const oldu = OLDU_MU.test(x);
   if (!oldu && !BAGLA_SOZU.test(x)) return "";
@@ -1315,7 +1315,7 @@ const YAPTIM = /(?:ekle|sil|yayınla|başlat|durdur|aç|kapat|değiştir|ayarla|
 async function hesapVerisi(o, d) {
   const ort = ortalama(d.gecmis), isler = d.kuyruk.map((k) => ortalama(d.gecmis, k)).filter(Boolean), kira = await oku(o, "disk_kira").catch(() => null);
   return { bakiye: d.h?.bakiye || 0, dk: ort?.dk, usd: ort?.usd, kuyruk: { adet: isler.length, dk: isler.reduce((t, k) => t + k.dk, 0), usd: isler.reduce((t, k) => t + k.usd, 0) }, uretiyor: Boolean(d.u), kira: kira?.usd || 0,
-    acik: d.h && d.h.acik.map((p) => Number(p.costPerHr) || 0), acikSn: Math.max(0, ...(d.h?.acik || []).map((p) => Number(p.runtime?.uptimeInSeconds) || 0)), yazilan: kisa(d.taslaklar.find((t) => t.yaziliyor)?.v.konu, 60), sirada: d.kuyruk.map((k) => kisa(k.baslik || k.konu, 60)), taslak: d.taslaklar.map((t) => kisa(t.v.konu || "konusunu ben seçiyorum", 60)), planli: d.kuyruk.filter((k) => k.yayin_ani > Date.now()).map((k) => ({ ts: k.yayin_ani, ad: kisa(k.baslik || k.konu, 60) })), uretilen: d.u && { ad: kisa(d.u.baslik, 60), yuzde: yuzde(d.u.asama) } };
+    acik: d.h && d.h.acik.map((p) => Number(p.costPerHr) || 0), acikSn: Math.max(0, ...(d.h?.acik || []).map((p) => Number(p.runtime?.uptimeInSeconds) || 0)), yazilan: kisa(d.taslaklar.find((t) => t.yaziliyor)?.v.konu, 60), sirada: d.kuyruk.map((k) => kisa(k.baslik || k.konu, 60)), taslak: d.taslaklar.map((t) => kisa(t.v.konu || "konusunu ben seçiyorum", 60)), planli: d.kuyruk.filter((k) => k.yayin_ani > Date.now()).map((k) => ({ ts: k.yayin_ani, ad: kisa(k.baslik || k.konu, 60) })), uretilen: d.u && { ad: kisa(d.u.baslik, 60), yuzde: yuzde(d.u.asama), asama: d.u.asama || "" }, siradaSn: d.kuyruk.map((k) => k.sure || 15) };
 }
 // "Neden 1 dakikalık video yapamıyoruz" bilgi sorusudur; "1 dakikalık video yap" emirdir: emre bilgi eklenmez, küçük model işi soru sanıyor.
 const VIDEO_EMRI = /(?<![a-zA-ZÀ-ɏ])(?:yap|[çc]ek|haz[ıi]rla|olu[şs]tur|[üu]ret|ekle|ba[şs]lat|de[ğg]i[şs]tir|yazd[ıi]r|yaz|devam et|kur)(?:al[ıi]m|elim|sana|sene|[ıi]ver|iver|ar m[ıi]s[ıi]n|er misin|[ıi]r m[ıi]s[ıi]n|ir misin)?(?![a-zA-ZÀ-ɏ])/iu;

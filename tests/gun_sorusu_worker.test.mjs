@@ -21,24 +21,31 @@ const SORULAR = {
   ulasti: ["instagram'a gitti mi", "youtube'a yüklendi mi", "tiktoka yüklendi mi", "instaya düştü mü", "video yüklendi mi", "instagrama da atıyo musun", "tiktoka gidiyor mu", "tiktok a yükledin mi", "instagrama attın mı"],
   yaptigi: ["bugün ne yaptın", "bugün kendinde ne düzelttin", "en son hangi hatayı düzelttin", "ne öğrendin bugün", "bu hafta neleri onardın", "bugün neler oldu", "dünkü özet"],
   kur: ["10 dolar kaç lira", "dolar kaç tl", "dolar kaç", "bir dolar ne kadar", "euro kaç lira oldu", "500 lira kaç dolar eder", "$20 kaç lira", "yüz dolar kaç lira", "5 bin dolar ne kadar", "bakiyem kaç lira", "kaç liram var", "bakiyem tl olarak ne kadar", "bir video kaç lira", "kuyruktakiler kaç lira tutar", "10 DOLAR KAÇ LİRA", "bakiyem kaç TL"],
-  suan: ["boş musun", "şu an ne yapıyosun", "meşgul müsün", "bitmesine kaç dakika kaldı", "videonun bitmesine ne kadar var"],
+  suan: ["kaçıncı sahnedeyiz", "şu anki video hangi sahnede", "ne aşamada", "boş musun", "şu an ne yapıyosun", "meşgul müsün", "bitmesine kaç dakika kaldı", "videonun bitmesine ne kadar var"],
   hataOldu: ["dün hata var mıydı", "bugün hata çıktı mı", "bu hafta kaç hata oldu", "bugün sorun oldu mu"],
-  kacGun: ["kaç günlük param kaldı", "param kaç gün yeter", "bakiye ne zaman biter", "bu para kaç gün gider"],
+  kacGun: ["kaç günlük param kaldı", "ne kadar param var", "para yüklemem lazım mı", "param kaç gün yeter", "bakiye ne zaman biter", "bu para kaç gün gider"],
   kanalAdi: ["kanalın adı ne", "kanal linkini at", "kanalımın linki ne"],
   yorumlar: ["yorum var mı yeni", "kim yorum yazmış", "en son yorum ne", "yeni yorum geldi mi"],
   yapilanlar: ["en son hangi konuyu yaptık", "hangi konuları yaptık", "bugün hangi videoları yaptık"],
   taslak: ["taslak var mı", "yarım kalan iş var mı", "yarıda kalan video var mı"],
-  aboneHedefi: ["1000 abone ne zaman olur", "bin aboneye ne zaman ulaşırız", "10 bin abone kaç günde olur"],
+  aboneHedefi: ["1000 abone ne zaman olur", "bin aboneye ne zaman ulaşırız", "1000 aboneye kaç kaldı", "500 aboneye ne kadar kaldı", "10 bin abone kaç günde olur"],
   fikirler: ["kaç fikir var defterde", "kaç fikrim var"],
   yedek: ["son yedek ne zaman", "en son ne zaman yedek aldın"],
   denemeler: ["dünkü denemeler nasıldı", "bugünkü denemeler ne oldu", "15 denemesi başladı mı", "deneme videosu çıktı mı"],
   herSey: ["herşey yolunda mı", "her şey tamam mı", "bi sıkıntı var mı", "sorun yok demi", "botta sorun var mı", "sistem çalışıyo mu"],
-  kendiHali: ["kodunda hata var mı", "sende bi hata var mı", "kendini düzelttin mi", "son düzelttiğin şey neydi"],
+  kendiHali: ["takıldığın bi şey var mı", "kodunda hata var mı", "sende bi hata var mı", "kendini düzelttin mi", "son düzelttiğin şey neydi"],
   anahtarSuresi: ["anahtarların süresi doluyo mu", "anahtar ne zaman bitiyor"],
   yeniBaslik: ["dün attığın videonun başlığı kötüydü değiştirsene", "son videonun başlığını değiştir", "son videonun başlığını beğenmedim", "son videoya daha iyi başlık bul"],
+  hafta: ["bu hafta nasıl gitti", "geçen hafta mı iyiydi bu hafta mı", "bu hafta geçen haftadan iyi mi", "haftayı özetle"],
+  paraNeden: ["bakiye niye düştü", "para nereye gitti", "param niye bu kadar azaldı"],
+  kurulu: ["otopilot ne zaman üretecek", "pod ne zaman açılacak", "bugün üretim var mı"],
+  podSon: ["en son pod ne zaman açıldı"],
+  onarimSayisi: ["kaç hata düzelttin", "bugün kaç hata düzelttin", "kendini geliştirdin mi bugün"],
   acilmadi: ["pod niye açılmadı", "deneme niye olmadı", "bugünkü video niye gecikti", "vds niye hala açılmadı"],
 };
 const BASKA = [
+  "hafta sonu ne yapalım", "geçen hafta çok kötüydü ya", "kaçıncı sahnede kedi var", "bu hafta hava nasıl", "en iyi yorumu video yap",
+  "adamın parası niye bitti", "pod ne zaman kapanır", "1000 abone var mı", "kaç hata var", "adam takıldığı ağdan kurtulsun", "çocuk kaç hatayı düzeltti sınavda", "bugün maç var mı",
   "videoya kaç para gitti", "pod saatte kaç para yakıyor", "vds kaç para", "günde 3 video kaç para tutar", "çocuğa günde ne kadar harçlık gider", "gemi günde ne kadar yol gider", "kapak hazır mı",
   "boş oda çok korkutucu olsun", "boş mu kuyruk", "adam şu an ne yapıyor", "maçın bitmesine kaç dakika kaldı", "video kaç dakika olsun", "bugün hata yapan çocuk", "hata var", "bugün ne oldu okulda", "yarım kalan köprüde koşan adam", "hangi konuyu yapalım", "1000 abone özel videosu yap", "son videonun başlığını Kayıp Kedi yap", "kuyruktaki ikincinin başlığını değiştir", "başlığı değiştir", "yedek al", "yedek oyuncu ne zaman girecek", "kaç fikir lazım", "param kaç gün sonra gelecek", "3 gün yetecek para bulan adam", "kanal adı öner", "kanalın adını değiştir", "kanalın adı ne olsun", "yorum yaz", "yorumlara ne yazalım", "videonun yorumu kötü",
   "bugün kaç video yapabiliriz", "bugün 3 video yap", "bugün video çıksın", "bugün kaç video çıksın", "son videoyu sil", "son videoyu tekrar yükle", "deneme videosu yap", "yeni deneme ne zaman yapalım", "dün sildim videoyu",
@@ -81,6 +88,7 @@ test("video sayısı ve harcama sorulan döneme göre kayıttan sayılır", asyn
 test("şu anki iş, dönemin hataları, paranın kaç gün yeteceği ve kanalın adresi kayıttan söylenir", async () => {
   const env = { DENEME_SAATLERI: "09:00,15:00,21:00" }, otopilot_deneme = { bas: 1 }, is = { uretilen: { ad: "Altı", yuzde: 60 }, dk: 20, acik: [3], sirada: ["Yedi"] };
   assert.equal(await sor("boş musun", { otopilot_deneme }, env, { acik: [], sirada: ["Yedi"] }), "Evet, şu an süren üretim yok, pod kapalı. Kuyrukta 1 video bekliyor. Sıradaki deneme bugün saat 15:00.");
+  assert.equal(await sor("kaçıncı sahnedeyiz", {}, {}, { ...is, uretilen: { ...is.uretilen, asama: "1/2 Görüntü: parça 3/8 bitti, ~12 dk kaldı" } }), '"Altı" üretiliyor, %60 bitti, yaklaşık 8 dakika kaldı. Son adımı: Görüntü, parça 3/8 bitti. Kuyrukta 1 video bekliyor.');
   assert.equal(await sor("meşgul müsün", {}, {}, is), 'Evet, "Altı" üretiliyor, %60 bitti, yaklaşık 8 dakika kaldı. Kuyrukta 1 video bekliyor.');
   assert.match(await sor("bitmesine kaç dakika kaldı", {}, {}, { acik: [] }), /^Şu an üretilen video yok\./);
   const k = (durum, once, ek) => ({ imza: String(once), ad: "TypeError", durum, ilk: SIMDI - once * SAAT, son: SIMDI - once * SAAT, ...ek });
@@ -105,6 +113,18 @@ test("bu hızla gidecek para son yedi günün ortalamasından; dönem söylenmey
   assert.match(await sor("vds kaç para yaktı", { pod_harcama }, {}, hesap), /^Bugün pod için yaklaşık \$2\.00 gitti: .* Bu ay pod için yaklaşık \$9\.00 gitti: .*Disk kirası ayrıca günde \$3\.00\.$/);
 });
 
+test("paranın neden azaldığı, kurulu üretim saati, son pod, biten onarımlar ve hedefe kalan abone kayıttan söylenir", async () => {
+  const pod_harcama = { gunler: { "2027-01-06": 2 } }, hesap = { bakiye: 10, kira: 3, acik: [] };
+  assert.match(await sor("bakiye niye düştü", { pod_harcama }, {}, hesap), /^Bugün pod için yaklaşık \$2\.00 gitti: .*Pod açıkken saatte \$\d\.\d\d yazar, disk kirası pod kapalıyken de işler\.$/);
+  assert.equal(await sor("pod ne zaman açılacak"), "Kurulu üretim saati yok, pod sen üretimi başlatınca açılır. Saat kurmak için: /otopilot");
+  assert.match(await sor("pod ne zaman açılacak", { otopilot_deneme: { bas: 1 } }, { DENEME_SAATLERI: "09:00,15:00,21:00" }), /^Sıradaki deneme bugün saat 15:00\./);
+  assert.equal(await sor("en son pod ne zaman açıldı", { pod_son: { ts: SIMDI - SAAT, ok: true, neden: "açıldı" } }, {}, hesap), "Pod şu an kapalı. Son açma isteği 06.01 12:00: açıldı.");
+  const k = (durum, once) => ({ imza: String(once), ad: "TypeError", durum, ilk: SIMDI - once * SAAT, son: SIMDI - once * SAAT, degisti: SIMDI - once * SAAT }), env = { CHAT_MEMORY: { get: async () => [k("onarildi", 2), k("onarildi", 50), k("eklendi", 3)] } };
+  assert.equal(await sor("kaç hata düzelttin", {}, env), "Bugüne kadar 2 hatayı düzelttim, 1 ek ya da fikir yazdım. Listesi: /onarim");
+  assert.equal(await sor("bugün kaç hata düzelttin", {}, env), "Bugün 1 hatayı düzelttim, 1 ek ya da fikir yazdım. Listesi: /onarim");
+  assert.equal(await sor("1000 aboneye kaç kaldı", { kanal_gunluk: [{ gun: "2026-12-27", abone: 100 }, { gun: "2027-01-06", abone: 200 }] }), "1.000 aboneye 800 abone kaldı, kanalda 200 abone var. Bu hızla yaklaşık 80 gün sürer.");
+});
+
 test("öznesiz kısa soru ancak video üretilirken o videonun sorusudur", () => {
   for (const s of ["bitti mi la", "ne kadar kaldı", "hazır mı", "çalışıyo mu şu an", "daha bitmedi mi", "yüzde kaçta", "ne zaman biter"]) assert.equal(ciplakSoru(s), "suan", s);
   for (const s of ["kapak hazır mı", "ne kadar", "maç bitti mi", "bitti", "çocuk ne zaman biter", "oldu mu", "3 dakika kaldı"]) assert.equal(ciplakSoru(s), "", s);
@@ -127,11 +147,11 @@ test("yanıtı ekranda duran soru o ekranı açar; sahne ve iş cümlesi açmaz"
   const SORULAR = {
     "/depolama": ["disk ne kadar dolu", "diskte yer kaldı mı"], "/sesim": ["sesim kayıtlı mı", "benim sesim duruyo mu"], "/muzigim": ["müzik listem ne", "müziklerim neler"],
     "/dizi": ["dizide kaçıncı bölümdeyiz", "dizi kaç bölüm oldu"], "/rapor": ["kısa rapor ver", "bana rapor at"], "/trend": ["trend ne", "bugün trendler neler"],
-    "/kazanc": ["hedefimiz kaç abone", "hedefe ne kadar kaldı"], "/yenilikler": ["senin sürümün ne", "en son ne zaman güncellendin", "yeni neler öğrendin"],
+    "/kazanc": ["hedefimiz kaç abone", "hedefe ne kadar kaldı", "para çekebiliyo muyuz", "4000 saat doldu mu", "izlenme saati kaç", "reklam geliri var mı", "youtubedan para geliyo mu"], "/yenilikler": ["senin sürümün ne", "en son ne zaman güncellendin", "yeni neler öğrendin", "yeni ne eklendi", "botta güncelleme var mı", "son güncellemede ne değişti"], "/hatirlatici": ["hatırlatıcılarım ne", "hatırlatmalarımı göster", "neyi hatırlatacaktın"],
     "/yorumlar": ["yorumlara cevap verdin mi", "yorumlara cevap yaz", "yorumlara cevap verir misin"],
   };
   for (const [komut, sozler] of Object.entries(SORULAR)) for (const x of sozler) assert.equal(ekranSorusu(x), komut, x);
-  for (const x of ["disk atan sporcu rekor kırsın", "sesim kısıldı", "müzik sesi çok yüksek", "dizi film gibi video yap", "hedefe ok atan kız", "dizinin yeni bölümünü yap", "yorumlara göre video yap", "okçu hedefi vurdu mu", "yeni video yap", "son sürüm araba kaçtı", "polis rapor yazıyor", "trend konudan video yap"])
+  for (const x of ["disk atan sporcu rekor kırsın", "reklam için kaç para istesek", "saat 3 te oldu mu", "sesim kısıldı", "müzik sesi çok yüksek", "dizi film gibi video yap", "hedefe ok atan kız", "dizinin yeni bölümünü yap", "yorumlara göre video yap", "okçu hedefi vurdu mu", "yeni video yap", "son sürüm araba kaçtı", "polis rapor yazıyor", "trend konudan video yap"])
     assert.equal(ekranSorusu(x), "", x);
 });
 
@@ -194,6 +214,16 @@ test("abone değişimi sorulan dönemin ölçümünden hesaplanır, ölçüm yok
     assert.equal(await sorulan("kaç abonem var"), "Kanalın 120 abonesi ve toplam 9.000 izlenmesi var. Bugün +3 abone ve +200 izlenme geldi. Son 7 günde +20 abone ve +4.000 izlenme geldi.");
     assert.match(await sorulan("dün kaç abone geldi"), /var\. Dün \+7 abone ve \+800 izlenme geldi\.$/);
     assert.match(await sorulan("bu ay kaç abone geldi"), /kayıtta yok/);
+    assert.equal(await sorulan("bu hafta nasıl gitti"), "Son 7 günde 4 video bitti, +20 abone ve +4.000 izlenme geldi. Ondan önceki 7 günde üretim kaydı yok. Ölçümü eksik olan hafta için abone ve izlenme yazmadım. Üretim kaydımın başı 02.01 13:00, öncesini sayamam.");
+    kanal_gunluk.unshift({ gun: "2026-12-24", abone: 90, izlenme: 4000 });
+    assert.match(await sorulan("bu hafta nasıl gitti"), /Ondan önceki 7 günde \+10 abone ve \+1\.000 izlenme geldi\. İzlenme yükseldi\./);
+    kanal_gunluk.shift();
+    assert.equal(await sorulan("abone kaybettik mi"), "Hayır, son 7 günde 20 abone arttı. Kanalın 120 abonesi var.");
+    assert.match(await sorulan("dün abone kaybettik mi"), /^Hayır, dün 7 abone arttı\./);
+    kanal_gunluk[0].abone = 125;
+    assert.match(await sorulan("abone kaybettik mi"), /^Evet, son 7 günde 5 abone eksildi\./);
+    kanal_gunluk.shift();
+    assert.match(await sorulan("abone kaybettik mi"), /kayıtta yok, eksilen var mı söyleyemem/);
     assert.equal(await sorulan("son video kaç izlendi"), 'Yayındaki son video "V1": 1.500 izlenme, 30 beğeni, 0 yorum.');
   } finally {
     globalThis.fetch = ag;

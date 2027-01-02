@@ -1601,7 +1601,9 @@ test("kimlerin izlediği sorusuna YouTube raporundaki sayıyla yanıt verilir, y
   // Yanında fikir de isterse sayılar yapay zekâya verilir; yorum ve sahne sözü rapora gitmez
   const fikir = await sor("hangi ülkeden izliyolar ona göre ne çeksem", { satirlar: ulke, yanitlar: ["Türkiye önde, köy hikâyesi çek."] });
   assert.match(JSON.stringify(fikir.b.kayit.ai[0].messages), /Türkiye %80/);
-  for (const soz of ["nerden bakıyolar videolara", "türkiyeden mi izliyolar", "kitlemiz kim", "yaş kaç izleyenlerin", "izleyenler erkekmi kadınmı", "abonelerim nereli", "abonelerim kimler"]) assert.ok(izleyiciSorusu(soz), soz);
+  for (const soz of ["nerden bakıyolar videolara", "türkiyeden mi izliyolar", "kitlemiz kim", "yaş kaç izleyenlerin", "izleyenler erkekmi kadınmı", "abonelerim nereli", "abonelerim kimler", "en çok kim izliyo bizi"]) assert.ok(izleyiciSorusu(soz), soz);
+  for (const soz of ["izleyiciler hangi saatte izliyo", "en çok hangi saatte izleniyoruz", "abonelerim ne zaman aktif"]) assert.ok(izleyiciSorusu(soz)?.saat, soz);
+  for (const soz of ["videoyu hangi saatte izlicem", "adam saat kaçta izliyor filmi acaba o sahnede", "kaç saat izlendi"]) assert.ok(!izleyiciSorusu(soz), soz);
   for (const soz of ["yabancı biri evi izliyor", "bi uzaylı hangi ülkeye ineceğini izliyor", "telefondan mı izliyolar", "kim izlicek bunu", "kaç kişi izledi", "kız mı oynasın", "bir kadın televizyon izliyor hangi ülkede geçsin", "izleyen çocuk mu adam mı belli değil videoda"]) assert.equal(izleyiciSorusu(soz), null, soz);
   for (const soz of ["izleyenler ne yazmış", "kadın denizi izliyor gemi yaklaşıyor", "videoyu nereden izlicem"]) assert.deepEqual((await sor(soz, { yanitlar: ["Tamam."] })).istenen, [], soz);
 });
