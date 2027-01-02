@@ -2078,6 +2078,7 @@ def yerinde_anlam(metin: str) -> str:
             if s and (m := re.search(r"\blowers\s+the\s+([a-z]+)\s+on\s+(his|her|the|a)\s+((?:long\s+|leather\s+)?(?:belt|rope|cord|string|strap)),\s+and\s+it\s+comes\s+(?:up|back)\s+(dripping|full|heavy)(?=\.)", x)) and (
                     k := re.search(r"\b(well|hole|cistern|shaft|pit)\b", " ".join(z for z in sahneler[s - 1] if _olay_mi(z, ortak)))):
                 x = f"{x[:m.start()]}pulls the dripping {m[1]} up out of the {k[1]} on the end of {m[2]} {m[3]}{x[m.end():]}"
+            gelen = gelen or bool(ad and re.search(r"\b(?:clock|watch|minute|hour)\s+hand$", ad) and re.search(r"\bclock\s+hand\b", x))          # saat tamiri, 264. tur: ibrenin tarifi ibreyi tutan elin sahnesinde yoktu
             # 263. tur: "clutching the small carved horse" (Truva: kapıdaki dev at ile avuçtaki at karışıyordu), "presses her ear against the giant wooden leg", "heaves it over his own head" (64'te Roma: kova başına geçiyordu)
             if m := re.search(r"\b([a-z]+)\s+(?:figure|figurine|toy|carving)$", ad):
                 y = re.sub(rf"\b(the|The|his|her)\s+(?:(?:small|little|tiny|carved|wooden|painted)\s+)+{m[1]}\b(?!\s+(?:figure|figurine|toy|carving|is|was)\b|['’-])", rf"\1 small {ad}", x)
@@ -4668,7 +4669,8 @@ def aracin_icinde(metin: str) -> str:
 
 
 _IKI_ANLAMLI_AD = (("kid", r"\b(?:goat|ibex)\b", "baby goat"), ("blade", r"\b(?:running\s+blade|prosthe\w+)\b", "running blade"),
-                    ("plane", r"\b(?:hand|block|jack|smoothing|carpenter['’]s|woodworking)\s+plane\b", "hand plane"))
+                    ("plane", r"\b(?:hand|block|jack|smoothing|carpenter['’]s|woodworking)\s+plane\b", "hand plane"),
+                    ("shell", r"\b(?:artillery|cannon|mortar)\s+shell\b", "artillery shell"))
 
 
 def oglagi(metin: str) -> str:
@@ -4676,5 +4678,8 @@ def oglagi(metin: str) -> str:
     "Key object: the blade, a curved black carbon running blade on his right leg" (koşucu, 261. tur): "the blade" bıçak sanılır."""
     for ad, tarif, yeni in _IKI_ANLAMLI_AD:
         if any(re.search(tarif, m[1]) for m in re.finditer(rf"\b(?:(?:Second|Third)\s+character|Key\s+object):\s+the\s+{ad},\s+(an?\s+[^.]*)", metin)):
-            metin = re.sub(rf"\b(the|The|his|her)\s+((?:old|worn|wooden|heavy|little|small)\s+)?{ad}\b(?!['’-]?\s+of\b)", rf"\1 \2{yeni}", metin)
+            metin = re.sub(rf"\b(the|The|his|her)\s+((?:old|worn|wooden|heavy|little|small|brass)\s+)?{ad}\b(?!['’-]?\s+of\b)", rf"\1 \2{yeni}", metin)
+    # "the clock hand, a slender black iron clock hand ... holding the slender black hand between his thumb and forefinger" (saat tamiri, 264. tur): avucunda siyah bir insan eli tutuyordu
+    if re.search(r"\bKey\s+object:\s+the\s+(?:clock|watch|minute|hour)\s+hand,", metin):
+        metin = re.sub(r"\b(the|The|its)\s+((?:(?:slender|black|thin|long|short|iron|brass|steel|gold|golden|ornate|tiny|curved|rusty)\s+)+)hand\b(?!\s+of\b)", r"\1 \2clock hand", metin)
     return metin

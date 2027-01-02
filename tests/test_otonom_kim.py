@@ -4414,3 +4414,19 @@ def test_avuctaki_tahta_at_pisen_ekmek_ve_basa_dokulen_kova():
     a, b = film(usta, "He slots the last letter into the wooden frame. Ink gleams on the rows of metal letters.", "The monk reads the first line aloud, his hands clasped tightly.")
     assert "slots the last metal letter block into the wooden frame" in a and "reads the first line aloud" in b
     assert "Dust flies up from under their feet." in cizilir(f"{roma} He runs. Dust explodes from under their feet. ||| {roma} He sits down.")
+
+
+def test_saatin_ibresi_insan_eli_degildir_ve_instead_asil_isi_silmez():
+    def film(dunya, *sahneler):
+        return [x.split(dunya)[-1] for x in cizilir(" ||| ".join(f"{dunya} {x}" for x in sahneler)).split(" ||| ")]
+    saat = "A man in his early seventies, slender, thin white hair, wearing a moss green cardigan and brown slippers. A quiet living room has a tall grandfather clock on the left and an armchair in the middle."
+    tarif = "Key object: the clock hand, a slender black iron clock hand."
+    metin = cizilir(f"{saat} He stands in front of the open clock, holding the slender black hand between his thumb and forefinger. ||| {saat} He nudges the pendulum with one fingertip. The black hand twitches forward. ||| {saat} {tarif} He sinks into the armchair, one hand on the clock hand.")
+    a, b, _ = metin.split(" ||| ")
+    assert "holding the slender black clock hand between" in a and tarif in a and "The black clock hand twitches forward" in b and "clock clock" not in metin
+    carsi = ("A woman in her early fifties, broad-shouldered, short curly hair, wearing a cobalt blue coat and black leather boots. A narrow market alley has hanging copper lamps on the left and a carved wooden door on the right. Second character: the pickpocket, a wiry teenage boy with shaved sides, wearing a torn "
+             "red hoodie and sneakers.")
+    a, b = film(carsi, "She closes in on the pickpocket with both palms raised.", "She fastens the necklace around her own neck with trembling fingers, and instead of shouting she presses a warm flatbread into the pickpocket's hands.")
+    assert "with trembling fingers, and she presses a warm flatbread into the pickpocket's hands." in b
+    koy = "A girl of nine, small build, tan skin, black hair in a single braid, wearing a deep blue cotton dress and brown leather slippers. A mountain village in Anatolia in 1919 has mud-brick houses on the left and a stone fountain in the middle. Key object: the shell, a heavy brass artillery shell."
+    assert "with the brass artillery shell cradled" in film(koy, "She staggers along the road with the brass shell cradled against her chest.", "She sits down.")[0]
