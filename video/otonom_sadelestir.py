@@ -25,7 +25,8 @@ import otonom_render as render  # noqa: E402
 
 # Tarifi sadeleşince kapanabilen kusurlar. Yüz, ten, renk ve benzerlik tarifin işinden değil çizimden gelir. "sizma" sarılan iki kişide çıkar:
 # torununu kucağına alan ustanın atkısı çocuğun üstünde sanıldı, dört denemeden biri de ayrıca eylemden kaldı (bipddbg3, 3. sahne)
-KAPANIR = ("eylem", "nesne", "cift", "kisi", "el", "kol", "ayak", "bacak", "uzuv", "sizma")
+# "ikiz": omuzdaki köpek iki ayrı cümlede anlatılınca dört denemede de iki köpek çizildi, listede olmadığı için hiç sadeleşmedi (edlce93w, 2. sahne)
+KAPANIR = ("eylem", "nesne", "cift", "ikiz", "kisi", "el", "kol", "ayak", "bacak", "uzuv", "sizma")
 EN_COK = 2                  # bir videoda en çok bu kadar sahne
 BEKLE_SN = 20               # bot bir kez, en çok bu kadar beklenir
 CIZIM_SN = 600              # iki sahnenin çizimine ayrılan süre; program yaklaşınca kendisi durur
@@ -151,6 +152,8 @@ def kapat(kareler: str, prompt: str, komut: list[str], tohum: int, calistir, not
             return None
         yeni = json.loads(Path(sonuc).read_text(encoding="utf-8"))
         durum = {i: x for i in sade if (x := yeni["kiyas"].get(str(i))) and yeni["kisiler"][i] == kayit["kisiler"][i]}
+        # Sade tarifte tek hayvan mı diye artık sorulmuyorsa ikizin kapandığı bilinmez: soruyu düşürmek kareyi düzeltmez
+        durum |= {i: "sorulmuyor" for i in durum if kayit["gecmeyen"][i] == "ikiz" and not any(x[0] == "ikiz" for x in yeni["sorular"][i])}
         alinan = [i for i, x in durum.items() if x in ("yeni", "ayni")]
         for i in alinan:
             for ad in ("benzerlik", "uyum", "yaklasan", "donuk", "gecmeyen", "metinler", "sorular"):

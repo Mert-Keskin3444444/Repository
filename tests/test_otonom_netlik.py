@@ -3300,3 +3300,14 @@ def test_tasinmayan_kopegin_tasmasi_kalir(olay):
     ikinci = f"{_TASIYAN}{_TASINAN_KOPEK}He sets the dog down on the straw, then pats its head. Wide shot."
     cikan = k_netlik.omuzda_tasinan(f"{bas}{olay} Wide shot. ||| {ikinci}")
     assert olay in cikan and "Key object: the leash" in cikan and "then pats its head" in cikan, cikan
+
+
+def test_selde_omuzda_keci():
+    """"He stands in it up to his waist, and on his shoulders, chewing on his hood, rides the goat" (242. tur): ters yazılan taşıma da tanınır, suyun içinde durduğu kalır."""
+    bas = "A man of twenty-six, athletic, wearing a grey hooded jacket. A flooded village street, in daylight. "
+    keci = "Second character: the goat, a small brown goat with white ears. "
+    film = (f"{bas}{keci}The water has taken the street's name and most of its doors. He stands in it up to his waist, and on his shoulders, chewing on his hood, rides the goat. Wide shot."
+            f" ||| {bas}He ties the boat to a post. Wide shot.")
+    ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
+    assert "He carries the goat on his own shoulders" in ilk and "He stands in the water up to his waist." in ilk and "rides" not in ilk, ilk
+    assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
