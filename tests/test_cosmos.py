@@ -131,6 +131,39 @@ def test_kartta_yalniz_o_asamanin_yarimi_durur(model):
     assert dolu() == bastaki
 
 
+def test_cizen_yarim_kat_kat_gecince_de_ayni_klip_cizilir(model):
+    """Ucuz kartta sınama (sina) üretimle aynı hesabı yapar; kartta hiçbir an birden çok kat durmaz."""
+    import torch
+    klipler = _klipler()[:1]
+    hat = cosmos.Hat(model, "cpu", torch.bfloat16)
+    (asil,) = _yap(hat, klipler)
+    y, en_cok, yukle = hat.yarim, [0], hat.yarim._yukle
+    y.akar = True
+    y._yukle = lambda adlar: (yukle(adlar), en_cok.append(len({a.split(".")[1] for a, p in y.ag.named_parameters() if a.startswith("layers.") and p.device.type != "meta"})))
+    (akan,) = hat.ciz([(0, klipler[0]["tohum"], None)])
+    assert torch.equal(akan.get("latents"), asil.get("latents")) and max(en_cok) == 1 and len(en_cok) == 1 + 3 * 4     # üç kat, dört adım
+    assert all(p.device.type == "meta" for a, p in y.ag.named_parameters() if a.startswith("layers."))
+
+
+def test_inen_agirliklar_ucuz_kartta_sinanir(model, kurulum, monkeypatch, capsys):
+    import torch
+    from PIL import Image
+    monkeypatch.setattr(cosmos, "KISA", 32)
+    monkeypatch.setattr(cosmos, "UZUN", 64)
+    assert cosmos.sina(hat=object()) == 1 and "ağırlıklar inmemiş" in capsys.readouterr().out
+    Path(cosmos._isaret()).write_text(cosmos.SURUM)
+    hat = cosmos.Hat(model, "cpu", torch.bfloat16)
+    assert cosmos.sina(hat, 9) == 1 and "GEÇMEDİ: 9 kare" in capsys.readouterr().out        # rastgele ağırlık verilen kareyi çizemez
+    yer = Path(cosmos.DENEY, "son")
+    yer.mkdir(parents=True)
+    Image.linear_gradient("L").resize((64, 32)).convert("RGB").save(yer / "00.png")
+    (yer / "deneme.json").write_text(json.dumps([{"metin": "A boat.", "kare": str(yer / "00.png")}]))
+    asil, kare = hat.coz, np.asarray(Image.open(yer / "00.png"))
+    hat.coz = lambda d: np.stack([kare] * len(asil(d)))
+    assert cosmos.sina(hat, 9) == 0 and "SINAMA geçti" in capsys.readouterr().out
+    assert Image.open(Path(cosmos.DENEY, "sina.jpg")).size == (4 * 32, 16)
+
+
 def test_agirliklar_onden_kullanim_sirasiyla_ve_sinirla_okunur(model, monkeypatch):
     hat = cosmos.Hat(model, "cpu")
     okunan, asil = [], cosmos._oku
