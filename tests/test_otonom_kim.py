@@ -4430,3 +4430,84 @@ def test_saatin_ibresi_insan_eli_degildir_ve_instead_asil_isi_silmez():
     assert "with trembling fingers, and she presses a warm flatbread into the pickpocket's hands." in b
     koy = "A girl of nine, small build, tan skin, black hair in a single braid, wearing a deep blue cotton dress and brown leather slippers. A mountain village in Anatolia in 1919 has mud-brick houses on the left and a stone fountain in the middle. Key object: the shell, a heavy brass artillery shell."
     assert "with the brass artillery shell cradled" in film(koy, "She staggers along the road with the brass shell cradled against her chest.", "She sits down.")[0]
+
+
+def test_tersane_ustasi_boru_sesi_ve_kemanin_koprusu():
+    """265. tur: Osmanlı tersanesi, Anadolu'da boru çalan nine, buzdaki koç ve kemancı."""
+    def c(dunya, *s):
+        return cizilir(" ||| ".join(f"{dunya} {x}" for x in s)).split(" ||| ")
+    usta = c("A man in his late fifties, lean, wearing a long dark red caftan, a white turban, and soft yellow leather boots. An Ottoman shipyard in 1555, stacks of oak planks in the middle. Second character: the apprentice, a boy of thirteen with a shaved head, "
+             "wearing a brown vest.", "The master shipwright runs his palm along a curved oak rib, as the apprentice holds a lamp close to the wood. Mallets knock somewhere behind them.", "The apprentice packs hemp into the seam. The master nods.")
+    assert "The man runs his palm along" in usta[0] and "shipwright" not in usta[0] and "Mallets" not in usta[0] and "The man nods" in usta[1]
+    nine = c("A woman in her late seventies, thin, wearing a long ochre wool dress and a brown shawl. A mountain village terrace with a stone watchtower on the left.", "She lifts the horn to her lips and blows. The blast rolls down the valley.", "She sits down. Crows burst from the battlements.")
+    assert "blast" not in nine[0] and "Crows fly up from the battlements" in nine[1]
+    buz = c("A man in his mid-forties, stocky, wearing a mustard yellow parka. A frozen river valley with a cluster of snow-covered pines on the right.", "He crawls across the cracking ice on his stomach, reaching for the ram whose hind legs have broken through. "
+            "They collapse in a tangle of limbs.", "He tumbles down the bank in a heap of arms and legs. Droplets scatter across the lens of the lantern.")
+    assert "hind legs have sunk through it" in buz[0] and "They collapse side by side." in buz[0] and "He tumbles down the bank." in buz[1] and "the glass of the lantern" in buz[1]
+    keman = c("A woman in her late sixties, slender, wearing a sage green cardigan. A small violin repair shop with a scarred workbench in the middle. Key object: the violin, an old amber-colored violin with a worn chin rest.",
+              "She slides the bridge under the slack strings, until the thin maple bridge stands straight.", "She tucks the violin under her chin.")
+    assert "slides the violin's small wooden bridge under the slack strings, until the bridge stands straight" in keman[0]
+    kopru = c("A woman in her late sixties, slender, wearing a sage green cardigan. A river with a stone bridge on the left. Key object: the violin, an old amber-colored violin.", "She plays the violin on the bridge.", "She bows. The bridge is empty.")
+    assert "small wooden bridge" not in " ".join(kopru)
+    for x in (usta, nine, buz, keman):
+        assert cizilir(" ||| ".join(x)) == " ||| ".join(x)
+
+
+def test_tersane_saatci_ve_tas_ocagi_sozleri():
+    """268. tur: Haliç 1453, kağnı 1915, saatçi, fırın, Nil taş ocağı."""
+    def c(dunya, *s):
+        return cizilir(" ||| ".join(f"{dunya} {x}" for x in s)).split(" ||| ")
+    halic = c("A boy of thirteen, wiry, wearing a brown linen tunic. A shipyard with a greased slipway in the middle. Second character: the captain, a broad man of fifty wearing a crimson kaftan.",
+              "He smears tallow over the logs. The captain's shout is lost in the creak of timber.", "He pulls the captain back from the rope. For a heartbeat the ship hangs on nothing.",
+              "He stands beside the captain on the hill, both of them black with tallow. The captain is lost in the crowd.")
+    assert "shout" not in halic[0] and "nothing" not in halic[1] and "He pulls the captain back from the rope." in halic[1]
+    assert "both of them streaked with dark tallow" in halic[2] and "The captain is lost in the crowd." in halic[2]
+    kopru = c("A woman in her sixties, thin, wearing a blue wool dress. A snowbound mountain road with a stone bridge in the middle.", "She walks off the far end of the bridge. A bugle sounds thinly from the valley.", "She raises a bugle. The bugle sounds.")
+    assert "She walks onto the road at the far end of the bridge." in kopru[0] and "bugle" not in kopru[0] and "The bugle sounds." in kopru[1]
+    saat = c("A man in his fifties, lean, wearing a gray wool vest. A clock repair shop with a bench in the middle. Key object: the watch, a gold pocket watch with an engraved swallow on its lid.",
+             "He bends over the watch. A single gear glints, one tooth missing.", "He winds the crown three turns and lets go. He closes the lid over the swallow. He smiles, one tooth missing.")
+    assert "A single gear glints, a small gap in its toothed edge." in saat[0] and "He smiles, one tooth missing." in saat[1]
+    assert "He winds the small winding knob on the side of the watch three turns" in saat[1] and "over the engraved swallow on the watch" in saat[1]
+    tas = c("A man in his late twenties, strong build, wearing a white linen kilt. A stone quarry beside a river with a flat boat on the right.", "He chalks a smaller statue inside the broken half of the stone.", "He scratches his head. The crust sings as it cools.")
+    assert "He draws the white chalk outline of a smaller statue on the broken half of the stone." in tas[0] and "He scratches his head. The crust crackles as it cools." in tas[1]
+    for x in (halic, kopru, saat, tas):
+        assert cizilir(" ||| ".join(x)) == " ||| ".join(x)
+
+
+def test_yavru_hayvan_turuyle_anilir_annesi_insan_sanilmaz():
+    """267. tur: nehir deltası (su aygırı yavrusu), çiftlik, Benin dökümcüsü, ciltçi, çarşının damı."""
+    def c(dunya, *s):
+        return cizilir(" ||| ".join(f"{dunya} {x}" for x in s)).split(" ||| ")
+    delta = c("A boy of twelve in a faded red shirt. A dry river delta with a mud bank on the left. Second character: the hippo calf, a baby hippopotamus with pink ears.",
+              "He splashes water onto the calf. The calf's ears flick.", "The calf slips into the channel beside its enormous mother. The ripples reach the hull.")
+    assert "onto the hippo calf. The hippo calf's ears flick." in delta[0] and "The hippo calf slips into the channel beside its enormous hippo mother" in delta[1]
+    ciftlik = c("A farmer in a red shirt. A small farm with a fence on the right. Second character: the calf, a brown calf with a white face.", "The farmer pats the calf.", "The calf drinks beside its mother. The calf of his leg aches.")
+    assert "pats the calf." in ciftlik[0] and "The calf drinks beside its cow mother. The calf of his leg aches." in ciftlik[1]
+    tunc = c("A woman of thirty in a red dress. A foundry with a clay furnace on the left. Key object: the head, a bronze head of a queen with a tall collar.",
+             "She polishes the head. Her head hurts.", "The head stands on the table, and she turns the head of the nail.")
+    assert "Key object: the bronze head, a bronze head of a queen" in tunc[0] and "She polishes the bronze head. Her head hurts." in tunc[0]
+    assert "The bronze head stands on the table, and she turns the head of the nail." in tunc[1]
+    cilt = c("A woman of sixty in a gray cardigan. A bookbinder's workshop with an oak bench in the middle.", "She loosens the spine with a thin bone folder, easing it up a hair at a time.",
+             "She walks out with the music box tucked under her arm like a loaf of bread, and smiles. The call of a street vendor drifts up. She cuts a loaf of bread.")
+    assert "with a thin flat bone tool, easing it up little by little." in cilt[0]
+    assert "tucked under her arm, and smiles." in cilt[1] and "vendor" not in cilt[1] and "She cuts a loaf of bread." in cilt[1]
+    for x in (delta, ciftlik, tunc, cilt):
+        assert cizilir(" ||| ".join(x)) == " ||| ".join(x)
+
+
+def test_piyano_cekici_bandana_ve_icerideki_cocuk():
+    """266. tur: piyano ustası, kanyon demiryolu, Sahra kervanı, katedral şantiyesi."""
+    def c(dunya, *s):
+        return cizilir(" ||| ".join(f"{dunya} {x}" for x in s)).split(" ||| ")
+    piyano = c("A man in his late forties, broad, wearing a charcoal sweater and a canvas apron. A cluttered piano workshop with a workbench in the middle. Key object: the hammer, a small wooden piano hammer with a worn felt head.",
+               "He lifts the tiny hammer out with a pair of tweezers, and presses his thumb into the softened head.", "He slots the hammer back between its neighbors, and smiles.")
+    assert "He lifts the tiny piano hammer out" in piyano[0] and "into the softened felt head of the piano hammer" in piyano[0]
+    assert "He slots the piano hammer back between the other hammers" in piyano[1]
+    col = c("A woman in her thirties, tall, wearing a white linen robe. A camel camp at the edge of the desert with a low tent in the middle.", "She walks ahead through the sand. The sun is a pale coin.",
+            "She taps the wooden peg home. A child coughs inside. Pebbles tumble into the void. The city lights blur behind her.")
+    assert "The sun is pale and round in the sky." in col[0] and "She taps the wooden peg into place." in col[1] and "child" not in col[1]
+    assert "Pebbles tumble into the depths far below." in col[1] and "The city lights glow behind her." in col[1]
+    evi = c("A boy of ten, small, wearing a red coat. A snowy village street with a lamp on the left.", "He drives the sheep home. He runs home.", "A child laughs beside him.")
+    assert "He drives the sheep home." in evi[0] and "A child laughs beside him." in evi[1]
+    for x in (piyano, col):
+        assert cizilir(" ||| ".join(x)) == " ||| ".join(x)

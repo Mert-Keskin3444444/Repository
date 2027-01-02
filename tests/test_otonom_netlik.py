@@ -1913,7 +1913,7 @@ def test_parcasiyla_ve_isiyle_anilan_ana_esya():
     usta = "A watch repairer, a man in his 70s, wearing a grey waistcoat. A tiny shop."
     saat = "Key object: the watch, a round silver pocket watch."
     son = cizilir(f"{usta} {saat} He opens the watch. ||| {usta} His tweezers lift a wheel. ||| {usta} He winds the crown between two fingers. ||| {usta} The hands begin to move. ||| {usta} He holds it to his ear.").split(" ||| ")
-    assert f"{saat} He winds the crown of the watch" in son[2] and "The hands of the watch begin to move." in son[3] and "He holds the watch to his ear." in son[4]
+    assert f"{saat} He winds the small winding knob on the side of the watch between two fingers." in son[2] and "The hands of the watch begin to move." in son[3] and "He holds the watch to his ear." in son[4]
     kanat = "Key object: the wings, a pair of homemade wings."
     kiz = "An inventor, a girl of eleven, wearing blue overalls. A barn."
     son = cizilir(f"{kiz} {kanat} She straps the wings to her back. ||| {kiz} She jumps. Her shadow slides over the hay. ||| {kiz} She lies in the haystack.").split(" ||| ")
@@ -2267,7 +2267,7 @@ def test_yetmis_dorduncu_tur_es_adlar_ve_ikizler():
     ("the rusty baseball bat, a heavy, arm-long iron baseball bat with deep orange rust.", "The heavy iron bat strikes the ball.", "The heavy iron bat strikes the ball."),
     ("the lighthouse lens, a massive, multi-layered glass lighthouse lens with heavy brass frames.", "The massive glass structure groans.", "The massive glass structure groans."),
     ("the medicine, a small dark brown leather pouch, worn at the edges.", "The light hits the strap of the pouch.", "The light hits the strap of the medicine pouch."),
-    ("the violin, an unfinished violin without strings.", "He stretches the strings over the bridge.", "He stretches the strings of the violin over the bridge."),
+    ("the violin, an unfinished violin without strings.", "He stretches the strings over the bridge.", "He stretches the strings over the violin's small wooden bridge."),
     ("the ladder, a tall wooden ladder.", "In the end only the roof is still red.", "In the end only the roof is still red."),
 ])
 def test_esyanin_sifati_adi_sayilmaz(tarif, olay, beklenen):
@@ -3375,3 +3375,9 @@ def test_benzetmedeki_uyku_ayakkabiyi_silmez():
     s = k_netlik.ayakkabili(f"{bas.replace('an indigo turban and a long cream cotton robe', 'a white cotton wrap')} He turns a page.")
     assert "wearing plain brown leather sandals, a white cotton wrap" in s, s
     assert "robe and brown papyrus sandals" in k_netlik.ayak_renkli("A thin man of sixty, wearing a long linen robe and papyrus sandals. He paints.")
+
+
+def test_ayakkabinin_rengi_cesidinden_once_gelir():
+    """"trail shoes" -> "trail brown shoes" oluyordu (kanyon, 268. tur)."""
+    for ayak, renkli in (("trail shoes", "brown trail shoes"), ("worn trail shoes", "worn brown trail shoes"), ("hiking boots", "brown hiking boots"), ("worn leather boots", "worn brown leather boots"), ("running shoes", "grey running shoes")):
+        assert f"and {renkli}. He walks." in k_netlik.ayak_renkli(f"A man in his forties, wearing a grey shirt and {ayak}. He walks.")

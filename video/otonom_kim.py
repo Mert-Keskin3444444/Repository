@@ -1017,7 +1017,7 @@ def parcasi_kimin(metin: str) -> str:
     tarif, esya = _tek_ana_esya(sahneler)
     # "a tall painted clay cup with a jaguar on it ... the jaguar between her hands seems to lick its lips" (Copan, 223. tur): jaguar kadehin üstünde boyalıdır
     if (ustunde := re.search(r"\bwith\s+an?\s+(?:(painted|carved|embroidered|engraved|drawn|etched)\s+)?(?:(?:small|tiny|little|single)\s+)?([a-z]+)\s+((?:painted|carved|engraved|etched|embroidered|scratched|stamped)\s+)?(?:on|into)\s+"
-                             r"(?:it|(?:the|its|one)\s+(?:side|lid|front|back|base|handle|rim|bottom))\b", tarif)) and ustunde[2] in _HAYVAN_ADI and not hayvanlar:
+                             r"(?:it|(?:the|its|one)\s+(?:side|lid|front|back|base|handle|rim|bottom))\b", tarif)) and ustunde[2] in _HAYVAN_ADI | {"swallow"} and not hayvanlar:          # "an engraved swallow on its lid ... He closes the lid over the swallow" (saatçi, 268. tur)
         nasil = ustunde[1] or (ustunde[3] or "painted").strip()
         for c in sahneler:
             for n, x in enumerate(c):
@@ -1141,6 +1141,9 @@ def savrulan_esya(metin: str) -> str:
 
 
 _EYERLI = "camel|horse|donkey|mule|pony|yak|elephant|llama"
+
+
+_ANNESININ_TURU = {"calf": "cow", "foal": "horse", "lamb": "sheep", "kid": "goat", "fawn": "deer", "puppy": "dog", "kitten": "cat", "duckling": "duck", "chick": "hen", "joey": "kangaroo", "gosling": "goose", "piglet": "pig"}
 
 
 def yerinde_anlam(metin: str) -> str:
@@ -4670,7 +4673,7 @@ def aracin_icinde(metin: str) -> str:
 
 _IKI_ANLAMLI_AD = (("kid", r"\b(?:goat|ibex)\b", "baby goat"), ("blade", r"\b(?:running\s+blade|prosthe\w+)\b", "running blade"),
                     ("plane", r"\b(?:hand|block|jack|smoothing|carpenter['’]s|woodworking)\s+plane\b", "hand plane"),
-                    ("shell", r"\b(?:artillery|cannon|mortar)\s+shell\b", "artillery shell"))
+                    ("shell", r"\b(?:artillery|cannon|mortar)\s+shell\b", "artillery shell"), ("hammer", r"\bpiano\s+hammer\b", "piano hammer"))
 
 
 def oglagi(metin: str) -> str:
@@ -4678,8 +4681,40 @@ def oglagi(metin: str) -> str:
     "Key object: the blade, a curved black carbon running blade on his right leg" (koşucu, 261. tur): "the blade" bıçak sanılır."""
     for ad, tarif, yeni in _IKI_ANLAMLI_AD:
         if any(re.search(tarif, m[1]) for m in re.finditer(rf"\b(?:(?:Second|Third)\s+character|Key\s+object):\s+the\s+{ad},\s+(an?\s+[^.]*)", metin)):
-            metin = re.sub(rf"\b(the|The|his|her)\s+((?:old|worn|wooden|heavy|little|small|brass)\s+)?{ad}\b(?!['’-]?\s+of\b)", rf"\1 \2{yeni}", metin)
+            metin = re.sub(rf"\b(the|The|his|her)\s+((?:old|worn|wooden|heavy|little|small|tiny|brass)\s+)?{ad}\b(?!['’-]?\s+of\b)", rf"\1 \2{yeni}", metin)
     # "the clock hand, a slender black iron clock hand ... holding the slender black hand between his thumb and forefinger" (saat tamiri, 264. tur): avucunda siyah bir insan eli tutuyordu
     if re.search(r"\bKey\s+object:\s+the\s+(?:clock|watch|minute|hour)\s+hand,", metin):
         metin = re.sub(r"\b(the|The|its)\s+((?:(?:slender|black|thin|long|short|iron|brass|steel|gold|golden|ornate|tiny|curved|rusty)\s+)+)hand\b(?!\s+of\b)", r"\1 \2clock hand", metin)
+    # "a small wooden piano hammer with a worn felt head ... presses his thumb into the softened head" (piyano ustası, 266. tur): insan başı çiziliyor, çekicin kendisi de sahneye girmiyordu
+    if m := re.search(r"\bKey\s+object:\s+the\s+(?:[\w-]+\s+)?(hammer|mallet|axe|hatchet|drumstick|brush|broom|pin|nail|arrow|spear|cane|cello|guitar|violin),\s+an?\s+[^.]*?\bwith\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}?(felt|leather|iron|steel|brass|stone|wooden|metal|bone|silver|carved|rubber)\s+head\b", metin):
+        adi = re.search(r"\bKey\s+object:\s+the\s+([^,]+),", metin)[1]
+        adi = "piano hammer" if "piano hammer" in metin and adi == "hammer" else adi
+        metin = re.sub(r"\b(the|The)\s+((?:softened|worn|hardened|flattened|cracked|loose|heavy|new|smooth|polished|dented|shaped|trimmed|repaired)\s+)(?:(?:felt|leather|iron|steel|brass|stone|wooden|metal)\s+)?head\b(?!\s+of\b|['’-])", rf"\1 \2{m[2]} head of the {adi}", metin)
+    # "Key object: the head, a bronze head of a queen" (Benin dökümcüsü, 267. tur): "the head" insan başı sanılır
+    if m := re.search(r"\bKey\s+object:\s+the\s+head,\s+an?\s+(?:[\w-]+\s+){0,2}?(bronze|stone|marble|clay|wooden|plaster|wax|terracotta|iron|gold|golden|brass|copper|ivory)\s+head\b", metin):
+        metin = re.sub(r"\b(the|The)\s+head\b(?=\s*(?:[,.;]|(?:stands|rests|lies|gleams|looks|cools|emerges|on|in|with|from|into|onto|to)\b))", rf"\1 {m[1]} head", metin)
+    # "the hippo calf, a baby hippopotamus ... The calf's ears flick ... beside its enormous mother" (nehir deltası, 267. tur): "calf" inek buzağısı, annesi insan sanılmasın
+    sahneler, yanlar, ortak = _filmi(metin)
+    from otonom_kareler import yavru_adi
+    for tarif in yanlar.values():
+        turlu = yavru_adi(tarif)
+        m = re.fullmatch(r"(?:baby\s+([a-z]+)|([a-z]+)\s+(calf|pup|cub|kit|chick))", turlu)
+        if not (turu := (m[1] or m[2]) if m else _ANNESININ_TURU.get(turlu, "")):
+            continue
+        for c in sahneler:
+            for j, x in enumerate(c):
+                if _olay_mi(x, ortak):
+                    if m and m[3] and sum(bool(re.search(rf"\b{m[3]}\b", t)) for t in yanlar.values()) == 1:
+                        x = re.sub(rf"(?<![\w-])(the|The)\s+{m[3]}\b(?!\s+of\b)", rf"\1 {turlu}", x)
+                    c[j] = re.sub(r"\bits\s+((?:[a-z]+\s+)?)mother\b(?!\s+(?:hippo|seal|elephant|bear|whale|cow|cat|dog|goat|horse|mare|sheep|deer|duck|hen))", lambda y, t=turu: f"its {'' if y[1].strip() == t else y[1]}{t} mother", x)
+        metin = " ||| ".join(map(" ".join, sahneler))
+    # "She slides the bridge under the slack strings" (kemancı, 265. tur): keman atölyesinde küçük bir köprü çizilmesin, teli taşıyan tahta parçasıdır
+    if calgi := re.search(r"\bKey\s+object:\s+the\s+(?:[\w-]+\s+)?(violin|viola|cello|fiddle|guitar|lute|oud|mandolin|banjo|ukulele|double\s+bass),", metin):
+        sahneler, _, ortak = _filmi(metin)
+        if not any(re.search(r"\bbridge\b", x, re.I) for x in ortak):
+            kopru, adi = r"\b(the|The)\s+(?:(?:thin|tiny|small|little|carved|new|old|maple|wooden)\s+)*bridge\b(?!\s+(?:of|over|across)\b|['’-])", rf"\1 {calgi[1]}'s small wooden bridge"
+            for c in sahneler:
+                if f"{calgi[1]}'s small wooden bridge" not in " ".join(c) and (j := next((j for j, x in enumerate(c) if x not in ortak and re.search(kopru, x)), None)) is not None:
+                    c[j] = re.sub(r"(?<=small wooden bridge)(.*?)" + kopru, r"\1\2 bridge", re.sub(kopru, adi, c[j], count=1))
+            metin = " ||| ".join(map(" ".join, sahneler))
     return metin

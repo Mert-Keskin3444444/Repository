@@ -465,7 +465,10 @@ def ayak_renkli(metin: str) -> str:
         if _AYAGI_SUSLU.search(m[0]) or re.match(r"[^,]*\b(?:no|without)\b", m[0][:m.start(2) - m.start()], re.I):          # "a torn grey coat and no shoes" (yankesici kız, 1 Ocak): "no brown shoes" olmuştu
             return m[0]
         renk = next((r for k, r in _AYAK_RENGI if k.search(m[0])), "brown")
-        return f"{m[0][:m.start(2) - m.start()]}{renk} {m[2]}"
+        on = m[0][:m.start(2) - m.start()]
+        # "trail shoes" -> "trail brown shoes" oluyordu (kanyon, 268. tur): renk ayakkabının çeşidinden önce gelir
+        cesit = re.search(r"(?:(?:trail|walking|gym|deck|boat|climbing|cycling|wrestling|boxing|school|house|bedroom|platform|slip-on|high-top|low-top|open-toed|buckled?|strappy|heavy-duty|steel-toed|hobnailed)\s+)+$", on, re.I)
+        return f"{on[:cesit.start()]}{renk} {cesit[0]}{m[2]}" if cesit else f"{on}{renk} {m[2]}"
     return re.sub(r"[^.!?|]*\bwearing\b[^.!?|]*", lambda m: _RENKSIZ_AYAK.sub(boya, m[0]) if _INSAN_SOZU.search(m[0]) else m[0], metin)
 
 
@@ -3662,6 +3665,14 @@ _EZGISI = re.compile(r"\b(?:an?|the|one)\s+(?:(?!(?:thank|love|love-)\b)[\w-]+,?
                      r"escapes?|sounds?|reach(?:es)?|stops|dances?|wavers?|cracks?|fades?|begins|comes\s+out))", re.I)
 
 
+def kurma_kolu(metin: str) -> str:
+    """"He winds the crown of the music watch three turns" (saatçi, 268. tur): saatin kurma kolu başa takılan taç sanılır."""
+    kurar = r"\b(winds?|winding|turns?|turning|twists?|pulls?)\s+the\s+(?:small\s+|tiny\s+|little\s+)?crown\b"
+    metin = re.sub(kurar + r"\s+of\s+((?:the|his|her)\s+(?:[a-z]+\s+){0,2}?watch)\b", r"\1 the small winding knob on the side of \2", metin)
+    saat = re.search(r"Key object:\s+the\s+((?:[a-z]+\s+)?watch),", metin)
+    return re.sub(kurar + r"(?!\s+of\b)", rf"\1 the small winding knob on the side of the {saat[1]}", metin) if saat else metin
+
+
 def esyayi_es_adiyla(metin: str) -> str:
     from otonom_denetci import _insan
     from otonom_kareler import _KUS_ADI, canli_hayvan
@@ -4364,8 +4375,11 @@ def kahramanin_takma_adi(metin: str) -> str:
         # "A Renaissance painter's model ... The master lays his hand on the apprentice's head" (ressam, modeli ve çırağı, 1 Ocak): usta, yanındaki ressamdır
         ustalar = [re.sub(r"^(?:the|an?)\s+", "", a, flags=re.I) for a in yanlar if re.search(r"(?:painter|sculptor|potter|carver|maker|smith|baker|tailor|weaver|carpenter|mason|cook|chef|builder|cutter|printer|jeweler|artist)$", a)]
         usta = ad if not ustalar else ustalar[0] if len(ustalar) == 1 and re.search(rf"\b{ustalar[0].split()[-1]}['’]s\b", bas.split("wearing")[0]) else ""
+        # "The master shipwright runs his palm along the rib" (Osmanlı tersanesi, 265. tur): yalnız "master" değişince "The man shipwright" kalıyordu
+        zanaat = [y for y in ("shipwright", "carpenter", "builder", "mason", "smith", "blacksmith", "goldsmith", "potter", "weaver", "carver", "painter", "baker", "cook", "chef", "tailor", "sculptor", "craftsman", "craftswoman", "artisan", "calligrapher",
+                              "founder", "glassblower", "luthier", "swordsmith", "bookbinder", "cobbler", "saddler", "jeweler") if y not in " ".join(yanlar.values()).lower()]
         for c in sahneler if usta else []:
-            c[:] = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(r"\b(the)\s+(?:old\s+|great\s+)?master\b(?!\s*(?:key|plan|copy|[a-z]+er)\b|['’]s\s+(?:house|shop|workshop)\b)", rf"\1 {usta}", x, flags=re.I) for x in c]
+            c[:] = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(rf"\b(the)\s+(?:old\s+|great\s+)?master(?:\s+(?:{'|'.join(zanaat)}))?\b(?!\s*(?:key|plan|copy|[a-z]+(?:er|wright|smith|mason|sman|swoman|tailor|artisan|chef|cook|luthier|sculptor))\b|['’]s\s+(?:house|shop|workshop)\b)", rf"\1 {usta}", x, flags=re.I) for x in c]
     # "The woman in orange throws herself flat" (turuncu ceketli dağ kurtarıcısı, 1 Ocak): üstündeki renk yalnız onda olan kahramandır
     if _insan(bas) == 1 and (cins := adindan_cinsi(bas)) in ("man", "woman") and "wearing" in bas:
         for c in sahneler:
@@ -5342,7 +5356,7 @@ def cizilir(metin: str) -> str:
     ham = metin
     for kural in (corabiyla, oglagi, yamanin_butunu, ipi_gergin, asil_adiyla, ekranin_sahibi, hayaletsiz, hangi_kapi, yanlis_kafa, kabaran_hamur, dusen_sey, parcasi_kimin, hangisi, olan_kim, pesinden, savrulan_esya, gizlenen, yerinde_anlam, camdaki_cizim, biri_kim, arada_kalan_zamir, kipirdayan_yigin, tam_adiyla, tablodaki_kisi, meydandaki_heykel, bulunan_sey, birakilan_esya, duyulan_ses, akintidaki, oteki_eli, boyaya_batan, oymanin_basi, isten_cikan, basta_anilan, boyanan_figur, gecmisteki_kisi, parcanin_sahibi, mozaikteki_yuz, beliren_el, kulagi_gorunen, hayvan_ebeveyni, yavrunun_annesi, cizeni_gorunmeyen, altindaki_yuz, resmin_icinde, emeklinin_adi, esyadaki_figur, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
                   lakabiyla, unvaniyla, isiyle_anilan_hayvan, sifatiyla, cocuk_takmasi, parcasiyla_anilan, kahramanin_takma_adi, isiyle_anilan_kahraman, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, yasi_cinsi_tutan, once_gelen, esyasindan_belli, adsiz_kalan, sahnede_kalan, cogulun_esi, kafesteki,
-                  cogul_gelen, esyayi_es_adiyla, esya_iziyle, saatin_kolu, iki_elli_is, dala_baglanan, muzik_kutusunun_disi, yaniltan_parca, tekeri_kimin, malzemesiyle_anilan, kutudan_cikan, kilidin_kapisi,
+                  cogul_gelen, esyayi_es_adiyla, kurma_kolu, esya_iziyle, saatin_kolu, iki_elli_is, dala_baglanan, muzik_kutusunun_disi, yaniltan_parca, tekeri_kimin, malzemesiyle_anilan, kutudan_cikan, kilidin_kapisi,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,
                   ilk_gorunen, uzakta_oten, olmayan_esya, surulen_arac, esyanin_isi, insansizin_yani, esyayi_ceviren, eksik_yan, ikisi_kadrajda, yalniz_zamirli, hayvan_da_kadrajda, obur_kisi, esya_canlanan,
                   adsiz_hayvan, anilmayan_yan, hayvanli_ikili, ucu_birden, ona_veren, kadraji_say, ikisi_kadrajda, onarimi_biten, omzu_kimin, govdesi_kimin, buyugun_evladi, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, kabiyla_anilan, onu_adlandir, esyanin_devami, ezgiyle_anilan, testerenin_disi, tam_adiyla, bisikletli, piyanolu, aynilayan, anan, tam_boy,

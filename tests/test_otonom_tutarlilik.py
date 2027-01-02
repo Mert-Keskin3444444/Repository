@@ -4769,7 +4769,7 @@ def test_konan_esya_ilk_karede_daha_eldedir():
     adam, baker, baykus = "A man in his sixties, grey beard, wearing a green wool sweater and brown trousers.", "the baker, a woman of fifty, short grey hair, wearing a white apron", "the owl, a small brown owl with round eyes"
     for once, sonra in [
         ("He gently places the fledgling into the woven basket, its tiny claws gripping the white cloth. Medium shot, eye-level.", "He holds the fledgling in both hands just above the woven basket, lowering it. Medium shot, eye-level."),
-        ("He lays the sleeping baby into the cradle, his face soft with relief. Medium shot.", "He holds the sleeping baby in both arms just above the cradle, lowering the baby, his face soft with relief. Medium shot."),
+        ("He lays the sleeping baby into the cradle, his face soft with relief. Medium shot.", "He leans over the cradle in front of him, the sleeping baby in both his arms, just above the white blanket inside the cradle, his face soft with relief. Medium shot."),
         ("The baker puts the last loaf on the table. He watches her.", "The baker holds the last loaf in both hands just above the table, lowering it. He watches her."),
         ("He sets the ring on the saucer and looks at the door.", "He holds the ring between two fingers just above the saucer, lowering it, and looks at the door."),
     ]:
@@ -4781,3 +4781,50 @@ def test_konan_esya_ilk_karede_daha_eldedir():
     assert "holds the fledgling in both hands just above" in k.sahne_promptu(adam, "He places the fledgling into the basket. Medium shot, eye-level.", "")
     from otonom_denetci import sahne_sorulari
     assert any(x[0] == "eylem" and "just above the basket, lowering it" in x[1] for x in sahne_sorulari(adam, "He places the fledgling into the basket. Medium shot, eye-level."))
+
+
+def test_besige_konan_bebek_ve_denize_inen_gemi():
+    """265. tur: "just above the wooden cradle" beşiği çizdirmiyordu; biten gemi denize inerken dünya cümlesi yarım gemiyi de çizdiriyordu."""
+    kadin = "A woman of forty, black hair in a low ponytail, wearing a plum corduroy shirt."
+    assert k.birakma_ani("She lays the swaddled baby into the wooden cradle.", kadin) == (
+        "She leans over the wooden cradle in front of her, the swaddled baby in both her arms, just above the white blanket inside the cradle.")
+    assert k.birakma_ani("She sets the clay bird on the windowsill.", kadin) == "She holds the clay bird in both hands just above the windowsill, lowering it."
+    dunya = "A man in a red caftan. An Ottoman shipyard in 1555, the ribs of a half-built galley on the left, stacks of oak planks in the middle."
+    assert "an empty wooden slipway on the left" in k.biten_yapi(dunya, "The admiral smiles as the finished galley slides into the harbor behind them.")
+    assert k.biten_yapi(dunya, "He strokes the curved rib of the galley.") == dunya
+
+
+def test_kucaktaki_hayvan_ilk_karede_daha_kucaktadir_ve_bandana_tek_kalir():
+    """266. tur: "the cat draped over her arm ... The cat leaps down": karede iki kedi; katırın gözüne bağlanan bandana adamın başında da duruyordu."""
+    kedi, pelikan = "the cat, a fat orange tabby cat with one torn ear", "the pelican, a large white pelican with an orange pouch"
+    assert k.kucaktan_inen("The grandmother pushes the gate with the cat draped over her arm. The cat leaps down and rolls in the grass. Medium shot.", "the grandmother, a short woman", kedi) == (
+        "The grandmother pushes the gate with the cat draped over her arm. Medium shot.")
+    assert k.kucaktan_inen("She sits with the pelican pinned gently under one arm. It steals a fish and flaps away. They laugh.", pelikan) == "She sits with the pelican pinned gently under one arm. They laugh."
+    for ayni in ("The cat sits on the wall. The cat leaps down.", "She holds the cat. The cat purrs.", "She holds the lamp. The cat leaps down."):
+        assert k.kucaktan_inen(ayni, kedi) == ayni
+    from otonom_ayni import giysi_hafizasi
+    bas = "A man in his fifties, tall, wearing grey trousers, a faded red bandana and brown boots. A canyon railway with a red cliff on the right. Second character: the mule, a dark brown mule with a white nose."
+    film = giysi_hafizasi(" ||| ".join(f"{bas} {x} Medium wide shot. Real film frame." for x in ("He covers the mule's eyes with his bandana.", "He sinks onto the steps beside the mule.", "He strokes the mule."))).split(" ||| ")
+    assert "The man is without the bandana." in film[1] and "The man is without the bandana." in film[2]
+
+
+def test_yavru_hayvan_ilk_cumlede_turuyle_sayilir():
+    """"one real living calf" inek buzağısı, "pup" köpek yavrusu çizdirirdi (267. tur)."""
+    for tarif, ad in (("the hippo calf, a baby hippopotamus with pink ears", "hippo calf"), ("the seal pup, a small white seal pup with big black eyes", "seal pup"),
+                      ("the calf, a baby hippopotamus with pink ears", "baby hippopotamus"), ("the calf, a brown calf with a white face", "calf"),
+                      ("the joey, a baby kangaroo", "kangaroo"), ("the falcon, a gray falcon", "falcon"), ("the foal, a chestnut foal", "foal")):
+        assert k.yavru_adi(tarif) == ad
+    assert k._ikinci_hayvan("the seal pup, a small white seal pup with big black eyes", "Real film frame.")["ad"] == "seal pup"
+
+
+def test_gorunmeyen_ve_daha_olmayan_esyanin_gorseli_verilmez():
+    """Montun içindeki yumurta ve daha hamur olan ekmek (268. tur): görseli verilen eşya karede ikinci kez çizilirdi."""
+    yumurta = "Key object: the egg, a speckled blue egg as large as a melon."
+    _, tarifler = k.nesne_ayir([f"{yumurta} He inches across the bridge with the egg zipped inside his windbreaker.", f"{yumurta} He holds the egg against his chest.", f"{yumurta} The plank breaks, the egg bulging against the zipper."])
+    assert [bool(x) for x in tarifler] == [False, True, False]
+    ekmek = "Key object: the bread, a round sourdough loaf with a leaf pattern cut into its crust."
+    _, tarifler = k.nesne_ayir([f"{ekmek} She folds the dough over itself.", f"{ekmek} She breaks the bread in half."])
+    assert [bool(x) for x in tarifler] == [False, True]
+    vazo = "Key object: the vase, a tall blue vase."
+    _, tarifler = k.nesne_ayir([f"{vazo} She centers a lump of wet clay on the wheel.", f"{vazo} She smooths the clay rim of the vase."])
+    assert [bool(x) for x in tarifler] == [False, True]
