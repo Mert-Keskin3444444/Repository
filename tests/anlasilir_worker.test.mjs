@@ -4232,3 +4232,19 @@ test("son söz neden diye işin kendisini söyleyemez: \"bileğini tutması gere
   assert.ok(bosGerekce({ soru }, s("Fırtına çıktığında büyük kardeş küçük kardeşin bileğini bırakmadı!", "Peki, bu sert tutuş canını mı yakıyordu?", "Çünkü büyük olan kardeşin bileğini sıkıca tutması gerekiyordu.")));
   for (const son of ["Çünkü yolun bir yanı uçurumdu!", "Gerçek sadakati kimin sunduğunu test etmek gerekiyordu.", "Çünkü yükün içindeki oyuncağı koruması gerekiyordu.", "Çünkü çantasını tutması gerekiyordu."]) assert.equal(bosGerekce({ soru }, s("Fırtına çıktı!", "Neden bırakmıyor?", son)), "", son);
 });
+
+test("iki kardeş koşuyorsa karede ikisi de vardır; ayrılan, zaten yazılan ve eşya olan çift kalır (375. deneme)", async () => {
+  const { ikisiOzne } = await import("../video/telegram/anlasilir.js");
+  const p = (olay, prompt, seslendirme = "") => ({ karakter: "A man in his late 20s with short dark brown hair, wearing a navy jacket", dunya: "A mountain path", ikinci: { ad: "the little brother", tarif: "a 7-year-old boy" }, sahneler: [{ olay, prompt, seslendirme }] });
+  const y = (...x) => ikisiOzne(p(...x)).sahneler[0].prompt;
+  assert.equal(y("Dağda yürüyen iki kardeş aniden koşmaya başlar.", "Frantic, he runs down the path. A wide shot follows him.", "Büyük kardeş küçüğün bileğini bırakmadı!"), "Frantic, he runs down the path. The little brother runs right beside him, holding hands. A wide shot follows him.");
+  assert.equal(y("İki kardeş kayaya oturur.", "He sits on the rock. Medium shot."), "He sits on the rock. The little brother sits right beside him. Medium shot.");
+  for (const [o, m] of [["İki kardeşten büyüğü ağaca çıkar.", "He climbs the tree."], ["İki kardeş kayaya oturur.", "They sit on the rock."], ["İki kardeş kayaya oturur.", "He sits on the rock. His little brother sits near him."], ["İki elma masada durur.", "He looks at the apples."], ["Ağabey koşar.", "He runs down the path."]]) assert.equal(y(o, m), m);
+});
+
+test("yola inen yağmur baldıra gelir, bele değil; derede yürüyen derindedir (375. deneme)", async () => {
+  const { yoldakiSu } = await import("../video/telegram/anlasilir.js");
+  const y = (olay, prompt) => yoldakiSu({ karakter: "A man", dunya: "A mountain path", sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.equal(y("Şiddetli yağmur taş yolu dereye çevirirken adam çocuğu tutar.", "Waist-deep in the rushing water of the transformed path, he grabs the boy. The water swirls around his waist."), "Shin-deep in the rushing water of the transformed path, he grabs the boy. The shallow water runs around his shins.");
+  for (const [o, m] of [["Çocuk derede yürür.", "Waist-deep in the stream, he walks."], ["Sel sokağı basar.", "Waist-deep in the flood, he walks."]]) assert.equal(y(o, m), m);
+});

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { ikisiKalir, baslayanHava, adiylaKadraj, bedeninIzi, hayvanBedeni, kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { ikisiKalir, kisininUzvu, baslayanHava, adiylaKadraj, bedeninIzi, hayvanBedeni, kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1131,4 +1131,25 @@ test("kahramanı hayvan olan filmde çekim 'it and the dog' demez, adını söyl
   assert.equal(adiylaKadraj("He runs. Medium wide shot, it and the dog both whole in the frame.", "A cat with soft orange fur and green eyes"), "He runs. Medium wide shot, the cat and the dog both whole in the frame.");
   assert.equal(adiylaKadraj("Medium shot, the dog and it both whole in the frame.", "A small grey mouse, big ears"), "Medium shot, the dog and the mouse both whole in the frame.");
   for (const [m, t] of [["He ties it and the dog barks.", "A cat with fur"], ["Medium shot, it and the dog both whole.", "soft orange fur"]]) assert.equal(adiylaKadraj(m, t), m);
+});
+
+test("yağmur ikinci sahnede başlıyorsa ilk sahne ıslak başlamaz, hava açılınca yağmaz (375. deneme)", () => {
+  const film = (ilk, olay1 = "Dağda yürüyen iki kardeş koşmaya başlar") => ({ dunya: "High mountain rocky terrain with sparse patches of dry grass. The winding stone path lies on the left. Violent winds flatten the grass, and rain turns the stone path into a rushing stream of muddy water. The atmosphere is dim and stormy.",
+    sahneler: [{ olay: olay1, prompt: ilk }, { olay: "Şiddetli yağmur taş yolu dereye çevirirken ağabey kardeşini sürükler", prompt: "He drags the boy under the heavy downpour. Medium shot." }, { olay: "Bulutlar açılıp patika parladığında ağabey kardeşine sarılır", prompt: "He hugs the boy. Medium shot." }] });
+  const KONU = "dağda yürüyen iki kardeş birden fırtına çıkıyor", x = baslayanHava(film("Soaked and frantic, he runs down the slope. The wet canvas trousers whip in the wind."), KONU);
+  assert.equal(x.dunya, "High mountain rocky terrain with sparse patches of dry grass. The winding stone path lies on the left. Violent winds flatten the grass. The atmosphere is dim.");
+  assert.equal(x.sahneler[0].prompt, "Frantic, he runs down the slope. The canvas trousers whip in the wind.");
+  assert.equal(x.sahneler[1].prompt, "He drags the boy under the heavy downpour. Medium shot.");
+  assert.equal(x.sahneler[2].prompt, "He hugs the boy. The rain has passed, the air is still. Medium shot.");
+  // Yağmur ilk karede gerçekten yağıyorsa, adam sudan çıkmışsa ya da konu başlayan yağmuru anlatmıyorsa dokunulmaz.
+  for (const [p, k] of [[film("He runs through the pouring rain."), KONU], [film("Soaked and frantic, he runs.", "Adam dereden çıkıp koşar"), KONU], [film("Soaked and frantic, he runs."), "iki kardeş"]]) assert.equal(baslayanHava(p, k), p);
+});
+
+test("kişinin bileği, eli eşya kartı olmaz; bilekteki bileklik sahibine geçer, tahta el ve bebeğin yüzü eşyadır (375. deneme)", () => {
+  const p = (ad, tarif) => ({ nesne: { ad, tarif }, ikinci: { ad: "the little brother", tarif: "a 7-year-old boy with short brown hair" } });
+  const x = kisininUzvu(p("the little brother's wrist", "a small, pale wrist with a thin blue fabric bracelet"));
+  assert.equal(x.nesne, null);
+  assert.equal(x.ikinci.tarif, "a 7-year-old boy with short brown hair, a thin blue fabric bracelet on one wrist");
+  assert.equal(kisininUzvu(p("the father's hand", "a large rough hand")).nesne, null);
+  for (const q of [p("the old man's wooden hand", "a carved wooden hand"), p("the clock's hands", "two thin black hands"), p("the doll's face", "a painted face"), p("the brother's watch", "a silver watch"), p("the king's chest", "a small oak chest"), p("the girl's hair ribbon", "a red ribbon"), { nesne: null }, {}]) assert.equal(kisininUzvu(q), q);
 });
