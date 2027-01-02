@@ -568,6 +568,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A voice calls for help from behind the boxes" (itfaiyeci ve papağan, 2 Ocak)
     ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+){0,2}?voices?\s+(?:\w+ly\s+)?(?:calls?|cries|shouts?|screams?|sings?|whispers?|answers?|laughs?|says?|speaks?|begs?|asks?|hums?|groans?|sobs?)\b[^.;]*?\s(?:from|behind|inside|beyond|outside|somewhere|below|above)\b",
                   "sound comes from", ozel, flags=re.I)
+    # "From the other side, a voice begins to sing" (1914 siperi, 2 Ocak): şarkı söyleyen karede değildir, kişi ve el soruları düşüyordu
+    ozel = re.sub(r"(^|(?<=[.!?]\s))(From|Behind|Beyond|Outside|Somewhere|Far\s+away|In\s+the\s+(?:dark|distance|fog|next\s+room))\b([^.,;!?]*),\s+(?:an?|another)\s+(?:[\w-]+\s+){0,2}?voices?\s+[^.;!?]*", "A distant sound", ozel, flags=re.I)
     # "Children's voices ring up from the street" (terzi nine, 1 Ocak): yalnız duyulur, karede değildir
     ozel = re.sub(r"\b(?:the\s+|some\s+|distant\s+)*(?:children|kids|women|men|people|neighbou?rs|strangers|soldiers|sailors|workers|guests)['’]s?\s+(?:(?:distant|muffled|happy|loud|far-off)\s+)?"
                   r"(?:voices?|laughter|shouts?|cries|singing|songs?|footsteps|screams?|cheers|chatter|applause)\b", "sounds", ozel, flags=re.I)
@@ -663,7 +665,11 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "Male, mid-30s ..." diye yazılan ya da mesleğiyle anılan adam sahnede "the man" olur; başka biri sanılınca altı sahnede kişi ve el hiç sorulmadı.
     # Çocuk kahramanın sahnesindeki "the man" başkasıdır.
     ilk = (k._cumleler(bas) or [""])[0]
-    if (c := _cinsi(bas)) or (kadin or erkek or re.match(r"(?:fe)?male\b", ilk, re.I)) and not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
+    # "A boy soldier of fourteen ... The boy climbs the ladder" (1914 siperi, 2 Ocak): asker çocuk "the boy" diye anılınca başkası, yanındaki "the old man" ise kendisi sanılıyordu
+    cocuk = re.match(r"An?\s+(?:[\w-]+\s+){0,3}?(boy|girl)\s+(?!of\b|with\b|in\b|and\b|who\b)[a-z]+\b", ilk, re.I)
+    if cocuk:
+        adlar.add(cocuk[1].lower())
+    elif (c := _cinsi(bas)) or (kadin or erkek or re.match(r"(?:fe)?male\b", ilk, re.I)) and not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
         adlar.add(c or ("woman" if kadin and not erkek or re.match("female", ilk, re.I) else "" if kadin and erkek else "man"))
     elif not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
