@@ -146,8 +146,7 @@ export function ilerlemeMesaji(baslik, asama, bitis) {
 }
 
 /** resim: yazının üstünde büyük duran örnek resmin adresi. */
-/** Ekranı yazar; Telegram aldıysa true. */
-async function cizildi(o, satirlar, tuslar, resim = "") {
+export async function ciz(o, satirlar, tuslar, resim = "") {
   const govde = {
     chat_id: o.chatId,
     text: satirlar.filter((x) => x !== null && x !== undefined && x !== false).join("\n"),
@@ -158,11 +157,10 @@ async function cizildi(o, satirlar, tuslar, resim = "") {
   };
   if (o.messageId) {
     const r = await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "editMessageText", { ...govde, message_id: o.messageId });
-    if (r?.ok || /not modified/i.test(String(r?.description || ""))) return true;
+    if (r?.ok || /not modified/i.test(String(r?.description || ""))) return;
   }
-  return Boolean((await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", govde))?.ok);
+  await o.a.tgCall(o.env.TELEGRAM_BOT_TOKEN, "sendMessage", govde);
 }
-export const ciz = async (...x) => void (await cizildi(...x));
 
 const oku = (o, k, v = null) => o.a.kvGet(o.env, k, v, "json");
 const yaz = (o, k, v, ttl) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v), ttl ? { expirationTtl: ttl } : undefined);
@@ -264,7 +262,9 @@ async function kartHaberi(o) {
   const son = (await gecmisOku(o)).find(uretimMi);
   if (!son || bukartta(son) || (await o.a.kvGet(o.env, "kart_haberi")) === KART_ADI) return;
   const [az, cok] = KARTLAR[KART_ADI].dk, d = await otopilotAyari(o);
-  const gitti = await cizildi(o, [
+  let gitti = false;
+  const tgCall = async (...x) => { const r = await o.a.tgCall(...x); gitti = Boolean(r?.ok); return r; };
+  await ciz({ ...o, a: { ...o.a, tgCall } }, [
     `🖥 <b>KART DEĞİŞTİ: ${KART_ADI}</b>`,
     `Bundan sonra bütün videoların ${KART_ADI} kartıyla çizilir. Kartın saati ${para(KART_SAAT)}, öncekinin ${para(cizenKart(son).saat)}.`,
     `🎬 Video motoru aynı, Cosmos3. Bir video yaklaşık ${az}-${cok} dakika sürer ve ${para((KART_SAAT * cok) / 60)} kadar tutar. Bu bir tahmin, ilk video çıkınca gerçeği ekranlarda yazar.`,
