@@ -14,6 +14,8 @@ from typing import NamedTuple
 KOK = Path(__file__).resolve().parent
 sys.path.insert(0, str(KOK / "runpod"))
 
+import otonom_altyazi_yeri as yeri  # noqa: E402
+
 FONT = "Montserrat ExtraBold"
 IMZA = "SessizKazanç"   # köşedeki kanal adı; Mert botta (/imza) değiştirir
 BEYAZ, SIYAH = "&HFFFFFF&", "&H000000&"
@@ -191,9 +193,10 @@ def _giris(stil: Stil) -> str:
     return etiket
 
 
-def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int, dil: str = "tr", kesmeler=()) -> list[str]:
+def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int, dil: str = "tr", kesmeler=(), yer=None) -> list[str]:
     """Stilin Dialogue satırları. Işıma ayrı ve alttaki katmandadır; iki katmanın yazısı aynı olduğu için üst üste oturur. kesmeler: görüntünün değiştiği
-    anlar; sözü biten yazı yeni sahnenin üstünde kalmaz (30 Aralık, alz5c0g9: "KURTARMAK İÇİNDİ!" 0,2 sn sarktı)."""
+    anlar; sözü biten yazı yeni sahnenin üstünde kalmaz (30 Aralık, alz5c0g9: "KURTARMAK İÇİNDİ!" 0,2 sn sarktı).
+    yer: [(başı, sonu, eni, boyu)] piksel -> her yazının alttan payı (otonom_altyazi_yeri); yoksa hepsi stilin yerinde durur."""
     import shorts
     if ad == "yok":
         return []
@@ -201,18 +204,24 @@ def olaylar(kelimeler, ad: str, renk: str, boy: int, en: float, kisa: int, dil: 
     buyuk = lambda g: [shorts.esc(buyut(w[2], dil)) for w in g]
     kelimeler = aralikli(kelimeler)
     out, grp = [], gruplar(kelimeler, stil.grup, lambda g: satir_bol(buyuk(g), boy, en, buyume, dil)[1] < boy, dil)
+    ekran = []
     for gi, g in enumerate(grp):
         son = grp[gi + 1][0][0] if gi + 1 < len(grp) else g[-1][1] + .5
         son = min([son, g[-1][1] + .5, *(k for k in kesmeler if k >= g[-1][1] - .05)])
         son = max(son, g[-1][0] + .05)
         yazilar = buyuk(g)
-        k, fs = satir_bol(yazilar, boy, en, buyume, dil)
+        ekran.append((g, son, yazilar, *satir_bol(yazilar, boy, en, buyume, dil)))
+    olcu = _olcer()
+    paylar = [0] * len(ekran)
+    if yer:             # .78: libass harfi yazı tipinin Windows yüksekliğine göre çizer (yorum_olaylari)
+        paylar = yer([(g[0][0], son, .78 * fs * max(olcu(" ".join(s)) for s in (y[:k] or y, y[k:])), fs * (2 if k else 1)) for g, son, y, k, fs in ekran])
+    for (g, son, yazilar, k, fs), pay in zip(ekran, paylar):
         bas = f"\\fs{fs}" if fs != boy else ""
 
         def yaz(katman, t0, t1, parcalar, etiket=""):
             metin = "".join(("" if not i else "\\N" if i == k else " ") + p for i, p in enumerate(parcalar))
             on = "{" + bas + etiket + "}" if bas + etiket else ""
-            out.append(f"Dialogue: {katman},{shorts.ass_time(t0)},{shorts.ass_time(t1)},Alt,,0,0,0,,{on}{metin}")
+            out.append(f"Dialogue: {katman},{shorts.ass_time(t0)},{shorts.ass_time(t1)},Alt,,0,0,{pay},,{on}{metin}")
 
         if ad == "karaoke":         # söylenen kelime soldan sağa dolar, renkli kalır
             kf = [round(100 * ((g[i + 1][0] if i + 1 < len(g) else w[1]) - w[0])) for i, w in enumerate(g)]
@@ -327,13 +336,21 @@ def abone_olaylari(w: int, h: int, sure: float, dil: str = "tr") -> list[str]:
 
 
 def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: str = "klasik", renk: str = TONLAR["sinematik"][1],
-        dil: str = "tr", abone: bool = False, yorum: str = "", kayma: float = 0, kesmeler=()) -> None:
+        dil: str = "tr", abone: bool = False, yorum: str = "", kayma: float = 0, kesmeler=(), kutular=()) -> str:
     """Altyazı, filigran ve varsa baştaki izleyici yorumunu, sondaki abone etiketini w x h video için ASS dosyasına yazar.
-    Ölçüler kısa kenara göredir: iki yönde de aynı görünür."""
+    Ölçüler kısa kenara göredir: iki yönde de aynı görünür. kutular: otonom_altyazi_yeri.kutular; dikeyde yazı yüzün, hayvanın ve ana eşyanın üstüne
+    gelmeyen yere kayar. Döner: iş notuna yazılacak yer bilgisi ya da ""."""
     import shorts
     dikey, kisa, s = h > w, min(w, h), STILLER[stil]
-    boy, kenar = round(kisa * s.boy * (1 if dikey else .915)), round(h * (.27 if dikey else .09))
+    boy, kenar = round(kisa * s.boy * (1 if dikey else .915)), round(h * (yeri.VARSAYILAN if dikey else .09))
     yan, bicim = round(w * .07), "Style: {},{},{},&H00FFFFFF,&H00FFFFFF,{},0,0,0,0,100,100,0,0,1,{},{},{},{},{},{},1"
+    secilen = []
+
+    def yer(yazilar) -> list[int]:
+        uzun = sure >= ABONE_EN_AZ_SN
+        dolu = yeri.etiketle(kutular, sure - ABONE_SN if abone and uzun else None, (kayma, kayma + YORUM_SN) if yorum and dil == "tr" and uzun else None)
+        secilen[:] = yeri.sec([(t0, t1, x / w, y / h) for t0, t1, x, y in yazilar], dolu, [*kesmeler, *([kayma] if kayma else [])], sure)
+        return [0 if a == yeri.VARSAYILAN else round(h * a) for a in secilen]
     satirlar = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 2", "ScaledBorderAndShadow: yes", "",
         "[V4+ Styles]",
@@ -343,7 +360,7 @@ def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: s
         f"Style: Filigran,{FONT},{round(kisa * .03)},&H80FFFFFF,&H80FFFFFF,&HA0000000,&HFF000000,0,0,0,0,100,100,0,0,1,"
         f"{max(1, round(kisa * .002))},0,9,{round(w * .04)},{round(w * .04)},{round(h * .045)},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        *olaylar(kelimeler, stil, renk, boy, (GENISLIK if dikey else .84) * w, kisa, dil, kesmeler),
+        *olaylar(kelimeler, stil, renk, boy, (GENISLIK if dikey else .84) * w, kisa, dil, kesmeler, yer if dikey and kutular else None),
     ]
     if filigran:
         satirlar.append(f"Dialogue: 2,{shorts.ass_time(0)},{shorts.ass_time(sure)},Filigran,,0,0,0,,{shorts.esc(filigran)}")
@@ -352,3 +369,5 @@ def yaz(kelimeler, w: int, h: int, filigran: str, sure: float, yol: str, stil: s
     if yorum and dil == "tr":      # yorum Türkçedir, öteki dildeki sürümde gösterilmez
         satirlar += yorum_olaylari(w, h, sure, yorum, kayma)
     Path(yol).write_text("\n".join(satirlar) + "\n", encoding="utf-8")
+    kayan = sum(a != yeri.VARSAYILAN for a in secilen)
+    return f"{kayan}/{len(secilen)} yazı görüntüyü örtmesin diye kaydı" if kayan else ""
