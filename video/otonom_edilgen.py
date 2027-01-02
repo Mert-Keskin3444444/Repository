@@ -208,7 +208,7 @@ def kolun_sahibi(metin: str) -> str:
             burada = [k for k in kisiler if k[0] and any(re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(k[0])}\b", x, re.I) for x in c)]
             # "A pale hand waves weakly from behind the broken rock" (mağaracı, 2 Ocak): göçüğün altındakinin elidir, kahramanın değil
             adaylar = burada or ([k for k in kisiler if not k[0]] if len(kisiler) == 1 and not re.search(
-                r"\b(?:from\s+(?:behind|under|underneath|beneath|below|inside|within|the)|out\s+of|through|on\s+(?:his|her)|waves?|grabs|reaches\s+(?:out|up|for|toward))\b", c[n], re.I) else [])
+                r"\b(?:from\s+(?:behind|between|under|underneath|beneath|below|inside|within|the)|out\s+of|through|on\s+(?:his|her)|waves?|grabs|reaches\s+(?:out|up|for|toward))\b", c[n], re.I) else [])
             s = m["sifat"].lower()
             if re.search(r"\b(?:small|tiny|little)\b", s):
                 adaylar = [k for k in kisiler if k[0] and _yasi_kac(k[3]) <= 13] or [k for k in kisiler if _yasi_kac(k[3]) <= 13]
@@ -333,27 +333,34 @@ def yalniz_ikisi_kadrajda(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_OYUNCAK_SOZU = r"teddy|toy|doll|plush|stuffed|puppet|marionette|ragdoll|rocking|figurine|nutcracker"
+_KUCUK_SIFAT = r"(?:little|small|tiny|poor|furry|fluffy|brave|wooden|painted|tin|old)"
+
+
 def hasta_oyuncak(metin: str) -> str:
-    """"She pulls down her mask and holds up the patient" (oyuncak ayıyı ameliyat eden cerrah, 2 Ocak): hasta filmin oyuncağıdır, kareye yatan bir insan çizdiriyordu."""
-    if not re.search(r"\bthe\s+(?:(?:little|small|tiny|poor|furry|fluffy|brave)\s+)?patient\b", metin, re.I):
+    """"She pulls down her mask and holds up the patient" (oyuncak ayıyı ameliyat eden cerrah), "The little sailor lifts its new hand" (denizci kuklası, 2 Ocak): söz filmin oyuncağınındır, kareye yatan bir insan
+    ya da gerçek bir denizci çizdiriyordu."""
+    if not re.search(rf"Key object:[^.|]*\b(?:{_OYUNCAK_SOZU})\b", metin, re.I):
         return metin
+    from otonom_denetci import _INSANLAR, _MESLEK
     from otonom_kim import _filmi, _olay_mi
 
     sahneler, yanlar, ortak = _filmi(metin)
     esyalar = {m[1].lower(): x for c in sahneler for x in c if (m := re.match(r"Key object:\s+the\s+([^,]+),", x, re.I))}
     tarifler = " ".join([sahneler[0][0], *yanlar.values()])
-    if len(esyalar) != 1 or re.search(r"\bpatient\b", tarifler, re.I):
+    if len(esyalar) != 1:
         return metin
     ad, tarif = next(iter(esyalar.items()))
-    if not re.search(r"\b(?:teddy|toy|doll|plush|stuffed|puppet|ragdoll|rocking)\b", tarif, re.I):
+    if not re.search(rf"\b(?:{_OYUNCAK_SOZU})\b", tarif, re.I):
         return metin
-    for c in sahneler:
-        for n, x in enumerate(c):
-            if _olay_mi(x, ortak) and (y := re.sub(r"\b(the)\s+(?:(?:little|small|tiny|poor|furry|fluffy|brave)\s+)?patient\b(?!\s+(?:who|with|in)\b)", rf"\1 {ad}", x, flags=re.I)) != x:
-                c[n] = y
-                if tarif not in c:
-                    c.insert(next(j for j, z in enumerate(c) if _olay_mi(z, ortak)), tarif)
-                break
+    sozler = ["patient", *((m[1] or m[2]).lower() for m in re.finditer(rf"\b({_MESLEK}|{_INSANLAR}|bear|rabbit|bunny|cat|dog|horse|elephant)\s+(?:{_OYUNCAK_SOZU})\b|\b(?:toy|tin|wooden|stuffed|plush|teddy)\s+({_MESLEK}|bear|rabbit|bunny|cat|dog|horse|elephant)\b", tarif, re.I))]
+    sozler = [y for y in dict.fromkeys(sozler) if not re.search(rf"\b{re.escape(y)}s?\b", f"{tarifler} {ad}", re.I)]
+    for c in sahneler if sozler else ():
+        yeni = [re.sub(rf"\b(the)\s+(?:{_KUCUK_SIFAT}\s+)?(?:{'|'.join(map(re.escape, sozler))})\b(?!-|\s+(?:who|with|in|{_OYUNCAK_SOZU})\b)", rf"\1 {ad}", x, flags=re.I) if _olay_mi(x, ortak) else x for x in c]
+        if yeni != c:
+            c[:] = yeni
+            if tarif not in c:
+                c.insert(next(j for j, z in enumerate(c) if _olay_mi(z, ortak)), tarif)
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
@@ -1116,7 +1123,57 @@ def evladin_buyugu(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
-_KABI = r"cylinder|jar|pot|box|case|bottle|vase|bowl|dome|vial|tube|capsule|flask|tin|crate|basket|cage|chest|pouch|bag|sack|bucket|tank|glass"
+_KABI = r"cylinder|jar|pot|flowerpot|planter|teacup|cup|mug|basin|barrel|eggshell|ramekin|saucer|dish|skillet|box|case|bottle|vase|bowl|dome|vial|tube|capsule|flask|tin|crate|basket|cage|chest|pouch|bag|sack|bucket|tank|glass"
+
+
+_FIGUR = (r"ballerina|dancer|angel|sailor|soldier|knight|horseman|rider|king|queen|prince|princess|sultan|shepherd|saint|mermaid|bride|groom|skater|fisherman|clown|acrobat|goddess|couple|lady|girl|boy|man|woman")
+
+
+def esyadaki_figur(metin: str) -> str:
+    """"the music box, a small walnut music box with a tiny brass ballerina on the lid ... The ballerina turns" (müzik kutusunu onaran usta, 2 Ocak): dönen kutunun üstündeki figürdür, kareye gerçek bir balerin giriyor,
+    kişi ve el soruları susuyordu."""
+    from otonom_kareler import _DISIL, _ERIL
+    from otonom_kim import _filmi, _olay_mi
+
+    tarifler = {m[0] for m in re.finditer(r"\bKey object:\s+[^.!?|]+[.!?]", metin)}
+    if len(tarifler) != 1:
+        return metin
+    tarif = next(iter(tarifler))
+    m = re.match(rf"Key object:\s+(?:the|an?|his|her)\s+([^,]+),[^.]*?\bwith\s+[^.]*?\ban?\s+((?:(?!with\b|and\b)[a-z-]+\s+){{0,3}}?)({_FIGUR})\s+(?:\w+ing\s+)?(?:on|inside|in|at|under|beneath)\b", tarif, re.I)
+    sahneler, yanlar, ortak = _filmi(metin)
+    if not m or re.search(rf"\b{m[3]}s?\b", " ".join([m[1], *yanlar.values(), *(x for x in sahneler[0] if not _olay_mi(x, ortak) and x != tarif)]), re.I):
+        return metin
+    figur = re.compile(rf"\b(the)\s+(?:(?:little|small|tiny|{'|'.join(map(re.escape, m[2].lower().split())) or 'brass'})\s+)*{m[3]}\b(?!-|['’]|\s+(?:on|of|inside|in\s+the|from|who|with)\b)", re.I)
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        n = next((n for n in olay if figur.search(c[n])), None)
+        if n is not None:
+            c[n] = figur.sub(lambda y: f"{y[1]} {m[2].lower()}{m[3].lower()} on the {m[1].strip()}", c[n], count=1)
+            # "The ballerina turns, her shadow circling slowly": ustanın değil figürün gölgesi
+            kadin = bool(re.fullmatch(r"ballerina|dancer|queen|princess|mermaid|bride|goddess|lady|girl|woman", m[3], re.I))
+            if (_ERIL if kadin else _DISIL).search(sahneler[0][0]):
+                onun = re.compile(r"\bher\b" if kadin else r"\bhis\b", re.I)
+                on, _, arka = c[n].partition(f"{m[3].lower()} on the {m[1].strip()}")
+                c[n] = f"{on}{m[3].lower()} on the {m[1].strip()}{onun.sub('its', arka)}"
+            if tarif not in c:
+                c.insert(olay[0], tarif)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def emeklinin_adi(metin: str) -> str:
+    """"A retired tram driver of seventy-eight ... The pensioner polishes the bell" (109. tur, 2 Ocak): filmin tek kişisi kendisidir."""
+    from otonom_denetci import _insan
+    from otonom_kareler import _ad
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    bas = sahneler[0][0]
+    if yanlar or not re.search(r"\b(?:retired|former)\b", bas, re.I) or _insan(bas) != 1:
+        return metin
+    sozler = [y for y in ("pensioner", "retiree", "old-timer", *(("motorman",) if re.search(r"\b(?:tram|streetcar)\b", bas) else ())) if not re.search(rf"\b(?:an?|another|two)\s+(?:[\w-]+\s+)?{y}s?\b|\b{y}s\b", metin, re.I)]
+    for c in sahneler if sozler else ():
+        c[:] = [re.sub(rf"\b(the)\s+(?:old\s+|retired\s+)?(?:{'|'.join(sozler)})\b", rf"\1 {_ad(bas)}", x, flags=re.I) if _olay_mi(x, ortak) else x for x in c]
+    return " ||| ".join(" ".join(c) for c in sahneler)
 
 
 def kabiyla_anilan(metin: str) -> str:
@@ -1337,4 +1394,25 @@ def tarife_yazilan(metin: str) -> str:
         for c in sahneler:
             c[:] = [z.replace(tarif, yeni) if z == tarif or re.match(r"(?:Second|Third)\s+character:", z) else z for z in c]
         kisiler = [(a, b, g, yeni if t == tarif else t) for a, b, g, t in kisiler]
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def kilidin_kapisi(metin: str) -> str:
+    """"She wrenches the bronze key in the ancient lock. ||| The doorway grinds open" (çöldeki tapınak, 2 Ocak, yerel çizim): kapısı anılmayan kilit karede yoktu, anahtar iki kişinin arasında havada döndü.
+    Filmde bir kapı geçiyorsa kilit onundur; kilitli sandığı, kutusu, kasası olan filme dokunulmaz."""
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, _, ortak = _filmi(metin)
+    kapi = re.search(r"\b(door|gate|hatch|trapdoor)(?:way)?\b", metin, re.I)
+    if not kapi or re.search(r"\b(?:chests?|box|boxes|trunk|padlock|handcuffs|safe|vault|cage|lockers?|cabinet|drawer|casket|diary|book|suitcase|case|car|bicycle|shackles?|collar)\b", metin, re.I):
+        return metin
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        if any(re.search(r"\b(?:door|gate|hatch|trapdoor)", c[n], re.I) for n in olay):
+            continue
+        for n in olay:
+            yeni = re.sub(r"\b((?:in|into|inside|to)\s+the\s+(?:[a-z]+\s+)?(?:lock|keyhole))\b(?!\s+(?:of|on|in)\b|['’-])", rf"\1 of the heavy closed {kapi[1].lower()}", c[n], count=1, flags=re.I)
+            if yeni != c[n]:
+                c[n] = yeni
+                break
     return " ||| ".join(" ".join(c) for c in sahneler)

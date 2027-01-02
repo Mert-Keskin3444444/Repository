@@ -1295,3 +1295,101 @@ def test_ikiz_kahramanin_filminde_hayvan_yalniz_geldiginde_cizilir():
     assert "the bear," not in son[0] and ayi in son[1] and ayi in son[2]
     assert [cogul(x) for x in ("A boatman's twin sons, two boys of eleven", "Twins of nine, a boy and a girl", "A keeper's two little sons of eight", "A baker's wife of thirty", "A king's twin brother of thirty")] == [2, 2, 2, 0, 0]
     assert any("exactly two people" in str(x[1]) for x in sahne_sorulari(ikiz, "The girl points, and her brother swallows. Wide shot, both of them whole in the frame."))
+
+
+def _kisi_sorulu(bas, olay, **ek):
+    from otonom_denetci import sahne_sorulari
+
+    return any("exactly one person" in str(x[1]) for x in sahne_sorulari(bas, olay, **ek))
+
+
+def test_el_presi_kagit_turna_ve_kuklanin_kolu_yabanci_degildir():
+    """Düğme ustası, kâğıt turna katlayan hemşire ve kukla ustası (2 Ocak, 156. tur): bu sözler tek kişilik filmin kişi ve el sorularını bütün sahnelerde susturuyordu."""
+    dugmeci = "A button maker of fifty-seven, a slender woman with a silver bob, wearing a mustard cardigan and a grey wool skirt. A tiny workshop, a hand press. A heavy hand press stands on the right."
+    hemsire = "A nurse of thirty-eight, a tired woman with a loose brown bun, wearing light green scrubs. A dim hospital break room, a small table."
+    kuklaci = "A puppet maker of sixty-three, a man with grey curls, wearing a green velvet jacket. A puppet theater backstage."
+    assert _kisi_sorulu(dugmeci, "She holds a button against the light. Medium shot, side view.")
+    assert _kisi_sorulu(hemsire, "She puts it on the windowsill beside eleven others. Medium shot, side view.")
+    assert _kisi_sorulu(kuklaci, "He holds a tiny arm against the shoulder and squints. Medium shot, side view.")
+    assert not _kisi_sorulu(dugmeci.replace("a hand press", "shelves").replace("A heavy hand press stands on the right.", ""), "A hand presses the button against the light. Medium shot, side view.")
+    assert not _kisi_sorulu(hemsire, "She sits down beside two others. Medium shot, side view.")
+
+
+def test_kukla_denizci_ve_kutudaki_balerin_gercek_insan_degildir():
+    """Kukla ustası ve müzik kutusunu onaran saatçi (2 Ocak): "The little sailor lifts its hand" gerçek bir denizci, "The ballerina turns" gerçek bir balerin çizdiriyordu."""
+    from otonom_edilgen import esyadaki_figur
+
+    usta = "A puppet maker of sixty-three, a man with grey curls, wearing a green velvet jacket. A theater backstage."
+    kukla = "Key object: the puppet, a small wooden sailor puppet with one missing arm."
+    son = cizilir(f"{usta} {kukla} He files the arm of the puppet. ||| {usta} The little sailor lifts its new hand and touches his nose.").split(" ||| ")[1]
+    assert "The puppet lifts its new hand" in son and kukla in son
+    saatci = "A man in his early fifties, a trimmed beard, wearing a charcoal wool vest and black leather shoes. A cramped clock repair shop."
+    kutu = "Key object: the music box, a small walnut music box with a tiny brass ballerina on the lid."
+    son = cizilir(f"{saatci} {kutu} He bends over the music box. ||| {saatci} The ballerina turns, her shadow circling slowly on the wall. He leans back.").split(" ||| ")[1]
+    assert "The tiny brass ballerina on the music box turns, its shadow circling slowly" in son and kutu in son
+    assert _kisi_sorulu(saatci, "The tiny brass ballerina on the music box turns, its shadow circling slowly on the wall. He leans back. Medium wide shot, side view.", nesne=kutu[12:])
+    # Filmde gerçek bir balerin varsa söz onundur
+    gercek = f"{saatci} {kutu} He bends over the music box. ||| {saatci} Second character: the ballerina, a woman of twenty in a white tutu. The ballerina turns on her toes."
+    assert esyadaki_figur(gercek) == gercek
+
+
+def test_catlagi_altinla_dolan_vazo_ve_fincandaki_fidan_karededir():
+    """Çömlekçi ve çatıdaki fidan (2 Ocak, 157. tur): vazo yalnız "the crack", fidan yalnız "the teacup" diye anılınca sahnede yoktu; dikilen "thin line" düğmenin kendisiydi."""
+    comlekci = "A woman in her late thirties, chestnut hair in a low knot, wearing a moss green apron and brown boots. A quiet pottery studio."
+    vazo = "Key object: the cracked vase, a small terracotta vase with a thin jagged crack running from the rim to the base."
+    son = cizilir(f"{comlekci} {vazo} She cradles the cracked vase. ||| {comlekci} She dips a brush into liquid gold and draws it along the crack in one slow stroke.").split(" ||| ")[1]
+    assert vazo in son and "along the crack in the vase in one slow stroke" in son
+    genc = "A man in his late twenties, slim, black hair, wearing a grey hoodie and red sneakers. A rooftop garden."
+    fidan = "Key object: the seedling, a fragile green seedling in a cracked white teacup."
+    assert fidan in cizilir(f"{genc} {fidan} He hunches over the seedling. ||| {genc} He sets the teacup on the shelf.").split(" ||| ")[1]
+    terzi = "A button maker of fifty-seven, a slender woman, wearing a mustard cardigan. A tiny workshop."
+    dugme = "Key object: the button, a large mother-of-pearl button with a hairline crack."
+    son = cizilir(f"{terzi} {dugme} She tilts the button toward the lamp. ||| {terzi} A drop of clear glue falls on the line. She counts. ||| {terzi} She sews it onto a small child's coat.").split(" ||| ")[2]
+    assert "She sews the button onto a small child's coat." in son and dugme in son
+
+
+def test_kapiya_toslayan_keci_arkada_seyretmez_emekli_kendisidir():
+    sokak = "A man in his thirties, a crooked nose, short curly black hair, wearing a brown leather jacket, dark trousers and heavy black boots. A narrow stone alley. An iron gate stands on the right."
+    yanlar = "Second character: the sister, a slim woman of about twenty-eight, wearing a dark red raincoat and white sneakers. Third character: the goat, a stubborn white goat with one broken horn."
+    itis = "He shoves the iron gate with his shoulder while his sister pulls at the rusted bars."
+    film = cizilir(f"{sokak} {yanlar} {itis} The goat lowers its head and rams the lower hinge. ||| {sokak} {yanlar} The gate crashes inward.").split(" ||| ")[0]
+    assert "stands right behind" not in film and "rams the lower hinge" in film
+    vatman = "A retired tram driver of seventy-five, a tall man with a silver mustache, wearing a navy uniform. A tram depot."
+    assert "The driver polishes the bell" in cizilir(f"{vatman} The pensioner polishes the bell with his sleeve. ||| {vatman} He smiles.")
+
+
+def test_kitaptan_cikan_parmak_adamin_degildir():
+    """"A thin inky finger curls out from between the pages" (gece kütüphanesi, 2 Ocak): "His thin inky finger" oluyordu."""
+    from otonom_netlik import cizilir
+
+    bas = "A man in his thirties, tall, sandy hair, wearing a tweed jacket, grey trousers and brown brogues. A night library."
+    son = cizilir(f"{bas} He opens the lock. ||| {bas} He slams the cover shut. A thin inky finger curls out from between the pages.")
+    assert "A thin inky finger curls out" in son
+
+
+@pytest.mark.parametrize("olay", [
+    "The pages riffle as if someone were breathing on them.",
+    "A child's cough echoes from beneath the bridge. He turns his head.",
+])
+def test_benzetmedeki_ve_yalniz_duyulan_kisi_yabanci_sayilmaz(olay):
+    """Gece kütüphanesi ve Floransa'daki yaşlı kadın (160. tur, 2 Ocak): kişi ve el soruları düşüyordu."""
+    assert _kisi_sorulu("A man in his thirties, tall, sandy hair, wearing a tweed jacket.", f"{olay} Medium wide shot, side view.")
+
+
+def test_lambaya_dayali_fotograf_el_sorularini_dusurmez():
+    from otonom_denetci import sahne_sorulari
+
+    turler = {x[0] for x in sahne_sorulari("A man in his sixties, thick silver eyebrows, wearing a denim shirt and a canvas apron.",
+                                           "He draws the bow. A photograph of a young violinist leans against the lamp. Medium shot, eye-level, static.")}
+    assert "el" in turler and "kisi" not in turler
+
+
+def test_kilit_kapinindir():
+    """"She wrenches the bronze key in the ancient lock. ||| The doorway grinds open" (çöldeki tapınak, 2 Ocak): yerel çizimde anahtar iki kişinin arasında havada döndü."""
+    from otonom_netlik import cizilir
+
+    bas = "A young woman of twenty-six, red braid, wearing a sand jacket, olive trousers and brown boots. A half-buried temple in the desert, sandstone columns."
+    esya = "Key object: the bronze key, a heavy bronze key shaped like a falcon."
+    son = cizilir(f"{bas} {esya} She wrenches the bronze key in the ancient lock. ||| {bas} The doorway grinds open.")
+    assert "in the ancient lock of the heavy closed door" in son
+    assert "closed" not in cizilir(f"{bas} {esya} She turns the bronze key in the lock. ||| {bas} The lid of the chest creaks open by the door.")
