@@ -1581,3 +1581,37 @@ test("günlük hayat, düş ve tarih konuları: yeni satırlar tanınır, yanlı
   assert.doesNotMatch(konununYontemi("hayat kurtaran köpek"), /tek bir çocuk/);
   for (const konu of ["hayat kurtaran kadın", "nişan alan avcı", "yalnız ağaç", "kötü anne", "karda kulübe"]) assert.equal(konununYontemi(konu), "", konu);
 });
+
+test("tek sözcüklü soyut konu (umut, sabır, adalet) ve \"... hakkında bir film\" kendi görüntüsünü bulur; aynı sözü taşıyan ad ve başka konu karışmaz (70. paket)", () => {
+  const umut = konununYontemi("umut"), sabir = konununYontemi("sabır"), adalet = konununYontemi("adalet"), ozlem = konununYontemi("özlem"), baris = konununYontemi("barış");
+  for (const [ad, x] of Object.entries({ umut, sabir, adalet, ozlem, baris })) assert.ok(x, ad);
+  assert.equal(new Set([umut, sabir, adalet, ozlem, baris]).size, 5);
+  for (const konu of ["umut hakkında bir film", "umut üzerine kısa bir hikaye", "umut ile ilgili video"]) assert.equal(konununYontemi(konu), umut, konu);
+  for (const konu of ["yalnızlık", "korku", "öfke", "aile", "savaş", "zaman", "hayat", "ölüm", "özgürlük", "başarı"]) assert.ok(konununYontemi(konu), konu);
+  for (const konu of ["umutsuz ev kadını", "umut adında bir çocuk", "zafer abi", "güven abi", "barış ve ayşe"]) assert.equal(konununYontemi(konu), "", konu);
+  assert.notEqual(konununYontemi("meraklı kedi"), konununYontemi("merak"));
+});
+
+test("tür adıyla istenen film (motivasyon videosu, ibretlik hikaye, kamp hikayesi) kendi bilgisini bulur; yalnız türü söyleyen istek ve ad satır almaz (70. paket)", () => {
+  for (const [konu, iz] of [
+    ["motivasyon videosu", /tek ve ölçülen/], ["ilham verici bir hikaye", /tek ve ölçülen/], ["ibretlik hikaye", /^İbret/], ["dini hikaye", /hiç gösterilmez/], ["sonu şaşırtan hikaye", /^Son, baştan beri/], ["gerçek yaşanmış olay", /^Gerçeklik/], ["gizemli olay", /^Gizem yerinde/],
+    ["uyku masalı", /iyi geceler/], ["yemek videosu", /tek iş görünür/], ["komik video", /ciddiyetle yapılan/], ["aşk acısı", /^Kırılan kalp/], ["uzay savaşı", /beyaz ve yuvarlak/], ["30 ağustos", /kağnılar/], ["cumhuriyet", /havai fişek/], ["2100 yılında dünya", /^Gelecek tanıdık/],
+  ]) { assert.match(konununYontemi(konu), iz, konu); assert.ok(konununYontemi(konu).length <= 345, konu); }
+  // Türün adı atılınca kalan sözün satırı aranır.
+  for (const [uzun, kisa] of [["kamp hikayesi", "kamp"], ["ramazan videosu", "ramazan"], ["köy hikayesi", "köy"], ["deprem hakkında kısa bir film", "deprem"]]) { assert.ok(konununYontemi(kisa), kisa); assert.equal(konununYontemi(uzun), konununYontemi(kisa), uzun); }
+  for (const konu of ["kısa film", "bir film", "benim hikayem", "adamın hikayesi", "kardeşimin hikayesi", "Gizem", "uyku", "büyük savaş", "karanlık gelecek", "eski kahve"]) assert.equal(konununYontemi(konu), "", konu);
+  assert.doesNotMatch(konununYontemi("çocuk"), /iyi geceler/); // yalın söz uyku masalı değildir, çocuğun kendi satırı vardır
+});
+
+test("kısa ve türle yazılan konu: uzay, ağaç, yaşlı adam, korkunç bir hikaye; rica sözü ve ad eki satırı bulmaya engel olmaz (70. paket)", () => {
+  for (const [konu, iz] of [
+    ["uzay", /^Uzay kapkaradır/], ["ağaç", /^Ağaç tek bir yerde/], ["ağaçlar", /^Ağaç tek bir yerde/], ["yaşlı adam", /^Yaşlı adamın/], ["çocuk", /^Çocuk altı yedi/], ["kar", /^Kar iri tanelerle/], ["gece", /koyu lacivert/], ["gün batımı", /^Güneş ufka/],
+    ["kurtuluş savaşı", /Yıl 1921/], ["osmanlı hikayesi", /kavuk ya da fes/], ["çevre kirliliği", /kaplumbağa/], ["trafik kuralları", /^Yaya geçidinde/], ["sır", /^Sır bir yere/],
+    ["korkunç bir hikaye", /^Ürperti/], ["duygusal video", /^Duygu gözyaşından/], ["aksiyon filmi", /tek açık iş/], ["komedi", /^Gülünç olan/], ["polisiye", /^Olay bir eksikle/],
+  ]) { assert.match(konununYontemi(konu), iz, konu); assert.ok(konununYontemi(konu).length <= 345, konu); }
+  // Rica sözü atılır, kalanın satırı aranır.
+  for (const [uzun, kisa] of [["bana bir kedi videosu yap", "kedi"], ["abi bana bir motivasyon videosu yap", "motivasyon videosu"], ["kısa bir çizgi film yap", "çizgi film"], ["uzay videosu çek", "uzay"]]) { assert.ok(konununIsi(kisa), kisa); assert.equal(konununIsi(uzun), konununIsi(kisa), uzun); }
+  // "ile ilgili" ve "-nin hikayesi" önündeki ad yalın hâline iner.
+  for (const [uzun, kisa] of [["köpekle ilgili bir video istiyorum", "köpek"], ["yaşlı bir demircinin hikayesi", "yaşlı demirci"], ["balinalarla ilgili bir video", "balina"], ["kedinin hikayesi", "kedi"]]) { assert.ok(konununIsi(kisa), kisa); assert.equal(konununIsi(uzun), konununIsi(kisa), uzun); }
+  for (const konu of ["bana bir şey yap", "güzel bir video yap", "bana bir hikaye yaz", "benim hikayem", "onun hikayesi", "video çekmek", "yalnız ağaç", "futbol topu", "para çantası", "çocuk kaçıran adam", "ağaçtan düşen elma"]) assert.equal(konununIsi(konu), "", konu);
+});

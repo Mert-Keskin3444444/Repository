@@ -457,3 +457,25 @@ test("inme nasıl sorulursa sorulsun tanınır; soğuktan uyuşma ve düşmeyen 
   assert.match(soruBilgisi("ateş neden yanar").cevap, /^Alev/);
   for (const soru of ["uçaktan inme nasıl olur", "ateşi düşmeyen çocuk", "aşk belirtileri", "bir kadında inme belirtileri başladı"]) assert.ok(!soruBilgisi(soru)?.cevap, soru);
 });
+
+test("göz kırpma, ses, yıldız, iklim ve hayvan soruları cevabını bulur; \"bu kadar\" ve öznesiz \"neden dans ederiz\" de sorudur, tek olay dışarıda kalır (70. paket)", () => {
+  for (const [soru, soz] of [["neden gözümüzü kırparız", /yaş yayar/], ["gözler neden kırpılır", /yaş yayar/], ["ergenlikte ses neden değişir", /gırtlak büyür/], ["ay neden hep aynı yüzünü gösterir", /kilitlemiştir/], ["yıldızlar nasıl ölür", /kırmızı deve/], ["güneş ölünce ne olur", /beş milyar/],
+    ["jüpiter neden bu kadar büyük", /iki buçuk katı/], ["bluetooth nedir", /radyo dalgasıyla/], ["soğukta telefon neden kapanır", /Isınınca/], ["uykuda neden düşer gibi oluruz", /^Uykuya dalarken/], ["balina neden bu kadar büyük", /ağırlığını taşır/], ["küresel ısınma nedir", /karbondioksit/], ["dünya neden ısınıyor", /karbondioksit/],
+    ["deve neden susamaz", /az harcar/], ["devenin hörgücünde ne var", /yağ vardır/], ["timsah neden ağzını açar", /serinler/], ["köprü neden sallanır", /esnek/], ["yılbaşında neden hindi yenir", /Amerika'nın kuşudur/], ["neden bayramda şeker verilir", /pahalıydı/], ["ay neden kırmızı olur", /kızıl ışık/], ["çiğ nasıl oluşur", /buhar/],
+    ["kum neden yanmaz", /oksijenle/], ["benzin neden yanar", /buhardır/], ["gaz lambası neden tüter", /Fitil/], ["neden dans ederiz", /ritme/], ["insanlar neden dans eder", /ritme/], ["neden yalan söyleriz", /cezadan/], ["neden spor yapılır", /Kas zorlanınca/], ["arılar neden dans eder", /sekiz çizer/]]) {
+    const b = soruBilgisi(soru); assert.match(b?.cevap ?? "", soz, soru); assert.ok(b.cevap.length <= 240 && b.goster.length <= 260, soru);
+  }
+  assert.match(soruBilgisi("yıldızlar neden göz kırpar").cevap, /titrer/);
+  for (const soru of ["yıldız oyuncu neden öldü", "bu kapı neden açılmıyor", "dünya neden değişti", "kedim neden bu kadar uyuyor", "çocuk yatakta neden düştü", "köprü neden sallandı"]) assert.ok(!soruBilgisi(soru)?.cevap, `${soru}: ${soruBilgisi(soru)?.cevap}`);
+});
+
+test("beden, araç, ev ve tarih üstüne yirmi beş merak sorusu cevabını bulur; uzay gemisi, anne karnı ve tek olay karışmaz (70. paket)", () => {
+  for (const [soru, soz] of [["neden buruşuruz", /esnek lifler/], ["neden çocuklar hızlı büyür", /büyüme hormonu/], ["neden ergenler geç uyur", /Vücut saati|vücut saati/], ["neden tuzlu su susatır", /böbrek/], ["neden aşı oluruz", /savunma hücreleri/], ["neden grip kışın olur", /virüs/], ["neden kuyruk sokumumuz var", /kaynaşmış kemik/],
+    ["neden kelebekler renkli", /minik pul/], ["neden sinekler ışığa gider", /sırtını/], ["neden buzullar mavi", /sıkıştıkça/], ["neden günler kısalır", /21 Haziran/], ["neden saatler geri alınır", /2016/], ["neden uzayda ses yok", /hava/], ["neden abs var", /kilitlenirse/], ["neden emniyet kemeri takılır", /arkada da takılır/],
+    ["neden trafik ışıkları üç renk", /demir yolundan/], ["neden klavye q", /daktilo/], ["neden cd parlar", /sarmal bir iz/], ["neden internet yavaşlar", /aynı hattı/], ["neden ampul patlar", /ince teli/], ["neden fön makinesi sıcak üfler", /elektrik çarpar/], ["neden tava yapışmaz", /teflon/], ["neden tahta yüzer", /hava boşlukları/],
+    ["neden taş batar", /sudan ağırdır/], ["neden piramitler üçgen", /Geniş taban/], ["neden samuraylar kılıç taşır", /rütbesiydi/], ["neden krallar taç takar", /uzaktan seçtiren/], ["neden paranın kenarı tırtıklı", /talaş/]]) {
+    const b = soruBilgisi(soru); assert.match(b?.cevap ?? "", soz, soru); assert.ok(b.cevap.length <= 240 && b.goster.length <= 260, soru);
+  }
+  assert.match(soruBilgisi("bebek anne karnında nasıl büyür").cevap, /^Bebek tek bir hücreden/);
+  for (const soru of ["uzay gemisinde neden ses yok", "kral neden tacını attı", "çocuk neden taş attı", "internet neden kesildi"]) assert.ok(!soruBilgisi(soru)?.cevap, `${soru}: ${soruBilgisi(soru)?.cevap}`);
+});
