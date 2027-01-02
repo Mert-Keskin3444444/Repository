@@ -1683,3 +1683,17 @@ test("tam cümleyle yazılan konular kendi satırını bulur, eski genel satır 
   // Bir gün süren iş günlük defteri değildir, Yunus Emre yunus değildir, uçurum ve yokluk kendi başına ev satırını çağırmaz.
   for (const konu of ["Bir günlüğüne cumhurbaşkanı olan çocuk", "Yunus Emre odun taşır", "uçurumdan atlayan adam", "fakir çobanın padişahla karşılaşması", "sokak köpeği ile çocuk", "yaşlı kadın mont satıyor", "robot ile çocuk"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
 });
+
+test("kapı çizen kızdan batan gemiye: üçüncü liste kendi satırını bulur, genel satır kapmaz (73. paket)", () => {
+  for (const [konu, iz] of [
+    ["duvara çizdiği kapıdan geçen kız", /tebeşirle/], ["bavulundan kedi çıkan yolcu", /Bavul bantta/], ["annesinin hastalığını öğrenen kız", /kapı aralığından/],
+    ["ölen eşinin bahçesine bakan adam", /çiçekli önlüğünü/], ["dedesinin köy evini onaran genç", /Kerpiç evin/], ["nikahtan kaçan damat", /koyu takımıyla/], ["düğünden kaçan gelin", /eteğini/],
+    ["tek bacağıyla futbol oynayan çocuk", /koltuk değneğine/], ["sınıfta unutulan çocuk", /Zil çoktan/], ["yaşlı futbolcunun son maçı", /orta noktaya|kramponlar/], ["boksörün annesi", /başörtülü/],
+    ["köprüden düşen şapka", /kayık gibi/], ["telefonunu evde unutan adamın bir günü", /Kişi asansörde/], ["komşusunun sesini duvardan dinleyen kadın", /Aynı duvarın/],
+    ["apartmanda tek başına kalan kedi", /paspasın üstünde/], ["robotun yerine geçen insan", /gri boya/], ["evini robota emanet eden adam", /metal avcuna/], ["herkesin yalan söylediği köy", /boş tepsiyi/],
+    ["denizi kavanoza sığdıran çocuk", /kavanozu dalganın/], ["kesilen ağaca sarılan kız", /yanağını kabuğa/], ["savaşta düşmanına su veren asker", /matarayı/], ["dilini bilmediği okulda arkadaş bulan kız", /el ve resim/],
+    ["ormanın son ağacı", /kesik kütüktür/], ["çöplükte bulunan keman", /tek teli kopmuş/], ["yalan söyleyince burnu uzayan kral", /etten kemiktendir/], ["bulutlara merdiven kuran marangoz", /ahşap merdiven|tahta merdiven/],
+  ]) assert.match(yontemBilgisi(konu) || "", iz, konu);
+  for (const konu of ["genç telefonunu masaya bırakır", "okulda kalan çanta", "denizi gören çocuk", "bavulundan para çıkan adam", "dünyanın en yalnız ağacı", "yalnız ağaç", "annesinin hastalığı", "robot ile insan"])
+    assert.equal(yontemBilgisi(konu) || "", "", konu);
+});
