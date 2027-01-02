@@ -3698,3 +3698,61 @@ def test_palosta_somun_ve_tebde_kralice_bustu():
     s = cizilir(_tur227(bas, "For an hour she has been sitting opposite herself, and neither of them has blinked. The sculptor walks back and forth between the two and apologizes to both.", "One eye is missing. He says the stone is not ready. The cat, who knows more about eyes than he does, lies down between the pigments and looks away.",
                         k + "She touches the cheek that will not get older. Then she gets up, and it is the one with the crown that stays."))
     assert "She sits facing the bust. The sculptor walks back and forth between her and the bust." in s and "One eye of the bust is still unpainted. The cat lies down between the pigments and looks away." in s and "ready" not in s and "She touches the cheek of the bust. Then she gets up." in s
+
+
+def test_palermoda_ahtapot_ve_karsta_tilki():
+    """"only one customer has come, with a camera", "One arm, two arms, and the rim is behind it", "somebody red is seeing her off" (Palermo, Kars, 239. tur): adı geçmeyen turist, ahtapot ve tilkidir."""
+    bas = ("A man of sixty-eight, bald, olive skin, big white eyebrows, wearing a striped apron over a blue shirt. A fish market in Palermo has crates of ice on the left. Second character: the tourist, a pale young woman of twenty-five with a straw hat, wearing a white summer dress. "
+           "Third character: the octopus, a large purple octopus with long arms.")
+    k = "Key object: the bucket, a dented blue metal bucket. "
+    s = cizilir(_tur227(bas, "He shouts the price, the price shouts back from the walls, and only one customer has come, with a camera and no kitchen.", k + "The octopus has read the situation correctly. One arm, two arms, and the rim is behind it, and the cobbles are wet all the way to the sea.",
+                        "They run, the apron in front, the hat behind, and at the harbour steps all they can do is wave."))
+    assert "He shouts with one hand beside his mouth, and the tourist stands in front of him and holds a camera." in s and "The octopus climbs over the rim of the bucket and crawls away over the wet cobbles." in s and "situation" not in s and "They run to the harbour steps and wave." in s
+    bas = ("A girl of ten, sturdy, brown skin, black pigtails, wearing a purple down jacket. A bus stop in Kars has a snowed-in bench on the left. Second character: the driver, a broad man of fifty with a fur hat, wearing a grey parka. Third character: the fox, a thin red fox with a white tail tip.")
+    k = "Key object: the sandwich, a cheese sandwich wrapped in newspaper. "
+    s = cizilir(_tur227(bas, "The last bus is an hour late, or the first one is very early. She has company: two eyes on the other side of the road, and they are not looking at her.",
+                        k + "Half for me, half for you. It takes the bread from the snow as politely as a guest and is gone before she has finished saying so.",
+                        "Headlights, at last. The driver gets down to dig out the door, and on the roof of the bus stop somebody red is seeing her off."))
+    assert "an hour late" not in s and "The fox sits on the other side of the road and watches her." in s and "She breaks the sandwich in two and lays one half down. The fox takes the bread from the snow and runs off." in s
+    assert "Two yellow headlights light up the snow." in s and "on the roof of the bus stop the fox sits and watches." in s and "somebody" not in s and cizilir(s) == s
+
+
+def test_yorgan_cam_ufleyen_civit_ve_olta():
+    """"This square was a school shirt", "hangs a small sun", "the colour of a frog", "It nods again, and then it isn't there" (239. tur): yorgan, vazo, kumaş ve olta adıyla gelir, benzetme çizilmez."""
+    bas = "A woman of seventy-four, slender, pale brown skin, white pixie hair, wearing a navy turtleneck. A quilt room has shelves of folded fabric on the left."
+    k = "Key object: the quilt, a patchwork quilt of blue and yellow squares. "
+    s = cizilir(_tur227(bas, "This square was a school shirt, this one a curtain, this one the dress she said no in. The needle goes from one to the next and asks no questions.", "She bites off the thread. Under her hand it has become heavy, and warm, as if somebody were already asleep beneath it.",
+                        k + "There is one hole left in the middle. She looks at it for a long time."))
+    assert "The quilt is sewn from many old fabrics. The needle goes through the" in s and "Her hand rests on the quilt." in s and "One square is still missing in the middle of the quilt." in s and "asleep" not in s and "school" not in s
+    bas = "A man of twenty-six, slim, light skin, curly red hair, wearing a brown leather apron. A glass studio has a roaring furnace on the left."
+    k = "Key object: the vase, a tall green glass vase with a twisted neck. "
+    s = cizilir(_tur227(bas, "At the end of the pipe hangs a small sun. He breathes into it, and it grows a belly.", k + "Turn, turn, never stop. The neck gets longer and begins to think of a swan, and he talks it into something simpler.",
+                        "One tap, and it lets go of him. It stands on its own for the first time, and the fire goes on shining in it although it is cold."))
+    assert "A small glowing ball of molten glass hangs at the end of the long pipe. He blows into the pipe, and the glowing glass swells." in s and "He turns the pipe. The soft glass neck of the vase grows long and thin." in s and "swan" not in s
+    assert "He taps the vase off the end of the pipe. The vase stands on the table, and the firelight shines through it." in s and " sun" not in s
+    bas = "A woman of thirty-three, strong, dark skin, a yellow headwrap, wearing a loose indigo dress. An indigo yard in Mali has clay vats sunk into the ground on the left."
+    k = "Key object: the cloth, a long cotton cloth with white star patterns. "
+    s = cizilir(_tur227(bas, "Green, she says, wait. It comes out of the vat the colour of a frog, and everybody who has never seen it before is disappointed.", "Then the air does its work. From the edges inwards the evening comes over it, and her arms have been wearing that evening for fifteen years.",
+                        k + "She unties the last knot, and there they are, the stars, all of them, exactly where she left them."))
+    assert "She pulls the cloth out of the vat, dripping wet and bright green." in s and "The cloth, still wet, turns dark blue from the edges inwards." in s and "the cloth opens out with white stars all over it" in s and "evening" not in s and "both her hands" not in s and "frog" not in s
+    bas = "A boy of eight, small, tan skin, a cowlick, wearing a yellow raincoat. A wooden pier on a lake has a rowing boat on the left."
+    k = "Key object: the rod, a bamboo fishing rod with a red float. "
+    s = cizilir(_tur227(bas, k + "He has told the worm that he is sorry. The red dot sits down on the water and looks like the only thing in the world that is awake.", "It nods. It nods again, and then it isn't there, and the bamboo says a word that he has never heard from it.",
+                        "It is as long as his hand and furious. He wets his palms first, as he has been taught, looks it in the eye, and opens his fingers."))
+    assert "worm" not in s and "The red float of the rod sits on the water." in s and "The float sinks, and the rod bends down toward the water." in s and "A small silver fish wriggles in his hands. He looks at the fish and opens his fingers." in s
+
+
+def test_spitsbergende_balina_ve_izlandada_yabanci():
+    """"A breath out there, as high as a church", "Somebody has come in with the storm" (Spitsbergen 1630, İzlanda 1000, 239. tur): soluk balinanındır, fırtınayla gelen yabancıdır."""
+    bas = ("A man of fifty-eight, burly, weathered, a grey ponytail, wearing a stained leather coat. A whaling station in Spitsbergen has copper cauldrons on the left. Second character: the cook, a thin man of thirty with a wooden leg, wearing a sheepskin vest. "
+           "Third character: the boy, a boy of fourteen with a red nose, wearing an oversized wool sweater.")
+    k = "Key object: the logbook, a thick logbook with a swollen cover. "
+    s = cizilir(_tur227(bas, k + "No whale for three weeks. He writes it down every evening in the same words, and the ink gets thicker and the words get shorter.", "The cook has made soup from something and will not say what. The boy eats with his eyes closed, which helps.",
+                        "A breath out there, as high as a church. All three are on their feet, the soup is on the ground, and the page stays empty tonight."))
+    assert "three weeks" not in s and "He writes in the logbook." in s and "The cook ladles hot soup into a bowl. The boy eats with his eyes closed." in s and "a whale blows a tall white spray into the air. All three of them stand up, and the soup bowl lies spilled on the ground." in s and "church" not in s
+    bas = ("A woman of twenty-six, slim, fair, long blond plaits, wearing a red wool dress. A longhouse in Iceland has a loom on the left. Second character: the grandfather, a blind man of eighty with a white beard to his belt, wearing a grey cloak. "
+           "Third character: the stranger, a dripping man of thirty-five with an axe scar, wearing a black fur.")
+    k = "Key object: the horn, a drinking horn with silver rim. "
+    s = cizilir(_tur227(bas, "Somebody has come in with the storm. Nobody asks for a name, because here one drinks first.", k + "The horn goes round. The grandfather holds it a moment longer than the others, and smells it, and smells more than mead on it.",
+                        "The grandfather says the name of a farm. The stranger puts the horn down, very slowly, and she is suddenly standing between him and the door."))
+    assert "The stranger stands dripping wet inside the door." in s and "asks for a name" not in s and "The grandfather holds the horn under his nose and smells it." in s and "The grandfather speaks. The stranger puts the horn down, very slowly, and she stands between him and the door." in s and "Somebody" not in s

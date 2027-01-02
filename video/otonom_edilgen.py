@@ -47,6 +47,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"The\s+[a-z]+\s+has\s+read\s+the\s+situation\b[^.]*\.|The\s+last\s+(?:bus|train|boat|tram)\s+is\s+an?\s+[a-z]+\s+late\b[^.]*\.|(?:He|She)\s+has\s+told\s+the\s+worm\b[^.]*\.|No\s+[a-z]+\s+for\s+(?:two|three|four|five|six|seven)\s+(?:days|weeks|months)\.|"
+                     r"(?:Nobody|No\s+one)\s+asks\s+for\s+a\s+name\b[^.]*\.|The\s+(?:horn|cup|bottle|bowl)\s+goes\s+round\.|Green,\s+(?:he|she)\s+says,\s+wait\.|Then\s+the\s+air\s+does\s+its\s+work\.|"          # 239. tur
                      r"[^.:]*:\s+(?:his|her)\s+knees\s+have\s+already\s+voted\.|Something\s+rings,[^.]*\.|The\s+(?:biggest|oldest|last|smallest)\s+[a-z]+\s+has\s+been\s+holding\s+its\s+breath\b[^.]*\.|The\s+[a-z]+\s+note\s+is\s+the\s+right\s+one\.|(?:[A-Z][a-z]+\s+)?[a-z]+\s+(?:a\s+)?chair\s+scrapes,\s+and\s+someone\s+[^.]*\.|"
                      r"(?:He|She)\s+(?:calls|tells)\s+nobody\.|Foam,\s+then\s+silence\.|(?:He|She)\s+does\s+not\s+ask\s+where\b[^.]*\.|(?:He|She)\s+says\s+the\s+[a-z]+\s+is\s+not\s+(?:ready|finished|done)\.|The\s+[a-z]+\s+changes\s+hands\s+[^.]*\.|"          # 238. tur
                      r"[A-Z][a-z]+\s+is\s+the\s+one\s+that\s+matters\.|When\s+the\s+tape\s+runs\s+out\s+(?:he|she)\s+is\s+only\s+at\s+the\s+beginning\.|The\s+wood\s+wants\s+to\s+[^.]*\.|Nothing\s+(?:cracks|breaks|happens)\.|(?:He|She)\s+hears\s+(?:himself|herself)\s+[^.]*\.|"
@@ -518,6 +520,21 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 239. tur (Palermo'da ahtapot, Kars'ta tilki, yorgan, cam üfleyen, Mali'de çivit, göl iskelesi, Spitsbergen 1630, İzlanda 1000)
+    (r"^He\s+shouts\s+the\s+price,\s+the\s+price\s+shouts\s+back\s+from\s+the\s+walls\b", "He shouts with one hand beside his mouth"),
+    (r"^They\s+run,\s+the\s+[a-z]+\s+in\s+front,\s+the\s+[a-z]+\s+behind,\s+and\s+at\s+the\s+([a-z ]+?)\s+all\s+they\s+can\s+do\s+is\s+wave(?=\.)", r"They run to the \1 and wave"),
+    (r"\s+(?:politely\s+|as\s+politely\s+as\s+an?\s+[a-z]+\s+)?and\s+is\s+gone\s+before\s+(?:he|she|they)\s+(?:has|have)\s+finished\b[^.]*(?=\.)", " and runs off"),
+    (r"\bThe\s+needle\s+goes\s+from\s+one\s+to\s+the\s+next\b[^.]*(?=\.)", "The needle goes through the cloth"),
+    (r"\bUnder\s+(his|her)\s+hand\s+it\s+has\s+become\s+heavy\b[^.]*(?=\.)", lambda m: f"{m[1].capitalize()} hand rests on it"),
+    (r"\bFrom\s+the\s+edges\s+inwards\s+the\s+evening\s+comes\s+over\s+it\b[^.]*(?=\.)", "From the edges inwards it turns dark blue"),
+    (r",\s+and\s+the\s+page\s+stays\s+empty\b[^.]*(?=\.)", ""),
+    (r",\s+which\s+(?:helps|does\s+not\s+help|is\s+enough)(?=\.)", ""),
+    (r"^(The\s+[a-z]+)\s+has\s+made\s+soup\s+from\s+something\s+and\s+will\s+not\s+say\s+what(?=\.)", r"\1 ladles hot soup into a bowl"),
+    (r"^A\s+breath\s+out\s+there,\s+as\s+high\s+as\s+an?\s+[a-z]+(?=\.)", "Far out on the water a whale blows a tall white spray into the air"),
+    (r"\bAll\s+three\s+are\s+on\s+their\s+feet,\s+the\s+soup\s+is\s+on\s+the\s+ground\b", "All three of them stand up, and the soup bowl lies spilled on the ground"),
+    (r"\bsays\s+the\s+name\s+of\s+an?\s+[a-z]+(?=\.)", "speaks"),
+    (r"\b(he|she)\s+is\s+suddenly\s+standing\b", r"\1 stands"),
+    (r"\bHeadlights,\s+at\s+last(?=\.)", "Two yellow headlights light up the snow"),
     # 238. tur (Valparaiso'da füniküler, Faroe'de koç, küreci, tohum bankası, berber, tavan arasında akordeon, Palos 1492, Teb MÖ 1350)
     (r"\bBetween\s+two\s+[a-z]+\s+there\s+is\s+nothing\s+to\s+do\s+but\b[^.,]*,\s+and\s+(the\s+[a-z]+)\b", lambda m: f"{m[1][0].upper()}{m[1][1:]}"),
     (r",\s+who\s+(?:has|have|had)\s+not\s+been\s+[a-z]+,(?=\s)", ""),
