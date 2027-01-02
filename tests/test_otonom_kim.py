@@ -2745,3 +2745,257 @@ def test_tarifi_yazilan_rakip_varken_he_dede_degildir():
     film = cizilir(f"{bas} Second character: {rakip}. Third character: {dede}. The opponent rubs his chin. The grandfather holds his cane with both hands. Medium shot, static. ||| "
                    f"{bas} Second character: {rakip}. He moves his chess queen. She looks at him. Medium shot, static.").split(" ||| ")
     assert "The grandfather moves" not in film[1] and "character: the grandfather" not in film[1]
+
+
+def test_ruzgarin_aldigi_mektuptur_kosulan_esek_degil():
+    """"Out of the satchel slips the envelope, and the wind takes it ... The girl runs after it. It dances just above her fingers ... She comes out holding it" (Mardin, 221. tur)."""
+    bas = "A girl of eleven, freckled, auburn braids, wearing a mustard wool coat, a grey skirt, and brown laced boots. A steep stone street in old Mardin has carved houses on the left, a low arched tunnel on the right."
+    postaci = "Second character: the postman, a lanky man of sixty with a white beard, wearing a navy uniform, black shoes and a leather satchel."
+    esek, mektup = "Third character: the donkey, a small grey donkey with one floppy ear.", "Key object: the letter, a cream envelope sealed with red wax."
+    son = cizilir(f"{bas} {postaci} {esek} {mektup} The donkey stops dead in the middle of the steps. Out of the satchel slips the envelope, and the wind takes it up the street. ||| {bas} {postaci} The girl runs after it, two steps at a time. "
+                  f"It dances just above her fingers and disappears into the dark of the tunnel. ||| {bas} {postaci} {esek} She comes out holding it against her chest. The donkey chews the corner while the two of them read.").split(" ||| ")
+    assert "runs after the letter" in son[1] and "The letter dances just above" in son[1] and mektup in son[1], son[1]
+    assert "holding the letter against" in son[2] and mektup in son[2], son[2]
+
+
+def test_uzerine_konan_sahindir_damdan_atlayan_havadadir():
+    bas = "A man of thirty-five, tall, shaved head, wearing a white linen shirt, tan trousers, and dusty brown boots. A rooftop in old Fez has a low clay wall on the left, a row of dyed hides on the right."
+    kiz, sahin = "Second character: the girl, a thin girl of nine, wearing a red tunic and yellow slippers.", "Third character: the falcon, a young falcon with a torn leather strap on its leg."
+    son = cizilir(f"{bas} {kiz} {sahin} The falcon has landed on the far roof. ||| {bas} {kiz} {sahin} He takes three steps back and runs. For a heartbeat he belongs to no roof at all. ||| {bas} {kiz} {sahin} Her small hand closes around his wrist. "
+                  "He lies there breathing. Something lands on his stomach, heavy and warm, and starts to clean its feathers.").split(" ||| ")
+    assert "in the air in mid-leap" in son[1] and "belongs" not in son[1], son[1]
+    assert "The falcon lands on his stomach" in son[2], son[2]
+
+
+def test_imparatorun_cozdugu_zincir_mavi_yuz_saatin_kadrani():
+    """"She opens the blue face ... The emperor's hand flies to his chest. ||| He laughs then, and unhooks it" (Prag, 1610, 221. tur)."""
+    bas = "A woman of thirty, pale, red hair under a white cap, wearing a grey wool dress with a brown apron and brown shoes. A clockmaker's attic in Prague in 1610 has a round window on the left, brass wheels on a long table."
+    kral = "Second character: the emperor, a heavy tired man with a dark beard, wearing a black velvet coat with a gold chain, black hose and black shoes."
+    cirak = "Third character: the apprentice, a skinny boy of thirteen with big ears, wearing a patched green jacket, dark trousers and brown shoes."
+    saat = "Key object: the clock, a tall astronomical clock with a blue face."
+    son = cizilir(f"{bas} {kral} {cirak} {saat} The emperor points at the clock. It says nothing either. The apprentice hides the hammer behind his back. ||| {bas} {kral} {cirak} {saat} She opens the blue face and puts her whole arm in. "
+                  f"Her eyes wander over the gold chain and stop. The emperor's hand flies to his chest. ||| {bas} {saat} He laughs then, and unhooks it. She files one link. The boy forgets to close his mouth.").split(" ||| ")
+    assert "says nothing" not in son[0], son[0]
+    assert "the blue face of the clock" in son[1], son[1]
+    assert "The emperor laughs then, and unhooks the gold chain" in son[2] and kral.split(": ")[1][:30] in son[2] and "forgets" not in son[2], son[2]
+
+
+def test_petegin_tarak_surubun_tas_scooterin_oksuren_olmadigi():
+    ari = "An old man of seventy-five, white moustache, wearing a straw hat, a blue shirt, brown trousers and brown boots. A beehive yard has white wooden hives on the left, lavender in rows."
+    son = cizilir(f"{ari} Two puffs and the hum drops to a murmur. He takes off the lid as if somebody were asleep under it. ||| {ari} A single bee has lost her way in his moustache. He waits until she finds the exit. ||| {ari} He breaks off a piece of comb and chews it.").split(" ||| ")
+    assert "Two puffs of smoke from a small tin smoker" in son[0], son[0]
+    assert "has lost its way" in son[1] and "until it finds" in son[1], son[1]
+    assert "a piece of honeycomb" in son[2], son[2]
+    seker = "A woman of sixty, plump, grey bun, wearing a blue apron over a green dress and brown shoes. A tiny pastry kitchen has a marble counter on the left, jars of sugar on shelves."
+    assert "and amber syrup spreads over the marble" in cizilir(f"{seker} She lifts the spoon. ||| {seker} She tips the pot, and amber spreads over the marble."), seker
+    kiz, scooter = "A girl of sixteen, short curly black hair, wearing a white coverall and red sneakers. A garage has a stand on the left, a wall of tools on the right.", "Key object: the scooter, an old pale blue scooter with a missing mirror."
+    son = cizilir(f"{kiz} {scooter} She kicks the starter of the scooter. It coughs, it spits, it dies. ||| {kiz} She scrubs the spark plug. Something rolls away under the bench. ||| {kiz} She throws both arms up, and somewhere upstairs a window slams.").split(" ||| ")
+    assert "The scooter shakes and puffs out grey smoke" in son[0] and "A small steel nut rolls away" in son[1] and "window slams" not in son[2], son
+
+
+def test_benzetmedeki_cocuk_kedi_ve_sosis_cizilmez_cene_konusmaz():
+    from otonom_kareler import benzetmesiz
+    assert benzetmesiz("He opens the book the way you open a door to a sleeping child.") == "He opens the book."
+    assert benzetmesiz("Her small hand closes around his wrist, though she could not hold a cat.") == "Her small hand closes around his wrist."
+    assert benzetmesiz("A finger the size of a sausage follows the first line.") == "A thick finger follows the first line."
+    assert benzetmesiz("She shows him the way to the door.") == "She shows him the way to the door."
+    bas = "A boy of twelve, cropped dark hair, wearing a brown tunic and rope sandals. The harbor of Alexandria in 48 BC has a white stone quay on the left."
+    asker = "Second character: the soldier, a broad Roman soldier with a scar across his nose, wearing a red cloak, bronze armor and brown sandals."
+    son = cizilir(f"{bas} He runs along the quay. ||| {bas} {asker} The soldier wraps the tube in his cloak. \"Go,\" says his chin.").split(" ||| ")[1]
+    assert "lifts his chin" in son and "speaks" not in son, son
+
+
+def test_maymunun_kuyrugu_ve_parmaklari_sahipsiz_kalmaz():
+    """"A tail curls around the railing", "Small cold fingers take a slice" (Jaisalmer, 222. tur)."""
+    bas = "A boy of thirteen, curly black hair, wearing a saffron shirt, loose white trousers, and brown sandals. A narrow alley in old Jaisalmer has carved sandstone balconies on the left."
+    tuccar = "Second character: the merchant, a round man of fifty with a red turban, wearing a long cream coat, white trousers and black shoes."
+    maymun, kese = "Third character: the monkey, a small brown monkey with a white face.", "Key object: the purse, a blue velvet purse with a gold drawstring."
+    son = cizilir(f"{bas} {tuccar} {maymun} {kese} One moment the purse is in the merchant's hand, the next it is going up the drainpipe. The monkey stops on the balcony. ||| {bas} He peels an orange slowly. A tail curls around the railing. ||| "
+                  f"{bas} {tuccar} {maymun} {kese} Small cold fingers take a slice and leave the purse in his palm. The merchant counts the coins.").split(" ||| ")
+    assert "The purse is going up the drainpipe" in son[0], son[0]
+    assert "The monkey's tail curls" in son[1] and maymun.split(": ")[1] in son[1], son[1]
+    assert "The monkey's small cold fingers take" in son[2], son[2]
+
+
+def test_haritadaki_irmak_teleskobun_halkasi_agin_igneyle_onarilan_gozu():
+    from otonom_kareler import benzetmesiz
+    kadin = "A woman of twenty-nine, blond braid, wearing a green canvas jacket, grey trousers, and orange boots. The ruined city wall of Ani has a broken tower on the left, a deep river gorge on the right."
+    coban, harita = "Second character: the shepherd, a small old man with one blind eye, wearing a felt cloak, brown trousers, black boots and a knitted cap.", "Key object: the map, a folded old map with a burnt corner."
+    son = cizilir(f"{kadin} {coban} {harita} She spreads the map on a fallen capital. The shepherd laughs. ||| {kadin} {coban} He taps the river with his stick, then the tower, then his own chest. ||| {kadin} {coban} She kneels, and a door the size of a tray shows its iron ring.").split(" ||| ")
+    assert "fallen stone column top" in son[0], son[0]
+    assert "taps the river on the map with his stick" in son[1] and harita in son[1], son[1]
+    assert "a small trapdoor shows" in son[2], son[2]
+    cocuk, teleskop = "A boy of nine, red hair, wearing blue pajamas with white stars and grey socks. An attic has a round window on the left, old trunks on the right.", "Key object: the telescope, an old brass telescope on a wooden tripod."
+    son = cizilir(f"{cocuk} {teleskop} He wipes the lens of the telescope with his sleeve. ||| {cocuk} He turns the ring a hair to the left. Mountains stand up out of the white. ||| {cocuk} He draws in his notebook.").split(" ||| ")[1]
+    assert "turns the metal ring of the telescope slightly to the left" in son and "In the round eyepiece, mountains" in son and teleskop in son, son
+    adam, ag = "A man of forty, stocky, thick black beard, wearing a rubber apron over a striped sweater, black trousers and yellow boots. A small fishing pier has stacked crates on the left.", "Key object: the net, a torn orange fishing net."
+    son = cizilir(f"{adam} {ag} The hole is big enough for a dolphin to swim through. He pulls the net over his knees. ||| {adam} The wooden needle dives under, comes up, dives again. He bites the cord and spits out the end. ||| "
+                  f"{adam} {ag} He holds the net up against the bulb. Not a single hole. The gull has his sandwich.")
+    assert "The hole is very big." in benzetmesiz(son) and "needle dives under the mesh of the net" in son and "the end of the cord" in son and "single hole" not in son and "holds his sandwich in its beak" in son, son
+
+
+def test_sabun_kulesi_selam_vermez_devrilir():
+    """Halep'te sabun kulesi (223. tur): "the whole tower bows politely", "the green wall of it", "One bar" çizilemiyor ya da başka şeye bağlanıyordu."""
+    kiz, sabun = "A girl of twelve, slim, black bob haircut, wearing a yellow raincoat, blue jeans, and red rubber boots. A covered stone market in old Aleppo has soap towers on the left, copper trays on the right.", "Key object: the soap, a square green bar of laurel soap with a stamped star."
+    son = cizilir(f"{kiz} {sabun} The tower of soap leans. It leans a little more. ||| {kiz} {sabun} The girl stretches on her toes and holds both hands against the green wall of it. One bar slides out and lands on the floor. ||| {kiz} {sabun} She picks up the bar with the star, smells it, and the whole tower bows politely to the two of them and comes down.").split(" ||| ")
+    assert "green wall of the tower of soap" in son[1] and "One bar of soap slides out" in son[1], son[1]
+    assert "the whole tower tips over and comes down" in son[2] and "bows" not in son[2], son[2]
+
+
+def test_berber_koltuga_oturur_aynadaki_kendi_yuzudur():
+    """Boş dükkândaki berber (223. tur): "He sits down in it" usturaya oturuyor, aynaya "a younger man" diye ikinci bir adam giriyor, yüz köpüğün altında kayboluyordu."""
+    from otonom_denetci import _insan
+    berber, ustura = "A man of sixty-eight, slender, black skin, white stubble, wearing a grey flat cap, a burgundy cardigan, and dark trousers. A tiny barbershop has one red leather chair in the middle, a cracked mirror on the left.", "Key object: the razor, a straight razor with a bone handle."
+    son = cizilir(f"{berber} {ustura} He strops the razor anyway. In the mirror the chair is empty too. ||| {berber} He sits down in it himself, tucks the cloth into his collar, and works the brush until his face disappears. Only two eyes are left and they are laughing. ||| {berber} When he wipes off the last of the foam, a younger man looks back at him for a second. He gives him a tip.").split(" ||| ")
+    assert "sits down in the chair" in son[1] and "razor" not in son[1].split("collar")[0], son[1]
+    assert "brushes white foam over his cheeks and chin" in son[1] and "disappears" not in son[1] and "are left" not in son[1], son[1]
+    assert "his own clean-shaven face looks back from the mirror" in son[2] and "gives himself a tip" in son[2], son[2]
+    assert _insan(son[2]) == 1, son[2]
+
+
+def test_lavtayi_kor_kesis_calar_boyali_jaguar_kadehtedir():
+    """Japon kalesi ve Copan (223. tur): çalan, lavtayı taşıyan keşiştir, kahraman oğlan değil; jaguar kadehin üstündeki resimdir; beş yaşındaki çocuğa sakal çizilmez."""
+    oglan = "A boy of ten, wiry, black topknot, wearing a patched indigo jacket and straw sandals. A snowy castle gate in Japan in 1590 has stone walls on the left, a red bridge on the right."
+    bey, kesis = "Second character: the lord, a stern man of fifty with a thin moustache, wearing black armor with gold cords.", "Third character: the blind monk, an old blind monk with a shaved head, wearing a grey robe and carrying a lute."
+    son = cizilir(f"{oglan} {kesis} The guards have crossed their spears. The monk smiles at them. ||| {oglan} {bey} {kesis} He sits down in the snow and plays. Snow falls off the roof as if somebody had asked it to. ||| {oglan} {bey} {kesis} The lord walks across the red bridge alone and kneels, and his armor makes the sound of a dropped kitchen.").split(" ||| ")
+    assert "The blind monk sits down in the snow and plays" in son[1], son[1]
+    assert "kneels." in son[2] and "kitchen" not in son[2], son[2]
+    kadin, kadeh = "A woman of forty-five, strong, grey-streaked black hair, wearing a white huipil with red embroidery. A Maya courtyard in Copan in 740 has a carved stone stela on the left, a cacao tree on the right.", "Key object: the cup, a tall painted clay cup with a jaguar on it."
+    torun = "Second character: the grandson, a boy of five with a shell necklace."
+    son = cizilir(f"{kadin} {torun} {kadeh} She pours the cacao from high up. ||| {kadin} {torun} {kadeh} She reads the glyphs around the rim. Her own name is on it, where a king's should be. ||| {kadin} {torun} {kadeh} She gives the foam to the grandson, who comes out of the cup with a brown beard, and the jaguar between her hands seems to lick its lips.").split(" ||| ")
+    assert "Her own name is on it." in son[1] and "king" not in son[1], son[1]
+    assert "brown foam around the lips" in son[2] and "beard" not in son[2] and "the painted jaguar on the cup" in son[2], son[2]
+
+
+def test_eski_ampul_ve_uzaktaki_kol():
+    """Fener bekçisi (223. tur): "The old one is black inside" neyin eskisi olduğunu söylemiyor, "somebody lifts an arm" kareye ikinci bir kişi sokuyordu."""
+    bekci, ampul = "A man of fifty-five, big, grey crew cut, wearing an orange safety vest over a grey hoodie, blue jeans, and work boots. A lighthouse lamp room has a huge glass lens in the middle, a curved window on the left.", "Key object: the bulb, a glass bulb as big as a melon."
+    son = cizilir(f"{bekci} {ampul} He carries the bulb up the spiral stairs. ||| {bekci} {ampul} The old one is black inside. He unscrews it, a quarter turn at a time. ||| {bekci} It clicks. The beam swings out over the water and finds one small boat. Down there somebody lifts an arm.").split(" ||| ")
+    assert "The old bulb is black inside" in son[1], son[1]
+    assert "somebody" not in son[2] and "small boat" in son[2], son[2]
+
+
+def test_kayip_harf_bulununca_cizilir():
+    """Mainz'da basımevi (224. tur): "A letter is missing" denen sahneye harf çiziliyor, ayakkabıdan çıkanın ve kâğıtta görünenin harf olduğu yazmıyordu."""
+    kiz, harf = "A girl of eleven, small, olive skin, brown hair under a linen cap, wearing a grey wool dress and wooden clogs. A printing workshop in Mainz in 1454 has a big wooden press in the middle, type cases on the right.", "Key object: the letter, a small lead letter g."
+    usta = "Second character: the printer, a broad man of fifty with a long forked beard, wearing a leather apron."
+    son = cizilir(f"{kiz} {usta} {harf} A letter is missing. The printer has emptied three drawers and both his pockets. He looks at the ceiling, where no letter has ever been. ||| {kiz} She finds it in her clog. She holds it up between two fingers. ||| {kiz} {usta} The printer leans on the bar with his whole weight. They bend over the paper, two heads, and there it is, in the middle of a word.").split(" ||| ")
+    assert "missing" not in son[0] and harf not in son[0] and "has ever been" not in son[0], son[0]
+    assert "finds the lead letter in her clog" in son[1] and harf in son[1], son[1]
+    assert "there is the lead letter" in son[2] and "their heads close together" in son[2] and harf in son[2], son[2]
+
+
+def test_maket_kasabadaki_kiz_figurdur_tekerlek_lokomotifindir():
+    """Tavan arasındaki maket tren (224. tur): kibrit boyundaki kız gerçek bir çocuk, "her" odada bir kadın oluyordu; tekerleğin neyin tekerleği olduğu yazmıyordu."""
+    from otonom_denetci import _insan
+    dede, loko = "A man of seventy-four, thin, white hair combed back, wearing a brown corduroy jacket and a green bow tie. A small attic has a model railway town on a big table in the middle, a round window on the left.", "Key object: the locomotive, a tiny black steam locomotive with a red wheel."
+    son = cizilir(f"{dede} He oils the wheels with the tip of a needle. One drop too many, and the driver would have to swim. ||| {dede} {loko} The locomotive crosses the bridge, passes the church, the school where he sat in the third row. In front of the station stands a girl in a yellow coat, no taller than a match. ||| {dede} He stops the train in front of her. Today he takes the tweezers, lifts her up, and sets her down inside.").split(" ||| ")
+    assert "wheels of the locomotive" in son[0] and "driver" not in son[0] and "tip of the tip" not in son[0], son[0]
+    assert "tiny painted figurine of a girl in a yellow coat" in son[1] and "third row" not in son[1], son[1]
+    assert "in front of the tiny figurine" in son[2] and " her " not in son[2] and _insan(son[2]) == 1, son[2]
+
+
+def test_mavi_kusak_tarifindeki_kusaktir():
+    """Karate salonu (224. tur): ana eşya yeni kahverengi kuşaktır, çözülen "the blue one" belindeki mavi kuşaktır."""
+    kiz, kusak = "A girl of fifteen, athletic, dark brown skin, braids tied back, wearing a white karate uniform with a blue belt. An empty school gym has a wooden floor, climbing bars on the left.", "Key object: the belt, a new brown karate belt still folded."
+    son = cizilir(f"{kiz} {kusak} The brown belt lies on the floor, folded the way it came. ||| {kiz} She unties the blue one. It has gone pale where the knot sat, four years in the same place. ||| {kiz} {kusak} The new one is stiff and will not listen. Left over right, under, pull. She bows to the empty gym.").split(" ||| ")
+    assert "neatly folded" in son[0], son[0]
+    assert "unties the blue belt" in son[1] and "four years" not in son[1], son[1]
+    assert "The new belt is stiff." in son[2] and "listen" not in son[2] and "Left over" not in son[2], son[2]
+
+
+def test_gecidi_sayan_cocuktur_yol_ucurumda_biter():
+    """Tibet geçidi (224. tur): "He counts: one old man, one yak" diyen yaşlı adam değil çocuktur; saydıkları kareye ikinci kez çizilmez."""
+    dede = "An old man of eighty, bent, deep brown skin, white beard, wearing a saffron robe and a wool shawl. A mountain path in Tibet in 1700 has a cairn with prayer flags on the left, a drop on the right."
+    cocuk, okuz = "Second character: the boy, a boy of nine with red cheeks, wearing a sheepskin coat.", "Third character: the yak, a shaggy black yak with a bell."
+    son = cizilir(f"{dede} {okuz} The path has gone. Where it was there is air, and far below, a river. The old man sits down on a stone. ||| {dede} {cocuk} {okuz} The boy leads the yak along the rock. ||| {dede} {cocuk} {okuz} On the other side he counts: one old man, one yak, one book. Then he counts again and remembers himself. The old man puts the shawl around both of them and the wind has to go around.").split(" ||| ")
+    assert "The path breaks off at the edge of the drop." in son[0] and "there is air" not in son[0], son[0]
+    assert "the boy counts on the fingers of one hand" in son[2] and "one yak" not in son[2] and "remembers" not in son[2] and "has to go" not in son[2], son[2]
+
+
+def test_tomurcuk_orkidenindir_biri_gibi_benzetmesi_silinir():
+    """Serada orkide (224. tur): "One bud" neyin tomurcuğu belli değildi; "like someone who has been holding a secret" kişi sorularını düşürüyordu."""
+    from otonom_kareler import benzetmesiz
+    kadin, orkide = "A woman of twenty-six, slender, East Asian features, long black ponytail, wearing a yellow raincoat over a grey sweater, and rubber gloves. A wet greenhouse has rows of orchids on the left, a potting bench in the middle.", "Key object: the orchid, a dark purple orchid with one closed bud."
+    son = cizilir(f"{kadin} One bud has been closed since March. She wipes each leaf with a wet cloth and does not look at it, so as not to put it under pressure. ||| {kadin} When she turns around the bud has a crack, and something purple is pushing from the inside. ||| {kadin} {orkide} The orchid opens all at once, like someone who has been holding a secret.").split(" ||| ")
+    assert "One bud of the orchid" in son[0] and orkide in son[0] and "pressure" not in son[0], son[0]
+    assert "a purple petal shows through it" in son[1], son[1]
+    assert benzetmesiz("It opens all at once, like someone who has been holding a secret.") == "It opens all at once."
+    assert benzetmesiz("He carries it over both arms like a sleeping child and lays it down.") == "He carries it over both arms and lays it down."
+    assert benzetmesiz("She looks like someone who has not slept.") == "She looks like someone who has not slept."
+
+
+def test_el_golgesi_hayvan_degil_golgedir():
+    """Battaniye çadırı (225. tur): elle yapılan tavşan ve kartal gölgedir, odaya gerçek kurt ve kartal giriyordu."""
+    oglan, fener = "A boy of eight, thin, pale skin, red hair, wearing striped pyjamas and a paper crown. A bedroom at night has a bunk bed on the left, a tent made of blankets in the middle.", "Key object: the torch, a silver torch with a cracked glass."
+    son = cizilir(f"{oglan} {fener} The torch flickers, and the wolf on the blanket wall loses an ear. He shakes it. The wolf gets it back, plus a second tail. ||| {oglan} He makes a rabbit with two hands, then an eagle that is mostly thumbs. The eagle flies over the bunk bed. ||| {oglan} {fener} The light goes yellow, then brown, then out. He lies on his back, and his hands go on talking in the dark.").split(" ||| ")
+    assert "the shadow of the wolf on the blanket wall trembles" in son[0] and "second tail" not in son[0], son[0]
+    assert "makes the shadow of a rabbit on the wall with both hands, then the shadow of an eagle." in son[1] and "The shadow of the eagle flies" in son[1], son[1]
+    assert "The light goes out." in son[2] and "talking" not in son[2], son[2]
+
+
+def test_satranc_krali_kisi_sayilmaz():
+    """Grönland'da uzun ev (225. tur): "The king has fallen into the porridge" bir satranç taşıdır, kral sanılınca bütün kişi ve el soruları düşüyordu."""
+    from otonom_denetci import sahne_sorulari
+    kadin, tas = "A woman of thirty-five, strong, pale skin, two long red braids, wearing a green wool dress with bronze brooches. A longhouse in Greenland in 1000 has a fire pit in the middle, a loom on the left.", "Key object: the chess piece, a small walrus ivory king with a crown."
+    skald = "Second character: the skald, an old man with one eye and a white beard, wearing a bearskin."
+    son = cizilir(f"{kadin} {skald} The king has fallen into the porridge. The skald goes on with his story. ||| {kadin} {skald} She fishes it out with the ladle and sets it back on the board. Two moves. The skald looks at his side of the board with the eye he has. ||| {kadin} {skald} {tas} He tips his own king over with one finger and laughs.").split(" ||| ")
+    tarif = "Key object: the chess king, a small walrus ivory chess king with a crown."
+    assert "The chess king has fallen into the porridge" in son[0] and tarif in son[0], son[0]
+    assert "back on the chess board" in son[1] and "Two moves" not in son[1] and "with his one eye" in son[1] and "the small out" not in son[1], son[1]
+    assert "his own chess king over" in son[2] and tarif in son[2], son[2]
+    assert any(t == "kisi" for t, *_ in sahne_sorulari(kadin, "The chess king has fallen into the porridge. The skald goes on with his story.", skald, tarif)), "kişi sorusu düştü"
+
+
+def test_filmi_acan_it_ana_esyadir():
+    """Bostandaki balkabağı (225. tur): film "Overnight it has grown past the fence" diye açılıyor, balkabağı ilk iki sahnede hiç çizilmiyordu; "It is raining" hava kalır."""
+    nine, kabak = "A woman of eighty-four, tiny, white braid, wearing a black dress and a blue checked apron. A hilltop kitchen garden has bean poles on the left, a stone well in the middle.", "Key object: the pumpkin, a huge orange pumpkin with a grey stem."
+    son = cizilir(f"{nine} Overnight it has grown past the fence. She walks around it with her hands on her back. It answers. ||| {nine} She rolls up her sleeves and tries to lift it. It does not take her seriously. ||| {nine} {kabak} The pumpkin rides down the path in a wheelbarrow.").split(" ||| ")
+    assert "Overnight the pumpkin has grown" in son[0] and kabak in son[0] and "answers" not in son[0], son[0]
+    assert "lift the pumpkin" in son[1] and "seriously" not in son[1], son[1]
+    son = cizilir(f"{nine} It is raining over the garden. She closes the gate. ||| {nine} She opens her umbrella. ||| {nine} {kabak} The pumpkin rides down the path.").split(" ||| ")
+    assert "pumpkin" not in son[0], son[0]
+
+
+def test_dalgic_basligi_tek_kisidir():
+    """İskelede dalgıç (225. tur): "both of them look at the water" kadın ile başlığıdır, yanına ikinci biri çiziliyordu; başlıktan deniz değil deniz suyu akar."""
+    kadin, baslik = "A woman of forty-four, sturdy, short silver hair, wearing a navy diving suit rolled down to the waist and a white t-shirt. A wooden jetty has coils of rope on the left, a rusty ladder in the middle.", "Key object: the helmet, a dented copper diving helmet with a round window."
+    son = cizilir(f"{kadin} {baslik} She lifts the helmet off and the sea runs out of it, over her shoulders. A shrimp is the last to leave. ||| {kadin} {baslik} She turns it round in her lap. The dent has the shape of a hull. ||| {kadin} {baslik} She rubs the window with her sleeve until it shows a sky. Then she carries the helmet to the end of the jetty, sits down beside it, and both of them look at the water.").split(" ||| ")
+    assert "sea water runs out of it" in son[0] and "A shrimp drops out." in son[0], son[0]
+    assert "shape of a hull" not in son[1], son[1]
+    assert "the window of the helmet" in son[2] and "both of them" not in son[2] and "and looks at the water" in son[2], son[2]
+
+
+def test_eldeki_fotograf_makinesi_cekim_sozu_degildir():
+    """Uçak enkazındaki fotoğraf makinesi (225. tur): "The camera hangs by its strap" çekim tarifi sanılıyor, adlandırma kuralları o sahneyi olaysız sayıyordu."""
+    from otonom_kareler import KAMERA
+    for x in ("The camera hangs out of the window by its strap.", "She lifts the camera and takes a photograph.", "An old silver film camera lies on the sand.", "He looks straight into the camera."):
+        assert not KAMERA.search(x), x
+    for x in ("The camera pushes in slowly.", "Medium shot, static camera.", "Slow camera push-in on his face.", "Handheld camera, close-up.", "The camera rests on her face.", "Old camera movement, 35mm."):
+        assert KAMERA.search(x), x
+
+
+def test_iskenderiye_sepetinden_eksik_tomar():
+    """İskenderiye limanı (225. tur): "One is missing. The girl pulls it out of her sleeve" bir papirüs tomarıdır; sütun yatmaz devrilir, çatı "yakalanmaz" yanar."""
+    genc, sepet = "A young man of twenty-two, lean, black hair tied with a leather band, wearing a short brown tunic, bronze greaves, and sandals. The harbour of Alexandria in 47 BC has burning ships on the left, white columns on the right.", "Key object: the scroll basket, a tall wicker basket full of papyrus scrolls."
+    kiz = "Second character: the girl, a girl of six with cropped hair, wearing a soot-stained yellow dress."
+    son = cizilir(f"{genc} {kiz} {sepet} The roof has caught. He comes out of the smoke with the basket on his back. ||| {genc} {kiz} {sepet} The girl throws the contents of a flower vase over him. He puts the basket down and kneels, not to pray but to count. ||| {genc} {kiz} {sepet} One is missing. The girl pulls it out of her sleeve, where it has been the whole time, quite warm. Behind them a column lies down in the harbour.").split(" ||| ")
+    assert "The roof is on fire." in son[0], son[0]
+    assert "the water from a flower vase" in son[1] and "pray" not in son[1], son[1]
+    assert "pulls a papyrus scroll out of her sleeve." in son[2] and "missing" not in son[2] and "a column topples over" in son[2], son[2]
+
+
+def test_yufkanin_son_hali_cizilir_pirinc_parsin_kulagi():
+    nine, oklava = "An old woman of eighty, white headscarf, wearing a flowered vest, baggy blue trousers and black shoes. A village courtyard has a clay oven on the left, a mulberry tree on the right.", "Key object: the rolling pin, a long thin wooden rolling pin."
+    son = cizilir(f"{nine} The dough was a ball. Now it is a moon. Now it is a sheet so thin that the grain of the table shows through it. ||| {nine} {oklava} She lays it on the hot iron. Brown islands rise and burst. She flips it with the tip of the rolling pin. ||| {nine} She tears it in two.").split(" ||| ")
+    assert "The dough is a sheet so thin" in son[0] and "moon" not in son[0], son[0]
+    assert "hot iron griddle" in son[1] and "Brown bubbles rise" in son[1], son[1]
+    assert "flatbread is already broken in two" in son[2], son[2]
+    firinci, hamur = "An old man in his early sixties, heavyset, grey stubble, wearing a white baker's apron over a blue striped shirt, grey trousers and white clogs. A small village bakery has wooden shelves on the left, a brick oven on the right.", "Key object: the dough, a large smooth ball of pale bread dough."
+    son = cizilir(f"{firinci} {hamur} He slams the dough onto the floured table. ||| {firinci} He breaks it in half, the crust crackling.").split(" ||| ")
+    assert "loaf" in son[1] and "flatbread" not in son[1], son[1]          # fırından çıkan yufka değil, somundur
+    kiz = "A girl of nine, two puffed braids, wearing a beige linen dress with a blue bead necklace and brown sandals. A royal workshop in Benin in 1550 has clay molds on the left, a glowing furnace on the right."
+    usta, pars = "Second character: the caster, a muscular man of fifty with burn scars on his arms, wearing a brown wrap cloth and brown sandals.", "Key object: the leopard, a brass leopard with a spotted back."
+    son = cizilir(f"{kiz} {usta} The metal has the color of the sun. ||| {kiz} {usta} The king does not like to wait. The caster breaks the mold, and under the black crust an ear appears. ||| {kiz} {usta} {pars} She rubs the back with sand. The leopard shows its teeth.").split(" ||| ")
+    assert "king" not in son[1] and "a brass ear of the leopard appears" in son[1] and pars in son[1], son[1]
+    assert "rubs the back of the brass leopard" in son[2], son[2]
