@@ -3949,6 +3949,8 @@ def test_oyma_ejderha_canli_degil_vinc_turna_degil_havadaki_eller_insandir():
            "wearing a leather apron over a dark green tunic. Key object: the figurehead, a carved wooden dragon figurehead, unpainted oak.")
     s = cizilir(_tur227(bas, "The girl runs her fingertips over the carved scales of the figurehead.", "She smears red paint along the dragon's tongue, standing on tiptoe."))
     assert "along the tongue of the dragon figurehead" in s and "dragon's tongue" not in s and cizilir(s) == s, s
+    s = cizilir(f"{bas} The longship slides into the water, the dragon's head rising against the clouds. ||| {bas} The girl paints the dragon's tongue red.")
+    assert "the dragon figurehead fixed high on its bow rising against the clouds" in s and cizilir(s) == s, s
     bas = ("A boy of twelve, cropped black hair, wearing a beige linen tunic. A Roman aqueduct construction site has towering stone arches on the left, a wooden crane in the middle. Second character: the engineer, a man of fifty-five, gray curly hair, "
            "wearing a white wool toga. Third character: the mason, a muscular man of thirty, dusty beard, wearing a sleeveless brown tunic.")
     kamera = "Medium wide shot, all three of them whole in the frame."
@@ -3999,3 +4001,19 @@ def test_saksisi_degisen_bonsai():
     assert "bonsai in a cracked blue pot" in x[0] and "bonsai in a new gray pot." in x[1] and "bonsai in a new gray pot." in x[2] and "a low branch of the bonsai" in x[2] and cizilir(s) == s, s
     s = cizilir(_tur227(bas, "He sets the bonsai on the bench.", "He sets the bonsai in a shallow tray of water."))          # kabı değişmedi
     assert "gray" not in s and s.count("in a cracked blue pot") == 2, s
+
+
+def test_kucagindaki_kisinin_zamiri_ve_bozkir_kampi():
+    """248. tur: davulu alan torunun "he"si izci sanılmaz; kızılderili kampında kimseye spor ayakkabısı yazılmaz; şemsiyenin teli, bisikletin tekeri adıyla anılır."""
+    bas = ("An old woman of seventy-four, long gray braids, wearing a deerskin dress with blue beadwork. A Plains camp in 1870 has painted tipis on the left. Second character: the grandson, a boy of eight, black braids, wearing a leather shirt and "
+           "leggings. Third character: the scout, a lean man of thirty, one eagle feather in his hair, wearing a blue wool blanket over one shoulder. Key object: the drum, a round hide drum painted with a red sun.")
+    s = cizilir(_tur227(bas, "The scout slides off his horse. She sets the drum in the grandson's lap and folds his fingers around the beater. He swallows. He strikes it once.", "She stretches the hide over the drum."))
+    assert "The grandson swallows. The grandson strikes" in s and "sneakers" not in s and s.count("soft tan deerskin moccasins, ") == 6 and "moccasins, fringed deerskin leggings, a blue wool blanket" in s and cizilir(s) == s, s
+    bas = "A man of seventy, thick white eyebrows, wearing a green knit vest over a checked shirt. A cramped repair shop. Key object: the umbrella, a bright yellow child's umbrella, one bent metal rib."
+    s = cizilir(_tur227(bas, "He opens the umbrella on the counter.", "He stitches the loose cloth back onto the tip of the rib."))
+    assert "the tip of the rib of the umbrella" in s and cizilir(s) == s, s
+    bas = "A young man of twenty-six, messy copper hair, wearing a faded black t-shirt. A workshop in a basement. Key object: the bicycle, an old sky-blue bicycle with a rusty chain."
+    s = cizilir(_tur227(bas, "He tightens the last bolt with a small wrench. The wheel spins free, ticking softly.", "He lifts the bicycle."))
+    assert "The wheel of the bicycle spins free" in s and cizilir(s) == s, s
+    bas = "A boy of eleven, short dark hair, wearing a faded red tunic. The building yard of a great domed mosque in Istanbul in 1555 has stacked marble blocks on the left."
+    assert "soft flat brown leather slippers" in cizilir(_tur227(bas, "The boy drags a stone up the ramp.", "The boy laughs."))

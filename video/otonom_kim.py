@@ -3084,6 +3084,29 @@ def kabi_degisen(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+def kucagindaki(metin: str) -> str:
+    """"The scout slides off his horse. She sets the drum in the grandson's lap and folds his fingers around the beater. He swallows" (bozkır kampı, 248. tur): kadın kahramanın yanında iki erkek varken "he" izci de
+    olabilirdi, davulu o çalıyordu. Zamir, bir önceki cümlede tek başına anılan yan kişinindir ve adıyla yazılır."""
+    from otonom_edilgen import _yan_cinsi, kahramanin_cinsi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    cinsler = {a: _yan_cinsi(str(t)) for a, t in yanlar.items() if a.startswith("the ")}
+    bas = _yan_cinsi(sahneler[0][0]) or kahramanin_cinsi(sahneler, yanlar, ortak) if sahneler and sahneler[0] else ""
+    zamir, adlar = ("He", [a for a, c in cinsler.items() if c == "E"]) if bas == "D" else ("She", [a for a, c in cinsler.items() if c == "D"]) if bas == "E" else ("", [])
+    if len(adlar) < 2:
+        return metin
+    for c in sahneler:
+        onceki = ""
+        for n, x in enumerate(c):
+            if not _olay_mi(x, ortak):
+                continue
+            anilan = [a for a in adlar if re.search(rf"\b{re.escape(a)}\b", onceki, re.I)]
+            if len(anilan) == 1 and re.match(rf"{zamir}\s+[a-z]+\b", x) and not re.search(r"\b(?:an?|another|old|young)\s+(?:man|boy|woman|girl)\b", onceki, re.I):
+                x = c[n] = f"{anilan[0][0].upper()}{anilan[0][1:]}{x[len(zamir):]}"
+            onceki = x
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 _EKRANLI = r"phone|smartphone|cellphone|tablet|laptop|computer|television|monitor"
 
 
@@ -3786,8 +3809,11 @@ def oymanin_basi(metin: str) -> str:
                 continue
             if sekli:
                 sekil = f"{sekli[1].lower()} {bas}"
-                x = re.sub(rf"\b(the)\s+{sekli[1]}['’]s\s+([a-z]+)\b", lambda y: f"{y[1]} {sekil}" if y[2].lower() == "head" else f"{y[1]} {y[2]} of the {sekil}", x, flags=re.I)
+                x = re.sub(rf"\b(the)\s+{sekli[1]}['’]s\s+([a-z]+)\b", lambda y: f"{y[1]} {sekil}" if y[2].lower() == "head" else f"{y[1]} {sekil}'s shadow" if y[2].lower() == "shadow" else f"{y[1]} {y[2]} of the {sekil}", x, flags=re.I)
                 x = re.sub(rf"\b(the)\s+{sekli[1]}\b(?!\s+(?:head|{bas})\b|['’-])", rf"\1 {sekil}", x, flags=re.I)
+                # "The longship slides into the water, the dragon's head rising against the clouds": baş gemiye bağlı değildi, kızın arkasında havada asılı çizildi (Viking tersanesi, 247. tur)
+                if bas == "figurehead" and not re.search(r"\b(?:bow|prow|stern|stem)\b", x, re.I):
+                    x = re.sub(rf"(\b(?:long|war)?(?:ship|boat|galley)\b[^.]*?,\s+(?:and\s+|with\s+)?the\s+{sekil})(?=\s+(?:rising|rises|gleaming|gleams|shining|shines|towering|towers|looking|looks|staring|stares|nodding|nods|dripping|drips)\b)", r"\1 fixed high on its bow", x, count=1, flags=re.I)
             if oyma:
                 parca = f"{oyma[1]} {oyma[2]}{oyma[3] or ''}".lower()
                 x = re.sub(rf"\bthe\s+{oyma[2]}['’]s\s+([a-z]+)\b", lambda y: f"{'The' if y[0][0] == 'T' else 'the'} {parca}" if y[1].lower() == "head" and oyma[3] else f"{'The' if y[0][0] == 'T' else 'the'} {y[1]} of the {parca}", x, flags=re.I)

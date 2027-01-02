@@ -1983,7 +1983,7 @@ def test_it_salyangozun_kendisiyse_esya_yazilmaz_bas_asagi_mektup():
      ["", None, "He blows into the pipe again.", None]),
     (_ADAM.format("retired boxer"), "the gloves, a pair of old red boxing gloves.", ["He takes the gloves off the wall.", "He kneels in front of her and laces them. They are far too big."],
      ["", "He kneels in front of her and laces the gloves."]),
-    (_ADAM.format("sand sculptor"), "the castle, a sand castle with seven towers.", ["He builds the castle.", "He smooths the last tower with a spoon."], ["", "He smooths the last tower of the castle with a spoon."]),
+    (_ADAM.format("sand sculptor"), "the castle, a sand castle with seven towers.", ["He builds the castle.", "He smooths the last tower with a spoon."], ["", "He smooths the last tower of the sand castle with a spoon."]),
     (_KADIN.format("snow plow driver"), "the plow, a yellow snow plow.", ["The plow pushes through the white.", "She climbs down.", "Morning. It drives slowly into the village with the truck behind it."],
      ["", None, "The plow drives slowly into the village"]),
     (_ADAM.format("mountain guide"), "the rope, a green climbing rope.", ["He pulls the rope twice.", "The snow breaks away under him. It snaps tight.", "Nobody moves. Then it jerks three times."],
@@ -1998,7 +1998,7 @@ def test_it_salyangozun_kendisiyse_esya_yazilmaz_bas_asagi_mektup():
      ["", None, "She takes the violin down"]),
     (_ADAM.format("gardener"), "the scarf, a long red knitted scarf.", ["He ties the scarf around his neck.", "He has no hat and no scarf. He looks at the tracks."], ["", None]),
     ("A chess champion, a girl of eleven, wearing a grey dress. A big hall.", "the clock, a wooden chess clock.", ["The girl presses the clock.", "She puts the knight down very softly. Then she hits it."], ["", "Then she hits the clock."]),
-    (_KADIN.format("surgeon"), "the rabbit, a worn cloth rabbit.", ["She puts a tiny mask on the rabbit too.", "At seven his eyes close. The nurse takes it out of his arms."], ["", "The nurse takes the rabbit out of his arms."]),
+    (_KADIN.format("surgeon"), "the rabbit, a worn cloth rabbit.", ["She puts a tiny mask on the rabbit too.", "At seven his eyes close. The nurse takes it out of his arms."], ["", "The nurse takes the cloth rabbit out of his arms."]),
     (_KADIN.format("astronaut"), "the photo, a small photo of a dog.", ["The photo floats away.", "The capsule shakes and burns. She presses it against her chest."], ["", "She presses the photo against her chest."]),
 ])
 def test_ana_esya_it_diye_anilinca(bas, esya, sahneler, olaylar):
