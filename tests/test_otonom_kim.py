@@ -3578,3 +3578,65 @@ def test_kirik_kase_sorf_tahtasi_ve_tuzcu():
     s = cizilir(_tur227(bas, "He signs his name on the water every morning, and every morning the water forgets it. The rake goes out, lies down, comes back with a white edge.", "He is not in a hurry. The sun has been late before. Grain by grain the edge becomes a line, the line a ridge.",
                         k + "He takes a pinch and puts it on his tongue, and nods, as he nodded at his father."))
     assert "He draws the rake through the shallow water. He pulls the rake back with a white edge." in s and "hurry" not in s and "been late" not in s and "He pulls the wet salt into a long white ridge with the rake." in s and "a pinch of salt and puts it" in s and "father" not in s
+
+
+def test_napolide_dislinin_marti_hirsizi_masalci_ve_yayci():
+    """"The seagull walks off with Giovanni", "The little wheels go round", "the string climbs up to its place" (Napoli'de dönme dolap, Senegal'de masalcı, yaycı, 237. tur): dişli, teyp ve yay karede yoktu."""
+    bas = ("A man of fifty-two, stocky, olive skin, grey curls, wearing a blue boiler suit and brown work boots. A fairground at the edge of Naples has a stopped Ferris wheel on the left. Second character: the girl, a girl of six with a plaster on her knee, wearing a striped bathing suit. "
+           "Third character: the seagull, a large seagull with a limp.")
+    k = "Key object: the gear, a greasy iron gear wheel with one broken tooth. "
+    s = cizilir(_tur227(bas, "The wheel has stood still since somebody's wedding. He has the inside of it spread out on a bedsheet, and the girl has given every piece a name.",
+                        "The seagull walks off with Giovanni. Giovanni is the one that matters. All three of them cross the whole fairground at three different speeds.",
+                        k + "With the piece back in its place the wheel groans, thinks about it, and goes."))
+    assert "The wheel has stood still. He kneels beside the gear and other iron parts on a bedsheet, and the girl points at the pieces one by one." in s and "The seagull walks off with the gear in its beak. All three of them cross the whole fairground." in s
+    assert "Giovanni" not in s and "With the gear back in its place the wheel begins to turn." in s
+    bas = ("A woman of thirty-one, slim, dark skin, long braids, wearing a white blouse and a red skirt. A baobab grove in Senegal has an enormous hollow trunk on the left. Second character: the storyteller, a very old man with one white eye, wearing an indigo robe. "
+           "Third character: the monkey, a small green monkey with a pale face.")
+    k = "Key object: the recorder, a small black tape recorder. "
+    s = cizilir(_tur227(bas, "She has come for the last story, and he has come for the company, and it will take them the whole evening to find that out. The little wheels go round. He talks about the weather.",
+                        "At the word lion the monkey has stopped chewing. The storyteller makes the lion with two hands and a shoulder, and the shadow of it is bigger than the tree.",
+                        k + "When the tape runs out he is only at the beginning. She puts the machine into her bag and both elbows on her knees."))
+    assert "They sit facing each other. The small reels of the recorder turn. He talks." in s and "The monkey has stopped chewing. The storyteller raises both hands, and a huge shadow of a lion falls on the tree." in s and "She puts the recorder into her bag" in s
+    bas = "A woman of twenty-nine, tall, olive skin, black hair in a ponytail, wearing a grey work shirt. An archery workshop has staves of wood on the left."
+    k = "Key object: the bow, a long yew bow with a leather grip. "
+    s = cizilir(_tur227(bas, "The wood wants to stay a tree. She has talked it out of that since October, shaving by shaving, and today it must decide.", "She steps through, leans, and the string climbs up to its place like someone taking a seat in the dark. Nothing cracks. She hears herself breathe in.",
+                        k + "No arrow yet. She draws it to the corner of her mouth, and for a second the whole workshop leans with her."))
+    assert "She shaves thin curls of wood off the bow." in s and "She bends the bow against her leg and slips the string into its notch." in s and "She holds the bow up and draws its string back to her cheek." in s and "Nothing cracks" not in s and "leans with her" not in s
+
+
+def test_eristeci_gazete_ucurtma_ve_piyano_akortcusu():
+    """"One becomes two, two become four", "the news runs behind her", "The lie is very small. It beats like a moth" (erişteci, gazeteden uçurtma, piyano akortçusu, 237. tur): karede görünmeyen söz çizilmez, eşya adıyla gelir."""
+    from otonom_kareler import benzetmesiz
+    bas = "A man of thirty-five, stocky, light brown skin, a black moustache, wearing a white chef's jacket. A noodle kitchen has a steel counter with flour on the left."
+    k = "Key object: the noodles, a long skein of fresh white noodles. "
+    s = cizilir(_tur227(bas, "One becomes two, two become four. He throws his arms apart as if he were measuring a fish nobody will believe in.", "At five hundred and twelve they are as thin as handwriting. Flour hangs in the light and takes its time coming down.",
+                        k + "Into the pot, out of the pot, a minute in between. He lifts them high above the bowl, and they go on arriving."))
+    assert "He stretches the noodles between both hands." in s and "The noodles hang in hair-thin strands between his hands. Flour hangs in the light." in s and "He lifts the noodles high above the bowl." in s and "Into the pot" not in s
+    assert "He throws his arms apart." in benzetmesiz(s)
+    bas = "A girl of nine, chubby, pale, blond braids, wearing a red jumper. A garden in autumn has a bare apple tree on the left."
+    k = "Key object: the kite, a homemade paper kite with a tail of ribbons. "
+    s = cizilir(_tur227(bas, k + "It is made of last year's newspapers, and the wind would like to read it. She runs, and the news runs behind her, face down in the grass.", "Third try. The string goes tight, and somebody very strong seems to have taken the other end.",
+                        "High up there it is no bigger than a stamp. She looks at the knot on her finger, and looks up again."))
+    assert "the kite drags behind her through the grass" in s and "would like to read" not in s and "goes tight and pulls upward" in s and "somebody" not in s and "The kite flies high up in the sky, tiny." in s
+    bas = "A man of sixty-three, gaunt, dark brown skin, a grey goatee, wearing a black waistcoat over a white shirt. A piano workshop has an open grand piano on the left."
+    k = "Key object: the tuning fork, a steel tuning fork. "
+    s = cizilir(_tur227(bas, k + "Eighty-seven of them agree, and one is telling a lie. He hits the fork on his knee and puts its foot against the wood.", "The lie is very small. It beats like a moth between two notes, slower, slower, and his wrist moves by less than the width of a thought.",
+                        "Gone. He plays the chord that he has played at the end of every working day since he was nineteen, closes the lid, and bows to the chair."))
+    assert "agree" not in s and "lie" not in s and "His hand turns a tuning pin of the piano very slightly." in s and "Gone" not in s and "since he was nineteen" not in s and "closes the lid" in s
+
+
+def test_bruggede_rahip_ve_pekinde_takvim():
+    """"brought his own cup to be sure", "the sermon gets shorter", "as it was before there were emperors" (Brugge 1433, Pekin 1279, 237. tur): vaaz ve düşünce çizilmez, içen rahiptir."""
+    bas = ("A woman of thirty-seven, sturdy, freckled, red hair under a linen cap, wearing a green wool gown. A brewhouse in Bruges has copper kettles on the left. Second character: the monk, a thin man of fifty with a shaved crown, wearing a black habit. "
+           "Third character: the apprentice, a boy of twelve with a burned thumb, wearing a leather jerkin.")
+    k = "Key object: the jug, a grey stoneware jug with a lion's face. "
+    s = cizilir(_tur227(bas, "The monk has come to tell her that it is a sin, and has brought his own cup to be sure. Behind his back the apprentice holds up three fingers, for the third time this week.", k + "She pours from high up, so that it has time to think about its foam. The lion on the jug looks straight at the holy man.",
+                        "He drinks, and the sermon gets shorter. When he leaves by the canal door, the jug is a little lighter and heaven a little nearer, and the apprentice marks a fourth line on the wall."))
+    assert "The monk stands in front of her with his own cup in one hand. Behind his back the apprentice holds up three fingers." in s and "She pours from the jug held high. The lion on the jug looks straight at the monk." in s
+    assert "The monk drinks. When he leaves by the canal door, the apprentice marks a fourth line on the wall." in s and "sermon" not in s and "heaven" not in s and cizilir(s) == s
+    bas = ("A man of seventy, small, yellowish skin, a thin white beard, wearing a grey silk robe. An observatory in Beijing has a bronze ring as tall as a house on the left. Second character: the daughter, a woman of thirty with ink on her fingers, wearing a plum-coloured robe. "
+           "Third character: the envoy, a tall rider with a fur hat, wearing a leather coat.")
+    k = "Key object: the calendar, a folded paper calendar with red seals. "
+    s = cizilir(_tur227(bas, "The emperor would like the year to begin on his birthday. The envoy says it politely. The old man looks up, as one looks at a clock.", "The daughter calls out the number, he moves the ring by the breadth of a hair, and the star steps into the slit, on time, as it was before there were emperors.",
+                        k + "He puts the last seal under it. Three hundred and sixty-five days and a quarter, it says, and the envoy, who cannot read, can see from the old man's back that there is nothing to be done."))
+    assert "birthday" not in s and "The envoy bows and speaks. The old man looks up." in s and "emperors" not in s and "He presses the red seal onto the calendar. The envoy looks at it." in s
