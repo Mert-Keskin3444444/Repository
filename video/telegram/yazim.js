@@ -106,7 +106,7 @@ const eksikHarf = (w) => {
 };
 // "Annesine süpriz yapıyor", "ormanda terkedilmiş ev", "yanlız adam": harfi eksik değil, yanlış ya da bitişik yazılmış sözcükler. Satırların hiçbiri bu yazılışı tanımıyordu.
 const YANLIS_YAZIM = birKez(() => Object.entries({
-  "s[üu]pri[zs]": "sürpriz", "yanl[ıi]z": "yalnız", "yaln[ıi][şs](?=$|\\s|l[ıi]k)": "yanlış", "herkez": "herkes", "terk(?=(?:et|ed)\\p{L})": "terk ", "fark(?=(?:et|ed)[^a]\\p{L}*)": "fark ", "haftasonu": "hafta sonu", "hi[çc]bir[şs]ey": "hiçbir şey", "b[iı]r?s[üu]r[üu]": "bir sürü",
+  "nie(?!\\p{L})": "niye", "s[üu]pri[zs]": "sürpriz", "yanl[ıi]z": "yalnız", "yaln[ıi][şs](?=$|\\s|l[ıi]k)": "yanlış", "herkez": "herkes", "terk(?=(?:et|ed)\\p{L})": "terk ", "fark(?=(?:et|ed)[^a]\\p{L}*)": "fark ", "haftasonu": "hafta sonu", "hi[çc]bir[şs]ey": "hiçbir şey", "b[iı]r?s[üu]r[üu]": "bir sürü",
   "do[ğg]umg[üu]n[üu]": "doğum günü", "kardanadam": "kardan adam", "uzaygemi": "uzay gemi", "[şs]öf[öo]r": "şoför", "kılavye": "klavye", "[şs]arz": "şarj", "orjinal": "orijinal", "ente[l]?lekt[üu]el": "entelektüel", "muhattap": "muhatap", "kiprik": "kirpik", "kiprit": "kibrit", "alimin?yum": "alüminyum",
   "e[şs][şs]e(?=[kğg])": "eşe", "sarm[ıi]sa(?=[kğg])": "sarımsa", "tra[şs](?=$|\\s|[ıio]|l)": "tıraş", "malesef": "maalesef", "pantalon": "pantolon", "deyil": "değil", "gard[ıi]?rop|gardolap|gard[ıi]?rob(?=\\p{L})": "gardırop", "[çc][uüi]k[uao]lata": "çikolata", "tiren(?!daz)": "tren", "kıral(?!ım(?!\\p{L}))": "kral", "pisiklet": "bisiklet",
   "foto[ğg]?raf": "fotoğraf", "helikobter": "helikopter", "restorant": "restoran", "ambulan[çc]": "ambulans", "prof[eoö]s[öo]r": "profesör", "postahane": "postane", "hastahane": "hastane", "eczahane": "eczane", "pastahane": "pastane", "kavonoz": "kavanoz", "domotes": "domates", "patetes": "patates", "kolidor": "koridor",
@@ -118,9 +118,12 @@ const yaygin = (metin) => YANLIS_YAZIM().reduce((t, [r, v]) => t.replace(r, (_, 
   const y = /[çğışöüÇĞŞÖÜI]/.test(w + ek) ? v : katla(v);
   return (w[0] === w[0].toLocaleLowerCase("tr") ? y : w.length > 1 && w === w.toLocaleUpperCase("tr") ? y.toLocaleUpperCase("tr") : y[0].toLocaleUpperCase("tr") + y.slice(1)) + ek;
 }), metin).replace(INCE_YAZIM, (_, k, ek) => `${k}e${ek.replaceAll("a", "e").replaceAll("ı", "i")}`);
+// "Uzayda ses varmı", "kediler uyurmu", "gidebilirmiyiz": bitişik yazılan soru eki ayrılır, yoksa konu soru sayılmaz. "Alarmı", "formu", "spermi" addır, "yirmi" ile "mermi" kısa kökten tanınır.
+const BITISIK_MI = K.giu`(?<!\p{L})(var|yok|gerçek|gercek|doğru|dogru|mümkün|mumkun|değil|degil|zararlı|zararli|tehlikeli|(?!(?:alar|sper|ter|der|(?:epi|endo|mezo|ekto)der|(?:izo|egzo|endo)ter)m)\p{L}{2,20}(?:[aeıiuü]r(?:l[ae]r)?|[ıiuü]yor(?:l[ae]r)?))(m[ıiuü](?:y[ıiuü][zm]|s[ıiuü]n(?:[ıiuü]z)?|yd[ıiuü]|d[ıiuü]r)?)(?!\p{L})`;
 /** "koşuyo", "gidiyolar", "bi adam": konuşma dili yazı diline döner. */
 export const konusmaDili = (metin) =>
   yaygin(String(metin || ""))
+    .replace(BITISIK_MI, "$1 $2")
     .replace(/(?<=\p{L}[ıiuü])(?<!per[iı]|embri)yo(?=(?:lar|lardı|du|sun|sunuz|sa|muş)?(?!\p{L}))/gu, "yor")
     .replace(/(?<=\p{L}[ıiuü])yom(?!\p{L})/gu, "yorum")
     // "Ele gecirio", "sehre gidio", "kosuo": "y" de düşmüştür; "radio", "studio" yabancı sözcüktür, büyük harfli söz özel ad olabilir.
@@ -247,4 +250,4 @@ export const kapakImlasi = (kapak, metin) => {
     return w;
   });
 };
-export const YAZIM_IZI = () => [String(YANLIS_YAZIM()), INCE_YAZIM, String(yaygin), String(kapakImlasi), String(NESNE_EKSIK), JSON.stringify(BELIRTME), String(belirtme), String(nesneEki), String(SORU_UNLEM), PEKI_NEDEN, String(MI_UNLEM), String(MI_ORTA), String(ortadakiMi), String(YERSIZ_SON), String(KADAR_NASIL), String(soruIsareti), String(YANINDAN), String(yaninaGore), JSON.stringify(YANLIS_OKUNAN), String(yazildigiGibi), String(butunuSik), String(eksikHarf), String(konusmaDili), JSON.stringify([KESIN, BUTUNU]), String(ikiAnlamli), [...IKI_ANLAMLI].join(" "), String(UZAYLI), String(KARA_DELIK), String(karaDelik), String(harfFazlasi), ...PARCA_ESYA.map(String), String(parcaBirakir), String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();
+export const YAZIM_IZI = () => [BITISIK_MI, String(YANLIS_YAZIM()), INCE_YAZIM, String(yaygin), String(kapakImlasi), String(NESNE_EKSIK), JSON.stringify(BELIRTME), String(belirtme), String(nesneEki), String(SORU_UNLEM), PEKI_NEDEN, String(MI_UNLEM), String(MI_ORTA), String(ortadakiMi), String(YERSIZ_SON), String(KADAR_NASIL), String(soruIsareti), String(YANINDAN), String(yaninaGore), JSON.stringify(YANLIS_OKUNAN), String(yazildigiGibi), String(butunuSik), String(eksikHarf), String(konusmaDili), JSON.stringify([KESIN, BUTUNU]), String(ikiAnlamli), [...IKI_ANLAMLI].join(" "), String(UZAYLI), String(KARA_DELIK), String(karaDelik), String(harfFazlasi), ...PARCA_ESYA.map(String), String(parcaBirakir), String(katla), String(baslangic), String(YABANCI), String(ekle), EK, INCE_EK, AD_IS, IYELIK, JSON.stringify(YUMUSAK), String(tamSozcuk), SIK, SADE, String(sozcuk), String(konusmaDili), String(duzgunYaz), String(ekUyumu), AYNI_FIIL, ZAMANI_KAYAN, BOS_YIYECEK].join();

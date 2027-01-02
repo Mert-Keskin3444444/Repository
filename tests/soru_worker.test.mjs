@@ -517,3 +517,10 @@ test("uzay sorusunda kahraman boşluğa konmaz, uzayı gökevinin kubbesinde gö
   }
   for (const k of ["gökyüzü neden mavi", "uzayda ağlanır mı", "uzaylı var mı", "ay neden şekil değiştirir"]) assert.doesNotMatch(soruSatiri(soruBilgisi(k), false, false) + soruGorunumu(soruBilgisi(k)), /gökevi/, k);
 });
+
+test("kahve ve çay nereden geldi, susuz, telefonsuz, ölümsüz ve uykusuz dünya cevabını alır (73. paket)", () => {
+  for (const [k, iz] of [["kahve nereden geldi", /Etiyopya/], ["kahve ilk nerede içildi", /Yemen/], ["çay nereden geldi", /Çin/], ["çay ilk nerede içildi", /Çin/], ["çay nerede yetişir", /Rize/], ["su olmasa ne olur", /yaşam olmazdı/],
+    ["telefon olmasaydı ne olurdu", /telgraf/], ["insanlar ölümsüz olsaydı ne olurdu", /milyar/], ["kimse uyumasa ne olur", /Kimse uyumasa/]]) assert.match(soruBilgisi(k)?.cevap || "", iz, k);
+  for (const k of ["su olmasa da yaşayan kaktüs", "ölümsüz olan adam", "çay içen dede", "kahve falında çıkan yol", "telefonu olmayan çocuk", "köyde kimse uyumuyor"]) assert.ok(!soruBilgisi(k)?.cevap, k);
+  for (const k of ["çay nasıl yapılır", "kahve nasıl yapılır"]) assert.equal(soruBilgisi(k).cevap, "", k);
+});

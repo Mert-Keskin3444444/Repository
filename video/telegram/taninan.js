@@ -28,7 +28,7 @@ export const TANINANLAR = [
     kaynak: ["https://anamed.ku.edu.tr/?p=9682", "https://hum54-15.omeka.fas.harvard.edu/exhibits/show/galata-tower/17th-century--the-tower-as-a-c"],
   },
   {
-    ad: "Neil Armstrong", cag: "apollo 11", kalip: ["ay'?(?:a|da|daki)(?!\\p{L})|armstrong\\p{L}*|apollo\\p{L}*", "ilk (?:adım|ayak|insan|kez)\\p{L}*|ayak bas\\p{L}*"], serbest: "ay'?a|ay'?da|ilk|adım|ayak|bas|neil|armstrong|apollo|insan|at|kez|yürü|astronot|in|adam|kişi",
+    ad: "Neil Armstrong", cag: "apollo 11", kalip: ["ay'?(?:a|da|daki)(?!\\p{L})|armstrong\\p{L}*|apollo\\p{L}*", "ilk (?:adım|ayak|insan|kez|kim|hangi|astronot)\\p{L}*|ayak bas\\p{L}*"], serbest: "ay'?a|ay'?da|ilk|kim|hangi|git|gid|çık|adım|ayak|bas|neil|armstrong|apollo|insan|at|kez|yürü|astronot|in|adam|kişi",
     olgular: ["Neil Armstrong'un iniş aracı Ay'da kayalık bir çukura doğru alçalıyordu", "Bilgisayar aracı iri kayaların üstüne indirmek üzereydi", "Armstrong kumandayı kendi eline alıp kayaların üstünden geçti", "Yakıtları bitmek üzereyken düz bir yere indiler", "Neil Armstrong merdivenden indi, Ay'a ayak basan ilk insan oldu"],
     kaynak: ["https://www.nasa.gov/feature/50-years-ago-one-small-step-one-giant-leap", "https://www.scientificamerican.com/article/neil-armstrong-apollo-11/"],
   },

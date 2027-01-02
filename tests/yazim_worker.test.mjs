@@ -201,3 +201,9 @@ test("yanlış ya da bitişik yazılan yaygın sözcükler düzelir, doğrusu ve
     ["eşşeğini kaybeden hoca", "eşeğini kaybeden hoca"], ["traş olan adam", "tıraş olan adam"], ["kıralın tacı", "kralın tacı"], ["farketmeden geçen yıllar", "fark etmeden geçen yıllar"], ["supriz dogum gunu", "sürpriz doğum günü"], ["ejderya yumurtası", "ejderha yumurtası"], ["YANLIZ ADAM", "Yalnız ADAM"], ["YALNIŞ ADRES", "YANLIŞ ADRES"], ["suprizi bozan cocuk", "sürprizi bozan çocuk"], ["Fotorafı yırtan", "Fotoğrafı yırtan"]]) assert.equal(duzgunYaz(x), y, x);
   for (const x of ["farkında olmadan", "farkı nedir", "kapıyı kıralım", "yalnızlık", "terk", "travma", "makinist", "trenden inen adam", "kirpik", "ejderhanın yumurtası", "fotoğrafçı", "kral"]) assert.equal(duzgunYaz(x), x, x);
 });
+
+test("bitişik yazılan soru eki ayrılır, \"nie\" niyedir; sonu \"mı\" ile biten ad olduğu gibi kalır (73. paket)", () => {
+  for (const [x, y] of [["uzayda ses varmı", "uzayda ses var mı"], ["kediler uyurmu", "kediler uyur mu"], ["yıldızlara gidebilirmiyiz", "yıldızlara gidebilir miyiz"], ["köpekler rüya görürmü", "köpekler rüya görür mü"], ["hayalet gercekmi", "hayalet gerçek mi"],
+    ["uzaylılar varmıdır", "uzaylılar var mıdır"], ["yağmur yağıyormu", "yağmur yağıyor mu"], ["cennet varmı yokmu", "cennet var mı yok mu"], ["kuş suya gidermi", "kuş suya gider mi"], ["kediler nie miyavlar", "kediler niye miyavlar"]]) assert.equal(duzgunYaz(x), y, x);
+  for (const x of ["alarmı çalan saat", "formu dolduran adam", "platformu boyayan işçi", "mermi taşıyan kadın", "yirmi yıl sonra", "epidermi nedir", "termi silen işçi", "resmi törende ağlayan asker", "çarmıh", "armut ağacı", "ne olurmuş"]) assert.equal(duzgunYaz(x), x, x);
+});
