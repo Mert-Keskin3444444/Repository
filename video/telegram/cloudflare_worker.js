@@ -2795,7 +2795,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
       if (IC_KANIT.test(sahneler[i].prompt) && !IC_KANIT.test(dunya) && !BINA_SOZU.test(dunya)) return true;
       if (EV_ICI.test(y) && EVDE_OLAN.test(sahneler[i].prompt) && !/\btable/i.test(dunya)) return true;
       // "The dark interior of the boat is in the background" (358. deneme): teknenin içinde geçen sahne, dünya teknenin dışı diye fırtınanın ortasına konmuştu. "The shelter's interior" (359) de odur.
-      if (/\bthe\s+(?:[\w'’-]+\s+){0,2}?interior\b(?!\s+(?:light|lamp|glow)\b)/i.test(sahneler[i].prompt) && !cumlele(sahneler[i].prompt).some((c) => /\binterior\b/i.test(c) && /\b(?:through|behind|beyond|visible|glimpsed|toward|into)\b/i.test(c))) return true;
+      if (/\bthe\s+(?:[\w'’-]+\s+){0,3}?interior\b(?!\s+(?:light|lamp|glow)\b)/i.test(sahneler[i].prompt) && !cumlele(sahneler[i].prompt).some((c) => /\binterior\b/i.test(c) && /\b(?:through|behind|beyond|visible|glimpsed|toward|into)\b/i.test(c))) return true;
       return IC_ESYA.test(sahneler[i].prompt) || (/\btable\b/i.test(sahneler[i].prompt) && /\bwindow\b/i.test(sahneler[i].prompt)) || (!!ad && new RegExp(`\\b${ad}\\b`, "i").test(sahneler[i].prompt)) || (KORIDOR.test(y) && KORIDOR.test(sahneler[i].prompt)) || (kapali(y) && oradaGecen(sahneler[i].prompt, y, dunya, kisiler));
     };
     const at = [(y, i) => disarida && kendisi(y), (y, i) => !anan(i), (y, i) => !oradaGecen(sahneler[i].prompt, y, dunya, kisiler), () => true].map((f) => yerler.findLastIndex((y, i) => i > 0 && !kalir(y, i) && f(y, i))).find((x) => x > 0) ?? -1;
