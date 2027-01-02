@@ -5512,14 +5512,14 @@ const olumsuzHali = (x) => x.replace(OLUMSUZ_SIMDIKI, (z, kok) => (!OLUMSUZ.test
 // "Rize'de çay bahçesi", "Avustralya'da kanguru", "Trabzon'da balıkçı": yerin kendi satırı yoksa orada yapılan işin satırı geçerlidir.
 const YER_ADI_BASTA = K.iu`^\s*(?:\p{L}{3,}['’](?:da|de|ta|te)|(?:istanbul|ankara|izmir|rize|trabzon|antalya|bursa|konya|adana|mardin|urfa|sivas|erzurum|kars|karadeniz|ege|akdeniz|anadolu|avustralya|japonya|hindistan|mısır|kenya|bodrum|çeşme|marmaris|alanya|fethiye|kuşadası|eskişehir|samsun|diyarbakır|van|afrika|amerika|almanya|fransa|italya|ispanya|rusya|çin|iran|brezilya|meksika|kanada|hollanda|yunanistan)(?:da|de|ta|te))\s+(?=\S)`;
 // "Ramazan hikayesi", "kamp videosu", "köpekler hakkında kısa bir film": türün adı konuya bir şey katmaz; bütün konunun satırı yoksa kalan sözün satırı aranır.
-const TUR_SONDA = K.iu`\s+(?:(?:üzerine|hakkında|temalı|konulu|ile\s+ilgili|(?<=l[ae]\s+)ilgili)(?:\s+(?:bir|kısa|güzel|duygusal)){0,3}(?:\s+(?:hik[aâ]ye|film|video|masal|öykü|şey))?|(?:bir\s+|kısa\s+){0,2}(?:hik[aâ]yesi(?:ni)?|hik[aâ]ye|videosu(?:nu)?|video|filmi(?:ni)?|film|öyküsü(?:nü)?|öykü|masalı(?:nı)?|masal))\s*[.!]*$`;
+const TUR_SONDA = K.iu`(?<=\S)\s+(?:(?:üzerine|hakkında|temalı|konulu|ile\s+ilgili|(?<=l[ae]\s{1,3})ilgili)(?:\s+(?:bir|kısa|güzel|duygusal)){0,3}(?:\s+(?:hik[aâ]ye|film|video|masal|öykü|şey))?|(?:bir\s+|kısa\s+){0,2}(?:hik[aâ]yesi(?:ni)?|hik[aâ]ye|videosu(?:nu)?|video|filmi(?:ni)?|film|öyküsü(?:nü)?|öykü|masalı(?:nı)?|masal))\s*[.!]*$`;
 // "bana bir kedi videosu yap": rica sözü konunun parçası değildir; yalnız "video/film/hikâye ... yap" diye biten sözde atılır.
 const RICA_SONU = K.iu`^(?=.*(?:video|film|hik[aâ]ye|masal|öykü|animasyon|içerik|şey)\p{L}*\s+(?:yap|yaz|çek|hazırla|oluştur|üret|istiyorum|isterim|olsun|lazım)(?:sana|sanız|ar\s+mısın|ın|ın?ız|ur\s+musun|er\s+misin|abilir\s+misin|ebilir\s+misin)?\s*[.!?]*$)`;
 const RICA_BASI = K.iu`^(?:(?:abi|abla|hocam|kanka|dostum|selam|merhaba|lütfen|hadi|şimdi|bana|bize|bi|bir|tane|şöyle|(?:kısa|güzel|uzun)(?=\s+bir\s))[\s,]+)+`, RICA_FIILI = K.iu`\s+(?:yap|yaz|çek|hazırla|oluştur|üret|istiyorum|isterim|olsun|lazım)(?:sana|sanız|ar\s+mısın|ın|ın?ız|ur\s+musun|er\s+misin|abilir\s+misin|ebilir\s+misin)?\s*[.!?]*$`;
 const ricasiz = (x) => (RICA_SONU.test(x) ? x.replace(RICA_FIILI, "").replace(RICA_BASI, "").trim() : "");
 const tursuz = (x) => { const y = x.replace(TUR_SONDA, "").trim(); return y && y !== x.trim() && y.split(/\s+/).length <= 4 ? y : ""; };
 // "köpekle ilgili video", "yaşlı bir demircinin hikayesi": atılan sözden önceki ad ekiyle kalır, satır ise yalın adı arar. Ek iki türlü kesilir ("kadının" kadın+ın, "demircinin" demirci+nin).
-const EKLI_TUR = K.iu`(\p{L}{2,})(?:\s+ilgili|(?<=[ıiuü]n)\s+(?:(?:kısa|bir|duygusal|güzel)\s+){0,2}(?:hik[aâ]yesi|öyküsü|masalı|filmi|videosu))(?:ni|nı|nü|nu)?(?:\s|$)`;
+const EKLI_TUR = K.iu`(?<!\p{L})(\p{L}{2,30})(?:\s+ilgili|(?<=[ıiuü]n)\s+(?:(?:kısa|bir|duygusal|güzel)\s+){0,2}(?:hik[aâ]yesi|öyküsü|masalı|filmi|videosu))(?:ni|nı|nü|nu)?(?:\s|$)`;
 const yumusak = (y) => y.replace(/ğ$/u, "k").replace(/c$/u, "ç").replace(/b$/u, "p");
 const ekliAdlar = (x) => {
   const m = x.match(EKLI_TUR); if (!m) return [];
