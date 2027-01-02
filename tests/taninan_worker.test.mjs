@@ -341,3 +341,10 @@ test("yeni eserin kahramanı özgün bir kahramana döner, eski eserin adı kal�
   for (const [konu, iz] of [["ince memed", /başkaldıran genç köylü/], ["hababam sınıfı", /yatılı okul sınıfı/], ["martı jonathan", /en yükseğe uçmak isteyen martı/], ["simyacı", /genç çoban/], ["nelson mandela", /serbest kalan önder/]]) assert.match(ozgunAd(konu).toLocaleLowerCase("tr"), iz, konu);
   for (const konu of ["simyacının laboratuvarı", "çavdar tarlası", "yaşlı adam denize bakıyor", "aslan kralı selamlıyor", "sefiller", "çalıkuşu"]) assert.equal(ozgunAd(konu), konu);
 });
+
+test("bugünkü köprü ve adı taşıyan yer kişinin çağına götürmez, köprü kendi biçimiyle gelir (71. paket)", () => {
+  for (const konu of ["yavuz sultan selim köprüsü", "mevlana kavşağı", "einstein saçlı adam"]) assert.ok(!cagi(konu), konu);
+  for (const konu of ["boğaz köprüsü", "yavuz sultan selim köprüsü", "çanakkale köprüsü"]) assert.match(yerGorunumu(konu), /suspension bridge hung on thin cables/, konu);
+  assert.match(yerGorunumu("istanbul boğazı"), /waterside mansions/);
+  assert.ok(cagi("fatih sultan mehmet"));
+});

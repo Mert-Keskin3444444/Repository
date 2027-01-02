@@ -1422,7 +1422,7 @@ test("61. paket: yemek ve el işi sorularında işin gerçek sırası satırdan 
   }
   assert.match(konununIsi("çiğ köfte nasıl yapılır"), /bakır tepsinin/);
   assert.match(konununIsi("kitap okuyan kız"), /^Okuyan/);
-  for (const konu of ["pilavcı", "haşlanmış yumurta", "saç sarma", "mercimek tarlası", "defter tutan esnaf", "turna kuşu"]) assert.equal(konununIsi(konu), "", konu);
+  for (const konu of ["haşlanmış yumurta", "saç sarma", "mercimek tarlası", "defter tutan esnaf", "turna kuşu"]) assert.equal(konununIsi(konu), "", konu);
   assert.doesNotMatch(konununIsi("yara saran doktor"), /^Asma/);
 });
 
@@ -1630,4 +1630,10 @@ test("kısa ve türle yazılan konu: uzay, ağaç, yaşlı adam, korkunç bir hi
 test("konu söylemeyen ama duygusunu söyleyen istek o duygunun bilgisini alır; dinlendiren, manzara ve aşk türleri tanınır (71. paket)", () => {
   for (const [konu, iz] of [["korkutucu bir şey olsun", /Ürperti tanıdık/], ["çok korkunç bir video", /Ürperti tanıdık/], ["duygusal bir şeyler yap", /gözyaşından önce/], ["rahatlatıcı video", /tek şey ağır ağır/], ["asmr", /makas kalın kumaşı/], ["bana uyku hikayesi yaz", /üç kez yinelenir/], ["ibretlik hikaye", /./], ["yağmur sesi", /damlalar birleşip/], ["deniz manzarası", /köpük kumda/], ["distopya", /gri tulumlu/], ["ütopya", /özür dilemiyor/], ["platonik aşk", /eldivenin/], ["ofis aşkı", /cam bölmenin/], ["yaz aşkı", /dört çıplak ayak/], ["diş doktoru", /açık mavi önlük/], ["yeni evli çift", /açılmamış koliler/]]) { assert.match(konununYontemi(konu), iz, konu); assert.ok(konununYontemi(konu).length <= 345, konu); }
   for (const konu of ["bana bir şey yap", "güzel bir video", "dolapta bir şey", "bir şey oldu", "garip bir şey gören çocuk", "viral olacak video", "uyku", "uyku tulumu", "imkansız görev"]) assert.equal(konununYontemi(konu), "", konu);
+});
+
+test("masalsı ve gündelik konu kendi kahramanına göre bilgi alır; uçan balığa çocuk, rüzgârla yarışan ata jokey gelmez (71. paket)", () => {
+  for (const [konu, iz] of [["balık uçmayı öğreniyor", /yan yüzgeci kanat gibi/], ["rüzgarla yarışan at", /At binicisizdir/], ["topal at", /eksik yanı her sahnede/], ["pilav satan amca", /camlı arabası/], ["gözleme", /yarım ay/], ["balıkçı teknesi", /sarı ağ/], ["şıra", /pirinç bir ibrik/], ["sağır davulcu", /avucunu/], ["yağmuru çağıran dede", /damlayı içinde tutar/], ["denizden çıkan bavul", /yarıya kuma gömülüdür/], ["kitaplarını satan öğrenci", /boş bir dikdörtgen/], ["yüzmeyi öğrenen kaplumbağa", /Kolluk takmaz/], ["yürümeyi öğrenen robot", /eklemleri/], ["ağlayamayan prenses", /cebinden kum/], ["uyuyamayan ay", /Ay gökte yuvarlak/], ["oyuncakların isyanı", /kurşun asker/], ["geceyi boyayan çocuk", /üç küçük kova/], ["sessizliği satan adam", /keçe ayakkabı/], ["kelimeleri çalan hırsız", /ışık şeridi/], ["müziği yasaklayan kral", /boş çalgı izleri/], ["kitapların yasak olduğu şehir", /hamurun altında/], ["tek kişi kalan dünya", /iki tabak koyar/], ["telefonların sustuğu gün", /Ekranlar aynı anda/], ["yerçekiminin olmadığı gün", /yuvarlak toplar/], ["herkesin doğruyu söylediği gün", /çürük elmayı/], ["hayvanların konuştuğu gün", /boyunduruğunu/], ["arı kovanının kraliçesi", /taç ve giysi taşımaz/], ["iki ülke arasında kalan aile", /boya çizgisidir/]]) { assert.match(yontemBilgisi(konu), iz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu); }
+  for (const konu of ["ağlamayan bebek", "kelimelerin gücü", "şarkı sözü çalan adam", "memlekete dönüş"]) assert.equal(yontemBilgisi(konu), "", konu);
+  for (const [konu, iz] of [["yarış atı", /Jokey/], ["uyuyamayan çocuk", /sırtüstü yatar/], ["işçilerin isyanı", /omuz omuza/], ["genç mühendis", /rulo plan/]]) assert.match(yontemBilgisi(konu), iz, konu);
 });
