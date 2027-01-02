@@ -2,7 +2,7 @@
  * Asistan sohbetten öğrenir. Takıldığı ya da Mert'in "öyle değil" dediği söz saklanır; Mert aynı şeyi başka türlü söyleyip iş olunca ikisi ders olur
  * ve benzer söz bir daha gelince asistan o dersi görür. Yalnız kurucunun kendi sohbeti: kayıt botta kalır, dışarıya sözün kendisi değil sayısı çıkar.
  */
-const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts, soz, dogru, isler, kendi: alıştırmada öğrendi }], bilgiler: [{ ts, soz, bilgi: bilgi defterindeki satırın adı }] }
+const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts, soz, dogru, isler, kendi: alıştırmada öğrendi }], bilgiler: [{ ts, soz, bilgi: bilgi defterindeki satırın adı }], dilek: Mert'in sohbet dilekleri (dilek.js) }
 const EN_COK = 40, KENDI_EN_COK = 20, BILGI_EN_COK = 60, ARA_MS = 10 * 60000, GUN_MS = 86400000, SOZ = 160;
 /** Neden takıldı: günlükte ve ekranda görünen adı. */
 export const NEDENLER = { yapamam: "yapamam dedi", bos: "iş yapmadan yaptım dedi", hata: "iş olmadı", yetismedi: "yanıtı yetişmedi", bilemedi: "bilemedi", duzeltti: "Mert düzeltti" };
@@ -23,7 +23,7 @@ const epostaMi = (w) => ((i) => i > 0 && w.lastIndexOf(".", w.length - 2) > i + 
 const temiz = (x) => String(x || "").slice(0, 3 * SOZ).replace(/\S+/g, (w) => (epostaMi(w) ? "…" : w)).replace(/\d{7,}/g, "…").replace(/(?!https?:)\S{30,}/g, "…").replace(/\s+/g, " ").trim().slice(0, SOZ);
 
 export const dersOku = async (o) => ({ takilan: [], dersler: [], ...((await o.a.kvGet(o.env, KAYIT, null, "json")) || {}) });
-const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)], ...(d.bilgiler?.length && { bilgiler: d.bilgiler.slice(-BILGI_EN_COK) }) }));
+export const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)], ...(d.bilgiler?.length && { bilgiler: d.bilgiler.slice(-BILGI_EN_COK) }), ...(d.dilek && { dilek: d.dilek }) }));
 
 /** Bu söze benzeyen dersler, yönergenin sonuna eklenecek yazı olarak; yoksa "". */
 export function dersMetni(d, metin) {

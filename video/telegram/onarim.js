@@ -12,6 +12,7 @@ import { yedekArama } from "./arama.js";
 import { canliCevap, DEPREM_YOK, HAVA_YOK } from "./canli_bilgi.js";
 import { ANA, baglanti, ciz, dugme, e, kisa, tarih, uretimDurumu, uretiyorMu } from "./panel.js";
 import { DEFTER, DEFTER_BOYU, GIZLI_KAYIT, KASET_SN, kasetAdi, kasetYazisi, kaydet, onariciCalisiyor, ozet } from "./kaset.js";
+import { dilekSatirlari, dilekUnut } from "./dilek.js";
 import { cfSor, groqSor } from "./model.js";
 import { kendiRaporu, RAPOR_GUN, raporSatirlari } from "./kendi_rapor.js";
 import { alistirmaYaz, dersOku, dersUnut, NEDENLER } from "./ogren.js";
@@ -439,18 +440,21 @@ export async function yanlisBildir(o, isle, ekran, soz) {
 
 /** Sohbette öğrendikleri: Mert yanlış öğrenileni unutturur. */
 async function dersEkrani(o, d) {
-  const son = d.dersler.slice(-6).reverse(), takilan = d.takilan.filter((x) => !x.ders).slice(-5).reverse();
+  // Ekranda en çok 8 düğme, ikisi alt sıranın: dilekler önce gelir, dersler kalan yere sığar, sığmayanın sayısı yazılır.
+  const butunDilek = dilekSatirlari(d.dilek || {}), dilekL = butunDilek.slice(0, d.dersler.length ? 5 : 6), son = d.dersler.slice(dilekL.length - 6).reverse(), takilan = d.takilan.filter((x) => !x.ders).slice(-5).reverse();
   await ciz(
     o,
     [
       "🧠 <b>SOHBETTE ÖĞRENDİKLERİM</b>",
       "Takıldığım ya da \"öyle değil\" dediğin sözü saklarım. Aynı şeyi başka türlü söyleyip işi yaptırınca ikisini eşleştirir, bir dahakine takılmam. Boş vakitte de kendi kendime alıştırma yapar, yanlış anladığımı öğrenirim.",
+      ...(dilekL.length ? ["", "📌 <b>Sohbet için dileklerin</b>", ...dilekL.map((x) => `• ${e(x.ad)}`), ...(butunDilek.length > dilekL.length ? [`<i>${butunDilek.length - dilekL.length} dileğin daha var, unutturdukça sıraya girer.</i>`] : [])] : []),
       "",
       ...(son.length ? son.map((x, i) => `<b>${i + 1}.</b> “${e(kisa(x.soz, 80))}” deyince: ${e(kisa(x.dogru, 80))}${x.kendi ? " <i>(kendi alıştırmam)</i>" : ""}`) : ["Henüz öğrendiğim bir söz yok."]),
+      ...(d.dersler.length > son.length ? [`<i>Daha eski ${d.dersler.length - son.length} ders daha var.</i>`] : []),
       ...(d.bilgiler?.length ? ["", `📚 Alıştırmada ${d.bilgiler.length} yeni soru biçimi öğrendim, sonuncusu: “${e(kisa(d.bilgiler.at(-1).soz, 80))}”`] : []),
       ...(takilan.length ? ["", "❔ <b>Henüz çözemediklerim</b>", ...takilan.map((x) => `• “${e(kisa(x.soz, 80))}” (${NEDENLER[x.neden] || "takıldım"})`)] : []),
     ],
-    [...son.map((x, i) => [dugme(`🗑 ${i + 1}. Dersi Unut`, `/onarim unut ${x.ts}`)]), [dugme("🔧 Kendini Onarma", "/onarim"), ANA]]
+    [...dilekL.map((x) => [dugme(`🗑 ${kisa(x.ad, 40)}: Unut`, `/onarim dilek ${x.no}`)]), ...son.map((x, i) => [dugme(`🗑 ${i + 1}. Dersi Unut`, `/onarim unut ${x.ts}`)]), [dugme("🔧 Kendini Onarma", "/onarim"), ANA]]
   );
   return true;
 }
@@ -566,7 +570,7 @@ export async function onarimKomutu(cmd, parts, o) {
   const [, is, imza] = gelistir ? [] : parts;
   if (is === "neden") return nedenEkrani(o).then(() => true);
   if (is === "dene") return (await yapamadigimiDene(o, imza ? [imza] : null)) ? true : nedenEkrani(o).then(() => true);
-  if (is === "ders" || is === "unut") return dersEkrani(o, is === "unut" ? await dersUnut(o, imza) : await dersOku(o));
+  if (["ders", "unut", "dilek"].includes(is)) return dersEkrani(o, await (imza && is === "unut" ? dersUnut(o, imza) : imza && is === "dilek" ? dilekUnut(o, imza) : dersOku(o)));
   if (istek) await defterEkle(kv, istek);
   if (is === "kapat") await kv.put("onarim_kapali", "1");
   if (is === "ac") await kv.delete("onarim_kapali");

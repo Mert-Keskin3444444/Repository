@@ -111,6 +111,19 @@ test("ders ekranında en çok 8 düğme olur", async () => {
   assert.equal(tuslar[0].callback_data, "/onarim unut 9");
 });
 
+test("dilekler ve dersler birlikteyken de en çok 8 düğme olur, sığmayanların sayısı yazılır", async () => {
+  const dersler = Array.from({ length: 9 }, (_, i) => ({ ts: i + 1, soz: `söz ${i}`, dogru: `doğru ${i}`, isler: [] })), konu = Array.from({ length: 12 }, (_, i) => `muvaffakiyetsizleştiricileştirilmiş kahramanlaştırılamayanlar${i}`);
+  for (const [dilek, n, tus, yazi] of [[{ demez: ["abi", "kanka"], emoji: false }, 9, 8, /Daha eski 6 ders/], [{ konu, boy: "kisa" }, 9, 8, /8 dileğin daha var[^]*Daha eski 8 ders/], [{ konu }, 0, 8, /6 dileğin daha var/], [{ emoji: false }, 1, 4, /Sohbette emoji kullanmam/]]) {
+    const b = kur([]);
+    b.store.set("asistan_ders", JSON.stringify({ takilan: [], dersler: dersler.slice(0, n), dilek }));
+    await b.dokun("/onarim ders");
+    const m = b.giden.findLast((x) => x.text?.includes("SOHBETTE ÖĞRENDİKLERİM")), tuslar = m.reply_markup.inline_keyboard.flat();
+    assert.equal(tuslar.length, tus);
+    assert.match(m.text, yazi);
+    for (const t of tuslar) assert.ok(Buffer.byteLength(t.callback_data) <= 64, t.callback_data);
+  }
+});
+
 test("düzeltme sözleri tanınır, sıradan istek düzeltme sayılmaz", () => {
   for (const x of ["öyle değil", "Yok ya öyle değil, kuyruğu aç", "yanlış anladın", "hayır, onu demedim", "anlamadın beni", "onu değil öbürünü"]) assert.ok(duzeltiyor(x), x);
   for (const x of ["kuyrukta süre yanlış yazıyo", "video güzel değil mi", "yeni video yap", "sesi değiştir"]) assert.ok(!duzeltiyor(x), x);
