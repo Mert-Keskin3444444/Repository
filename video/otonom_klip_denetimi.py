@@ -3,7 +3,8 @@
 
 Bakılanlar: klibin ortasında başka görüntüye atlama, hiç kıpırdamayan görüntü, renklerin patlaması, ekranın kararması ve sırtı dönük
 kahramanın kameraya dönüp uydurma bir yüz göstermesi, başın kadrajdan çıkıp geri gelmemesi; gören modelle
-(otonom_klip_goz) eşyanın başka şeye dönüşmesi ve kişinin işini bırakıp kameraya bakması, kadraja ayaklık, ışık gibi çekim aleti girmesi. Sınırlar 28 Aralık'ta 25 ham klipte ve arşivdeki 9 videonun 51 sahnesinde ölçüldü:
+(otonom_klip_goz) eşyanın başka şeye dönüşmesi ve kişinin işini bırakıp kameraya bakması, kadraja ayaklık, ışık gibi çekim aleti girmesi,
+metnin bütün kalacak dediği şeyin kadrajdan çıkması. Sınırlar 28 Aralık'ta 25 ham klipte ve arşivdeki 9 videonun 51 sahnesinde ölçüldü:
 hiçbiri takılmıyor, videolardaki 42 sahne geçişinin hepsi atlama diye bulunuyor. El, parmak ve yüz bozukluğu burada aranmaz: onu kareleri
 çizerken otonom_denetci görür.
 
@@ -33,7 +34,8 @@ KIPIRTI = 6                 # yarım saniyede en çok değişen onda birlik alan
 KARANLIK = 5                # ortalama ışık; en karanlık gece sahnesinde 22
 ADLAR = {"atlama": "ortasında başka görüntüye atlıyor", "karanlik": "ekran kararıyor", "renk": "renkler patlıyor",
          "kadraj": "kahramanın başı kadrajdan çıkıyor", "yuz": "sırtı dönük kahraman kameraya dönüyor",
-         "esya": "elindeki eşya başka bir şeye dönüşüyor", "alet": "kadraja film çekim aleti giriyor", "donuk": "görüntü hiç kıpırdamıyor", "bakis": "kişi işini bırakıp kameraya bakıyor"}      # ağırdan hafife
+         "esya": "elindeki eşya başka bir şeye dönüşüyor", "alet": "kadraja film çekim aleti giriyor",
+         "yiten": "bütün görünmesi gereken şey kadrajdan çıkıyor", "donuk": "görüntü hiç kıpırdamıyor", "bakis": "kişi işini bırakıp kameraya bakıyor"}      # ağırdan hafife
 
 
 def gri(c: np.ndarray, n: int = 4) -> np.ndarray:
@@ -152,7 +154,8 @@ def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = Fals
 
     kusur = []
     for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else ["kadraj"] if bas and not sirttan and _yuz_sor(c, "bas") else [],
-                *([gozle] if metin else []), *([lambda: ["bakis"] if "bakis" not in kusur and _kisa_bakis(c, son) else [], lambda: ["alet"] if _alet_girdi(c, metin) else []] if metin else [])):
+                *([gozle] if metin else []), *([lambda: ["bakis"] if "bakis" not in kusur and _kisa_bakis(c, son) else [], lambda: ["alet"] if _alet_girdi(c, metin) else [],
+                  lambda: ["yiten"] if _yitti(c, metin) else []] if metin else [])):
         try:
             kusur += bak()
         except Exception as exc:
@@ -183,6 +186,26 @@ def _alet_girdi(c: np.ndarray, metin: str) -> bool:
     p = goz._GOZ.sor(np.stack([c[int(a * (len(c) - 1))] for a in ALET_ANLARI]), [soru[0][1]])[0]
     print("[klip_denetimi] çekim aleti " + " ".join(f"{x:.2f}" for x in p), flush=True)
     return p[0] < ALET and sum(x >= ALET for x in p[1:]) >= 2
+
+
+# 2 Ocak 2027, ek0jwjvo'nun son klibi: metin "the repaired kite whole in the sky" diyor, kamera adama 3,4 kat yaklaştı, uçurtma 4,6. saniyede kadrajdan çıktı
+# ve film uçurtmasız bitti (soru 0,99 -> 0,03). Yüzün büyümesi ayırt etmiyor: sağlam kliplerde de 3,3 katı buluyor. Metnin bütün kalacak dediği şey sorulur.
+YITEN_ANLARI, GORUNUR, GORUNMEZ = (.03, .15, .95, .98), .75, .45
+_BUTUN = re.compile(r"\b(?:the|his|her|its|their|an?)\s+((?:[\w'’-]+\s+){0,3}?[\w'’-]+)\s+(?:both\s+|all\s+)?whole in the (?:frame|sky|air|shot|picture)\b", re.I)
+_KISI_ADI = re.compile(r"(?:man|woman|boy|girl|face|hands?|body|figure|person|people|mother|father|son|daughter|brother|sister|child|children|bodies|faces)$", re.I)
+
+
+def _yitti(c: np.ndarray, metin: str) -> bool:
+    """Metnin kadrajda bütün kalacağını söylediği eşya ya da hayvan klibin başında görünüp sonunda görünmüyor mu? Kişiye başı kadrajdan çıkınca bakılır."""
+    import otonom_klip_goz as goz
+    m = _BUTUN.search(metin.partition("The place never changes")[0])
+    ad = m[1].split()[-1].lower() if m else ""
+    if not ad or _KISI_ADI.search(ad) or goz._GOZ.kapali or not os.environ.get("MERT_ANA_PYTHON") or os.environ.get("MERT_KLIP_GOZ") == "0":
+        return False
+    soru = f"Can you see {ad if ad.endswith('s') and not ad.endswith('ss') else ('an ' if ad[0] in 'aeiou' else 'a ') + ad} in this image?"
+    p = goz._GOZ.sor(np.stack([c[int(a * (len(c) - 1))] for a in YITEN_ANLARI]), [soru])[0]
+    print(f"[klip_denetimi] bütün kalan {ad} " + " ".join(f"{x:.2f}" for x in p), flush=True)
+    return max(p[:2]) >= GORUNUR and max(p[2:]) <= GORUNMEZ
 
 
 # Kısa ama kesintisiz bakış: 1 Ocak'ta (clbi6f7x) adam yalnız son 0,8 saniye kameraya baktı, 2 Ocak'ta (e0r6w7s4) bitmesine bir saniye kala başını çevirip
@@ -231,7 +254,7 @@ def _bakis_yeri(metin: str) -> str:
     return f"{metin[:yer].rstrip()} {cumle}{metin[yer:]}".strip()
 
 
-_YER_DEGISIR = re.compile(r"\b(?:walk|run|sprint|jog|swim|ride|drive|march|stride|rush|race|sail|fl(?:y|ies)|climb|crawl|leap|jump|chase|follow|cross|approach|step|dance|skate|ski|row|paddl|oar)(?:s|es|e|ing)?\b", re.I)
+_YER_DEGISIR = re.compile(r"\b(?:walk|runn?|sprint|jogg?|swimm?|ride|drive|march|stride|rush|race|sail|fl(?:y|ies)|climb|crawl|leap|jump|chase|follow|cross|approach|step|dance|skate|ski|row|paddl|oar)(?:s|es|e|ing)?\b", re.I)
 
 
 def _yerinde_kalir(metin: str) -> str:
@@ -246,10 +269,14 @@ def _yerinde_kalir(metin: str) -> str:
     return f"{metin[:yer]}Then {cumle} watching it. {metin[yer:]}"
 
 
+_YAKLASMA = re.compile(r"\b(?:(?:gentle|slow|subtle|slight|steady)\s+)?(?:push|dolly|zoom)(?:es|ing|s)?[- ]in\b(?=[^.]*\bwhole in the (?:frame|sky|air|shot|picture)\b)", re.I)
+
+
 def bakisli_metin(metin: str) -> str:
-    """Kusurlu klibin ikinci çiziminin metni: kişinin bakacağı yer ve işi bitince yerinde kalışı yazılır. Çizen iki motor da bu metni baştan işler,
+    """Kusurlu klibin ikinci çiziminin metni: kişinin bakacağı yer ve işi bitince yerinde kalışı yazılır, bir şeyin bütün
+    kalması istenmişse yaklaşan kamera uzaklığını korur. Çizen iki motor da bu metni baştan işler,
     ikinci çizimin her metin düzeltmesi bu yüzden buradan geçer."""
-    return _yerinde_kalir(_bakis_yeri(metin))
+    return _yerinde_kalir(_bakis_yeri(_YAKLASMA.sub("the camera keeps the same distance from start to end", metin)))
 
 
 def _agirlik(kusur: list[str]) -> int:
@@ -282,7 +309,7 @@ class Denetim:
         return f"DİKKAT: klip denetimi eksik kaldı: {self.klip} klibin {self.eksik} tanesinde bakış çalışmadı, {is_} ({'; '.join(h[:120] for h in dict.fromkeys(self.hatalar))})"[:400]
 
     def en_iyi(self, ciz, tohum: int, ad: str, sirttan: bool = False, metin: str = "", son: bool | None = None):
-        """ciz(tohum) -> (kareler, ses); metin adlı bir girdisi de varsa kameraya bakılan ya da kişinin kadrajdan çıktığı klibin ikinci çizimine düzeltilmiş metin verilir. metin: klibin kendi metni. son: filmin bittiği klip mi;
+        """ciz(tohum) -> (kareler, ses); metin adlı bir girdisi de varsa kameraya bakılan ya da kişinin, eşyanın kadrajdan çıktığı klibin ikinci çizimine düzeltilmiş metin verilir. metin: klibin kendi metni. son: filmin bittiği klip mi;
         verilmezse addan ("parça 3/3") anlaşılır. Kusurlu klip bir kez yeniden çizilir; ikinci çizim daha iyi değilse ya da düşerse ilki kalır."""
         ilk = ciz(tohum)
         if os.environ.get("MERT_KLIP_DENETIMI", "1") == "0":        # aynı tohumla kıyas koşularında kapatılır
@@ -312,9 +339,9 @@ class Denetim:
         ilk_bakis = _bakis() if "bakis" in kusur else 0.0           # ikinci bakış bunun üstüne yazar
         self.bildir(f"{ad} yeniden çiziliyor, {neden}")
         try:
-            yeni_metin = bakisli_metin(metin) if {"bakis", "kadraj"} & set(kusur) and "metin" in inspect.signature(ciz).parameters else metin
+            yeni_metin = bakisli_metin(metin) if {"bakis", "kadraj", "yiten"} & set(kusur) and "metin" in inspect.signature(ciz).parameters else metin
             if yeni_metin != metin:
-                print(f"[klip_denetimi] {ad}: ikinci çizimin metni düzeltildi (bakacağı yer, yerinde kalış)", flush=True)
+                print(f"[klip_denetimi] {ad}: ikinci çizimin metni düzeltildi (bakacağı yer, yerinde kalış, kamera uzaklığı)", flush=True)
             yeni = ciz(tohum + TOHUM_KAY, metin=yeni_metin) if yeni_metin != metin else ciz(tohum + TOHUM_KAY)
             yeni_kusur = self._bak(yeni[0], sirttan, bas, metin, son)
             # Aynı kusurlar kaldı ama kişi kameraya belirgin daha az bakıyor: bvjcs0b9'un son klibinde ilk çizim 3,09, ikinci 1,64
