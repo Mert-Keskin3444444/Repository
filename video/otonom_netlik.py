@@ -3691,6 +3691,14 @@ def esyayi_es_adiyla(metin: str) -> str:
     for c, o in zip(sahneler, yerler) if re.fullmatch(r"peel|shovel|oar|paddle|spade", bas) else ():
         for k in o:
             c[k] = re.sub(r"\b((?:cuts?|slashes|slices|scores)\b[^.]*?\b(?:the|a)\s+)blade\b", r"\1bla~de", c[k], flags=re.I)
+    # "a round loaf of raw dough ... He breaks the golden loaf in two, steam curling up" (fırıncı, 263. tur): pişen ekmek hamur değildir, çiğ hamurun tarifi de o sahneye girmez
+    for c, o in zip(sahneler, yerler) if bas in ("dough", "batter") else ():
+        pismis = False
+        for k in o:
+            c[k], kac = re.subn(r"\b((?:golden|baked|finished|warm|hot|steaming|crusty|browned|brown|fresh)\s+(?:(?:golden|brown|crusty|round|warm)\s+)?(?:lo|bre|bu))(af|aves|ad|ns?)\b", r"\1~\2", c[k], flags=re.I)
+            pismis = pismis or bool(kac)
+        if pismis and tarif in c and not re.search(rf"\b{bas}\b", " ".join(c[k] for k in o), re.I):
+            c[c.index(tarif)] = ""
     # "He stretches the first string and turns the peg": "the first string of the violin" anilmayan_esya'dan gelir, burguya ikinci kez yazılmaz
     for c, o in zip(sahneler, yerler) if re.fullmatch(_TELLI, bas) else ():
         if o and re.search(r"\bthe\s+(?:[a-z]+\s+)?strings?\b", c[o[0]], re.I):
@@ -3937,7 +3945,7 @@ def esyayi_es_adiyla(metin: str) -> str:
         if degisti and tarif not in c:
             c.insert(o[0], tarif)
         gecti |= bool(burada) or degisti
-    return " ||| ".join(" ".join(c) for c in sahneler).replace("gla~ss", "glass").replace("pe~g", "peg")
+    return " ||| ".join(" ".join(x for x in c if x) for c in sahneler).replace("~", "")
 
 
 def cogul_gelen(metin: str) -> str:

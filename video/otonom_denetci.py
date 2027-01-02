@@ -1786,6 +1786,7 @@ def _giysisinin_adi(ozel: str, tarifler: str) -> str:
 
 def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: str = "", ucuncu: str = "") -> list[tuple[str, str | int, bool]]:
     """Sahnenin soruları. Ayrıntı planında kahraman görünmeyebilir: yalnız ayrıntının kendi hareketi sorulur, kahramanın koşusu değil."""
+    ozel = k.birakma_ani(ozel, bas, ikinci, ucuncu)
     ozel = _giysisinin_adi(ozel, f"{bas} {ikinci} {ucuncu}")
     if ucuncu and ikinci and bas:
         s = _uclu_sorulari(bas, ozel, ikinci, ucuncu, sahne_sorulari(bas, ozel, ikinci, nesne, son), sahne_sorulari(bas, ozel, ucuncu, nesne, son))

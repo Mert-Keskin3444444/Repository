@@ -33,6 +33,8 @@ _ONUN_PARCASI = re.compile(r"^Its\s+(?=(?:[a-z-]+\s+){0,2}?(?:arms?|paws?|tail|h
 _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does|Do|Did|Has)\b[^.!?]*\?|"          # "Who keeps stealing the fish?"
                      r"(?:(?:The\s+)?(?:Days|Weeks|Months|Years|Hours|Seasons|Winters)\s+(?:pass|go|fly|slip)(?:\s+by)?(?:\s+(?:in|with|like|to)\b[^.!?|]*)?|[\w-]+\s+(?:hundred\s+|thousand\s+)?(?:days|weeks|months|years|hours|minutes)\s+(?:later|pass|go\s+by))[.!]|"
                      r"[^.!?|]*\b(?:did\s+not|didn['’]t)\s+(?:survive|make\s+it|come\s+back|return|wake\s+up)\b[^.!?]*[.!]|"          # "The mare did not survive the night": kareye ikinci bir at çiziyordu
+                     r"(?:Inside|Somewhere)\s+[^.!?|]*?\bsomething\s+(?:[a-z]+\s+)?(?:clinks|rattles|knocks|scratches|ticks|creaks|clicks|thumps)[.!]|"          # "Inside the belly something metallic clinks" (Truva atı, 263. tur)
+                     r"(?:The\s+)?(?:Seagulls|Gulls|Dogs|A\s+dog|Crows|(?:Church\s+)?[Bb]ells)\s+(?:cry|barks?|call|caw|ring|toll)\s+(?:out\s+)?somewhere\b[^.!?|]*[.!]|"          # "Seagulls cry somewhere beyond the open door" (kayıkhane, 262. tur)
                      r"Sparks\s+[^.!?]*\b(?:from|off)\s+(?:the|his|her)\s+(?:whetstone|sharpening\s+stone|(?:hand\s+|wood\s+)?plane|sandpaper|chisel|wood|planks?)[.!]|"          # elde bilenen keski kıvılcım saçmaz; oğlan ejderha başına kıvılcım saçan demir tutuyordu (Viking tersanesi, 2 Ocak provası)
                      r"(?:What\s+comes\s+out|It|That|The\s+(?:[\w-]+\s+)?(?:sound|noise|note|voice|melody|song|tune|music))\s+(?:sounds?|smells?|tastes?)\s+like\s+[^.!?]+[.!]|"          # "What comes out sounds like a cat in a washing machine"
                      r"(?:He|She|It|They|Nobody|(?:The|His|Her)\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:has|have|hasn['’]t|haven['’]t)\s+(?:not\s+|never\s+)?(?:eaten|slept|spoken|drunk|heard|seen|left|been|trusted|smiled|laughed|cried|played|visited|called|sung|danced|rested)\b"
@@ -528,6 +530,11 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 263. tur: "Dust explodes from under their feet", "hooves sparking on the stone" (taş merdivende eşek)
+    (r"\b(Dust|Snow|Sand|Gravel|Mud|Water|Spray|Foam)\s+explodes\s+(from|up|under|beneath|around)\b", lambda m: f"{m[1]} flies up {m[2]}".replace("up up", "up")),
+    (r"\b(hooves|hoofs|boots|heels)\s+sparking\s+(on|against|across|over)\b", r"\1 sliding \2"),
+    # 262. tur: "The sandstorm howls through the narrowing gap" (kervansaray): uğultu çizilmez, kapanan kapıda aralık da yok
+    (r"^(?:The|A)\s+(sandstorm|dust\s+storm|blizzard|snowstorm)\s+(?:howls|roars|screams|rages|wails)\s+(?:through|around|across|over|past|outside|against|behind)\b[^.]*(?=\.)", lambda m: f"Thick {'snow' if m[1] in ('blizzard', 'snowstorm') else 'sand'} blows through the air"),
     # 257. tur: "crossing his arms, daring anyone to ask" (Timbuktu), "counts his face with her fingertips: forehead, nose, chin" (Kapadokya)
     (r",\s+(?:as\s+if\s+)?daring\s+(?:anyone|anybody|someone|the\s+(?:world|others?))\s+to\s+[^.,;]+(?=[.,;])", ""),
     (r"\bcounts\s+(his|her)\s+face\s+with\b", r"touches \1 face with"),
@@ -1011,7 +1018,8 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\b(shaves\s+(?![^.;]*\bfoam\b)(?:a|one|another)\s+(?:[a-z]+\s+)?(?:line|stripe|path|strip)\b[^.,;]*)(?=[.;])", r"\1 through the white shaving foam on his face"),
     (r"\b([Tt])he\s+(?:steam\s+)?pressure\s+needle\b", r"\1he needle of the pressure gauge"),          # "The pressure needle trembles" (buhar atölyesi, 210. tur): dikiş iğnesi değil göstergenin ibresi
     (r"^(?:Before|Until)\s+(?:(?:he|she|it|they)|(?:the|his|her)\s+(?:[\w-]+\s+){1,2}?)\s*(?:can|could)\s+[^,.;]{2,60},\s+", ""),          # "Before she can scream, his hand closes around her wrist"
-    (r",?\s+instead\s+of\s+[a-z]+ing\b[^,.;]{0,60}(?=[,.;])", ""),          # "hands the man a lamp instead of calling the guards" (Timbuktu kütüphanesi, 2 Ocak): çağrılmayan muhafız çizilir
+    (r"(,?)\s+and\s+instead\s+of\s+[a-z]+ing\b[^,.;]{0,40}?,?\s+(?=(?:he|she|they|it)\s+[a-z]+s?\b)", r"\1 and "),          # "with trembling fingers, and instead of shouting she presses a warm flatbread into the boy's hands" (baharat çarşısı, 264. tur): asıl iş de siliniyordu
+    (r",?\s+instead\s+of\s+[a-z]+ing\b(?![^,.;]*\b(?:he|she|they)\s+[a-z]+s\b)[^,.;]{0,60}(?=[,.;])", ""),          # "hands the man a lamp instead of calling the guards" (Timbuktu kütüphanesi, 2 Ocak): çağrılmayan muhafız çizilir
     (r",\s+not\s+(?:(?:at|to|on|in|for|from|towards?|with)\s+)?(?:the|his|her|their|an?)\s+[a-z]+(?:\s+[a-z]+)?(?=[.;])", ""),          # "the crooked wing faces him, not the guests" (şekerci, 2 Ocak): bakmadığı konuklar çizilir
     (r"^Instead\s+of\s+[^,.;]{2,60},\s+", ""), (r"^Instead,?\s+(?=(?:he|she|it|they|the|a|an|his|her)\b)", ""),          # "Instead of shouting, he slides a roll across the counter"
     (r",?\s+(?:and|but|yet)\s+(?:still\s+)?(?:(?:he|she|it)\s+)?(?:doesn['’]t|does\s+not|cannot|can['’]t)\s+(?:quite\s+)?(?:understand|know|believe|remember|recogni[sz]e|reali[sz]e)\b[^,.;]*(?=[,.;])", ""),

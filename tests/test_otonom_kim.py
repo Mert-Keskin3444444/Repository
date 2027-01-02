@@ -4375,3 +4375,58 @@ def test_atilan_can_simidi_kosu_protezi_ve_kuyudan_cekilen_matara():
                "wearing a patched black coat. Key object: the piano, an upright piano with a cracked side.")
     a, b = film(varsova, "The girl climbs over the bricks and uncovers a row of white keys. The grandfather drops his shovel.", "They push down the black street, the grandfather holding the lamp high. At the gate the two of them stand black against a red glow.")
     assert "uncovers a row of white keys of the piano." in a and "They hurry down the black street" in b and "stand dark against a red glow" in b
+
+
+def test_el_rendesi_kayigin_burnu_ve_kahramanin_avucu():
+    def film(dunya, *sahneler):
+        return [x.split(dunya)[-1] for x in cizilir(" ||| ".join(f"{dunya} {x}" for x in sahneler)).split(" ||| ")]
+    kayik = "A man in his late fifties, broad shoulders, short gray beard, wearing a rust orange knitted sweater and heavy brown work boots. A narrow boatyard shed with a half-finished rowing boat on trestles in the middle and hand tools hanging on the left wall. Key object: the plane, an old wooden hand plane with a worn handle."
+    metin = cizilir(f"{kayik} He pushes the wooden plane along the curved plank. ||| {kayik} He runs his palm along the hull while the plane rests under his other hand. Seagulls cry somewhere beyond the open door. ||| {kayik} He kneels beside the finished bow, pressing his forehead against the smooth wood.")
+    assert "pushes the wooden hand plane along" in metin and "while the hand plane rests" in metin and "Seagulls" not in metin and "beside the finished bow of the boat, pressing" in metin and "hand hand" not in metin
+    kase = "A woman in her mid-forties, slim build, black hair in a loose bun, wearing a mustard yellow linen shirt and brown leather clogs. A small pottery workshop with shelves of drying bowls on the left. Key object: the bowl, a wide stoneware bowl with a thin crack."
+    a, b = film(kase, "She lifts the bowl to the light.", "She brushes golden lacquer into the crack with a fine brush. A drop of gold gathers at the tip and trembles.")
+    assert "gathers at the tip of the brush and trembles" in b
+    koy = ("An elderly woman in her early seventies, small and wiry, white hair covered by a dark gray wool headscarf, wearing a long brown wool dress. A snowy village square in Normandy in 1066 has timber houses on the left and a wooden well in the middle. Second character: the young knight, a man of about "
+           "twenty with short blond hair, wearing a chain mail shirt and a muddy red cloak. Third character: the child, a little girl of five with tangled brown hair, wearing a rough gray wool dress.")
+    a, b = film(koy, "She stands in the church doorway, blocking the young knight's path. The child peeks out from behind her skirts.", "The knight kneels at the well, drinking from her cupped hands as the child drapes the cloak around his shoulders.")
+    assert "drinking from the elderly woman's cupped hands as the child" in b
+    han = ("A man in his early forties, stocky build, shaved head, wearing a bright red wool vest and leather ankle boots. An old caravanserai courtyard has stone arches on the left and a massive wooden gate on the right.")
+    assert "Thick sand blows through the air." in film(han, "He ties a rope. The sandstorm howls through the narrowing gap.", "He sits down.")[0]
+
+
+def test_avuctaki_tahta_at_pisen_ekmek_ve_basa_dokulen_kova():
+    def film(dunya, *sahneler):
+        return [x.split(dunya)[-1] for x in cizilir(" ||| ".join(f"{dunya} {x}" for x in sahneler)).split(" ||| ")]
+    truva = ("A girl of about twelve, slight build, long dark braid, wearing a plain cream linen dress. The harbor wall of Troy has massive stone ramparts on the left and a wooden gate in the middle. Second character: the old guard, a stooped man in his late sixties with a gray beard, wearing a "
+             "leather breastplate. Third character: the brother, a boy of six with curly hair, wearing a short brown tunic.")
+    at = "Key object: the wooden horse figure, a small carved wooden horse that fits in one palm."
+    a, b = cizilir(f"{truva} She points at the enormous wooden horse beyond the open gate, while her little brother hides behind her shawl, clutching the small carved horse. ||| {truva} {at} She presses her ear against the giant wooden leg as the old guard lifts his spear. Inside the belly something metallic clinks. "
+                   "The boy drops his little horse in the sand.").split(" ||| ")
+    assert "at the enormous wooden horse beyond" in a and "clutching the small wooden horse figure." in a and "Key object: the wooden horse figure" in a
+    assert "against the leg of the giant wooden horse as" in b and "clinks" not in b and "drops his small wooden horse figure in the sand" in b
+    roma = ("An old man in his late seventies, short, bald head, wearing a coarse gray tunic and worn sandals. The crowded streets of Rome in 64 AD have tall wooden houses on the left and a stone fountain in the middle. Key object: the bucket, a wooden bucket with an iron handle.")
+    assert "plunges the bucket into the fountain and pours the water from it over his own head, drenching his cloak" in film(roma, "He plunges the bucket into the fountain and heaves it over his own head, drenching his cloak.", "He sits down.")[0]
+    firin = "A man in his mid-thirties, sturdy build, trimmed mustache, wearing a deep teal apron over a white shirt and black shoes. A small old bakery kitchen has a stone oven on the left and a flour-covered wooden table in the middle. Key object: the dough, a round loaf of raw dough with a heart scored into its top."
+    metin = cizilir(f"{firin} He folds the soft dough over itself on the floured table. ||| {firin} He wraps the golden loaf in a white cloth, steam curling up over his face.")
+    assert "wraps the golden loaf in a white cloth" in metin and "raw dough" in metin.split(" ||| ")[0] and "raw dough" not in metin.split(" ||| ")[1] and "~" not in metin
+    usta = ("A boy of ten, thin build, brown hair cut in a bowl shape, wearing a patched dark green wool tunic. The workshop of Johannes Gutenberg in Mainz in 1450 has a large wooden printing press on the left and racks of metal letters in the middle. Second character: the monk, an old man with a shaved crown, "
+            "wearing a brown wool habit. Key object: the letter, a tiny metal letter block.")
+    a, b = film(usta, "He slots the last letter into the wooden frame. Ink gleams on the rows of metal letters.", "The monk reads the first line aloud, his hands clasped tightly.")
+    assert "slots the last metal letter block into the wooden frame" in a and "reads the first line aloud" in b
+    assert "Dust flies up from under their feet." in cizilir(f"{roma} He runs. Dust explodes from under their feet. ||| {roma} He sits down.")
+
+
+def test_saatin_ibresi_insan_eli_degildir_ve_instead_asil_isi_silmez():
+    def film(dunya, *sahneler):
+        return [x.split(dunya)[-1] for x in cizilir(" ||| ".join(f"{dunya} {x}" for x in sahneler)).split(" ||| ")]
+    saat = "A man in his early seventies, slender, thin white hair, wearing a moss green cardigan and brown slippers. A quiet living room has a tall grandfather clock on the left and an armchair in the middle."
+    tarif = "Key object: the clock hand, a slender black iron clock hand."
+    metin = cizilir(f"{saat} He stands in front of the open clock, holding the slender black hand between his thumb and forefinger. ||| {saat} He nudges the pendulum with one fingertip. The black hand twitches forward. ||| {saat} {tarif} He sinks into the armchair, one hand on the clock hand.")
+    a, b, _ = metin.split(" ||| ")
+    assert "holding the slender black clock hand between" in a and tarif in a and "The black clock hand twitches forward" in b and "clock clock" not in metin
+    carsi = ("A woman in her early fifties, broad-shouldered, short curly hair, wearing a cobalt blue coat and black leather boots. A narrow market alley has hanging copper lamps on the left and a carved wooden door on the right. Second character: the pickpocket, a wiry teenage boy with shaved sides, wearing a torn "
+             "red hoodie and sneakers.")
+    a, b = film(carsi, "She closes in on the pickpocket with both palms raised.", "She fastens the necklace around her own neck with trembling fingers, and instead of shouting she presses a warm flatbread into the pickpocket's hands.")
+    assert "with trembling fingers, and she presses a warm flatbread into the pickpocket's hands." in b
+    koy = "A girl of nine, small build, tan skin, black hair in a single braid, wearing a deep blue cotton dress and brown leather slippers. A mountain village in Anatolia in 1919 has mud-brick houses on the left and a stone fountain in the middle. Key object: the shell, a heavy brass artillery shell."
+    assert "with the brass artillery shell cradled" in film(koy, "She staggers along the road with the brass shell cradled against her chest.", "She sits down.")[0]
