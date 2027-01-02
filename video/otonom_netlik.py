@@ -4150,6 +4150,9 @@ def turuyle_anilan(metin: str) -> str:
     # "Cook and thief look at each other. ... and the thief claps with both flippers" (fok, 2 Ocak): filmde başka insan yoksa hırsız odur
     sozler += [r"(?:thief|culprit)"] if len(yanlar) == 1 and not re.search(r"\b(?:thief|thieves|burglar|robber|an?\s+culprit)\b", f"{sahneler[0][0]} {tarif}", re.I) and not re.search(
         r"\b(?:an?|another|two)\s+(?:[\w-]+\s+)?(?:thief|thieves|burglar|robber)\b", metin, re.I) else []
+    # "Seals it with red wax, and sets the culprit on top of it" (haritacının kedisi, 2 Ocak): kaldırılıp konan suçlu, yanındaki çırak değil kedidir
+    sozler += [r"(?:culprit|offender)"] if len(yanlar) == 2 and len(hayvanlar) == 1 and re.search(
+        r"\b(?:puts|sets|lifts|picks\s+up|scoops\s+up|carries|places|drops|tucks|cradles|strokes|scratches)\s+the\s+(?:[a-z]+\s+)?(?:culprit|offender)\b", metin, re.I) else []
     # "The ring-tailed guest fishes noodles out of the broth" (rakun), "The grey hunter leaps after a moth", "The whiskered artist watches his hand" (manastır kedisi, 1 Ocak)
     renk, kisileri = "|".join(y for y in re.findall(r"[a-z]+", tarif.lower()) if re.fullmatch(_RENK_SOZU, y)), " ".join([sahneler[0][0], *[t for z, t in yanlar.items() if z != a]])
     lakap = [y for y in ("thief", "rascal", "troublemaker", "bandit", "friend", "visitor", "guest", "companion", "fellow", "helper", "hunter", "artist", "intruder", "passenger", "assistant", "hero", "patient", "singer", "beauty",
