@@ -4248,3 +4248,15 @@ test("yola inen yağmur baldıra gelir, bele değil; derede yürüyen derindedir
   assert.equal(y("Şiddetli yağmur taş yolu dereye çevirirken adam çocuğu tutar.", "Waist-deep in the rushing water of the transformed path, he grabs the boy. The water swirls around his waist."), "Shin-deep in the rushing water of the transformed path, he grabs the boy. The shallow water runs around his shins.");
   for (const [o, m] of [["Çocuk derede yürür.", "Waist-deep in the stream, he walks."], ["Sel sokağı basar.", "Waist-deep in the flood, he walks."]]) assert.equal(y(o, m), m);
 });
+
+test("tutunulan ya da üstünde durulan korkuluk, merdiven, iskele dünyada da yazılıdır; zaten yazılan, başka yerde geçen ve mecaz kalır (denetim, 251. tur)", async () => {
+  const { tutulanYer } = await import("../video/telegram/anlasilir.js");
+  const y = (dunya, prompt, ek = {}) => tutulanYer({ dunya, sahneler: [{ prompt, ...ek }] }).dunya.slice(dunya.length);
+  assert.equal(y("A sunny village lane. The stone stairs stand on the left.", "His daughter slides down the iron railing."), " An iron railing runs along the stairs.");
+  assert.equal(y("The stormy sea lies on the left. The deck is wet.", "He grips the railing."), " A railing runs along the edge of the deck.");
+  assert.equal(y("A cozy neighborhood with tiled houses.", "He climbs the shaky wooden ladder."), " A wooden ladder leans against the wall, its feet on the ground.");
+  assert.equal(y("A cozy neighborhood with tiled houses.", "He climbs the swaying rope ladder."), " A rope ladder hangs straight down along the wall.");
+  assert.equal(y("The windy cliffside stands on the right.", "He climbs the wooden scaffolding."), " Wooden scaffolding stands firmly against the cliff.");
+  assert.equal(y("Interior of a massive clock tower with gears.", "He climbs the swaying iron spiral staircase."), " An iron spiral staircase rises along the back wall.");
+  for (const [d, m, ek] of [["A sunny village lane. The stone stairs stand on the left.", "She climbs the stairs."], ["A cozy neighborhood with tiled houses.", "He climbs the wooden ladder.", { yer: "Inside a barn" }], ["A cozy neighborhood with tiled houses.", "He climbs the hill and looks at the ladder."], ["A cozy neighborhood with tiled houses.", "He leans on the table."]]) assert.equal(y(d, m, ek), "");
+});

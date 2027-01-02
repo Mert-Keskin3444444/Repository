@@ -414,6 +414,8 @@ test("sarıklı çağda yetişkin erkek başı açık gezmez, yeniçeri ak keçe
   const k = (konu, karakter) => cagaUygun(p(karakter), konu).karakter;
   assert.match(k("kanije kalesini savunan tiryaki hasan paşa", "A man in his late 40s, sturdy build, wearing a gray wool tunic"), /^A man in his late 40s in a plain white cloth turban, sturdy build/);
   assert.match(k("17. yüzyıl Osmanlı meyhanesinde hamal", "A 65-year-old man, tall and gaunt, wearing a long tunic"), /^A 65-year-old man in a plain white cloth turban,/);
+  // Avrupalı şövalyeye, keşişe sarık takılmaz (denetim, 84. paket).
+  for (const [konu, tarif] of [["Rodos kuşatması", "A man in his 40s with a gray beard, wearing a steel breastplate and a red cloak"], ["Malta şövalyesi kalesini savunuyor", "A man in his 40s, a knight with a white cross on his tunic"], ["istanbul'un fethi", "A man in his 50s, a Byzantine guard in chain mail"]]) assert.doesNotMatch(k(konu, tarif), /turban/, konu);
   assert.match(k("patrona halil isyanı", "A man in his 40s, lean, wearing a brown vest"), /turban/); // 1730: 1826'ya dek sarık
   assert.match(k("mohaç savaşında bir yeniçeri", "A man in his 20s, lean, wearing a red coat"), /tall white felt cap/);
   assert.match(cagaUygun(p("A 9-year-old boy in a linen shirt", "An elderly man with a white beard and a brown robe"), "padişahın sarayında kaybolan çocuk").ikinci.tarif, /turban/);
