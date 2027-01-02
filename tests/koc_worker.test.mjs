@@ -36,6 +36,16 @@ test("izlenme süresi varsa ders ona bakar", () => {
   for (const d of [sureli(4, 27), sureli(7, 45)]) assert.ok(kocDersi(d).length <= 200);
 });
 
+test("günde altı video yayınlanınca oturmuş videolar yine ders verir", async () => {
+  const videolar = Array.from({ length: 50 }, (_, i) => ({ id: `v${i}`, status: { privacyStatus: "public" }, statistics: { viewCount: String(i < 30 ? 10 : (i % 2 ? 900 : 200) + i) }, snippet: { publishedAt: new Date(Date.now() - (i / 6) * GUN).toISOString() } }));
+  const kv = { uretim_gecmis: videolar.map((x) => ({ id: x.id, videoId: x.id })), ...Object.fromEntries(videolar.map((x, i) => [`is_yedek:${x.id}`, { seslendirmeler: i % 2 ? SORU : DUZ }])) };
+  const store = {}, eskiFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ error: { code: 403 } }, { status: 403 });
+  await kocYenile({ CHAT_MEMORY: { put: async (k, x) => void (store[k] = JSON.parse(x)) } }, async (_, k, y) => kv[k] ?? y, "tok", videolar);
+  globalThis.fetch = eskiFetch;
+  assert.match(store.koc.ders, /^İlk söz soruyla/);
+});
+
 test("günlük kayıt: izin yoksa izlenmeyle çalışır, süre varsa karta düşer, istek satırı eskiyince kalkar", async () => {
   const kv = { uretim_gecmis: Array.from({ length: 8 }, (_, i) => ({ id: `i${i}`, videoId: `v${i}` })) };
   for (let i = 0; i < 8; i++) kv[`is_yedek:i${i}`] = { seslendirmeler: i < 4 ? SORU : DUZ };

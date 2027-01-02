@@ -159,10 +159,10 @@ dene("24 saat boş kart çıkmazsa beklemek biter ve Mert'e yazılır; başka en
 dene("deneme podu açılmadıysa nedeni /saglik'ten tek satırda okunur; konu ve pod kimliği yazılmaz", async () => {
   const b = kur({ kv: { uret_kuyruk: [{ ...IS, deneme: true }] }, ortam: { DENEME_SAATLERI: "09:00,2026-12-30 20:10" } });
   await b.tur();
-  assert.equal(await b.otopilot(), "deneme, bugün 0/3 pod • seans 20:10: 1. deneme 20:15, pod açılamadı • kuyruk 1 iş (1 deneme), seri 0 • hazır senaryo yok • son açma isteği 20:15: boş H100 yok");
+  assert.equal(await b.otopilot(), "deneme, bugün 0/6 pod • seans 20:10: 1. deneme 20:15, pod açılamadı • kuyruk 1 iş (1 deneme), seri 0 • hazır senaryo yok • son açma isteği 20:15: boş H100 yok");
   b.hata = {};
   await b.tur(2);
-  assert.match(await b.otopilot(), /bugün 1\/3 pod • seans 20:10: 2\. deneme 20:45 •[\s\S]*son açma isteği 20:45: açıldı$/);
+  assert.match(await b.otopilot(), /bugün 1\/6 pod • seans 20:10: 2\. deneme 20:45 •[\s\S]*son açma isteği 20:45: açıldı$/);
   b.pods = [{ id: "yeni1", name: "mert-engine-h100-auto", desiredStatus: "RUNNING" }];
   b.store.set("uretim_durum", JSON.stringify({ id: "a", baslik: "Fener", asama: "parça 2/4", ts: Date.now() }));
   assert.match(await b.otopilot(), /hazır senaryo yok • üretim %\d+ \(20:45\) • son açma isteği/);
