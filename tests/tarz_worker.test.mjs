@@ -16,7 +16,7 @@ test("görünüm cümlesi tek cümledir, sahneye yer bırakır; çizilen dünyay
     for (const r of cizimler) assert.equal(r.test(t.gorsel), t.grup !== "gercek", k);
     assert.equal(cizilenMi(t), t.grup !== "gercek", k);
     // Malzemesi olan görünümde sahne tarifi fotoğraf gibi anlatılmaz
-    assert.equal(gorunumKurali(t).includes("gerçek çekim DEĞİLDİR"), Boolean(t.malzeme), k);
+    assert.equal(gorunumKurali(t).includes("gerçek çekim DEĞİLDİR"), Boolean(t.malzeme) || cizilenMi(t), k);
     assert.equal(gorunumKurali(t).includes("tek tonludur"), Boolean(t.tekTon), k);
     if (t.malzeme) assert.ok(cizgiDunyasi(k) && !/photo|realistic|film grain|\blens\b/i.test(t.gorsel.replace("grainy vintage film", "")), k);
   }
@@ -63,4 +63,14 @@ test("çizilen dünyanın kare metninde gerçek çekimin dokusu kalmaz, kendi ma
   }
   assert.ok(!kece("The fibers of the felted vest catch the light.") && !piksel("It pushes the grey boulder toward the edge."));
   assert.ok(dokuMaddesi(TARZLAR.kece).includes("felted wool") && dokuMaddesi(TARZLAR.sinematik).includes("gözenek"));
+});
+
+test("malzemesi yazılmayan çizimde de gerçek deri ve film greni yoktur (74. paket)", () => {
+  for (const k of ["pixar", "anime", "mini", "fener"]) {
+    const yabanci = yabanciDoku(TARZLAR[k]);
+    for (const x of ["Visible skin pores and fine facial hair are sharp under the light.", "eye-level, natural film grain", "Individual eyebrow hairs stand out."]) assert.ok(yabanci(x), `${k}: ${x}`);
+    for (const x of ["The fabric ripples softly in his hands.", "The wood grain of the old table shows.", "His short hair is brushed back."]) assert.ok(!yabanci(x), `${k}: ${x}`);
+    assert.match(dokuMaddesi(TARZLAR[k]), /yüz pürüzsüzdür/, k);
+  }
+  assert.ok(!yabanciDoku(TARZLAR.sinematik)("Visible skin pores on his cheek."));
 });

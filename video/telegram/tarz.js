@@ -138,8 +138,10 @@ const GERCEK_DOKU = K.i`\b(?:grit(?:ty)?|grim(?:e|y)|pores?|fib(?:er|re)s?|textu
 // Malzemeyi tek başına anlatmayan sözler: "with", "fine" ya da "stone" geçiyor diye "covered with fine grit" cümlesi on yedi tarzda kalıyordu
 const SIRADAN = new Set("with hand small fine flat soft thick clean bold loose crisp sharp smooth glossy matte shiny color colored colorful black gray green golden stone".split(" "));
 /** Çizilen dünyaya giren gerçek çekim sözü: deneme yazımında piksel robotun metali "covered in fine grit" çıktı. Kendi malzemesini anlatan cümle kalır. */
+// Malzemesi yazılmayan çizim (3D animasyon, anime, minyatür, Pıt): eşyanın dokusu kalır, gerçek derinin gözeneği ve film greni girmez. 346. denemede 3D terzinin yüzüne "visible skin pores and fine facial hair" yazıldı.
+const GERCEK_DERI = K.i`\b(?:skin pores?|pores|peach fuzz|(?:fine|tiny|individual|single)\s+(?:facial|vellus|arm|eyebrow)\s+hairs?|(?:natural |subtle |fine )?film grain|photo(?:graphic|real\w*))\b`;
 export const yabanciDoku = (stil) => {
-  if (!stil?.malzeme) return () => false;
+  if (!stil?.malzeme) return cizilenMi(stil) ? (c) => GERCEK_DERI.test(c) : () => false;
   const kendi = new RegExp(`\\b(?:${stil.malzeme.match(/[a-z]{4,}/g).filter((x) => !SIRADAN.has(x)).join("|")})`, "i");
   return (c) => GERCEK_DOKU.test(c) && !kendi.test(c);
 };
@@ -147,11 +149,15 @@ export const yabanciDoku = (stil) => {
 export const dokuMaddesi = (stil) =>
   stil?.malzeme
     ? `en yakın eşyanın "${stil.malzeme}" olduğunu gösteren tek sade ayrıntı; toz, çizik, pas, gözenek, lif gibi gerçek yüzey yazma`
+    : cizilenMi(stil)
+    ? "en yakın eşyanın çizilmiş tek sade ayrıntısı (ahşabın damarı, kumaşın dikişi, boyanın kenarı); yüz pürüzsüzdür, gözenek, yüz kılı, film greni yazma"
     : 'en yakın yüzeyin gözle ancak fark edilen tek gerçek ayrıntısı (gözenek, tüy telciği, pas, ahşabın lifi); yüzde ya da sakalda damla yazma, ip gibi donup kalır, "soaked" yeter';
 /** Görüntü yönetmenine: gerçek çekim sözleri (gözenek, lens, film greni) çizilen görünümle çelişir, kare ikisinin arası çıkar. */
 export const gorunumKurali = (stil) =>
   (stil?.malzeme
     ? `Bu görünüm gerçek çekim DEĞİLDİR: her şey "${stil.malzeme}" ile yapılmıştır. "photo", "realistic", "pores", "lens", "film grain" hiçbir alanda geçmez; karakterin yüzü, saçı ve giysisi büyük, sade ve düz renkli parçalarla tarif edilir.\n`
+    : cizilenMi(stil)
+    ? 'Bu görünüm gerçek çekim DEĞİLDİR: "photo", "realistic", "pores", "film grain" hiçbir alanda geçmez; yüz sade ve pürüzsüz tarif edilir, duygu kaştan, gözden ve ağızdan okunur.\n'
     : "") +
   // Siyah beyaz çizgi filmde "brown vest" yazan kahramanın yeleği gerçekten kahverengi çizildi
   (stil?.tekTon ? 'Bu görünüm tek tonludur: hiçbir alanda renk adı yazma, doygun renk isteme; yalnız "dark", "pale", "striped" gibi ton ve desen yaz, kahramanı biçimi ayırt etsin.\n' : "");
