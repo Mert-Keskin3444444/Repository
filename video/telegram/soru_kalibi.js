@@ -10,7 +10,7 @@ export const sade = (x) => String(x).toLocaleLowerCase("tr").replace(/[ışğü�
 
 export const DONEM = "bugun(?:ku)?|(?:bu )?gece|ben uyurken|ben yokken|sabahtan beri|dun(?:ku)?|(?:onceki|evvelsi) gun(?:ku)?|(?:bu|gecen) (?:hafta|ay)(?:ki)?|(?:son|gecen) (?:(?:bir|1) hafta|(?:bir|1) ay|(?:[2-9]|[12]\\d|30|iki|uc|dort|bes|on) gun)(?:de|da)?";
 const SAYI = { iki: 2, uc: 3, dort: 4, bes: 5, on: 10 };
-const DOLGU = "peki|ya|yaa|abi|kanka|knk|kral|hocam|acaba|simdi|su an|suan|bana|bi|bir|de|da|ki|tane|tanesi|toplam|toplamda|simdiye kadar|soyle|soylesene|baksana|bak";
+const DOLGU = "peki|ya|yaa|la|lan|abi|kanka|knk|kral|hocam|acaba|simdi|su an|suan|bana|bi|bir|de|da|ki|tane|tanesi|toplam|toplamda|simdiye kadar|soyle|soylesene|baksana|bak";
 
 /** Desenler ilk kullanımda kurulur ve saklanır: bot açılırken ya da her mesajda yeniden derlenmesin. */
 const kalip = new Map();

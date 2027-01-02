@@ -6,9 +6,9 @@
 const H = "[a-zA-ZÀ-ɏ]", soz = (x) => new RegExp(`(?<!${H})(?:${x})(?!${H})`, "u"), kucuk = (x) => String(x).toLocaleLowerCase("tr");
 const EK = "(?:['’]?(?:[dt][ae]n?|y?l[ae]|n?[ıiuü]n|y?[ıiuüae]|s[ıi]))?";
 const DIL = soz(`(?:html|css|javascript|typescript|js|python|sql|regex|json|bash|powershell|c\\+\\+|c#|java|php|excel)${EK}|excel form[uü]l${H}*`);
-const ARAC = soz(`git(?:hub)?${EK} .*(?:commit|push|pull|merge|branch|clone|stash|rebase|checkout|repo|dal)${H}*|commit${H}*|docker${H}*|npm|pip install|node ?js${EK}|react${EK}|linux${EK}|vs ?code${EK}|terminal(?:den|de|e)(?= .*(?:dosya|klas[oö]r|komut|sil|kur))|(?:dosya|klas[oö]r|komut)${H}* .*terminal(?:den|de|e)`);
+const ARAC = soz(`git(?:hub)?${EK}(?: [ae])? .*(?:dosya|proje|klas[oö]r|commit|push|pull|merge|branch|clone|stash|rebase|checkout|repo|dal)${H}*|commit${H}*|docker${H}*|npm|pip install|node ?js${EK}|react${EK}|linux${EK}|vs ?code${EK}|terminal(?:den|de|e)(?= .*(?:dosya|klas[oö]r|komut|sil|kur))|(?:dosya|klas[oö]r|komut)${H}* .*terminal(?:den|de|e)`);
 const SORU = soz("[oö]rne[kğg]i?|nas[ıi]l|ne i[sş]e|nedir|ne demek|[oö][gğ]ret(?:sene|ir misin)?|neden|niye|fark[ıi](?: ne)?|ne yapay[ıi]m|ne yapmal[ıi]y[ıi]m|hata|[cç]al[ıi][sş]m[ıi]yo(?:r)?|(?:tek|k[ıi]sa)?komut[ıiu]?(?: ne)?"), YAZ = soz("yaz(?:sana|ar m[ıi]s[ıi]n|abil[ıi]r m[ıi]s[ıi]n|[ıi]ver)?");
-const ISTE = soz("kod(?:u|unu|lar[ıi])?\\s+(?:yaz(?:sana|ar m[ıi]s[ıi]n|abil[ıi]r m[ıi]s[ıi]n|[ıi]ver)?|ver(?:sene|ir misin)?|at(?:sana|ar m[ıi]s[ıi]n)?|haz[ıi]rla(?:sana|r m[ıi]s[ıi]n)?)|kod\\s+[oö]rne[gğ]i|(?:script|program|fonksiyon|betik)\\s+yaz(?:sana|ar m[ıi]s[ıi]n)?|sayfa\\s+(?:kodu\\s+)?yaz(?:sana)?|(?:bu|[sş]u) kod(?:u|lar[ıi]?)? .*(?:ne yap[ıi]?yo?r?|ne i[sş]e|nas[ıi]l [cç]al[ıi][sş][ıi]yo?r?|do[gğ]ru mu|nerede hata|neresi yanl[ıi][sş]|d[uü]zelt(?:sene)?|a[cç][ıi]kla(?:sana)?|k[ıi]salt(?:sana)?)");
+const ISTE = soz("kod(?:u|unu|lar[ıi])?\\s+(?:yaz(?:sana|ar m[ıi]s[ıi]n|abil[ıi]r m[ıi]s[ıi]n|[ıi]ver)?|ver(?:sene|ir misin)?|at(?:sana|ar m[ıi]s[ıi]n)?|haz[ıi]rla(?:sana|r m[ıi]s[ıi]n)?)|kod\\s+[oö]rne[gğ]i|(?:script|program|fonksiyon|betik)\\s+yaz(?:sana|ar m[ıi]s[ıi]n)?|sayfa\\s+(?:kodu\\s+)?yaz(?:sana)?|(?:bu|[sş]u) kod(?:u|lar[ıi]?)? .*(?:ne yap[ıi]?yo?r?|ne i[sş]e|nas[ıi]l [cç]al[ıi][sş][ıi]yo?r?|do[gğ]ru mu|nerede hata|neresi yanl[ıi][sş]|d[uü]zelt(?:sene)?|a[cç][ıi]kla(?:sana)?|k[ıi]salt(?:sana)?)|(?:bu|[sş]u) kod(?:u|da|daki|larda)? .*(?:hata(?:l[ıi]|s[ıi])?|yanl[ıi][sş]l?[ıi]?k?|eksik|sorun)(?: var| ne| nerede)? ?(?:m[ıi])?");
 // "Şu hatayı çözsene TypeError ..." yabancı bir kodun hatasıdır; video kusuru kaydı açılıyordu.
 const HATA = /(?:type|reference|syntax|name|key|value|[iı]ndex|[iı]mport|attribute|modulenotfound|range|runt[iı]me)\s?error|traceback|cannot read propert|(?<![a-zA-ZÀ-ɏ])(?:null\s?pointer|npm err|unexpected token|segmentation fault|merge conflict)|[iı]s not (?:defined|a function)/u;
 // Aynı yazı botun kendi ekranında, podda ya da üretimde çıktıysa bizim hatamızdır, kaydı açılır.
@@ -16,6 +16,8 @@ const BIZDE = /ekran|(?<![a-zA-ZÀ-ɏ])(?:bot|pod|vds|runpod|video|[uü]retim|ku
 const BOTUN = soz(`senin|kendi|kendin${H}*|botun|koduna|kodundaki|kodunda`);
 // Python yılanı, "kod adı kartal", "kod yazan çocuk": sahne sözleridir.
 const SAHNE = /(?<![a-zA-ZÀ-ɏ])y[ıi]lan|kod ad[ıi]|(?:giri[sş]|do[gğ]rulama|onay|davet|indirim|sms) kod|(?:video|sahne)(?:su|si)?\s+(?:yap|[cç]ek|[uü]ret)/u;
+// Tek satırda sorulan kod: "bu kodda hata var mı print(a"
+const YAPISIK = soz("(?:bu|[sş]u) kod(?:u|da|daki|lar[ıi]?|un)? .*(?:hata(?:l[ıi]|s[ıi])?|yanl[ıi][sş]l?[ıi]?k?|eksik|sorun|[cç]al[ıi][sş]m[ıi]yo?r?)");
 const SATIR = /[{};]\s*$|^\s*(?:def|import|from|const|let|var|function|for|while|if|elif|class|print|return|SELECT|INSERT|UPDATE|#include|public|<\/?[a-z][\w-]*[ >])|^\s*[\w.]+\s*\(.*\)\s*$|^\s*[\w.[\]]+\s*=\s*\S/;
 
 /** "hata": hata yazısı; "kod": kod isteği ya da sorusu; "yapistirma": kod satırları. Hiçbiri değilse "". */
@@ -24,6 +26,7 @@ export function kodTuru(metin) {
   if (satir.length > 2 && satir.filter((s) => SATIR.test(s)).length >= Math.max(2, satir.length / 2) && !BIZDE.test(kucuk(satir[0]))) return "yapistirma";
   if (x.split(" ").length > 45 || BOTUN.test(x) || SAHNE.test(x)) return "";
   if (HATA.test(x)) return !BIZDE.test(x) && /[cç][oö]z|d[uü]zelt|neden|niye|nedir|ne demek|nas[ıi]l|hata|al[ıi]yo|veriyo|yard[ıi]m|[cç][ıi]kt[ıi]/u.test(x) ? "hata" : "";
+  if (YAPISIK.test(x) && /[(){};=<>"'`]/.test(ham)) return "yapistirma";
   return ISTE.test(x) || (DIL.test(x) && (SORU.test(x) || YAZ.test(x))) || (ARAC.test(x) && SORU.test(x) && !BIZDE.test(x)) ? "kod" : "";
 }
 /** Az önceki yanıt koddu, bu söz onun devamı mı? "çalışmadı", "tersten sıralasın", "açıkla". */

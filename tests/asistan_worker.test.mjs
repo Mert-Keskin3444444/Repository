@@ -192,6 +192,16 @@ test("geri alınabilir işler tek mesajda sırayla yapılır, olmayan iş uyduru
   assert.equal(b.json("chat:42").length, 2, "yanıt da hafızaya yazılır");
 });
 
+test("video üretilirken sorulan \"bitti mi la\" yapay zekâya gitmeden kayıttan yanıtlanır, üretim yokken sohbette kalır", async () => {
+  const b = kur({ pods: [pod], kv: { uret_kuyruk: [is("a1")], uretim_durum: { id: "a1", baslik: "Kayıp Kedi", asama: "1/2", ts: Date.now() } } });
+  await b.yaz("bitti mi la");
+  assert.match(b.metinler(), /"Kayıp Kedi" üretiliyor, %\d+ bitti/);
+  assert.equal(b.kayit.ai.length, 0);
+  const bos = kur({ yanitlar: ["Neyi soruyorsun?"] });
+  await bos.yaz("bitti mi la");
+  assert.ok(bos.kayit.ai.length > 0);
+});
+
 test("üretilen iş değiştirilemez", async () => {
   const b = kur({ pods: [pod], kv: { uret_kuyruk: [is("a1")], uretim_durum: { id: "a1", baslik: "B", asama: "1/2", ts: Date.now() } }, yanitlar: [yap({ is: "kuyruk_kalite", id: "a1", kalite: "4K60" }), "Şu an üretiliyor."] });
   await b.yaz("ilk işi 4k yap kanka");

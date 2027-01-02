@@ -52,7 +52,7 @@ test("durum sorusunun yanıtı kayıttan tam cümleyle gelir", () => {
     assert.match(y(soz, { acik: [2.5] }), /^Hayır, pod açık, saatte/, soz);
     assert.match(y(soz), /^Evet, pod kapalı/, soz);
   }
-  for (const soz of ["vds açık mı", "pod açıkmı", "para yiyomu", "h100 açık mı", "sunucu açık mı", "makineler çalışıyor mu"]) assert.ok(turleri(soz).durum && /^Evet, pod açık/.test(y(soz, { acik: [2.5] })), soz);
+  for (const soz of ["vds açık mı", "pod açıkmı", "para yiyomu", "h100 açık mı", "sunucu açık mı", "makineler çalışıyor mu", "pod açık kalmış mı", "vds açık mı kaldı", "pod açık unutulmuş mu"]) assert.ok(turleri(soz).durum && /^Evet, pod açık/.test(y(soz, { acik: [2.5] })), soz);
   assert.match(y("pod açık mı kapalı mı", { acik: [2.5] }), /^Pod açık/);
   for (const soz of ["çamaşır makinesi çalışıyor mu", "podlar çalışıyormuş", "adam pod açık mı diye bakıyor"]) assert.ok(!turleri(soz).durum, soz);
   for (const soz of ["bıktım eller hep bozuk", "bıktım artık şu yüzlerden", "moralim bozuk sesler yüzünden"]) assert.ok(!turleri(soz).duygu, soz);
