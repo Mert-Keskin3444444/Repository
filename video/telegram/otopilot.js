@@ -5,7 +5,7 @@
  * (denemeAyari). Günlük para kotası her zaman vardır; video
  * sayısı kotası 0 ise kaç video üretileceğini para belirler: günlük kota, 30 günlük sınır ve bakiyeden hangisi en az yer bırakıyorsa o.
  * Üretimin kendisi /otofabrika ve kuyrukla aynı yoldan geçer: önce kuyruktaki işler biter, eksik kalanın konusunu bot seçer.
- * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, hak, pay, deneme, son, acilamadi, bitti },
+ * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, hak, pay, deneme, son, acilis, acilamadi, bitti },
  * otopilot_deneme { bas, kapali, gun, acilis, tekrar }: denemelerin başladığı ve kapatıldığı an, o gün açılan pod, yeniden denenen iş.
  * deneme_disi [id]: deneme başlarken kuyrukta bekleyen, deneme podunun görmeyeceği işler (podunIsleri).
  * pod_harcama { bas, son, acik, saat: $/saat, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
@@ -86,6 +86,14 @@ export async function podunIsleri(env, kuyruk) {
 }
 export const hepsiniVer = async (env) => (await env.CHAT_MEMORY.get(DISI)) && env.CHAT_MEMORY.delete(DISI);
 const bugunAcilan = (x) => (x?.gun === gun() ? x.acilis || 0 : 0);
+/**
+ * Hak, senaryo yazılmadan düşülür; yazamayan yazar geri verir (denemeHakki). Yazar yarıda ölürse (2 Ocak: belleği doldu) geri veren olmaz, pod hiç
+ * açılmadan günün hakkı biter, 23:00 hiç denenmezdi. d.acilis: denemeden önce o gün açılmış pod; acilan: denemenin gerçekten açtığı.
+ */
+async function hakkiDuzelt(o, d, acilan) {
+  const x = await oku(o, "otopilot_deneme"), sayilan = bugunAcilan(x), dogru = Math.max(0, d.acilis ?? sayilan - d.deneme) + acilan;
+  if (dogru < sayilan) await yaz(o, "otopilot_deneme", { ...x, acilis: dogru });
+}
 const bosKartYok = (d) => Boolean(d.acilamadi && /boş \S+ yok/.test(d.neden)); // kesin ret: açılmış olabilecek bir pod yok
 
 /** Denemenin yeni saati. hak: bu saatin videosu ve bugün boş kart bulunamadığı için çizilemeyenler (parasızlık, kapalı YouTube taşınmaz); verilen, çizilmeyeni saymaz. */
@@ -464,6 +472,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   const kayit = await oku(o, "otopilot_gun");
   const bugunku = kayit?.gun === gun(simdi) ? kayit : { gun: gun(simdi), verilen: 0 };
   const kalan = (await a.kvGet(env, "otofabrika_mode")) === "on" ? Number(await a.kvGet(env, "otofabrika_kalan", "0")) || 0 : 0;
+  if (ayar.deneme && !acikPod && bugunku.deneme && !bugunku.bitti && !bugunku.acilamadi && simdi - bugunku.son >= ARA_MS && !((await oku(o, "pod_son"))?.ts >= bugunku.son) && !(await a.yazarDurumu(env, "fabrika")).suruyor) await hakkiDuzelt(o, bugunku, 0); // o saatten beri açma isteği hiç gitmedi
   const suruyor = seans && kalan && !(bugunku.bitti && bugunku.seans === seans.ad);
   if (ayar.deneme && !acikPod && !suruyor && String(await a.kvGet(env, "otofabrika_takim")).startsWith(DENEME_TAKIMI)) {
     await Promise.all([bekleyeniSil(o), uretimTakimi(o), hepsiniVer(env)]); // deneme bitti, hakkı doldu ya da saati geçti: işi, 15 saniyesi ve konusu Mert'in üretimine kalmaz
@@ -477,6 +486,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   if (d.bitti) return;
   const araliksiz = seans.ad === "araliksiz";
   if (acikPod > 0 && !araliksiz) {
+    if (ayar.deneme && d.deneme && !d.acilamadi) await hakkiDuzelt(o, d, 1);
     if (d.deneme) await kaydet({ bitti: true }); // pod açıldı; açık pod Mert'in başlattığı üretiminse kapanması beklenir
     return;
   }
@@ -553,7 +563,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   }
 
   // Önce kayıt: tur yarıda kalırsa 15 dakika sonra ikinci pod açılmasın.
-  const deneme = d.deneme + 1, sonra = { deneme, son: simdi, pay, verilen: d.verilen + pay };
+  const deneme = d.deneme + 1, sonra = { deneme, son: simdi, pay, verilen: d.verilen + pay, ...(ayar.deneme && { acilis: bugunAcilan(await oku(o, "otopilot_deneme")) }) };
   await kaydet({ ...sonra, acilamadi: false });
   if (yeni || ayar.deneme) await uretimTakimi(o, ayar.deneme ? denemeTakimi(ayar.saatler, seans.ad, yeni) : ayar.takim);
   await Promise.all([env.CHAT_MEMORY.put("otofabrika_kalan", String(yeni)), env.CHAT_MEMORY.put("otofabrika_mode", yeni ? "on" : "off")]);
