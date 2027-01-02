@@ -787,6 +787,9 @@ test("ana eşya hiçbir sahnede adıyla anılmıyorsa eş adı tanınır; kişid
   bak("the letter", "a small lead letter block with an inked face", { "He unfolds the paper.": false, "He turns the wheel.": false });
   bak("the watch", "a silver pocket watch with a cracked lid", { "He picks up the timepiece.": true, "He looks out.": false });
   bak("the map", "a torn map with a red line across it", { "He pins the sheet to the wall.": false, "He walks out.": false }, "A workshop with a paper lamp, a sheet hanging by the window.");
+  bak("the blowpipe", "a long steel blowpipe with a wooden grip", { "He turns the pipe in the furnace.": true, "He wipes his forehead.": false });
+  bak("the bulb", "a clear glass light bulb with a coiled filament", { "He holds the glass lamp up to his eye.": true, "He sweeps the floor.": false });
+  bak("the plant", "a small green plant in a clay pot", { "She strokes the curled leaf.": true, "She wipes dust from the leaves.": true, "She closes the door.": false });
   // Adı bir sahnede geçiyorsa öteki ad başka bir eşya olabilir: eskisi gibi yalnız kendi adı aranır.
   bak("the letter", "a yellowed letter folded twice, with a red wax seal", { "He holds the letter.": true, "He wraps the fish in the paper.": false });
 });

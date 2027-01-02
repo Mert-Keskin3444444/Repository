@@ -204,7 +204,7 @@ test("gösteri, yolculuk ve doğadaki iş tanınır; oyuncak balon, salı günü
 
 test("botun kendi yazdığı her konunun işi tarif edilir: her olay tek satır bulur, kişi ve yer satırı değiştirmez", () => {
   const satir = (k) => yontemBilgisi(k);
-  for (const [kisiler, yerler, olaylar] of TOHUMLAR.slice(0, 1))
+  for (const [kisiler, yerler, olaylar] of TOHUMLAR) // çizgi film listesi de (76. paket): cadı çırağının, dalgıcın satırı olayın yerini alıyordu
     for (const [olay, nerede, ister = 0] of olaylar) {
       const bulunan = new Set();
       for (const y of nerede.split(" ")) for (const [ad, guc, degil = ""] of kisiler) if (guc >= ister && !degil.split(" ").includes(y)) bulunan.add(satir(`${ad} ${yerler[y]} ${olay}.`));
@@ -1811,4 +1811,15 @@ test("konunun daha çok sözünü tanıyan satır öne geçer; yeri anlatan ile 
     ["köpekbalığıyla yüzen kız", /Yüzen köpeğin/], ["devekuşu neden kafasını kuma gömer", /hörgücü/], ["düğün fotoğrafçısı", /^Eski fotoğraf/], ["boş stadyumda tek başına maç izleyen adam", /Ada küçük/], ["trende doğum günü", /^Pasta yoktur/],
   ]) assert.doesNotMatch(konununIsi(konu), yok, konu);
   for (const konu of ["tokyo'da kaybolan turist", "zengin adam arabası bozulunca fakir tamircinin evinde kalıyor", "sahafta bulunan günlük"]) assert.ok(konununIsi(konu).length <= 700, konu);
+});
+
+// "yavru fil annesini arıyor" (354. deneme) çamurdan kurtarma satırını alıyor, model de yavruya annesini çamurdan çıkarttırıyordu; kuşa "ön ayaklarının arasına girer" yazılıyordu.
+test("annesini arayan yavru, yavrusunu arayan anne: her hayvan kendi gövdesiyle kavuşur (76. paket)", () => {
+  for (const [konu, iz] of [["yavru fil annesini arıyor", /hortumunu yavrunun sırtına dolar/], ["yavrusunu kaybeden fil", /hortumunu yavrunun sırtına dolar/], ["yavru penguen annesine kavuşuyor", /ayaklarının üstüne sokulur/], ["yavru kuş annesini arıyor", /kanadının altına sokulur/], ["anne ördek yavrularını arıyor", /tek sıraya girer/], ["civciv annesini kaybetti", /göğsünün altına dalar/], ["yavru balina annesini kaybetti", /aynı anda soluk alır/], ["yavru fok annesini arıyor", /buzdaki delikten/],
+    ["küçük balık annesini arıyor", /mercanın kovuğuna/], ["yavru kanguru annesini arıyor", /kesesini gevşetir/], ["yavru koala annesini arıyor", /karnına sarılıp tüyüne/], ["yavru su samuru annesini kaybetti", /karnının üstüne çeker/], ["yavru timsah annesini arıyor", /ağzını yavaşça açar/], ["yavru ejderha annesini arıyor", /ince bir duman üfler/], ["yavru dinozor annesini arıyor", /ayak izinin içinde/], ["yavru zürafa annesini bulamıyor", /yan yana, aynı adımla/], ["yavru tilki annesini arıyor", /ön ayaklarının arasına girer/]]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["annesini kaybeden çocuk", "itfaiyeci yavru kediyi kurtarıyor", "çamura saplanan yavru fil", "anne kuş yavrularını besliyor", "aslan yavrusu kaybolmuş", "Çocuk, yuvasından düşen baykuş yavrusunu sepetle ağaca asar.", "yavru penguen annesine sokuluyor"]) assert.doesNotMatch(yontemBilgisi(konu), /^(?:Yavru (?:fil annesinin|penguen gri|kuşun tüyü)|Yavru annesinin (?:karnı|üçte))/, konu);
+  // Arayan insansa satır onun değildir (denetim, #1165); "genç aslan", "bebek fil" yine hayvandır.
+  for (const konu of ["annesini özleyen kız köpeğine sarılıyor", "annesini bekleyen kızın kedisi", "kayıp kedisini bulan kız annesine koşuyor", "annesine balık tutan oğlan kayboluyor", "annesinin kuş kolyesini bulan kız", "annesini kaybeden kız ve sokak köpeği", "dede torununa kuş yavrusunu buluyor", "yıllar sonra annesini bulan genç, at üstünde köye dönüyor", "Ayşe annesini özlüyor, kedisine sarılıyor", "Ali annesini ararken bir köpek buluyor"]) assert.doesNotMatch(yontemBilgisi(konu), /Yalnız kalınca|^Yavru (?:annesinin|fil|penguen|kuşun)|avuç kadar ve tüylüdür/, konu);
+  for (const [konu, iz] of [["genç aslan annesini arıyor", /ön ayaklarının arasına girer/], ["bebek fil annesini arıyor", /hortumunu yavrunun sırtına dolar/], ["kızıl tilki yavrusunu arıyor", /ön ayaklarının arasına girer/], ["köpeğin kaybolan yavrusunu bulması", /ön ayaklarının arasına girer/]]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["uçamayan uçurtma", "uçurtması havalanmayan çocuk"]) assert.match(yontemBilgisi(konu), /kuyruğun ucuna iki renkli bez/, konu);
 });

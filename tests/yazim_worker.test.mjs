@@ -207,3 +207,22 @@ test("bitişik yazılan soru eki ayrılır, \"nie\" niyedir; sonu \"mı\" ile bi
     ["uzaylılar varmıdır", "uzaylılar var mıdır"], ["yağmur yağıyormu", "yağmur yağıyor mu"], ["cennet varmı yokmu", "cennet var mı yok mu"], ["kuş suya gidermi", "kuş suya gider mi"], ["kediler nie miyavlar", "kediler niye miyavlar"]]) assert.equal(duzgunYaz(x), y, x);
   for (const x of ["alarmı çalan saat", "formu dolduran adam", "platformu boyayan işçi", "mermi taşıyan kadın", "yirmi yıl sonra", "epidermi nedir", "termi silen işçi", "resmi törende ağlayan asker", "çarmıh", "armut ağacı", "ne olurmuş"]) assert.equal(duzgunYaz(x), x, x);
 });
+
+test("yalnız kapakta duran ve başa fazla harf almış sözcük düzelir, doğru söz bozulmaz (348, 297 ve 113. denemeler)", () => {
+  const p = { baslik: "Tamirci oyuncağı açınca", kapak: "O TOYUNCAK HER ŞEYİ ANLATTI", aciklama: "Eğer ipi çekemeseydi ne olurdu?", sahneler: [{ olay: "Tamirci eski oyuncak kamyonu açar.", seslendirme: "Oyuncak çok eskiydi!" }, { olay: "Çocuk ipi çekmeye çalışır, oyuncağı alır.", seslendirme: "Çocuk ipi çekti." }] };
+  const q = harfFazlasi(p, "Tamirci çocuğun oyuncağını onarıyor");
+  assert.equal(q.kapak, "O OYUNCAK HER ŞEYİ ANLATTI"); assert.equal(q.aciklama, p.aciklama);
+  assert.equal(harfFazlasi({ ...p, kapak: "O TOYUNCAĞA BAK!" }, "Tamirci çocuğun oyuncağını onarıyor").kapak, "O OYUNCAĞA BAK!");
+  for (const kapak of ["ÇOCUK ÇEKEBİLECEK Mİ?", "KAMYON KONUŞABİLİR Mİ?"]) assert.equal(harfFazlasi({ ...p, kapak }, "Tamirci çocuğun oyuncağını onarıyor").kapak, kapak);
+});
+
+test("Türkçe harfsiz yazılan konu: ek, kökü ele verir; iki okunuşlu söz yanındakinden ayrılır (76. paket)", () => {
+  for (const [ham, duz] of [
+    ["kadin hali dokuyor", "kadın hali dokuyor"], ["ucan hali", "uçan halı"], ["eski camiler", "eski camiler"], ["sinir krizi geciren adam", "sinir krizi geçiren adam"], ["sinirdaki asker", "sınırdaki asker"], ["kadinin sinirleri bozuldu", "kadının sinirleri bozuldu"],
+    ["yavru penguen annesine sokuluyor", "yavru penguen annesine sokuluyor"], ["kaldirim taslari sokuluyor", "kaldırım taşları sökülüyor"], ["eski bina sokuluyor", "eski bina sökülüyor"], ["ormanda donup kalan adam", "ormanda donup kalan adam"], ["arkasini donup kacti", "arkasını dönüp kaçtı"],
+    ["yilan isirdi", "yılan ısırdı"], ["otomatik kapi", "otomatik kapı"], ["uzaydan gelen robot sinyali", "uzaydan gelen robot sinyali"], ["sesten irkilen kedi", "sesten irkilen kedi"], ["cicek nasil buyur", "çiçek nasıl büyür"], ["kaslar nasil gelisir", "kaslar nasıl gelişir"], ["kaslari catik adam", "kaşları çatık adam"],
+    ["uzayda ses var mi", "uzayda ses var mı"], ["gorur musunuz", "görür müsünüz"], ["bir mum yaniyor", "bir mum yanıyor"], ["misina ile balik tutan dede", "misina ile balık tutan dede"], ["pijamayla ise giden adam", "pijamayla işe giden adam"], ["halter yarisini kazanan kadin", "halter yarışını kazanan kadın"], ["gece yarisi calan telefon", "gece yarısı çalan telefon"],
+    ["koyun sirri", "köyün sırrı"], ["koyun otlatan cocuk", "koyun otlatan çocuk"], ["sel koyu basiyor", "sel köyü basıyor"], ["koyu kahve", "koyu kahve"], ["duvara asilan tablo", "duvara asılan tablo"], ["kopekbaligi ile dalgic", "köpekbalığı ile dalgıç"], ["adamin canlarini kurtaran kedi", "adamın canlarını kurtaran kedi"],
+  ]) assert.equal(duzgunYaz(ham), duz, ham);
+  for (const x of ["Afganistan'da bir okul", "biyoloji dersi", "nostalji radyosu", "karasinek", "soylu bir at", "golem", "istenmeyen misafir", "deniz kuruyup gidiyor", "karides"]) assert.equal(duzgunYaz(x), x);
+});

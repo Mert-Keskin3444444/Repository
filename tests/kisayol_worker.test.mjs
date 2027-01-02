@@ -60,3 +60,8 @@ test("\"bakayım\" sözünün konuşma dili bakiye ekranını açmaz (72. paket)
   for (const soz of ["kaç dolar kaldı", "kaç dolar var", "bakiye kaç dolar", "dolar", "bakiye ne kadar", "kaç para kaldı"]) assert.equal(detectNaturalIntent(soz), "/bakiye", soz);
   for (const soz of ["bakiyem kaç", "bakiyi göster", "bakiye", "bakiyemi söyle"]) assert.equal(detectNaturalIntent(soz), "/bakiye", soz);
 });
+
+test("vakti söylenen pod sözü düğme ekranını açmaz, hatırlatmaya gider; vakitsiz söz eskisi gibi kalır", () => {
+  for (const soz of ["podu akşam kapat", "podu 1 saat sonra kapat", "yarın sabah podu aç", "podu saat 22 de kapat", "öğlen vds aç"]) assert.equal(detectNaturalIntent(soz), null, soz);
+  for (const [soz, komut] of [["podu kapat fatura yazmasın", "/podlar"], ["podu aç sonra video üret", "/podlar"], ["podu kapat", "/kapat"], ["podu şimdi kapat", "/kapat"], ["tüm podları kapat", "/hepsinikapat"]]) assert.equal(detectNaturalIntent(soz), komut, soz);
+});

@@ -35,7 +35,7 @@ import { selamsiz } from "./selam_sozu.js";
 import { YONTEM_IZI, gercekHayvani, olayBilgisi, konununIsi } from "./yontem.js";
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
 import { kapakImlasi, duzgunYaz, ekUyumu, harfFazlasi, karaDelik, soruIsareti, YAZIM_IZI } from "./yazim.js";
-import { CANLI_ESYA_IZI, canliEsya, canliGorunum, canliKural, canliSatir, canliTarif, gorunmeyenEsya } from "./canli_esya.js";
+import { CANLI_ESYA_IZI, canliEsya, canliGorunum, canliKadraj, canliKural, canliSatir, canliTarif, gorunmeyenEsya } from "./canli_esya.js";
 import { deyimGoruntu, deyimSatiri, soyutSatiri, soyutlar, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
 import { kurSorusu } from "./kur.js";
 import { sade as soruSadesi } from "./soru_kalibi.js";
@@ -43,7 +43,7 @@ import { istenmezKonu } from "./dilek.js";
 import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soylenmeyenAd, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, kurbanlik, sacmaKonu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
-import { esyaninEsi, elindekiBaska, eldeBeliren, konudanKopuk, erkenSoz, eleVer, yapilanHal, yarimYaz, gecGorunen, alinanEsya, tasinIcindeki, geridekiEsya, gorunmeyenUcurum, kaymadanYuru, ekrandakiKisi, kendininYasi, giysiCelismez, belirenCanli, gorunmeyenKacan, gorunmeyenHayvan, gizliYerSebepsiz, izinAmaci, esyayaCan, yanlisiGizli, hatirlananYabanci, KAMERA_OZNE, sokakPencerede, varisYok, yaslananKahraman, yabanciSon, izleyicisiz, sirGecmeyen, ucluKonu, yoktanGelen, gorunmeyenYakis, MESLEKLI, KUCUK_COCUK, COCUK_ALCAK, giysininRengi, korunanYerinde, oyuncakCikan, elindekiniArayan, getirilmeyen, otekiYok, bilinenSon, SIRTTA_DURUR, KUCAKTA_DURUR, sondaCanli, sizintidaCanli, sertOrtu, saklananDegisir, cocukluktanHayvan, yiyecektenKagit, yoldasaKarsi, gelenKadrajda, yalnizBakilan, aletinIsi, dokunulanHayvan, yakindaHayvan, doluEl, kolayDegil, iciSonraAcilir, elleTutulan, OLAY_YERI_YAZILI, engelineAykiri, durmayanSoru, olaniSoran, sureliGecmis, oburuGorunur, ayakGorunur, kabindenInen, sandalyeSozu, kimlerKadrajda, nazikDokunanHikaye, cumleliYaz, duserekBiten, rayinYaninda, yapilanMadde, bindigiyleGiden, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
+import { soruyuYineleyen, nedeniSorulan, esyaninEsi, elindekiBaska, eldeBeliren, konudanKopuk, erkenSoz, eleVer, yapilanHal, yarimYaz, gecGorunen, alinanEsya, tasinIcindeki, geridekiEsya, gorunmeyenUcurum, kaymadanYuru, ekrandakiKisi, kendininYasi, giysiCelismez, belirenCanli, gorunmeyenKacan, gorunmeyenHayvan, gizliYerSebepsiz, izinAmaci, esyayaCan, yanlisiGizli, hatirlananYabanci, KAMERA_OZNE, sokakPencerede, varisYok, yaslananKahraman, yabanciSon, izleyicisiz, sirGecmeyen, ucluKonu, yoktanGelen, gorunmeyenYakis, MESLEKLI, KUCUK_COCUK, COCUK_ALCAK, giysininRengi, korunanYerinde, oyuncakCikan, elindekiniArayan, getirilmeyen, otekiYok, bilinenSon, SIRTTA_DURUR, KUCAKTA_DURUR, sondaCanli, sizintidaCanli, sertOrtu, saklananDegisir, cocukluktanHayvan, yiyecektenKagit, yoldasaKarsi, gelenKadrajda, yalnizBakilan, aletinIsi, dokunulanHayvan, yakindaHayvan, doluEl, kolayDegil, iciSonraAcilir, elleTutulan, OLAY_YERI_YAZILI, engelineAykiri, durmayanSoru, olaniSoran, sureliGecmis, oburuGorunur, ayakGorunur, kabindenInen, sandalyeSozu, kimlerKadrajda, nazikDokunanHikaye, cumleliYaz, duserekBiten, rayinYaninda, yapilanMadde, bindigiyleGiden, konanBalon, ipucuKalir, gorunmeyenUcus, inmisUcak, kacanaDogru, kayanGemi, tehlikeyeAtan, ondekiTakip, esyaCikanKisi, KISI_NO, numaraliKisi, adsizHayvan, KALP_SOZU, kalpSozu, KENDINDEN_KALAN, kendindenKalan, gorunmeyenYakin, gorunmeyenVarlik, sudanKurtarilan, catlaktakiCanli, TERS_HEDIYE, tersHediye, SIG_IS, KONULU, yarimKalanIs, gorunmeyenYoldas, varilmayanYer, bosCikan, tekBasina, tekKezOlcek, adsizYavru, ANLASILIR, ANLASILIR_KURALLARI, anlasilirSatiri, dostaVuran, havasizdaAcar, kurtarilmayan, olmayanUcurum, renksiz, sozuBitir, tersineKurtaran, yeriDegisen } from "./anlasilir.js";
 import { kahramaninIsi, kisitliSoz, adiylaAnilan, esyaDurusu, isiKarisan, degisenHal, tekHayvanAdi, yanOzelAdi, finaliKoru, tekElden, bosunaIceri, direksiyonda, surusSatiri, elindekiNesne, buharsizNefes, duzgunTarif, yasliAdam, tekMalzeme, dinenHava, aletiGorunmeyen, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, izleneniCevir, esyaninAdi, geriGelen, bacakKadraji, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, yonsuzDuran, kisitliKonu, yansiyanIsik, verilenParca, hayvaninAdi, guvertede, hayvanEsyasi, hayvanKadraji, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, MANTIK_KURALLARI, parcaPlani, sonukLamba, devKaldiran, sariliUcan, sorulupGorunmeyen, takiliCark, yananLamba, yanindaOlan, karesizIsSahibi, gitmisSozsuz } from "./mantik.js";
 import { CIZGI_DUNYASI, CIZGI_KONUSU, cizgiDunyasi, cizilenMi, dokuMaddesi, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, tarifDerisiz, tarzAgirligi, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "./tarz.js";
 import { GERCEK_FINALI, GERCEK_KISI_YER, GERCEK_NOTU, GERCEK_SONU, GERCEK_SURE, gercekBasamak, gercekGorunum, gercekMetni, gercekOlay as yazilanOlay, gercekSorusu, olguyaUydur, siradakiOlaylar, uydurma } from "./gercek.js";
@@ -4602,6 +4602,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const konusanlar = konusanlariKur(ham.slice(0, sahneSayisi), karakter, ikinci && oteki);
   const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya, karakter, ham.map((x) => yanAdiAl(x.prompt, x.konusan)), [karakter, ikinci?.cumle, esya?.cumle, ...(ucuncu ? [ucuncu.cumle] : [])].join(" "));
   ham.slice(0, sahneSayisi).forEach((x, i) => { x.prompt = yerlesimsiz(yonDuzelt(istek ? x.prompt : yonEkle(x.prompt, yerler[i] || dunya), yerler[i] || dunya), dunya, !i && !istek && !yerler[i]); });
+  if (!istek) ham.slice(0, sahneSayisi).forEach((x) => { x.prompt = canliKadraj(x.prompt, esyaKonusu(konu, null), karakter, [p?.ikinci?.ad, p?.ucuncu?.ad].map(kisiAdi)); });
   const sahneKur = () => ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
     eylem: x.prompt,
@@ -5326,7 +5327,7 @@ function acilisSec(soz, adaylar, ton, n, kurgu, konu, eskiler = [], otekiler = [
 // Birinci turun yanıtı ikinciye verilecek kadar tam mı? Sahne sayısı fazlaysa kırpılır.
 function hikayeDogrula(p, n, konu = "", gecmis = [], ayar = {}) {
   p = duzPaket(p);
-  p = cagaUygunHikaye(gorunmeyenKacan(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(sandalyeSozu(nazikDokunanHikaye(aletinIsi(doluEl(kolayDegil(kansizTer(sureliGecmis(olaniSoran(durmayanSoru(iciSonraAcilir(uyumluYaz(soruIsareti(karaDelik(harfFazlasi(p, konu), konu))), konu)))))))))))))), konu), konu), konu);
+  p = cagaUygunHikaye(gorunmeyenKacan(rayinYaninda(bindigiyleGiden(konanBalon(inmisUcak(kayanGemi(sandalyeSozu(nazikDokunanHikaye(aletinIsi(doluEl(kolayDegil(kansizTer(sureliGecmis(olaniSoran(durmayanSoru(iciSonraAcilir(uyumluYaz(nedeniSorulan(soruIsareti(karaDelik(harfFazlasi(p, konu), konu)))), konu)))))))))))))), konu), konu), konu);
   const diyalog = konusurMu(ayar, tekSatir(p?.tarz).toLowerCase());
   // Etkileşimli bölümün son sözünü bot yazar, onu anlatıcı okur (etkilesim.js).
   const konusan = (x, i) => (diyalog ? { konusan: i === n - 1 && SECIMLI.test(konu) ? "anlatici" : konusanAdi(x?.konusan) || "anlatici" } : {});
@@ -5541,6 +5542,8 @@ async function hikayeOku(env, konu, hikaye, tarz, iz, butce, emir = null) {
   if (varis && !dolu("olmaz")) x.olmaz = `Konu "${varis}" diyor, hiçbir olay oraya varmıyor: son olayda kahraman tam o yere ulaşır, iş orada biter.`;
   const icki = kisitliSoz(konu, [hikaye.baslik, hikaye.kapak, hikaye.aciklama, hikaye.ilk_yorum, ...hikaye.sahneler.flatMap((s) => [s.olay, s.seslendirme])]);
   if (icki && !dolu("olmaz")) x.olmaz = `"${icki}" Çocukların da izlediği kanalda içki, sigara ve kumar gösterilmez; yerine su, ekmek, pekmez gibi bir şey olsun.`;
+  const yineler = gercek ? "" : soruyuYineleyen(hikaye.kurgu, hikaye.sahneler.at(-1)?.seslendirme);
+  if (yineler && !dolu("olmaz")) x.olmaz = `"${yineler}" Son söz sorunun cevabını vermiyor, soruyu yineliyor: nedenini söyler (kimin için, neyi önlemek ya da neyi göstermek için) ve o neden son olayda gözle görülür.`;
   const esya = gercek ? "" : esyaCikanKisi(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme]);
   if (esya && !dolu("olmaz")) x.olmaz = `"${esya}" Konudaki kişi gerçek bir insandır, robot ya da heykel çıkmaz: sürpriz onun kim olduğu ya da bunu neden yaptığıdır.`;
   const yarim = gercek ? "" : yarimKalanIs(konu, [hikaye.kurgu?.final, hikaye.sahneler.at(-1)?.seslendirme]);
@@ -7557,6 +7560,7 @@ function kisaltilmisEkran(text) {
 const SAYI_SOZU = "\\d+|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|yirmi|otuz|kirk|elli|altmis|yarim|bucuk\\w*|ceyrek|saat\\w*|sa|dakika\\w*|dk|saniye\\w*|sn|lutfen|artik|hep|her|abi|kanka|ya|de|da|[aeiu]|[iu]n";
 const KAPANMA_SOZU = tembel(() => new RegExp(`^(?:${SAYI_SOZU}|pod\\w*|gpu\\w*|vds\\w*|bosta|bos|is(?:i|ler|leri|in)?|bit(?:ince|tikten)|sonra|en|cok|fazla|hemen|kendi\\w*|kal(?:inca|sin|ip)?|bekle(?:sin|yip|me)?|kapan(?:sin|ir|ma\\w*)?|kapat(?:sin|ir|ma\\w*)?|kapa|dur(?:sun)?|oto\\w*|sure\\w*|zaman\\w*|olsun|yap|kadar)$`));
 const SESSIZ_SOZU = tembel(() => new RegExp(`^(?:${SAYI_SOZU}|gece\\w*|sabah\\w*|aksam\\w*|ogle\\w*|yarisi\\w*|gun\\w*|ile|ila|ve|[td][ae]n|ye|kadar|arasi(?:nda)?|sessiz\\w*|mod\\w*|ol\\w*|kal\\w*|al|otme\\w*|ses|cikarma\\w*|rahatsiz|etme\\w*|beni|bana|bizi|bot|sen|hic|bildirim\\w*|haber\\w*|mesaj\\w*|yap|ayarla|ac)$`));
+const VAKITLI_IS = K.duz`\b(?:aksam|gece|sabah|oglen|ogle|ogleden|yarin|(?:saat|dakika|dk|gun|hafta)\s+sonra|sonra\s+(?:kapat|ac|durdur|baslat)|saat\s+\d+)\b`;
 function detectNaturalIntent(text) {
   const t = duzYazi(text), hepsi = (sozler) => t.split(" ").every((k) => sozler.test(k));
 
@@ -7620,7 +7624,8 @@ function detectNaturalIntent(text) {
   const podSozu = t.split(" ").every((k) => POD_SOZU.test(k) || BILGI_SOZU.test(k) || POD_EKRANI.test(k)); // "başka bir makine yapan mucit" pod değildir
   if (podSozu && /\b(yeni|ek|baska)\b.*\b(pod|pdl|vds|makine)\b/.test(t)) return "/yeni_pod";
   if (podSozu && /\b(pod|pdl|vds|makine)\b.*\b(sil|temizle|yok et|kaldir)\b/.test(t)) return "/sil_liste";
-  if (!soru && makine && (kapatFiil || acFiil)) return "/podlar"; // "podu kapat fatura yazmasın": ne istendiği belirsiz, düğmeler ekrana gelir
+  // "Podu akşam kapat", "yarın sabah podu aç": vakit söylenmişse hatırlatma kurulur (hatirlat_sozu.js), pod o an açılıp kapanmaz.
+  if (!soru && makine && (kapatFiil || acFiil) && !VAKITLI_IS.test(t)) return "/podlar"; // "podu kapat fatura yazmasın": ne istendiği belirsiz, düğmeler ekrana gelir
   if (podSozu && /\b(pod|pdl|pd|sunucu|makine|vds|aktif|calisan)\b/.test(t) && /\b(gost|list|durm|durum|ne|var|acik|kapali|bak|kac)/.test(t)) return "/podlar";
   // "Para bulsun sonda" videoya dair bir dilektir, bakiye ekranı değil: asistan yanıtlar. "Yapabilirsin", "misin" dilek değildir.
   if (t.split(" ").some((k) => /..s[iu]n(?:lar|ler)?$/.test(k) && !/^(?:m[iu]s[iu]n|nasilsin|degilsin|\w*[aeiou]\w+[aeiou]rs[iu]n|\w+yorsun)$/.test(k))) return null;
