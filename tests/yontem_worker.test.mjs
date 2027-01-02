@@ -1785,6 +1785,20 @@ test("satırın kişisi konunun kişisidir: kadının filmine çocuk girmez (74.
   assert.equal(kisiyeUydur(ikili, "konuşmayan adam"), ikili);
 });
 
+test("612 konunun okunmasında yanlış satır alanlar kendi satırını alır (74. paket)", () => {
+  for (const [konu, kalip] of [
+    ["gelin ve damat dans eder", /^Dans tek ve yavaş/], ["ayın altında dans eden kız", /^Tek başına dans eden/], ["robotla dans eden kız", /^Robotun eklemleri/], ["hapishaneden mektup yazan baba", /^Hücre dar/],
+    ["postacı son mektubu teslim eder", /^Postacının omzundan/], ["kardeşini sırtında uyutan kız", /^Büyük olan öne hafif/], ["borusu donan tesisatçı", /^Musluğun ucunda/], ["kelebeği serbest bırakan kız", /^Kelebeğin iki çift/],
+    ["kurt adama dönüşen genç", /^Dolunay bulutun/], ["kopan halatı düğümleyip köprüyü kurtaran adam", /^Asma köprüde iki kalın/], ["asma köprüden geçen kadın", /^Asma köprü iki yandaki/], ["istanbul'da asma köprüden geçen adam", /^Köprü iki yüksek/],
+    ["köprü çökerken kaçan araba", /^Köprü ortasından/], ["metroda doğan bebek", /^Vagonda koltuklar/], ["denizde yüzen çocuk", /^Yüzen suya yatık/], ["kayıp kızın ayakkabısı bulunur", /^Aranan kişi görünmez/],
+    ["kaybolan ayakkabısını arayan çocuk", /^Kişinin bir ayağında/], ["depremde masanın altına giren çocuk", /^Depremi kamera değil/], ["dedesinin plağını dinleyen kız", /^Plak siyah/], ["protez bacağıyla koşan çocuk", /^Protez bacak/],
+    ["trende unutulan bebek arabası", /^Bebek sepette ya da pusette/], ["tünelde kalan tren", /^Tünelin içi/], ["balıkçının oltasına takılan şişe", /^Olta iki elle/], ["kız kulesinde bekleyen kız", /^Kız Kulesi/],
+    ["kızılderili şefi", /^Giysi saçaklı/], ["kabile reisi", /^Önder ateşin/], ["peri dilek veriyor", /^Peri serçe kadardır/], ["şampiyon olan sakat atlet", /^Koşucular/],
+    ["öğretmen okula gelmeyen öğrencisinin evine gidiyor", /^İki kişi ev kapısının/], ["uzay gemisinde doğan bebek", /^Her şey geminin içinde/], ["çocuğunu ilk kez kucağına alan baba", /^Hemşire beze sarılı/],
+    ["evin duvarından ses geliyor", /^Kişi yanağını/], ["babası çöpçü olduğu için utanan çocuk", /^Çocuk okul kapısından/],
+  ]) assert.match(konununYontemi(konu), kalip, konu);
+});
+
 test("konunun daha çok sözünü tanıyan satır öne geçer; yeri anlatan ile işi anlatan satır birlikte yazılır (74. paket)", () => {
   for (const [konu, iz] of [
     ["hakim kendi oğlunu yargılıyor", /^Yargıç siyah.* kişiyle göz göze/], ["madenci oğlunu madene göndermiyor", /^Baba gün ağarmadan/], ["havaalanında uyuyan adam", /^Bekleme salonu boştur/], ["deniz altındaki kütüphane", /^Raflar kayaya oyulmuştur/],
