@@ -145,6 +145,13 @@ export const yabanciDoku = (stil) => {
   const kendi = new RegExp(`\\b(?:${stil.malzeme.match(/[a-z]{4,}/g).filter((x) => !SIRADAN.has(x)).join("|")})`, "i");
   return (c) => GERCEK_DOKU.test(c) && !kendi.test(c);
 };
+// "A man in his mid 20s, young skin with visible pores" kâğıt kesme filmde bütün karelere girdi (349. deneme): tarifteki gerçek deri sözü de çizilen görünümde düşer, yüzün rengi ve biçimi kalır.
+const TARIFTE_DERI = K.gi`(?:,?\s+(?:with|and|showing)|,)\s+(?:(?:clearly|slightly|finely|faintly|naturally)\s+)?(?:(?:visible|fine|natural|tiny|subtle|realistic|enlarged|open|real|detailed)\s+)*(?:skin\s+(?:pores?|texture)|pores?|peach\s+fuzz|(?:fine|tiny|individual)\s+(?:facial|vellus)\s+hairs?|film\s+grain)(?:\s+(?:on|across|over)\s+(?:his|her|its|the)\s+[a-z]+)?(?=[,.;]|\s+(?:and|with)\b|$)`;
+export const tarifDerisiz = (p, stil) => {
+  if (!p || (!stil?.malzeme && !cizilenMi(stil))) return p;
+  const sil = (x) => (typeof x === "string" ? x.replace(TARIFTE_DERI, "") : x), yan = (k) => (k?.tarif ? { ...k, tarif: sil(k.tarif) } : k);
+  return { ...p, karakter: sil(p.karakter), ikinci: yan(p.ikinci), ucuncu: yan(p.ucuncu) };
+};
 /** 4. madde: gerçek yüzeyin gözle ancak görülen ayrıntısı ya da çizilen dünyanın malzemesi. */
 export const dokuMaddesi = (stil) =>
   stil?.malzeme

@@ -3951,7 +3951,9 @@ test("yakın planda elle tutulan eşya kendi kendine iş yapmaz; kendi düşen, 
     ["The damp cloth presses against a dark crack.", "A hand holds the damp cloth as it presses against a dark crack."],
     ["The sharp metal tip of the carving knife bites into the pale wood.", "Fingers hold the carving knife as its sharp metal tip bites into the pale wood."],
   ]) { assert.equal(eleVer(once + M), sonra + M); assert.equal(eleVer(sonra + M), sonra + M); }
-  for (const x of ["A hand pushes the needle through the linen.", "The photograph falls, hitting the dark wood surface.", "The compass needle turns north.", "The orange rope tightens against the tree bark.", "A twig taps the window in the wind.", "The heavy wooden wheel strikes the grey stone.", "The metal trap jaw snaps shut.", "The boy's scarf brushes his cheek.", "The key swings from its hook.", "Rust flakes fall from the swinging handle.", ""]) assert.equal(eleVer(x + M), x + M);
+  for (const x of ["A hand pushes the needle through the linen.", "The photograph falls, hitting the dark wood surface.", "The compass needle turns north.", "The orange rope tightens against the tree bark.", "A twig taps the window in the wind.", "The heavy wooden wheel strikes the grey stone.", "The metal trap jaw snaps shut.", "The boy's scarf brushes his cheek.", "The key swings from its hook.", "Rust flakes fall from the swinging handle.",
+    "A letter slides under the door, its edge scraping the tiles.", "The photograph slides out of the book.", "The gear turns and clicks against its neighbor.", ""]) assert.equal(eleVer(x + M), x + M); // kapının altından geleni iten görünmez, dönen dişli saatin içindedir (denetim, #1153)
+  assert.equal(eleVer("The brass gear clicks into place."), "Fingers hold the brass gear as it clicks into place.");
 });
 
 test("son sahnede üç iş varsa ilki kalır: bağlama bitmiş hâliyle yazılır, başka ikinci iş düşer, yüz kalır (2 Ocak 09:00)", () => {
@@ -3961,6 +3963,10 @@ test("son sahnede üç iş varsa ilki kalır: bağlama bitmiş hâliyle yazılı
   assert.equal(f("She lifts the jar. She nods, then pours the tea into a cup. Close-up."), "She lifts the jar. She nods. Close-up.");
   assert.equal(f("He sets the child down. He grins and then hangs the lantern on the iron hook."), "He sets the child down. The lantern already hangs on the iron hook. He grins.");
   for (const x of ["He smiles, then opens the door. Wide shot.", "He runs up the steps. He sighs, then opens the door.", "She pulls him into a tight embrace. She smiles, her eyes wet."]) assert.equal(f(x), x);
+  // Hikâyenin sonucu eşyanın verilmesiyse düşen o değildir: birinci iş bitmiş hâliyle yazılır (denetim, #1153).
+  assert.equal(f("She ties the red ribbon around the box. She exhales, then hands the box to the boy. Medium shot."), "She hands the box to the boy. The red ribbon is already tied around the box. She exhales. Medium shot.");
+  assert.equal(f("He places the fledgling into the basket, holding his breath. He smiles, then gives it to the girl. Medium shot."), "The fledgling is already in the basket. He gives it to the girl. He smiles. Medium shot.");
+  assert.equal(f("She lifts the lid. She nods, then hands the lid to the man. Wide shot."), "She lifts the lid. She nods. Wide shot."); // bitmiş hâli yazılamayan iş kalır
 });
 
 test("söz sonraki sahnenin işini önceden anlatmaz; merak sorusu, koşul ve kendi sahnesinin işi sayılmaz (345. deneme)", () => {

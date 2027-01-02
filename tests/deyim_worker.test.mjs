@@ -104,3 +104,12 @@ test("gündelik konuda geçen deyim anlamıyla okunur, sözün eşyası ve harek
   // Söz gerçek anlamıyla söylenmiş.
   for (const konu of ["baltayla çam deviren oduncu", "nehirde akıntıya kürek çeken kanocu", "ilacını alırken yanlış hapı yutan hasta", "bulutların üstünde yürüyen kız", "rüyasında bulutların üstünde gezen çocuk", "yüzüne gözüne çikolata bulaştıran çocuk", "okçunun elindeki ok yaydan çıkıyor", "oyuncağının kalbi kırılan çocuk"]) assert.deepEqual(deyimler(konu), [], konu);
 });
+
+test("kahramanı eşya olan kısa konuda yazardan kişi istenmez, eşyanın kendisi istenir (349. deneme)", () => {
+  const y = hikayeIstegi("uykusu kaçan ay", TARZLAR.sinematik, { sahne: 3 }, [], "");
+  assert.match(y, /kahramanı konudaki ay KENDİSİDİR/);
+  assert.match(y, /gözleri yarı kapalı/); // deyim sayılan "uykusu kaçan" ayın kendi satırını gizlemez
+  assert.doesNotMatch(y, /kahramanın yaşı ve mesleği/);
+  assert.match(hikayeIstegi("uykusu kaçan ay", null, { sahne: 3 }, [], ""), /"pixar" seçilir/);
+  assert.match(hikayeIstegi("uykusu kaçan çocuk", TARZLAR.sinematik, { sahne: 3 }, [], ""), /kahramanın yaşı ve mesleği/);
+});
