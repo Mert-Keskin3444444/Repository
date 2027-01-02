@@ -38,6 +38,8 @@ test("beli olmayan kahraman bel planına alınmaz: ay bütün olarak, yanındaki
   const ay = "A large pale moon with a textured surface forming a weary face, heavy eyelids", bel = "It lowers the cloud over the little boy. Waist-up medium shot, both faces in the frame, 35mm film.";
   assert.match(canliKadraj(bel, "uykusu kaçan ay", ay, ["little boy"]), /Medium wide shot, the whole moon and the little boy in the frame, 35mm film\.$/);
   assert.match(canliKadraj("It sighs. Waist-up medium shot, 35mm film.", "uykusu kaçan ay", ay), /Medium shot, the whole moon in the frame, 35mm film\.$/);
+  const ucurtma = "A diamond-shaped kite made of taut, vibrant yellow paper with two large painted eyes"; // 355. deneme
+  assert.equal(canliKadraj("It leans into the wind. Waist-up medium shot showing the kite and the little boy's hands holding the string.", "uçamayan uçurtma", ucurtma, ["little boy"]), "It leans into the wind. Medium wide shot showing the kite and the little boy's hands holding the string.");
   // Kahraman yine de insan yazıldıysa, konu insanın konusuysa ya da eşyanın beli ve kolu varsa çekim yerinde kalır.
   for (const [metin, konu, karakter] of [[bel, "uykusu kaçan ay", "An old man looking at the moon"], [bel, "yaşlı balıkçı", "An old fisherman"], [bel, "uyuyamayan robot", "A small robot with two arms"], ["A waist-up medium shot captures the moon.", "uykusu kaçan ay", ay]]) assert.equal(canliKadraj(metin, konu, karakter, ["little boy"]), metin, konu);
 });

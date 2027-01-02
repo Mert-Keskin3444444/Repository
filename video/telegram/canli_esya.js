@@ -132,6 +132,7 @@ export const canliTarif = (konu) => {
 };
 // "uykusu kaçan ay" (353. deneme): ayın beli yoktur, "Waist-up medium shot" ona gövde ve kol çizdirir. Çekim bütün eşyayı, yanında biri varsa onu da gösterir.
 const BEL_CEKIMI = K.gi`\b(?:an?\s+)?waist-up\s+(?:medium\s+)?shot\b(?:,\s*(?:both\s+faces|(?:his|her|its|the)\s+(?:whole\s+)?face(?:\s+and\s+both\s+hands)?)\s+in\s+the\s+frame)?(?=[,.])`;
+const BEL_GOSTEREN = K.gi`\b(?:an?\s+)?waist-up\s+(?:medium\s+)?shot\b(?=\s+(?:showing|of|with)\b)`; // "Waist-up medium shot showing the kite and the little boy's hands" (355. deneme)
 const KOLLU = K.i`robot|snowman|scarecrow|doll|toy|teddy|statue|puppet|figurine|soldier|mannequin|shadow`; // beli ve kolu olanın bel planı yerinde kalır
 /** Son sahne metni: yanlar sahnede görünen yan kişilerin İngilizce adlarıdır. */
 export const canliKadraj = (prompt, konu, karakter, yanlar = []) => {
@@ -139,7 +140,7 @@ export const canliKadraj = (prompt, konu, karakter, yanlar = []) => {
   const bas = String(karakter || "").split(/[,.]/)[0]; // kahraman yine de insan yazıldıysa bel planı onundur
   if (!e || KOLLU.test(e.en) || !new RegExp(`\\b${e.en}\\b`, "i").test(bas) || /\b(?:man|woman|boy|girl|child|person|astronaut|sailor|driver)\b/i.test(bas)) return prompt;
   const yan = yanlar.find((x) => x && new RegExp(`\\b${x}\\b`, "i").test(prompt));
-  return prompt.replace(BEL_CEKIMI, yan ? `Medium wide shot, the whole ${e.en} and the ${yan} in the frame` : `Medium shot, the whole ${e.en} in the frame`);
+  return prompt.replace(BEL_GOSTEREN, "Medium wide shot").replace(BEL_CEKIMI, yan ? `Medium wide shot, the whole ${e.en} and the ${yan} in the frame` : `Medium shot, the whole ${e.en} in the frame`);
 };
 /** Konunun kahramanı olan eşya en az iki olayda adıyla geçmiyorsa adı; değilse "". */
 export const gorunmeyenEsya = (konu, sahneler) => {
@@ -147,4 +148,4 @@ export const gorunmeyenEsya = (konu, sahneler) => {
   if (!e || !/[çğışöü]/.test(olaylar.join(" "))) return "";
   return olaylar.filter((x) => e.k.test(x)).length < Math.min(2, olaylar.length) ? e.soz : "";
 };
-export const CANLI_ESYA_IZI = () => [JSON.stringify(AILELER()), JSON.stringify(SATIRLI()), YALNIZ().source, TASIT, INSAN_ADI().source, String(KALIPLAR), YAPAR, KENDI_ISI, HUYLU, SIFAT, ISIM_SONU, ISTEYEN, OLAGAN().source, KISI().source, KENDI_YUZU().source, IKI_GOZ().source, OTEKIYLE().source, tamlayan, yumusakAd, duz, canliEsya, canliSatir, canliKural, canliGorunum, canliTarif, BEL_CEKIMI, KOLLU, canliKadraj, gorunmeyenEsya].map(String).join("\n");
+export const CANLI_ESYA_IZI = () => [JSON.stringify(AILELER()), JSON.stringify(SATIRLI()), YALNIZ().source, TASIT, INSAN_ADI().source, String(KALIPLAR), YAPAR, KENDI_ISI, HUYLU, SIFAT, ISIM_SONU, ISTEYEN, OLAGAN().source, KISI().source, KENDI_YUZU().source, IKI_GOZ().source, OTEKIYLE().source, tamlayan, yumusakAd, duz, canliEsya, canliSatir, canliKural, canliGorunum, canliTarif, BEL_CEKIMI, BEL_GOSTEREN, KOLLU, canliKadraj, gorunmeyenEsya].map(String).join("\n");
