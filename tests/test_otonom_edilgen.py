@@ -1426,3 +1426,18 @@ def test_sayfadaki_cizimi_yapan_cocuk_karede_degildir():
     bas = "A woman of forty-six, auburn hair, wearing a green sweater and brown boots. An attic workshop."
     son = cizilir(f"{bas} On the back of the last page, a child has drawn a house. ||| {bas} She waits.")
     assert "there is a child's drawing of a house" in son and "has drawn" not in son
+
+
+def test_kadraj_ikisini_isteyince_ikisi_de_yazilir():
+    """"They shoot down the corridor … both of them whole in the frame" (huzurevindeki denizci, 2 Ocak): yaşlı kadının tarifi o sahnede yoktu."""
+    bas = "A retired sailor of eighty-three, white beard, wearing a navy striped shirt, grey trousers and grey slippers. A nursing home corridor."
+    kadin = "Second character: the old lady, a tiny woman of eighty with a lavender perm, wearing a pink dressing gown."
+    son = cizilir(f"{bas} {kadin} The old lady climbs in. Wide shot, side view, both of them whole in the frame. ||| {bas} They shoot down the corridor. Wide shot, side view, both of them whole in the frame. ||| "
+                  f"{bas} He waits alone. Wide shot, side view, the whole man in the frame.").split(" ||| ")
+    assert "Second character: the old lady, a tiny woman of eighty with a lavender perm" in son[1] and "old lady" not in son[2]
+
+
+def test_fotografin_icindeki_odada_degildir():
+    """"In it, a boy with a shaved head stands in the same spot" (yargıç ve çocuk, 2 Ocak)."""
+    bas = "A man of fifty-seven, silver sideburns, wearing a black robe and black shoes. A courtroom."
+    assert "In the photograph, a boy with a shaved head stands" in cizilir(f"{bas} He takes out an old photograph. In it, a boy with a shaved head stands in the same spot. ||| {bas} He waits.")
