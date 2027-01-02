@@ -193,7 +193,7 @@ test("yapay zekâ yokken bilinen sorunun yanıtı bilgi defterinden gelir, hikâ
   assert.match(b.son(), /ilk saniye/);
   await b.yaz("uzayda yalnız kalan astronot yapsana");
   assert.ok(b.dugmeler().some((t) => t.callback_data?.startsWith("/asistan_yap")));
-  await b.yaz("ingilizceye çevir şunu iyi geceler");
+  await b.yaz("bisikletimi boyat şunu iyi geceler");
   assert.ok(!b.dugmeler().some((t) => t.callback_data?.startsWith("/asistan_de ")));
 });
 
@@ -239,4 +239,32 @@ test("kodun tanımadığı kısa sözün anlamı listeden seçtirilir, işi kod 
   assert.equal(d.secilen.length, 1);
   await d.yaz("kedi ile köpek kavga etsin");
   assert.equal(d.secilen.length, 1);
+});
+
+test("kodun yakın bulmadığı anlamı iki model ayrı ayrı söylemezse yapılmaz, sorulur; videoya kusur yazan anlam hep sorulur", async () => {
+  const OTOPILOT = "otopilot açık mı, kendi kendine video yapıyor mu";
+  const b = kur({ secim: [OTOPILOT, "0"] });
+  await b.yaz("yavaşsın bugün");
+  assert.deepEqual(b.dugmeler().map((t) => t.text), ["✈️ Otopilot açık mı", "Hiçbiri"]);
+  assert.match(b.son(), /Bunu mu istiyorsun/);
+  const c = kur({ secim: [OTOPILOT, "son video kaç izlendi"] });
+  await c.yaz("yavaşsın bugün");
+  assert.deepEqual([c.dugmeler()[0].text, c.dugmeler().length], ["✈️ Otopilot açık mı", 3]);
+  const d = kur({ secim: OTOPILOT });
+  await d.yaz("yavaşsın bugün");
+  assert.match(d.son(), /[Oo]topilot/);
+  assert.equal(d.secilen.length, 2);
+  // Sohbet sözünün düğmesi olmaz: modeller ayrılırsa sohbet yanıtlar.
+  const e = kur({ secim: ["canı sıkkın, üzgün, yorgun", "0"], yanit: ["Buradayım."] });
+  await e.yaz("yavaşsın bugün");
+  assert.match(e.son(), /Buradayım/);
+  // Kusur kaydı modelin seçimiyle yazılmaz.
+  const k = kur({ secim: "konuşurken ağzı oynamıyor, ses görüntüyle uyuşmuyor, önce ya da geç geliyor" });
+  await k.yaz("sesi kulağımı tırmalıyo");
+  assert.ok(k.dugmeler().some((t) => /Ağız sese uymuyor/.test(t.text)));
+  assert.doesNotMatch(k.tg.map((m) => m.text || "").join("\n"), /KAYDETTİM/);
+  // Ayrıntısı olan istek düğmeye çevrilip ayrıntısını yitirmez.
+  const v = kur({ secim: "yeni video yap", yanit: ["Tavşanlı bir hikâye yazayım mı?"] });
+  await v.yaz("tavşanlı olsun");
+  assert.match(v.son(), /Tavşanlı/);
 });
