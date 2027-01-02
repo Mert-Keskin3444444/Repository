@@ -4762,3 +4762,22 @@ def test_elinde_ezilen_fes_basinda_sayilmaz_ve_benzetmedeki_cocuk_cizilmez():
     assert k.benzetmesiz("She wraps the shoe, folding the edges slowly, as if tucking in a child.") == "She wraps the shoe, folding the edges slowly."
     assert k.benzetmesiz("The fish darkens, as if slipping underwater.") == "The fish darkens."
     assert k.benzetmesiz("He tilts his head as if listening.") == "He tilts his head as if listening."
+
+
+def test_konan_esya_ilk_karede_daha_eldedir():
+    """"She sets the small clay bird on the windowsill": pencerede bir, elinde bir kuş daha çiziliyordu. "just above ..., lowering it" altı çizimin altısında tek eşya verdi (2 Ocak)."""
+    adam, baker, baykus = "A man in his sixties, grey beard, wearing a green wool sweater and brown trousers.", "the baker, a woman of fifty, short grey hair, wearing a white apron", "the owl, a small brown owl with round eyes"
+    for once, sonra in [
+        ("He gently places the fledgling into the woven basket, its tiny claws gripping the white cloth. Medium shot, eye-level.", "He holds the fledgling in both hands just above the woven basket, lowering it. Medium shot, eye-level."),
+        ("He lays the sleeping baby into the cradle, his face soft with relief. Medium shot.", "He holds the sleeping baby in both arms just above the cradle, lowering the baby, his face soft with relief. Medium shot."),
+        ("The baker puts the last loaf on the table. He watches her.", "The baker holds the last loaf in both hands just above the table, lowering it. He watches her."),
+        ("He sets the ring on the saucer and looks at the door.", "He holds the ring between two fingers just above the saucer, lowering it, and looks at the door."),
+    ]:
+        assert k.birakma_ani(once, adam, baker, baykus) == sonra and k.birakma_ani(sonra, adam, baker, baykus) == sonra
+    # Hayvanın eli yok; eli zaten yazılı; arkasından başka iş gelen ya da sonra anılan eşya; elin kendisi, ayaktaki ayakkabı, çocuk, iki bardak, serilen örtü, yer
+    for olay in ("The owl puts the hat on the table.", "He sets the cup on the table, his fingers still around it.", "He sets the cup on the table. He opens the letter.", "He sets the cup on the table. It falls off.", "He puts his hand on the table.",
+                 "He puts his shoe on the box.", "He lays the boy on the bed.", "He puts two cups on the tray.", "He lays the cloth on the table.", "He puts the rifle on the ground."):
+        assert k.birakma_ani(olay, adam, baker, baykus) == olay
+    assert "holds the fledgling in both hands just above" in k.sahne_promptu(adam, "He places the fledgling into the basket. Medium shot, eye-level.", "")
+    from otonom_denetci import sahne_sorulari
+    assert any(x[0] == "eylem" and "just above the basket, lowering it" in x[1] for x in sahne_sorulari(adam, "He places the fledgling into the basket. Medium shot, eye-level."))

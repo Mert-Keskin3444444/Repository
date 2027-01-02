@@ -5536,11 +5536,49 @@ def tek_is(ozel: str) -> str:
         _ELLE_IS.match(y) and _ELLE_IS.match(y)["kim"].lower() == m["kim"].lower() for y in cumle[:n])))
 
 
+# "She sets the small clay bird on the windowsill": ilk karede pencerede bir kuş, elinde bir kuş daha; "lays the sleeping grey kitten into the straw basket": iki yavru; "lowers the heavy copper pot onto the table": tencere
+# çoktan masada. "just above ..., lowering it" yazınca altı çizimin altısında tek eşya, iki elinde, konacağı yerin hemen üstünde (2 Ocak, aynı tohum). Klip metni olduğu gibi kalır: elindekini klip bırakır.
+_KONAN_YER = (r"table|tabletop|counter|countertop|shelf|windowsill|sill|bench|workbench|desk|tray|basket|box|crib|cradle|bed|cot|stand|stool|chair|altar|rack|crate|case|suitcase|cart|wagon|anvil|nest|cushion|pillow|pedestal|barrel|"
+              r"mantel|mantelpiece|ledge|stump|log|drawer|sink|stove|plinth|step|rock|stone|tomb|grave|gravestone|slab|plate|saucer|pan|bowl|jar|vase|pot|teapot|kettle|cup|mug|glass|bucket|scale|scales|saddle|boat|raft|piano|lid|trunk|tablecloth|napkin")
+_KONAN = re.compile(
+    rf"^(?P<kim>He|She|The\s+[\w-]+(?:\s+[\w-]+)?)\s+(?:\w+ly\s+)?(?:lowers|sets|lays|places|puts)\s+(?P<esya>(?:the|a|an|his|her|one)\s+(?:(?!(?:on|onto|in|into|inside|and|down|back|two|three|four|both|pair|other|last\s+of)\b)[\w'’-]+\s+){{0,4}}?(?P<ad>[\w-]+))\s+"
+    rf"(?:back\s+|down\s+|gently\s+|carefully\s+)?(?:onto|on|in|into|inside)\s+(?P<yer>(?:the|a|an|his|her|its)\s+(?:(?!(?:on|in|and|of)\b)[\w'’-]+\s+){{0,3}}?(?:{_KONAN_YER}))(?P<son>\.|,?\s+and\s+(?:smiles|nods|sighs|looks|watches|listens|waits)\b[^.]*\.|,\s+(?:its|his|her|a)\s+(?![^.]*\b(?:fingers?|hands?|palms?|arms?|thumbs?)\b)[^.]*\.)$")
+_KONMAYAN = re.compile(r"^(?:hands?|palms?|fingers?|fingertips?|fists?|thumbs?|heads?|foreheads?|face|cheeks?|chin|ears?|foot|feet|knees?|elbows?|arms?|lips|nose|paws?|shoulders?|wrists?|legs?|mouth|boy|girl|child|kid|man|woman|son|daughter|brother|sister|"
+                       r"cloth|tablecloth|blankets?|sheets?|quilt|rug|towel|net|ladder|table|chair|bench|door|plank|planks|boards?|beam|things|tools|coins|stones|flowers|ears|needle|stylus|bow|brush|coat|jacket|scarf|hose|rope|wire|cable|tape)$", re.I)
+_PARMAK_UCUNDA = re.compile(r"^(?:ring|coin|key|button|seed|petal|leaf|bead|pebble|pearl|pin|stamp|screw|gear|feather|daisy|letter|note|photograph|photo|postcard|card|ticket|envelope|telegram|acorn|marble|tooth|shell|badge|medal|earring|brooch)$", re.I)
+_BAKAR_DURUR = re.compile(r"\b(?:smiles?|looks?|watch(?:es)?|stares?|gazes?|listens?|waits?|breathes?|blinks?|nods?|laughs?|sighs?|hums?|sings?|whispers?|does\s+not|eyes|face|brow|lips|tears?)\b", re.I)
+
+
+def birakma_ani(ozel: str, bas: str, *yanlar: str) -> str:
+    """İnsanın bir yere koyduğu eşya ilk karede daha elindedir. Aynı sahnede aynı kişi başka iş de görüyorsa ya da konan eşya sonra anılıyorsa cümle olduğu gibi kalır."""
+    from otonom_denetci import _insan
+
+    isler = olaylar(ozel)
+    for n, x in enumerate(isler):
+        if not (m := _KONAN.match(x)):
+            continue
+        oznesi, ad = m["kim"].split()[-1].lower(), m["ad"]
+        kisi = bas if oznesi in ("he", "she") else next((t for t in (bas, *yanlar) if t and oznesi in {y.lower() for y in adlari(t)}), "")
+        bebek_mi = ad.lower() in ("baby", "newborn", "infant")
+        if not kisi or _insan(kisi) != 1 or _KONMAYAN.match(ad) or re.match(r"(?:his|her)\s.*\b(?:shoe|boot|sandal|slipper|skate)$", m["esya"], re.I) or ad.endswith("s") and not ad.endswith("ss"):
+            return ozel
+        for j, y in enumerate(isler):
+            kendi = re.match(rf"(?:{re.escape(m['kim'])}|He|She|They)\b" if kisi is bas else rf"(?:{re.escape(m['kim'])}|They)\b", y)
+            if j != n and (kendi and not _BAKAR_DURUR.search(y) or re.search(rf"\b{re.escape(ad)}\b", y, re.I) or re.match(r"It\b", y)):
+                return ozel
+        nasil = "in both arms" if bebek_mi else "between two fingers" if _PARMAK_UCUNDA.match(ad) else "in both hands"
+        # "places the fledgling into the basket, its tiny claws gripping the white cloth" (e0r6w7s): sepetteki hâli ilk karede daha yok
+        son = "." if re.match(r",\s+its\b", m["son"]) else m["son"] if m["son"][0] in ".," else "," + m["son"]
+        return ozel.replace(x, f"{m['kim']} holds {m['esya']} {nasil} just above {m['yer']}, lowering {'the baby' if bebek_mi else 'it'}{son}", 1)
+    return ozel
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = (), ucuncu: str = "") -> str:
     """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
     kahramanın genel tarifi ve anılmayan mekân ayrıntısı düşer (referans görsel gösteriyor), sahnenin doku ve ön plan cümleleri
     düşer, en son kahramanın göz, saç ve giysisi."""
+    ozel = birakma_ani(ozel, bas, ikinci, ucuncu)
     ozel, asil = tek_olcek(cig_hamur(tek_is(ozel)), bas), biten_yapi(bas, ozel)
     bas = elindeki_esya(asil, ozel)
     ozel = askidan_alinan(asil, bas, ozel)
