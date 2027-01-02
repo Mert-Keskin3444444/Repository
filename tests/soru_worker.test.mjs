@@ -491,3 +491,8 @@ test("\"yapabilir miyiz\" diye soran merak cevabını bulur; aynı işi yapan ka
   for (const konu of ["uzayda yaşayan kedi", "marsa giden çocuk", "hayvanlarla konuşan kız", "görünmez olan çocuk", "ölümsüz kral", "dünyanın sonu", "yağmur yağdıran dede", "evli miyiz", "barışabilir miyiz", "arkadaş kalabilir miyiz", "düşüncelerim neden durmuyor", "elma neden düştü"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
   assert.doesNotMatch(soruBilgisi("okyanusun dibinde ne var").cevap, /1960/);
 });
+
+test("ne olur yazmayan doğa koşulu da sorudur; hayvanlar konuşabilseydi ve kişinin koşulu hikâye kalır (72. paket)", () => {
+  for (const [konu, iz] of [["arılar yok olursa", /böceğin/], ["buzullar erirse", /altmış metreden/], ["dünya dönmezse", /savrul/], ["bir gün internet kapanırsa", /yüzlerce kablo/], ["yerçekimi bir dakika dursa", /altmış metre/], ["denizler tatlı olsaydı", /akıntılar zayıflar/], ["zaman dursaydı ne olurdu", /ışık da durur/], ["hayvanlar konuşabilseydi ne olurdu", /arı dansıyla/], ["herkes aynı dili konuşsaydı ne olurdu", /şarkılar, şakalar/], ["insanlar hiç uyumasaydı ne olurdu", /yirmi beş yıla/], ["dünya ters dönseydi ne olurdu", /batıdan doğar/], ["en sadık hayvan", /Haçiko/], ["insan günde kaç kez nefes alır", /yirmi bin/]]) assert.match(soruBilgisi(konu)?.cevap || "", iz, konu);
+  for (const konu of ["hayvanlar konuşabilseydi", "zaman dursaydı", "insanlar uçabilseydi", "yaşlı adam ayağa kalkarsa", "köpeğim ölürse", "annem gelirse", "deniz kızı karaya çıkarsa", "ay düşerse", "herkes giderse"]) assert.equal(soruBilgisi(konu), null, konu);
+});
