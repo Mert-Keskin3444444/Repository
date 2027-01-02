@@ -1,7 +1,7 @@
 // Mert'in sözünden ne istediği yapay zekâsız bulunur: kısaltma, harfi eksik yazı, sırası karışık cümle. Belli olmayan söz iş sayılmaz, sorulur.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anlatilanVideo, kavramAdlari, niyetBul, niyetOku, niyetler, yanitOlur } from "../video/telegram/niyet.js";
+import { anlatilanVideo, kavramAdlari, kavramlar, niyetBul, niyetOku, niyetler, yanitOlur, yarimi } from "../video/telegram/niyet.js";
 
 test("bambaşka söylenen istek botun bildiği düz söze çevrilir", () => {
   const SOZLER = {
@@ -12,12 +12,41 @@ test("bambaşka söylenen istek botun bildiği düz söze çevrilir", () => {
     "kuyruğu boşalt": ["hepsini iptal et"], "son videoyu sil": ["bu videoyu beğenmedim sil"], "son videoyu yayınla": ["bunu youtubeye at"], "beğenmedim": ["sonu saçma bitmiş", "hareketler robot gibi"], "kişinin yüzü değişiyor": ["kadının yüzü değişiyo sahneler arasında"],
     "ağız sesle uyuşmuyor": ["ağız sesle uyuşmuyo"], "video başına ne kadar harcıyoruz": ["bi videonun maliyeti ne"], "karne": ["abone artıyo mu", "ortalama ne kadar izliyolar"], "etiketleri değiştir": ["açıklamaya etiket ekle"], "süper olmuş": ["çok iyi iş çıkardın"], "boşver": ["sonra yaparız", "unut gitsin"],
   };
+  for (const x of ["ben onaylamadan yayınlama", "bana sormadan yükleme"]) assert.equal(niyetBul(x).kesin, "yayınlamadan önce bana sor", x);
+  for (const x of ["adam birden başka adama dönüşüyo", "videodaki adam değişiyor"]) assert.equal(niyetBul(x).kesin, "kişinin yüzü değişiyor", x);
   for (const [soz, l] of Object.entries(SOZLER)) for (const x of l) assert.equal(niyetBul(x).kesin, soz, x);
+});
+
+test("yazıyla yazılan sayı okunur, sayısı olmayan söze boş saatli düğme çıkmaz", () => {
+  for (const [x, soz] of [["her gün sekizde yayınla", "her gün saat 8 da yayınla"], ["akşam yedide at", "akşam 7 de yayınla"], ["günde üç video at", "günde 3 video yap"]]) assert.equal(niyetBul(x).kesin, soz, x);
+  for (const x of ["akşam yayınla", "saatinde yayınla", "yarım saat sonra yayınla", "her gün yayınla"]) for (const a of niyetBul(x).adaylar) assert.ok(!/ {2}|0:00/.test(`${a.ad}|${a.soz}`), `${x}: ${a.ad}`);
+});
+
+test("yarım yazılan söz tamamlanır; tahminle bulunan ayar, yayın ve silme yapılmaz, sorulur", () => {
+  const SOZLER = { "pod açık mı": ["pod hala"], "bakiyem ne kadar": ["bakiy ne", "kaç para kal"], "sırada ne var": ["sırada", "kuyruk", "akşamki", "kaç tane video bekliyo"], "son video kaç izlendi": ["kaç izl", "izlenme"], "ağız sesle uyuşmuyor": ["ses geç"], "altyazı büyük olsun": ["yazı küçü", "yazıları biraz aşağı al"],
+    "anlatıcının sesini değiştir": ["ses değiş"], "takvimi göster": ["takvm"], "kapağı değiştir": ["kapağı beğenm", "kapk değişsin"], "videoların kalitesi düşük": ["daha net", "4k yap"], "bana konu öner": ["fikir"], "son video ne durumda": ["yüklendi"],
+    "son video kaç beğeni aldı": ["beğeni kaç"], "otopilot açık mı": ["otopil açık mı", "günde kaç video", "günde kaç video atıyosun"], "bu hafta nasıl geçti": ["bu hafta nasıldı"], "dün nasıl geçti": ["dün nasıl gitti"], "dünkü video kaç izlendi": ["dünki nasıl gitti"], "her gün saat 12 da yayınla": ["her gün öğlen paylaş"], "beğenmedim": ["kamera çok sallanıyo", "kız yamuk yürüyo"], "kendini tamir et": ["kendine bi çeki düzen ver"], "kuyruğu boşalt": ["kuyruğu sil at"], "kodunda hata var mı": ["botun nesi var", "yavaşladın sanki", "kaç hata var"], "sonraki video ne zaman": ["akşamki ne zaman"], "son videonun başlığını değiştir": ["videonun ismini daha çarpıcı yap"] };
+  for (const [soz, l] of Object.entries(SOZLER)) for (const x of l) assert.equal(niyetBul(x).kesin, soz, x);
+  for (const [x, soz] of [["cebimde ne kaldı", "bakiyem ne kadar"], ["sıradakini atla", "kuyruğu göster"], ["kuyrukta ne var ne yok", "sırada ne var"]]) assert.equal(niyetBul(x).kesin, soz, x);
+  assert.deepEqual(niyetBul("son işi iptal et").adaylar.map((a) => a.soz), ["son videoyu sil"], "yalnız eylemi tutan anlam yakın sayılmaz");
+  for (const [x, soz] of [["devamını çek", "dizi"], ["bi tane daha ekle", "yeni video yap"], ["müz kıs", "müziği kıs"], ["alty kapat", "altyazıyı kapat"], ["müziksiz", "müziği kapat"], ["otop aç", "otopilotu aç"], ["son videyu sil", "son videoyu sil"], ["videyu yayınl", "son videoyu yayınla"]]) {
+    const n = niyetBul(x);
+    assert.ok(n.sor && !n.kesin && n.adaylar[0].soz === soz, x);
+  }
+});
+
+test("kendisi Türkçe söz olan ya da uzun cümlede geçen benzer söz yarım sayılmaz", () => {
+  for (const x of ["fikra", "kasap", "kartal", "gerilim", "takim", "sinirli", "sal", "siradan"]) assert.equal(yarimi(x), "", x);
+  for (const x of ["bi fıkra anlat", "gpu nedir", "pod tam olarak nedir", "kedi sever misin", "sıra sende", "para lazım", "video izliyorum", "toplam kaç izlenme var", "sıradakini sil", "kuyruktan birini sil"]) assert.equal(niyetBul(x).kesin, "", x);
+  assert.equal(kavramlar("dün akşam kasaptan et alırken müz diye bağıran adam").tahmin, 0);
 });
 
 test("iki işe gelen söz yapılmaz, anlamları sorulur", () => {
   const adlar = (x) => ((n) => (assert.ok(n.sor && !n.kesin, x), n.adaylar.map((a) => a.soz)))(niyetBul(x));
   assert.deepEqual(adlar("at gitsin"), ["son videoyu yayınla", "son videoyu sil"]);
+  assert.deepEqual(adlar("önce ben göreyim sonra yayınla").slice(0, 1), ["yayınlamadan önce bana sor"]);
+  assert.deepEqual(adlar("bu hikayenin devamı gelsin").slice(0, 1), ["dizi"]);
+  assert.deepEqual(adlar("yarım kalan işi bitir"), ["üretimi başlat", "niye yüklenmedi"]);
   assert.deepEqual(adlar("bi daha yap"), ["aynısını yap", "yeni video yap"]);
   assert.deepEqual(adlar("sil"), ["son videoyu sil", "kuyruğu boşalt"]);
   // Pod açan düğme hiçbir sözden doğrudan çıkmaz, açma düğmesinin durduğu ekran önerilir.
@@ -58,6 +87,6 @@ test("kendi fikrini söyleyecek olana fikir önerilmez", () => {
 
 test("modelin seçtiği satır okunur, söze uymayan türü geri çevrilir", () => {
   for (const [cevap, soz] of [["podu (makineyi, sunucuyu, vds'yi) kapat", "podu kapat"], ["Bakiyem ne kadar.", "bakiyem ne kadar"], ["müzik kıs", "müziği kıs"], ["0", ""], ["", ""], [null, ""], ["bilmiyorum", ""], ["video", ""]]) assert.equal(niyetOku(cevap), soz, String(cevap));
-  for (const [metin, soz, olur] of [["podu niye hep kapatıyosun", "podu kapat", false], ["sabahki niye patladı", "niye yüklenmedi", true], ["kanal nasıl gidiyo", "karne", true], ["instagramı nasıl bağlıcam", "instagram bağla", true], ["yarına video hazırla", "yarın hangi video çıkacak", false], ["yarınki video hazır mı", "yarın hangi video çıkacak", true], ["videoyu baştan yap", "aynısını yap", true]]) assert.equal(yanitOlur(metin, soz), olur, metin);
+  for (const [metin, soz, olur] of [["podu niye hep kapatıyosun", "podu kapat", false], ["başlığa emoji koyma", "son videonun başlığını değiştir", false], ["bana bildirim atma", "bildirimleri kapat", true], ["yarına bi şey hazırla", "yarın hangi video çıkacak", false], ["robot gibi okumasın", "anlatıcının sesini değiştir", true], ["sabahki niye patladı", "niye yüklenmedi", true], ["kanal nasıl gidiyo", "karne", true], ["instagramı nasıl bağlıcam", "instagram bağla", true], ["yarına video hazırla", "yarın hangi video çıkacak", false], ["yarınki video hazır mı", "yarın hangi video çıkacak", true], ["videoyu baştan yap", "aynısını yap", true]]) assert.equal(yanitOlur(metin, soz), olur, metin);
   for (const { soz } of niyetler()) assert.ok(niyetOku(soz) === soz || !niyetOku(soz), `${soz} → ${niyetOku(soz)}`);
 });

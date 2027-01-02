@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { gizliMi, sifrele } from "../video/telegram/anahtar.js";
 import { kanalaKoy } from "../video/telegram/sosyal_telegram.js";
 import { gonderi } from "../video/telegram/sosyal_yayin.js";
+import { kanalOlcumleri } from "../video/telegram/sosyal_youtube.js";
+import { isPaketiAc, isPaketle } from "../video/telegram/sosyal_platform.js";
 import { uydurmaMi } from "../video/telegram/sosyal_yazi.js";
 
 const worker = (await import("../video/telegram/cloudflare_worker.js")).default;
@@ -79,7 +81,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
       kayit.buffer.push(govde);
       if (init.headers.Authorization !== `Bearer ${ANAHTAR}` && init.headers.Authorization !== `Bearer ${durum.yeniAnahtar}`) return j({ errors: [{ message: "Not authorized", extensions: { code: "UNAUTHORIZED" } }] });
       if (!durum.gecerli && init.headers.Authorization === `Bearer ${ANAHTAR}`) return j({ errors: [{ message: "x", extensions: { code: "UNAUTHORIZED" } }] }, 401);
-      if (durum.yogun) return j({ errors: [{ message: "Too many", extensions: { code: "RATE_LIMIT_EXCEEDED" } }] }, 429, { "Retry-After": "600" });
+      if (durum.yogun) return j({ errors: [{ message: "Too many", extensions: { code: "RATE_LIMIT_EXCEEDED" } }] }, 429, { "Retry-After": String(durum.yogun === true ? 600 : durum.yogun) });
       if (url.includes("uploads")) {
         kayit.yukleme.push(govde);
         const dosya = await worker.fetch(new Request(govde.url), env, {});
@@ -127,6 +129,7 @@ function kur({ kv = {}, kanallar = KANALLAR(), buffer = {}, youtube = {}, groq =
   // Ek kanalın YouTube'u: sürdürülebilir yükleme oturumu, kapak, yorum, video durumu
   const ekYoutube = async (url, init, j) => {
     const bos = (status, headers) => new Response(null, { status, headers });
+    if (url.includes("thumbnails/set") && yt.kapakHatasi) return j({ error: { errors: [{ reason: "quotaExceeded" }] } }, 403);
     if (url.includes("thumbnails/set")) { yt.kapak = Buffer.from(init.body).toString(); return j({}); }
     if (url.includes("commentThreads")) { yt.yorum = JSON.parse(init.body).snippet; return j({}); }
     if (url.includes("uploadType=resumable")) {
@@ -876,7 +879,7 @@ test("karnede bağlı hesapların sayıları da var; hesap yokken ne gerektiği 
   t.mock.restoreAll();
   const a = await bagli(t, { youtube, kv: { yt_upload_mode: "auto" } });
   const is = (n, gunOnce) => ({ id: `v${n}.h1`, v: `v${n}`, h: "h1", durum: "yayinda", gonderi: `g${n}`, ts: 1, bitti: a.saat.t - gunOnce * 24 * 60 * DK });
-  a.depo.set("sosyal_is", { v: JSON.stringify([is(1, 2), is(2, 20)]) });
+  a.depo.set("sosyal_is", { v: JSON.stringify([isPaketle({ ...is(2, 20), son: a.saat.t }), is(1, 2)]) });
   a.depo.set("sosyal_olcum", { v: JSON.stringify({ ts: a.saat.t, isler: { "v1.h1": { izlenme: 1200, begeni: 30, yorum: 2 }, "v2.h1": { izlenme: 800, begeni: 10, yorum: 1 } } }) });
   await a.dokun("/karne");
   assert.match(a.son().text, /son 7 günde[^]*TikTok • Mert &lt;Video&gt;\n {5}1 video • 👁 1\.200 • ❤️ 30 • 💬 2\n📸 Instagram • mert\.video\n {5}yeni video yok/);
@@ -1152,19 +1155,116 @@ test("eski video gönderilirken yanıt kaybolursa ikinci kez kurulmaz; anahtar �
   assert.deepEqual(a.isler().map((i) => [i.v, i.durum]), [["e1", "yayinda"], ["e2", "hata"]], "her gün yeni bir hata açılmaz");
 });
 
-test("60 işten eskisi de hangi videonun hangi hesaba gittiğini unutmaz; kopyanın ömrü geçince silinir", async (t) => {
+test("60 işten eskisi de hangi videonun hangi hesaba gittiğini ve gönderisini unutmaz; kopyanın ömrü geçince silinir", async (t) => {
   const a = await arsivli(t, { adet: 1 });
   const biten = Array.from({ length: 80 }, (_, i) => ({ id: `x${i}.h1`, v: `x${i}`, h: "h1", durum: "yayinda", ts: a.saat.t, bitti: a.saat.t, son: a.saat.t, link: "https://x", gonderi: `p${i}`, medya: "m" }));
   a.depo.set("sosyal_is", { v: JSON.stringify([{ ...biten[0], id: "e1.h1", v: "e1" }, ...biten]) });
   await a.birak("yeni", { youtube: "yt8" });
-  const e1 = a.isler().find((i) => i.v === "e1");
-  assert.deepEqual([e1.durum, e1.link, e1.medya], ["yayinda", undefined, undefined]);
+  const paket = a.isler().find((i) => typeof i === "string" && i.includes("|e1.h1|")), e1 = isPaketiAc(paket);
+  assert.deepEqual([e1.durum, e1.gonderi, e1.link, e1.medya], ["yayinda", "p0", "https://x", undefined], "30 günlük sonuçlar gönderiden okunur");
+  const tuhaf = { son: 5, id: "a-b.h12", v: "a-b", h: "h12", durum: "iptal", ts: 3, dolu: true, suskun: true, gonderi: "g", link: "https://x/?a=1|2" };
+  assert.deepEqual(JSON.parse(JSON.stringify(isPaketiAc(isPaketle(tuhaf)))), tuhaf);
   await a.dokun("/sosyal doldur h1 1");
   assert.match(a.kayit.tg.filter((m) => m.text).at(-1).text, /başka eski video yok/);
   assert.deepEqual(gidenler(a), ["yeni"]);
+  a.kayit.gonderiler.push(...biten.map((i) => ({ id: i.gonderi, status: "sent", text: "", createdAt: new Date(a.saat.t).toISOString(), girdi: { channelId: "kt" } })));
+  a.durum.olcum = Object.fromEntries(biten.map((i) => [i.gonderi, [{ type: "views", value: 10 }]]));
+  await a.dokun("/sosyal sonuc");
+  assert.match(a.son().text, /81 video • 👁 810 /, "altmıştan eskisinin izlenmesi de toplamdadır");
+  await a.dokun("/sosyal video e1");
+  assert.ok(dugmeler(a.son()).some((d) => d.url === "https://x"), "eski videonun kartında bağlantısı durur");
+  const once = a.kayit.gonderiler.length;
+  await a.dokun("/sosyal paylas e1");
+  assert.equal(a.kayit.gonderiler.length, once, "elle basılsa da ikinci kez gitmez");
   a.saat.t += 32 * GUN;
   await a.birak("yeni2", { youtube: "yt8" });
-  assert.ok(!a.isler().some((i) => i.v === "e1"));
+  assert.ok(!JSON.stringify(a.isler()).includes("e1.h1"));
+});
+
+// ───────── Günde altı video ─────────
+test("günde altı video iki hesaba da eksiksiz gider, ağır davranan platformda bile Buffer'ın aylık istek hakkı aşılmaz", async (t) => {
+  const a = await bagli(t, { simdi: Date.parse("2027-01-04T00:00:00Z"), kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 2), buffer: { isleniyor: true } });
+  const GUNLER = 3, istek = () => a.kayit.buffer.length - a.kayit.yukleme.length, basta = istek();
+  const cikis = [9, 12, 15, 18, 21, 23].map((s) => (s - 3) * 60 + 20); // İstanbul saati, video 20 dakikada biter
+  for (let dk = 0; dk < GUNLER * 24 * 60; dk += 5) {
+    a.saat.t += 5 * DK;
+    a.durum.isleniyor = cikis.includes(dk % 1440); // kopya yüklenirken değil, sonraki turda hazır
+    if (a.durum.isleniyor) await a.birak(`g${dk}`);
+    for (const g of a.kayit.gonderiler) if (Date.now() - Date.parse(g.createdAt) >= 40 * DK) Object.assign(g, { status: "sent", externalLink: "https://x.com/1" });
+    if (dk % 15 === 0) await a.zaman();
+  }
+  assert.equal(a.kayit.gonderiler.length, GUNLER * 6 * 2);
+  assert.ok(a.isler().every((i) => i.durum === "yayinda"), JSON.stringify(a.isler().filter((i) => i.durum !== "yayinda")));
+  const aylik = (istek() - basta) / GUNLER * 30;
+  assert.ok(aylik <= 2000, `iki hesabın hakkı ayda 2.000, harcanan ${aylik}`);
+});
+
+test("Buffer'ın istek hakkı dolunca hiçbir video düşmez: bir kez haber verilir, yenilenince kendiliğinden gider", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 2) });
+  a.durum.yogun = 30 * 3600;
+  for (const id of ["v1", "v2"]) await a.birak(id);
+  const haber = () => a.kayit.tg.filter((m) => /İSTEK HAKKI DOLDU/.test(m.text || ""));
+  for (let i = 0; i < 29; i++) { a.saat.t += 60 * DK; await a.zaman(); }
+  assert.equal(haber().length, 1);
+  assert.match(haber()[0].text, /kendiliğinden gider: <b>Yarın 19:00<\/b>\nHiçbir video düşmedi/);
+  assert.deepEqual(a.isler().map((i) => [i.durum, i.deneme, i.kota]), Array(4).fill(["planli", 0, undefined]));
+  a.durum.yogun = false;
+  a.saat.t += 2 * 60 * DK;
+  await a.zaman();
+  assert.equal(a.kayit.gonderiler.length, 4);
+});
+
+test("Buffer'ın bir türlü işleyemediği dosya sonsuza dek sorulmaz: yeniden yüklenir, yine olmazsa haber verilir", async (t) => {
+  const a = await bagli(t, { kv: { yt_upload_mode: "auto" }, kanallar: KANALLAR().slice(0, 1), buffer: { isleniyor: true } });
+  const basta = a.kayit.buffer.length;
+  await a.birak();
+  for (let i = 0; i < 24 * 4; i++) { a.saat.t += 15 * DK; await a.zaman(); }
+  const [is] = a.isler();
+  assert.deepEqual([is.durum, is.hata, a.kayit.yukleme.length], ["hata", "Buffer videoyu iki saatte işleyemedi", 5]);
+  assert.ok(a.kayit.buffer.length - basta < 40, `${a.kayit.buffer.length - basta} istek`);
+});
+
+test("seçtiği saatler yetmeyen hesabın sırası alanı doldurmaz: yeni video ona girmez, öteki hesaba gider, nedeni yazar", async (t) => {
+  for (const mod of ["auto", "manuel"]) {
+    const a = await bagli(t, { kv: { yt_upload_mode: mod, uretim_gecmis: [1, 2, 3, 4, 5].map((n) => ({ id: `s${n}`, videoId: `yt${n}`, durum: "onay", ts: 1 })) }, kanallar: KANALLAR().slice(0, 2) });
+    await a.dokun("/sosyal plan h1 1");
+    assert.deepEqual(a.json("sosyal_hesap").hesaplar[0].plan.saatler, [9, 12, 15, 18, 21, 23], "altı videoya altı saat");
+    for (const s of [9, 12, 15, 21, 23]) await a.dokun(`/sosyal saat h1 ${s}`);
+    for (let n = 1; n <= 5; n++) {
+      await a.birak(`s${n}`, { youtube: `yt${n}` });
+      a.depo.get(`paylas:s${n}:0`).metadata.boyut = 50 * 1048576; // gerçek bir kopyanın boyu
+      a.depo.set("uretim_gecmis", { v: JSON.stringify(a.json("uretim_gecmis").map((k) => (k.videoId === `yt${n}` ? { ...k, durum: "yayinda" } : k))) });
+      a.saat.t += 20 * DK;
+      await a.zaman();
+    }
+    const h1 = a.isler().filter((i) => i.h === "h1").map((i) => `${i.v} ${i.durum}`);
+    assert.deepEqual(h1, ["s1 planli", "s2 planli", "s3 planli", "s4 iptal", "s5 iptal"], mod);
+    assert.equal(a.kayit.gonderiler.filter((g) => g.girdi.channelId === "ki").length, 5, "plansız hesap hepsini alır");
+    await a.dokun("/sosyal video s5");
+    assert.match(a.son().text, /TikTok • Mert &lt;Video&gt;\n {5}⚪ hesabın sırası dolu, bu video girmedi/);
+    await a.dokun("/sosyal hesap h1");
+    assert.match(a.son().text, /Sırada 3 video var, sonuncusu: Çarşamba[^\n]*18:00\n⚠️ Seçtiğin saatler yetmiyor: sıra dolduğu için son 7 günde 2 video/);
+    await a.dokun("/sosyal paylas s5 h1");
+    assert.deepEqual(a.kayit.gonderiler.filter((g) => g.girdi.channelId === "kt").length, 1, "elle yine gider");
+    t.mock.restoreAll();
+  }
+});
+
+test("ek kanalda ellinin üstündeki videoların sayıları da okunur; kapağı takılamayan video kartta yazar", async (t) => {
+  const istenen = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const idler = new URL(url).searchParams.get("id").split(",");
+    istenen.push(idler.length);
+    return Response.json({ items: idler.map((id) => ({ id, statistics: { viewCount: "3" } })) });
+  });
+  const sonuc = await kanalOlcumleri("tok", Array.from({ length: 120 }, (_, n) => `v${n}`));
+  assert.deepEqual([istenen, Object.keys(sonuc).length, sonuc.v0.views], [[50, 50, 20], 120, 3]);
+  t.mock.restoreAll();
+  const a = await kanalli(t, { youtube: { kapakHatasi: true } });
+  await a.birak("is1", { kapak: Buffer.from("JPG").toString("base64") });
+  a.saat.t += 15 * DK;
+  await a.zaman();
+  assert.match(a.son().text, /✅ yayında • kapak eklenemedi/);
 });
 
 // ───────── Öteki dillerde sesli sürüm (dil.js) ─────────
@@ -1175,7 +1275,7 @@ test("dili İngilizce olan hesaba videonun yalnız İngilizcesi, ötekilere yaln
   await a.dokun("/sosyal hesap h1");
   assert.ok(veri(a.son()).includes("/sosyal dil h1 en") && !/İngilizce anlatılan/.test(a.son().text));
   await a.dokun("/sosyal dil h1 en");
-  assert.match(a.son().text, /🗣 İngilizce[\s\S]*İngilizce anlatılan[\s\S]*tahminen 4 dk fazla çalışır \(yaklaşık \$0\.29\)/);
+  assert.match(a.son().text, /🗣 İngilizce[\s\S]*İngilizce anlatılan[\s\S]*tahminen 4 dk fazla çalışır \(yaklaşık \$0\.04\)/);
   await a.birak("is1");
   assert.deepEqual(a.kayit.gonderiler.map((g) => g.girdi.channelId), ["ki"]);
   await a.birak("is1-en", EN);
@@ -1242,7 +1342,7 @@ test("pod İngilizce sürümü yalnız açık İngilizce hesap varken yapar; son
   assert.equal((await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener", sn: 203 } }, "yanlis")).kod, 401);
   assert.equal((await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener", sn: 203 } })).ok, true);
   await a.dokun("/sosyal hesap h1");
-  assert.match(a.son().text, /son videoda 3 dk fazla çalıştı \(yaklaşık \$0\.25\)/);
+  assert.match(a.son().text, /son videoda 3 dk fazla çalıştı \(yaklaşık \$0\.03\)/);
   await a.podIste("/kuyruk_api/dil", { sonuc: { baslik: "Fener <1>", neden: "İngilizce anlatım görüntüye sığmadı (3.0 sn taştı)" } });
   assert.match(a.son().text, /İNGİLİZCE SÜRÜM YAPILAMADI[\s\S]*Fener &lt;1&gt;[\s\S]*Türkçesi etkilenmedi\. Neden: İngilizce anlatım/);
   await a.dokun("/sosyal hesap h1");

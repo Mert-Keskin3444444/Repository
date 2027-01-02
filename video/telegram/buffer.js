@@ -3,23 +3,26 @@
  *
  * Neden Buffer: TikTok'un kendi API'si denetimden geçmemiş uygulamanın videosunu yalnız gizli yükler ve kişinin kendi hesabına yükleyen
  * araçları denetime almaz. Buffer onaylı bir uygulamadır; ücretsiz planı üç hesaba, hesap başına on planlı videoya izin verir.
+ *
+ * İstek hakkı (2 Ocak 2027'de okundu, guides/api-limits): 15 dakikada 150, günde 600, 30 günde hesap başına 1.000. Günde altı videoda video
+ * ve hesap başına beş istek kalır; video yüklemek sayılmaz, durum sormak sayılır. Hesap başına günlük gönderi: TikTok 25, Instagram 50.
  */
 const API = "https://api.buffer.com";
 const YUKLEME = "https://uploads.buffer.com/uploads/url";
 
 /**
  * kalici: aynı istek yeniden denense de geçmez. anahtar: anahtar geçersiz ya da yetkisi eksik. bekle: yeniden denemeden önce beklenecek saniye.
- * red: kurulmuş gönderiyi platform geri çevirdi, yeniden kurulabilir. yok: sorulan kayıt silinmiş.
+ * red: kurulmuş gönderiyi platform geri çevirdi, yeniden kurulabilir. yok: sorulan kayıt silinmiş. kota: Buffer'ın istek hakkı doldu.
  */
 export class YuklemeHatasi extends Error {
-  constructor(mesaj, { kalici = false, anahtar = false, bekle = 0, red = false, yok = false } = {}) {
+  constructor(mesaj, { kalici = false, anahtar = false, bekle = 0, red = false, yok = false, kota = false } = {}) {
     super(mesaj);
-    Object.assign(this, { kalici: kalici || anahtar || red || yok, anahtar, bekle, red, yok });
+    Object.assign(this, { kalici: kalici || anahtar || red || yok, anahtar, bekle, red, yok, kota });
   }
 }
 const GECERSIZ = "Buffer anahtarı geçersiz ya da süresi dolmuş";
 const YETKISIZ = "Buffer anahtarının yetkisi eksik: anahtarı bütün kutular işaretli olarak yeniden oluştur";
-const yogun = (r) => new YuklemeHatasi("Buffer'ın istek sınırı doldu", { bekle: Number(r.headers.get("retry-after")) || 900 });
+const yogun = (r) => new YuklemeHatasi("Buffer'ın istek sınırı doldu", { kota: true, bekle: Number(r.headers.get("retry-after")) || 900 });
 
 async function sorgu(anahtar, query, variables, sure = 15000) {
   const r = await fetch(API, {
@@ -94,7 +97,8 @@ export async function gonderiAra(anahtar, org, kanal, yazi, ts) {
   return posts.edges.map((x) => x.node).find((p) => p.text.trim() === yazi.trim() && Date.parse(p.createdAt) > ts - 60000) || null;
 }
 
-/** Son yayınlanan gönderilerin ölçümleri: { gönderi kimliği: { views: 12, reactions: 3, … } }. Buffer bunları günde bir kez yeniler. */
+/** Son yayınlanan gönderilerin ölçümleri: { gönderi kimliği: { views: 12, reactions: 3, … } }. Buffer bunları günde bir kez yeniler.
+ * En yeni 100 gönderi okunur (günde altı videoda 16 gün); daha eskisinin son okunan sayısı kalır (sosyal_sonuc.js). */
 export async function gonderiOlcumleri(anahtar, org, kanallar, baslangic) {
   const { posts } = await sorgu(anahtar, "query($girdi: PostsInput!) { posts(first: 100, input: $girdi) { edges { node { id metrics { type value } } } } }", {
     girdi: { organizationId: org, filter: { channelIds: kanallar, status: ["sent"], createdAt: { start: new Date(baslangic).toISOString() } }, sort: YENI_ONCE },

@@ -1,5 +1,5 @@
 /**
- * Dünyaya aç (/ceviri): herkese açılan videonun başlığı ve açıklaması 8 dile, podun yüklediği Türkçe altyazı 4 dile çevrilip YouTube'a
+ * Dünyaya aç (/ceviri): herkese açılan videonun başlığı ve açıklaması 8 dile, podun yüklediği Türkçe altyazı en çok 4 dile çevrilip YouTube'a
  * eklenir. YouTube izleyiciye kendi dilindekini gösterir; videonun kendisi değişmez.
  *
  * Yayına giren video sıraya yazılır (panel.js gecmiseYaz, gecmisDurumu), zamanlayıcı sıradakini yazara verir. Çevrilemeyen video 1 ve 6 saat sonra yeniden denenir.
@@ -10,7 +10,7 @@ import { ANA, baglanti, ciz, dugme, e, kisa, videoAdresi, yt } from "./panel.js"
 
 const DILLER = { en: "İngilizce", de: "Almanca", es: "İspanyolca", fr: "Fransızca", ar: "Arapça", pt: "Portekizce", ru: "Rusça", ja: "Japonca" };
 const ALTYAZI_DILLERI = ["en", "es", "pt", "ar"]; // birim dördüne yetiyor: en çok konuşulanlar
-const GUNLUK_BIRIM = 6000, VIDEO_BIRIM = 2000;
+const GUNLUK_BIRIM = 5000, SABIT_BIRIM = 300, DIL_BIRIM = 400; // günde altı videonun altyazısı, kapağı ve yorumu ~3.300 birim: 6.000 iken okumalara 700 kalıyordu
 const BEKLEME_SAAT = [1, 6]; // ilk ve ikinci denemeden sonra; üçüncüde bırakılır
 const EN_COK_CUMLE = 150; // uzun filmin altyazısı tek yanıta sığmaz
 const PARCA_HARF = 80; // ekranda yaklaşık iki satır
@@ -19,6 +19,12 @@ const API = "https://www.googleapis.com/";
 const adlari = (kodlar) => kodlar.map((k) => DILLER[k]).join(", ");
 const kotaGunu = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }); // YouTube'un hakkı Pasifik gece yarısı yenilenir
 const siraOku = async (o) => (await o.a.kvGet(o.env, "ceviri_sira", [], "json")) || [];
+// Günde altı video çıkınca (2 Ocak) hak yalnız ikisine yetiyordu, öteki dördünün başlığı bile çevrilmeden sırada birikiyordu. Hak son bir günde çıkan videolara bölünür:
+// iki videoda dört dil, altı videoda yalnız İngilizce altyazı; başlık ve açıklama her videoda sekiz dile çevrilir.
+const altyaziDilleri = async (o) => {
+  const gecmis = (await o.a.kvGet(o.env, "uretim_gecmis", [], "json")) || [], gunde = gecmis.filter((k) => k?.videoId && k.ts > Date.now() - 864e5).length || 1;
+  return ALTYAZI_DILLERI.slice(0, Math.max(1, Math.floor((GUNLUK_BIRIM / gunde - SABIT_BIRIM) / DIL_BIRIM)));
+};
 const siraYaz = (o, sira) => o.env.CHAT_MEMORY.put("ceviri_sira", JSON.stringify(sira.slice(-30)));
 const harcanan = async (o) => { const x = await o.a.kvGet(o.env, "ceviri_birim", null, "json"); return x?.gun === kotaGunu() ? x.n : 0; };
 
@@ -105,12 +111,12 @@ async function altyaziYukle(token, id, dil, srt) {
 }
 
 /** { eklenen: [dil], hata }. Türkçe altyazısı olmayan videoda ikisi de boştur. harca: harcanan birimi sayar. */
-async function altyaziEkle(o, token, id, ad, harca) {
+async function altyaziEkle(o, token, id, ad, harca, diller) {
   const liste = await yt(token, `captions?part=snippet&videoId=${id}`);
   harca(50);
   if (!liste?.items) return { eklenen: [], hata: liste?.error?.message || "altyazı listesi okunamadı" };
   const elle = liste.items.filter((x) => x.snippet?.trackKind !== "ASR"), dili = (x) => String(x.snippet?.language).split("-")[0];
-  const tr = elle.find((x) => dili(x) === "tr"), eksik = ALTYAZI_DILLERI.filter((d) => !elle.some((x) => dili(x) === d));
+  const tr = elle.find((x) => dili(x) === "tr"), eksik = diller.filter((d) => !elle.some((x) => dili(x) === d));
   if (!tr || !eksik.length) return { eklenen: [], hata: "" };
   const r = await fetch(`${API}youtube/v3/captions/${tr.id}?tfmt=srt`, { signal: AbortSignal.timeout(15000), headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
   harca(200);
@@ -122,7 +128,7 @@ async function altyaziEkle(o, token, id, ad, harca) {
   let hata = Object.keys(ceviri).length < eksik.length ? "yapay zekâ altyazının hepsini çeviremedi" : "";
   for (const d of eksik.filter((x) => ceviri[x])) {
     const h = await altyaziYukle(token, id, d, srtYaz(asil, ceviri[d]));
-    harca(400);
+    harca(DIL_BIRIM);
     if (h) hata = h;
     else eklenen.push(d);
   }
@@ -165,7 +171,7 @@ async function metinEkle(o, token, v, eksik, harca) {
 }
 
 /** Eksik çevirileri ekler: { ad, metin: [dil], altyazi: [dil], hatalar } ya da { yok } (video silinmiş) ya da { hatalar }. bastan: başlık yeniden çevrilir. */
-async function cevirVideo(o, id, bastan) {
+async function cevirVideo(o, id, bastan, diller = ALTYAZI_DILLERI) {
   const token = await o.a.ytAccessToken(o.env);
   if (!token) return { hatalar: ["YouTube bağlantısı eksik"] };
   const cevap = await videoOku(token, id), v = cevap?.items?.[0];
@@ -174,7 +180,7 @@ async function cevirVideo(o, id, bastan) {
   const harca = (n) => void (birim += n);
   const eksik = Object.keys(DILLER).filter((d) => bastan || !v.localizations?.[d]?.title);
   const metin = eksik.length ? await metinEkle(o, token, v, eksik, harca) : { eklenen: [], hata: "" };
-  const altyazi = await altyaziEkle(o, token, id, v.snippet.title, harca);
+  const altyazi = await altyaziEkle(o, token, id, v.snippet.title, harca, diller);
   await o.env.CHAT_MEMORY.put("ceviri_birim", JSON.stringify({ gun: kotaGunu(), n: (await harcanan(o)) + birim }));
   return { ad: v.snippet.title, metin: metin.eklenen, altyazi: altyazi.eklenen, hatalar: [metin.hata, altyazi.hata].filter(Boolean) };
 }
@@ -196,7 +202,7 @@ async function ekran(o, { not = "", kapali: yeniKapali } = {}) {
     [
       not ? `${not}\n` : null,
       "🌍 <b>DÜNYAYA AÇ</b>",
-      "Yabancı izleyici videonu kendi dilinde görür: başlık ve açıklama 8 dile, altyazı 4 dile çevrilir. Videonun kendisi değişmez.",
+      "Yabancı izleyici videonu kendi dilinde görür: başlık ve açıklama 8 dile, altyazı en çok 4 dile çevrilir. Videonun kendisi değişmez.",
       "",
       kapali ? "⚪ Yalnız sen isteyince çeviriyorum." : "🟢 Yayına giren her videoyu kendiliğimden çeviriyorum.",
       sira.length && !kapali ? `⏳ Sırada ${sira.length} video var.` : null,
@@ -242,7 +248,7 @@ export async function ceviriKomutu(cmd, parts, o) {
 const sirasiGelen = (sira) => sira.find((x) => !(x.bekle > Date.now()));
 
 export async function ceviriZamanlayici(o) {
-  if (!sirasiGelen(await siraOku(o)) || (await harcanan(o)) > GUNLUK_BIRIM - VIDEO_BIRIM) return;
+  if (!sirasiGelen(await siraOku(o)) || (await harcanan(o)) > GUNLUK_BIRIM - SABIT_BIRIM - DIL_BIRIM * (await altyaziDilleri(o)).length) return;
   if (!(await o.a.yazaraVer(o.env, "ceviri", { ceviri: true }))) await siradakiniCevir(o);
 }
 export async function siradakiniCevir(o) {
@@ -251,7 +257,7 @@ export async function siradakiniCevir(o) {
   const saat = BEKLEME_SAAT[is.deneme], kalan = sira.filter((x) => x !== is);
   // Önce kayıt: iş yarıda kesilirse aynı video sonsuza dek denenmesin.
   await siraYaz(o, saat ? [...kalan, { ...is, deneme: is.deneme + 1, bekle: Date.now() + saat * 3600000 }] : kalan);
-  const r = await cevirVideo(o, is.id, is.bastan);
+  const r = await cevirVideo(o, is.id, is.bastan, await altyaziDilleri(o));
   if (r.yok || !r.hatalar.length) await siraYaz(o, (await siraOku(o)).filter((x) => x.id !== is.id || x.deneme <= is.deneme)); // arada başlığı değişip baştan sıraya girdiyse kalır
   if (!(r.metin?.length || r.altyazi?.length) || (await o.a.kvGet(o.env, "ceviri_tanitim"))) return;
   await o.env.CHAT_MEMORY.put("ceviri_tanitim", "1");

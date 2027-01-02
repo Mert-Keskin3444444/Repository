@@ -573,3 +573,12 @@ test("bilgi isteyen konuya yalnız cevabı ve görüntüsü bilinen sorular veri
   for (const k of ["gerçek bir kahramanlık hikayesi", "tarihten ibretlik bir olay", "yaşanmış bir olay anlat", "gerçek hayattan alınmış bir hikâye", "tarihi bir olay"]) assert.ok(olayIstegi(k), k);
   for (const k of ["gerçek aşk hikayesi", "tarihi bir hikaye", "kahramanlık hikayesi", "gerçek", "olay yeri", "yaşanmış korku hikayesi", "gerçek dostluk hikayesi"]) assert.ok(!olayIstegi(k), k);
 });
+
+test("'neden ... ama ...' diye yazılan soru tanınır, sorulan ilk yarıdır; istek sözü ve kişinin hâli soru sayılmaz; 'anlatılır' diye özetlenen soru olay sayılmaz (370. deneme)", () => {
+  for (const [konu, cevap] of [["penguen neden uçamaz ama denizde uçar gibi yüzer", /yüzgece dönüşmüştür/], ["deve kuşu neden uçamaz ama çok hızlı koşar", /yüz kilodan ağır/], ["Deniz suyu neden tuzlu ama nehir tatlı?", /tuz denizde kalır/], ["balina neden nefes alır ama balık almaz", /ciğeriyle solur/]]) { assert.match(soruBilgisi(konu)?.cevap || "", cevap, konu); assert.ok(yalnizSoru(konu), konu); }
+  for (const konu of ["annem neden üzgün ama gülümsüyor", "adam neden ağlar ama susar", "fakir ama gururlu balıkçı"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+  assert.ok(!yalnizSoru("gökyüzü neden mavi ama çizgi film olsun"));
+  const PENGUEN = "penguen neden uçamaz";
+  assert.ok(soruFilmi(PENGUEN, { olaylar: ["Penguenin neden uçamadığı anlatılır.", "Penguenin denizde uçuyormuş gibi yüzdüğü gösterilir."] }));
+  assert.equal(soruFilmi(PENGUEN, { olaylar: ["Penguen buzdan atlar.", "Penguen balık yakalar."] }), null);
+});

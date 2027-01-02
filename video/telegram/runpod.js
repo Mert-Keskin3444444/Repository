@@ -5,10 +5,17 @@ const GQL = "https://api.runpod.io/graphql";
 const SURE_MS = 10000; // düğmenin süresi 30 sn: v2 yanıtsız kalırsa eski yola da vakit kalsın
 export const AG_DISKI = "n3ylkcqfn2"; // 400 GB, 2 Ocak 2027; eskisi (esp5gmxb9r, 700 GB) Mert onaylayana kadar yedekte durur
 const BOLGE = "CA-MTL-1"; // ağ diski bu merkezde
-// Pod yalnız bu kartla açılır (Mert, 30 Aralık 2026: "H100 kalıcı olucak a40 falan yok"). Saat ücretini pod da bilir, videonun tutarını onunla hesaplar.
-export const KART = "NVIDIA H100 80GB HBM3";
-export const KART_SAAT = 4.39;
-export const kartMi = (pod) => /H100/.test(pod.machine?.gpuDisplayName || "");
+// saat: dolar (güvenli bulut). hiz: aynı videoyu A40'a göre kaç kat hızlı bitirir (30 Aralık ölçüsü: 45 dakikalık video H100'de 26,4 dakika).
+// dk: Cosmos3'le bir videonun beklenen süresi (A40'ınki tahmin, H100'ünki 2 Ocak ölçüsü).
+export const KARTLAR = {
+  A40: { id: "NVIDIA A40", gb: 48, saat: 0.59, hiz: 1, dk: [30, 40] },
+  H100: { id: "NVIDIA H100 80GB HBM3", gb: 80, saat: 4.39, hiz: 1.7, dk: [12, 20] },
+};
+// Pod yalnız bu kartla açılır (Mert, 2 Ocak 2027: "a40 yap kanka en uygun maaliyet olarak", "kalıcı a 40 herşeye"). Kart değişecekse yalnız bu satır
+// değişir: ekranlar, hesaplar ve bota yazılan haber (pod_bekle.js, kartHaberi) buradan okur. Saat ücretini pod da bilir, tutarı onunla hesaplar.
+export const KART_ADI = "A40";
+export const { id: KART, gb: KART_GB, saat: KART_SAAT, hiz: KART_HIZI } = KARTLAR[KART_ADI];
+export const kartMi = (pod) => String(pod.machine?.gpuDisplayName || "").includes(KART_ADI);
 
 // Yanıtsız istek kod 0 ile döner.
 async function v2(env, yol, govde = null, sure = SURE_MS) {
@@ -88,7 +95,7 @@ const BIZIM_POD = /^(?:mert|reymantis|deneme|kalite|test)/i;
 export const baskaProje = (p) => !BIZIM_POD.test(String(p?.name || ""));
 
 /** bosYok: şu an boş makine yok, pod kesin açılmadı. belirsiz: açılmış olabilir, ikinci istek gönderilmez. */
-export async function yeniPodOlustur(env, ad = "mert-engine-h100-auto") {
+export async function yeniPodOlustur(env, ad = `mert-engine-${KART_ADI.toLowerCase()}-auto`) {
   const cevre = Object.fromEntries(["RUNPOD_API_KEY", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"].map((k) => [k, env[k]]).filter(([, v]) => v));
   cevre.MERT_GPU_HOURLY_USD = String(KART_SAAT);
   const image = "ghcr.io/mert-keskin3444444/mert-otonom:latest";
@@ -106,7 +113,7 @@ export async function yeniPodOlustur(env, ad = "mert-engine-h100-auto") {
   if (r.ok && r.veri.id) return { pod: podBicimi(r.veri), hata: "" };
   // Açılmış olabilecek podun üstüne ikinci istek çift ücret yazardı.
   if (!kesinRet(r.kod)) return { pod: null, belirsiz: true, hata: `${r.hata}. ${ACILMIS_OLABILIR}` };
-  const dolu = (hata) => (/no (?:longer any )?instances|no resources|not have the resources/i.test(hata) ? { pod: null, bosYok: true, hata: "boş H100 yok, birkaç dakika sonra yeniden dene" } : null);
+  const dolu = (hata) => (/no (?:longer any )?instances|no resources|not have the resources/i.test(hata) ? { pod: null, bosYok: true, hata: `boş ${KART_ADI} yok, birkaç dakika sonra yeniden dene` } : null);
   if (dolu(r.hata)) return dolu(r.hata);
   const e = await eskiYol(env, "mutation($input: PodFindAndDeployOnDemandInput!) { podFindAndDeployOnDemand(input: $input) { id name desiredStatus } }", {
     input: {

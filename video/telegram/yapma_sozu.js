@@ -8,10 +8,10 @@ import { ONAY_BEKLER, yakinNot } from "./is_sozu.js";
 import { sade } from "./soru_kalibi.js";
 
 const DOLGU = "tamam|yok|hayir|dur|ya|abi|kanka|kocum|sen|sakin|lutfen|hadi|bak|simdi|simdilik|artik|hic|bence|neyse|ama|ha|hemen|sonra|begenmedim|bekle|o zaman|olur mu|tamam mi";
-const BAS = new RegExp(`^(?:(?:${DOLGU}) )+`), SON = new RegExp(`(?: (?:${DOLGU}|onu|bunu|sunu))+$`);
+const BAS = new RegExp(`^(?:(?:${DOLGU}) )+`), SON = new RegExp(`(?: (?:${DOLGU}|onu|bunu|sunu|(?:(?:biraz|bi|azicik) )?(?:dinlenelim|ara verelim|mola verelim)))+$`);
 const yapma = (f) => `(?:${f})m[ae](?:sana|sene|yin|yelim|yalim)?`;
 const SURE = "(?:\\d+|bir|bi|iki|uc|dort|bes|on) (?:gun|hafta|saat)", SUREC = `[a-z]+ kadar|${SURE}(?:ligine|lugune|lik|luk)?`;
-const GUNU = `${SUREC}|bugun|yarin|bu (?:gun|aksam|gece|hafta)|hafta sonu|(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(?: gunu)?`;
+const GUNU = `${SUREC}|(?:bir|bi) (?:sure|muddet|sureligine)|bugun|yarin|bu (?:gun|aksam|gece|hafta)|hafta sonu|(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(?: gunu)?`;
 const POD = "(?:pod|vds|makine|sunucu)[a-z]*", KALSIN = "(?:(?:ayni|acik|oyle|boyle|oldugu gibi) )*(?:kalsin|dursun)";
 const YAYINLAMAM = "Tamam, ben yayına göndermiyorum.";
 const KORU = `(?:${yapma("kapat|degistir|elle|dokun|kaldir|boz|sil|cikar")}|(?:kapan|degis|kalk)m[ae]sin|${KALSIN})`;
@@ -41,7 +41,7 @@ export function yapmaSozu(metin) {
   const x = sade(metin), oz = x.replace(BAS, "").replace(SON, "");
   if (x.length > 60 || !GEREK.test(x) || /\?\s*$/.test(metin)) return null;
   const k = (kurallar ||= kur()).find(([r]) => r.test(oz) || r.test(x));
-  const gunu = k?.[2] && x.match(new RegExp(`(?:^| )(${GUNU})(?= |$)`))?.[1];
+  const gunu = k?.[2] && x.match(new RegExp(`(?:^| )(${GUNU})(?= |$)`))?.[1]?.replace(/^bi.*(?:sure|muddet).*$/, ""); // "bi süre": günü belli değil
   return k ? { bas: k[1], soru: k[1] === YAYINLAMAM && !gunu ? "" : k[2].replace("GÜN", turkce(gunu || "bugün")) } : null;
 }
 

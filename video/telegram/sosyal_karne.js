@@ -3,7 +3,7 @@
  * sırası bozulmasın. Sayıları sosyal_sonuc.js ölçer.
  */
 import { e } from "./panel.js";
-import { hesapAdi } from "./sosyal_platform.js";
+import { hesapAdi, isPaketiAc } from "./sosyal_platform.js";
 
 const GUN = 86400000;
 export const sayi = (n) => Math.round(n).toLocaleString("tr-TR");
@@ -20,9 +20,9 @@ export const paylasilanlar = (isler, sure) => isler.filter((i) => i.durum === "y
 
 /** Haftalık ve aylık karnenin (karne.js) TikTok, Instagram ve öteki hesaplar bölümü. */
 export async function sosyalKarnesi(o, gunler) {
-  const [{ hesaplar = [] }, isler, olcum] = await Promise.all([["sosyal_hesap", { hesaplar: [] }], ["sosyal_is", []], ["sosyal_olcum", { isler: {} }]].map(([k, v]) => o.a.kvGet(o.env, k, v, "json")));
+  const [{ hesaplar = [] }, kayitli, olcum] = await Promise.all([["sosyal_hesap", { hesaplar: [] }], ["sosyal_is", []], ["sosyal_olcum", { isler: {} }]].map(([k, v]) => o.a.kvGet(o.env, k, v, "json")));
   const oteki = hesaplar.filter((h) => !h.ana);
   if (!oteki.length) return ["", "📲 TikTok ve Instagram bağlı değil. Bağlarsan sayıları da burada görünür: 📺 Yayın → 📲 Sosyal Medya"];
-  const son = paylasilanlar(isler, gunler * GUN);
+  const son = paylasilanlar(kayitli.map(isPaketiAc), gunler * GUN);
   return ["", `📲 <b>Öteki hesapların</b> (son ${gunler} günde paylaşılanlar)`, ...oteki.map((h) => `${e(hesapAdi(h))}\n     ${toplam(h, son.filter((i) => i.h === h.id), olcum, "yeni video yok")}`)];
 }

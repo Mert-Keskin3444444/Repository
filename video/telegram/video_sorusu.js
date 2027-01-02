@@ -4,9 +4,8 @@
  * tanıtır, dar okuma kuralı aynıdır (soru_kalibi.js). Küçük model bunların çoğunu DURUM'da göremiyor, sayıyı tahmin ediyordu.
  */
 import { tipikIzlenme } from "./karne.js";
-import { otopilotAyari } from "./otopilot.js";
+import { gununSaati, otopilotAyari } from "./otopilot.js";
 import { gecmisOku, gun, ist, izlemeAdresi, kanalOku, para, say, sonVideolar, tarih } from "./panel.js";
-import { KART_SAAT } from "./runpod.js";
 import { ad, donem, DONEM, GUN_MS, HAL, icinde, oku, sade, soz, SUSTU, yalniz } from "./soru_kalibi.js";
 import { TARZLAR } from "./tarz.js";
 import { tamZaman } from "./zaman_yaz.js";
@@ -24,7 +23,7 @@ const OLCU = `izlen(?:en|di|mis)|begenil(?:en|di)|begeni (?:alan|aldi|almis)|yor
 const YENI = `(?:siradaki|sonraki|yeni) ${VIDEO}`, GELECEK = "(?:cikacak|gelecek|yayinlanacak|yuklenecek|baslayacak|uretilecek|yapilacak|olacak)(?: ?m[iu])?|cikiyo?r?|cikar|gelir|baslar", URETIYOR = "uretil(?:iyo?r?|iyor)|uretiyorsun|uretiyosun|uretilen", YAPIYOR = "yapiyo(?:n|sun|rsun|ruz|z)";
 const ATIYOR = "at(?:iyo(?:ruz|z)|icaz|acagiz|iyo ?muyuz)|yukluyo(?:ruz|z)|yukleyecegiz|yukliycez|paylasiyo(?:ruz|z)|paylasicaz|yayinliyo(?:ruz|z)|yayinlicaz|cikaricaz|cikariyo(?:ruz|z)";
 const KIYAS = "(?:kiyasla|karsilastir)(?:sana|r ?m[iu]s[iu]n|yalim|alim)?";
-const POD = "pod(?:u|un|lar)?|vds|sunucu|makine|h100|kart", ACIK = "calis(?:ti|mis|iyo?r?)|acik(?:ti|mis)?|acik kal(?:di|mis)|acilali|kullandi[mk]|kullanildi", KAC_SAAT = "kac (?:saat|dakika|dk)(?:tir|ti|dir)?|ne kadar(?:dir)?";
+const POD = "pod(?:u|un|lar)?|vds|sunucu|makine|h100|a40|kart", ACIK = "calis(?:ti|mis|iyo?r?)|acik(?:ti|mis)?|acik kal(?:di|mis)|acilali|kullandi[mk]|kullanildi", KAC_SAAT = "kac (?:saat|dakika|dk)(?:tir|ti|dir)?|ne kadar(?:dir)?";
 
 /** Bu sözlerden biri geçmiyorsa aşağıdaki desenler hiç kurulmaz: günlük sohbetin ilk mesajı 6 ms daha hafif olur. */
 export const VIDEO_ISI = /video|yarin|aksam|gizli|begeni|like|yorum|kuyru|izlenen|cikacak|uretil|uretiyo|siradaki|en son|pod|vds|sunucu|makine|h100|kart|saat|gun|ayin|tarih/;
@@ -173,9 +172,9 @@ async function cikacakCumlesi(o, metin, hesap, simdi) {
 async function podSuresi(o, metin, hesap, simdi) {
   const x = sade(metin), acikMi = hesap.acik?.length > 0;
   if (/kac (?:saat|dakika|dk)(?:tir|dir)|ne kadardir|acilali|suredir/.test(x)) return [!hesap.acik ? "RunPod şu an yanıt vermiyor, pod açık mı göremiyorum." : !acikMi ? "Pod şu an kapalı." : hesap.acikSn >= 60 ? `Pod ${sureYaz(hesap.acikSn / 60).replace(/saat$/, "saattir").replace(/dakika$/, "dakikadır")} açık.` : "Pod daha yeni açıldı."];
-  const d = donem(metin, simdi), kayit = await oku(o, "pod_harcama"), usd = Object.entries(kayit?.gunler || {}).reduce((t, [g, n]) => t + (icinde(d)(g) ? Number(n) || 0 : 0), 0);
+  const d = donem(metin, simdi), kayit = await oku(o, "pod_harcama"), gunler = Object.keys(kayit?.gunler || {}).filter(icinde(d)), usd = gunler.reduce((t, g) => t + (Number(kayit.gunler[g]) || 0), 0);
   if (d.bas < gun(simdi - 32 * GUN_MS)) return ["Pod süresini 32 gün geriye kadar tutuyorum, o dönemin tamamı kayıtta yok."];
-  return [usd > 0.005 ? `${d.ad} pod yaklaşık ${sureYaz((usd / KART_SAAT) * 60)} açık kaldı, ${para(usd)} tuttu.` : `${d.ad} pod hiç açılmadı.`, acikMi && d.son === gun(simdi) && "Şu an da açık."];
+  return [usd > 0.005 ? `${d.ad} pod yaklaşık ${sureYaz(gunler.reduce((t, g) => t + gununSaati(kayit, g), 0) * 60)} açık kaldı, ${para(usd)} tuttu.` : `${d.ad} pod hiç açılmadı.`, acikMi && d.son === gun(simdi) && "Şu an da açık."];
 }
 
 /** Sorunun yanıtı olan cümleler. hesap: asistan.js hesapVerisi'nin verdikleri. */

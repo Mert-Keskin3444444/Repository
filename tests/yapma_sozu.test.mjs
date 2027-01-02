@@ -9,9 +9,10 @@ const bot = (text) => [{ role: "model", ts: SIMDI - 60000, parts: [{ text }] }];
 
 test("\"yapma\" denen iş yapılmaz, kendiliğinden olacak şey söylenir", async () => {
   for (const s of ["pod açma", "sakın podu açma", "bugün pod açma", "pod açılmasın bugün"]) assert.deepEqual(await de(s), { yanit: 'Tamam, ben açmıyorum.\nOtopilotun bugün 18:00 için kurulu, her saatte bir video üretilir.\nOnu da istemiyorsan "otopilotu kapat" yaz.' }, s);
-  for (const s of ["bugün video üretme", "video yapma artık", "bugünlük yeter", "para harcama", "hiçbir şey yapma"]) assert.match((await de(s)).yanit, /başlatmıyorum\.\nOtopilotun bugün 18:00/, s);
+  for (const s of ["bugün video üretme", "video yapma artık", "bugünlük yeter", "para harcama", "hiçbir şey yapma", "bi süre video üretme", "bir süreliğine video çekme"]) assert.match((await de(s)).yanit, /başlatmıyorum\.\nOtopilotun bugün 18:00/, s);
   assert.match((await de("yarın yayınlama")).yanit, /^Tamam, ben yayına göndermiyorum\.\nYarın 1 video herkese açılacak: "Kedi" saat 12:00\.\nKurulu saati kaldırmak için: \/takvim$/);
   assert.match((await de("cumaya kadar video atma")).yanit, /Otopilot açık, saatleri 09:00, 18:00\.\n.*"otopilotu cumaya kadar durdur" yaz\./);
+  for (const s of ["bi süre atma dinlenelim", "yarın atma biraz ara verelim"]) assert.match((await de(s)).yanit, /^Tamam, ben yayına göndermiyorum\./, s);
   assert.match((await de("3 gün video yapma")).yanit, /"otopilotu 3 gün durdur" yaz\./);
   assert.match((await de("cuma video atma")).yanit, /"cuma günü video yapma" yaz\./);
   assert.match((await de("podu kapatma")).yanit, /kendiliğinden kapanır.*\nPod kapalı, kart parası yazmıyor\.$/);

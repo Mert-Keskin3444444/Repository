@@ -374,3 +374,37 @@ test("yılı yazılan gelecek kendi dönemini alır; gelecekten bugüne gelen ve
   for (const konu of ["2100 yılından gelen mektup", "2100 yılından gelen çocuk", "2500 yıllık zeytin ağacı", "2500 yıl önce", "3000 lira kazanan çocuk", "2026 yılında bir gün", "gelecekteki kendine mektup", "MÖ 2500 yılında mısır", "mö 2300 yılında bir çoban", "M.Ö. 2500 yılında bir köy", "milattan önce 3000 yılında tekerlek", "İsa'dan önce 2500 yılında bir çiftçi"]) assert.doesNotMatch(cagi(konu)?.gorunum || "", /^gelecek/, konu);
   assert.match(cagi("moğollar")?.gorunum || "", /bozkırı/);
 });
+
+test("veba, kervan, Viyana kuşatması, icatlar ve yazılan yıl kendi çağında geçer; bugünün sözleri geçmişe çekilmez (82. paket)", () => {
+  for (const [konu, yil, iz] of [
+    ["kara veba", 1348, /kapalı kepenkler/], ["veba doktoru", 1650, /uzun gagalı deri maske/], ["kervansarayda bir gece", 1300, /yüklü develer/], ["deve kervanı kum fırtınasında", 1300, /yüklü develer/], ["ney üfleyen derviş", 1300, /tall brown felt hat/],
+    ["sessizlik yemini eden keşiş", 1200, /monk's habit/], ["viyana kuşatması", 1600, /su dolu hendek/], ["akıncı beyi nehri geçiyor", 1450, /hafif atlılar/], ["mehter takımının en küçüğü", 1550, /beyaz keçe başlık/], ["istiklal savaşında bir çocuk", 1921, /kağnı/],
+    ["tekerleği icat eden çocuk", 0, /som ahşap teker/], ["ilk tarım", 0, /Taş Devri/], ["buharlı trenin ilk yolculuğu", 1825, /yüksek bacalı/], ["matbaayı ilk kez gören katip", 1727, /kurşun harf/], ["matbaanın icadı", 1450, /Mainz/], ["cephede yılbaşı ateşkesi", 1914, /karşılıklı çamur siperler/],
+    ["çanakkale'de 57. alay", 1915, /Çanakkale/], ["bizans'ta mozaik döşeyen usta", 950, /Konstantinopolis/], ["mısır'da papirüs yapan kız", 0, /eski Mısır/], ["Antik olimpiyatlarda koşan çoban", 0, /antik Yunan/], ["Roma'da gladyatör okulundan kaçan köle", 0, /eski Roma/],
+    ["roma nasıl yıkıldı", 0, /eski Roma/], ["osmanlı nasıl kuruldu", 1250, /keçe çadır/], ["osmanlı bekçisi", 1700, /cumbalı/], ["berlin duvarı nasıl yapıldı", 1961, /beton blok/], ["berlin duvarı", 1989, /projektör/], ["telefonun icadı", 1876, /Boston/], ["ilk sinema gösterimi", 1895, /siyah beyaz tren/],
+    ["1453", 1453, /taş surlar/], ["16. yüzyılda bir kumaşçı", 1550, /cep saati, tren/], ["1850'de londra", 1850, /gaz lambası/], ["900 yılında bir köy", 900, /düğmeli ceket/], ["1965 yılında köy düğünü", 1950, /ahşap kasalı radyo/], ["1999 yılında deprem", 1990, /tüplü/], ["mö 2500 yılında mısır", 0, /eski Mısır/], ["milattan önce 500 yılında bir çiftçi", 0, /antik çağ/],
+  ]) { assert.equal(cagYili(konu), yil, konu); assert.match(cagi(konu)?.gorunum || "", iz, konu); }
+  for (const konu of ["karga kervanı", "kervansaray oteli", "derviş amca", "tibetli keşiş dağda", "keşiş yengeci", "manastırı gezen turistler", "ilk bisikletini süren kız", "ilk saatini alan çocuk", "ilk parasını kazanan çocuk", "ilk fotoğrafını çeken kız", "ilk okul", "ilk köpeğim", "kore dizisi izleyen nine", "mali müşavir", "kelt sembolü", "genç osman okula gidiyor", "hürrem teyze pazarda",
+    "akıncı forvet gol atıyor", "mağara duvarındaki resmi bulan çocuk", "saatini kaybeden adam", "osmanlı tokadı", "roma nasıl gezilir", "viyana'da bale yapan kız", "yemen kahvesi", "1500 metre koşusu", "saat 1400", "1200 basamak çıkan dede", "1000 tl", "500 yıllık çınar", "1974 model araba", "1890'dan kalma piyano", "antik kentte kaybolan kedi"]) assert.equal(cagi(konu), null, konu);
+});
+
+test("1700'den önceki filmde gömlek baştan geçirilir, ayakkabı bağcıksızdır; uzak ülkenin ve bugünün giysisine dokunulmaz (denetimin 15 portresi)", () => {
+  const film = (konu, karakter, tarif = "a boy in a gray wool tunic and plain brown leather shoes", prompt = "He walks.") => cagaUygun({ karakter, dunya: "A street.", ikinci: { ad: "o", tarif }, sahneler: [{ prompt }] }, konu);
+  const d = film("ortaçağda bir demirci", "A man in his 40s, wearing a long charcoal wool tunic with a high collar, dark brown linen trousers, and worn leather shoes");
+  assert.match(d.karakter, /wearing a loose long charcoal wool tunic pulled over the head, dark brown linen trousers, and soft flat brown leather slippers$/);
+  assert.equal(d.ikinci.tarif, "a boy in a loose gray wool tunic pulled over the head and soft flat brown leather slippers");
+  assert.deepEqual(cagaUygun(d, "ortaçağda bir demirci"), d, "ikinci geçişte değişmez");
+  const kral = film("kral kılık değiştirip halkın arasına giriyor", "A man in his 30s, wearing a charcoal wool jacket with amber patches, and worn brown leather boots", undefined, "He pulls his jacket tight.");
+  assert.match(kral.karakter, /a loose charcoal wool tunic with amber patches, pulled over the head, and worn brown leather boots/); assert.equal(kral.sahneler[0].prompt, "He pulls his tunic tight.");
+  assert.match(film("sessizlik yemini eden keşiş", "A monk in his 60s, wearing a brown wool robe and plain brown leather shoes").karakter, /a brown wool monk's habit with a rope belt and plain brown leather sandals$/);
+  assert.match(film("Diyojen Büyük İskender'e gölge etme diyor", "A man in his 60s wearing a long white linen robe, sandals").karakter, /robe draped over one shoulder, sandals$/);
+  for (const [konu, k] of [["samuray", "A man wearing a navy cotton tunic with a high collar, leather shoes"], ["yaşlı balıkçı", "A man wearing a gray wool tunic, brown leather shoes"], ["1850'de londra", "A man wearing a wool jacket, brown leather shoes"], ["ortaçağda bir demirci", "A man wearing a leather tunic, brown leather boots"]]) assert.equal(film(konu, k).karakter, k, konu);
+  assert.match(cagGorunumu("kara veba"), /düğme, cep, bağcık ve kol saati yoktur/); for (const k of ["samuray", "1850'de londra", "yaşlı balıkçı"]) assert.doesNotMatch(cagGorunumu(k), /bağcık ve kol saati/, k);
+});
+
+test("çağ ile olay satırı aynı yeri anlatır: Pers kralı masal şatosunda, Kubilay çadırda, Timur savaş alanında, saba kraliçesi şatoda çıkmaz (82. paket)", () => {
+  for (const [k, soz] of [["kral darius ve aslan", /^antik Pers/], ["kral dareios", /^antik Pers/], ["kubilay han", /^1280 dolayı Çin/], ["timur", /^1400 dolayı Semerkant/], ["timur ordusuyla ankara savaşı", /^1402 Anadolu/], ["ankara savaşı yıldırım", /^1402 Anadolu/], ["ilk imparator", /^MÖ 220 Çin/], ["herostratos", /^MÖ 550 Efes/], ["parşömen", /^antik Bergama/],
+    ["kraliçe saba", /^kutsal kişinin kendisi hiçbir karede çizilmez/], ["saba melikesi", /^kutsal kişinin kendisi/], ["terracotta ordusu", /çömlek atölyesi/], ["kral ve soytarı", /^masal çağı/]]) assert.match(cagi(k)?.gorunum || "", soz, k);
+  for (const k of ["kubilay adında bir çocuk", "timur dede satranç oynuyor", "sabah kahvesi", "parşömen kağıda harita çizen çocuk"]) assert.equal(cagi(k)?.gorunum || "", "", k);
+  assert.doesNotMatch(cagi("napolyon").gorunum, /beyaz ata biner/); // Alp geçidinde katırın sırtındadır
+});

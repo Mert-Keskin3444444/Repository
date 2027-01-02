@@ -14,9 +14,9 @@ const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").up
 const DK = 60000, SAAT = 60 * DK, GUN = 24 * SAAT;
 const SABAH = Date.parse("2026-12-30T08:50:00+03:00");
 const is = (id) => ({ id, konu: `Konu ${id}`, tarz: "anime", baslik: `Başlık ${id}`, sahne_promptlari: ["p"], seslendirmeler: ["s"], sure: 15, cozunurluk: "720p60", yayin_turu: "short" });
-// Denemelerin tutarları saati 0,59 dolarlık kartla kuruldu: C hepsini bugünkü kartın saatine taşır, d ekrandaki yazılışıdır.
+// Denemelerin tutarları saati 0,59 dolarlık A40 ile kuruldu: kart değişirse C hepsini yenisinin saatine taşır, d ekrandaki yazılışıdır.
 const C = KART_SAAT / 0.59, d = (x) => `\\$${(x * C).toFixed(2).replace(".", "\\.")}`;
-const biten = (id, yas, ek = {}) => ({ id, baslik: `V ${id}`, videoId: "aaaaaaaaaaa", durum: "yayinda", dk: 25, usd: 0.25 * C, ts: SABAH - yas, ...ek });
+const biten = (id, yas, { usd = 0.25 * C, ...ek } = {}) => ({ id, baslik: `V ${id}`, videoId: "aaaaaaaaaaa", durum: "yayinda", dk: Math.round((usd * 60) / KART_SAAT), usd, ts: SABAH - yas, ...ek });
 const POD = { id: "p1", name: "mert-engine-a40", desiredStatus: "RUNNING" };
 
 function kur({ kv = {}, pods = [], bakiye = 10 * C, runpod: ayar = {}, env: ekEnv = {} } = {}) {
@@ -69,7 +69,11 @@ test("Mert açmadıkça otopilot hiçbir zaman pod açmaz; ekranı kotayı ve pa
   saatle(async (ilerlet) => {
     const b = kur({ kv: { uret_kuyruk: [is("a")] } });
     await b.dokun("/otopilot");
-    assert.match(metin(b.son()), /⚪ kapalı[\s\S]*Her gün 09:00[\s\S]*en çok \$1\.00[\s\S]*bir videoya yetmiyor: bir video yaklaşık \$1\.86[\s\S]*bot kendiliğinden pod açmaz/);
+    assert.match(metin(b.son()), /⚪ kapalı[\s\S]*Her gün 09:00[\s\S]*en çok \$1\.00[\s\S]*günde yaklaşık <b>3 video<\/b>[\s\S]*bot kendiliğinden pod açmaz/);
+    b.store.set("uretim_gecmis", JSON.stringify([biten("g1", GUN, { usd: 1.2 })]));
+    await b.dokun("/otopilot");
+    assert.match(metin(b.son()), /bir videoya yetmiyor: bir video yaklaşık \$1\.20/);
+    b.store.set("uretim_gecmis", "[]");
     for (const k of ["/otopilot kota 3", "/otopilot mod araliksiz", "/otopilot gunluk 5", "/otopilot mola", "/otopilot secenek", "/otopilot yaz"]) await b.dokun(k); // yalnız ayar değişir, açılmaz
     await b.dokun("/otopilot");
     assert.match(metin(b.son()), /⚪ kapalı[\s\S]*aralıksız, gece 00-08 molalı[\s\S]*3 video, en çok \$5\.00/);
@@ -171,7 +175,7 @@ test("günlük para sınırı: açılış ve oynama payıyla sığmayan video ya
     await gunBoyu(b, ilerlet, 5);
     assert.equal(b.acilan(), 1);
     assert.equal(b.haberler().length, 2); // başlama ve durma
-    assert.match(b.haberler()[1], /^✈️ <b>OTOPİLOT<\/b>\n⏸ Bugünlük durdum\. Bugünkü para kotan \$7\.44, \$\d\.\d\d harcandı\. Bir video yaklaşık \$\d\.\d\d tutar, sığmayan yarına kalır\.$/);
+    assert.match(b.haberler()[1], /^✈️ <b>OTOPİLOT<\/b>\n⏸ Bugünlük durdum\. Bugünkü para kotan \$1\.00, \$\d\.\d\d harcandı\. Bir video yaklaşık \$\d\.\d\d tutar, sığmayan yarına kalır\.$/);
     ilerlet(GUN - 7 * SAAT); // ertesi gün
     await b.zaman();
     assert.equal(b.acilan(), 2);
@@ -376,7 +380,7 @@ test("boş GPU yoksa yarım saatte bir, en çok dört kez dener; üretilemeyen p
     await gunBoyu(b, ilerlet, 5);
     assert.equal(b.acilan(), 4 * tekDeneme);
     assert.equal(b.haberler().length, 2);
-    assert.match(b.haberler()[1], /H100 açılamadı: .+ Sonraki saatte yeniden denerim\./);
+    assert.match(b.haberler()[1], /A40 açılamadı: .+ Sonraki saatte yeniden denerim\./);
     assert.equal(b.json("otopilot_gun").verilen, 0);
     delete ayar.hata;
     await gunBoyu(b, ilerlet, 2);
@@ -449,8 +453,8 @@ test("denemeler: canlıdaki altı saatin altısında da birer video açılır, a
 
 test("denemeler: bir videosu uzayan günde de altısı para sınırına takılmaz, uzayan pod sınırı geçince yenisi açılmaz", () =>
   saatle(async () => {
-    // 31 Aralık'ın en pahalı denemesi 3,31 dolardı; öbürleri 1-2 dolar.
-    for (const [harcanan, beklenen] of [[3.31 + 4 * 2.05, 1], [20, 0]]) {
+    // Kartın değiştiği gün: üç deneme H100'le (6,8 dolar), 21:00 A40'la çizildi; 23:00 de açılır. Açık unutulan pod 17 saatte 10 dolar eder.
+    for (const [harcanan, beklenen] of [[6.8 + 0.6, 1], [10, 0]]) {
       const b = kur({ ...CANLI, bakiye: 180, kv: { otopilot_deneme: { bas: 1, gun: "2026-12-30", acilis: 5 }, pod_harcama: { gunler: { "2026-12-30": harcanan } } } });
       mock.timers.setTime(Date.parse("2026-12-30T23:05:00+03:00"));
       await b.zaman();
@@ -537,13 +541,14 @@ test("denemeler: karnenin saat önerisi yalnız Mert'in kaydına yazılır, dene
   }));
 
 const YOK = [400, "There are no longer any instances available with the requested specifications."];
-test("denemeler: boş H100 yokken hak yanmaz, saatinin sonuna kadar yarım saatte bir denenir; saati geçen deneme Mert'in poduna kalmaz", () =>
+test("denemeler: boş A40 yokken hak yanmaz, saatinin sonuna kadar 15 dakikada bir denenir; saati geçen deneme Mert'in poduna kalmaz", () =>
   saatle(async (ilerlet) => {
     const tur = async (b, n) => { for (let i = 0; i < n; i++) { ilerlet(15 * DK); await b.zaman(); } };
     const runpod = { hata: { ac: YOK } }, b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 } }, runpod });
     await tur(b, 20); // 13:50
     assert.deepEqual([b.json("otopilot_deneme").acilis, b.haberler().length, b.store.has("pod_bekliyor")], [0, 1, false]);
-    assert.match(b.haberler()[0], /Deneme videosu için pod henüz açılamadı, yarım saatte bir/);
+    assert.match(b.haberler()[0], /Deneme videosu için boş A40 yok, 15 dakikada bir/);
+    assert.equal(b.acilan(), 20, "her turda bir istek");
     delete runpod.hata; // kart boşaldı
     const once = b.acilan();
     await tur(b, 3);
@@ -632,7 +637,7 @@ test("denemeler: açık pod, az bakiye ya da kapalı YouTube varken pod açılma
     const kv = { otopilot_deneme: { bas: 1 } };
     for (const [ad, x] of Object.entries({
       "açık pod": { pods: [POD] },
-      bakiye: { bakiye: 4 },
+      bakiye: { bakiye: 2.2 },
       "para kotası": { kv: { ...kv, pod_harcama: { gunler: { "2026-12-30": 20 } } } },
       youtube: { kv: { ...kv, nobetci: { ts: SABAH + 9 * GUN, youtube: "kapali" } } },
     })) {

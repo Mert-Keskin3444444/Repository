@@ -124,6 +124,8 @@ test("sıradaki video: süren üretim, kuyruk, zamanlanmış yayın ve sıradaki
 test("pod süresi tutulan paradan, açık kaldığı süre RunPod'dan", async () => {
   const kv = { pod_harcama: { gunler: { "2027-01-05": 4.39, "2027-01-06": 7.3167 } } };
   assert.equal(await sor("pod bugün kaç saat çalıştı", { kv }), "Bugün pod yaklaşık 1 saat 40 dakika açık kaldı, $7.32 tuttu.");
+  // Kart değişti (2 Ocak 2027, A40): saat paradan değil, tutulan süreden okunur.
+  assert.equal(await sor("pod bugün kaç saat çalıştı", { kv: { pod_harcama: { gunler: { "2027-01-06": 0.885 }, sureler: { "2027-01-06": 1.5 } } } }), "Bugün pod yaklaşık 1 saat 30 dakika açık kaldı, $0.89 tuttu.");
   assert.equal(await sor("dün pod ne kadar çalıştı", { kv, hesap: { acik: [4.39] } }), "Dün pod yaklaşık 1 saat açık kaldı, $4.39 tuttu.");
   assert.equal(await sor("pod bugün kaç saat çalıştı"), "Bugün pod hiç açılmadı.");
   for (const [acikSn, sozu] of [[7200, "2 saattir"], [4800, "1 saat 20 dakikadır"]]) assert.equal(await sor("pod kaç saattir açık", { hesap: { acik: [4.39], acikSn } }), `Pod ${sozu} açık.`);

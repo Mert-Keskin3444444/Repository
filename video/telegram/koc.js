@@ -8,7 +8,7 @@
 import { raporSayfasi } from "./sosyal_platform.js";
 
 const GUN_MS = 86400000;
-const EN_COK_VIDEO = 30;
+const EN_COK_VIDEO = 50; // YouTube'un bir listede verdiği en çok: günde altı videoda son 18'i OTURMA_GUN dolmadığı için ders veremez
 const GRUP = 4; // karşılaştırılan iki yanın her birinde en az bu kadar video
 const OTURMA_GUN = 3; // yeni videonun izlenmesi henüz oturmamıştır
 const EN_AZ_IZLENME = 100;
