@@ -95,7 +95,7 @@ import { ornekHikaye } from "./ornek.js";
 import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, istenenTekSoz, sahneIstegi, sahneleriAyir, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniDizi, ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
-import { agDiskleri, gpuFiyatlari, KART, kartMi, KART_SAAT, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
+import { agDiskleri, baskaProje, gpuFiyatlari, KART, kartMi, KART_SAAT, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
 import { K, tembel, birKez } from "./tembel.js";
 
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
@@ -175,6 +175,12 @@ async function uretimPodlari(env, pods) {
   return acik.filter((_, i) => uretir[i]);
 }
 
+/** Botun sorumlu olduğu açık podlar: başka projenin podu yalnız kuyruğu üretiyorsa buradadır. */
+async function bizimAcikPodlar(env, pods) {
+  const uretim = await uretimPodlari(env, pods);
+  return pods.filter((p) => p.desiredStatus === "RUNNING" && (uretim.includes(p) || !baskaProje(p)));
+}
+
 // Üretim için tek pod garantisi: açık pod varsa yenisini AÇMAZ (çift GPU faturası olmasın). Açık olan deneme poduysa
 // "zaten açık" denmez, yoksa video hiç başlamaz. Yanıttaki "ikinci", kullanıcının kararını soran düğmenin yazısıdır: ona basınca ikinci=true gelir.
 // bekle: üretimi Mert başlattı, boş H100 yoksa iş bekleyişe girer (pod_bekle.js). Otopilot vermez: o kendi saatinde, kendi kotasıyla dener.
@@ -188,7 +194,7 @@ async function uretimPoduDene(env, ikinci = false, bekle = false) {
   const { pods, bakiye } = await podListesi(env);
   const [acik] = await uretimPodlari(env, pods);
   if (acik) return { ok: true, zaten: true, not: `🟢 Pod zaten açık: ${acik.name} (${acik.id})` };
-  const baska = pods.find((p) => p.desiredStatus === "RUNNING");
+  const [baska] = await bizimAcikPodlar(env, pods);
   if (baska && !ikinci) {
     return {
       ok: false,
@@ -6561,7 +6567,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   }
 
   if (cmd === "/sil_liste") {
-    const { pods } = await podListesi(env);
+    const pods = (await podListesi(env)).pods.filter((p) => !baskaProje(p));
     const rows = pods.map((p) => [
       {
         text: `🗑 ${p.name} (${p.id.slice(0, 6)}) • ${p.desiredStatus}`,
@@ -6677,13 +6683,22 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/kapat") {
     let hedef = podId;
     if (!hedef) {
-      const acik = (await podListesi(env)).pods.filter((p) => p.desiredStatus === "RUNNING");
+      const acik = await bizimAcikPodlar(env, (await podListesi(env)).pods);
       if (acik.length !== 1) {
         if (!acik.length) await env.CHAT_MEMORY.delete("uretim_durum").catch(() => {}); // pod çoktan kapanmış: iş "üretiliyor" diye kilitli kalmasın
         await renderPodMenu(env, chatId, messageId, acik.length ? "Birden fazla pod açık, hangisini kapatayım?" : "Zaten çalışan pod yok ($0/saat).");
         return;
       }
       hedef = acik[0].id;
+    } else if (parts[2] !== "evet") {
+      // Sohbette kalmış eski bir "Kapat" düğmesi başka projenin podunu tek dokunuşta kapatmasın
+      const baska = (await podListesi(env).catch(() => ({ pods: [] }))).pods.find((p) => p.id === hedef && p.desiredStatus === "RUNNING" && baskaProje(p));
+      if (baska && !(await uretimPodlari(env, [baska])).length) {
+        await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, `⚠️ "${baska.name}" başka projenin podu, video üretimiyle ilgisi yok.\n\nYine de kapatayım mı?`, {
+          inline_keyboard: [[{ text: "🛑 Yine de Kapat", callback_data: `/kapat ${hedef} evet`, style: "danger" }, { text: "Vazgeç", callback_data: "/podlar" }]],
+        });
+        return;
+      }
     }
     const uretim = await uretimDurumu(kvGet, env);
     // Deneme podunu kapatmak üretimi yarıda bırakmaz. Liste okunamazsa üretim podu sayılır.
@@ -6714,7 +6729,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       });
       return;
     }
-    const running = liste.pods.filter((p) => p.desiredStatus === "RUNNING");
+    const running = await bizimAcikPodlar(env, liste.pods);
     const kalan = [];
     for (const p of running) {
       const { ok, hata } = await podDurdur(env, p.id);
@@ -6751,7 +6766,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
   if (cmd === "/video_durum") {
     const { pods } = await podListesi(env);
     const [ureten] = await uretimPodlari(env, pods);
-    const pod = ureten || pods.find((p) => p.desiredStatus === "RUNNING");
+    const pod = ureten || (await bizimAcikPodlar(env, pods))[0];
     const [nabiz, durum] = await Promise.all([pod ? kvGet(env, `pod_nabiz:${pod.id}`) : null, kvGet(env, "uretim_durum", null, "json")]);
     const dk = (ts) => Math.round((Date.now() - Number(ts)) / 60000);
     const satirlar = ["🎥 MERT ENGINE VİDEO MOTORU"];
@@ -7528,7 +7543,7 @@ async function sohbeteYanit(env, chatId, text) {
   if (!kapat && !CEVAP_SOZU.test(t)) return false;
   const son = (await kvGet(env, `chat:${chatId}`, [], "json"))?.at?.(-1);
   if (son?.role !== "model" || Date.now() - (son.yanit || son.ts || 0) > 600000) return false;
-  return kapat ? podListesi(env).then(({ pods }) => !pods.some((p) => p.desiredStatus === "RUNNING"), () => false) : /\?/.test(son.parts?.[0]?.text || "");
+  return kapat ? podListesi(env).then(async ({ pods }) => !(await bizimAcikPodlar(env, pods)).length, () => false) : /\?/.test(son.parts?.[0]?.text || "");
 }
 
 /** "kyrk gstr", "bky ne kdr": açılmış hâli yalnız bakılan bir ekransa yapay zekâya sorulmadan açılır. İş yapan söz buradan geçmez, asistan okur. */
@@ -8453,8 +8468,9 @@ export default {
       const isVar = uretiyor || (await uretilecekVar(env));
       const acik = await bostaKalaniKapat(panelOrtami(env, env.TELEGRAM_USER_ID), sesli, isVar);
       // Yeni açılan pod modelleri yüklerken ses çıkarmaz: ilk 25 dakikada unutulmuş sayılmaz.
+      const bizim = await bizimAcikPodlar(env, acik);
       const yasi = await Promise.all(acik.map(async (p) => Date.now() - Number(await kvGet(env, `pod_ilk:${p.id}`, "0"))));
-      const running = acik.filter((p, i) => !String(p.name || "").startsWith("mert-engine") || yasi[i] > NABIZ_SINIR_MS);
+      const running = acik.filter((p, i) => bizim.includes(p) && (!String(p.name || "").startsWith("mert-engine") || yasi[i] > NABIZ_SINIR_MS));
       if (running.length > 0 && !uretiyor) {
         const bal = me.clientBalance === null ? "okunamadı" : `$${Number(me.clientBalance).toFixed(2)}`;
         const names = running.map((p) => `• ${p.name} (${p.id})`).join("\n");
