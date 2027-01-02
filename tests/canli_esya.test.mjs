@@ -58,3 +58,8 @@ test("eşya kahraman tam cümleyle yazılınca da tanınır; kitabın hikâyesi,
   assert.match(canliKural("robot çiçek sulamayı öğreniyor"), /kendi kolu ve eliyle yapar/);
   assert.match(canliKural("minik bulut yağmur yağdırmayı öğreniyor"), /elle yapılan iş yazılmaz/);
 });
+
+test("öznesi söylenmeyen istekte eşya kahraman olmaz: gitar çalmayı öğrenen, araba almak isteyen kişidir (denetim, 2 Ocak)", () => {
+  for (const konu of ["gitar çalmayı öğreniyor", "araba almak istiyor", "kitap okumak istiyor", "ev almaya karar verdi", "bisiklet istiyor", "robot istiyor", "telefon almak istiyor", "küçük araba istiyor", "top oynamak istiyor", "simit satmaya karar verdi", "gemi yapmak istiyor", "araba yarışı kazanmak istiyor"]) assert.equal(canliEsya(konu), null, konu);
+  for (const [konu, ad] of [["robot dans etmeyi öğreniyor", "robot"], ["robot resim yapmayı öğreniyor", "robot"], ["kalem yazmayı öğreniyor", "kalem"], ["uçurtma uçmayı öğreniyor", "uçurtma"], ["kitap okunmak istiyor", "kitap"], ["saat durmak istiyor", "saat"], ["mum sönmekten korkuyor", "mum"], ["robot arkadaş istiyor", "robot"]]) assert.equal(canliEsya(konu)?.ad, ad, konu);
+});
