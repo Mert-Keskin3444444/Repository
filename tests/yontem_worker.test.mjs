@@ -1516,3 +1516,11 @@ test("67. paket: düş ülkesi, hayvan, liman ve eski eşya konuları kendi sat�
   }
   for (const [konu, soz] of [["savaştan mektup taşıyan güvercin", /^Zarf kirli/], ["piyano çalan yaşlı adam", /^Siyah piyano/], ["dans eden robot", /^Ayakkabılar/], ["gökten düşen yıldız", /^Kişi havada/], ["kurtlar ve çoban", /^Kurt kayalık/], ["bisiklet çalan çocuk", /^Eski bisiklet/], ["batık gemi bulan dalgıç", /^Sütunlar/], ["oyuncak ayı", /^Ayı ağzı/], ["bulutların üstündeki ev", /^Kişi beyaz/], ["babasının atölyesi yanıyor", /^Kapı paslı/], ["Genç kız çorabını ayakkabısının üstüne çekip dans eder", /^Ayakkabılar boştur/], ["İki katlı otobüste yangın", /^Otobüs kırmızı/], ["Casus mikrofilmi kaleme saklar", /^Casus hizmetçi/], ["Çan kulesinden atlayan adam", /^Tunç çan/]]) assert.doesNotMatch(konununIsi(konu), soz, konu);
 });
+
+test("68. paket: balık, bahar, lastik, uçurtma, teneke robot, çizgi roman konuları kendi satırını bulur; genel satır önüne geçmez", () => {
+  for (const [konu, soz] of [["baba oğul balıkta", /^İkisi küçük/], ["komşunun kızı ve bisiklet", /^Bisiklet komşu/], ["dağ evinde fırtına", /^Küçük ahşap evin/], ["ilkbaharda uyanan köy", /^Kar yalnız/], ["el öpen çocuk", /^Yaşlı kişi koltuğunda/], ["tekerleği patlayan kamyon", /^Araç yol/], ["yolda kalan otobüs", /^Araç ıssız/], ["uçurtması buluta takılan çocuk", /^İp dümdüz/],
+    ["inşaatta bulunan hazine", /^Kepçenin/], ["teneke robot", /^Gövdesi eski/], ["kurmalı kuş", /^Oyuncağın sırtında/], ["karanlık odada beliren yüz", /^Oda loştur/], ["havaalanında kaybolan kedi", /^Açık kafes/], ["çizgi romandan çıkan kahraman", /^Açık sayfada/], ["köy düğünü", /^Meydan renkli/], ["motoru bozulan uçak", /^Gövdede bir titreme/]]) {
+    assert.match(konununIsi(konu), soz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu);
+  }
+  for (const [konu, soz] of [["karda kulübe", /^Küçük ahşap evin/], ["kazıda altın saçlı bebek", /^Kepçenin/], ["bahar temizliği", /^Kar yalnız/], ["yanardağ patladı", /^Araç yol/], ["yüzü görünmeyen adam", /^Oda loştur/], ["çizgi roman çizen kız", /^Açık sayfada/], ["uçaktaki köpek", /^Açık kafes/], ["yolda kalan yaşlı adam", /^Araç ıssız/], ["Hurdalıkta çalışan adam", /^Gövdesi eski/], ["çiviyle lastik patlatan çocuk", /^Araç yol/]]) assert.doesNotMatch(konununIsi(konu), soz, konu);
+});

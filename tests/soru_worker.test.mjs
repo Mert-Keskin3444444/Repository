@@ -420,3 +420,12 @@ test("eskiden nasıl yapıldığı, eşyanın ve hayvanın küçük sırları ke
     ["ışık yılı nedir", "uzaklıktır"], ["meteor nedir", "akkor"], ["ada nasıl oluşur", "yanardağın"]]) assert.ok(C(k).includes(c), `${k}: ${C(k).slice(0, 60)}`);
   for (const k of ["eskiden sabun nasıl yapılırdı", "eskiden ekmek nasıl yapılırdı", "bodruma nasıl gidilir", "korku filmi nasıl çekilir", "gemideki kadın neden ağlıyor", "eski evim nasıl yandı", "eskiden bu kasabada yaşayan adam", "kadın kaptan gemiyi nasıl kurtardı"]) assert.equal(C(k), "", k);
 });
+
+test("ilk insanların avı, sessiz film, gıcırdayan diş, fil mezarlığı, kalbin yeri, Ay'daki bayrak kendi cevabını bulur; tek olay hikâyedir (68. paket)", () => {
+  for (const [soru, soz] of [["ilk insanlar nasıl avlanırdı", /mızrak/], ["ilk insanlar nasıl konuşurdu", /ses iz bırakmaz/], ["eskiden film nasıl izlenirdi", /1895/], ["sessiz film neden sessiz", /1927/], ["neden uyurken ağzımız açık kalır", /çene kasları gevşer/], ["neden diş gıcırdar", /kasılır/], ["şeker neden karamelleşir", /yüz altmış/], ["fırında kek neden kabarır", /kabartma tozu/],
+    ["köpek neden toprağı kazar", /kokusunu aldığı/], ["filler neden mezarlığa gider", /belli bir mezarlığı yoktur/], ["sivrisinek neden vızıldar", /kanattan gelir/], ["kalbimiz neden solda", /ortadadır/], ["ay'da rüzgar var mı", /^Yoktur/], ["ay'da bayrak neden dalgalanır", /çubuk/], ["göl neden kurur", /Giren su/], ["elektrik yokken insanlar gece ne yapardı", /Gün ışığına/],
+    ["kediler geceleri ne yapar", /alacakaranlık/], ["salyangoz evinden çıkarsa ne olur", /kabuğuyla doğar/], ["çocuklar neden süt dişi döker", /çenesi küçüktür/], ["neden arı ölür sokunca", /iğnesi/]]) {
+    const b = soruBilgisi(soru); assert.match(b?.cevap ?? "", soz, soru); assert.ok(b.cevap.length <= 240 && b.goster.length <= 260, soru);
+  }
+  for (const soru of ["köpeğim neden ağacı kazıyor", "köpek neden kazandı", "göl neden kurudu", "eski sinemada gece", "fil neden mezarı bekledi", "karamel nasıl yapılır", "kek neden kabarmadı"]) assert.ok(!soruBilgisi(soru)?.cevap, soru);
+});
