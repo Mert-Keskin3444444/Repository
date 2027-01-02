@@ -28,6 +28,7 @@ import { telaffuzYaniti } from "./telaffuz.js";
 import { gundemOku, trendFikirleri } from "./trend.js";
 import { onizlemeCiz, onizlemeEngeli, onizlemeOku, onizlemeResmi, sahneIstegiUygula } from "./onizleme.js";
 import { BEKLEME_SOZU, bekleyis } from "./pod_bekle.js";
+import { KART_ADI } from "./runpod.js";
 import { yorumYaniti } from "./yorum.js";
 import { denemeDisi, ALANLAR, asamaYazisi, ayarlar, basariliMi, birlesikHarf, duzenlemeYaniti, hataYazisi, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 
@@ -121,7 +122,8 @@ async function durum(o) {
         acikSn: Number(p.runtime?.uptimeInSeconds || 0), yuk: p.runtime?.gpus?.[0] ? Number(p.runtime.gpus[0].gpuUtilPercent || 0) : null,
       })),
     },
-    podBekliyor: bekleyen && h && !h.uretim.length ? bekleyen.ts : 0, // boş H100 bekleyişi (pod_bekle.js)
+    podBekliyor: bekleyen && h && !h.uretim.length ? bekleyen.ts : 0, // boş kart bekleyişi (pod_bekle.js)
+    kart: KART_ADI,
     denemeDisi: await denemeDisi(o, kuyruk, h), // açık pod deneme üretirken Mert'in bekleyen işi
     ort: ortalama(gecmis),
     mod,

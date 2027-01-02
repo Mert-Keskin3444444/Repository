@@ -4,11 +4,12 @@
  */
 import { gun, ist, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 import { otopilotAyari, podunIsleri } from "./otopilot.js";
+import { KART_ADI } from "./runpod.js";
 
 const KAYIT = "pod_son"; // son açma isteği: { ts, ok, neden }
 const YAZIM = "yazim_son"; // otopilotun son senaryosu: { ts, sonuc, neden }
 const NEDENLER = [
-  [/boş H100 yok/, "boş H100 yok"], [/yanıt vermedi|açılmış olabilir/, "RunPod'un yanıtı belirsiz"], [/zaten açık/, "pod zaten açık"], [/podu kuyruktaki videoları üretmiyor/, "başka pod açık"],
+  [/boş \S+ yok/, `boş ${KART_ADI} yok`], [/yanıt vermedi|açılmış olabilir/, "RunPod'un yanıtı belirsiz"], [/zaten açık/, "pod zaten açık"], [/podu kuyruktaki videoları üretmiyor/, "başka pod açık"],
   [/Bakiyen/, "bakiye yetmiyor"], [/YouTube/, "YouTube oturumu kapalı"], [/kuruş|kota/i, "kota"],
 ];
 const nedenAdi = (not) => NEDENLER.find(([d]) => d.test(not))?.[1] || "başka neden";
@@ -37,7 +38,7 @@ export async function otopilotDurumu(o) {
     `kuyruk ${kuyruk.length} iş (${kuyruk.filter((k) => k.deneme).length} deneme${ayrik ? `, ${ayrik} ayrılmış` : ""}), seri ${mod === "on" ? Number(kalan) || 0 : 0}`,
     yazar.suruyor ? "senaryo yazılıyor" : hazir ? "senaryo hazır" : ara ? "senaryo yazılamadı" : "hazır senaryo yok",
     uretiyorMu(uretim) && `üretim %${yuzde(uretim.asama)} (${an(uretim.ts)})`,
-    bekleyen && "boş H100 bekleniyor",
+    bekleyen && `boş ${KART_ADI} bekleniyor`,
     yazim && `son yazım ${an(yazim.ts)}: ${yazim.sonuc}${yazim.neden ? ` (${yazim.neden})` : ""}`,
     pod && `son açma isteği ${an(pod.ts)}: ${pod.neden}`,
   ].filter(Boolean).join(" • ");

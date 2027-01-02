@@ -673,9 +673,9 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
 
     elapsed = round(time.time() - t0, 1)
     try:
-        hourly_usd = float(os.environ.get("MERT_GPU_HOURLY_USD", "4.39"))
+        hourly_usd = float(os.environ.get("MERT_GPU_HOURLY_USD", "0.59"))
     except ValueError:
-        hourly_usd = 4.39
+        hourly_usd = 0.59
     est_cost = (elapsed / 3600.0) * hourly_usd
     bal = _fetch_runpod_balance()
     bal_txt = ""

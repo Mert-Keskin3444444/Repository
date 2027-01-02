@@ -396,7 +396,7 @@ const yazilanlar = () =>
     h("span", null, y.cizim ? "Sahneleri çiziliyor, bir dakika kadar sürer. Pod açılmaz, ücret yazmaz." : `${y.is ? "Yeniden yazılıyor, bitene kadar eskisi durur" : "Senaryo özenle yazılıyor"}. ${y.dk ? `${y.dk} dakika oldu, genelde` : "Genelde"} 3-7 dakika sürer.`))));
 function baslatKarti() {
   if (D.podBekliyor) return h(".baslat", { role: "status" },
-    h("div", null, h("strong", null, "Boş H100 bekleniyor"), h("span", null, `Üretim ${once(D.podBekliyor)} istendi, işlerin kuyrukta duruyor. 15 dakikada bir denenir, kart boşalınca kendiliğinden başlar ve Telegram'a yazılır.`)),
+    h("div", null, h("strong", null, `Boş ${D.kart || "kart"} bekleniyor`), h("span", null, `Üretim ${once(D.podBekliyor)} istendi, işlerin kuyrukta duruyor. 15 dakikada bir denenir, kart boşalınca kendiliğinden başlar ve Telegram'a yazılır.`)),
     h("button.dugme.sade", { onclick: (e) => komut(e.currentTarget, "/uret_baslat birak", "Beklemeyi bıraktım, işlerin kuyrukta duruyor.") }, "Beklemeyi bırak"));
   if (D.denemeDisi) return h(".baslat", { role: "status" },
     h("div", null, h("strong", null, "Deneme videosu üretiliyor"), h("span", null, `Senin ${D.denemeDisi} işin bekliyor, deneme ona dokunmaz. İstersen açık pod onu da üretir.`)),
@@ -881,7 +881,7 @@ function ayarlar() {
           else { pencere?.close(); haber(adres ? "Tarayıcı yeni pencereyi engelledi." : r.mesaj, false); }
         });
       } }, "Aç")) : null,
-      satir("Oto-Fabrika", D.fabrika ? (D.fabrikaYaziyor ? `İlk senaryo yazılıyor, hazır olunca pod açılacak (${D.fabrika} video).` : D.podBekliyor ? `Boş H100 bekleniyor, ${D.fabrika} video sırada.` : ureten || !D.pod ? `Çalışıyor, ${D.fabrika} video daha üretecek.` : `Pod kapalı, ${D.fabrika} video bekliyor. Pod açılınca sürer.`) : "Art arda video üretir, bütün kararları AI verir.", D.fabrika ? h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/otofabrika kapat", "Oto-Fabrika durdu.") }, "Durdur") : h(".dugmeler", null, [1, 3, 5].map((n) => h("button.dugme.sade.kucuk", { onclick: (e) => fabrika(n, e.currentTarget) }, `${n} video`))))),
+      satir("Oto-Fabrika", D.fabrika ? (D.fabrikaYaziyor ? `İlk senaryo yazılıyor, hazır olunca pod açılacak (${D.fabrika} video).` : D.podBekliyor ? `Boş ${D.kart || "kart"} bekleniyor, ${D.fabrika} video sırada.` : ureten || !D.pod ? `Çalışıyor, ${D.fabrika} video daha üretecek.` : `Pod kapalı, ${D.fabrika} video bekliyor. Pod açılınca sürer.`) : "Art arda video üretir, bütün kararları AI verir.", D.fabrika ? h("button.dugme.kirmizi.kucuk", { onclick: (e) => komut(e.currentTarget, "/otofabrika kapat", "Oto-Fabrika durdu.") }, "Durdur") : h(".dugmeler", null, [1, 3, 5].map((n) => h("button.dugme.sade.kucuk", { onclick: (e) => fabrika(n, e.currentTarget) }, `${n} video`))))),
     h("section", null, h("h2.orta", null, "Sistem"),
       satir("Bağlantılar", "Telegram, RunPod, YouTube ve senaryo servisini dener.", h("button.dugme.sade.kucuk", { onclick: (e) => calis(e.currentTarget, async () => {
         const r = await api("komut", { komut: "/sistem" });
