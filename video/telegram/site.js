@@ -116,7 +116,8 @@ async function durum(o) {
       bakiye: h.bakiye,
       saatlik: h.saatlik,
       liste: h.pods.map((p) => ({
-        id: p.id, ad: p.name, acik: p.desiredStatus === "RUNNING", uretim: h.uretim.includes(p), gpu: p.machine?.gpuDisplayName || "GPU", ucret: Number(p.costPerHr || 0),
+        id: p.id, ad: p.name, acik: p.desiredStatus === "RUNNING", uretim: h.uretim.includes(p), baska: p.desiredStatus === "RUNNING" && !h.acik.includes(p), // başka projenin podu (runpod.js baskaProje)
+        gpu: p.machine?.gpuDisplayName || "GPU", ucret: Number(p.costPerHr || 0),
         acikSn: Number(p.runtime?.uptimeInSeconds || 0), yuk: p.runtime?.gpus?.[0] ? Number(p.runtime.gpus[0].gpuUtilPercent || 0) : null,
       })),
     },
@@ -242,6 +243,9 @@ const yazimlar = async (o) =>
 
 async function komut(o, metin) {
   if (!IZINLI.some((k) => k.test(metin))) return { ok: false, mesaj: "Bu işlem siteden yapılamaz." };
+  // Açık kalmış eski bir sekmede düğme hâlâ durabilir: başka projenin podu siteden hiç kapanmaz.
+  const [, podId] = metin.match(/^\/kapat (\S+)/) || [], h = podId && (await hesap(o));
+  if (h && h.pods.some((p) => p.id === podId && p.desiredStatus === "RUNNING" && !h.acik.includes(p))) return { ok: false, mesaj: "Bu pod başka bir projenin, siteden kapatılmaz." };
   return o.a.SENARYO_YAZAN.test(metin) ? komutYazdir(o, metin) : komutYaz(o, { metin });
 }
 async function komutYazdir(o, metin) {
