@@ -35,9 +35,18 @@ export const kopyada = (dosyalar, is) =>
 
 /** kopyada()'nın klasöründe kaseti oynatır. Dönen: { hatalar, mesajlar, etkiler, kv } ya da { cokme }. */
 export async function oynat(klasor, kaset, tohum = 1) {
-  const s = await kafeste(["tekrar.mjs", String(tohum)], { cwd: klasor, giris: JSON.stringify(kaset), saniye: 60 });
+  const s = await kafeste(["tekrar.mjs", String(tohum)], { cwd: klasor, giris: JSON.stringify(kaset), saniye: 60 }); // kaset dizisiyse sonuç da dizidir
   if (s.kod === 0) return JSON.parse(s.cikti.split("\n").at(-1));
   return { cokme: s.sureDoldu ? "60 saniyede bitmedi" : (s.hata.match(/^\w*Error: .*/m)?.[0] || "çalışmadı").slice(0, 300), hatalar: [], mesajlar: [], etkiler: [], kv: {} };
+}
+
+/** Kasetleri tek süreçte sırayla oynatır: bot bir kez açılır, canlıdaki gibi art arda yanıt verir. Süreç çökerse hangisinin çöktüğü görülsün diye her biri ayrı oynar. */
+export async function artArda(klasor, kasetler) {
+  const s = kasetler.length > 1 && (await oynat(klasor, kasetler));
+  if (Array.isArray(s)) return s;
+  const tek = [];
+  for (const k of kasetler) tek.push(await oynat(klasor, k));
+  return tek;
 }
 
 /** İşleri çekirdek sayısı kadar yan yana yapar; sonuçlar verilen sırada döner. */
@@ -58,12 +67,17 @@ const EKRANLAR = ["/panel", "/kuyruk", "/is a1", "/is a3", "/gecmis", "/kayit g0
 /** Botun kendi yazdığı özelliklerin komutları. */
 const kendiEkranlar = (klasor) => Object.entries(dosyalariOku(klasor)).flatMap(([ad, kod]) => (KENDI_DOSYA.test(ad) ? ozellikAlani(kod, "komut") || [] : []));
 /** izle: ekranı çizerken çalışan işlevler de döner ("kosan"). ekranlar, ek: yalnız bu ekranlar, örnek kaydın bu hâliyle. */
-export const ekranlariCek = async (klasor, izle = false, ekranlar = [...EKRANLAR, ...kendiEkranlar(klasor)], ek = {}) =>
-  Object.fromEntries(await yanYana(ekranlar, async (dokun) => {
-    const s = await oynat(klasor, { ...ornekKaset({ dokun }, ek), ...(izle && { izle }) });
-    const kv = JSON.stringify(s.kv).replace(/\d{9,}|\d\d:\d\d:\d\d[.\d]*/g, "#"); // saat her oynatışta birkaç salise kayar
+export async function ekranlariCek(klasor, izle = false, ekranlar = [...EKRANLAR, ...kendiEkranlar(klasor)], ek = {}) {
+  const obek = Math.ceil(ekranlar.length / 11), sonuclar = {};
+  await yanYana(Array.from({ length: obek }, (_, i) => ekranlar.filter((_, j) => j % obek === i)), async (grup) => {
+    const s = await artArda(klasor, grup.map((dokun) => ({ ...ornekKaset({ dokun }, ek), ...(izle && { izle }) })));
+    grup.forEach((dokun, i) => void (sonuclar[dokun] = s[i]));
+  });
+  return Object.fromEntries(ekranlar.map((dokun) => {
+    const s = sonuclar[dokun], kv = JSON.stringify(s.kv).replace(/\d{9,}|\d\d:\d\d:\d\d[.\d]*/g, "#"); // saat her oynatışta birkaç salise kayar
     return [dokun, { mesajlar: s.mesajlar, etkiler: s.etkiler, kv, hata: s.cokme || s.hatalar[0]?.mesaj || "", ...(izle && { kosan: s.kosan || {}, okunan: s.okunan || [] }) }];
   }));
+}
 
 /** Yamalı bot kaseti hatasız oynatıyor ve eskiden yaptığı her işi yapıyor mu? Sorunsuzsa "". */
 async function hataKaldiMi(klasor, kaset, tohumlar, once, dosyalar) {
