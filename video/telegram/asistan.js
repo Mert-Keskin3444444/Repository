@@ -25,13 +25,14 @@ import { sozluKonu } from "./istek.js";
 import { sahneIstegiUygula } from "./onizleme.js";
 import { hataYaz } from "./kaset.js";
 import { cfSor, groqSor } from "./model.js";
-import { ALANLAR, asamaYazisi, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
+import { ALANLAR, asamaYazisi, ayarlar as panelAyari, basariliMi, duzenlemeYaniti, hesap, kanalOku, kisa, nedeni, ortalama, sonVideolar, uretimOku, uretiyorMu, yuzde } from "./panel.js";
 import { ayarMetni, metindenAyar, komutKodu } from "./otopilot.js";
 import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
 import { gorselSozu } from "./ekran_yardim.js";
-import { defterMetni, onarimSozu } from "./onarim.js";
+import { defterim, defterMetni, isDurumu, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
+import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, ONAY_BEKLER, raporIstegi } from "./is_sozu.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
 import { basligiYenilenecek, ekranSorusu, gunCevabi, gunSorusu } from "./gun_sorusu.js";
 import { hatirlatmaKomutu, hatirlatmaParcasi } from "./hatirlat_sozu.js";
@@ -237,7 +238,7 @@ function durumMetni(d, dar = 0) {
     d.taslaklar.length ? `Senaryosu yazılan veya yazılmayı bekleyen (id konu): ${d.taslaklar.slice(0, 8).map(({ v, yaziliyor }) => `${v.kimlik} ${kisa(v.konu || "konusunu ben seçiyorum", sec(60, 40, 24, 24))}${yaziliyor ? " (şu an yazılıyor)" : ""}`).join("; ")}` : "",
     sonIstenen(d),
     "Son üretilenler (id videoId durum başlık):",
-    ...d.gecmis.slice(0, 8).map((k) => `${k.id} ${k.videoId || "-"} ${k.durum} ${kisa(k.baslik, sec(45, 28, 18, 18))}`),
+    ...d.gecmis.slice(0, 8).map((k, i) => `${k.id} ${k.videoId || "-"} ${k.durum} ${kisa(k.baslik, sec(45, 28, 18, 18))}${i ? "" : " (SON VİDEO)"}`),
     d.diziler.length ? `Diziler (id ad bölüm): ${d.diziler.slice(-8).map((x) => `${x.id} ${kisa(x.ad, sec(30, 24, 14, 14))} ${x.bolumler.length}`).join("; ")}` : "",
     d.plan.length ? `Zamanlanmış yayın: ${d.plan.slice(0, sec(20, 20, 10, 5)).map((p) => `${p.videoId} ${saat(p.ts)}`).join("; ")}` : "",
   ].filter(Boolean).join("\n");
@@ -364,7 +365,7 @@ async function videoBul(o, id) {
     .then((x) => x.json())
     .catch(() => null);
   const v = r?.items?.[0];
-  return v ? { ad: tirnak(v.snippet?.title), acik: v.status?.privacyStatus === "public" } : { hata: "Video YouTube'da bulunamadı." };
+  return v ? { ad: tirnak(v.snippet?.title), acik: v.status?.privacyStatus === "public", gizli: v.status?.privacyStatus === "private" } : { hata: "Video YouTube'da bulunamadı." };
 }
 
 // Küçük model değeri bazen Mert'in sözüyle yazıyor: "dikey", "4k".
@@ -863,8 +864,9 @@ const ISLER = {
   },
   gizle: {
     ne: "yayındaki videoyu gizliye alır (id: videoId)",
-    hazirla: async (o, v) => {
-      const r = await videoBul(o, v.id);
+    hazirla: async (o, v, d) => {
+      const r = await videoBul(o, v.id), plani = d.plan?.find((p) => p.videoId === v.id);
+      if (r.gizli) return { hata: `${r.ad} zaten gizli, kimse göremiyor.${plani ? ` Yalnız ${saat(plani.ts)} için yayın saati kurulu; istemiyorsan "yayın saatini iptal et" yaz.` : ""}` };
       return r.hata ? r : { metin: `🔒 Gizliye alınacak: ${r.ad}`, komut: `/yt_gizle ${v.id} evet`, onay: "🔒 Gizliye Al" };
     },
   },
@@ -902,7 +904,9 @@ const ISLER = {
       const ek = { ...ayarlari(v), ...tarzi(o, v), ...(cins ? { cins } : {}) };
       const sahne = Object.keys(ek).every((x) => SES_ALANI.includes(x)) && (await sahneAc(o, k, v));
       if (sahne) return sahne;
-      const metin = sesSozu(v) && Object.keys(ek).every((x) => SES_ALANI.includes(x)) ? "" : degisiklik(v);
+      const degisen = sesSozu(v) && Object.keys(ek).every((x) => SES_ALANI.includes(x)) ? "" : degisiklik(v);
+      // "Aynı videoyu bi daha yap ama daha iyi": neyin iyileşeceğini söylemedi, aynı senaryo yeniden çizilirse aynı video çıkar.
+      const iyisi = dahaIyi(degisen || (v.tekIs && v.yazi) || ""), metin = iyisi || degisen;
       const yalnizSes = !metin && (istek.length || sesSozu(v) || Object.keys(ek).length) && Object.keys(ek).every((x) => SES_ALANI.includes(x));
       // Yalnız sesi, müziği ya da altyazısı değişecek: görüntü boşuna yeniden çizilmesin
       if (yalnizSes && (!Object.keys(ek).length || (await cizmedenTusu(o, k.videoId)))) return cizmedenAc(o, k, v);
@@ -922,20 +926,20 @@ const ISLER = {
         };
       const ayar = ayarlari({ sure: eski.sure, kalite: eski.cozunurluk, bicim: eski.yayin_turu, altyazi: eski.altyazi });
       return {
-        metin: `🔁 ${tirnak(k.baslik)} isteğine göre yeniden yazılıyor${sureNotu(v)}`,
+        metin: `🔁 ${tirnak(k.baslik)} ${iyisi ? "aynı hikâye ve aynı kahramanla, daha güçlü anlatılarak" : "isteğine göre"} yeniden yazılıyor${sureNotu(v)}`,
         // Hikâyeye dokunmadıysa kahraman da aynı kalsın; fotoğraftaki kahraman (foto.js) hikâye değişse de aynıdır.
-        uzun: videoIstegi({ konu: eski.konu, tarz: eski.tarz, ...ayar, ...ek, istek: birlestir(eski.istek, metin).slice(-SOZ_HARF), karakter: !eski.foto && (metin || ek.tarz) ? "" : eski.karakter, foto: eski.foto }),
+        uzun: videoIstegi({ konu: eski.konu, tarz: eski.tarz, ...ayar, ...ek, istek: birlestir(eski.istek, metin).slice(-SOZ_HARF), karakter: !eski.foto && ((metin && !iyisi) || ek.tarz) ? "" : eski.karakter, foto: eski.foto }),
       };
     },
   },
   yukle_tekrar: {
     ne: "YouTube'a yüklenemeyen hazır videoyu yeniden yükler, pod açar (id: üretim kaydı)",
     hazirla: (o, v, d) => {
-      const k = d.gecmis.find((x) => x.id === String(v.id) && x.durum === "yuklenemedi");
+      const bekleyen = d.gecmis.filter((x) => x.durum === "yuklenemedi"), k = bekleyen.find((x) => x.id === String(v.id)) || bekleyen[0]; // "videoyu tekrar yükle": yüklenemeyenlerin en yenisi
       const n = d.kuyruk.length;
       // "Niye yüklenememiş" diye sorana önce nedeni söylenir, düğme arkasından gelir.
       const neden = k && /(?<![a-zA-ZÀ-ɏ])(?:ni[yç]e|neden|sebe[pb][a-zA-ZÀ-ɏ]*)(?![a-zA-ZÀ-ɏ])/iu.test(v.yazi || "") ? `Video hazır ama YouTube'a yüklenemedi${k.neden ? `: ${k.neden}` : d.yt?.kapali ? ", çünkü YouTube bağlı değil" : ". Nedenini o an yazmıştım, kaydımda durmuyor"}.\n\n` : "";
-      return k ? { metin: `${neden}📤 Pod açılacak ve ${n ? "önce bu video yüklenecek" : "yalnız yükleme tekrarlanacak"}: ${tirnak(k.baslik)}${n ? `\nSonra kuyruktaki ${n} iş üretilecek.` : ""}`, komut: `/yukle_tekrar ${k.id}`, onay: "📤 Podu Aç ve Yükle" } : { hata: "Yükleme bekleyen böyle bir video yok." };
+      return k ? { metin: `${neden}📤 Pod açılacak ve ${n ? "önce bu video yüklenecek" : "yalnız yükleme tekrarlanacak"}: ${tirnak(k.baslik)}${n ? `\nSonra kuyruktaki ${n} iş üretilecek.` : ""}`, komut: `/yukle_tekrar ${k.id}`, onay: "📤 Podu Aç ve Yükle" } : { hata: `YouTube'a yüklenemeyen video yok, bitenlerin hepsi yüklendi.${d.gecmis[0] ? ` Son video: ${tirnak(d.gecmis[0].baslik)}` : ""}` };
     },
   },
   bagla: {
@@ -1407,10 +1411,11 @@ export async function asistanYanitla(o, yazi) {
   // Benzerlikle bulunamayan ya da zayıf bulunan konuyu küçük model seçer. Yanıt gelmezse eldeki kalır.
   const konusuz = env.YETKI || d.kuyruk.some((k) => !k.yayin_ani) ? 0 : konusuzVideolar(metin, yayinOku); // kuyrukta saati yazılmamış video varsa söz onlar için olabilir
   const sonYanit = gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text, kodu = env.YETKI || gunluk || izleyen ? "" : kodTuru(metin) || (kodDevami(metin, sonYanit) ? "devam" : "");
-  const secilir = !env.YETKI && !kodu && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
+  const kisaIs = env.YETKI || env.YANITLANAN ? null : isSozu(d, metin, gecmis) || (await duzelme(d, metin, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, metin, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(metin, async () => (await panelAyari(o)).rapor));
+  const secilir = !env.YETKI && !kisaIs && !kodu && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
   // Dünyayı soran mesajda ("iPhone kaç para", "maç kaç kaç") aramayı kod yapar: küçük model aramadan fiyat uyduruyordu.
   // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).
-  const disaridan = !env.YETKI && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN), olcum = disaridan && (canliSoru(metin) || canliDevam(metin, onceki.findLast((m) => m.role === "user")?.content)), olculen = olcum ? await canliCevap(olcum) : "";
+  const disaridan = !env.YETKI && !kisaIs && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN), olcum = disaridan && (canliSoru(metin) || canliDevam(metin, onceki.findLast((m) => m.role === "user")?.content)), olculen = olcum ? await canliCevap(olcum) : "";
   const disari = disaridan && !olculen && disSoru(metin, disFiyat(metin));
   const secim = secilir && !disari && !olculen ? await konuSec(env, metin) : null, secilen = Boolean(secim?.length) && secim[0].karsilik !== bildigi[0]?.karsilik;
   if (secilen) bildigi = [...secim, ...bildigi.filter((x) => x.puan >= ZAYIF).slice(0, 1)]; // ikisi de olabilirse ikisi de yazılır, cümleyi yanıtlayan model seçer
@@ -1471,6 +1476,7 @@ export async function asistanYanitla(o, yazi) {
     for (const ham of liste.slice(0, IS_SINIRI)) {
       const { istek, kimlik, surum, karakter, foto, soz, onceki, yazilan, sahneler: _, yayin_ani: _y, yayinNotu: _n, ...v } = ham || {}; // iç alanlar, yapay zekâdan alınmaz
       if (v.id) v.id = ornekKimlik(d, v.id, metin);
+      if (!env.YANITLANAN) v.id = hangiVideo(d, v, metin, gecmis); // küçük model "son video" deyince listenin altındaki en eskisini seçiyor
       for (const x of ["konu", "metin"]) if (v[x]) v[x] = ornekSoz(v.is, v[x], metin);
       if (IS_DEGISTIREN.test(v.is)) v.id = isKimligi(d, v.id);
       if (yayin && [...SAATLI, "zamanla"].includes(v.is)) {
@@ -1526,6 +1532,20 @@ export async function asistanYanitla(o, yazi) {
     const takilan = d.gecmis.find((k) => k.durum === "yuklenemedi"), son = d.gecmis[0];
     if (!takilan) satirlar.push(`Kayıtlarımda YouTube'a yüklenemeyen video görünmüyor.${son ? ` Son biten video ${tirnak(son.baslik)}, durumunu Geçmiş'te görürsün: /gecmis` : ""}`);
     else await yap([{ is: "yukle_tekrar", id: takilan.id }]);
+    bitti = true;
+  } else if (kisaIs) {
+    const { yanit = "", not = "", isler = [], ekran = "", sil, kayit } = kisaIs, duzelir = !kayit || (await bul(o, kayit));
+    if (yanit) satirlar.push([yanit, kayit && (duzelir ? kisaIs.sec : kisaIs.bastan)].filter(Boolean).join(" "));
+    if (ekran) ekranlar.push(duzelir ? ekran : `/kayit ${kayit}`);
+    if (sil === null) satirlar.push("YouTube'a yüklenmiş bir videon yok, silinecek bir şey de yok.");
+    else if (sil) {
+      // Silinen video geri gelmez: bot silmez, gizlemeyi önerir.
+      const [gizlenmedi] = await yap([{ is: "gizle", id: sil.videoId }]), elle = `Tamamen silmeyi geri dönüşü olmadığı için sana bırakıyorum: https://studio.youtube.com/video/${sil.videoId}/edit`;
+      if (gizlenmedi) satirlar.push(gizlenmedi, elle);
+      else satirlar.unshift(`Videoyu gizliye alırsam kimse göremez. ${elle}\n`);
+    }
+    const hatalar = isler.length ? await yap(isler) : [];
+    satirlar.push(...hatalar, not);
     bitti = true;
   } else if (konusuz) {
     await yap(Array.from({ length: konusuz }, () => ({ is: "video_ekle" }))); // konuyu senaryo yazarı seçer, "hangi konu" diye sorulmaz
@@ -1649,7 +1669,7 @@ export async function asistanYanitla(o, yazi) {
     const kisi = { id: o.chatId };
     if (!a.SENARYO_YAZAN.test(e) || !(await a.yazaraVer(env, e, { message: { text: e, from: kisi, chat: kisi } }))) await a.runCommand(e, env, o.chatId, null);
   }
-  const not = [yanit, onaylar.length ? "(onay düğmesi gösterildi, henüz yapılmadı)" : "", ekranlar.length ? `(ekran açıldı: ${ekranlar.join(", ")})` : ""].filter(Boolean).join("\n");
+  const not = [yanit, onaylar.length ? ONAY_BEKLER : "", ekranlar.length ? `(ekran açıldı: ${ekranlar.join(", ")})` : ""].filter(Boolean).join("\n");
   await sohbeteYaz(not);
   if (!env.YETKI) await ogren(o, { metin, neden, isler: yapilan, onceki: gecmis.findLast((m) => m.role === "user" && basla - m.ts < 600000)?.parts?.[0]?.text }).catch(() => {});
   if (hemen && !(await a.yazaraVer(env, `asistan:${hemen.v.kimlik || yeniKimlik()}:${hemen.v.surum || 0}`, { asistan: hemen.v }))) await uzunIs(o, hemen.v, OMUR_MS - (Date.now() - basla));

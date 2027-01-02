@@ -115,13 +115,52 @@ test("para harcatan, silen, yayınlayan ve kapatan hiçbir iş düğmesiz çalı
     [{ is: "gizle", id: VID }, `/yt_gizle ${VID} evet`], [{ is: "ceviri", id: VID }, `/ceviri ${VID}`], [{ is: "yukle_tekrar", id: "g1" }, "/yukle_tekrar g1"],
     [{ is: "ayar", id: "yayin_modu", deger: "auto" }, "/yayin_mod auto"], [{ is: "yt_duzenle", id: VID, alan: "baslik", metin: "Yeni" }, /^\/asistan_yap /],
   ]) {
-    const b = kur({ pods: [pod], kv: { uret_kuyruk: [is("a1"), is("a2")], uretim_gecmis: gecmis }, yanitlar: [yap(v)] });
+    const b = kur({ pods: [pod], kv: { uret_kuyruk: [is("a1"), is("a2")], uretim_gecmis: gecmis }, yanitlar: [yap(v)], acik: v.is === "gizle" });
     await b.yaz("şunu bi hallediversene kanka artık");
     assert.ok(b.zararsiz(), v.is);
     assert.equal(b.kuyruk().length, 2, v.is);
     assert.ok(!b.store.has("yt_upload_mode") && !b.store.has("otofabrika_mode") && !b.store.has("yayin_plani") && !b.store.has("otopilot"), v.is);
     assert.ok(b.dugmeler().some((d) => (komut instanceof RegExp ? komut.test(d) : d === komut)), `${v.is}: ${b.dugmeler()}`);
   }
+});
+
+test("2 Ocak sınavı: son video en yenisidir, başlamayan düzeltmeye düzeldi denmez, vazgeçilen iş çalışmaz", async () => {
+  const k = (id, durum, i) => ({ id, baslik: `Video ${id}`, durum, videoId: `${id}aaaaaaaaaaa`.slice(0, 11), tur: "short", sure: 10, res: "720p60", dk: 20, usd: 0.2, ts: Date.now() - i * 5 * 3600000 });
+  const kv = { uretim_gecmis: [k("g0", "yayinda", 1), k("g1", "onay", 2), k("g4", "yayinda", 5)], uret_kuyruk: [is("a3")] };
+  // Küçük model son video diye listenin altındaki en eskisini seçiyor.
+  let b = kur({ kv, yanitlar: [yap({ is: "sorun_bildir", id: "g4", deger: "ses" })] });
+  await b.yaz("son videonun sesi kötü");
+  assert.match(b.metinler(), /Video g0/);
+  assert.match(b.kayit.ai[0].messages[1].content, /g0 g0a+ yayinda Video g0 \(SON VİDEO\)/);
+  b.kayit.tg.length = 0;
+  await b.yaz("düzeldi mi");
+  assert.match(b.metinler(), /^Hayır, "Video g0" daha düzelmedi: .*baştan üretilerek düzelir\./);
+  assert.equal(b.kayit.ai.length, 1, "yapay zekâya sorulmaz");
+  // Silme istenince gizlemeyi önerir, vazgeçince hiçbir düğme çıkmaz
+  b = kur({ kv, acik: true });
+  await b.yaz("son videoyu sil");
+  assert.match(b.metinler(), /gizliye alırsam kimse göremez[^]*studio\.youtube\.com\/video\/g0a/);
+  assert.ok(b.dugmeler().includes("/yt_gizle g0aaaaaaaaa evet"), String(b.dugmeler()));
+  b.kayit.tg.length = 0;
+  await b.yaz("vazgeçtim silme");
+  assert.match(b.metinler(), /^Tamam, vazgeçtik/);
+  assert.ok(!b.dugmeler().length && b.kuyruk().length === 1 && b.zararsiz() && !b.kayit.ai.length);
+  b = kur({ kv });
+  await b.yaz("son videoyu sil");
+  assert.match(b.metinler(), /zaten gizli, kimse göremiyor/);
+  // Yüklenemeyen yoksa bunu söyler, pod düğmesi çıkarmaz
+  await b.yaz("videoyu tekrar yükle");
+  assert.match(b.metinler(), /yüklenemeyen video yok, bitenlerin hepsi yüklendi\. Son video: "Video g0"/);
+  assert.ok(!b.dugmeler().some((d) => d.startsWith("/yukle_tekrar")) && !b.kayit.ai.length);
+});
+
+test("aynı videoyu daha iyi yap sözü senaryoyu güçlendirir, kahraman aynı kalır", async () => {
+  const eski = is("g0", { konu: "Sisli ormanda fener arayan robot", karakter: "A copper robot with one amber eye", istek: "fener arayan robot" });
+  const b = kur({ kv: { uretim_gecmis: [{ id: "g0", baslik: "Robot", durum: "onay", videoId: VID, ts: Date.now() - 3600000 }], "is_yedek:g0": eski }, yanitlar: [yap({ is: "yeniden_uret", id: "g0" })] });
+  await b.yaz("aynı videoyu bi daha yap ama daha iyi");
+  assert.match(b.metinler(), /"Robot" aynı hikâye ve aynı kahramanla, daha güçlü anlatılarak yeniden yazılıyor/);
+  assert.ok(b.kayit.senaryo.some((x) => x.includes("anlatımı güçlensin")), "istek senariste gitmedi");
+  assert.ok(b.kayit.senaryo.some((x) => x.includes("copper robot")), "kahraman korunmadı");
 });
 
 test("düğmede yapay zekânın değil YouTube'un ve kuyruğun söylediği başlık yazar", async () => {

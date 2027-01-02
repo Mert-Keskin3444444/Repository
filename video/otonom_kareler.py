@@ -82,7 +82,7 @@ ANATOMI = ("Anatomically correct body exactly as this species exists in nature, 
 # Robotta, oyuncakta ve heykelde ANATOMI insan bedeni çağırıyordu: "small round robot" bacaklı, uzun boylu bir insan gibi çizildi, bu
 # cümleyle aynı tohumda küçük ve yuvarlak çıktı (24 Aralık denemesi). Cümle hiçbir parçanın adını anmaz, andığı parça çiziliyor.
 MAKINE = "The body is built exactly as described: the same overall shape and size, the same number of parts, each part in its own place."
-MAKINELER = re.compile(r"\b(?:robots?|automaton|drone|machine|mechanical|clockwork|wind-?up|toy|statue|doll|puppet|scarecrow|snowman|gingerbread|nutcracker|marionette|mannequin|figurine|"
+MAKINELER = re.compile(r"\b(?:robots?|automaton|drone|(?-i:rover)|space\s+probe|machine|mechanical|clockwork|wind-?up|toy|statue|doll|puppet|scarecrow|snowman|gingerbread|nutcracker|marionette|mannequin|figurine|"
                        r"chess\s+(?:king|queen|knight|bishop|rook|pawn|piece))\b", re.I)
 # "One glowing amber eye" yazan robota iki göz çizildi; yeri söylenince iki tarifte de tek göz çıktı
 TEK_GOZ = re.compile(r"\b(?:one single|a single|one)((?:\s+(?!(?:eye|and|or|with|of|on|over|in|into|to|at|from|under|near|across|its|his|her|the|an?)\b)[\w-]+){0,5})\s+eye\b"
@@ -740,6 +740,10 @@ _KISI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!
                         r"children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats)(?:\s+(?:button|carry|hold|walk|danc|wait|look|listen|read|open|sleep|pray|greet|say|tell|teach|feed|comfort|count|climb|play|cross|hid|search|wash|dress|tuck|sign|conduct|plant|rock|bath)\w*ing\b"
                         r"(?:(?!\s+(?:and|while|as|but|then|until|before|when)\b)[^,.;!?])*)?)\b(?=\s*[,.;!?]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
 
+# "with the mallet over his shoulder like a soldier's musket" (tersanedeki çocuk, 2 Ocak): asker çiziliyor, kişi ve el soruları düşüyordu
+_KISININ_ESYASI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\bshaped)(?<!\bsounds),?\s+(?:just\s+|almost\s+)?like\s+(?:an?|the)\s+(?:[a-z]+\s+)?(?:soldier|king|queen|knight|general|conductor|priest|sailor|pirate|hunter|warrior|ghost|mother|father|"
+                             r"giant|dancer|surgeon|doctor|thief|bride|magician|wizard|witch|drummer|shepherd|boxer|cowboy|monk|sultan|emperor)['’]s\s+(?:[a-z]+\s+)?[a-z]+(?=\s*[,.;!]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
+
 
 # "The gap between the houses is wider than a man" (damdan dama atlayan genç, 2 Ocak): ölçü diye anılan kişi başkası sanılıyor, kişi ve el soruları düşüyordu
 _KISI_KADAR = re.compile(r"(?P<fiil>\b(?:is|are|was|were|looks?|seems?))?(?P<virgul>,)?\s+(?:(?:much|far|even|a\s+little|no|not|almost|nearly|about)\s+)?(?:(?P<sifat>wid|broad|long|deep|high|thick|heavi|tall|bigg|larg)er\s+than|as\s+"
@@ -764,7 +768,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
         metin = kalip.sub(yerine, metin)
     # "covered in dust, laughing like children" (kurtarılan mağaracı, 2 Ocak): benzetmedeki çocuklar kareye çiziliyor, kişi sorusu da düşüyordu
     # "He throws his head back and laughs like a little boy": altmışlık kel hademe saçlı, bıyıksız, çocuk boyunda çizildi; "like a sword", "like a cat" ise kareyi bozmadı (6 prova çizimi, 2 Ocak)
-    metin = _KISI_GIBI.sub("", metin)
+    metin = _KISININ_ESYASI.sub("", _KISI_GIBI.sub("", metin))
 
     def olcu(m: re.Match) -> str:
         sifat = {"bigg": "huge", "big": "huge", "larg": "huge", "large": "huge", "heavi": "very heavy", "wid": "very wide"}.get((m["sifat"] or m["sif"]).lower(), f"very {(m['sifat'] or m['sif']).lower()}")
@@ -5433,6 +5437,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             olcek = f"The {_ad(bas)} are seen from behind at a three-quarter angle{', the second character from the front' if ikinci else ''}."
         ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
                       ozel, flags=re.I)
+        if ikinci and ekrandaki(ozel, ikinci):          # "the side of her face in the foreground" görüntülü aramada kadını ikiye katlıyordu: aynı tohumda sözle iki, sözsüz bir kadın çizildi (2 Ocak)
+            ozel = re.sub(r",\s+the side of (?:his|her|its|their) (?:face|head) in the foreground\b", "", ozel)
     from otonom_denetci import _insan
 
     giyinik = bas, ozel, ikinci         # el değiştiren şapka tariften düşünce "each only in his own clothes" yazılıyordu
