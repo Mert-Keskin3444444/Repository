@@ -541,13 +541,14 @@ test("denemeler: karnenin saat önerisi yalnız Mert'in kaydına yazılır, dene
   }));
 
 const YOK = [400, "There are no longer any instances available with the requested specifications."];
-test("denemeler: boş H100 yokken hak yanmaz, saatinin sonuna kadar yarım saatte bir denenir; saati geçen deneme Mert'in poduna kalmaz", () =>
+test("denemeler: boş A40 yokken hak yanmaz, saatinin sonuna kadar 15 dakikada bir denenir; saati geçen deneme Mert'in poduna kalmaz", () =>
   saatle(async (ilerlet) => {
     const tur = async (b, n) => { for (let i = 0; i < n; i++) { ilerlet(15 * DK); await b.zaman(); } };
     const runpod = { hata: { ac: YOK } }, b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 } }, runpod });
     await tur(b, 20); // 13:50
     assert.deepEqual([b.json("otopilot_deneme").acilis, b.haberler().length, b.store.has("pod_bekliyor")], [0, 1, false]);
-    assert.match(b.haberler()[0], /Deneme videosu için pod henüz açılamadı, yarım saatte bir/);
+    assert.match(b.haberler()[0], /Deneme videosu için boş A40 yok, 15 dakikada bir/);
+    assert.equal(b.acilan(), 20, "her turda bir istek");
     delete runpod.hata; // kart boşaldı
     const once = b.acilan();
     await tur(b, 3);

@@ -21,6 +21,7 @@ const GUN = 24 * SAAT;
 const TUR_MS = SAAT / 4; // zamanlayıcının aralığı
 const PENCERE = 6 * SAAT; // seçilen saatten sonra bu kadar içinde başlayamadıysa o saatin üretimi yapılmaz
 const ARA_MS = 25 * 60000; // boş GPU yoksa yeniden deneme arası; zamanlayıcı 15 dakikada bir çalışır
+const BOS_ARA_MS = 10 * 60000; // deneme boş kartı her turda arar: A40 az bulunuyor (2 Ocak 2027: bir saat arayla bir "az", bir "yok")
 const EN_COK_DENEME = 4;
 const YEDEK_IS = 2; // aralıksız üretimde pod açıkken sırada bekleyen video: pod arada kapanıp açılmaz, "Durdur" da en çok bunu iptal eder
 const MOLA_BITIS = 8; // gece molası 00:00-08:00
@@ -469,7 +470,8 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   if (acikPod > 0 && kalan >= YEDEK_IS) return;
   let [kuyruk, gecmis, harcama] = await Promise.all([a.kuyrukOku(env), gecmisOku(o), oku(o, "pod_harcama")]);
   if (!acikPod && d.deneme) {
-    if (simdi - d.son < ARA_MS || (await a.yazarDurumu(env, "fabrika")).suruyor) return;
+    const bosKartYok = ayar.deneme && d.acilamadi && /boş \S+ yok/.test(d.neden); // kesin ret: açılmış olabilecek bir pod yok, hemen yeniden sorulur
+    if (simdi - d.son < (bosKartYok ? BOS_ARA_MS : ARA_MS) || (await a.yazarDurumu(env, "fabrika")).suruyor) return;
     // Yazar podu senaryo bitince açar: hazır senaryo hâlâ duruyorsa pod onu hiç almamıştır. Denemenin tek işi podda sıfıra iner: duruyorsa ya pod açılmamış ya da senaryo yazılamamıştır.
     const hazir = await a.kvGet(env, "otofabrika_hazir");
     const alinmadi = kalan > 0 && (hazir || ayar.deneme);
@@ -559,7 +561,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   if (acilmadi) await kaydet({ ...sonra, acilamadi: true, neden: String(pod.not).split("\n")[0].replace(/[<>&]/g, " ").slice(0, 200) });
   if ((deneme > 1 && !(ayar.deneme && d.acilamadi && !acilmadi)) || (!ayar.haber && !acilmadi) || (araliksiz && !acilmadi && d.verilen > 0)) return; // her denemede ve her partide aynı haber gelmesin
   const adet = kuyruk.length + yeni;
-  if (ayar.deneme) return haber(o, [acilmadi ? "🧪 Deneme videosu için pod henüz açılamadı, yarım saatte bir yeniden deneyeceğim." : `🧪 Günün ${sonra.verilen}. deneme videosu başladı (günde en çok ${DENEME_HAK}).`], [[dugme("🛑 Denemeleri Durdur", "/otopilot kapat", "danger")]]);
+  if (ayar.deneme) return haber(o, [acilmadi ? `🧪 Deneme videosu için ${pod.bosYok ? `boş ${KART_ADI} yok, 15 dakikada bir` : "pod henüz açılamadı, yarım saatte bir"} yeniden deneyeceğim.` : `🧪 Günün ${sonra.verilen}. deneme videosu başladı (günde en çok ${DENEME_HAK}).`], [[dugme("🛑 Denemeleri Durdur", "/otopilot kapat", "danger")]]);
   await haber(
     o,
     [

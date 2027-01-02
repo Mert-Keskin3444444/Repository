@@ -212,7 +212,7 @@ async function uretimPoduDene(env, ikinci = false, bekle = false) {
   }
   const { pod, hata, bosYok, belirsiz } = await yeniPodOlustur(env);
   if (pod?.id) return { ok: true, not: `🟢 Yeni ${KART_ADI} pod açıldı: ${pod.name} (${pod.id})` };
-  if (!bosYok || !bekle || !(await uretilecekVar(env))) return { ok: false, belirsiz, not: `⏳ ${KART_ADI} açılamadı: ${hata}` };
+  if (!bosYok || !bekle || !(await uretilecekVar(env))) return { ok: false, belirsiz, bosYok, not: `⏳ ${KART_ADI} açılamadı: ${hata}` };
   await beklemeyeAl(env, kvGet, ikinci);
   return { ok: false, bekliyor: true, not: BEKLEME_SOZU };
 }
