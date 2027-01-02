@@ -248,6 +248,38 @@ test("deneme podu açıkken üretim başladı denmez; ikinci pod yalnız kendi d
   assert.equal(f.acti(), true);
 });
 
+test("Mert'in başka projesinin 7/24 açık podu üretimi durdurmaz, alarm verdirmez, botla kapanmaz", async () => {
+  const proje = { id: "tzw500ubvjflyj", name: "experimental_jade_smelt", desiredStatus: "RUNNING", costPerHr: 0.06 };
+  const is = { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) };
+  const uret = kur({ pods: [proje], kv: is });
+  await uret.dokun("/uret_baslat"); // 15:00 denemesi de bu yoldan açılır
+  assert.match(uret.son().text, /^🟢 Yeni H100 pod açıldı/);
+
+  const b = kur({ pods: [proje], kv: { "pod_ilk:tzw500ubvjflyj": String(Date.now() - 9 * 3600000) } });
+  await worker.scheduled({}, b.env);
+  await worker.scheduled({}, b.env);
+  assert.ok(!b.kayit.tg.some((m) => /AÇIK POD ALARMI|experimental_jade_smelt/.test(m.text || "")));
+  for (const komut of ["/hepsinikapat", "/kapat"]) {
+    await b.dokun(komut);
+    assert.match(b.son().text, /Zaten çalışan pod yok/, komut);
+  }
+  await b.dokun("/podlar");
+  assert.match(b.son().text, /0\/0 açık[\s\S]*experimental_jade_smelt[\s\S]*Başka projenin podu/);
+  assert.ok(!dugmeler(b.son()).some((d) => d.callback_data?.includes(proje.id)));
+  await b.dokun("/sil_liste");
+  assert.ok(!dugmeler(b.son()).some((d) => d.callback_data?.includes(proje.id)));
+  await b.dokun("/panel");
+  assert.match(b.son().text, /Pod: ⚪ kapalı/);
+  await b.dokun("/video_durum");
+  assert.match(b.son().text, /KAPALI/);
+  await b.dokun(`/kapat ${proje.id}`); // sohbette kalmış eski düğme
+  assert.match(b.son().text, /başka projenin podu[\s\S]*Yine de kapatayım mı/);
+  const durduran = () => b.kayit.runpod.filter((g) => /action|stop|terminate/i.test(`${g.islem} ${g.yol || ""} ${g.query || ""}`));
+  assert.deepEqual(durduran(), []);
+  await b.dokun(`/kapat ${proje.id} evet`); // yalnız Mert açıkça onaylarsa
+  assert.equal(durduran().length > 0, true);
+});
+
 test("başka adla açılan üretim podu nabzından tanınır, yanında ikinci pod açılmaz", async () => {
   const b = kur({ pods: [{ id: "elle1", name: "reymantis", desiredStatus: "RUNNING" }], kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]), "pod_nabiz:elle1": String(Date.now() - 60000) } });
   await b.dokun("/uret_baslat ikinci");

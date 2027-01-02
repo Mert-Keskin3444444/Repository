@@ -636,7 +636,7 @@ test("yakın planı olmayan kısa video sinema kurgusu gibi gösterilmez; süre 
 
 test("açık podun canlı yükü tek tek okunur, kapalı pod sorulmaz; pod gizli anahtarları ekrana ve kayda çıkmaz", async () => {
   const acik = { id: "p1", name: "mert-engine-a40-auto", desiredStatus: "RUNNING", runtime: { uptimeInSeconds: 7200, gpus: [{ gpuUtilPercent: 97, memoryUtilPercent: 81 }] } };
-  const b = kur({ pods: [acik, { id: "p2", name: "eski", desiredStatus: "EXITED" }] });
+  const b = kur({ pods: [acik, { id: "p2", name: "mert-eski", desiredStatus: "EXITED" }] });
   await b.dokun("/podlar");
   assert.match(b.son().text, /1\/2 açık[\s\S]*2\.0 saat açık[\s\S]*%97 • VRAM %81/);
   assert.deepEqual([...new Set(b.kayit.runpod.filter((g) => g.yol.startsWith("/v2/pods/")).map((g) => g.id))], ["p1"]);
