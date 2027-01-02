@@ -1914,7 +1914,7 @@ def yerinde_anlam(metin: str) -> str:
             if (m := re.match(r"(He|She|The\s+[a-z]+(?:\s+[a-z]+)?)\s+(goes|jumps|dives|wades|steps)\s+in(?=\.)", x)) and (su := next((k[1] for z in reversed(c[:n]) if _olay_mi(z, ortak) and (k := re.search(r"\b(?:in|into|across|on)\s+the\s+(?:[a-z]+\s+)?(river|lake|sea|water|stream|pool|canal|pond)\b", z))), "")):
                 x = f"{m[1]} {'wades' if m[2] == 'goes' else m[2]} into the {su}{x[m.end():]}"
             x = re.sub(r"\b(goes|is|pulls|stands)\s+(tight|taut|stiff)\s+as\s+an?\s+[a-z]+(?=[.,])", r"\1 \2", x)
-            if re.search(r"\b(?:notebook|diary|journal|ledger|logbook|letter|manuscript|book)$", ad or "") and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", x):
+            if re.search(r"\b(?:notebook|diary|journal|ledger|logbook|letter|manuscript|book)$", ad or "") and not (ad.endswith("letter") and re.search(r"\b(?:metal|lead|iron|brass|bronze|wooden|block|type|tile)\b", tarif)) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", x):
                 y = re.sub(r"\b(reads|rereads|underlines|crosses\s+out)\s+the\s+((?:last|first|same|next)\s+)?(line|word|sentence|page|number|name)\b(?!\s+(?:of|in|on)\b|['’-])", rf"\1 the \2\3 in the {ad}", x)
                 x, gelen = y, gelen or y != x
             x = re.sub(r"\bone\s+star\s+is\s+where\s+no\s+star\s+should\s+be(?=\.)", "one star shines much brighter than all the rest", x)
@@ -2078,6 +2078,13 @@ def yerinde_anlam(metin: str) -> str:
             if s and (m := re.search(r"\blowers\s+the\s+([a-z]+)\s+on\s+(his|her|the|a)\s+((?:long\s+|leather\s+)?(?:belt|rope|cord|string|strap)),\s+and\s+it\s+comes\s+(?:up|back)\s+(dripping|full|heavy)(?=\.)", x)) and (
                     k := re.search(r"\b(well|hole|cistern|shaft|pit)\b", " ".join(z for z in sahneler[s - 1] if _olay_mi(z, ortak)))):
                 x = f"{x[:m.start()]}pulls the dripping {m[1]} up out of the {k[1]} on the end of {m[2]} {m[3]}{x[m.end():]}"
+            # 263. tur: "clutching the small carved horse" (Truva: kapıdaki dev at ile avuçtaki at karışıyordu), "presses her ear against the giant wooden leg", "heaves it over his own head" (64'te Roma: kova başına geçiyordu)
+            if m := re.search(r"\b([a-z]+)\s+(?:figure|figurine|toy|carving)$", ad):
+                y = re.sub(rf"\b(the|The|his|her)\s+(?:(?:small|little|tiny|carved|wooden|painted)\s+)+{m[1]}\b(?!\s+(?:figure|figurine|toy|carving|is|was)\b|['’-])", rf"\1 small {ad}", x)
+                x, gelen = y, gelen or y != x
+            if re.search(r"\bgiant\s+wooden\s+(?:leg|hoof|foot|belly|neck)\b", x) and (m := re.search(r"\b(?:enormous|giant|huge|towering|great|colossal)\s+wooden\s+(horse|bull|elephant|dragon|bird)\b", " ".join(z for w in sahneler[:s + 1] for z in w))):
+                x = re.sub(r"\bthe\s+giant\s+wooden\s+(leg|hoof|foot|belly|neck)\b", rf"the \1 of the giant wooden {m[1]}", x, count=1)
+            x = re.sub(r"\b((?:plunges|dips|dunks|sinks|lowers)\s+the\s+(?:bucket|pail|jug|pot)\s+(?:into|in)\s+the\s+[a-z]+)\s+and\s+(?:heaves|lifts|tips|empties|dumps|pours|upends|raises)\s+it\s+over\s+(his|her)\s+own\s+head\b", r"\1 and pours the water from it over \2 own head", x)
             # 262. tur: "A drop of gold gathers at the tip" (altınla onarılan kâse): fırçanın ucu; "kneels beside the finished bow" (kayıkhane): yay değil kayığın burnu
             if re.search(r"\b(?:at|on|from|off)\s+the\s+tip(?=\s+and\b|[.,])", x) and (m := re.search(r"\b(?:with|dips|lifts|holds|raises|takes)\s+(?:a|an|the|his|her)\s+(?:[a-z]+\s+){0,2}?(brush|pen|quill|needle|pipette)\b", " ".join(c[:n]))):
                 x = re.sub(r"\b((?:at|on|from|off)\s+the\s+tip)(?=\s+and\b|[.,])", rf"\1 of the {m[1]}", x, count=1)
@@ -3289,6 +3296,8 @@ def tam_adiyla(metin: str) -> str:
     olay = " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak))
     oteki = " ".join([*ortak, sahneler[0][0], *yanlar, *yanlar.values()]).replace(tarif, "")
     oteki = re.sub(r"\b(?:violin|viola|cello|fiddle)\s+bows?\b", "", oteki, flags=re.I) if yay else oteki          # "A narrow violin bow workshop"
+    if harf:          # "racks of metal letters in the middle ... He slots the last letter into the wooden frame" (Gutenberg, 263. tur)
+        olay, oteki = (re.sub(r"\b(?:metal|lead|black|iron|wooden|brass|tiny)\s+letters\b", "", y, flags=re.I) for y in (olay, oteki))
     if re.search(rf"\b{re.escape(bas)}s?\b", oteki, re.I) or re.search(rf"\b(?:an?|another|real|living|other|two|three|his|her|its|their)\s+(?:(?!(?:{onu})\b)[a-z-]+\s+)?{re.escape(bas)}s?\b|\b{re.escape(bas)}s\b", olay, re.I):
         return metin
     kuyruk = ad.split()[-1] if yapma and ad.lower().startswith(f"{bas.lower()} ") else ""          # "the cat statue" ikinci kez uzatılmaz

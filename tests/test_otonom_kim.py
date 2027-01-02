@@ -4392,3 +4392,25 @@ def test_el_rendesi_kayigin_burnu_ve_kahramanin_avucu():
     assert "drinking from the elderly woman's cupped hands as the child" in b
     han = ("A man in his early forties, stocky build, shaved head, wearing a bright red wool vest and leather ankle boots. An old caravanserai courtyard has stone arches on the left and a massive wooden gate on the right.")
     assert "Thick sand blows through the air." in film(han, "He ties a rope. The sandstorm howls through the narrowing gap.", "He sits down.")[0]
+
+
+def test_avuctaki_tahta_at_pisen_ekmek_ve_basa_dokulen_kova():
+    def film(dunya, *sahneler):
+        return [x.split(dunya)[-1] for x in cizilir(" ||| ".join(f"{dunya} {x}" for x in sahneler)).split(" ||| ")]
+    truva = ("A girl of about twelve, slight build, long dark braid, wearing a plain cream linen dress. The harbor wall of Troy has massive stone ramparts on the left and a wooden gate in the middle. Second character: the old guard, a stooped man in his late sixties with a gray beard, wearing a "
+             "leather breastplate. Third character: the brother, a boy of six with curly hair, wearing a short brown tunic.")
+    at = "Key object: the wooden horse figure, a small carved wooden horse that fits in one palm."
+    a, b = cizilir(f"{truva} She points at the enormous wooden horse beyond the open gate, while her little brother hides behind her shawl, clutching the small carved horse. ||| {truva} {at} She presses her ear against the giant wooden leg as the old guard lifts his spear. Inside the belly something metallic clinks. "
+                   "The boy drops his little horse in the sand.").split(" ||| ")
+    assert "at the enormous wooden horse beyond" in a and "clutching the small wooden horse figure." in a and "Key object: the wooden horse figure" in a
+    assert "against the leg of the giant wooden horse as" in b and "clinks" not in b and "drops his small wooden horse figure in the sand" in b
+    roma = ("An old man in his late seventies, short, bald head, wearing a coarse gray tunic and worn sandals. The crowded streets of Rome in 64 AD have tall wooden houses on the left and a stone fountain in the middle. Key object: the bucket, a wooden bucket with an iron handle.")
+    assert "plunges the bucket into the fountain and pours the water from it over his own head, drenching his cloak" in film(roma, "He plunges the bucket into the fountain and heaves it over his own head, drenching his cloak.", "He sits down.")[0]
+    firin = "A man in his mid-thirties, sturdy build, trimmed mustache, wearing a deep teal apron over a white shirt and black shoes. A small old bakery kitchen has a stone oven on the left and a flour-covered wooden table in the middle. Key object: the dough, a round loaf of raw dough with a heart scored into its top."
+    metin = cizilir(f"{firin} He folds the soft dough over itself on the floured table. ||| {firin} He wraps the golden loaf in a white cloth, steam curling up over his face.")
+    assert "wraps the golden loaf in a white cloth" in metin and "raw dough" in metin.split(" ||| ")[0] and "raw dough" not in metin.split(" ||| ")[1] and "~" not in metin
+    usta = ("A boy of ten, thin build, brown hair cut in a bowl shape, wearing a patched dark green wool tunic. The workshop of Johannes Gutenberg in Mainz in 1450 has a large wooden printing press on the left and racks of metal letters in the middle. Second character: the monk, an old man with a shaved crown, "
+            "wearing a brown wool habit. Key object: the letter, a tiny metal letter block.")
+    a, b = film(usta, "He slots the last letter into the wooden frame. Ink gleams on the rows of metal letters.", "The monk reads the first line aloud, his hands clasped tightly.")
+    assert "slots the last metal letter block into the wooden frame" in a and "reads the first line aloud" in b
+    assert "Dust flies up from under their feet." in cizilir(f"{roma} He runs. Dust explodes from under their feet. ||| {roma} He sits down.")
