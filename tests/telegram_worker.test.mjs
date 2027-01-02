@@ -1757,6 +1757,8 @@ test("havada veya su altında geçen sahne kendi yerini ister; ana nesne dunya v
   assert.match((await uret(dusus(""))).son, /havada veya su altında/);
   assert.doesNotMatch((await uret(dusus("Elsewhere, in open air between the glass towers"))).son, /havada/);
   assert.doesNotMatch((await uret(dusus("", "Open air high above a dense city between two glass towers, warm amber light and deep green shadows"))).son, /havada/);
+  // Ağırlıksız odada süzülmek yerinde olmaktır (327. deneme).
+  assert.doesNotMatch((await uret((p) => { p.dunya = "Interior of a space station, white walls with metal handholds on the left, a round window on the right, soft amber light"; p.sahneler[1].prompt = `It hangs in the air beside the window. ${p.sahneler[1].prompt}`; })).son, /havada/);
   assert.doesNotMatch((await uret((p) => { p.sahneler[1].prompt = `It falls to its knees as rain falls past the lantern. ${p.sahneler[1].prompt}`; })).son, /⚠️/);
   const atla = (metin) => uret((p) => { p.sahneler[1].prompt = `${metin} ${p.sahneler[1].prompt}`; });
   assert.doesNotMatch((await atla("It jumps off the bench and runs.")).son, /havada/);

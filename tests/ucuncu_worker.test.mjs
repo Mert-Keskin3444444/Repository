@@ -796,7 +796,59 @@ test("yalnız resimde görünen kişi, resmin tarifinde kendi yüzü ve giysisiy
   assert.match(film({}), /portrait of an older man with salt-and-pepper beard wearing a large white silk turban and a gold-embroidered crimson kaftan/);
   assert.match(film({}, "The sultan steps into the room and looks at the canvas."), /portrait of a man/);
   assert.match(film({ nesne: { ...tuval, tarif: tuval.tarif.replace("a man", "a woman") } }), /portrait of a woman/);
+  // Fotoğrafta kimin olduğu yalnız sahnede yazılıysa tarife geçer; iki ayrı kişi anılıyorsa dokunulmaz (326. deneme).
+  const foto = { ad: "the old photograph", tarif: "A palm-sized rectangular paper with curled, yellowed edges and a faded sepia tone." };
+  const fotolu = (son) => film({ ikinci: null, nesne: foto, sahneler: ["She holds the old photograph against her chest.", "She lowers the old photograph with trembling hands.", son].map((x, i) => ({ yer: "", prompt: `${x} ${DEVAMI.replace("the linen", "it")}`, ara: "", seslendirme: SOZLER[i] })) });
+  assert.match(fotolu("She looks up from the old photograph, and the stranger mirrors the man in the picture."), /Key object: the old photograph, [^.]*faded sepia tone, showing a man/);
+  assert.doesNotMatch(fotolu("She presses the old photograph to her chest."), /showing a/);
   const istek = (olay) => goruntuIstegi("köy", { kurgu: { kahraman: "ressam kız" }, sahneler: [{ olay, seslendirme: "x" }, { olay: "Kız güler.", seslendirme: "y" }, { olay: "Kız gider.", seslendirme: "z" }] }, TARZLAR.sinematik, { sahneSayisi: 3 });
   for (const x of ["Kız padişahın resmini yapar.", "Adam boynundaki eski fotoğrafa bakar.", "Çocuk tablodaki kadına gülümser."]) assert.match(istek(x), /kimi gösterdiğini söyler/, x);
   for (const x of ["Fotoğrafçı tepeye tırmanır.", "Kız fotoğraf makinesini kırar.", "Resmi kıyafetli adam koşar."]) assert.doesNotMatch(istek(x), /kimi gösterdiğini söyler/, x);
+});
+
+test("çekimdeki 'both of them' kahramanla o sahnede tanınan yan kişidir; üçüncü kişi sahneye eklenmez (denetim, 2 Ocak)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const hasta = { ad: "the patient", tarif: "an old man of about eighty, thin white hair, wearing a hospital gown and striped socks" }, cerrah = { ad: "the surgeon", tarif: "a tall man of about fifty, grey hair, wearing green scrubs and a surgical cap" };
+  bak("A woman of thirty-one with black curly hair, wearing a white nurse uniform", [hasta, cerrah], {
+    "The old man rolls his drip stand down the corridor. She takes his hand. A medium wide shot captures both of them, slowly pushing in.": "2",
+    "The surgeon pulls off his cap. She laughs. A medium shot holds the two of them, handheld.": "3",
+    "The surgeon claps for the patient. A medium wide shot captures both of them, slowly pushing in.": "23",
+    "She hugs both of them. A medium wide shot, slowly pushing in.": "23",
+  });
+  const porsuk = { ad: "the badger", tarif: "a big badger with a white stripe and round spectacles" }, bocek = { ad: "the firefly", tarif: "a tiny firefly with a bright yellow light" };
+  bak("A hedgehog, small and round, with brown spines and a wet black nose", [porsuk, bocek], { "The badger comes out with a leaf on his head. A medium wide shot captures both of them, handheld.": "2", "The firefly blinks in the lantern. The badger bows.": "23" });
+});
+
+test("adı anılmayan kurt, trol, canavar ve yavru fil sahnede tanınır; dalga, gemi, rüya ve başka hayvan sayılmaz (denetimin 144 ve 146. turu)", () => {
+  const COCUK = "A boy of nine, small, freckles, messy blond hair, wearing blue pajamas";
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const kurt = { ad: "the wolf", tarif: "a gaunt grey wolf with a limp and yellow eyes" }, canavar = { ad: "the monster", tarif: "a round shaggy purple monster with two small horns and big yellow eyes" };
+  const yamak = { ad: "the squire", tarif: "a freckled boy of thirteen with red hair, wearing a padded brown jacket and green hose" }, trol = { ad: "the troll", tarif: "a huge moss-covered troll with one broken tusk and tiny eyes" };
+  bak(COCUK, [kurt], { "It does not come closer. It holds up one paw, and the iron on it rattles.": "2", "The gray shadow bolts, stops at the edge of the trees, and looks back. The sheep are all still there.": "2", "They rest by the fire. Wide shot, static, both of them whole in the frame.": "2",
+    "The shadow of the tree grows longer.": "", "The dog barks. It holds up one paw.": "", "It lies open on the table.": "", "A man steps in. Wide shot, both of them whole in the frame.": "" });
+  bak(COCUK, [canavar], { "The light trembles, and so does the thing in the wardrobe.": "2", "The beast sneezes.": "2", "The giant wave crashes over the pier.": "", "The giant ships pass slowly.": "", "The thing he wants is on the shelf.": "", "He dreams of the beast.": "", "The cat sleeps on the chair. Wide shot, both of them whole in the frame.": "" });
+  bak("A knight of about forty-five, tall, grey stubble, a broken nose, wearing dented steel armor", [yamak, trol], { "Two hands as big as doors come over the edge.": "3", "The monster leans down and sneezes.": "3", "The giant puts the thumb in its mouth.": "3", "The squire hides behind his master.": "2" });
+  const yavru = { ad: "the elephant", tarif: "a baby elephant with sparse reddish hair and a pink-edged ear" }, anne = { ad: "the mother elephant", tarif: "a huge grey elephant with long tusks and a painted forehead" };
+  bak(COCUK, [yavru, anne], { "He goes under, and a small trunk curls around his arm and pulls.": "2", "A huge trunk lifts him out.": "3", "A trunk curls around his arm.": "" });
+});
+
+test("ana eşya rengiyle, madeniyle, parçasıyla, eş adıyla ya da 'it' diye anılınca da tarifi kareye girer; başkasının rengi, kapağı ve telleri sayılmaz (denetimin 138-143. turu)", () => {
+  const KADIN = "A woman of forty with a grey bun, wearing a green apron and brown clogs";
+  const bak = (ad, tarif, sahneler, { karakter = KADIN, yanlar = [], dunya = "" } = {}) => { const e = anaNesne({ ad, tarif }, karakter, "", Object.keys(sahneler), yanlar, dunya); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(e.geciyor(x), beklenen, `${ad}: ${x}`); };
+  bak("the atlas", "a huge blue atlas with brass corners", { "The blue one is on the top shelf.": true, "The book itself appears in his arms.": true, "It lies open across her knees.": true, "She tucks it under her arm.": true, "The blue one barks.": false, "She walks past the book shop.": false, "It rains.": false });
+  bak("the atlas", "a huge blue atlas with brass corners", { "The blue one is on the top shelf.": false }, { karakter: "A girl of nine, wearing a blue dress" });
+  bak("the watch", "a silver pocket watch with a bent lid", { "She breathes on the silver, polishes it on her cardigan.": true, "She presses the lid shut.": true, "Her nose almost touches the gears.": true, "The giant gears shudder.": false, "Silver light falls on the floor.": false });
+  bak("the watch", "a silver pocket watch with a bent lid", { "She lifts the lid of the pot.": false, "She closes the lid.": false }, { dunya: "A kitchen with a pot and its lid on the stove" });
+  bak("the map", "an old parchment map with a red wax seal", { "The falcon sets one claw on the seal.": true });
+  bak("the umbrella", "a long black umbrella with a duck-head handle", { "She is asleep with the duck's beak against her cheek.": true, "The duck swims away.": false });
+  bak("the flower", "a rare blue bellflower growing from a crack in the rock", { "She stretches toward a speck of blue on the cliff.": true, "He hangs beside the blossom.": true, "The bell-shaped petals nod.": true, "Her hat falls.": false });
+  bak("the figure", "a small stone figure of a sparrow", { "The mason presses the stone sparrow into the niche.": true, "A bird flies past.": false });
+  bak("the music box", "a walnut music box with a dancing brass bird", { "On the piano the bird goes round and round.": true, "A bird flies past.": false, "The bird sits on the branch.": false });
+  bak("the violin", "an old violin with a long crack across its belly", { "She tilts the old instrument toward the skylight.": true, "She squeezes warm glue into the split.": true, "The crack in the wall widens.": false });
+  bak("the accordion", "a red accordion with a torn strap", { "She holds the bellows shut.": true, "She plays and stamps her boot.": true, "She plays with the cat.": false, "She plays cards.": false });
+  bak("the chest", "a walnut dowry chest with carved tulips and an iron lock", { "She lifts a small lace collar out of it.": true, "She lifts a small lace collar from the drawer.": false });
+  bak("the simit", "a ring of bread covered in sesame seeds", { "He joins the ends into a ring.": true, "The peel slides into the oven with six rings in a row.": true, "He rings the bell.": false });
+  bak("the seed", "a wrinkled brown seed the size of a fingernail", { "The husk has split.": true });
+  // "It" yandaki kediyi de gösterebilir.
+  bak("the ball", "a small red rubber ball with white stripes", { "It rests on the rug.": false }, { yanlar: ["the cat a black cat with green eyes"] });
 });
