@@ -417,7 +417,7 @@ test("sarıklı çağda yetişkin erkek başı açık gezmez, yeniçeri ak keçe
   assert.match(k("patrona halil isyanı", "A man in his 40s, lean, wearing a brown vest"), /turban/); // 1730: 1826'ya dek sarık
   assert.match(k("mohaç savaşında bir yeniçeri", "A man in his 20s, lean, wearing a red coat"), /tall white felt cap/);
   assert.match(cagaUygun(p("A 9-year-old boy in a linen shirt", "An elderly man with a white beard and a brown robe"), "padişahın sarayında kaybolan çocuk").ikinci.tarif, /turban/);
-  for (const [konu, tarif] of [["kanije kalesini savunan tiryaki hasan paşa", "A man in his 70s with a large white turban and a red kaftan"], ["padişahın resmini yapan kız", "A woman in her early 20s, slender, in a green kaftan"], ["padişahın çırağı", "A 10-year-old boy, small and lean, in a loose ochre shirt"], ["parkta oturan adam", "A man in his 40s, lean, in a blue coat"], ["kral arthur ve kılıç", "A man in his 40s, lean, in a red cloak"]])
+  for (const [konu, tarif] of [["kanije kalesini savunan tiryaki hasan paşa", "A man in his 70s with a large white turban and a red kaftan"], ["padişahın resmini yapan kız", "A woman in her early 20s, slender, in a green kaftan"], ["padişahın çırağı", "A 10-year-old boy, small and lean, in a loose ochre shirt"], ["padişahın çırağı", "A man in his ten years, small and lean, in a loose ochre shirt"], ["parkta oturan adam", "A man in his 40s, lean, in a blue coat"], ["kral arthur ve kılıç", "A man in his 40s, lean, in a red cloak"]])
     assert.doesNotMatch(k(konu, tarif).replace("large white turban", ""), /turban|felt cap/, konu);
   assert.match(cagGorunumu("kanije kalesi"), /kaftan tied with a wide cloth sash/);
   assert.match(cagGorunumu("kral arthur ve kılıç"), /loose gray wool tunic/);
