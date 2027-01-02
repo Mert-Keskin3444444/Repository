@@ -366,6 +366,31 @@ def esya_iziyle(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_UNVAN = {"sir": r"knight|lord", "captain": r"captain", "doctor": r"doctor|surgeon|physician", "dr.": r"doctor|surgeon|physician", "dr": r"doctor|surgeon|physician", "professor": r"professor", "king": r"king", "queen": r"queen",
+          "prince": r"prince", "princess": r"princess", "sultan": r"sultan", "sergeant": r"sergeant|soldier", "general": r"general", "chef": r"chef|cook", "inspector": r"inspector|detective", "detective": r"detective|inspector"}
+
+
+def unvaniyla(metin: str) -> str:
+    """"Sir Edmund draws his sword" (köprüdeki şövalye ve yamağı, 2 Ocak): tarifinde adı yazmayan şövalyenin kendisidir; model yabancı adı ikinci bir adam olarak çizebilir."""
+    from otonom_denetci import _insan
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    if len(sahneler) < 2:
+        return metin
+    herkes = [(t, a[4:] if a.startswith("the ") else "") for a, t in (("the " + tam_adi(sahneler[0][0]), sahneler[0][0]), *yanlar.items()) if _insan(t) == 1]
+    tarifler = " ".join(t for t, _ in herkes)
+
+    def kimin(m: re.Match) -> str:
+        if re.search(rf"\b{re.escape(m[2])}\b", tarifler):
+            return m[0]
+        uyan = [ad for t, ad in herkes if ad and re.search(rf"\b(?:{_UNVAN[m[1].lower()]})\b", re.split(r"\bwearing\b|\.", t)[0], re.I)]
+        return f"{'The' if not m.start() else 'the'} {uyan[0]}" if len(uyan) == 1 else m[0]
+    kalip = re.compile(rf"\b({'|'.join(x.capitalize().replace('.', '[.]') for x in _UNVAN)})\s+([A-Z][a-z]{{2,}})\b(?!['’-]?\s*(?:Street|Square|Island|Bridge|Tower|Castle|Palace))")
+    for c in sahneler:
+        c[:] = [kalip.sub(kimin, x) if _olay_mi(x, ortak) else x for x in c]
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 def lakabiyla(metin: str) -> str:
     """"The feathered lady dives and snatches the glasses" (baykuş), "The blind fellow crawls on his hands and knees" (gözlüğü düşen köstebek), "The bot tilts its head" (istasyondaki robot, 1 Ocak): hayvan ya da robot,
     türünün lakabıyla anılınca karede yoktu. Lakap filmde tek bir canlıya uyuyorsa onun adı yazılır, tarifi yoksa gelir."""
@@ -526,7 +551,7 @@ _ROLU = (r"helper|assistant|saboteur|apprentice|trainee|learner|partner|rider|dr
          r"fighter|warrior|genius|prankster|troublemaker|culprit|spectator|listener|onlooker|witness|survivor|rescuer|patient|prisoner|intruder|stowaway|runaway|newcomer|customer|neighbou?r|villager|islander|reader|writer|sleeper|pupil|student|cook|chef")
 
 _TAKMASI = re.compile(r"\b(the)\s+(?:(?:old|young|little|small|brave|poor|tired|strange|silent|loyal|faithful|pale|wet|nervous|frightened|trembling|shivering|curious|clumsy|exhausted|shy|proud|elegant|muddy|soaked)\s+)?(guide|guest|visitor|hero|rascal|thief|friend|companion|helper|fugitive|stranger|newcomer|survivor|rescuer|"
-                      r"swimmer|climber|traveler|traveller|champion|winner|loser|dreamer|troublemaker|prisoner|intruder|stowaway|protector|guardian|messenger)\b(?!['’-]|\s+(?:dog|book|post|rope|room|house|boat)\b)", re.I)
+                      r"swimmer|climber|traveler|traveller|champion|winner|loser|dreamer|troublemaker|prisoner|intruder|stowaway|protector|guardian|messenger|fool|rogue|scoundrel|codger|devil)\b(?!['’-]|\s+(?:dog|book|post|rope|room|house|boat)\b)", re.I)
 _UCAN_GIYSI = re.compile(rf"The\s+(?P<renk>{_RENGI})\s+(?P<giysi>hat|cap|scarf|shawl|glove|shoe|boot|slipper|sandal|beret|helmet|turban|veil|headscarf|cloak|cape)(?=\s+(?:\w+ly\s+)?(?:flies|falls|rolls|floats|drops|lands|blows|sails|"
                          r"tumbles|slips|comes\s+off)\b)", re.I)
 
@@ -645,6 +670,12 @@ _KANAT_PARCASI = r"wings?|tail|beak|paws?|claws|snout|muzzle|horns?|mane|feather
 _USTA_ISI = r"chef|cook|smith|blacksmith|potter|painter|weaver|carpenter|tailor|baker|builder|craftsman|artist|teacher|calligrapher|swordsmith|glassblower|jeweler|goldsmith|shoemaker|cobbler|sculptor|carver|mason|fisherman|archer|barber"
 
 
+_UZUV_SIFATI = r"small|little|tiny|big|huge|great|massive|large|long|wet|warm|cold|soft|rough|grey|gray|white|black|brown|furry|scaly|strong|heavy"
+_UZVUN_SAHIBI = {"trunk": r"elephant|mammoth", "tentacle": r"octopus|squid|kraken", "hoof": r"horse|pony|donkey|mule|goat|sheep|cow|ox|bull|deer|camel|zebra|foal|calf|lamb|reindeer|stallion|mare",
+                 "paw": r"dog|cat|bear|wolf|fox|lion|lioness|tiger|leopard|panther|puppy|kitten|cub|rabbit|cheetah|lynx|raccoon|badger|otter|hound|husky",
+                 "beak": r"bird|crow|raven|parrot|owl|eagle|hawk|falcon|penguin|duck|goose|swan|seagull|gull|stork|crane|heron|pelican|rooster|hen|chicken|toucan|magpie|pigeon|dove|vulture|ostrich"}
+
+
 def parcasiyla_anilan(metin: str) -> str:
     """"The bushy eyebrows go up" (suşi ustası), "The black wings beat in his face" (saat kulesindeki kuzgun), "The sushi chef takes the knife" (çırağın ustası), "The veteran pulls at the lever" (tek bacaklı baba, 1 Ocak):
     yalnız bir parçasıyla ya da işiyle anılan kişi ve hayvan karede yoktu."""
@@ -682,6 +713,14 @@ def parcasiyla_anilan(metin: str) -> str:
             kok = next(z for z, y in zip((r"tassels?", r"rings?(?!\s+of)", r"tattoo\w*", r"bandaged?|bandages", r"gloves?"), m.groups()) if y)
             uyan = [y for y in herkes if re.search(rf"\b(?:{kok})\b", y[1], re.I) and (not canli_hayvan(y[1]) or re.match(r"ear|neck|horn|paw", m[6]))]
             return (uyan[0][0], f"The {uyan[0][2]}'s {m[0][4:]}{x[m.end():]}") if len(uyan) == 1 and uyan[0][2] else None
+        # "He goes under, and a small trunk curls around his arm" (nehirdeki çocuk ve fil yavrusu, 2 Ocak): hortum karedeki tek filin, ufaksa yavrunundur; fil karede yoktu
+        if (m := re.search(rf"(?:^|,\s+(?:and|but|then)\s+|\bthen\s+)(an?)\s+((?:(?:{_UZUV_SIFATI})\s+)?({'|'.join(_UZVUN_SAHIBI)}))\s+(?=(?:\w+ly\s+)?[a-z]+s\b)", x, re.I)) and (
+                uyan := [y for y in herkes if y[0] and canli_hayvan(y[1]) and re.fullmatch(_UZVUN_SAHIBI[m[3].lower()], _ad(y[1]), re.I)]):
+            if len(uyan) > 1:
+                ufak = re.search(r"\b(?:small|little|tiny)\b", m[2], re.I)
+                uyan = [y for y in uyan if bool(re.search(r"\b(?:baby|young|newborn|small|little|tiny|calf|cub|pup|foal|kitten)\b", y[1].split(" with ")[0], re.I)) == bool(ufak)]
+            if len(uyan) == 1 and not re.search(rf"\b{re.escape(_ad(uyan[0][1]))}\b", x, re.I):
+                return uyan[0][0], f"{x[:m.start(1)]}{'The' if m[1][0] == 'A' else 'the'} {uyan[0][2]}'s {m[2]} {x[m.end():]}"
         # "She takes off the leather hood and turns the boy's hand palm up" (kartalcı kadın, 2 Ocak): başlık kartalındır, kartal karede yoktu
         if m := re.search(rf"\b(?:takes\s+off|removes|unbuckles|unties|loosens|tightens|pulls\s+off|slips\s+off|lifts\s+off|unhooks)\s+(the)\s+(?=(?:[a-z]+\s+)?({_HAYVAN_TAKIMI})\b(?!['’]))", x, re.I):
             uyan = [y for y in herkes if re.search(rf"\b{m[2]}\b", y[1], re.I)]
@@ -817,10 +856,10 @@ def cocuk_takmasi(metin: str) -> str:
 _CIRAK_SOZU = r"apprentice|trainee|pupil|disciple"
 _USTA_SOZU = r"master|mistress|boss|owner"
 # Kim olduğunu söylemeyen sözler: bir işin genel adı ya da yarışın sonucu. "the king", "the nurse" gibi ayrı bir kişiyi gösterenler burada yoktur
-_GENEL_IS = (r"scientist|researcher|worker|workman|labou?rer|athlete|player|artist|artisan|craftsman|craftswoman|tradesman|professional|expert|specialist|performer|musician|merchant|employee|official|veteran|carver|digger|maker|"
+_GENEL_IS = (r"viking|norseman|scientist|detective|inspector|investigator|sleuth|researcher|worker|workman|labou?rer|athlete|player|artist|artisan|craftsman|craftswoman|tradesman|professional|expert|specialist|performer|musician|merchant|employee|official|veteran|carver|digger|maker|"
              r"mail\s+carrier|mailman|seaman|mariner|navigator|seafarer|newsboy|builder|repairman|handyman|technician|mechanic|sportsman|competitor|contestant|novice|initiate|beginner|rookie|rider|hunter|"
              rf"clerk|businessman|businesswoman|executive|banker|cook|chef|{_CIRAK_SOZU}|{_USTA_SOZU}")
-_GENEL_SONUC = r"winner|loser|champion|victor|islander|northerner|southerner|highlander|(?:space|moon)\s+(?:travell?er|walker)|spacewoman|spaceman|cosmonaut|lad|schoolgirl|schoolboy|teenager|fellow|newcomer|latecomer|daredevil|dreamer|optimist|pessimist|joker"
+_GENEL_SONUC = r"winner|loser|champion|victor|islander|northerner|southerner|highlander|(?:space|moon)\s+(?:travell?er|walker)|spacewoman|spaceman|cosmonaut|lad|schoolgirl|schoolboy|teenager|fellow|newcomer|latecomer|daredevil|dreamer|optimist|pessimist|joker|fool|rogue|scoundrel|codger"
 _MESLEKSIZ = r"tourist|bride|groom|visitor|guest|customer|client|patient|passenger|hitchhiker|stranger|boy|girl|child|(?:grand)?(?:son|daughter|father|mother|ma|pa)|brother|sister|uncle|aunt|nephew|niece|cousin|wife|husband|neighbou?r|widow|widower|prisoner|hostage"
 _ADSIZ_KISI = re.compile(rf"\b(?P<the>the)\s+(?P<sifat>(?:(?!(?:the|an?|his|her|its|and|or|of|other|two|three)\b)[a-z-]+\s+){{0,2}}?)(?P<ad>{_GENEL_IS}|{_GENEL_SONUC}|(?<=[a-z]\s)(?:man|woman|boy|girl))\b"
                          r"(?P<izi>['’]s)?(?!-|\s+(?:who|whose|that|in|with|from|at|of|on)\b)", re.I)
@@ -869,6 +908,11 @@ def sahnede_kalan(metin: str) -> str:
             if re.fullmatch(_USTA_SOZU, ad) and len(kisiler) == 3 and len(zanaatkar) == 1 and _yasi_kac(zanaatkar[0][1]) >= 30 and any(_yasi_kac(y[1]) <= 19 for y in kisiler) and not re.search(
                     rf"\bthe\s+(?:[\w-]+\s+)?{re.escape(zanaatkar[0][2])}\b", x, re.I):
                 return zanaatkar[0]
+            # "The sultan straightens the apprentice's turban" (hattatın yanındaki çocuk, usta ve padişah, 2 Ocak): iki büyüğün yanındaki tek genç çıraktır
+            gencler = [y for y in kisiler if _yasi_kac(y[1]) <= 24]
+            if re.fullmatch(_CIRAK_SOZU, ad) and len(kisiler) == 3 and len(gencler) == 1 and all(_yasi_kac(y[1]) >= 30 for y in kisiler if y is not gencler[0]) and not re.search(
+                    rf"\bthe\s+(?:[\w-]+\s+)?{re.escape(gencler[0][2])}\b", x, re.I):
+                return gencler[0]
             sirali = sorted(kisiler, key=lambda y: _yasi_kac(y[1]))
             if len(kisiler) != 2 or _yasi_kac(sirali[1][1]) - _yasi_kac(sirali[0][1]) < 12:
                 return None
