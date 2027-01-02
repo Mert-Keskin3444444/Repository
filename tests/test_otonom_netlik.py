@@ -3179,3 +3179,70 @@ def test_avuclanan_kasik_degildir():
     bas = "A snow globe maker of sixty-eight, silver braids, wearing a red knitted vest and felt slippers. A candlelit workshop."
     son = cizilir(f"{bas} She holds the glass. ||| {bas} She pours in the water and a spoon of white flakes. ||| {bas} She warms it between her palms.").split(" ||| ")
     assert "spoon" not in son[2]
+
+
+def test_gitarin_perdesi_ve_davulun_derisi_esyasiyla_anilir():
+    """"She presses her fingertips to the frets" ve "over the goatskin" (203. tur): gitar da davul da o sahnede hiç anılmıyor, karede yoktu."""
+    kiz, oda = "A teenage girl of fifteen, slim, olive skin, long wavy brown hair, wearing a grey hoodie, black leggings, and white socks.", "A bedroom at night, a desk with a lamp on the left."
+    gitar = "Key object: the guitar, a small honey-colored acoustic guitar."
+    f = lambda e, *o: " ||| ".join(f"{kiz} {oda} {e} {x} Medium shot, eye level, static camera." for x in o)
+    metin = cizilir(f(gitar, "She lifts the guitar onto her lap.", "She presses her fingertips to the frets and plays one clear chord.", "She turns the peg slowly."))
+    assert "the frets of the guitar" in metin and "the peg of the guitar" in metin
+    # teli anılan kemanın burgusuna ikinci kez yazılmaz
+    metin = cizilir(f("Key object: the violin, a small brown violin.", "She lifts the violin.", "She stretches the first string and turns the peg."))
+    assert "first string of the violin and turns the peg." in metin
+    davul = "Key object: the drum, a goblet-shaped wooden drum with a goatskin head."
+    assert "over the goatskin of the drum" in cizilir(f(davul, "She rubs her palm in a slow circle over the goatskin.", "She strikes the drum with both hands."))
+
+
+def test_kayikta_suruklenen_uc_kisi_kayiktadir():
+    """"he guides her feet onto the seat ... the three of them drift past the half-sunken bus" (sel baskını, 204. tur): kayık anılmıyordu, üçü suda yüzüyordu."""
+    bas, kayik = "A boy of thirteen, wearing an orange life vest and blue swim shorts. A flooded street of an old river town.", "Key object: the boat, a narrow yellow rowboat with a cracked oar."
+    f = lambda e, *o: cizilir(" ||| ".join(f"{bas} {e} {x} Medium shot." for x in o))
+    assert "drift in the boat past the half-sunken bus" in f(kayik, "He rows the boat down the street.", "He waves, and the three of them drift past the half-sunken bus.")
+    metin = f(kayik, "He rows the boat down the street.", "He waves from the boat, and they drift past the bus.")
+    assert "drift past the bus" in metin
+    # "She hauls them in, hand over hand" (206. tur): çekilen halat karede yoktu
+    halat = "Key object: the rope, a thick yellow rope with a loop at one end."
+    assert "hauls him in by the rope, hand over hand" in f(halat, "He throws the rope.", "He hauls him in, hand over hand.")
+    assert "pulls him up by the collar" in f(halat, "He throws the rope.", "He pulls him up by the collar.")
+    # "the scientist films him from the bank" (207. tur): kamera karede yoktu
+    kamera = "Key object: the camera, a heavy black camera with a long lens."
+    metin = f(kamera, "He lifts the camera.", "He films the bird from the bank.", "He films a tower of crabs.")
+    assert "films the bird with the camera from the bank" in metin and "films a tower of crabs with the camera." in metin
+    assert "the runners of the sled" in f("Key object: the sled, a low wooden sled with iron runners.", "He sits on the sled.", "The runners scrape over the ice.").lower()
+
+
+def test_giysisinden_isi_belli_kahraman_yabanci_degildir():
+    """"wearing a chainmail shirt under a white surcoat ... The knight stands" (kuşatma kampı, 208. tur): şövalye kahramandır, kareye ikinci bir şövalye giriyor, kişi soruları düşüyordu."""
+    bas = "A man of forty, tall, dark blond beard, wearing {} and a leather belt. {}"
+    yaver, kiz = "Second character: the squire, a boy of thirteen, wearing a padded brown tunic.", "Second character: the maid, a woman of twenty, wearing a grey dress."
+    f = lambda b, y, *o: cizilir(" ||| ".join(f"{b} {y} {x} Medium shot." for x in o))
+    kamp = bas.format("a chainmail shirt under a white surcoat", "A siege camp, tents on the left.")
+    metin = f(kamp, yaver, "The squire holds up the helmet. The knight sits beside him.", "The old knight lowers the helmet onto the squire's head.")
+    assert "The man sits beside him." in metin and "The old man lowers" in metin and "knight" not in metin
+    assert cizilir(metin) == metin
+    firin = bas.format("a white apron", "A small kitchen.")
+    assert "The man smiles at the squire." in f(firin, yaver, "The baker lifts the tray.", "The baker smiles at the squire.")
+    # başkası olabilen kalır: kahramana bir şey uzatan, tek sahnede beliren, çoğul ya da "a knight" diye gelen
+    assert "The knight hands him" in f(kamp, kiz, "The knight hands him a cup.", "The knight smiles at the maid.")
+    assert "The baker lifts" in f(firin, yaver, "The baker lifts the tray.", "He smiles at the squire.")
+    assert "the knight" in f(kamp, yaver, "A knight rides in.", "The squire bows to the knight.")
+
+
+def test_dikis_makinesinin_parcasi_makineyle_anilir():
+    """"The thread jams, and she opens the small metal plate" (dikiş makinesi, 208. tur): makine karede yoktu."""
+    bas = "A woman of fifty, grey hair in a bun, wearing a blue cardigan. A small living room, a window on the left."
+    makine = "Key object: the sewing machine, an old black sewing machine with golden flowers painted on its side."
+    son = cizilir(f"{bas} {makine} She wipes the sewing machine. Medium shot. ||| {bas} The thread jams, and she opens the small metal plate. Medium shot.").split(" ||| ")[1]
+    assert "the small metal plate of the sewing machine" in son and makine in son
+
+
+@pytest.mark.parametrize("esya, olay, olan", [
+    ("the tablet, a small damp clay tablet covered in wedge marks", "The reed gouges a long scar through the marks.", "the marks of the tablet"),
+    ("the vase, a tall slim clay vase", "One side buckles, and the tall neck folds over.", "One side of the vase buckles")])
+def test_tablet_ve_vazo_parcasiyla_anilir(esya, olay, olan):
+    """Mezopotamya'daki yazıcı çırağı ve çarktaki ıslak vazo (209-210. tur): eşya karede yoktu."""
+    bas = "A girl of nine, small, black hair in one thick braid, wearing an undyed wool dress. A mudbrick courtyard, a row of tall barrels on the left."
+    son = cizilir(f"{bas} Key object: {esya}. She holds {esya.split(',')[0]}. Medium shot. ||| {bas} {olay} Medium shot.").split(" ||| ")[1]
+    assert olan in son and f"Key object: {esya}." in son

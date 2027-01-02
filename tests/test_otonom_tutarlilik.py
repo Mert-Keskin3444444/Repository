@@ -4711,3 +4711,24 @@ def test_zamirle_anilan_hayvan_sahnededir(olay, var):
     """Fotoğrafçının yanına oturan dişi aslan iki sahnede de yoktu (uydurma film, 1 Ocak)."""
     bas, yan = "A photographer, a man in his 40s, wearing a khaki vest. A savanna at golden hour.", "the lioness, a large tawny lioness."
     assert k.ikinci_ayir([f"{bas} Second character: {yan} The lioness walks.", f"{bas} {olay}"])[1] == [yan, yan if var else ""]
+
+
+def test_esyanin_fotografinda_ten_ve_kamera_aleti_yazmaz():
+    """Gerçek fotoğraf modeli "gentle handheld movement, natural skin tones, visible skin pores" yazan iki filmin eşyasını bir elin içinde çizdi (1 ve 2 Ocak)."""
+    from otonom_denetci import ELSIZ, elsiz_sorusu
+
+    sepet = "the basket, a tiny woven willow basket."
+    for son, kalan in (("Real live-action drama film frame, 50mm lens, gentle handheld movement, soft warm light, natural skin tones, visible skin pores, natural film grain.", "Real live-action drama film frame, soft warm light, natural film grain."),
+                       ("Real live-action film frame, motivated natural light, visible skin and surface texture, natural film grain.", "Real live-action film frame, motivated natural light, natural film grain."),
+                       ("Real live-action period film frame, muted earthy colors, natural film grain.", "Real live-action period film frame, muted earthy colors, natural film grain.")):
+        assert k.nesne_prompt(sepet, son).endswith(kalan)
+    assert elsiz_sorusu(sepet) == [("bos", ELSIZ, False)] and not elsiz_sorusu("the doll, a porcelain doll.") and not elsiz_sorusu("the red glove, a wool glove.")
+
+
+def test_ucuncu_kisinin_adi_ikinciye_gecmez():
+    """"The master holds the pages ... The gentleman drums his fingers" (ciltçi dükkânı, 207. tur): üçüncünün tarifi ayrılınca filmin tek beyefendisi usta sanılıyor, "The master drums his fingers" oluyordu."""
+    bas = "A girl of fifteen, wearing a brown wool dress. A bookbinder's shop."
+    usta, bey = "Second character: the master, a bald man of sixty-five, wearing a dark waistcoat.", "Third character: the gentleman, a tall man of forty in a white wig, wearing a wine-red coat."
+    metin = k.ikinci_ayir(k.ucuncu_ayir([f"{bas} {usta} {bey} The master holds the pages. The gentleman drums his fingers. Medium wide shot."])[0])[0][0]
+    assert "The gentleman drums" in metin and "Third character" not in metin
+    assert "The master drums" in k.ikinci_ayir([f"{bas} {usta} The gentleman drums his fingers. Medium wide shot."])[0][0]

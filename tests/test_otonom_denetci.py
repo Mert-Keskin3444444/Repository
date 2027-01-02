@@ -2886,3 +2886,35 @@ def test_yeni_tokmak_ikinci_tokmaktir():
     tokmak = "the mallet, a heavy wooden mallet bound in iron."
     assert "cift" not in {x[0] for x in d.sahne_sorulari(bas, "He stares at the mallet while the smith holds out a new mallet.", "", tokmak)}
     assert "cift" in {x[0] for x in d.sahne_sorulari(bas, "He raises the mallet.", "", tokmak)}
+
+
+def test_viking_kuzeyi_yer_adidir():
+    """"A longhouse in the Viking north" (203. tur): yer adı ikinci kişi sanılıyor, filmin bütün kişi ve el soruları düşüyordu."""
+    for yer in ("A longhouse in the Viking north.", "A village in Viking country.", "A harbor in the Viking age."):
+        assert not d._baskasi(f"{ADAM}. {yer}", "He smiles."), yer
+    for yer in ("A guard lands on the roof.", "The captain stands south of town."):
+        assert d._baskasi(f"{ADAM}. {yer}", "He smiles."), yer
+
+
+def test_kalabalik_tren_gari_vagon_doludur():
+    """"A crowded train yard at sunset, freight cars on the left" (203-205. tur): kalabalık vagonlarındır, filmin bütün kişi soruları düşüyordu."""
+    assert not d._baskasi(f"{ADAM}. A crowded train yard at sunset.", "He smiles.")
+    assert d._baskasi(f"{ADAM}. A crowded train station at sunset.", "He smiles.")
+
+
+@pytest.mark.parametrize("olay", ["He steps back to judge it.", "He sits down to guard the fire.", "He carefully bends to guide the rope.", "He guards the small fire.", "He stays up to nurse the lamb."])
+def test_meslek_adli_fiil_ikinci_kisi_degildir(olay):
+    """"She steps back to judge it" (208. tur): yargıç ikinci kişi sanılıyor, kişi ve el soruları düşüyordu."""
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", f"{olay} Medium shot.")}
+    for baskasi in ("He hands it to the judge.", "He waves to the guard.", "He follows the guide."):
+        assert d._baskasi(f"{ADAM}. {DUNYA}.", baskasi), baskasi
+
+
+def test_robotlu_uc_kisilik_sahnede_iki_insan_sayilir():
+    """Hurdacı, çocuk ve robotu (208. tur): çocuk başkası sanılıyor, karede kaç kişi olduğu hiç sorulmuyordu."""
+    robot, cocuk = "the robot, a small round robot with one blue eye and little metal arms.", "the boy, a boy of nine, wearing a yellow raincoat."
+    for ikinci, ucuncu in ((robot, cocuk), (cocuk, robot)):
+        s = d.sahne_sorulari(f"{ADAM}. {DUNYA}.", "The boy throws himself on his knees beside it. Wide shot.", ikinci, "", "", ucuncu)
+        assert ("kisi", d.KAC_KISI[2], True) in s
+    s = d.sahne_sorulari(f"{ADAM}. {DUNYA}.", "The boy waves. Wide shot.", "the android, a humanoid robot with a smooth white face.", "", "", cocuk)
+    assert ("kisi", d.KAC_KISI[2], True) not in s

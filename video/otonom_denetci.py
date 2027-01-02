@@ -436,7 +436,7 @@ def portre_orani(bas: str, ikinci: str) -> float:
 # doğru kareler de boşuna yeniden çizilirdi. "hard packed snow", "lively colors" yer değildir.
 _KALABALIK_YER = re.compile(
     r"\b(?:busy|bustling|crowded|packed|teeming|thronged|lively)\s+(?:(?!and\b|with\b|of\b)[\w'-]+\s+){0,3}?(?:market(?:place)?|bazaar|street|avenue|boulevard|square|plaza|crossroads|"
-    r"intersection|harbou?r|port|pier|dock|quay|wharf|station|platform|airport|terminal|subway|metro|train|bus|ferry|caf[eé]|restaurant|diner|tavern|inn|bar|pub|club|hall|fair|festival|"
+    r"intersection|harbou?r|port|pier|dock|quay|wharf|station|platform|airport|terminal|subway|metro|train(?!\s+(?:yard|depot|shed|tracks?)\b)|bus(?!\s+(?:yard|depot|garage)\b)|ferry|caf[eé]|restaurant|diner|tavern|inn|bar|pub|club|hall|fair|festival|"
     r"mall|shop|store|kitchen|office|newsroom|hospital|classroom|school|stadium|arena|gym|beach|park|city|town|village)\b|\b(?:rush hour|carnival|street festival|street parade)\b", re.I)
 # Çorba tezgâhının satıcısı "busy" yazmadan da çiziliyor: yağmurlu caddede temiz üç kare "tek kişi" sorusunda 0,02-0,18 aldı. Orada yalnız kişi sayısı
 # sorulmaz: el ve ayak sayımı altı karede de doğru çıktı, alkışlayan kalabalıkta çıkmadı (28 Aralık).
@@ -534,6 +534,11 @@ _YERIN_SAHIBI = re.compile(rf"\b(?P<y>{_YER_ADLARI})\s+of\s+(?:an?|the)\s+(?:(?!
                            rf"(?P<s>{_YER_ADLARI})\b(?!['’])", re.I)
 
 
+_MESLEK_FIILI = re.compile(r"\b(to\s+(?:\w+ly\s+)?)(?:judge|guard|cook|nurse|guide|host|pilot|coach|witness|tailor|shepherd|captain|man|crew|butcher|champion|police|baby|mother)(?=\s+(?:it|them|him|her|the|an?|his|its|their|this|that|how|"
+                           r"every|each|some|two|three|dinner|breakfast|lunch|supper)\b)|\b((?:he|she|it|they|who)\s+(?:\w+ly\s+)?)(?:guards|cooks|nurses|guides|judges|tailors|doctors|butchers|shepherds)(?=\s+(?:it|them|him|her|the|an?|his|its|their|this|that|how|"
+                           r"every|each|some|two|three)\b)", re.I)
+
+
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
@@ -542,6 +547,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "The girl points, and her brother swallows" (arıcının ikizleri, 2 Ocak): kahraman bir oğlanla bir kızsa kardeşi öbürüdür
     if k.cogul(bas) == 2 and re.search(r"\ba\s+(?:[\w-]+\s+){0,2}?(?:boy\s+and\s+a\s+(?:[\w-]+\s+){0,2}?girl|girl\s+and\s+a\s+(?:[\w-]+\s+){0,2}?boy)\b", (k._cumleler(bas) or [""])[0], re.I):
         ozel = re.sub(r"\b(?:her|the)\s+(?:twin\s+)?brother\b", "the boy", re.sub(r"\b(?:his|the)\s+(?:twin\s+)?sister\b", "the girl", ozel, flags=re.I), flags=re.I)
+    # "She steps back to judge it", "He sits down to guard the fire" (pastacı, 208. tur): fiildir, kareye yargıç da bekçi de girmez; kişi ve el soruları düşüyordu
+    ozel = _MESLEK_FIILI.sub(lambda y: f"{y[1]}check" if y[1] else f"{y[2]}checks", ozel)
     # "A newborn lamb butts the teat away" (kuzu besleyen kadın, 2 Ocak): yeni doğan kuzudur, bebek sanılınca kişi sorusu düşüyordu
     ozel = re.sub(r"\bnew-?born\s+(?=(?:[a-z]+\s+)?([a-z]+)\b)", lambda y: "" if any(w in k._HAYVAN_ADI for w in re.findall(r"[a-z]+", y.string[y.end():].lower())[:2]) else y[0], ozel, flags=re.I)
     # "A magnifying lamp on a steel arm stands on the left" (porselen onarımcısı, 2 Ocak): lambanın koludur
@@ -555,7 +562,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if re.search(r"\bthe\s+(?:whole|entire)\s+(?:camp|village|town|crew|street|class|market|square|team|tavern|bar|cafe|restaurant|station|crowd|tribe|neighbou?rhood)\s+(?:\w+ly\s+)?(?!is\b|was\b|lies\b|glows\b|shines\b|sparkles\b|smells\b)[a-z]+s\b", ozel, re.I):
         return True          # "the whole camp moves at once": kalabalıktır
     # "A nomad camp on the Anatolian plateau" (halı dokuyan kız, 2 Ocak): obanın adıdır, filmin bütün kişi ve el soruları düşüyordu
-    bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop)\b)", "old ", x, flags=re.I) for x in (bas, ozel))
+    bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop|north|south|east|west|country|lands(?=\s*[,.])|coast|shore|age|era|times(?=\s*[,.])|world|kingdom|empire|port|town|city|island)\b(?!\s+of\b))", "old ", x, flags=re.I) for x in (bas, ozel))
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
     ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,3}?(?:drawings?|handwriting|scribbles?|marks?|doodles?|scrawl|fingerprints?|crayons?|pencil|sketch|signature|letter|name|shoes?|socks?|slippers?|boots?|backpack|schoolbag|blanket|marbles?|handprints?|footprints?|tooth|coat|dress|mittens?|"
                   r"shirts?|jackets?|sweaters?|cardigans?|jumpers?|trousers|pants|skirts?|uniforms?|costumes?|caps?|bonnets?|capes?|vests?|pajamas|pyjamas|nightgowns?|bed|chair|stool|notebook|balloon|sled|ball|doll|rattle|cup|spoon|bowl|bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
@@ -1449,6 +1456,15 @@ def portre_sorulari(nesne: str) -> list[tuple[str, str | int, bool]]:
     return [("nesne", NESNE.format(_esya_gorunen(nesne)), True)]
 
 
+ELSIZ = "Is there a human hand in this image?"
+_ELI_OLAN = re.compile(r"\b(?:hands?|gloves?|mittens?|gauntlets?|doll|puppet|marionette|mannequin|statue\w*|figur\w+|robot|action\s+figure|photo\w*|portrait|painting|picture|poster|drawing|sketch|album|clock|watch)\b(?!-)", re.I)
+
+
+def elsiz_sorusu(nesne: str) -> list[tuple[str, str | int, bool]]:
+    """Ana eşyanın görselinde onu tutan bir el var mı: el eşyayla birlikte sahnelere taşınır. Elli dört görsel 0,01-0,02, elsiz beş görsel 0,99 üstü aldı (2 Ocak)."""
+    return [] if _ELI_OLAN.search(nesne) else [("bos", ELSIZ, False)]
+
+
 _ISIK_ESYA = re.compile(r"\b(?:lamp|lantern|candle|torch|match|lighter|firework|sparkler|incense|cigar)", re.I)
 
 
@@ -1644,7 +1660,8 @@ def _uclu_sorulari(bas: str, ozel: str, ikinci: str, ucuncu: str, ikili: list, o
     uc = (bas, ikinci, ucuncu)
     # İki kişi ve bir hayvan: insanlar iki kişilik sahnedeki gibi eksiksiz sorulur. Hayvan sayılınca saç ve giysi soruları düşüyor, ikinci köpek hiç sorulmuyordu:
     # kızın sarı örgüsü oğlanın omzuna da çizildi, sorulmadığı için geçti.
-    if _insan(bas) == 1 and sorted(map(_insan, uc[1:])) == [0, 1] and k.canli_hayvan(hayvan := min(uc[1:], key=_insan)):
+    # "The boy throws himself on his knees beside it" (hurdacı, çocuk ve robotu, 208. tur): robot da hayvan gibi ayrılır, yoksa çocuk başkası sanılıp kaç kişi olduğu sorulmuyordu
+    if _insan(bas) == 1 and sorted(map(_insan, uc[1:])) == [0, 1] and (k.canli_hayvan(hayvan := min(uc[1:], key=_insan)) or k.makine_mi(hayvan) and not _INSANSI.search(hayvan)):
         kisi, sorular = (ikinci, ikili) if hayvan == ucuncu else (ucuncu, oteki)
         # Patisi el ve ayak sayılabilir; eşyayı taşıyan kahraman değil hayvan olabilir
         return list(dict.fromkeys([x for x in sorular if x[0] not in ("el", "ayak")] + _ikiz_sorulari(hayvan, ozel, f"{bas} {kisi}") + _hayvan_var(bas, ozel, hayvan)))
