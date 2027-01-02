@@ -532,7 +532,7 @@ def test_buz_kugunun_kanadi_ve_saatin_makinesi():
     bas = "An ice sculptor of thirty-three, a woman with a shaved head and silver earrings, wearing a black jacket, black trousers and grey boots. A frozen square in Erzurum at night."
     kugu, yakin = "Key object: the swan, a life-sized swan carved from clear ice.", "Close-up of the hands, slightly high angle, static shot."
     son = cizilir(f"{bas} She works. The lights glitter in the wing. {yakin} ||| {bas} She holds the head with both hands. The neck holds. {yakin} ||| {bas} {kugu} The sun rises behind the swan.").split(" ||| ")
-    assert kugu in son[0] and "in the wing of the swan" in son[0] and "The neck of the swan holds." in son[1] and "holds the head with" in son[1]
+    assert kugu in son[0] and "in the wing of the ice swan" in son[0] and "The neck of the ice swan holds." in son[1] and "holds the head with" in son[1]
     bas = "A watchmaker of sixty-four, thin grey hair, wearing a brown waistcoat, a white shirt and black shoes. A tiny repair shop."
     saat, tarz = "Key object: the watch, a dented silver pocket watch with a cracked glass.", "Real live-action drama film frame, gentle handheld movement."
     son = cizilir(f"{bas} {saat} He opens the watch. {tarz} ||| {bas} He drops a tiny wheel into the movement. He sighs. {tarz}").split(" ||| ")
@@ -3035,7 +3035,7 @@ def test_yufkanin_son_hali_cizilir_pirinc_parsin_kulagi():
     kiz = "A girl of nine, two puffed braids, wearing a beige linen dress with a blue bead necklace and brown sandals. A royal workshop in Benin in 1550 has clay molds on the left, a glowing furnace on the right."
     usta, pars = "Second character: the caster, a muscular man of fifty with burn scars on his arms, wearing a brown wrap cloth and brown sandals.", "Key object: the leopard, a brass leopard with a spotted back."
     son = cizilir(f"{kiz} {usta} The metal has the color of the sun. ||| {kiz} {usta} The king does not like to wait. The caster breaks the mold, and under the black crust an ear appears. ||| {kiz} {usta} {pars} She rubs the back with sand. The leopard shows its teeth.").split(" ||| ")
-    assert "king" not in son[1] and "a brass ear of the leopard appears" in son[1] and pars in son[1], son[1]
+    assert "king" not in son[1] and "a brass ear of the brass leopard appears" in son[1] and pars in son[1], son[1]
     assert "rubs the back of the brass leopard" in son[2], son[2]
 
 
@@ -3923,3 +3923,187 @@ def test_az_once_anilan_kisi_kahraman_sanilmaz():
     bas = ("A man of thirty-two, tall, short beard, wearing an orange rescue vest. A collapsed apartment block at dawn has floodlights on the right. Second character: the mother, a woman of thirty wearing a grey nightgown and a blanket.")
     s = cizilir(_tur227(bas, "Somewhere in there, something that is not a stone moves a finger.", "He hands the child up to her without a word. She wraps her blanket around both of them."))
     assert "A small dusty hand shows between the slabs." in s and "He hands a small child up to the mother. The mother wraps her blanket around the child." in s, s
+
+
+def test_botun_kendi_yazisinda_kimin_boynu_ne_koptu_balik_canli_mi():
+    """244. tur (botun gerçek yazışıyla): "its neck" keçinindir, kopan teldir, "the little fish" ağdaki tahta balıktır, aynı kişi aynı cümlede iki iş yapmaz."""
+    bas = ("A man of thirty-five, olive skin, short dark hair, wearing a dark green canvas jacket. An ancient stone bridge has a crumbling parapet on the left. Second character: the daughter, a girl of eight, long brown braid, wearing a yellow cotton dress. "
+           "Third character: the goat, a small white goat with curved horns. Key object: the map, a folded parchment map with yellowed edges.")
+    s = cizilir(_tur227(bas, "He crouches beside the parapet, unfolding the map as his daughter leans over his shoulder.", "He kneels, gently lifting the map from the goat's horns while his daughter wraps both arms around its neck.",
+                        "They climb side by side, the goat trotting ahead, while he spins on the landing, arms outstretched."))
+    assert "wraps both arms around the goat's neck." in s and "They climb side by side, the goat trotting ahead." in s and "spins" not in s, s
+    bas = "A man of forty-eight, dark brown skin, shaved head, wearing a white shirt and a charcoal vest. A violin maker's workshop has a workbench in the middle. Key object: the violin, a small unvarnished violin with a pale spruce top."
+    s = cizilir(_tur227(bas, "He threads the first string through the tailpiece, winding the peg until the string tightens. He flinches as it snaps, whipping across his knuckles.", "He draws the bow slowly across the strings."))
+    assert "He flinches as the string snaps" in s, s
+    bas = "A man of seventy-one, thin, white stubble, wearing a faded blue fisherman's sweater. A tiny harbor shed has coiled nets on the left. Key object: the net, a torn green fishing net with cork floats."
+    balik = "He hangs the mended net on the doorframe, the little fish dangling at its center."
+    s = cizilir(_tur227(bas, "He pauses as his fingers find a small wooden fish woven into the mesh.", balik))
+    assert "the wooden little fish dangling" in s and cizilir(s) == s, s
+    s = cizilir(_tur227(bas, "He pauses as his fingers find a small wooden fish woven into the mesh, and a fish jumps in the bucket.", balik))          # canlısı da var: hangisi olduğu bilinmez
+    assert "the little fish dangling" in s, s
+
+
+def test_oyma_ejderha_canli_degil_vinc_turna_degil_havadaki_eller_insandir():
+    """245. tur: gemi başındaki oyma ejderha canlı yazılmaz, şantiyedeki vinç kuş sayılmaz, kalabalığın "bin eli" insanlarıdır."""
+    bas = ("A girl of nine, blonde braids, wearing a brown wool dress. A Viking shipyard by a fjord in 890 has the ribs of a longship on the left. Second character: the shipwright, a broad man of sixty, white braided beard, "
+           "wearing a leather apron over a dark green tunic. Key object: the figurehead, a carved wooden dragon figurehead, unpainted oak.")
+    s = cizilir(_tur227(bas, "The girl runs her fingertips over the carved scales of the figurehead.", "She smears red paint along the dragon's tongue, standing on tiptoe."))
+    assert "along the tongue of the dragon figurehead" in s and "dragon's tongue" not in s and cizilir(s) == s, s
+    s = cizilir(f"{bas} The longship slides into the water, the dragon's head rising against the clouds. ||| {bas} The girl paints the dragon's tongue red.")
+    assert "the dragon figurehead fixed high on its bow rising against the clouds" in s and cizilir(s) == s, s
+    bas = ("A boy of twelve, cropped black hair, wearing a beige linen tunic. A Roman aqueduct construction site has towering stone arches on the left, a wooden crane in the middle. Second character: the engineer, a man of fifty-five, gray curly hair, "
+           "wearing a white wool toga. Third character: the mason, a muscular man of thirty, dusty beard, wearing a sleeveless brown tunic.")
+    kamera = "Medium wide shot, all three of them whole in the frame."
+    film = " ||| ".join(f"{bas} {x} {kamera}" for x in ("The boy points at the arch while the engineer and the mason look up.", "The engineer kneels, the boy and the mason beside him. Dust swirls beneath the crane."))
+    assert "turns toward the crane" not in cizilir(film) and cizilir(cizilir(film)) == cizilir(film), cizilir(film)
+    bas = "A woman of thirty, auburn hair, wearing a white blouse. A concert hall has red curtains on the left."
+    s = cizilir(_tur227(bas, "She bows slowly.", "She turns, and a thousand hands are waving white handkerchiefs."))
+    assert "people in the crowd are waving white handkerchiefs" in s and "hands" not in s, s
+
+
+def test_heykel_kedi_asil_adi_ve_ekranin_sahibi():
+    """246. tur: heykel kedi canlı kedi sanılmaz, usturlap ile pusula iki eşya olmaz, telefonun ekranı televizyon çıkmaz."""
+    bas = ("A boy of ten, tan skin, shaved head, wearing a white linen kilt. A riverside granary in Thebes in 1290 BC has mudbrick walls on the left. Second character: the mother, a woman of thirty, long black braids, wearing a cream linen dress. "
+           "Key object: the cat, a small striped cat statue, carved from alabaster.")
+    s = cizilir(_tur227(bas, "The boy pulls the alabaster cat out of the barley, pointing at the statue.", "The boy holds the cat behind his back as his mother hurries toward him."))
+    assert "the alabaster cat statue" in s and "holds the cat statue behind his back" in s and "statue statue" not in s and cizilir(s) == s, s
+    bas = "A woman of forty, gray eyes, wearing a thick gray coat. An ice festival square has snow walls on the left. Key object: the swan, a life-sized swan carved from clear ice."
+    assert "the ice swan" in cizilir(_tur227(bas, "She lifts the chisel and carves the swan.", "She steps back from the swan."))
+
+    bas = "A man of eighty, white stubble, wearing a white cotton turban and a long indigo robe. A salt caravan camp at the edge of the Sahara in 1352 has stacked slabs of salt on the left. Key object: the compass, a flat brass astrolabe engraved with stars."
+    s = cizilir(_tur227(bas, "He tilts the astrolabe toward the sun, his fingers steady on the brass ring.", "He holds the astrolabe against his heart."))
+    assert "Key object: the astrolabe, a flat brass astrolabe" in s and "compass" not in s and cizilir(s) == s, s
+    atolye = "A man of forty, black beard, wearing a blue shirt. A workshop has a bench on the left."
+    for esya, olaylar, sonuc in (("the iron, a short iron chisel with a flat end", ("He strikes the iron twice.", "He sets the iron bars aside."), ("strikes the chisel", "the iron bars")),
+                                 ("the keepsake, a silver pocket watch", ("He winds the watch.", "He closes the keepsake."), ("closes the watch",)),
+                                 ("the gift, a small silver music box", ("He opens the gift.", "He smiles at the gift."), ("opens the music box",))):
+        s = cizilir(_tur227(f"{atolye} Key object: {esya}.", *olaylar))
+        assert all(x in s for x in sonuc), s
+    for esya, olaylar in (("the blade, a long curved sword blade", ("He lifts the blade.", "He sharpens the sword.")), ("the compass, a flat brass astrolabe", ("He tilts the astrolabe.", "He lowers the compass."))):          # adı olayda geçiyorsa o ad kalır
+        assert f"Key object: {esya}." in cizilir(_tur227(f"{atolye} Key object: {esya}.", *olaylar))
+
+    mutfak = "A woman of thirty-three, dark brown skin, wearing a mustard yellow sweater. A small kitchen has a tiled stove on the left. Key object: the dough, a round ball of pale bread dough."
+    s = cizilir(_tur227(mutfak, "She kneads the dough. A phone buzzes on the counter beside her.", "She stops and stares at the glowing screen, then turns the phone face down."))
+    assert "stares at the phone's glowing screen" in s and cizilir(s) == s, s
+    s = cizilir(_tur227(mutfak, "She kneads the dough while the television murmurs. A phone buzzes on the counter.", "She stares at the glowing screen."))          # iki ekran: hangisi bilinmez
+    assert "stares at the glowing screen" in s, s
+
+    bas = "A man of sixty, white braided beard, wearing a leather apron. A Viking shipyard by a fjord in 890 has the ribs of a longship on the left."
+    s = cizilir(_tur227(bas, "The man sharpens his chisel by the fire. Sparks drift upward from the whetstone.", "He lifts the chisel. Sparks rise from the fire."))          # elde bilenen keski kıvılcım saçmaz
+    assert "whetstone" not in s and "Sparks rise from the fire." in s, s
+
+
+def test_saksisi_degisen_bonsai():
+    """247. tur: yeni saksıya geçen bonsai sonraki sahnelerde eski çatlak saksıda yazılmaz; yalnız dalı anılınca da ağacın adı yazılır."""
+    bas = "A man of thirty-five, short black hair, wearing a white linen shirt. A bonsai greenhouse has rows of clay pots on the left, a stone workbench in the middle. Key object: the bonsai, a small old pine bonsai in a cracked blue pot."
+    s = cizilir(_tur227(bas, "He loosens the cracked pot with a wooden stick, easing the bonsai out with both hands.", "He combs the roots, then lowers the tree into a new gray pot.", "He winds copper wire around a low branch, bending it gently."))
+    x = s.split("|||")
+    assert "bonsai in a cracked blue pot" in x[0] and "bonsai in a new gray pot." in x[1] and "bonsai in a new gray pot." in x[2] and "a low branch of the bonsai" in x[2] and cizilir(s) == s, s
+    s = cizilir(_tur227(bas, "He sets the bonsai on the bench.", "He sets the bonsai in a shallow tray of water."))          # kabı değişmedi
+    assert "gray" not in s and s.count("in a cracked blue pot") == 2, s
+
+
+def test_kucagindaki_kisinin_zamiri_ve_bozkir_kampi():
+    """248. tur: davulu alan torunun "he"si izci sanılmaz; kızılderili kampında kimseye spor ayakkabısı yazılmaz; şemsiyenin teli, bisikletin tekeri adıyla anılır."""
+    bas = ("An old woman of seventy-four, long gray braids, wearing a deerskin dress with blue beadwork. A Plains camp in 1870 has painted tipis on the left. Second character: the grandson, a boy of eight, black braids, wearing a leather shirt and "
+           "leggings. Third character: the scout, a lean man of thirty, one eagle feather in his hair, wearing a blue wool blanket over one shoulder. Key object: the drum, a round hide drum painted with a red sun.")
+    s = cizilir(_tur227(bas, "The scout slides off his horse. She sets the drum in the grandson's lap and folds his fingers around the beater. He swallows. He strikes it once.", "She stretches the hide over the drum."))
+    assert "The grandson swallows. The grandson strikes" in s and "sneakers" not in s and s.count("soft tan deerskin moccasins, ") == 6 and "moccasins, fringed deerskin leggings, a blue wool blanket" in s and cizilir(s) == s, s
+    bas = "A man of seventy, thick white eyebrows, wearing a green knit vest over a checked shirt. A cramped repair shop. Key object: the umbrella, a bright yellow child's umbrella, one bent metal rib."
+    s = cizilir(_tur227(bas, "He opens the umbrella on the counter.", "He stitches the loose cloth back onto the tip of the rib."))
+    assert "the tip of the rib of the umbrella" in s and cizilir(s) == s, s
+    bas = "A young man of twenty-six, messy copper hair, wearing a faded black t-shirt. A workshop in a basement. Key object: the bicycle, an old sky-blue bicycle with a rusty chain."
+    s = cizilir(_tur227(bas, "He tightens the last bolt with a small wrench. The wheel spins free, ticking softly.", "He lifts the bicycle."))
+    assert "The wheel of the bicycle spins free" in s and cizilir(s) == s, s
+    bas = "A boy of eleven, short dark hair, wearing a faded red tunic. The building yard of a great domed mosque in Istanbul in 1555 has stacked marble blocks on the left."
+    assert "soft flat brown leather slippers" in cizilir(_tur227(bas, "The boy drags a stone up the ramp.", "The boy laughs."))
+
+
+def test_onarilan_kase_ve_nefesin_bugusu():
+    """249. tur: "along the last crack" kâsenin çatlağıdır; cama vuran nefes atılınca cümle yarım kalmaz."""
+    import otonom_kareler as k
+
+    bas = "A woman of twenty-eight, long black braid, wearing a plum wool sweater. A pottery studio has shelves on the left. Key object: the bowl, a small white bowl broken in two."
+    s = cizilir(_tur227(bas, "She fits the two halves of the bowl together.", "She brushes gold along the last crack with a thin brush, leaning close."))
+    assert "along the last crack of the bowl" in s and cizilir(s) == s, s
+    assert k.dumansiz("She brushes gold on the rim, leaning so close that her breath fogs the glaze.") == "She brushes gold on the rim, leaning close."
+    assert k.dumansiz("She leans so close that her hair brushes the glaze. Her breath fogs.").startswith("She leans so close that her hair brushes the glaze.")
+
+
+def test_ipi_tutan_abla_ve_sahinin_kuyrugu():
+    """250. tur: "He throws again and this time she catches it" sahnesinde ne halat ne ablası anılıyordu; kuyruk, adı sonra geçen şahinindir."""
+    bas = ("A boy of twelve, messy black hair, wearing a red raincoat. A flooded street has a stone bridge in the middle. Second character: the sister, a tall girl of seventeen, black ponytail, "
+           "wearing a navy jacket. Key object: the rope, a thick coil of hemp rope.")
+    s = cizilir(_tur227(bas, "The boy uncoils the rope.", "He throws again and this time she catches it and wraps it twice around the bridge post."))
+    assert "He throws the rope again and this time the sister catches it" in s and cizilir(s) == s, s
+    s = cizilir(_tur227(bas, "The boy uncoils the rope.", "He hands the lamp to her and she lifts it high."))
+    assert "He hands the lamp to the sister and she lifts it high" in s, s
+    bas = "A woman of thirty, dark curls, wearing a rust windbreaker. A desert town has a dry fountain in the middle. Second character: the falcon, a brown falcon with a pale chest."
+    s = cizilir(_tur227(bas, "The falcon lands on the wall.", "She lunges, her fingertips brushing its tail. The falcon wheels toward the gate."))
+    assert "her fingertips brushing the falcon's tail" in s, s
+
+
+def test_battaniyenin_orttugu_fok_ve_dusen_menekse():
+    """251. tur: "drops the blanket over it", "They carry it down the slipway" sahnelerinde fok hiç anılmıyordu; düşen menekşe aynı karede iki tane olmasın."""
+    bas = ("A woman of fifty-five, short silver hair, wearing a dark red raincoat. A harbor town has a stone slipway in the middle. Second character: the boy, a skinny boy of nine, red hair, "
+           "wearing a green anorak. Third character: the seal pup, a round gray seal pup with black eyes. Key object: the blanket, a wet tartan blanket.")
+    s = cizilir(_tur227(bas, "The seal pup lies between two boats and the woman creeps closer.", "She drops the blanket over it and holds on. It thrashes. The boy cuts the net.",
+                        "They carry it down the slipway between them, the blanket sagging. The seal pup slides into the sea."))
+    assert "She drops the blanket over the seal pup and holds on. It thrashes." in s, s
+    assert "The woman and the boy carry the seal pup down the slipway between them" in s and cizilir(s) == s, s
+    bas = "A woman of thirty-four, auburn hair, wearing a slate blue dress. A studio has an oak table in the middle. Key object: the diary, a small green leather diary."
+    s = cizilir(_tur227(bas, "She opens the diary. Something slides out. It is a pressed violet, brown and thin as paper.", "She closes the diary."))
+    assert "A pressed violet slides out. She holds the pressed violet" in s, s
+
+
+def test_sepete_uzanan_samur_ve_haritayi_kapan_maymun():
+    """252. tur: "reaches in again" sepettir, "climbs after it" kaçan maymundur, "the guide line" rehberin ipi değil halattır."""
+    bas = ("A man of sixty-two, thick white moustache, wearing a navy sweater. A stone quay has coiled ropes on the left. Second character: the otter, a sleek brown otter with a pale throat. "
+           "Key object: the basket, a wicker basket full of silver fish.")
+    s = cizilir(_tur227(bas, "The otter takes a fish out of the basket.", "He turns around just as the otter reaches in again."))
+    assert "the otter reaches into the basket again" in s and cizilir(s) == s, s
+    bas = ("A woman of twenty-seven, black hair in a tight bun, wearing a khaki shirt. A ruined temple has vine-covered pillars on the left. Second character: the monkey, a small brown monkey with a white face. "
+           "Key object: the map, a folded parchment map with a red seal.")
+    s = cizilir(_tur227(bas, "The monkey grabs the map.", "She climbs after it on her hands and feet. The monkey looks down and tears a corner off the map."))
+    assert "She climbs after the monkey on her hands and feet" in s, s
+    bas = ("A boy of thirteen, tousled red hair, wearing a gray wool tunic. A cathedral building site in 1200 has wooden scaffolding on the left. "
+           "Second character: the master mason, a gaunt man of fifty-five, iron gray hair, wearing a long brown tunic.")
+    s = cizilir(_tur227(bas, "The master mason chisels a rose.", "The boy throws himself on the guide line and digs in his heels."))
+    assert "on the guide line" in s, s
+
+
+def test_torunun_dedesi_kahramandir_ve_soylenen_renk_cizilmez():
+    bas = ("An old man of seventy-eight, white hair, wearing a gray shawl. A courtyard has a pit loom in the middle. Second character: the granddaughter, a girl of ten, two black braids, wearing a yellow skirt. "
+           "Third character: the merchant, a stout man of forty, wearing an ivory coat.")
+    s = cizilir(_tur227(bas, "The granddaughter names the colors for him. Gold. Red. Gold again.", "The merchant frowns. The granddaughter steps in front of her grandfather and lifts her chin."))
+    assert "steps in front of the old man and lifts her chin" in s and "Gold" not in s and cizilir(s) == s, s
+
+
+YAMACI = ("A man in his early thirties, olive skin, short dark hair, wearing a teal shirt with a crisp white collar, dark denim jeans, and worn brown leather boots. "
+             "The seaside wall of weathered stone casts a cool shadow on the sand. A pale midday sky glows soft blue.")
+YAMA = "Key object: the kite patch, a small square of teal fabric, slightly frayed at the edges, palm-sized, sewn onto the kite's sail."
+
+
+def test_yamanin_ustunde_durdugu_ucurtma_ana_esyadir():
+    """18:00 videosu (2 Ocak): uçurtma tarif edilmediği için üç sahnede üç ayrı uçurtma çizildi, yama ana karede gömleğe dikildi, uçan uçurtmanın ipi 11. saniyeye kadar yoktu."""
+    film = (f"{YAMACI} He kneels in the stone wall's shade, pulling a torn piece from his teal shirt and pressing it onto the kite's rip. His hands tremble. ||| "
+            f"{YAMACI} {YAMA} He grips the kite's frame, threading the teal patch with a thin needle, both hands steady as the wind whistles. The needle pushes through the sail. ||| "
+            f"{YAMACI} {YAMA} He lifts the repaired kite, running toward the open sky, the wind catching the newly sewn teal patch. The kite soars, the wind tugging the string tight.")
+    ilk, dikis, ucus = cizilir(film).split(" ||| ")
+    assert "pressing a small torn piece of teal cloth onto the small rip in the kite with both hands" in ilk and "from his teal shirt" not in ilk
+    assert "The kite is a diamond-shaped kite of plain cream cloth on a thin wooden frame, and it lies flat on the sand in front of his knees." in ilk and "Key object" not in ilk
+    for sahne in (dikis, ucus):
+        assert "Key object: the kite, a diamond-shaped kite of plain cream cloth on a thin wooden frame, one small square teal patch in the middle of the sail." in sahne and "kite patch" not in sahne
+    assert "He sits on the sand with the kite across his knees and sews the edge of the teal patch with a thin needle." in dikis
+    assert "He holds the kite's string with both hands. The string goes in a straight line from his hands up to the kite, high in the sky above." in ucus and "running toward" not in ucus
+    assert cizilir(" ||| ".join((ilk, dikis, ucus))) == " ||| ".join((ilk, dikis, ucus))
+
+
+def test_krem_yamanin_ucurtmasi_baska_renktir_ve_ucurtmasiz_yama_kalir():
+    """Yama uçurtmanın bezinden ayrılmalı; çocuğun dizindeki yama uçurtma olmaz, ipi zaten tutulan uçurtmaya cümle eklenmez."""
+    film = (f"{YAMACI} He spreads the kite on the sand. ||| {YAMACI} Key object: the patch, a small square of white linen, sewn onto the kite. He presses the patch onto the kite. ||| {YAMACI} The kite flies above the wall.")
+    assert "a diamond-shaped kite of plain sky blue cloth on a thin wooden frame, one small square white patch in the middle of the sail" in cizilir(film)
+    diz = f"{YAMACI} Key object: the patch, a small square of red cotton, sewn onto the knee of his jeans. He sits on the wall. ||| {YAMACI} He runs along the sand."
+    assert "kite" not in cizilir(diz)
+    ipli = (f"{YAMACI} Key object: the kite, a red paper kite with a long tail. He lifts the kite, holding the string in one hand. The kite climbs above the wall. ||| {YAMACI} He winds the string onto the spool.")
+    assert "straight line" not in cizilir(ipli)

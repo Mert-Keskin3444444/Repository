@@ -930,6 +930,9 @@ _NEFESIN_ALTI = re.compile(r"\b(his|her)\s+(?:[\w-]+\s+)?breath\s+(?:clouds|fogs
 def dumansiz(metin: str) -> str:
     """Kare metninden nefesin buharını çıkarır."""
     metin = _NEFESIN_ALTI.sub(lambda m: f"{'he' if m[1].lower() == 'his' else 'she'} leans over ", metin)
+    # "leaning so close that her breath fogs the glaze" (altınla onarılan kâse, 249. tur): buhar atılınca cümle "leaning so close that." diye yarım kalıyordu
+    if (m := re.search(r"\bso\s+(close|near|low)\s+that(?=\s+(?:his|her|their|its)\s)", metin, re.I)) and _NEFES.match(metin, m.end()):
+        metin = f"{metin[:m.start()]}{m[1]}{metin[m.end():]}"
     if _VERILEN_NEFES.search(metin):
         metin = " ".join(map(_omzu_iner, _cumleler(metin)))
     if not re.search(r"\bbreath(?:s|ing)?\b", metin, re.I):
@@ -2676,10 +2679,12 @@ def _tarifteki_beden(metin: str) -> str:
 _METAL_RENGI = r"(?!-|\s+(?:blue|gr[ae]y|red|brown|gold|golden|green|black|white|orange|turkey|gobbler|pheasant)\b)"           # "an iron grey horse", "a big bronze turkey" gerçek hayvandır
 _YAPMA = re.compile(r"\b(?:(?:paper|origami|cardboard|papier[- ]m[aâ]ch[eé]|wooden|carved|whittled|ceramic|glass(?!\s+frog)|crystal|plush|stuffed|knitted|crocheted|woollen|felt|cloth|rag|patchwork|"
                     r"clay|terracotta|tin|lego|plastic|rubber|balloon|teddy|rocking|gummy|gingerbread|sock|(?:spun[- ])?sugar(?!\s+glider)|marzipan|caramel|candy|dough|butter|chocolate(?!\s+(?:lab|labrador|retriever|poodle|dachshund|point|brown|colou?red))|"
+                    r"alabaster|soapstone|obsidian|plaster|jade(?!\s+green)|granite|stone(?=\s+(?:lion|dragon|horse|eagle|cat|dog|bull|elephant|owl|wolf|bear|bird|turtle|frog|fish|ram|snake|griffin|gargoyle)\b)|"
                     r"(?:ice|sand|snow)(?=\s+(?:swan|eagle|dragon|horse|bird|dolphin|lion|turtle|unicorn)\b)|toy(?!\s+(?:poodle|terrier|spaniel|fox|schnauzer|breed)))\b(?!-)|"
                     rf"(?:porcelain|bronze|brass|copper|iron|steel|metal|marble)\b{_METAL_RENGI})", re.I)
 
 
+_HEYKEL_ADI = re.compile(r"\b(?:statue|statuette|figurine|sculpture|carving|figurehead|idol)$", re.I)          # "the cat, a small striped cat statue" (246. tur)
 _YAPMA_INSAN = re.compile(r"\b(?:(?:wooden|tin|clay|straw|rag|glass|iron|clockwork|mechanical|porcelain)\s+(?:puppet\s+)?(?:boy|girl|man|woman|soldier|child|knight)|puppet\s+(?:boy|girl))$", re.I)      # Pinokyo
 
 
@@ -2690,7 +2695,7 @@ def _yapma(kahraman: str) -> bool:
     if (m := re.search(r"^[^,.]*?\b(?:carved|sculpted|chisell?ed|folded|mou?lded|woven|sewn|made)\s+(?:entirely\s+|completely\s+)?(?:from|out\s+of|of)\s+(?:[a-z]+\s+){0,2}?(?:ice|snow|stone|wood|marble|paper|clay|straw|"
                        r"glass|metal|wire|cloth|soap|wax|sugar|chocolate|bronze|sand|napkins?|towels?|leaf|leaves|foil|banknotes?|marzipan|dough|butter)\b", ne[1] if ne else kahraman, re.I)) and not re.search(r"\b(?:with|wearing|and|on|in)\b", m[0], re.I):
         return bool((_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", m[0].lower())))
-    return any(_YAPMA_INSAN.search(obek) or _YAPMA.search(obek) and (_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", obek.lower())) and not _hayvanci(obek)
+    return any(_YAPMA_INSAN.search(obek) or (_YAPMA.search(obek) or _HEYKEL_ADI.search(obek)) and (_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", obek.lower())) and not _hayvanci(obek)
                for obek in (_ad_obegi(kahraman), *([_ad_obegi(ne[1])] if ne else [])))
 
 
@@ -4051,6 +4056,9 @@ def elde_tasinir(bas: str, ozel: list[str], nesne: str) -> bool:
         return True
     if ustune_yatilir(nesne, ozel):      # merdiven ana karede ayakta çizildi: sahnede de ayakta kaldı, adam sürüneceğine üstünden aştı (1 Ocak)
         return True
+    # "a small square of teal fabric, sewn onto the kite's sail": uçurtmasız ana karede yama gömleğin göğsüne cep gibi dikildi (18:00 videosu, 2 Ocak)
+    if nesne and (ustu := re.search(r"\b(?:sewn|stitched|glued|ironed)\s+(?:on|onto|to|into|over|across)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?([a-z]+?)s?(?=['’]s\b|[,.;]|$|\s+(?:with|and|by|in|of)\b)", nesne, re.I)) and not re.search(rf"\b{ustu[1]}", bas, re.I):
+        return True
     ortak = _cumleler(bas)
     dunya = _dunya(ortak)
     # "A newspaper boy", "a fish seller": işin adındaki söz kahramanın üstündeki eşya değildir
@@ -4865,11 +4873,22 @@ def _yurur(bas: str, ozel: str) -> bool:
     return bool(_YURUR.search(re.sub(rf"^(?:the\s+)?(?:{ad})\s+", "he ", ana, flags=re.I)))
 
 
+# "He sits on the sand with the kite across his knees" (uçurtma denemesi, 2 Ocak): bel üstü istendi, bağdaş kuran adam ayağıyla çizildi; botu metinden düştüğü için çıplak ayaklı çıktı
+_YERE_OTURAN = re.compile(r"^(?:He|She|The\s+[\w\s-]{2,40}?)\s+(?:now\s+)?(?:sits|is\s+sitting|is\s+seated)\s+(?:down\s+)?(?:cross-legged\b|(?:cross-legged\s+)?(?:on|in)\s+the\s+(?:[\w-]+\s+){0,2}?(?:ground|sand|floor|grass|snow|rug|carpet|deck|rocks?|dirt|pier|dock)\b)", re.I)
+
+
 def bacagi_gorunur(bas: str, ozel: str) -> bool:
     """Yakın kadraj istense de bacağı ve ayağı çizilen insan mı? Belinden aşağısı suyun, arabanın içindeyse değil."""
     from otonom_denetci import _insan
 
-    return bool(_insan(bas)) and not GIZLI_ALT.search(ozel) and _yurur(bas, ozel)
+    return bool(_insan(bas)) and not GIZLI_ALT.search(ozel) and (_yurur(bas, ozel) or bool((c := _cumleler(ozel)) and _isini_soyler(c[0], bas) and _YERE_OTURAN.match(c[0])))
+
+
+def belden_yukari(eylem: list[str]) -> str:
+    """Yakın kadrajın olay metni; ilk cümlenin atılan parçası işi yapanı da götürüyorsa ("He sits on the sand with the kite across his knees, both hands steady") o cümle bütün kalır."""
+    ilk = _ustu(eylem[0])
+    ilk = ilk if ilk and ilk.split()[0].lower() == eylem[0].split()[0].lower() else eylem[0]
+    return " ".join(y for y in [ilk, *map(_ustu, eylem[1:])] if y)
 
 
 # "A single bright crimson scarf hangs loosely around his neck": giyer fiili olmayan cümledeki eşya
@@ -4905,7 +4924,7 @@ def _giydikleri(tarif: str, yakin: bool, hepsi: bool = False) -> list[str]:
             parca[-1] += f" and {x}"
         else:
             parca.append(x)
-    p = [re.sub(r"^with\s+|\s+(?:over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
+    p = [re.sub(r"^with\s+|\s+(?:(?:pulled|draped)\s+over|over|with|tied|buttoned|pinned|across|around|on)\s.*", "", x.strip(" ."), flags=re.I) for x in parca if x.strip(" .") and not re.match(r"its\b", x, re.I)]
     p = [re.sub(r"^An?(?=\s)", lambda m: m[0].lower(), x) for x in p]         # ayrı cümledeki "An orange life vest" listeye büyük harfle giriyordu
     if hepsi:
         return p + [t for t in _TAKTIGI.findall(kendi.replace(m[0], "")) if t.split()[-1].lower() not in " ".join(p).lower()]
@@ -5393,7 +5412,7 @@ def gercek_sozu(bas: str, ozel: str, son: str, ikinci: str = "", ucuncu: str = "
             kendi[0] = f"{EL_AYRINTISI} {kendi[0][:1].lower()}{kendi[0][1:]}"
     elif yakin:
         eylem = _cumleler(ozel)
-        ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
+        ozel = belden_yukari(eylem)
         if not bacagi_gorunur(bas, " ".join(eylem)):
             kendi = [y for y in map(_ustu, kendi) if y] or kendi
         dunya, ikinci, ucuncu = [y for y in map(_ustu_dunya, dunya) if y], _ustu(ikinci) or ikinci, _ustu(ucuncu) or ucuncu
@@ -5584,7 +5603,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
             altli = [y for y in (_ustu_dunya(c) if c in dunya else c for c in tam) if y]
         # Eylem cümlesi hiç düşmez: "one boot after another" gidince bel üstü istenen tırmanış gerçekten yakından çizildi
         eylem = _cumleler(ozel)
-        ozel = " ".join(y for y in [_ustu(eylem[0]) or eylem[0], *map(_ustu, eylem[1:])] if y)
+        ozel = belden_yukari(eylem)
     elif gizli:         # suyun altındaki pantolon ve bot anılınca bacaklar suyun üstüne çıkar
         dunya = _dunya(ortak)
         ortak = [y for y in (c if c in dunya else _ustu(c) for c in ortak) if y] or ortak

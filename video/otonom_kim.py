@@ -206,6 +206,7 @@ def kadraji_say(metin: str) -> str:
     # "She spreads her ears ... all three of them" (fil, yavrusu ve korucu, 2 Ocak): yavru o sahnede yoktu
     if not yanlar or cogul(bas) or any(cogul(t) for t in yanlar.values()) or len(sahneler) < 2 or not _insan(bas) and not _hayvan(bas) and not re.search(rf"\b(?:robot|{_ROBOT_ADI})\b", bas.split(",")[0], re.I):
         return metin
+    vinc = {"crane"} if re.search(r"\b(?:wooden|tower|steel|dock|harbou?r|construction|treadwheel)\s+crane\b", metin, re.I) else set()          # su kemerindeki vinç turna sanılıyordu (245. tur)
     kisi_adi = [k[1] for k in _kisileri(sahneler, yanlar, ortak)]
     for c in sahneler:
         burada = [x for x in c if re.match(r"(?:Second|Third)\s+character:", x)]
@@ -216,7 +217,7 @@ def kadraji_say(metin: str) -> str:
         bilinen = {*re.findall(r"[a-z]+", " ".join([bas, *burada]).lower())}
         olay = _es_adiyla(f"{bas} {olay}", burada[0].split(": ", 1)[1])[len(bas) + 1:] if len(burada) == 1 else olay          # "The soldier stops": general
         olay = re.sub(r"\b(?:the|both)\s+dancers\b", "both", olay, flags=re.I)          # "The dancers do not see him ... all three of them" (hemşire, hasta ve cerrah, 2 Ocak)
-        if len(burada) != 1 or _baskasi(bas, olay, " ".join(burada)) or (_HAYVAN_ADI & {*re.findall(r"[a-z]+", olay.lower())}) - bilinen:
+        if len(burada) != 1 or _baskasi(bas, olay, " ".join(burada)) or (_HAYVAN_ADI & {*re.findall(r"[a-z]+", olay.lower())}) - bilinen - vinc:
             continue
         # "The boy looks from one grown-up to the other ... all three of them whole in the frame" (doktor, baba ve oğlu, 2 Ocak): filmde tam üç kişi varsa eksik olan, o sahnede anılmayan üçüncüdür.
         # Kadraj cümlesi bütün sahnelerde aynıysa bir şey söylemez; giden ya da yalnız kalan varsa da eklenmez
@@ -946,6 +947,8 @@ def dusen_sey(metin: str) -> str:
             if bu and onun and bu[2][2] not in _HAYVAN_ADI and not re.fullmatch(rf"{_INSANLAR}|(?:{_MESLEK})", bu[2][2], re.I):
                 d, y, z = bu
                 c[n], d[y] = f"{z[1][0].upper()}{z[1][1:]} {c[n][m.end():]}", f"{onun} holds {d[y][z.start(1):]}"
+                if d is c:          # "Something slides out. It is a pressed violet" (ciltçi, 251. tur): aynı karede iki menekşe olmasın
+                    d[y] = re.sub(r"\bholds\s+an?\s", "holds the ", d[y], count=1)
             # "Something falls out of the pie ... She wipes the gravy off" (İskoçya'da mühür, 226. tur): düşen, filmin adı henüz geçmeyen küçük ana eşyasıdır
             elif not i and ad and tarif not in c and re.search(rf"\b(?:{_CEBE_GIREN}|seal|pearl|diamond|brooch|earring|bracelet|amulet|tooth|bone|scroll|tablet|figurine|medallion|pendant|nut|screw|bolt|marble|whistle|thimble)$", ad, re.I) and not re.search(
                     rf"\b{re.escape(ad.split()[-1])}\b", " ".join(c[y] for y in o), re.I):
@@ -1238,6 +1241,59 @@ def yerinde_anlam(metin: str) -> str:
                 c[n] = f"{aday[0][0][0].upper()}{aday[0][0][1:]} {x[m.end():]}"
                 _tarifi_gelsin(c, *aday[0], ortak)
                 break
+        # "lifting the map from the goat's horns while his daughter wraps both arms around its neck": keçinin boynudur. "They climb side by side ... while she spins on the landing" (244. tur): aynı kişi iki iş
+        # yapınca iki kez çiziliyor. "until the string tightens ... He flinches as it snaps": kopan, teldir
+        for n, x in enumerate(c):
+            if not _olay_mi(x, ortak):
+                continue
+            x = re.sub(r"\b(the\s+[a-z]+)(['’]s\s+(?:horns?|ears?|back|saddle|collar|reins)\b[^.]*?\b(?:arms?|hands?|cheek|face)\s+(?:around|on|against|over)\s+)its\s+(?=(?:neck|head|back|side|flank)\b)", r"\1\2\1's ", x)
+            x = re.sub(rf"^(They\s+(?:both\s+)?(?:climb|walk|run|ride|stride|march|stroll|trot|hurry|stand|sit|kneel)\b[^.]*?),?\s+while\s+{'she' if kadin_k else 'he'}\s+[a-z]+s\b[^.]*(?=\.)", r"\1", x)
+            if n and re.search(r"\bthe\s+(?:first\s+|last\s+|next\s+)?string\b", " ".join(c[max(0, n - 2):n]), re.I):
+                x = re.sub(r"\b(as|when|until|and|before)\s+it\s+(snaps|breaks|tears)\b", r"\1 the string \2", x)
+            c[n] = x
+        # "He throws again and this time she catches it" (selde keçi, 250. tur): atılan halattır, tutan ablasıdır; ikisi de o sahnede hiç anılmıyordu
+        gelen_kisi, gelen_esya = None, False
+        for n, x in enumerate(c):
+            if not _olay_mi(x, ortak):
+                continue
+            onceki = " ".join(z for z in c[:n] if _olay_mi(z, ortak))
+            if ad and ad.split()[-1].lower() in ("rope", "ball", "net", "line", "hook", "frisbee", "stone", "spear", "boomerang") and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", onceki, re.I):
+                x = re.sub(r"^((?:He|She)\s+(?:throws|tosses|casts|flings|hurls))\s+(?=again\b)", rf"\1 the {ad} ", x)
+            # "just as the otter reaches in again" (rıhtımdaki su samuru, 252. tur): elin girdiği, tarifi o sahnede yazılı sepettir
+            if tarif and s and re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(z for z in sahneler[s - 1] if _olay_mi(z, ortak)), re.I) and re.search(r"\b(?:basket|box|bag|jar|chest|barrel|bucket|pot|crate|sack|drawer|suitcase|backpack)$", ad, re.I) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", f"{onceki} {x}", re.I):
+                y = re.sub(r"\b(reach(?:es|ing))\s+in(?=\s+(?:again|once\s+more|with|and)\b|[.,])", rf"\1 into the {ad}", x, count=1)
+                x, gelen_esya = y, gelen_esya or y != x
+            o_teki = [(a, t) for a, t in insanlari if _yan_cinsi(t) == ("E" if kadin_k else "D")]
+            if len(o_teki) == 1 and not re.search(rf"\b{re.escape(o_teki[0][0].split()[-1])}\b", f"{onceki} {x}", re.I) and (
+                    m := re.match(rf"{'She' if kadin_k else 'He'}\s+(?!(?:has|is|was|does)\b)[a-z]+s\b[^.]*?(?:,\s+|\s+)(?:and|but)\s+(?:this\s+time\s+|then\s+|now\s+)?{'he' if kadin_k else 'she'}(?=\s+[a-z]+s\b)", x)):
+                # "He hands the letter to her and she reads it": cümlede ilk anılışı adıyla yazılır, sonrası zamirle kalır
+                x = re.sub(r"\b(?:him|his|he)\b" if kadin_k else r"\b(?:her|she)\b", lambda z: o_teki[0][0] + ("'s" if z[0] == "his" or z[0] == "her" and not re.match(
+                    r"[,.]|\s+(?:the|an?|his|and|but|to|up|down|in|into|on|onto|with|for|from|by|at|over|off|away|out|back|through|across)\b", x[z.end():]) else ""), x, count=1)
+                gelen_kisi = o_teki[0]
+            # "lunges, her fingertips brushing its tail. The falcon wheels toward the blue gate": kuyruk, adı sonraki cümlede geçen şahinindir
+            if hayvanim and not re.search(r"\b(?:kites?|(?:air)?planes?|comet|rocket)\b", tarif, re.I) and n + 1 < len(c) and re.match(rf"{re.escape(hayvanim[0])}\b", c[n + 1], re.I) \
+                    and not re.search(rf"\b(?:{re.escape(hayvanim[0].split()[-1])}|it)\b", f"{onceki} {x}", re.I):
+                x = re.sub(r"\bits\s+(?=(?:[a-z]+\s+)?(?:tail|wings?|feathers?|beak|talons?|claws?|paws?|muzzle|snout|fur|mane|hooves|horns?|antlers|collar)\b)", f"{hayvanim[0]}'s ", x, count=1)
+            # "She drops the blanket over it ... It thrashes", "They carry it down the slipway between them, the blanket sagging" (fok yavrusu, 251. tur): battaniyenin örttüğü de taşınan da hayvandır
+            if hayvanim and ad and not re.search(rf"\b{re.escape(hayvanim[0].split()[-1])}\b", f"{onceki} {x}", re.I):
+                sonra = " ".join(z for z in c[n + 1:] if _olay_mi(z, ortak))
+                canli = re.search(rf"\bIt\s+(?:thrashes|struggles|wriggles|squirms|kicks|bites|hisses|growls|whimpers|trembles|shivers|blinks|yelps|barks)\b|\b{re.escape(hayvanim[0].split()[-1])}\b", sonra, re.I)
+                adi = rf"\b{re.escape(ad.split()[-1])}\b"
+                # "She climbs after it on her hands and feet ... The monkey looks down and tears a corner off the map" (tapınaktaki maymun, 252. tur): peşinden gidilen, kaçan hayvandır
+                if canli and not onceki:
+                    x = re.sub(r"^((?:He|She|The\s+[a-z]+)\s+(?:climbs|runs|races|chases|scrambles|hurries|crawls|leaps|jumps|sprints|rushes|dashes|dives|swims|goes|creeps|stumbles)\s+(?:\w+ly\s+)?after)\s+it\b", rf"\1 {hayvanim[0]}", x)
+                if canli and re.search(rf"{adi}\s+(?:\w+ly\s+)?(?:over|around|under|beneath|toward|towards|onto|near|beside)\s+it\b", x, re.I):
+                    x = re.sub(rf"({adi}\s+(?:\w+ly\s+)?(?:over|around|under|beneath|toward|towards|onto|near|beside))\s+it\b", rf"\1 {hayvanim[0]}", x, count=1, flags=re.I)
+                elif canli and len(insanlari) == 1 and not onceki and (m := re.match(r"They\s+((?:\w+ly\s+)?(?:carry|lift|lower|drag|haul|pull|hoist|free|wash|dry|wrap|hold|set))\s+it\b", x)) and (
+                        re.search(adi, x[m.end():], re.I) or not re.search(adi, sonra, re.I)):
+                    x, gelen_kisi = f"The {tam_adi(sahneler[0][0])} and {insanlari[0][0]} {m[1]} {hayvanim[0]}{x[m.end():]}", insanlari[0]
+            # "the three of them stand black against the fire" (İskenderiye feneri, 251. tur): üç kişi kapkara çiziliyordu
+            x = re.sub(r"\b((?:stands?|sits?|waits?|walks?)\s+)(?:black|dark)\s+(?=against\s+the\s+(?:fire|sky|sun|light|flames|sunset|glow|moon)\b)", r"\1", x)
+            c[n] = x
+        if gelen_kisi:
+            _tarifi_gelsin(c, *gelen_kisi, ortak)
+        if gelen_esya and tarif not in c:
+            c.insert(next(n for n, x in enumerate(c) if _olay_mi(x, ortak)), tarif)
         # "From the kitchen window she runs the whole mountain with one finger", "ninety years dig in their heels" (Faroe'de nine, 238. tur): erkek kahramanın filminde "she" ninedir, doksan yıl da odur
         if len(insanim) == 1 and bool(_DISIL.search(insanim[0][1])) != bool(kadin_k):
             a_, o_ = insanim[0][0], "his" if kadin_k else "her"
@@ -2293,7 +2349,7 @@ _ROLU = (r"helper|assistant|saboteur|apprentice|trainee|learner|partner|rider|dr
          r"fighter|warrior|genius|prankster|troublemaker|culprit|spectator|listener|onlooker|witness|survivor|rescuer|patient|prisoner|intruder|stowaway|runaway|newcomer|customer|neighbou?r|villager|islander|reader|writer|sleeper|pupil|student|cook|chef")
 
 _TAKMASI = re.compile(r"\b(the)\s+(?:(?:old|young|little|small|brave|poor|tired|strange|silent|loyal|faithful|pale|wet|nervous|frightened|trembling|shivering|curious|clumsy|exhausted|shy|proud|elegant|muddy|soaked)\s+)?(guide|guest|visitor|hero|rascal|thief|friend|companion|helper|fugitive|stranger|newcomer|survivor|rescuer|"
-                      r"swimmer|climber|traveler|traveller|champion|winner|loser|dreamer|troublemaker|prisoner|intruder|stowaway|protector|guardian|messenger|fool|rogue|scoundrel|codger|devil)\b(?!['’-]|\s+(?:dog|book|post|rope|room|house|boat)\b)", re.I)
+                      r"swimmer|climber|traveler|traveller|champion|winner|loser|dreamer|troublemaker|prisoner|intruder|stowaway|protector|guardian|messenger|fool|rogue|scoundrel|codger|devil)\b(?!['’-]|\s+(?:dog|book|post|rope|lines?|rails?|wires?|horse|room|house|boat)\b)", re.I)
 _UCAN_GIYSI = re.compile(rf"The\s+(?P<renk>{_RENGI})\s+(?P<giysi>hat|cap|scarf|shawl|glove|shoe|boot|slipper|sandal|beret|helmet|turban|veil|headscarf|cloak|cape)(?=\s+(?:\w+ly\s+)?(?:flies|falls|rolls|floats|drops|lands|blows|sails|"
                          r"tumbles|slips|comes\s+off)\b)", re.I)
 
@@ -2963,6 +3019,9 @@ def parcanin_sahibi(metin: str) -> str:
 
 _TAM_ADLI = r"toy|model|paper|tin|lead|rocking|rubber|glass|clay|chess|tuning|teddy|wooden|stuffed|wax|sugar|spun-sugar|chocolate|marzipan|origami|plush|miniature|wind-up|clockwork|mechanical|carousel|porcelain|bronze|marble|straw|shadow"
 
+_MADDE_ADLARI = r"crystal|ceramic|stone|iron|ice|felt|knitted|carved|cloth|rag|alabaster|jade|ivory|bone|amber|plaster|terracotta|soapstone|obsidian|snow|sand|cardboard|metal|brass"
+_HEYKELI = r"statue|statuette|figurine|figure|sculpture|carving|idol|toy|doll|puppet|amulet|ornament"
+
 
 # Kısa adı başka bir şeyi çizdiren birleşik adlar: "the worn pin" (merdane, 211. tur) iğne, "the bat" yarasa, "the mouse" fare, "the ring" yüzük, "the bank" banka, "the house" ev olur
 _BIRLESIK_AD = (r"rolling\s+pin|key\s+ring|piggy\s+bank|(?:baseball|cricket|softball)\s+bat|computer\s+mouse|(?:lucky|waving)\s+cat|(?:bird|doll|dolls|gingerbread|tree)\s+house|sand\s+castle|snow\s+globe|music\s+box|pizza\s+peel|"
@@ -2984,23 +3043,132 @@ def tam_adiyla(metin: str) -> str:
     yay = re.match(r"Key object:\s+the\s+bow,\s+an?\s+(?:[\w-]+,?\s+){0,4}?((?:violin|viola|cello|fiddle)\s+bow)\b", tarif, re.I)
     birlesik = re.match(rf"Key object:\s+the\s+(?:[a-z-]+\s+){{0,2}}?({_BIRLESIK_AD}),", tarif, re.I)
     # "the bird, a small glass bird with one blue wing ... the bird stands whole on her palm" (cam ustası, 212. tur): gerçek bir kuş çiziliyordu
-    yapma = re.match(rf"Key object:\s+the\s+([a-z]+),\s+an?\s+(?:[\w-]+,?\s+){{0,3}}?((?:{_TAM_ADLI}|crystal|ceramic|stone|iron|ice|felt|knitted|carved)\s+\1)\b", tarif, re.I)
+    yapma = re.match(rf"Key object:\s+the\s+([a-z]+),\s+an?\s+(?:[\w-]+,?\s+){{0,3}}?((?:{_TAM_ADLI}|{_MADDE_ADLARI})\s+\1)\b", tarif, re.I)
+    # "the cat, a small striped cat statue, carved from alabaster ... holds the cat behind his back" (Teb'de tahıl ambarı, 246. tur), "the swan, a life-sized swan carved from clear ice": canlı hayvan çiziliyordu
+    yapma = yapma or re.match(rf"Key object:\s+the\s+([a-z]+),\s+an?\s+(?:[\w-]+,?\s+){{0,3}}?(\1\s+(?:{_HEYKELI}))\b", tarif, re.I)
+    if not yapma and (neden := re.match(r"Key object:\s+the\s+([a-z]+),\s+an?\s+(?:[\w-]+,?\s+){0,3}?\1,?\s+(?:carved|sculpted|cast|made|folded|sewn|woven)\s+(?:from|out\s+of|of|in)\s+(?:[a-z]+\s+){0,2}?"
+                                        rf"({_TAM_ADLI}|{_MADDE_ADLARI}|wood)\b(?!\s+[a-z])", tarif, re.I)):
+        yapma = (neden[0], neden[1], f"{re.sub('^wood$', 'wooden', neden[2].lower())} {neden[1]}")
     if yapma and not (canli_hayvan(f"A {yapma[1]}.") or _insan(f"A {yapma[1]}.") or re.fullmatch(r"house|castle|boat|ship|train|car|truck|bus|plane|tractor|locomotive|dragon|unicorn|rocket|robot|lighthouse", yapma[1], re.I)) or yapma and re.match(r"(?:wooden|stone|iron|glass|tin)\s+(?:house|castle|boat|ship|cart|lighthouse)", yapma[2], re.I) and not re.search(r"\b(?:tiny|palm-sized|hand-sized|toy|miniature)\b", tarif, re.I):
         yapma = None
     if not (m := re.match(rf"Key object:\s+the\s+((?:{_TAM_ADLI})\s+([a-z]+)),", tarif, re.I)) and not harf and not yay and not birlesik and not yapma:
         return metin
     ad, bas = (harf[1].lower(), "letter") if harf else (yay[1].lower(), "bow") if yay else (birlesik[1], birlesik[1].split()[-1]) if birlesik else (yapma[2], yapma[1]) if yapma else (m[1], m[2])
-    onu = rf"{_TAM_ADLI}|violin|viola|cello|fiddle|crystal|ceramic|stone|iron|ice|felt|knitted|carved" + (rf"|{re.escape(birlesik[1].split()[-2])}|last|next|first|second|third|other|nearest|top|cardboard|moving|front|back|burning|neighbou?ring|whole" if birlesik else "")          # "He tapes the last box shut": taşınma kolisidir
+    onu = rf"{_TAM_ADLI}|violin|viola|cello|fiddle|{_MADDE_ADLARI}" + (rf"|{re.escape(birlesik[1].split()[-2])}|last|next|first|second|third|other|nearest|top|cardboard|moving|front|back|burning|neighbou?ring|whole" if birlesik else "")          # "He tapes the last box shut": taşınma kolisidir
     olay = " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak))
     oteki = " ".join([*ortak, sahneler[0][0], *yanlar, *yanlar.values()]).replace(tarif, "")
     oteki = re.sub(r"\b(?:violin|viola|cello|fiddle)\s+bows?\b", "", oteki, flags=re.I) if yay else oteki          # "A narrow violin bow workshop"
     if re.search(rf"\b{re.escape(bas)}s?\b", oteki, re.I) or re.search(rf"\b(?:an?|another|real|living|other|two|three|his|her|its|their)\s+(?:(?!(?:{onu})\b)[a-z-]+\s+)?{re.escape(bas)}s?\b|\b{re.escape(bas)}s\b", olay, re.I):
         return metin
-    kisa = re.compile(rf"\b(the\s+(?:(?!(?:{onu})\b)[a-z]+\s+)?){re.escape(bas)}\b(?!\s+(?:case|shop|maker|box|stand{'|of|keeper|owner|arm|cover|top|bottom|tree' if birlesik else ''})\b|-|['’]s\s+(?:owner|maker)\b)", re.I)
+    kuyruk = ad.split()[-1] if yapma and ad.lower().startswith(f"{bas.lower()} ") else ""          # "the cat statue" ikinci kez uzatılmaz
+    onu = "the" if kuyruk else onu
+    kisa = re.compile(rf"\b(the\s+(?:(?!(?:{onu})\b)[a-z]+\s+)?){re.escape(bas)}\b(?!\s+(?:{f'{kuyruk}|' if kuyruk else ''}case|shop|maker|box|stand{'|of|keeper|owner|arm|cover|top|bottom|tree' if birlesik else ''})\b|-|['’]s\s+(?:owner|maker)\b)", re.I)
     for c in sahneler:
         for n, x in enumerate(c):
             if _olay_mi(x, ortak):
                 c[n] = kisa.sub(rf"\g<1>{ad}", x)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+# Eşyanın tarifinde adından sonra gelen sözler: "a flat brass astrolabe engraved with stars"
+_TARIFTE_SONRA = (r"with|of|on|in|made|painted|carved|wrapped|covered|filled|tied|folded|decorated|worn|that|and|without|engraved|etched|studded|inlaid|set|trimmed|bound|stamped|embroidered|stitched|sewn|marked|topped|attached|full|from|for|"
+                  r"shaped|held|holding|packed|bent|cut|woven|cast|lined|closed|inside|under|around|showing|hanging|by|at|to|still|already|about|almost|lying|dripping|mounted|fitted|hung|strung|scored|dusted")
+_GENEL_AD = r"machine|device|gadget|contraption|object|thing|item|gift|present|treasure|heirloom|keepsake|relic|artifact|find|tool|instrument|iron|craft|prize|souvenir"
+
+
+def asil_adiyla(metin: str) -> str:
+    """"Key object: the compass, a flat brass astrolabe ... He tilts the astrolabe toward the sun ... steady on the brass ring" (Sahra'da tuz kervanı, 246. tur): iki ayrı eşya çiziliyordu, halkası da "the compass ring" oluyordu.
+    "the iron, a short iron chisel" (ütü çıkar), "the machine, a biplane of white cloth": olay asıl adını söylüyorsa ya da adı geneldir, eşya tarifindeki adıyla yazılır."""
+    from otonom_denetci import _insan
+    from otonom_kareler import canli_hayvan
+    from otonom_netlik import _RENK_SOZU
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    tarif, ad = _tek_ana_esya(sahneler)
+    if not (m := re.match(r"Key object:\s+the\s+([a-z]+),\s+an?\s+([^.]+)", tarif, re.I)):
+        return metin
+    parcalar = re.split(rf"\s(?:{_TARIFTE_SONRA})\b", m[2])[0].split(",")
+    asil = next((x for x in parcalar if len(x.split()) > 1), parcalar[0]).split()[-1:] or [""]
+    bas, asil = m[1].lower(), asil[0].lower()
+    genel = bool(re.fullmatch(_GENEL_AD, bas))
+    if bas != "iron" and re.search(rf"\b{bas}s?\b", m[2], re.I) or not re.fullmatch(r"[a-z]{3,}", asil) or asil.endswith("ed") or re.fullmatch(rf"{_RENK_SOZU}|pair|set|bundle|ball|roll|piece|sheet|strip|round|small|large|old|little|long|short|iron|steel|wooden|leather|glass|paper|brass|silver|golden", asil) \
+            or canli_hayvan(f"A {asil}.") or _insan(f"A {asil}.") or re.search(rf"\b{asil}\s+of\b", m[2], re.I) and not genel:
+        return metin
+    olay = " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak) and x != tarif)
+    oteki = " ".join([*(y for y in ortak if y != tarif), sahneler[0][0], *map(str, yanlar.values())])
+    # Adı olayda geçiyorsa o ad kalır ("the train, a tin locomotive ... The train runs under the cupboard")
+    if re.search(rf"\b{asil}s?\b", oteki, re.I) or not genel and (re.search(rf"\b{bas}s?\b", olay, re.I) or not re.search(rf"\b(?:the|his|her|its)\s+(?:[a-z-]+\s+)?{asil}\b", olay, re.I)):
+        return metin
+    asil = birlesik[0].lower() if (birlesik := re.search(rf"\b(?:{_BIRLESIK_AD})\b", m[2], re.I)) and birlesik[0].lower().endswith(f" {asil}") else asil          # "the gift, a small silver music box"
+    for c in sahneler:
+        for n, x in enumerate(c):
+            if x == tarif:
+                c[n] = f"{x[:m.start(1)]}{asil}{x[m.end(1):]}"
+            elif genel and _olay_mi(x, ortak):
+                c[n] = re.sub(rf"\b(the\s+(?:(?:old|strange|little|broken|precious|heavy)\s+)?){bas}\b(?!['’-]|\s+(?:[a-z]+ed|shop|gun|room|bars?|gate|ring|door|box|hook|rod|pole|fence|part|oil)\b)", rf"\1{asil}", x, flags=re.I)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+_KABINDA = r"pot|flowerpot|planter|vase|jar|bowl|tank|aquarium|cage|frame"
+
+
+def kabi_degisen(metin: str) -> str:
+    """"the bonsai, a small old pine bonsai in a cracked blue pot ... then lowers the tree into a new gray pot. ||| He winds copper wire around a low branch" (bonsai ustası, 247. tur): yeni saksıya geçen ağaç sonraki
+    sahnelerde yine çatlak mavi saksıda yazılıyordu. Tarifteki kap, değiştiği sahneden sonra yenisidir."""
+    sahneler, yanlar, ortak = _filmi(metin)
+    kap = ""
+    for c in sahneler:
+        n = next((n for n, x in enumerate(c) if x.startswith("Key object:")), -1)
+        if n < 0 or not (m := re.search(rf"\b(?:in|inside)\s+(an?\s+(?:(?!(?:in|on|with|and|of)\b)[a-z-]+\s+){{0,3}}?({_KABINDA}))\b", c[n], re.I)):
+            continue
+        yeni = next((y[1] for x in c if _olay_mi(x, ortak) and x != c[n] and (y := re.search(
+            rf"\b(?:lowers?|sets?|places?|presses|eases?|puts?|plants?|moves?|transfers?|slips?|slides?|settles?|lifts?|repots?)\b[^.;]*?\b(?:into|in)\s+(an?\s+(?:(?:new|fresh|bigger|larger|clean|wider|deeper|whole|unbroken)\s+)(?:[a-z-]+\s+){{0,2}}?{m[2]})\b", x, re.I))), "")
+        kap = yeni or kap
+        if kap and kap.lower() != m[1].lower():
+            c[n] = f"{c[n][:m.start(1)]}{kap}{c[n][m.end(1):]}"
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def kucagindaki(metin: str) -> str:
+    """"The scout slides off his horse. She sets the drum in the grandson's lap and folds his fingers around the beater. He swallows" (bozkır kampı, 248. tur): kadın kahramanın yanında iki erkek varken "he" izci de
+    olabilirdi, davulu o çalıyordu. Zamir, bir önceki cümlede tek başına anılan yan kişinindir ve adıyla yazılır."""
+    from otonom_edilgen import _yan_cinsi, kahramanin_cinsi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    cinsler = {a: _yan_cinsi(str(t)) for a, t in yanlar.items() if a.startswith("the ")}
+    bas = _yan_cinsi(sahneler[0][0]) or kahramanin_cinsi(sahneler, yanlar, ortak) if sahneler and sahneler[0] else ""
+    zamir, adlar = ("He", [a for a, c in cinsler.items() if c == "E"]) if bas == "D" else ("She", [a for a, c in cinsler.items() if c == "D"]) if bas == "E" else ("", [])
+    if len(adlar) < 2:
+        return metin
+    for c in sahneler:
+        onceki = ""
+        for n, x in enumerate(c):
+            if not _olay_mi(x, ortak):
+                continue
+            anilan = [a for a in adlar if re.search(rf"\b{re.escape(a)}\b", onceki, re.I)]
+            if len(anilan) == 1 and re.match(rf"{zamir}\s+[a-z]+\b", x) and not re.search(r"\b(?:an?|another|old|young)\s+(?:man|boy|woman|girl)\b", onceki, re.I):
+                x = c[n] = f"{anilan[0][0].upper()}{anilan[0][1:]}{x[len(zamir):]}"
+            onceki = x
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+_EKRANLI = r"phone|smartphone|cellphone|tablet|laptop|computer|television|monitor"
+
+
+def ekranin_sahibi(metin: str) -> str:
+    """"A phone buzzes on the counter. ||| She stops and stares at the glowing screen, her floured fingers hovering above it" (hamur yoğuran kadın, 246. tur): telefon cümlenin sonunda anılıyor, kadın televizyona bakıyordu."""
+    sahneler, yanlar, ortak = _filmi(metin)
+    tarif, ad = _tek_ana_esya(sahneler)
+    baslar = " ".join([*(y for y in ortak if y != tarif), *map(str, yanlar.values())])
+    olay = " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak))
+    neler = {re.sub("^(?:smart|cell)", "", x.lower()) for x in re.findall(rf"\b({_EKRANLI})s?\b", f"{olay} {baslar} {ad}", re.I)}
+    if len(neler) != 1 or re.search(r"\b(?:screens?|projector|cinema|radar|scanner)\b", baslar, re.I) or re.search(r"\b(?:an?|another|paper|cloth|folding|silk|bamboo|movie|big|wind|sun)\s+screen\b", olay, re.I):
+        return metin
+    ne = neler.pop()
+    for c in sahneler:
+        for n, x in enumerate(c):
+            if _olay_mi(x, ortak) and not re.search(rf"{ne}\b", x[:m.start()] if (m := re.search(r"\bscreen\b", x, re.I)) else ne, re.I):
+                c[n] = re.sub(r"\b(the)\s+((?:(?:glowing|lit|bright|dark|cracked|blank|tiny|small)\s+)?screen)\b(?!\s+of\b)", lambda m: f"{m[1]} {ne}'s {m[2]}", x, count=1, flags=re.I)
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
@@ -3676,10 +3844,21 @@ def oymanin_basi(metin: str) -> str:
     bas = ad[1].split()[-1].lower()
     m = re.search(r"\bwith\s+an?\s+(?:[a-z]+\s+)?(carved|painted|golden|gilded|wooden|stone|iron|bronze|brass|silver)\s+([a-z]+)(\s+head)?\b(?!\s+(?:handle|lid|legs?|wheels?|box))", tarif, re.I)
     oyma = m if m and m[2].lower() in _HAYVAN_ADI | _YARATIKLAR and not re.search(rf"\b{m[2]}s?\b", f"{' '.join(yanlar.values())} {' '.join(x for x in sahneler[0] if x in ortak and x != tarif)}", re.I) else None
+    # "a carved wooden dragon figurehead ... smears red paint along the dragon's tongue" (Viking tersanesi, 245. tur): canlı ejderha çiziliyordu, eşya da sahnede hiç anılmıyordu
+    sekli = re.search(rf"\b([a-z]+)\s+{re.escape(bas)}\b", tarif.split(",", 1)[1], re.I) if re.fullmatch(r"figurehead|statue|statuette|figurine|carving|sculpture|weathervane|brooch|puppet|kite|mask|lantern|toy", bas) else None
+    if sekli and (sekli[1].lower() not in _HAYVAN_ADI | _YARATIKLAR or re.search(rf"\b{sekli[1]}s?\b", f"{' '.join(yanlar.values())} {' '.join(x for x in sahneler[0] if x in ortak and x != tarif)}", re.I)):
+        sekli = None
     for c in sahneler:
         for n, x in enumerate(c):
             if not _olay_mi(x, ortak):
                 continue
+            if sekli:
+                sekil = f"{sekli[1].lower()} {bas}"
+                x = re.sub(rf"\b(the)\s+{sekli[1]}['’]s\s+([a-z]+)\b", lambda y: f"{y[1]} {sekil}" if y[2].lower() == "head" else f"{y[1]} {sekil}'s shadow" if y[2].lower() == "shadow" else f"{y[1]} {y[2]} of the {sekil}", x, flags=re.I)
+                x = re.sub(rf"\b(the)\s+{sekli[1]}\b(?!\s+(?:head|{bas})\b|['’-])", rf"\1 {sekil}", x, flags=re.I)
+                # "The longship slides into the water, the dragon's head rising against the clouds": baş gemiye bağlı değildi, kızın arkasında havada asılı çizildi (Viking tersanesi, 247. tur)
+                if bas == "figurehead" and not re.search(r"\b(?:bow|prow|stern|stem)\b", x, re.I):
+                    x = re.sub(rf"(\b(?:long|war)?(?:ship|boat|galley)\b[^.]*?,\s+(?:and\s+|with\s+)?the\s+{sekil})(?=\s+(?:rising|rises|gleaming|gleams|shining|shines|towering|towers|looking|looks|staring|stares|nodding|nods|dripping|drips)\b)", r"\1 fixed high on its bow", x, count=1, flags=re.I)
             if oyma:
                 parca = f"{oyma[1]} {oyma[2]}{oyma[3] or ''}".lower()
                 x = re.sub(rf"\bthe\s+{oyma[2]}['’]s\s+([a-z]+)\b", lambda y: f"{'The' if y[0][0] == 'T' else 'the'} {parca}" if y[1].lower() == "head" and oyma[3] else f"{'The' if y[0][0] == 'T' else 'the'} {y[1]} of the {parca}", x, flags=re.I)
@@ -3693,7 +3872,7 @@ def oymanin_basi(metin: str) -> str:
                 x = re.sub(r"\b(knot\s+after\s+knot)\b(?!\s+(?:in|into|on|of|along)\b)", rf"\1 in the {ad[1]}", x, count=1, flags=re.I)
             if x != c[n]:
                 c[n] = x
-                if tarif not in c and re.search(rf"\bthe\s+{re.escape(ad[1])}\b", x, re.I):
+                if tarif not in c and re.search(rf"\bthe\s+(?:{sekli[1] if sekli else '(?!)'}\s+)?{re.escape(ad[1])}\b", x, re.I):
                     c.insert(next(j for j, y in enumerate(c) if _olay_mi(y, ortak)), tarif)
                     break
     return " ||| ".join(" ".join(c) for c in sahneler)
@@ -4077,4 +4256,69 @@ def kutudan_cikan(metin: str) -> str:
             if tarif not in c:
                 c.insert(olaylar[0], tarif)
         acildi = acildi or bool(re.search(rf"\b(?:opens?|lifts?|unlocks?|raises?|pries|unties|unzips|unbuckles|unwraps|breaks\s+open)\b[^.]*\b(?:lid|{re.escape(bas)})\b", olay, re.I))
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+# Ana eşya "yama" olunca yamanın üstünde durduğu bütün eşya; bezi kahramanın gömleğinden ayrı renktedir
+_YAMALI_BUTUN = {"kite": ("a diamond-shaped kite of plain {bez} cloth on a thin wooden frame", "sail"), "tent": ("a small tent of plain {bez} canvas", "roof")}
+
+
+def yamanin_butunu(metin: str) -> str:
+    """"Key object: the kite patch, a small square of teal fabric ... sewn onto the kite's sail" (uçurtmasını yamalayan ressam, 18:00 videosu, 2 Ocak): uçurtmanın kendisi hiç tarif edilmemişti, üç sahnede
+    üç ayrı uçurtma çizildi, yama da ana karede gömleğin göğsüne cep gibi dikildi. Ana eşya yamanın üstünde durduğu uçurtmadır; yama dikilmeden önceki sahnede uçurtmayı düz bir cümle anlatır."""
+    from otonom_edilgen import kahramanin_cinsi
+    from otonom_kareler import KAMERA
+    from otonom_netlik import _RENK_SOZU
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    tarif, ad = _tek_ana_esya(sahneler)
+    butun = next((b for b in _YAMALI_BUTUN if re.fullmatch(r"(?:.* )?patch", ad or "", re.I) and (re.search(rf"\b{b}\b", ad, re.I) or re.search(rf"\b(?:onto|on|to|over|of|for)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+)?{b}\b", tarif, re.I))), "")
+    if not butun:
+        return metin
+    olaylar = [[n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)] for c in sahneler]
+    olay = " ".join(c[n] for c, o in zip(sahneler, olaylar) for n in o)
+    if sum(any(re.search(rf"\b{butun}\b", c[n], re.I) for n in o) for c, o in zip(sahneler, olaylar)) < 2 or re.search(rf"\b(?:an?|another|two|other)\s+(?:[\w-]+\s+){{0,2}}?{butun}s?\b", olay, re.I):
+        return metin
+    renk = m[0].lower() if (m := re.search(rf"\b{_RENK_SOZU}\b", tarif.split(",", 1)[-1], re.I)) else ""
+    govde, yuzu = _YAMALI_BUTUN[butun]
+    govde = govde.format(bez="sky blue" if re.fullmatch(r"cream|white|ivory|beige|off-white|natural", renk) else "cream")
+    yeni = f"Key object: the {butun}, {govde}, one small square {renk + ' ' if renk else ''}patch in the middle of the {yuzu}."
+    bez, onun = f"a small torn piece of {renk + ' ' if renk else ''}cloth", "her" if kahramanin_cinsi(sahneler, yanlar, ortak) == "D" else "his"
+    yamali, yer = False, "sand" if re.search(r"\bsand\b", " ".join(ortak)) else "ground"
+    for c, o in zip(sahneler, olaylar):
+        for n in o:
+            # Yırtılan gömlek sonraki sahnede yine bütündür: eldeki küçük bezin nereden geldiği karede görünmez
+            x = re.sub(r"\b(?P<cek>pull|tear|ripp?)(?P<ek>s|ing)\s+an?\s+(?:(?:small|torn|ripped|thin|little)\s+){0,2}(?:piece|strip|scrap|patch|square)\s+(?:of\s+(?:cloth|fabric)\s+)?(?:from|off|out\s+of)\s+(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+){0,2}?"
+                       r"(?:shirt|sleeve|scarf|coat|jacket|dress|skirt|apron)\s+and\s+press(?:es|ing)\s+it\s+(?:on|onto|over|against)\s+(?:the\s+" + butun + r"['’]s\s+(?P<y1>rip|tear|hole)|the\s+(?P<y2>rip|tear|hole)\s+in\s+the\s+" + butun + r")\b",
+                       lambda m: f"press{'es' if m['ek'] == 's' else 'ing'} {bez} onto the small {m['y1'] or m['y2']} in the {butun} with both hands", c[n], flags=re.I)
+            x = re.sub(r"\bthread(s|ing)\s+the\s+((?:[\w-]+\s+)?patch)\s+with\s+(an?\s+(?:[\w-]+\s+)?needle)\b", r"sew\1 the edge of the \2 with \3", x, flags=re.I)
+            c[n] = re.sub(rf"^(He|She)\s+(?:grips|holds)\s+the\s+{butun}['’]s\s+frame,\s+sewing\s+([^,.]+),\s+both\b", rf"\1 sits on the {yer} with the {butun} across {onun} knees and sews \2. Both", x)
+        ilk = next((n for n in o if re.search(rf"\b{butun}\b", c[n], re.I)), None)
+        if tarif in c:
+            c[c.index(tarif)], yamali = yeni, True
+        elif ilk is not None and yamali:
+            c.insert(o[0], yeni)
+        elif ilk is not None:
+            c.insert(ilk + 1, f"The {butun} is {govde}" + (f", and it lies flat on the {yer} in front of {onun} knees." if re.match(r"(?:He|She)\s+(?:kneels|crouches|squats)\b", c[ilk]) and butun == "kite" else "."))
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+# Uçurtmayı havaya kaldırıp koşarken aynı karede uçurtma gökte: elde bir, gökte bir uçurtma, ipi de yok
+_UCURTMA_KALKAR = re.compile(r"^(?P<kim>He|She|The\s+[a-z]+(?:\s+[a-z]+)?)\s+(?:lifts|raises|launches|releases|throws|holds\s+up|lets\s+go\s+of)\s+(?:the|his|her)\s+(?:(?:repaired|mended|patched|finished|new|old|little)\s+)?kite\b[^.]*\.?$", re.I)
+
+
+def ipi_gergin(metin: str) -> str:
+    """"He lifts the repaired kite, running toward the open sky ... The kite soars, the wind tugging the string tight" (18:00 videosu, 2 Ocak): uçurtma baştan gökte çizildi, adamın elinde ip yoktu, ip 11. saniyede
+    belirdi. Uçurtması uçan sahnede adam ipi iki eliyle tutar, ip elinden uçurtmaya kadar gider."""
+    sahneler, _, ortak = _filmi(metin)
+    if not re.fullmatch(r"(?:.* )?kite", _tek_ana_esya(sahneler)[1] or "", re.I):
+        return metin
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        n = next((n for n in olay if _UCURTMA_KALKAR.match(c[n])), None)
+        if n is not None and not re.search(r"\b(?:holds?|holding|grips?|gripping)\s+(?:the|his|her)\s+(?:[\w-]+['’]s\s+)?(?:string|line|spool|reel)\b", " ".join(c[i] for i in olay), re.I) and any(
+                re.search(r"\bkite\s+(?:soars|climbs|rises|flies|dances|floats|shoots\s+up|goes\s+up)\b|\bkite\b[^.]{0,20}\bin\s+the\s+sky\b", c[i], re.I) for i in range(n + 1, len(c))):
+            kim = _UCURTMA_KALKAR.match(c[n])["kim"]
+            onun = {"he": "his", "she": "her"}.get(kim.lower(), "those")
+            c[n] = f"{kim} holds the kite's string with both hands. The string goes in a straight line from {onun} hands up to the kite, high in the sky above."
     return " ||| ".join(" ".join(c) for c in sahneler)

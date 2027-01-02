@@ -1675,7 +1675,7 @@ def test_ikisine_birden_sarilan_omza_alinan_ve_ayrica_anilan_hayvan():
     asker, cocuk = "Second character: the soldier, a young man, wearing a grey uniform.", "Third character: the girl, a girl of seven, wearing a brown coat."
     film = f"{kemanci} {asker} {cocuk} The girl sits down beside the soldier. ||| {kemanci} She claps, and he lifts her onto his shoulders."
     son = cizilir(film).split(" ||| ")[-1]
-    assert _kisiler(son) == ["soldier", "girl"] and "he lifts the girl onto his shoulders" in son
+    assert _kisiler(son) == ["soldier", "girl"] and "the soldier lifts the girl onto his shoulders" in son
     bekci = "Second character: the guard, a tall man, wearing chainmail and a helmet."
     oglu = "A baker's son, eleven years old, flour in his hair, wearing a patched tunic and wooden clogs. A walled town."
     assert "puts it on the boy's head" in cizilir(f"{oglu} {bekci} The guard takes off his helmet and puts it on his head.")
@@ -1983,7 +1983,7 @@ def test_it_salyangozun_kendisiyse_esya_yazilmaz_bas_asagi_mektup():
      ["", None, "He blows into the pipe again.", None]),
     (_ADAM.format("retired boxer"), "the gloves, a pair of old red boxing gloves.", ["He takes the gloves off the wall.", "He kneels in front of her and laces them. They are far too big."],
      ["", "He kneels in front of her and laces the gloves."]),
-    (_ADAM.format("sand sculptor"), "the castle, a sand castle with seven towers.", ["He builds the castle.", "He smooths the last tower with a spoon."], ["", "He smooths the last tower of the castle with a spoon."]),
+    (_ADAM.format("sand sculptor"), "the castle, a sand castle with seven towers.", ["He builds the castle.", "He smooths the last tower with a spoon."], ["", "He smooths the last tower of the sand castle with a spoon."]),
     (_KADIN.format("snow plow driver"), "the plow, a yellow snow plow.", ["The plow pushes through the white.", "She climbs down.", "Morning. It drives slowly into the village with the truck behind it."],
      ["", None, "The plow drives slowly into the village"]),
     (_ADAM.format("mountain guide"), "the rope, a green climbing rope.", ["He pulls the rope twice.", "The snow breaks away under him. It snaps tight.", "Nobody moves. Then it jerks three times."],
@@ -1998,7 +1998,7 @@ def test_it_salyangozun_kendisiyse_esya_yazilmaz_bas_asagi_mektup():
      ["", None, "She takes the violin down"]),
     (_ADAM.format("gardener"), "the scarf, a long red knitted scarf.", ["He ties the scarf around his neck.", "He has no hat and no scarf. He looks at the tracks."], ["", None]),
     ("A chess champion, a girl of eleven, wearing a grey dress. A big hall.", "the clock, a wooden chess clock.", ["The girl presses the clock.", "She puts the knight down very softly. Then she hits it."], ["", "Then she hits the clock."]),
-    (_KADIN.format("surgeon"), "the rabbit, a worn cloth rabbit.", ["She puts a tiny mask on the rabbit too.", "At seven his eyes close. The nurse takes it out of his arms."], ["", "The nurse takes the rabbit out of his arms."]),
+    (_KADIN.format("surgeon"), "the rabbit, a worn cloth rabbit.", ["She puts a tiny mask on the rabbit too.", "At seven his eyes close. The nurse takes it out of his arms."], ["", "The nurse takes the cloth rabbit out of his arms."]),
     (_KADIN.format("astronaut"), "the photo, a small photo of a dog.", ["The photo floats away.", "The capsule shakes and burns. She presses it against her chest."], ["", "She presses the photo against her chest."]),
 ])
 def test_ana_esya_it_diye_anilinca(bas, esya, sahneler, olaylar):
@@ -3311,3 +3311,67 @@ def test_selde_omuzda_keci():
     ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
     assert "He carries the goat on his own shoulders" in ilk and "He stands in the water up to his waist." in ilk and "rides" not in ilk, ilk
     assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
+
+
+def test_tarih_filminde_nedensiz_ates_yanmaz():
+    """Kuyuda nedensiz turuncu ışık (dazzpn08), sisli nehirde ıslak kütüklerin üstünde ateş (bvjcs0b9): ikisi de görünüm cümlesindeki "fire light" sözündendi."""
+    uslup = "Real live-action period film frame, natural window and fire light, authentic materials and clothing, muted earthy colors, natural film grain."
+    cocuk = "A young apprentice boy, about ten, short black hair, wearing a rough linen shirt, dark brown wool trousers, and worn brown leather boots."
+    nehir = ("Exterior of a quiet 18th-century riverbank, damp wooden planks form a makeshift ramp for the heavy boat. The water glistens under a pale grey sky, a faint mist rises from the surface, "
+             "and the soft firelight from a nearby hearth flickers on the wet wood.")
+    film = lambda yer, *olay, son=uslup: k_netlik.cizilir(" ||| ".join(f"{cocuk} {yer} {o} {son}" for o in olay))
+    s = film(nehir, "He shoves the massive boat forward.", "He wedges a log under the hull.")
+    assert "fire" not in s and s.count("period film frame, soft natural light, authentic") == 2 and "a faint mist rises from the surface." in s, s
+    assert k_netlik.cizilir(s) == s
+    s = film("Interior of a smithy, a stone hearth burns on the left.", "He lifts the hammer.", "He wipes the anvil, and the warm firelight flickers on his face.")
+    assert "the warm firelight flickers on his face" in s and "window and fire" not in s, s          # ocaklı odada ateş vardır, yerini yer cümlesi yazar
+    # Kapalı havada, ay ışığında üslubun sıcak güneşi yazılmaz; güneşli yerde kalır
+    macera = "Real live-action adventure film frame, warm natural sunlight, true-to-life colors, crisp detail, natural film grain."
+    assert "film frame, soft natural light, true" in film("A narrow stone street in an old town. Soft overcast light.", "He climbs the slope.", "He stops.", son=macera)
+    assert "warm natural sunlight" in film("A narrow stone street in an old town. Golden morning light.", "He climbs the slope.", "He stops.", son=macera)
+    dram = "Real live-action drama film frame, 50mm lens, gentle handheld movement, soft warm light, natural skin tones, natural film grain."
+    assert "soft natural light" in film("A harbor shed has coiled nets on the left. Cool early light.", "He mends the net.", "He stands up.", son=dram)
+    assert "soft warm light" in film("A kitchen has a lamp on the left. Cold blue light outside, warm lamplight inside.", "He mends the net.", "He stands up.", son=dram)
+
+
+def test_eski_cagin_giysisi_bugunun_giysisi_gibi_yazilmaz():
+    """2 Ocak portreleri: "gray wool tunic" düğmeli ceket, "wool robe" bornoz, "plain brown leather shoes" bağcıklı ayakkabı çizildi; yalnız 1700'den önce geçen filmde yazılışı değişir."""
+    cag = k_netlik.cag_giysisi
+    liman = "A wooden harbor in 872 has a moored longship on the left. He ties the rope."
+    s = cag(f"A man of forty, long blond beard, wearing plain brown leather shoes, dark wool trousers, a gray wool tunic and a leather belt. {liman}")
+    assert "wearing soft flat brown leather slippers, dark wool trousers, a loose gray wool tunic pulled over the head and a leather belt." in s and cag(s) == s, s
+    import otonom_kareler
+
+    # Üç kişilik karenin özetinde "in a loose gray wool tunic pulled and brown boots" yazıyordu
+    assert otonom_kareler._giydikleri("the brother, a boy of fifteen, wearing a loose gray wool tunic pulled over the head and brown boots", False) == ["a loose gray wool tunic", "brown boots"]
+    # Baştan geçme sözü, ardından "a leather apron" gelince de kalır
+    baba = f"A girl of nine, blonde braids, wearing a brown dress. Second character: the father, a man of forty, wearing plain brown leather boots, a loose gray wool tunic pulled over the head and a leather apron. {liman}"
+    assert "tunic pulled over the head and a leather apron" in k_netlik.esli_giysi(baba)
+    assert "slippers" in cag("An old knight, a man of sixty, wearing plain brown leather shoes, a blue cape. A castle courtyard has a well on the left.")
+    assert "a loose brown tunic" in cag("The mason, a man of thirty, wearing plain brown leather sandals, a brown tunic. A construction site in 52 AD has stone arches on the left.")
+    for ayni in (f"A man of forty, wearing plain brown leather boots, a leather tunic. {liman}",                                     # çizme ve deri yelek doğru çiziliyor
+                 "A woman of thirty, wearing plain brown leather shoes, a white tunic. A yoga studio has a mirror on the left.",
+                 "A boy of ten, wearing plain brown leather shoes, a grey tunic. A village in 1890 has a stone well.",
+                 "A girl of nine, wearing plain brown leather shoes, a blue dress. A museum hall has a Viking helmet in a glass case.",
+                 "A man of thirty, wearing plain brown leather shoes, khaki trousers. Narrow alleys of a medieval town wind uphill.",
+                 "A puppeteer of sixty, wearing plain brown leather shoes, a grey coat. Key object: the puppet, a wooden knight on strings. The puppet bows.",
+                 "The dog wears nothing. Key object: the tunic, a gray wool tunic. A Viking farm has a barn."):
+        assert cag(ayni) == ayni, ayni
+    s = cag("The teacher, a man of sixty, wearing plain brown leather sandals and a long white linen robe. An ancient Greek marketplace has white columns on the left.")
+    assert "a long white linen robe draped over one shoulder." in s and cag(s) == s, s
+    kesis = "wearing plain brown leather shoes, a {}. A stone monastery has a bell on the left."
+    s = cag("The monk, a thin man, " + kesis.format("brown robe"))
+    assert "wearing plain brown leather sandals, a brown wool monk's habit with a rope belt." in s and cag(s) == s, s
+    assert "a dark brown wool monk's habit, a rope belt" in cag("The abbot, an old man, " + kesis.format("dark brown habit, a rope belt"))
+    for ayni in ("The monk, a thin man, " + kesis.format("saffron robe"), "The abbess, a tall woman, " + kesis.format("black habit")):
+        assert "monk's habit" not in cag(ayni), ayni
+
+
+def test_benzetmedeki_uyku_ayakkabiyi_silmez():
+    """250. tur: "as if it were asleep" üç kişinin de ayakkabısını sildiriyordu; papirüs sandaletin rengi başa yazılır, pamuk örtü giysidir."""
+    bas = "A man of thirty-three, cropped black beard, wearing an indigo turban and a long cream cotton robe. A courtyard in Timbuktu in 1550 has a low table in the middle."
+    s = k_netlik.ayakkabili(f"{bas} He lowers the book onto the table as if it were asleep. ||| {bas} He turns a page.")
+    assert s.count("wearing plain brown leather sandals, an indigo turban") == 2, s
+    s = k_netlik.ayakkabili(f"{bas.replace('an indigo turban and a long cream cotton robe', 'a white cotton wrap')} He turns a page.")
+    assert "wearing plain brown leather sandals, a white cotton wrap" in s, s
+    assert "robe and brown papyrus sandals" in k_netlik.ayak_renkli("A thin man of sixty, wearing a long linen robe and papyrus sandals. He paints.")

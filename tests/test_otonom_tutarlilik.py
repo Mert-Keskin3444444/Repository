@@ -4734,3 +4734,18 @@ def test_ucuncu_kisinin_adi_ikinciye_gecmez():
     metin = k.ikinci_ayir(k.ucuncu_ayir([f"{bas} {usta} {bey} The master holds the pages. The gentleman drums his fingers. Medium wide shot."])[0])[0][0]
     assert "The gentleman drums" in metin and "Third character" not in metin
     assert "The master drums" in k.ikinci_ayir([f"{bas} {usta} The gentleman drums his fingers. Medium wide shot."])[0][0]
+
+
+def test_yerde_oturanin_botu_ve_ilk_cumlenin_isi_yakin_kadrajda_kalir():
+    """Uçurtma denemesi (2 Ocak): bel üstü planda bağdaş kuran adamın botu metinden düştü, çıplak ayaklı çizildi; "both hands steady" kalınca diktiği de yazılmıyordu."""
+    bas = "A man in his thirties, wearing a teal shirt, dark denim jeans, and worn brown leather boots. A beach beside a stone wall."
+    metin = k.sahne_promptu(bas, "He sits on the sand with the kite across his knees, both hands steady. Waist-up medium shot.", "")
+    assert "He sits on the sand with the kite across his knees, both hands steady." in metin and "worn brown leather boots" in metin
+    assert "leather boots" not in k.sahne_promptu(bas, "He sews the patch with a needle. Waist-up medium shot.", "")
+    assert k.belden_yukari(["He leans on the rail, his boots wet.", "He smiles."]) == "He leans on the rail. He smiles."
+
+
+def test_baska_esyaya_dikili_yama_ana_kareye_girmez():
+    bas = "A man in his thirties, wearing a teal shirt. A beach beside a stone wall."
+    assert k.elde_tasinir(bas, ["He runs along the sand."], "the patch, a small square of teal fabric, sewn onto the kite's sail.")
+    assert not k.elde_tasinir(bas, ["He runs along the sand."], "the star, a small yellow star sewn onto his shirt.")

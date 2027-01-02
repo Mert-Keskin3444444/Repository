@@ -129,7 +129,8 @@ def test_yasi_ve_cinsi_tek_kisiye_uyan():
 
 def test_kardeslerin_biri_kahramandir():
     son = _sahneler(KOPRU_USTASI, [KARDESI], "He weaves the next handhold. His brother feeds him rope from the post.", "The brothers lie on their backs, chests heaving.")
-    assert KARDESI in son[1] and "The bridge builder and his brother lie on their backs" in son[1]
+    # İnka köprüsü eski çağdadır: tunik bol ve baştan geçme yazılır (netlik.cag_giysisi)
+    assert KARDESI.replace("a brown woven tunic", "a loose brown woven tunic pulled over the head") in son[1] and "The bridge builder and his brother lie on their backs" in son[1]
 
 
 @pytest.mark.parametrize("once, sonra", [
