@@ -559,7 +559,8 @@ def test_process_job_uctan_uca(daemon, tmp_path, mod):
                                                                           "ara_cekimler": [{"sahne": 2, "prompt": "x"}]} if tur == "short" else {})}, mod)
     assert [i[:3] for i in isler] == [(2, 2, True), (2, 2, False)]
     assert (arsiv["short"]["kusurlar"], arsiv["short"]["ai_izi"], arsiv["short"]["kapak"]) == (["kısa başlık"], "gpt-oss-120b 6.1sn tamam", "Kaç!")
-    assert "kusurlar" not in arsiv["video"]
+    assert (arsiv["short"]["ara_cekimler"], arsiv["short"]["kurgu"]) == ([{"sahne": 2, "prompt": "x"}], "sade")
+    assert not {"kusurlar", "ara_cekimler", "kurgu"} & arsiv["video"].keys()
     assert not any(i[3].exists() for i in isler)            # yayınlanınca ara parçalar silinir
     assert [(x[1], x[2]) for x in yayin] == [(True, mod == "auto"), (False, mod == "auto")]
     son, kapak = giden[-2:]                                 # kapak en son gider: gönderilemezse iş yine bitmiş sayılır
