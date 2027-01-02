@@ -107,6 +107,20 @@ def test_otekinin_ustunde_sanilan_giysi_kapanir_ama_anilinca_alinmaz(tmp_path, m
     assert len(komutlar) == cizilen and (not cizilen or notlar[0] == "bot kapattı: 2. sahne sizma")
 
 
+@pytest.mark.parametrize("durum", ["yeni", "ayni"])
+@pytest.mark.parametrize("kalan, kapanir", [([["ikiz", "Can you see more than one dog in this image?", False]], True), ([["eylem", "soru", True]], False)])
+def test_iki_kez_cizilen_hayvan_kapanir_ama_sorusu_dusunce_alinmaz(tmp_path, monkeypatch, durum, kalan, kapanir):
+    """Omuzda taşınan köpek dört denemede de iki kez çizildi, "ikiz" listede olmadığı için sahne hiç sadeleşmedi (edlce93w, 2 Ocak)."""
+    sorular = [[["eylem", "soru", True], ["ikiz", "Can you see more than one dog in this image?", False]]] * 3
+    sonuc, kayit, eski, giden, _, notlar = _is(tmp_path, monkeypatch, gecmeyen=("", "ikiz", ""), kiyas={"1": durum}, yanit=lambda v: "He stands with the dog lying across his shoulders.",
+                                               kayit={"sorular": sorular}, cizim={"sorular": [kalan] * 3})
+    assert [(v["kusur"], v["soru"]) for v in giden] == [("ikiz", "Can you see more than one dog in this image?")]
+    if kapanir:
+        assert notlar[0] == {"yeni": "bot kapattı", "ayni": "kare doğruymuş, bot tarifi sadeleştirdi"}[durum] + ": 2. sahne ikiz" and not kayit["gecmeyen"][1]
+    else:
+        assert sonuc is None and kayit == json.loads(eski) and notlar[0] == "sade tarifle de geçmedi, eski kare kaldı: 2. sahne (sorulmuyor)"
+
+
 def test_kotu_cikan_kare_alinmaz(tmp_path, monkeypatch):
     sonuc, kayit, eski, *_, notlar = _is(tmp_path, monkeypatch, kiyas={"1": "yuz", "2": "nesne"}, yanit=lambda v: "He holds the bottle.")
     assert sonuc is None and kayit == json.loads(eski) and s.sade_metin("a ||| b", kayit) == "a ||| b"
