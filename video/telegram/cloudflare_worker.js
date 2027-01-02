@@ -35,7 +35,7 @@ import { selamsiz } from "./selam_sozu.js";
 import { YONTEM_IZI, gercekHayvani, olayBilgisi, konununIsi } from "./yontem.js";
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
 import { kapakImlasi, duzgunYaz, ekUyumu, harfFazlasi, karaDelik, soruIsareti, YAZIM_IZI } from "./yazim.js";
-import { CANLI_ESYA_IZI, canliEsya, canliGorunum, canliKural, canliSatir, canliTarif, gorunmeyenEsya } from "./canli_esya.js";
+import { CANLI_ESYA_IZI, canliEsya, canliGorunum, canliKadraj, canliKural, canliSatir, canliTarif, gorunmeyenEsya } from "./canli_esya.js";
 import { deyimGoruntu, deyimSatiri, soyutSatiri, soyutlar, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
 import { kurSorusu } from "./kur.js";
 import { sade as soruSadesi } from "./soru_kalibi.js";
@@ -4596,6 +4596,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const konusanlar = konusanlariKur(ham.slice(0, sahneSayisi), karakter, ikinci && oteki);
   const { yerler, anaYok } = yerleriKur(ham.slice(0, sahneSayisi), dunya, karakter, ham.map((x) => yanAdiAl(x.prompt, x.konusan)), [karakter, ikinci?.cumle, esya?.cumle, ...(ucuncu ? [ucuncu.cumle] : [])].join(" "));
   ham.slice(0, sahneSayisi).forEach((x, i) => { x.prompt = yerlesimsiz(yonDuzelt(istek ? x.prompt : yonEkle(x.prompt, yerler[i] || dunya), yerler[i] || dunya), dunya, !i && !istek && !yerler[i]); });
+  if (!istek) ham.slice(0, sahneSayisi).forEach((x) => { x.prompt = canliKadraj(x.prompt, esyaKonusu(konu, null), karakter, [p?.ikinci?.ad, p?.ucuncu?.ad].map((a) => tekSatir(a).replace(/^the\s+/i, ""))); });
   const sahneKur = () => ham.slice(0, sahneSayisi).map((x, i) => ({
     seslendirme: x.seslendirme,
     eylem: x.prompt,

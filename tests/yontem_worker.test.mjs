@@ -204,7 +204,7 @@ test("gösteri, yolculuk ve doğadaki iş tanınır; oyuncak balon, salı günü
 
 test("botun kendi yazdığı her konunun işi tarif edilir: her olay tek satır bulur, kişi ve yer satırı değiştirmez", () => {
   const satir = (k) => yontemBilgisi(k);
-  for (const [kisiler, yerler, olaylar] of TOHUMLAR.slice(0, 1))
+  for (const [kisiler, yerler, olaylar] of TOHUMLAR) // çizgi film listesi de (76. paket): cadı çırağının, dalgıcın satırı olayın yerini alıyordu
     for (const [olay, nerede, ister = 0] of olaylar) {
       const bulunan = new Set();
       for (const y of nerede.split(" ")) for (const [ad, guc, degil = ""] of kisiler) if (guc >= ister && !degil.split(" ").includes(y)) bulunan.add(satir(`${ad} ${yerler[y]} ${olay}.`));

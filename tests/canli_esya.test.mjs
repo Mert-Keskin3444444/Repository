@@ -1,7 +1,7 @@
 // Kahramanı eşya ya da gök cismi olan konular (video/telegram/canli_esya.js). 349. yerel deneme: "uykusu kaçan ay" filmi bir saat tamircisini anlattı, ay hiç görünmedi.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CANLI_ESYA_IZI, canliEsya, canliGorunum, canliKural, canliSatir, canliTarif, gorunmeyenEsya } from "../video/telegram/canli_esya.js";
+import { CANLI_ESYA_IZI, canliEsya, canliGorunum, canliKadraj, canliKural, canliSatir, canliTarif, gorunmeyenEsya } from "../video/telegram/canli_esya.js";
 import { konununIsi } from "../video/telegram/yontem.js";
 
 test("eşyanın başına insan huyu gelince kahraman odur; olağan söz, insan ve insan adı öyle sayılmaz", () => {
@@ -32,4 +32,12 @@ test("yazara ve görüntü yazarına kahramanın eşyanın kendisi olduğu söyl
   assert.equal(gorunmeyenEsya("uykusu kaçan ay", olaylar("Genç saat tamircisi masada paslı saatin parçalarını ayırır.", "Tamirci feneri sarsar, içindeki yayı fark eder.", "Tamirci yayı fenere takar, fener parlar.")), "ay");
   assert.equal(gorunmeyenEsya("uykusu kaçan ay", olaylar("Ay çatıların üstünde bir yana yatar.", "Ay buluta yaslanır, ışığı kısılır.", "Çocuk pencerede gülümser.")), "");
   assert.equal(gorunmeyenEsya("denizi özleyen kaptan", olaylar("Kaptan iskelede yürür.")), "");
+});
+
+test("beli olmayan kahraman bel planına alınmaz: ay bütün olarak, yanındaki çocukla görünür (353. deneme)", () => {
+  const ay = "A large pale moon with a textured surface forming a weary face, heavy eyelids", bel = "It lowers the cloud over the little boy. Waist-up medium shot, both faces in the frame, 35mm film.";
+  assert.match(canliKadraj(bel, "uykusu kaçan ay", ay, ["little boy"]), /Medium wide shot, the whole moon and the little boy in the frame, 35mm film\.$/);
+  assert.match(canliKadraj("It sighs. Waist-up medium shot, 35mm film.", "uykusu kaçan ay", ay), /Medium shot, the whole moon in the frame, 35mm film\.$/);
+  // Kahraman yine de insan yazıldıysa, konu insanın konusuysa ya da eşyanın beli ve kolu varsa çekim yerinde kalır.
+  for (const [metin, konu, karakter] of [[bel, "uykusu kaçan ay", "An old man looking at the moon"], [bel, "yaşlı balıkçı", "An old fisherman"], [bel, "uyuyamayan robot", "A small robot with two arms"], ["A waist-up medium shot captures the moon.", "uykusu kaçan ay", ay]]) assert.equal(canliKadraj(metin, konu, karakter, ["little boy"]), metin, konu);
 });
