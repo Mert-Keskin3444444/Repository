@@ -111,3 +111,21 @@ test("'iptal et', 'dur': süren iş kayıttan bulunur, kesen iş düğmesini bek
   assert.equal(is("iptal et", kuyruk, [bot('🎬 Yeni video: "Ada"\nKuyruğa eklendi')]), "kuyruk_sil a2");
   for (const s of ["iptal etme", "yayını iptal et", "dur bi dakika", "otopilotu durdur", "duran saati çalıştıran çocuk", "iptal edilen uçuş", "durdurulamaz robot"]) assert.equal(is(s, suren), null, s);
 });
+
+test("'tekrar dene' en son olmayan işi, 'aynısını yap' konuşulan ya da son biten videoyu anlatır", () => {
+  const olan = (soz, gecmis = [], kayitlar = GECMIS) => { const r = isSozu(d({ gecmis: kayitlar }), soz, gecmis, SIMDI); return r?.isler ? r.isler.map((x) => `${x.is}:${x.id}`).join() : r ? "baska" : ""; };
+  const hatali = [kayit("h1", "Kırık Ayna", "hata", 1), ...GECMIS], yuklenmeyen = [kayit("u1", "Uzun Yol", "yuklenemedi", 1), ...GECMIS];
+  for (const soz of ["tekrar dene", "bi daha dene hadi", "yine dene", "tamam yeniden denesene"]) {
+    assert.equal(olan(soz, [], hatali), "yeniden_uret:h1", soz);
+    assert.equal(olan(soz, [], yuklenmeyen), "yukle_tekrar:u1", soz); // pod açan iş düğmesini bekler
+    assert.equal(olan(soz), "", soz); // son video sorunsuz: neyin deneneceği kayıtta yok
+  }
+  assert.equal(olan("tekrar dene", [], [kayit("h1", "Kırık Ayna", "hata", 30), ...GECMIS]), "", "dünden önceki hata");
+  assert.equal(olan("tekrar dene", [bot("🔧 Yeni videolarda müzik: yok")], hatali), "", "başka bir şey konuşuluyor");
+  assert.equal(olan("tekrar dene", [bot('"Kırık Ayna" üretilemedi.')], hatali), "yeniden_uret:h1");
+  for (const soz of ["aynısını yap", "aynısından bi tane daha yap", "aynı videoyu bi daha yap", "son videoyu baştan üret", "son videoyu tekrar yap"]) assert.equal(olan(soz), "yeniden_uret:v9", soz);
+  const konusuldu = [bot('"Eski Saatçi" 1200 izlendi.')];
+  for (const soz of ["aynısını yap", "bunu bi daha yap", "o videoyu tekrar çek"]) assert.equal(olan(soz, konusuldu), "yeniden_uret:v5", soz);
+  for (const soz of ["bunu bi daha yap", "son videoyu yap", "aynı videoyu yapma", "aynısı olmuş", "son videoyu izledin mi", "aynısını yap ama kışın geçsin", "bi daha yapma", "bi daha dene dedi usta çırağına", "aynısını yapan bir robot"]) assert.equal(olan(soz), "", soz);
+  assert.equal(olan("aynısını yap", [bot("🔧 Yeni videolarda müzik: yok")]), "", "az önce video konuşulmadı");
+});

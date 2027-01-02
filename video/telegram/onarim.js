@@ -15,7 +15,7 @@ import { DEFTER, DEFTER_BOYU, GIZLI_KAYIT, KASET_SN, kasetAdi, kasetYazisi, kayd
 import { dilekSatirlari, dilekUnut } from "./dilek.js";
 import { cfSor, groqSor } from "./model.js";
 import { kendiRaporu, RAPOR_GUN, raporSatirlari } from "./kendi_rapor.js";
-import { alistirmaYaz, dersOku, dersUnut, NEDENLER } from "./ogren.js";
+import { alistirmaYaz, bilinenler, dersOku, dersUnut, NEDENLER } from "./ogren.js";
 import { OZELLIKLER } from "./ozellik_liste.js";
 import { sirYedegi } from "./sir_yedegi.js";
 
@@ -452,6 +452,7 @@ async function dersEkrani(o, d) {
       ...(son.length ? son.map((x, i) => `<b>${i + 1}.</b> “${e(kisa(x.soz, 80))}” deyince: ${e(kisa(x.dogru, 80))}${x.kendi ? " <i>(kendi alıştırmam)</i>" : ""}`) : ["Henüz öğrendiğim bir söz yok."]),
       ...(d.dersler.length > son.length ? [`<i>Daha eski ${d.dersler.length - son.length} ders daha var.</i>`] : []),
       ...(d.bilgiler?.length ? ["", `📚 Alıştırmada ${d.bilgiler.length} yeni soru biçimi öğrendim, sonuncusu: “${e(kisa(d.bilgiler.at(-1).soz, 80))}”`] : []),
+      ...(bilinenler(d).length ? ["", `⚡ Yapay zekâya sormadan açtıklarım: ${bilinenler(d).slice(-5).reverse().map((x) => `“${e(kisa(x.soz, 40))}”`).join(", ")}. Yanlışsa "öyle değil" yaz, unuturum.`] : []),
       ...(takilan.length ? ["", "❔ <b>Henüz çözemediklerim</b>", ...takilan.map((x) => `• “${e(kisa(x.soz, 80))}” (${NEDENLER[x.neden] || "takıldım"})`)] : []),
     ],
     [...dilekL.map((x) => [dugme(`🗑 ${kisa(x.ad, 40)}: Unut`, `/onarim dilek ${x.no}`)]), ...son.map((x, i) => [dugme(`🗑 ${i + 1}. Dersi Unut`, `/onarim unut ${x.ts}`)]), [dugme("🔧 Kendini Onarma", "/onarim"), ANA]]

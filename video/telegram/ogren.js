@@ -2,8 +2,8 @@
  * Asistan sohbetten öğrenir. Takıldığı ya da Mert'in "öyle değil" dediği söz saklanır; Mert aynı şeyi başka türlü söyleyip iş olunca ikisi ders olur
  * ve benzer söz bir daha gelince asistan o dersi görür. Yalnız kurucunun kendi sohbeti: kayıt botta kalır, dışarıya sözün kendisi değil sayısı çıkar.
  */
-const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts, soz, dogru, isler, kendi: alıştırmada öğrendi }], bilgiler: [{ ts, soz, bilgi: bilgi defterindeki satırın adı }], dilek: Mert'in sohbet dilekleri (dilek.js) }
-const EN_COK = 40, KENDI_EN_COK = 20, BILGI_EN_COK = 60, ARA_MS = 10 * 60000, GUN_MS = 86400000, SOZ = 160;
+const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts, soz, dogru, isler, kendi: alıştırmada öğrendi }], bilgiler: [{ ts, soz, bilgi: bilgi defterindeki satırın adı }], bilinen: [{ ts, soz, is, deger, n: kaç kez aynı anlaşıldı }], dilek: Mert'in sohbet dilekleri (dilek.js) }
+const EN_COK = 40, KENDI_EN_COK = 20, BILGI_EN_COK = 60, BILINEN_EN_COK = 80, KAC_KEZ = 2, ARA_MS = 10 * 60000, GUN_MS = 86400000, SOZ = 160;
 /** Neden takıldı: günlükte ve ekranda görünen adı. */
 export const NEDENLER = { yapamam: "yapamam dedi", bos: "iş yapmadan yaptım dedi", hata: "iş olmadı", yetismedi: "yanıtı yetişmedi", bilemedi: "bilemedi", duzeltti: "Mert düzeltti" };
 const DUZELTME = /^(?:(?:yok|hay[ıi]r|ya|of|yaa+|abi|kanka)[\s,]+)*(?:öyle değil|onu (?:demedim|demiyorum|istemedim)|yanl[ıi]ş anla|anlamad[ıi]n|beni anlam[ıi]yo|(?:onu|o|bu|bunu) değil|ne alaka)/iu;
@@ -23,7 +23,38 @@ const epostaMi = (w) => ((i) => i > 0 && w.lastIndexOf(".", w.length - 2) > i + 
 const temiz = (x) => String(x || "").slice(0, 3 * SOZ).replace(/\S+/g, (w) => (epostaMi(w) ? "…" : w)).replace(/\d{7,}/g, "…").replace(/(?!https?:)\S{30,}/g, "…").replace(/\s+/g, " ").trim().slice(0, SOZ);
 
 export const dersOku = async (o) => ({ takilan: [], dersler: [], ...((await o.a.kvGet(o.env, KAYIT, null, "json")) || {}) });
-export const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)], ...(d.bilgiler?.length && { bilgiler: d.bilgiler.slice(-BILGI_EN_COK) }), ...(d.dilek && { dilek: d.dilek }) }));
+export const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)], ...(d.bilgiler?.length && { bilgiler: d.bilgiler.slice(-BILGI_EN_COK) }), ...(d.bilinen?.length && { bilinen: d.bilinen.slice(-BILINEN_EN_COK) }), ...(d.dilek && { dilek: d.dilek }) }));
+
+// ───────── Yapay zekâya sormadan bildiği sözler ─────────
+// Yalnız ekran açan işler: yanlış anlaşıldıysa da bir şey silinmez, yayınlanmaz, harcanmaz.
+const BILINEN_ISI = new Set(["ekran", "bagla"]);
+const DUZ = { ı: "i", ş: "s", ğ: "g", ü: "u", ö: "o", ç: "c", â: "a", î: "i", û: "u" };
+const duz = (x) => String(x || "").toLocaleLowerCase("tr").replace(/[ışğüöçâîû]/g, (h) => DUZ[h]).replace(/['’]/g, "").replace(/[^\p{L}\d]+/gu, " ").trim();
+// "Onu aç", "öbürünü göster", "ikincisi", "aynısı": ne dediği önceki söze bağlıdır, ezberlenmez.
+const GOSTEREN = /(?:^| )(?:(?:bu|su|o)(?:nu|na|nun|nda|ndan|nlar\w*|ra\w*)?|diger\w*|obur\w*|oteki\w*|ayni\w*|tekrar|yine|gene|evet|hayir|olur|tamam|ilk\w*|ikinci\w*|ucuncu\w*|son\w*|az once\w*|demin\w*|\d+\w*)(?= |$)/;
+const ezberlenir = (x) => x.length <= 60 && kokleri(x).size > 0 && !GOSTEREN.test(x);
+/**
+ * Bu söz öğrenildiyse yapılacak iş, { isler } ya da null. Mert'in düzelterek öğrettiği söz hemen, yapay zekânın iki kez aynı anladığı söz üçüncüde
+ * yapay zekâya sorulmadan yapılır. Söz birebir aynı olmalı; konuşulan video ya da sorulan bir şey varken çağrılmaz (asistan.js).
+ */
+export function ogrendigi(d, metin) {
+  const x = duz(metin), ders = d.dersler.findLast((y) => !y.kendi && duz(y.soz) === x), k = (d.bilinen || []).find((y) => duz(y.soz) === x);
+  const l = !ezberlenir(x) ? [] : ders ? ders.isler || [] : k?.n >= KAC_KEZ ? [k] : [];
+  return l.length === 1 && BILINEN_ISI.has(l[0].is) && l[0].deger ? { isler: [{ is: l[0].is, deger: l[0].deger }] } : null;
+}
+/** Yapay zekâdan gelen anlamı sayar; Mert düzeltirse, iş olmazsa ya da bu kez başka anlaşıldıysa unutur. Kayıt değiştiyse true. */
+function bilineniYaz(d, { metin, neden, isler, onceki, tek, simdi }) {
+  const x = duz(metin), yanlis = duzeltiyor(metin) ? duz(onceki) : "", eski = d.bilinen || [], is = tek && !neden && isler.length === 1 && BILINEN_ISI.has(isler[0].is) && isler[0].deger ? isler[0] : null;
+  const k = eski.find((y) => duz(y.soz) === x), ayni = Boolean(is && k && k.is === is.is && k.deger === is.deger);
+  const ekle = is && !duzeltiyor(metin) && ezberlenir(x) && !d.takilan.some((y) => y.neden === "duzeltti" && duz(y.soz) === x);
+  const l = eski.filter((y) => duz(y.soz) !== yanlis && (y !== k || (!neden && !tek)));
+  if (ekle) l.push({ ts: simdi, soz: temiz(metin), is: is.is, deger: is.deger, n: ayni ? k.n + 1 : 1 });
+  const degisti = ekle || l.length !== eski.length;
+  if (degisti) d.bilinen = l;
+  return degisti;
+}
+/** Artık yapay zekâya sorulmadan yapılan sözler, yenisi sonda. */
+export const bilinenler = (d) => (d.bilinen || []).filter((k) => k.n >= KAC_KEZ);
 
 /** Bu söze benzeyen dersler, yönergenin sonuna eklenecek yazı olarak; yoksa "". */
 export function dersMetni(d, metin) {
@@ -34,14 +65,15 @@ export function dersMetni(d, metin) {
 
 /**
  * Yanıttan sonra. neden: takıldıysa NEDENLER'den biri; isler: bu mesajla olan işler [{ is, deger, alan }]; onceki: Mert'in bir önceki sözü.
- * Az önce takıldığı söze benzeyen bir iş yapıldıysa ikisi ders olur.
+ * Az önce takıldığı söze benzeyen bir iş yapıldıysa ikisi ders olur. tek: işi yapay zekâ seçti ve söz öncekilere bağlı değil.
  */
-export async function ogren(o, { metin, neden, isler = [], onceki = "" }) {
-  const d = await dersOku(o), simdi = Date.now(), k = kokleri(metin);
+export async function ogren(o, { metin, neden, isler = [], onceki = "", tek = false }) {
+  const d = await dersOku(o), simdi = Date.now(), k = kokleri(metin), degisti = bilineniYaz(d, { metin, neden, isler, onceki, tek, simdi });
+  if (duzeltiyor(metin) && onceki) d.dersler = d.dersler.filter((x) => duz(x.soz) !== duz(onceki)); // yanlış öğrendiği ders bir daha aynı yanlışı yaptırmasın
   const son = d.takilan.findLast((x) => !x.ders && simdi - x.ts < ARA_MS && ayniSey(kokleri(x.soz), k));
   const olan = !neden && isler.length > 0;
   if (duzeltiyor(metin) && onceki && !d.takilan.some((x) => x.soz === temiz(onceki) && simdi - x.ts < ARA_MS)) d.takilan.push({ ts: simdi, soz: temiz(onceki), neden: "duzeltti", ...(olan && { ders: true }) });
-  else if (!neden && !(olan && son)) return;
+  else if (!neden && !(olan && son)) return degisti ? dersYaz(o, d) : undefined;
   if (neden) d.takilan.push({ ts: simdi, soz: temiz(metin), neden });
   const eski = olan && (son?.soz || (duzeltiyor(metin) && temiz(onceki)));
   if (eski && eski !== temiz(metin)) {
@@ -75,7 +107,7 @@ export async function alistirmaYaz(env, { n = 0, dogru = 0, dersler = [], bilgil
 export function takilmaSayisi(d, simdi = Date.now(), gun = 1) {
   const son = d.takilan.filter((x) => simdi - x.ts < gun * GUN_MS), say = {};
   for (const x of son) say[x.neden] = (say[x.neden] || 0) + 1;
-  return { takildi: son.length, nedenler: say, ders: d.dersler.length };
+  return { takildi: son.length, nedenler: say, ders: d.dersler.length, ...(bilinenler(d).length && { bilinen: bilinenler(d).length }) };
 }
 
 /** Yanlış öğrenilen ders unutulur. */

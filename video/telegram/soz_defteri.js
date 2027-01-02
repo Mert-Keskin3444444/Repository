@@ -148,7 +148,7 @@ export const DEFTER = [
   // Ekranlar
   ["kuyruğu göster | kuyruğu aç | sırayı göster | listeyi aç bakayım | sıradakiler gelsin | bekleyenleri dök önüme", [ekran("kuyruk")]],
   ["istatistik | istatistikleri aç | sayılara bakayım | izlenmeler nasıl | kaç izlenmişiz | abone kaç oldu | kaç kişi izlemiş | kanal büyüyo mu | rakamlar ne alemde", [ekran("istatistik")]],
-  ["yorum | yorum var mı | yorum var mı yeni | kim yorum yazmış | en son yorum ne | kim ne demiş | izleyenler ne yazmış | yorumlara bakayım | millet beğenmiş mi | yorumlara cevap yazalım | ne diyolar videoya", [ekran("yorumlar")]],
+  ["yorum | yorum var mı | yorum var mı yeni | kim yorum yazmış | en son yorum ne | kim ne demiş | kim ne yazmış | izleyenler ne yazmış | yorumlara bakayım | millet beğenmiş mi | yorumlara cevap yazalım | ne diyolar videoya", [ekran("yorumlar")]],
   ["onay bekleyen var mı | onaylanacakları aç | bekleyen videolar | onaylık ne var | benim onayımı bekleyen | neyi onaylıcam", [ekran("onaylar")]],
   ["eski videolar | geçmişi aç | daha önce ne ürettik | biten videolar | önceki yaptıklarımız | geçen haftaki videolar | videom silinmiş | videom kaybolmuş | dünkü videoyu bul", [ekran("gecmis")]],
   ["yayındaki videolar | kanaldaki videoları göster | videolarımı aç", [ekran("videolar")]],
@@ -156,7 +156,7 @@ export const DEFTER = [
   ["ayarlar | ayarları aç | ayarlara gir", [ekran("ayarlar")]],
   ["podları göster | pod listesi | makineleri göster | hangi podlar var | sunucuları göster | makinelere bakayım", [ekran("podlar")]],
   ["rapor | günün raporunu ver | rapor at bakayım | günlük özet gelsin", [ekran("rapor")]],
-  ["ne tutuyo bu ara | youtubeda ne patlıyo | bu aralar ne tutuyor | trend ne | şu ara ne izleniyo | gündemde ne var | hangi konu patlar | millet ne izliyo bugünlerde | popüler konular ne", [ekran("trend")]],
+  ["ne tutuyo bu ara | youtubeda ne patlıyo | bu aralar ne tutuyor | trend ne | herkes ne izliyo | millet ne izliyo | şu ara ne izleniyo | gündemde ne var | hangi konu patlar | millet ne izliyo bugünlerde | popüler konular ne", [ekran("trend")]],
   ["karne | hangi videom iyi gitmiş | en çok hangisi tuttu | videolarımın notu | hangisi tuttu hangisi batmış | en iyi videom hangisi", [ekran("karne")]],
   ["ne zaman para kazanırım | bu kanal ne zaman kazandırır | kazanca ne kadar kaldı | kaç abone lazım para için | reklam geliri ne zaman açılır | para kazanma şartı ne", [ekran("para_kazanma")]],
   ["fikirler | defterde ne var | yazdığım fikirleri göster | aklıma gelenleri aç | not ettiklerim nerde | kaydettiğim konular", [ekran("fikirler")]],
@@ -239,8 +239,8 @@ export const DEFTER = [
   // Kendiliğinden çalışma
   ["kendi kendine üretsin | her gün bir tane çıksın | ben yokken de çalışsın | otomatik olsun her şey | ben karışmayım sen yap hep | her sabah kendin video çıkar | günde 2 tane çek kendi kendine", [is("otopilot", { deger: "günde 1 video" })]],
   ["otopilotu kapat | kendi kendine üretmesin | otomatiği durdur | artık kendin yapma | kendi başına video çekme | bana sormadan üretme", [is("otopilot_kapat")]],
-  ["podu kapat | kapat makineyi | para yemesin kapat | pod boşuna açık kapat | boşa yanıyo kapat şunu | sunucuyu durdur", [is("pod_kapat")]],
-  ["bütün podları kapat | hepsini kapat ne varsa", [is("hepsini_kapat")]],
+  ["podu kapat | kapat makineyi | para yemesin kapat | pod boşuna açık kapat | boşa yanıyo kapat şunu | sunucuyu durdur | vds'yi kapat | vdsyi kapat | vds kapat | vdsi kapat | pod kapat | makineyi kapat | sunucuyu kapat", [is("pod_kapat")]],
+  ["bütün podları kapat | hepsini kapat ne varsa | podları kapat | podların hepsini kapat", [is("hepsini_kapat")]],
   ["kaç dakika sonra kapanıyo pod | pod daha geç kapansın | hemen kapanmasın makine | biraz açık kalsın pod", [ekran("kapanma_suresi")]],
   // Ayar
   ["bundan sonra hepsi yatay olsun | artık uzun video olsun | bundan sonra dikey istemiyorum yatay çek", [ayar("bicim", "video")]],
