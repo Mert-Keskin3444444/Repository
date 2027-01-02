@@ -2348,7 +2348,7 @@ _KIRIK_HALI = {"torn": "tear rip", "ripped": "tear rip", "tear": "tear", "cracke
 
 
 # "She finds a small key hidden in the handle" (şemsiye), "A string snaps and he keeps playing" (keman), "They plant it under the rain together" (fide): eşya yalnız parçasıyla ya da zamirle anılıyor
-_PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"towers?|walls?|moat|gate|drawbridge", r"castle|sandcastle|fortress"), (r"crook", r"staff"), (r"shaft|tip", r"spear|arrow|lance|"
+_PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"antenna|dial", r"radio|transmitter"), (r"page", r"manuscript|codex|psalter"), (r"mouthpiece", r"alphorn|horn|trumpet|flute|bugle|trombone|tuba|pipe"), (r"towers?|walls?|moat|gate|drawbridge", r"castle|sandcastle|fortress"), (r"crook", r"staff"), (r"shaft|tip", r"spear|arrow|lance|"
                                                             r"harpoon"), (r"(?:wooden\s+)?(?:shaft|handle)", r"axe|ax|pickaxe|hammer"), (r"(?:(?:copper|brass|wooden|metal|iron)\s+)?rim", r"drum|kettledrum|cauldron|bucket|"
                                                             r"bowl|barrel|pot|bathtub|pail"), (r"strings", r"piano"), (r"(?:iron\s+|metal\s+|dented\s+)?hoops?", r"barrel|cask|keg"), (r"(?:(?:sharp|blunt|copper|iron|steel)\s+)?edge(?=\s+(?:and|then)\s+(?:strikes|hits|taps|pushes|hammers))", r"chisel|gouge|wedge"), (r"handle", r"trunk|"
                                                             r"chest|umbrella|parasol|knife|dagger|sword|axe|hammer|suitcase|bag|briefcase|basket|teapot|kettle|jug|pitcher|cup|mug|broom|shovel|lantern|"
@@ -2926,6 +2926,10 @@ def akintidaki(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+# "He walks out with the umbrella over his shoulder like a rifle. ||| He opens it" (230. tur): "He opens the rifle" yazılıyordu, benzetmedeki eşya sahnede yoktur
+_BENZETME_SOZU = re.compile(r"\s+(?:like|as\s+[a-z]+\s+as)\s+(?:an?|the|two|his|her)\s+[^.,;]*", re.I)
+
+
 def onu_adlandir(metin: str) -> str:
     """Önceki sahnenin konusu olan eşya bu sahnede yalnız "it" ise adıyla yazılır."""
     from otonom_denetci import _insan
@@ -2939,7 +2943,7 @@ def onu_adlandir(metin: str) -> str:
     ortak = yinelenen(sahneler)
     esya = m[1].split()[-1].lower() if (m := re.search(r"Key object:\s+(?:the|an?|his|her)\s+([^,.!?|]+)", metin, re.I)) else ""
     yerler = [next((k for k, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third)\s+character:|Key object:|Elsewhere\b", x, re.I)), None) for c in sahneler]
-    adlar = [[] if k is None else [(m[1], m[2].lower()) for m in _ISIMLER.finditer(c[k]) if not _KONU_OLMAZ.fullmatch(m[2]) and not _insan(f"The {m[2]}.") and not INSANLAR.search(f"the {m[2]}")] for c, k in zip(sahneler, yerler)]
+    adlar = [[] if k is None else [(m[1], m[2].lower()) for m in _ISIMLER.finditer(_BENZETME_SOZU.sub("", c[k])) if not _KONU_OLMAZ.fullmatch(m[2]) and not _insan(f"The {m[2]}.") and not INSANLAR.search(f"the {m[2]}")] for c, k in zip(sahneler, yerler)]
     for i, (c, k) in enumerate(zip(sahneler, yerler)):
         # "The glass cracks at the foot. ||| The boy carries it through the workshop on his open palms" (Murano'daki çırak, 2 Ocak): işi yapan adıyla da anılabilir
         adiyla = re.match(r"The\s+((?:[a-z]+\s+)?[a-z]+)(?=\s+[a-z]+s\s+it\b)", c[k] if k is not None else "")
@@ -2947,7 +2951,7 @@ def onu_adlandir(metin: str) -> str:
             adiyla = None
         if not i or k is None or yerler[i - 1] is None or not (m := _ONU_YAPAR.match(c[k]) or adiyla and re.match(r"The\s+(?:[a-z]+\s+)?[a-z]+\s+(?:carries|lifts|raises|holds|hides|sets|places|hangs|drops|wraps|polishes|cleans)\s+(it)\b", c[k])):
             continue
-        once, onceki = [[y for _, y in a] for a in adlar[:i]], sahneler[i - 1][yerler[i - 1]]
+        once, onceki = [[y for _, y in a] for a in adlar[:i]], _BENZETME_SOZU.sub("", sahneler[i - 1][yerler[i - 1]])
         ozne = re.search(r"(?:^|,\s+|\b(?:and|as|while|until)\s+)the\s+(?:[\w-]+\s+){0,2}?([a-z]+)\s+(?:\w+ly\s+)?[a-z]+s\b[^,]*$", onceki, re.I)
         # "Her knuckles push into the dough. ||| She shapes it into a ball" (fırıncı, 1 Ocak): yoğrulan hamur ikinci karede yoktu
         ozne = re.search(r"\b(?:push|press|dig|sink|plunge|work)(?:es|s)?\s+into\s+the\s+(?:[\w-]+\s+)?([a-z]+)\b", onceki, re.I) or ozne
@@ -3326,6 +3330,7 @@ def esyanin_isi(metin: str) -> str:
 # "The little thief bites into the gold", "The pendant swings from its neck" (ormandaki maymun ve muska), "points at the silver thing" (mızıka), "takes the feather from the inkwell" (tüy kalem), "She swings
 # the light in wide circles" (fener): ana eşya o sahnede başka sözle anılınca karede yoktu (botun uzun yazımıyla sekiz film, 1 Ocak). Her söz yalnız o eşyayı anlatabiliyorsa değişir.
 _ESYA_ESI = (
+    (r"alphorn", r"horn"),
     (r"amulet|necklace|pendant|medallion|locket|talisman", r"amulet|necklace|pendant|medallion|locket|talisman|charm|jewel"), (r"quill", r"feather|pen"), (r"ladle", r"scoop"), (r"mortar", r"bowl"), (r"carabiner", r"ring|clip|metal|steel"), (r"doll", r"ragdoll"), (r"blanket|"
                                                             r"quilt", r"cloth|fabric|wool"), (r"rope", r"line|"
                                                             r"cord"), (r"train", r"engine|locomotive"), (r"letter|telegram", r"paper|envelope|message|note"), (r"seedling|sapling|sprout|cactus|bonsai|orchid|tulip|"

@@ -3097,3 +3097,152 @@ def test_kutuyla_dans_ve_hamamdaki_halkalar():
     bas = "A woman of thirty-three, olive skin, black hair in a low knot, wearing a white stola. A bathhouse in Pompeii has a marble basin in the middle."
     s = cizilir(_tur227(bas, "Rings run across the water, and nobody has thrown anything in. She holds still and watches the rings.", "Through the window, above the mountain, stands a tree of smoke."))
     assert "Ripples run across the water." in s and "watches the ripples" in s and "rises a tall column of smoke" in s
+
+
+def test_davulda_uyuyan_horozdur():
+    """"Somebody has decided to sleep in the drum": horoz sahnede yoktu, "the skin" insan derisi oluyordu (Gana, 228. tur)."""
+    bas = ("A boy of fourteen, black skin, close-cropped hair, wearing a green football shirt. A river village in Ghana has a big baobab in the middle. Second character: the grandmother, a tiny woman of seventy-five, "
+           "wearing a blue dress. Third character: the rooster, a white rooster with a torn comb.")
+    s = cizilir(_tur227(bas, "Key object: the drum, a tall carved wooden drum. Somebody has decided to sleep in the drum. The boy shakes it, and out comes first a feather, then a great deal of bad temper.",
+                        "The rooster has the baobab, the boy has the drum, and neither will give way. The grandmother puts down her net.",
+                        "Now it sits on the boy's shoulder and looks over the crowd that is not there yet. He strikes the skin once."))
+    assert "The rooster is asleep inside the drum" in s and "then the rooster" in s and "The rooster sits in the baobab, the boy holds the drum" in s
+    assert "The rooster sits on the boy's shoulder." in s and "skin of the drum" in s and "crowd" not in s
+
+
+def test_ana_esya_guvercinse_adiyla_ucar():
+    """"Nineteen have come home", "the speck ... grows wings": ilk iki karede güvercin yoktu (Lahor, 228. tur)."""
+    bas = "An old man of eighty-one, brown skin, white beard, wearing a grey wool waistcoat. A rooftop in Lahore has a wooden pigeon loft on the left."
+    s = cizilir(_tur227(bas, "Nineteen have come home. He has counted them three times, once aloud. He stands at the wall with his face turned up, and the sky has nothing to say.",
+                        "A speck. It could be dust, it could be his eyes. He whistles on two notes, and the speck makes up its mind and grows wings.",
+                        "Key object: the pigeon, a white pigeon with a blue ring on its leg. It falls into his hands more than it lands. He carries it inside under his waistcoat, next to the other heart."))
+    assert "Nineteen pigeons sit on the loft" in s and "the pigeon flies toward him" in s and "The pigeon lands in his hands" in s and "other heart" not in s and "could be" not in s
+
+
+def test_kaliptan_cikan_candir_ve_parlayan_boncuktur():
+    """"something in there is looking back at the boy" kalıpta yüz, "Something green shines" belirsiz bir şey çizdiriyordu (Moskova, Tenoçtitlan, 228. tur)."""
+    bas = ("A boy of twelve, pale, ash-blond hair, wearing a brown linen shirt. A bell foundry in Moscow has a huge clay mould in a pit in the middle. Second character: the founder, a giant man of fifty-five with a grey beard, "
+           "wearing a leather coat.")
+    s = cizilir(_tur227(bas, "The metal comes out of the furnace and goes down into the earth. Nobody is allowed to speak.",
+                        "For three days they have listened to the ground. The founder breaks the clay away with a hammer, and something in there is looking back at the boy, brown and wet and very large.",
+                        "Key object: the bell, a great bronze bell. The boy may strike first, because his hands are clean of every sin but soot. He swings the log on its ropes."))
+    assert "flows down into the clay mould in the pit" in s and "the bell shows underneath" in s and "The boy strikes first." in s and "sin" not in s.split() and "For three days" not in s
+    bas = "A woman of twenty-four, brown skin, long black braid, wearing a turquoise cotton huipil. A market in Tenochtitlan has a canal on the right. Second character: the merchant, a stout man of forty, wearing a white cloak."
+    s = cizilir(_tur227(bas, "The merchant puts four cocoa beans on the mat. She keeps her fist shut. Something green shines between two fingers.",
+                        "Key object: the jade bead, a round green jade bead. She has jumped before the merchant has closed his mouth, and comes up with wet hair. The bead lies on the bottom among the fish and nobody looks for it."))
+    assert "The jade bead shines between two fingers" in s and s.count("Key object: the jade bead") == 2 and "She comes up out of the water with wet hair" in s and "nobody" not in s
+
+
+def test_vincin_kolu_kisi_sorusunu_dusurmez():
+    """"a crane arm on the left": gökdelen filminin bütün kişi ve el soruları düşüyordu (228. tur)."""
+    from otonom_denetci import _baskasi
+    bas = "A man of thirty-nine, ginger stubble, wearing a yellow hard hat. The top of a half-built tower has steel beams in the middle, a crane arm on the left."
+    assert not _baskasi(bas, "He closes the box with a click.") and _baskasi("A man of thirty-nine, wearing a yellow hard hat.", "A tattooed arm reaches in from the left.")
+
+
+def test_calinan_filmin_calgisidir():
+    """"It buzzes like a wasp", "The note goes down into the valley", "One note.": çalgı da çalan da karede yoktu (229. tur)."""
+    bas = ("A man of forty-eight, tanned, grey ponytail, wearing a faded denim shirt. A desert petrol station has two rusty pumps in the middle. Second character: the waitress, a young woman with a yellow headband, wearing a green uniform. "
+           "Third character: the dog, a three-legged brindle dog.")
+    s = cizilir(_tur227(bas, "Key object: the guitar, a battered acoustic guitar. The last string but one gives up with a noise like a slap. The dog gets up and changes sides.",
+                        "The waitress unwinds the wire from the broken sign, bites off a piece, and holds it out to him without a word.",
+                        "It buzzes like a wasp in a can, and it is the best thing that has happened here. She dances with the broom. The dog, on its three legs, keeps better time than either of them."))
+    assert "A string of the guitar snaps." in s and "bites off a piece and holds the piece out to him" in s and "He plays the guitar." in s and "hops in time" in s and "holds the dog" not in s
+    bas = "A man of sixty-six, pink face, white walrus moustache, wearing a green loden jacket. An Alpine meadow has a wooden hut on the left."
+    s = cizilir(_tur227(bas, "Key object: the alphorn, a very long wooden alphorn. He wipes the mouthpiece with his sleeve, plants his boots, fills himself with air down to the buttons.",
+                        "The note goes down into the valley and takes its time.", "And there it comes back, a little thinner, from the other side. He takes off his hat to it. Then he sits down on the grass and lets the mountain have the last word."))
+    assert "takes a deep breath" in s and "He blows the alphorn toward the valley." in s and "comes back" not in s and "last word" not in s and s.count("Key object: the alphorn") >= 2
+    bas = "A shepherd boy, ten years old, blond hair, wearing a sheepskin vest. A green mountain has a path in the middle. Second character: the grandmother, a tiny old woman, wearing a black headscarf."
+    s = cizilir(_tur227(bas, "Key object: the horn, a curved ram's horn. He blows into the horn. Only a squeak comes out.", "The grandmother takes it from him and wipes the mouthpiece. A deep note rolls over the valley."))
+    assert "The grandmother blows the horn toward the valley." in s and "He blows the horn toward" not in s
+    bas = "A woman of seventy, pale, short silver hair, wearing black wool trousers. An empty concert hall has a stage in the middle."
+    s = cizilir(_tur227(bas, "Key object: the piano, a black grand piano. She mops around the piano.", "One note. It walks through all the empty rows and comes back and finds her still there. She laughs, and then she plays with the mop leaning against her shoulder."))
+    assert "She presses one key of the piano." in s and "she plays the piano with the mop leaning" in s and "empty rows" not in s
+
+
+def test_sepetteki_panda_ve_sayfadaki_kedi():
+    """"The lunch has grown two black ears ... something follows": panda hiçbir karede yoktu; "The culprit ... washes the evidence" kedidir (229. tur)."""
+    bas = ("A girl of eight, light brown skin, black bowl cut, wearing a red padded jacket. A bamboo grove has a stone path in the middle. Second character: the grandfather, a bent man of seventy-eight, wearing a grey jacket.")
+    panda = "Third character: the panda, a fat young panda. Key object: the lunch basket, a round bamboo basket with a lid."
+    s = cizilir(_tur227(bas, f"{panda} The lunch has grown two black ears. The girl stops with one foot on the next step.",
+                        "It eats the dumplings one by one, with the good manners of somebody who has all day. The lid it has put on its head. The grandfather bows a little.",
+                        "When the basket is empty it holds it out to her, upside down. They walk home, and behind them something follows at a polite distance."))
+    assert "The panda has its face in the lunch basket, only its two black ears showing" in s and "The panda eats the dumplings one by one." in s and "It wears the lid of the lunch basket on its head" in s
+    assert "The panda holds the empty basket out to her" in s and "the panda follows behind them" in s and "somebody" not in s and s.count("the panda, a fat young panda") == 3
+    bas = ("A woman of fifty-eight, ruddy, grey hair under a white linen coif, wearing a dark green wool gown. The scriptorium of an abbey has slanted desks along the left. Second character: the novice, a girl of fifteen, wearing a white habit. "
+           "Third character: the cat, a fat orange cat.")
+    s = cizilir(_tur227(bas, "Key object: the manuscript, an illuminated manuscript with gold letters. There are four paw prints on the Gospel of Matthew. The novice has both hands over her mouth. The culprit sits on the next desk and washes the evidence.",
+                        "She reaches out, and the novice closes her eyes, but the hand only takes the brush.", "Around the first paw print there grows a small gold garden. By evening it looks as if God had planned it, and the cat has been given a place in the margin."))
+    assert "on the open page of the manuscript" in s and "The cat sits on the next desk and licks its paw." in s and "her hand only takes the brush" in s and "she paints a small gold garden" in s and "God" not in s
+    assert "The same cat is painted in the margin of the page of the manuscript." in s
+
+
+def test_oyuncak_robot_ve_tahta_at():
+    """"The screwdriver is bigger than the patient" hasta çizdiriyordu; "opens the belly" tahta atın karnıdır (229. tur)."""
+    bas = "A boy of ten, light brown skin, curly black hair, wearing a striped pyjama shirt. A bedroom at night has a bunk bed on the left, a desk in the middle."
+    s = cizilir(_tur227(bas, "One bottle cap too few. He looks under the bed.", "The screwdriver is bigger than the patient. Two red lights open like the eyes of somebody who has overslept.",
+                        "Key object: the robot, a small robot made of a tin can with bottle-cap wheels. It rolls to the edge of the desk, stops, and thinks."))
+    assert "The robot on the table is missing one bottle cap" in s and "bigger than the robot" in s and "Two red lights glow." in s and "The robot rolls to the edge of the desk and stops." in s
+    bas = ("A man of twenty-seven, sunburned, curly black hair, wearing a red tunic. The beach at Troy has black ships on the left. Second character: the carpenter, an old man of sixty-eight, wearing a brown tunic. "
+           "Third character: the boy, a boy of eleven with a shaved head, wearing a ragged sheepskin.")
+    s = cizilir(_tur227(bas, "The carpenter puts it down between them on the sand. The man laughs until he sees that nobody else does.", "Key object: the wooden horse, a small carved model of a wooden horse. The boy opens the belly with his fingernail.",
+                        "The carpenter is already drawing in the sand with a stick. The tide is not allowed to look."))
+    assert "The carpenter puts the wooden horse down between them" in s and "opens the belly of the wooden horse" in s and "tide" not in s and "nobody" not in s
+
+
+def test_ucagin_bakisi_ve_motoru():
+    """"the plane gives her a look", "It coughs, it coughs, it catches" (hangar, 229. tur)."""
+    bas = "A woman of twenty-nine, dark skin, short locs, wearing an olive flight suit. A small aircraft hangar has a tool chest on the left."
+    s = cizilir(_tur227(bas, "Key object: the plane, a yellow single-engine propeller plane. The left tyre is softer than the right one. She kicks it, twice, and the plane gives her a look through its windscreen.",
+                        "With her shoulder against the strut she pushes, and for a while there is a discussion.", "It coughs, it coughs, it catches. Her papers fly through the hangar, and she runs after none of them."))
+    assert "is half flat" in s and "a look" not in s and "she pushes the plane." in s and "discussion" not in s and "The engine of the plane starts with a puff of grey smoke" in s and "none of them" not in s
+
+
+def test_benzetmedeki_esya_adi_yerine_gecmez():
+    """"the umbrella over his shoulder like a rifle ||| He opens it" (Racastan, 230. tur): "He opens the rifle" yazılıyordu."""
+    bas = ("A man of seventy-nine, small, dark brown skin, white stubble, wearing a faded blue turban and a white cotton shirt. A potato field in Rajasthan at dawn has a lone tree on the left.")
+    esya = "Key object: the umbrella, a large black umbrella with one bent rib."
+    s = cizilir(_tur227(bas, f"{esya} He walks out between the furrows with the umbrella over his shoulder like a rifle. There has been no cloud for a hundred and forty days, and he looks at each place where there is none.",
+                        f"{esya} He opens it. One rib hangs down. He sits under it on the dry earth, and his shadow sits down with him.",
+                        "Something strikes the cloth. He does not move. Then something strikes it again, and a third time, and he puts out a hand and turns it over, very slowly, as if it belonged to somebody else."))
+    assert "opens the rifle" not in s and "He opens the umbrella." in s and "One rib of the umbrella hangs down" in s and "looks up at the cloudless sky" in s and "shadow" not in s
+    assert "A raindrop hits the cloth of the umbrella." in s and "turns the palm up" in s and "somebody" not in s and s.count("Key object:") == 3
+
+
+def test_salyangoz_uc_karede_de_adiyla_gecer():
+    """"her nose is so near to it", "She builds it a bridge" (kaldırımda salyangoz, 230. tur): filmin tek canlısı ana eşyaydı, iki karede adı yoktu."""
+    bas = "A girl of six, chubby, pale, white-blonde pigtails, wearing a green dinosaur raincoat and red rubber boots. A city pavement after rain has parked bicycles on the left."
+    s = cizilir(_tur227(bas, "Everyone is in a hurry except the two of them. She squats with her chin on her knees, and her nose is so near to it that it pulls in one of its horns.",
+                        "She builds it a bridge out of a lollipop stick. It thinks about the bridge.",
+                        "Key object: the snail, a small brown snail. By the time it has reached the wall the street lamps are on. She has moved with it the whole way, squatting, one boot after the other."))
+    assert "so near to the snail that it" in s and "builds the snail a bridge" in s and "stops in front of the bridge" in s and "The snail is at the wall" in s and "Everyone" not in s and "is squatting next to it" in s
+    assert "the pigeon could be" not in cizilir(_tur227("A man of fifty, grey stubble, wearing a brown coat. A rooftop in Lahore has a pigeon loft on the left.", "Key object: the pigeon, a white pigeon. He waits.", "It could be dust, it could be his eyes. He waits again."))
+
+
+def test_tek_notali_trompet_kemik_duduk_ve_papagan():
+    """"He has one note", "The parrot has it too" (Napoli), "He puts the bone to his lips" (Kartaca, 230. tur)."""
+    s = cizilir(_tur227("A man of twenty-three, skinny, tan skin, curly dark hair, wearing a white football shirt. A rooftop in Naples has laundry lines on the left. Third character: the parrot, a green parrot with a yellow head.",
+                        "He has one note and he has had it since Tuesday. The parrot has it too.", "Key object: the trumpet, a shiny brass trumpet. The laundry fills like sails. When he gives the trumpet back it is still warm."))
+    assert "He blows the trumpet." in s and "The parrot opens its beak wide beside him." in s and "billows" in s and "He gives the trumpet back." in s
+    bas = ("A boy of thirteen, sturdy, olive skin, cropped black hair, wearing a short undyed wool tunic. The harbour of Carthage has a round stone basin in the middle. Second character: the captain, a scarred woman of forty-five, "
+           "wearing a purple cloak. Third character: the elephant, a young elephant with painted ears.")
+    s = cizilir(_tur227(bas, "The plank holds for the first foot and holds for the second and has something to say about the third. The elephant stops in the middle with its trunk straight up.",
+                        "The captain shouts one word. The boy does not shout. He puts the bone to his lips, two short, one long, and walks backwards.",
+                        "Key object: the whistle, a small bone whistle. When all four feet are on the deck the ship sinks by a hand. The captain throws the boy a silver coin, and the trunk gets to it first."))
+    assert "The plank bends." in s and "in the middle of the plank" in s and "puts the whistle to his lips, and walks" in s and "does not shout" not in s and "a little deeper into the water" in s and "trunk catches it" in s
+
+
+def test_neon_ustasi_yildiz_haritasi_ve_otomat():
+    """"The glass turns orange", "Somewhere between Mars", "The machine hums" (230. tur)."""
+    s = cizilir(_tur227("A woman of thirty-three, petite, blunt black bob, wearing a grey linen apron. A neon sign workshop has a workbench with gas burners in the middle.",
+                        "The glass turns orange and forgets that it was hard. She has four seconds, perhaps five. Her wrists do the thinking.", "A curve, and another one the other way.",
+                        "Key object: the glass tube, a long thin glass tube. She throws the switch. First nothing, then a stutter, then a pink heart that lights up her face from below."))
+    assert "The glass tube turns orange." in s and "seconds" not in s and "Her hands move quickly." in s and "bends the hot glass tube into a curve" in s and "A pink neon heart lights up her face" in s
+    s = cizilir(_tur227("A man of thirty-five, gaunt, pale, long black hair, wearing a black doublet. An attic room in Prague has a desk covered with papers in the middle. Third character: the raven, a black raven with a silver ring on its leg.",
+                        "Somewhere between Mars and the edge of the paper he has lost a whole week. The raven walks across the year 1594 and leaves it behind in small black stars.",
+                        "Key object: the star chart, a large star chart on parchment. The line closes. It has never been a circle. The raven says the only word it knows."))
+    assert "He bends over the star chart." in s and "walks across the star chart and leaves small black footprints on it" in s and "finishes drawing a curved line" in s and "never been" not in s and "opens its beak wide" in s
+    s = cizilir(_tur227("A man of forty-four, muscular, black skin, grey at the temples, wearing a blue surgical gown. A hospital corridor at night has a vending machine with a blue glow on the right.",
+                        "Eleven hours are in his shoulders. He puts his forehead against the glass. The machine hums. Then, for no reason at all, a cup drops, and a thin brown stream finds it.",
+                        "He sits down on the last chair. Behind the swing doors somebody very new begins to scream, and he closes his eyes and smiles."))
+    assert "His shoulders sag." in s and "against the glass of the vending machine." in s and "The vending machine hums." in s and "Then a cup drops" in s and "stream pours into it" in s and "somebody" not in s and "He closes his eyes and smiles." in s
