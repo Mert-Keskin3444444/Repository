@@ -19,7 +19,7 @@ GERCEK = "Real live-action film frame."
 @pytest.mark.parametrize("tarif, kac", [
     ("Two sisters, women of thirty.", 2), ("Three friends in coats.", 3), (CIRAKLAR, 2), ("the twins, two girls of eight.", 2), ("the two neighbors, a man of forty and a woman of thirty.", 2),
     ("the fishermen, two men in yellow coats.", 2), ("her two sons, boys of eight and ten.", 2), ("the dwarfs, seven small men with beards.", 3), ("the neighbors, farmers in wool coats.", 3),
-    ("the couple, a man and a woman in their sixties.", 3), ("the princess, a girl of ten.", 0), ("the genius, a boy of ten.", 0), ("the sister, two years older than him, a woman with red hair.", 0),
+    ("the couple, a man and a woman in their sixties.", 2), ("the princess, a girl of ten.", 0), ("the genius, a boy of ten.", 0), ("the sister, two years older than him, a woman with red hair.", 0),
     ("the ship's cook, a man of fifty.", 0), ("the chess player, a man.", 0), ("the dog, a brown dog.", 0), ("the albatross, a large white bird.", 0),
 ])
 def test_cogul_yan_karakterin_kisi_sayisi(tarif, kac):
@@ -77,3 +77,26 @@ def test_sayi_yazilinca_ayni_sorular_sorulur():
     yeni = k.sayisini_yaz(ozel, CIRAKLAR)
     assert yeni != ozel and [x[2] for x in d.sahne_sorulari(HAMAL, yeni, CIRAKLAR, "", GERCEK)] == [x[2] for x in d.sahne_sorulari(HAMAL, ozel, CIRAKLAR, "", GERCEK)]
     assert k.iki_kisilik(HAMAL, yeni, CIRAKLAR, False) == k.iki_kisilik(HAMAL, ozel, CIRAKLAR, False)
+
+
+@pytest.mark.parametrize("tarif, sayi", [
+    ("An elderly couple, a tall thin man with a white moustache and a tiny woman with silver curls, both wearing brown raincoats.", 2),
+    ("A husband and wife in their sixties, both wearing grey coats.", 2),
+    ("An old man and his granddaughter, both wearing red scarves.", 2),
+    ("Identical twin girls of ten, both wearing yellow dresses.", 2),
+    ("the elderly couple, a man and a woman in matching coats.", 2),
+    ("A husband and father of forty, wearing a grey suit.", 0),          # tek adam
+    ("A woman with a man's hat, wearing a grey suit.", 0),
+    ("A couple's therapist of forty, wearing a grey suit.", 0),
+])
+def test_cift_kahraman_iki_kisidir(tarif, sayi):
+    """"An elderly couple" (istasyonda yan yana oturan yaşlı çift, 2 Ocak) tek kişi sayılıyordu: kişi ve el soruları hiç sorulmuyor, kimlik cümlesi ikisine tek yüz istiyordu."""
+    assert k.cogul(tarif) == sayi
+
+
+def test_ciftin_kimlik_cumlesi_cogul():
+    bas = "An elderly couple, a tall thin man with a white moustache and a tiny woman with silver curls, both wearing brown raincoats. A rainy train platform."
+    metin = k.sahne_promptu(bas, "They sit side by side. Medium wide shot, side view.", "Real live-action film frame.")
+    assert "Exactly the same characters: same faces, ages, bodies, clothes and hair" in metin and "The character is" not in metin
+    tek = k.sahne_promptu("An old man with a white moustache, wearing a brown raincoat. A rainy train platform.", "He sits. Medium wide shot, side view.", "Real live-action film frame.")
+    assert "Exactly the same character: same face, age, body" in tek

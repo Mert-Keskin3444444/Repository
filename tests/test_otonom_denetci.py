@@ -2805,3 +2805,26 @@ def test_resim_masasi_kisi_sorusunu_dusurmez():
 def test_bronz_hindi_canlidir():
     """"Bronze turkey" bir hindi soyudur (1 Ocak); "a bronze eagle" heykel kalır."""
     assert k.canli_hayvan("the turkey, a big bronze turkey with a red wattle.") and not k.canli_hayvan("the eagle, a big bronze eagle with open wings.")
+
+
+@pytest.mark.parametrize("dunya", [
+    "A misty rice terrace at sunrise, mirrored water, and a bamboo hut.",
+    "A pearl diver's wooden dhow on a turquoise gulf. The mast rises on the left, the baskets of oysters crowd the right.",
+    "A smoky Viking forge, glowing coals, and racks of axes.",
+])
+def test_dunya_sozu_kisi_sorusunu_dusurmez(dunya):
+    """162-166. tur, 2 Ocak: durgun su ayna, "crowd the right" kalabalık, "Viking forge" bir Viking sanılıyor, filmin bütün kişi ve el soruları düşüyordu."""
+    bas = "A man in his forties, lean, black beard, wearing a white shirt, grey trousers and brown sandals. "
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(bas + dunya, "He waits. Medium wide shot, side view.")}
+    assert "kisi" not in {x[0] for x in d.sahne_sorulari(bas + "A square. Spectators crowd the left.", "He waits. Medium wide shot, side view.")}
+
+
+@pytest.mark.parametrize("olay,yabanci", [
+    ("The cabin boy claps a hand over his mouth.", False), ("He holds a hand out.", False), ("He cups a hand around his ear.", False), ("He dips a hand into the water.", False),
+    ("A hand grabs his collar.", True), ("He feels a hand on his shoulder.", True), ("He holds a hand.", True),
+])
+def test_agzina_goturdugu_el_baskasinin_degildir(olay, yabanci):
+    """"claps a hand over his mouth" (gemi aşçısı ve miço, 2 Ocak): kişi ve el soruları sessizce düşüyordu."""
+    from otonom_denetci import _baskasi
+
+    assert bool(_baskasi("A tugboat cook of forty-six, wearing an apron.", olay, "the cabin boy, a boy of sixteen, wearing a yellow raincoat.")) == yabanci

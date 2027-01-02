@@ -228,6 +228,11 @@ def test_satranc_tasi_insan_olmaz():
     assert netlik.satranc(f"{bas} He moves a pawn forward.") == f"{bas} He moves a chess pawn forward on the chess board."
     kral = "The king, a man of 50, wearing a red robe. A chess room. He takes the queen by the hand."
     assert netlik.satranc(kral) == kral
+    # "He tips over his king", "a carved wooden knight" (parktaki satranççı, 2 Ocak): eksik taşı yazan takım kuralı susturuyordu; takımın tarifi her satranç sahnesinde durur
+    takim = "Key object: the chess set, a worn wooden chess set missing one knight."
+    son = netlik.satranc(f"{bas} {takim} He sets up the pieces. ||| {bas} He tips over his king and smiles like a king. ||| {bas} She places a carved wooden knight on the table. ||| {bas} He goes home.").split(" ||| ")
+    assert "the chess pieces" in son[0] and f"{takim} He tips over his chess king and smiles like a king." in son[1]
+    assert f"{takim} She places a carved wooden chess knight" in son[2] and "chess set" not in son[3]
 
 
 def test_dikilen_kol_ceketin_koludur():

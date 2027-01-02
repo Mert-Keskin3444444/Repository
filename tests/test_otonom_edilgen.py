@@ -1393,3 +1393,75 @@ def test_kilit_kapinindir():
     son = cizilir(f"{bas} {esya} She wrenches the bronze key in the ancient lock. ||| {bas} The doorway grinds open.")
     assert "in the ancient lock of the heavy closed door" in son
     assert "closed" not in cizilir(f"{bas} {esya} She turns the bronze key in the lock. ||| {bas} The lid of the chest creaks open by the door.")
+
+
+def test_yavrunun_annesi_filmdeki_hayvandir():
+    """"She slides the other end over the mother's horns" (çamura batan manda yavrusu, 2 Ocak): anne adıyla anılmayınca mandanın tarifi gelmiyordu."""
+    bas = "A woman of fifty-five, sunburned, grey hair, wearing a checked shirt and rubber boots. A misty rice terrace at sunrise."
+    manda, yavru = "the buffalo, a huge grey water buffalo with curved horns.", "the calf, a small newborn water buffalo calf with wobbly legs."
+    son = cizilir(f"{bas} Second character: {manda} Third character: {yavru} The calf sinks to its belly. The buffalo bellows. ||| {bas} She slides the rope over the mother's horns. ||| "
+                  f"{bas} Second character: {yavru} The calf stands. Its mother licks the mud from its ears.").split(" ||| ")
+    assert "over the buffalo's horns" in son[1] and manda in son[1]
+    assert "The buffalo licks the mud" in son[2] and manda in son[2]
+
+
+def test_insan_annesi_hayvan_sanilmaz():
+    bas = "A boy of ten, brown hair, wearing a blue shirt and black shoes. A farm."
+    film = (f"{bas} Second character: the cow, a big brown cow with white spots. Third character: the calf, a small brown calf with a white nose. The calf hides behind the cow. ||| "
+            f"{bas} The boy's mother calls from the door, and the mother waves.")
+    from otonom_edilgen import yavrunun_annesi
+
+    assert "The boy's mother calls" in yavrunun_annesi(film)
+
+
+def test_olmayan_tavsan_cizilmez():
+    """"No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan tarifiyle birlikte kareye giriyordu."""
+    bas = "A man of thirty-five, dark hair, wearing a black tailcoat, striped trousers and black shoes. A circus tent."
+    tavsan = "Second character: the rabbit, a fat white rabbit with one brown ear."
+    son = cizilir(f"{bas} {tavsan} He pulls out a boot and a teapot. No rabbit. He peers inside. ||| {bas} {tavsan} The rabbit hops out from under the curtain.").split(" ||| ")
+    assert "rabbit" not in son[0] and "He peers inside" in son[0] and tavsan in son[1]
+
+
+def test_sayfadaki_cizimi_yapan_cocuk_karede_degildir():
+    bas = "A woman of forty-six, auburn hair, wearing a green sweater and brown boots. An attic workshop."
+    son = cizilir(f"{bas} On the back of the last page, a child has drawn a house. ||| {bas} She waits.")
+    assert "there is a child's drawing of a house" in son and "has drawn" not in son
+
+
+def test_kadraj_ikisini_isteyince_ikisi_de_yazilir():
+    """"They shoot down the corridor … both of them whole in the frame" (huzurevindeki denizci, 2 Ocak): yaşlı kadının tarifi o sahnede yoktu."""
+    bas = "A retired sailor of eighty-three, white beard, wearing a navy striped shirt, grey trousers and grey slippers. A nursing home corridor."
+    kadin = "Second character: the old lady, a tiny woman of eighty with a lavender perm, wearing a pink dressing gown."
+    son = cizilir(f"{bas} {kadin} The old lady climbs in. Wide shot, side view, both of them whole in the frame. ||| {bas} They shoot down the corridor. Wide shot, side view, both of them whole in the frame. ||| "
+                  f"{bas} He waits alone. Wide shot, side view, the whole man in the frame.").split(" ||| ")
+    assert "Second character: the old lady, a tiny woman of eighty with a lavender perm" in son[1] and "old lady" not in son[2]
+
+
+def test_fotografin_icindeki_odada_degildir():
+    """"In it, a boy with a shaved head stands in the same spot" (yargıç ve çocuk, 2 Ocak)."""
+    bas = "A man of fifty-seven, silver sideburns, wearing a black robe and black shoes. A courtroom."
+    assert "In the photograph, a boy with a shaved head stands" in cizilir(f"{bas} He takes out an old photograph. In it, a boy with a shaved head stands in the same spot. ||| {bas} He waits.")
+
+
+def test_annenin_kizi_filmin_kahramanidir():
+    """"The mother presses a knife into her daughter's palm" (dalgıç kadın ve annesi, 2 Ocak): kareye üçüncü bir kadın giriyordu."""
+    from otonom_edilgen import buyugun_evladi
+
+    bas = "A woman of forty-eight, square jaw, cropped grey hair, wearing a wet black diving suit and bare feet. A Korean fishing village shore."
+    anne = "Second character: the mother, a tough old woman of eighty, wearing a floral headscarf, a padded vest, and wide trousers."
+    film = f"{bas} {anne} The mother presses a knife into her daughter's palm. ||| {bas} She dives."
+    assert "The mother presses a knife into the woman's palm." in buyugun_evladi(film)
+    for ayni in (film.replace("her daughter's", "her son's"), film.replace("A woman of forty-eight", "A fisherman's daughter of ten"), film.replace("||| ", "||| Third character: the daughter, a girl of six, wearing a red coat. ")):
+        assert buyugun_evladi(ayni) == ayni
+
+
+def test_ucu_birden_kadrajdaysa_ucuncunun_tarifi_de_yazilir():
+    """"the last drops fall into the merchant's brass cup ... all three of them whole in the frame" (Kudüs'teki sucu, 2 Ocak): tüccarın tarifi yoktu, susuz çocuğun karşısında kimse çizilmiyordu."""
+    from otonom_edilgen import ikisi_kadrajda
+
+    bas = "A water seller of sixty, short white beard, wearing a patched brown tunic. A stone alley."
+    torun, tuccar = "the grandson, a thin boy of nine, wearing a cream linen shirt.", "the merchant, a broad man of fifty, wearing a striped silk robe."
+    film = (f"{bas} Second character: {torun} The last drops fall into the merchant's brass cup. Medium wide shot, side view, all three of them whole in the frame. ||| "
+            f"{bas} Second character: {tuccar} Third character: {torun} The merchant drinks. Medium wide shot, side view, all three of them whole in the frame. ||| {bas} Second character: {torun} The grandson sleeps. Wide shot, side view.")
+    son = ikisi_kadrajda(film).split(" ||| ")
+    assert f"Third character: {tuccar}" in son[0] and son[1:] == film.split(" ||| ")[1:]

@@ -490,7 +490,9 @@ def _kendileri(ozel: str, *kisiler: str) -> str:
     return re.sub(rf"\b(?<!other )(?<!all )(?<!of )the (?:two (?:young )?)?(?:{'|'.join(sozler)})\b(?!['’]s)", "them", ozel, flags=re.I) if sozler else ozel
 
 
-_EL_KOYAR = (r"(?:(?:put|place|lay|rest|set|raise|lift|extend|offer|drop|slide|run|keep|wave|throw|drape|hook|wrap|stretch|reach|press)(?:e?s)?(?:\s+(?:out|up|down|back))?|holds?\s+(?:out|up)|"
+_EL_KOYAR = (r"(?:(?:put|place|lay|rest|set|raise|lift|extend|offer|drop|slide|run|keep|wave|throw|drape|hook|wrap|stretch|reach|press|"
+             r"clap|clamp|slap|smack|cup|pass|brush|sweep|trail|drag|dip|plunge|stick|thrust|shove|push|poke|move|dig|curl|close|tuck|fling|bring|snake)(?:e?s)?(?:\s+(?:out|up|down|back))?|holds?\s+(?:out|up)|"
+             r"hold(?:s|ing)?(?=\s+an?\s+(?:\w+\s+)?(?:hand|arm)\s+(?:out|up|over|to|against|in\s+front|above|under|between)\b)|(?:clapping|clamping|cupping|passing|brushing|sweeping|trailing|dragging|dipping|plunging|sticking|thrusting|curling)|"
              r"(?:putting|placing|laying|resting|raising|lifting|extending|offering|keeping|waving|throwing|wrapping|stretching|pressing|reaching)(?:\s+(?:out|up|down|back))?)")
 _IKISI_DE = re.compile(r"(^|[.!?]\s+)the two (?:[\w-]+ ){0,2}?([a-z]+)s(?=\s+(?:\w+ly\s+)?[a-z]+\b)", re.I)
 _IKILININ_ADI = {"friend", "companion", "partner", "lover", "stranger", "traveler", "traveller", "figure", "rival", "neighbor", "neighbour"}
@@ -520,7 +522,8 @@ _GIYSININ_ISI = tuple((re.compile(rf"\bwearing\b.*\b(?:{x})\b", re.I | re.S), y)
 
 
 _YER_ADLARI = (r"(?:workshop|studio|shop|store|bakery|forge|smithy|hut|cabin|cottage|house|home|apartment|kitchen|bedroom|room|attic|office|study|library|laboratory|lab|tent|wagon|caravan|garage|garden|yard|courtyard|"
-               r"stable|barn|farm|farmhouse|shed|cell|chamber|mill|greenhouse|boathouse|cellar|basement|salon|parlou?r|mansion|villa|tomb|pyramid|palace|castle)")
+               r"stable|barn|farm|farmhouse|shed|cell|chamber|mill|greenhouse|boathouse|cellar|basement|salon|parlou?r|mansion|villa|tomb|pyramid|palace|castle|"
+               r"boat|rowboat|sailboat|dhow|ferry|barge|canoe|lighthouse|observatory|clinic|classroom|loft|barbershop|darkroom|cockpit)")          # "A pearl diver's wooden dhow" (inci avcısı, 2 Ocak)
 _YERIN_SAHIBI = re.compile(rf"\b(?P<y>{_YER_ADLARI})\s+of\s+(?:an?|the)\s+(?:(?!(?:who|that|where|and|or)\b)[\w-]+\s+){{0,3}}?[\w'’-]+(?:\s+(?:family|couple|widow|widower))?(?=\s*(?:[,.;:]|$)|\s+(?:with|in|at|on|near|by|during|under|above|beside|from|"
                            rf"filled|full|lit|before|after|overlooking)\b)(?!,?\s+(?:who|where)\b)|\b(?:an?|the)\s+(?:[\w-]+\s+){{0,3}}?[\w-]+['’]s?\s+(?:(?:old|small|little|tiny|quiet|dim|wooden|stone|cluttered|narrow)\s+){{0,2}}"
                            rf"(?P<s>{_YER_ADLARI})\b(?!['’])", re.I)
@@ -545,7 +548,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if re.search(r"\bthe\s+(?:whole|entire)\s+(?:camp|village|town|crew|street|class|market|square|team|tavern|bar|cafe|restaurant|station|crowd|tribe|neighbou?rhood)\s+(?:\w+ly\s+)?(?!is\b|was\b|lies\b|glows\b|shines\b|sparkles\b|smells\b)[a-z]+s\b", ozel, re.I):
         return True          # "the whole camp moves at once": kalabalıktır
     # "A nomad camp on the Anatolian plateau" (halı dokuyan kız, 2 Ocak): obanın adıdır, filmin bütün kişi ve el soruları düşüyordu
-    bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road)\b)", "old ", x, flags=re.I) for x in (bas, ozel))
+    bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop)\b)", "old ", x, flags=re.I) for x in (bas, ozel))
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
     ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|sketch|signature|letter|name|shoes?|coat|dress|mittens?|"
                   r"bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
@@ -555,6 +558,10 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     bas, ozel = (k._AFIS.sub("prints", x) for x in (bas, ozel))
     # "a long mirror covered with a sheet" (kapanan berber, 2 Ocak): örtülü ayna kimseyi göstermez
     bas, ozel = (re.sub(r"\bmirrors?\s+(?:is\s+|are\s+|all\s+|now\s+)?(?:covered|draped|hidden|wrapped)\s+(?:with|by|in|under|behind)\b", "shelf covered with", x, flags=re.I) for x in (bas, ozel))
+    # "A misty rice terrace at sunrise, mirrored water" (çeltik tarlasındaki manda, 2 Ocak): durgun sudur, ayna değil; filmin bütün kişi soruları düşüyordu
+    bas, ozel = (re.sub(r"\bmirrored\s+(?=(?:[a-z]+\s+)?(?:water|waters|lake|sea|pond|paddies|paddy|fields?|terraces?|pools?|puddles?|canals?|clouds?|sky|skies|light|towers?|windows|skyscrapers?|glass|sunglasses|glasses|lenses|visor)\b)", "still ", x, flags=re.I) for x in (bas, ozel))
+    # "The baskets of oysters crowd the right" (inci avcısı, 2 Ocak): fiildir, kalabalık yoktur
+    bas, ozel = (re.sub(r"(?<!\bthe\s)(?<!\ba\s)(?<!-)\bcrowd(?=\s+(?:the|every|each|both|its|his|her|a)\s+[a-z])", "fill", x) for x in (bas, ozel))
     # "It rattles across the workbench, over the ruler, past the paint pots" (oyuncakçı, 2 Ocak): cetveldir
     if not re.search(r"\b(?:palace|throne|king|queen|sultan|emperor|court|crown|pharaoh)\b", f"{bas} {ikinci}", re.I):
         ozel = re.sub(r"\b((?:over|under|with|past|along|across|against|onto|on|picks\s+up|holds|lifts|takes|grabs|uses)\s+(?:the|a|his|her)\s+)ruler\b(?!['’])", r"\1stick", ozel, flags=re.I)
