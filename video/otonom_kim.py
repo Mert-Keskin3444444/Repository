@@ -1952,7 +1952,9 @@ def yerinde_anlam(metin: str) -> str:
             if re.search(r"\b(?:cloth|rag|sponge|chamois|towel)$", ad) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", tumu) and (m := re.match(r"(He|She|The\s+(?:[a-z]+\s+)?[a-z]+)\s+(rubs|wipes|polishes|scrubs)\s+(?=in\s+(?:small|slow|tight|wide|neat)\s+circles\b)", x)):
                 x, gelen = f"{m[0]}with the {ad} {x[m.end():]}", True
             if re.search(r"\b(?:loaf|loaves|bread|bakery|baker|pizza)\b", metin, re.I):
-                x = re.sub(r"\b(the|a|his|her)\s+(?:long\s+)?(?:wooden\s+)?peel\b(?=\s+(?:under|beneath|into|in|onto|out|toward|from|with|against|deep|back)\b|[.,;])", lambda m: f"{m[1]} long flat wooden bread shovel", x)
+                x = re.sub(r"(?<!\bof\s)\b(the|a|his|her)\s+(?:long\s+)?(?:wooden\s+)?peel\b(?=\s+(?:under|beneath|into|in|onto|out|toward|from|with|against|deep|back)\b|[.,;])", lambda m: f"{m[1]} long flat wooden bread shovel", x)
+                if re.search(r"\bpeel$", ad) and not re.search(r"\b(?:kni(?:fe|ves)|razor|scissors|axe|cuts?|scores?|slices?)\b", metin, re.I):
+                    x = re.sub(r"\b(the\s+blade)\b(?!\s+of\b|['’-])", r"\1 of the bread shovel", x)
                 x = re.sub(r"\b(tears|cuts|breaks|slices|pulls|twists|tearing|cutting|breaking|slicing)\s+(off\s+)?(the|a)\s+heel\b(?!\s+of\s+(?:his|her|the\s+(?:hand|boot|shoe))\b)(\s+of\s+(?:the\s+)?(?:bread|loaf))?", r"\1 \2\3 crusty end of the loaf", x)
             if m := re.search(r"\b(starter|dough|batter)\b", " ".join(z for w in sahneler[:s + 1] for z in w if _olay_mi(z, ortak)), re.I):
                 x = re.sub(r"\b(drops|drop)\s+a\s+(?:little\s+|small\s+|tiny\s+)?bit\s+(?=(?:in|into|onto|on)\b)", rf"\1 a small bit of the {m[1].lower()} ", x)
@@ -4418,7 +4420,7 @@ def yaniltan_parca(metin: str) -> str:
             continue
         for n in olaylar:
             if not re.search(rf"\b{re.escape(bas)}\b", c[n], re.I):          # "ties the tail to the kite"
-                c[n] = kalip.sub(rf"\1 of the {ad}", c[n], count=1)
+                c[n] = kalip.sub(rf"\1 of the {'bread shovel' if bas == 'peel' else ad}", c[n], count=1)
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 

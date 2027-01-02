@@ -2446,7 +2446,7 @@ def test_cam_kus_gercek_kus_degildir(esya, olay, olan):
 
 
 @pytest.mark.parametrize("esya, olay, olan", [
-    ("the peel, a long-handled wooden pizza peel", "He slides the peel into the oven. He catches the blade with his bare forearm.", "catches the blade of the peel with"),
+    ("the peel, a long-handled wooden pizza peel", "He slides the peel into the oven. He catches the blade with his bare forearm.", "catches the blade of the bread shovel with"),
     ("the guitar, an old spruce guitar", "He lifts the guitar. His hand slides along the neck.", "along the neck of the guitar."),
     ("the kite, a red paper kite", "He ties the tail to the kite.", "ties the tail to the kite."),
     ("the peel, a long-handled wooden pizza peel", "He lifts the peel and the knife. He wipes the blade.", "wipes the blade.")])
