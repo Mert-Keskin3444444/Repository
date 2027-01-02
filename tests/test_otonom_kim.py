@@ -1506,3 +1506,52 @@ def test_eli_kimin_omzunda():
 def test_tek_erkek_varken_omzu_bellidir():
     son = cizilir(f"{CIRAK} Second character: the widow, a thin woman of fifty with grey hair, wearing a black dress and black shoes. {{}} ||| {CIRAK} She waits.".format("The widow rests a hand on his shoulder."))
     assert "hand on his shoulder" in son
+
+
+@pytest.mark.parametrize("esya, ilk, olay, beklenen", [
+    ("the barometer, a round brass barometer with a cracked glass face.", "The barometer hangs by the door.", "She taps the glass, and the needle drops to the bottom.", "the needle of the barometer drops"),
+    ("the violin, an unvarnished spruce violin with one peg missing.", "He lifts the violin.", "He holds his breath, one ear against the belly.", "one ear against the front of the violin"),
+    ("the violin, an unvarnished spruce violin with one peg missing.", "He lifts the violin.", "His thumb finds a ridge where the grain has lifted.", "the grain of the violin has lifted"),
+    ("the violin, an unvarnished spruce violin with one peg missing.", "He lifts the violin.", "He tucks it beneath his chin and waits.", "He tucks the violin beneath his chin"),
+    ("the canvas, a wall-sized blank white canvas on a wooden frame.", "He stands before the canvas.", "Red explodes across the white.", "across the white canvas"),
+    ("the dumpling, a plump steamed dumpling with pleated edges.", "He sets the dumpling on a leaf.", "She bites. Broth squirts across the counter.", "She bites into the dumpling."),
+    ("the persimmon, a single ripe orange persimmon.", "She sets the persimmon on a rock.", "She dangles the fruit by its stem.", "dangles the persimmon by its stem"),
+    ("the top hat, a battered black silk top hat with a hole in the crown.", "He peers into the top hat.", "A tiny white paw pokes through the hole in the crown.", "in the crown of the top hat"),
+    ("the caber, a five-metre tapered pine pole.", "He hoists the caber upright.", "She slides her fingers under the end, and stands.", "under the end of the caber"),
+    ("the suitcase, a small battered brown suitcase tied with string.", "He slides a hand across the suitcase.", "She unties the string. Inside are two sandwiches and a folded map.", "unties the string of the suitcase"),
+    ("the sword, a broad steel sword broken in two.", "He holds the sword.", "She drops the two halves onto the anvil.", "the two halves of the sword"),
+])
+def test_ana_esyanin_soylenmeyen_parcasi(esya, ilk, olay, beklenen):
+    """162-166. tur, 2 Ocak: ana eşya sahnede yalnız parçasıyla, rengiyle ya da türüyle anılıyor; tarifi gelmeyince başka bir eşya, kimi kez başka birinin bedeni çiziliyordu."""
+    son = _esyayla(esya, ilk, olay, bas="A man in his fifties, grey hair, wearing a denim shirt, canvas trousers and brown boots. A cluttered workshop.")[1]
+    assert beklenen in son and f"Key object: {esya}" in son
+
+
+def test_ilk_sahnede_kitabin_kapagi():
+    son = _esyayla("the prayer book, a tiny scorched leather prayer book with a silver clasp.", "She eases a blade under the burnt cover.", "She closes the clasp of the prayer book.")[0]
+    assert "the burnt cover of the prayer book" in son and "Key object:" in son
+
+
+@pytest.mark.parametrize("olay, beklenen", [
+    ("She empties her pocket onto the counter: a bent hand, no longer than an eyelash.", "a bent watch hand, no longer"),
+    ("All around him, a hundred hands point to different hours.", "a hundred clock hands point"),
+    ("He fits the hand with a trembling pair of tweezers.", "He fits the watch hand with"),
+    ("The hand jumps forward and stops.", "The watch hand jumps forward"),
+    ("A broken hand reaches for the lamp.", "A broken hand reaches"),          # insan eli
+    ("The second hand ticks past twelve.", "The second watch hand ticks"),
+    ("She takes his hand.", "She takes his hand."),
+])
+def test_saatin_kolu_insan_eli_degildir(olay, beklenen):
+    """"She empties her pocket onto the counter: a bent hand" (saatçi dede, 2 Ocak): tezgâhta kopuk bir el, duvarda insan elleri çizilirdi."""
+    from otonom_kim import saatin_kolu
+
+    assert beklenen in saatin_kolu(f"A man of ninety, wearing a tweed jacket. A tiny clock shop. Key object: the pocket watch, a dented silver pocket watch. {olay} ||| A man of ninety, wearing a tweed jacket. A tiny clock shop. He waits.")
+    assert saatin_kolu(f"A man of ninety. A kitchen. {olay} ||| A man of ninety. A kitchen. He waits.").split(" ||| ")[0].endswith(olay)          # saat yoksa dokunulmaz
+
+
+def test_kacirilan_salin_dugumu():
+    """"She unties the first knot with her teeth. ||| She throws it over the line" (boyacının şalı, 2 Ocak): atılan düğüm değil şaldır."""
+    bas = "A woman in her fifties, black hair in a knot, wearing a faded indigo dress, a canvas apron and wooden clogs. A courtyard with stone vats."
+    esya = "Key object: the shawl, a hand-dyed indigo shawl with white circles."
+    son = cizilir(f"{bas} She wrings and lifts. ||| {bas} {esya} She unties the first knot with her teeth. ||| {bas} She throws it over the line, and the sun blazes through it.").split(" ||| ")
+    assert "She throws the shawl over the line" in son[2] and esya in son[2]

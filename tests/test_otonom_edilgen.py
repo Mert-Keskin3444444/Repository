@@ -1393,3 +1393,36 @@ def test_kilit_kapinindir():
     son = cizilir(f"{bas} {esya} She wrenches the bronze key in the ancient lock. ||| {bas} The doorway grinds open.")
     assert "in the ancient lock of the heavy closed door" in son
     assert "closed" not in cizilir(f"{bas} {esya} She turns the bronze key in the lock. ||| {bas} The lid of the chest creaks open by the door.")
+
+
+def test_yavrunun_annesi_filmdeki_hayvandir():
+    """"She slides the other end over the mother's horns" (çamura batan manda yavrusu, 2 Ocak): anne adıyla anılmayınca mandanın tarifi gelmiyordu."""
+    bas = "A woman of fifty-five, sunburned, grey hair, wearing a checked shirt and rubber boots. A misty rice terrace at sunrise."
+    manda, yavru = "the buffalo, a huge grey water buffalo with curved horns.", "the calf, a small newborn water buffalo calf with wobbly legs."
+    son = cizilir(f"{bas} Second character: {manda} Third character: {yavru} The calf sinks to its belly. The buffalo bellows. ||| {bas} She slides the rope over the mother's horns. ||| "
+                  f"{bas} Second character: {yavru} The calf stands. Its mother licks the mud from its ears.").split(" ||| ")
+    assert "over the buffalo's horns" in son[1] and manda in son[1]
+    assert "The buffalo licks the mud" in son[2] and manda in son[2]
+
+
+def test_insan_annesi_hayvan_sanilmaz():
+    bas = "A boy of ten, brown hair, wearing a blue shirt and black shoes. A farm."
+    film = (f"{bas} Second character: the cow, a big brown cow with white spots. Third character: the calf, a small brown calf with a white nose. The calf hides behind the cow. ||| "
+            f"{bas} The boy's mother calls from the door, and the mother waves.")
+    from otonom_edilgen import yavrunun_annesi
+
+    assert "The boy's mother calls" in yavrunun_annesi(film)
+
+
+def test_olmayan_tavsan_cizilmez():
+    """"No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan tarifiyle birlikte kareye giriyordu."""
+    bas = "A man of thirty-five, dark hair, wearing a black tailcoat, striped trousers and black shoes. A circus tent."
+    tavsan = "Second character: the rabbit, a fat white rabbit with one brown ear."
+    son = cizilir(f"{bas} {tavsan} He pulls out a boot and a teapot. No rabbit. He peers inside. ||| {bas} {tavsan} The rabbit hops out from under the curtain.").split(" ||| ")
+    assert "rabbit" not in son[0] and "He peers inside" in son[0] and tavsan in son[1]
+
+
+def test_sayfadaki_cizimi_yapan_cocuk_karede_degildir():
+    bas = "A woman of forty-six, auburn hair, wearing a green sweater and brown boots. An attic workshop."
+    son = cizilir(f"{bas} On the back of the last page, a child has drawn a house. ||| {bas} She waits.")
+    assert "there is a child's drawing of a house" in son and "has drawn" not in son

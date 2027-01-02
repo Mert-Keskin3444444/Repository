@@ -1623,6 +1623,28 @@ def arabanin_icinde(metin: str) -> str:
     return "|||".join(sahne(s) for s in metin.split("|||"))
 
 
+_UCAR = r"biplane|airplane|aeroplane|plane|seaplane|glider|aircraft|helicopter|hot-air\s+balloon|balloon|airship"
+
+
+def kalkan_ucak(metin: str) -> str:
+    """"The grass drops away beneath the wheels. The girl throws both arms up in the front seat" (pilot nine ve torunu, 2 Ocak): uçak adıyla anılmayınca ikisi çimende duruyor, uçak arkada bekliyordu."""
+    if not (m := re.search(rf"\b(?:the|an?|his|her)\s+((?:(?!(?:and|of|in|on|to|with|over|toy|model|paper|folded|small|tiny|wooden)\b)[\w-]+\s+){{0,2}}?(?:{_UCAR}))\b(?!['’-])", metin, re.I)):
+        return metin
+    ad = re.sub(r"^(?:the|an?|his|her)\s+", "", m[1])
+    yer = "basket" if "balloon" in ad.lower() else "open cockpit" if re.search(r"biplane|glider", ad, re.I) else "cockpit"
+    sahneler = [re.split(r"(?<=[.!?])\s+", x.strip()) for x in metin.split("|||")]
+    ortak = yinelenen(sahneler)
+    for c in sahneler:
+        olay = [k for k, x in enumerate(c) if x not in ortak and not _YAN_TARIFI.match(x) and not x.startswith("Key object:") and not re.match(r"(?:Extreme\s+)?(?:Close-up|Medium|Wide|Full)\b", x, re.I)]
+        if any(re.search(rf"\b(?:{_UCAR})\b", c[k], re.I) for k in olay):
+            continue
+        for k in olay:
+            if m := re.match(r"(The\s+(?:[\w-]+\s+){0,2}?(?:grass|ground|runway|earth|airfield|fields?|meadow|village|town|city|sea|trees|beach|valley|world))\s+(?:drops?|falls?|sinks?|slips?|shrinks?)\s+away(?:\s+(?:beneath|below|under)(?:\s+(?:the\s+(?:wheels|wings|basket)|them|her|him))?)?(?=[.,])", c[k], re.I):
+                c[k] = f"The {ad} flies low above {m[1][0].lower()}{m[1][1:]}, the two of them seated in its {yer}{c[k][m.end():]}" if any(_YAN_TARIFI.match(x) for x in c) else f"The {ad} flies low above {m[1][0].lower()}{m[1][1:]}{c[k][m.end():]}"
+                break
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 # "They all eat bread from the clay oven at a low table" (uydurma film, 1 Ocak): bot yan kişiyi yalnız adının geçtiği sahneye yazar. Ninenin yanına asker eklendi, torun
 # eksik kaldı, denetçi de "tam iki kişi" sordu. Üçlü filmde "hepsi" diyen sahneye iki yan kişinin de tarifi girer.
 _HEPSI = re.compile(r"(?:They\s+all|All\s+(?:three|of\s+them)|The\s+three(?:\s+of\s+them|\s+friends)?|The\s+(?:whole|entire)\s+family|Together,?\s+they\s+all)\b", re.I)
@@ -2333,6 +2355,7 @@ _PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"towers?|walls?|moat|gate|
             (r"(?:(?:red|broken|cracked)\s+)?wax\s+seal|seal|wax", r"map|letter|scroll|envelope|parchment"), (r"(?:fresh\s+|wet\s+|red\s+)?paint|rim|boss|(?:leather\s+)?straps?", r"shield"), (r"cord|chain|clasp", r"amulet|necklace|pendant|medallion|locket|"
                                                             r"talisman|medal"), (r"corners?", r"tarp|blanket|sheet|sail|carpet|rug|quilt|banner|flag|tapestry|tablecloth|kilim"), (r"eyepiece", r"telescope|microscope|spyglass"), (r"(?:red\s+)?(?:engine|locomotive)|wagons?|"
                                                             r"carriages?", r"train"), (r"rim|spokes?|hub", r"wheel"), (r"neck|lip", r"vase|jug|pitcher|amphora"), (r"frame", r"photograph|picture|painting|portrait|mirror"),
+            (r"brim|crown", r"hat|cap|bonnet|fedora|sombrero"), (r"lens|shutter|viewfinder", r"camera"), (r"tail|fins?|scales|gills", r"fish|mackerel|salmon|tuna|sardine|trout|carp|cod|sea\s*bass|anchovy"),          # "pokes through the hole in the crown" (sihirbazın şapkası, 2 Ocak)
             (r"cockpit|nose\s+cone|propeller|wings?|landing\s+gear", r"rocket|airplane|aeroplane|plane|aircraft|spaceship|spacecraft|biplane"))
 _ONU = re.compile(r"^(?:(?:At|In|On|By|After|Then|Now|Finally|Together)\b[^,.]{0,30},\s+)?(?:he|she|they|the\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:\w+ly\s+)?"
                   r"(?:plants?|lifts?|raises?|moves?|carr(?:y|ies)|holds?|opens?|closes?|hides?|buries|bury|paints?|repairs?|cleans?|"
@@ -2856,9 +2879,10 @@ def onu_adlandir(metin: str) -> str:
         surekli = {y for y in once[-1] if sum(y in a for a in once) > 1}
         secim = ozne[1].lower() if ozne and ozne[1].lower() in once[-1] else next(iter(surekli)) if len(surekli) == 1 else (tek := {y for y in _adaylar(onceki) if y in once[-1]}) and len(tek) == 1 and next(iter(tek)) or ""
         # "A drop of clear glue falls on the line. ||| She sews it onto a small child's coat" (düğme ustası, 2 Ocak): dikilen çatlağın çizgisi değil düğmedir
-        if esya and re.fullmatch(r"line|crack|scratch|stain|mark|spot|dent|seam|tear|hole|edge|groove|gap|drop|dust|glue|light|shadow", secim):
+        if esya and re.fullmatch(r"line|crack|scratch|stain|mark|spot|dent|seam|tear|hole|edge|groove|gap|drop|dust|glue|light|shadow|knot|stitch|thread|fold|hem|fringe|tassel", secim):
             secim = esya if not re.search(rf"\b{re.escape(esya)}\b", c[k], re.I) else ""
-            if not secim or not any(re.search(rf"\b{re.escape(esya)}\b", x, re.I) for y in sahneler[:i] for x in y if x not in ortak and not x.startswith("Key object:")):
+            # "She unties the first knot ... ||| She throws it over the line" (boyacının şalı, 2 Ocak): şal olayda hiç adıyla geçmedi, tarifi önceki sahnede
+            if not secim or not any(x.startswith("Key object:") for x in sahneler[i - 1]) and not any(re.search(rf"\b{re.escape(esya)}\b", x, re.I) for y in sahneler[:i] for x in y if x not in ortak and not x.startswith("Key object:")):
                 continue
             c[k] = f"{c[k][:m.start(1)]}the {esya}{c[k][m.end(1):]}"
             tarif = next((x for y in sahneler for x in y if x.startswith("Key object:")), "")
@@ -3199,7 +3223,8 @@ _ESYA_ESI = (
     (r"puppet|marionette", r"puppet|marionette"), (r"doll|teddy|rabbit|bunny|bear", r"toy|doll"), (r"rowboat|canoe|dinghy|sailboat|boat", r"boat|vessel"), (r"cane|staff|crutch", r"stick|cane"), (r"trophy|cup", r"trophy|prize"),
     (r"axe|ax|hatchet|scythe|sickle|saw|chisel|razor", r"blade"), (r"mirror", r"disc|disk"), (r"bowl", r"dish"), (r"horse", r"stallion|mare|steed|pony|foal|colt"),
     (r"plant|seedling|sprout|sapling", r"seedling|sprout|shoot|sapling"), (r"carpet|rug", r"carpet|rug|kilim"), (r"loaf", r"bread"), (r"ball", r"sphere|orb"), (r"astrolabe|medallion|gong|coin|discus|plate", r"dis[ck]"), (r"tomato|pumpkin|watermelon|melon|pepper|eggplant|cucumber|squash", r"fruit|vegetable"),
-    (r"apple|orange|pear|peach|plum|mango|lemon|pomegranate|fig|cherry|banana|pineapple|quince|papaya|coconut", r"fruit"),
+    (r"tulip|rose|sunflower|orchid|lily|daisy|poppy|carnation|peony|lotus|magnolia|dahlia|gardenia", r"flower|bloom|blossom"),
+    (r"apple|orange|pear|peach|plum|mango|lemon|pomegranate|fig|cherry|banana|pineapple|quince|papaya|coconut|persimmon|apricot|watermelon|melon|strawberry|tangerine|mandarin|grapefruit|nectarine|guava", r"fruit"),
     (r"manuscript|codex|tome|album|atlas|ledger|dictionary|encyclopedia", r"book|volume|tome|codex"), (r"cloth|fabric", r"fabric|"
                                                             r"cloth|silk|textile|linen|material"), (r"dough", r"mass|ball|lump"), (r"bell", r"casting|(?<=cold )metal"), (r"radiator", r"copper|metal|casting"), (r"tablet", r"clay|slab"),
     (r"gravestone|headstone|tombstone", r"stone|slab|marble|headstone|tombstone|gravestone"), (r"ball", r"basketball|football|volleyball|baseball|softball"), (r"silk|velvet|brocade", r"fabric|cloth|bolt|material|textile"),
@@ -4716,20 +4741,20 @@ def cizilir(metin: str) -> str:
     eski çağın vinci ve iskelesi, caminin kubbesi, "parents" ve "children" diye anılan iki kişi, üçünün birlikte olduğu sahnede anılmayan yan kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu,
     adı geçmeden binilen ya da onarılan eşya, hareketi aynen yapan, orada olmayan birini anan kişi,
     kayıkta geçen filmin dünyası, bezin üstündeki tüy, tahtanın altında kalan bez, "takes them off" ile çıkarılan çizme, "pedals" diye anılan bisiklet, ağacın altında bekleyen, adı yerine görünüşüyle anılan kişi, yapanı yazılmayan iş, sahibi yazılmayan el."""
-    from otonom_edilgen import adi_konan, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, emeklinin_adi, esya_canlanan, esyadaki_figur, etkene, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kilidin_kapisi, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan
-    from otonom_kim import adsiz_kalan, calgisini_yaz, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, omzu_kimin, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
+    from otonom_edilgen import adi_konan, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, emeklinin_adi, esya_canlanan, esyadaki_figur, etkene, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kilidin_kapisi, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan, yavrunun_annesi, cizeni_gorunmeyen
+    from otonom_kim import adsiz_kalan, calgisini_yaz, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, omzu_kimin, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, saatin_kolu, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
 
     ham = metin
-    for kural in (hayvan_ebeveyni, emeklinin_adi, esyadaki_figur, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
+    for kural in (hayvan_ebeveyni, yavrunun_annesi, cizeni_gorunmeyen, emeklinin_adi, esyadaki_figur, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
                   lakabiyla, unvaniyla, isiyle_anilan_hayvan, sifatiyla, cocuk_takmasi, parcasiyla_anilan, kahramanin_takma_adi, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, yasi_cinsi_tutan, once_gelen, adsiz_kalan, sahnede_kalan, cogulun_esi, kafesteki,
-                  cogul_gelen, esyayi_es_adiyla, esya_iziyle, kilidin_kapisi,
+                  cogul_gelen, esyayi_es_adiyla, esya_iziyle, saatin_kolu, kilidin_kapisi,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,
                   ilk_gorunen, uzakta_oten, olmayan_esya, surulen_arac, esyanin_isi, insansizin_yani, eksik_yan, yalniz_zamirli, hayvan_da_kadrajda, obur_kisi, esya_canlanan,
                   adsiz_hayvan, anilmayan_yan, hayvanli_ikili, ucu_birden, kadraji_say, onarimi_biten, omzu_kimin, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, kabiyla_anilan, onu_adlandir, bisikletli, piyanolu, aynilayan, anan, tam_boy,
                   giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, evcil_tasma, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, yerdeki_is, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, masada_calgi, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  kapiyi_iter, ahsap_vinc, kubbeli_cami, yazisiz_kapak, yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde):
+                  kapiyi_iter, ahsap_vinc, kubbeli_cami, yazisiz_kapak, yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde, kalkan_ucak):
         metin = adi_konan(ham, metin) if kural is adsiz_hayvan else metin          # adını koyan kuralların hepsi bitti
         metin = _isi_ortulu(kural, metin) if kural in (esyayi_es_adiyla, anilmayan_esya, belirtisiyle, ilk_gorunen, olmayan_esya, esyanin_isi, onu_adlandir) else kural(metin)
     return metin

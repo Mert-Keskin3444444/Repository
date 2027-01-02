@@ -36,6 +36,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:What\s+comes\s+out|It|That|The\s+(?:[\w-]+\s+)?(?:sound|noise|note|voice|melody|song|tune|music))\s+(?:sounds?|smells?|tastes?)\s+like\s+[^.!?]+[.!]|"          # "What comes out sounds like a cat in a washing machine"
                      r"(?:He|She|It|They|Nobody|(?:The|His|Her)\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:has|have|hasn['’]t|haven['’]t)\s+(?:not\s+|never\s+)?(?:eaten|slept|spoken|drunk|heard|seen|left|been|trusted|smiled|laughed|cried|played|visited|called|sung|danced|rested)\b"
                      r"(?=[^.!?]*\b(?:for|since|in)\s+(?:(?:about|almost|nearly|over|the\s+last)\s+)?(?:[\w-]+\s+){0,3}?(?:days?|nights?|weeks?|months?|years?|hours|decades|war|childhood|winter|summer)\b|[^.!?]*\bthat\b)[^.!?]*[.!]|"          # "The king has not eaten for nine days"
+                     r"No\s+(?:[a-z-]+\s+){0,2}[a-z]+[.!]|"          # "No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan kareye çiziliyordu
                      r"(?:Nobody|No\s+one)\s+(?:has|had)\s+(?:\w+ed|seen|heard|come|been|done|gone|known|spoken|sat|stood|worn|won|found|made|taken)\b[^.!?]*[.!]|"
                      r"(?:Nothing|No\s+words?|Not\s+a\s+(?:single\s+)?word|Nothing\s+else)\s+(?:is|are|needs?\s+to\s+be)\s+(?:said|spoken|exchanged|uttered)(?:\s+between\s+them)?[.!]|"
                      r"(?:For\s+(?:a|one|several)\s+(?:[\w-]+\s+)?(?:moments?|seconds?|while),?\s+)?(?:Nobody|No\s+one|Neither(?:\s+of\s+them)?)\s+(?:speaks|talks|breathes|moves|stirs|answers|laughs|smiles|blinks|notices(?:\s+[^.!?,;]+)?|"
@@ -275,6 +276,37 @@ def hayvan_ebeveyni(metin: str) -> str:
     return re.sub(rf"\b(an?|the)\s+((?:[a-z-]+\s+){{0,3}}?)([a-z]+)\s+({_HAYVAN_EBEVEYNI})\b(?!-|[^.]*\b(?:of|aged|in\s+(?:his|her))\s+(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|[2-8]\d)\b)", yaz, metin, flags=re.I)
 
 
+_KUCUK_HAYVAN = re.compile(r"\b(?:cub|pup|puppy|calf|foal|kitten|chick|duckling|gosling|cygnet|fawn|lamb|kid|joey|hatchling|piglet|owlet|eaglet|baby|newborn)\b", re.I)
+
+
+def yavrunun_annesi(metin: str) -> str:
+    """"She slides the other end over the mother's horns", "Its mother licks the mud from its ears" (çamura batan manda yavrusu, 2 Ocak): anne filmin adıyla anılan mandasıdır; adı geçmeyince tarifi gelmiyor,
+    karede ya başka bir manda ya da bir kadın çiziliyordu."""
+    from otonom_denetci import _INSANLAR
+    from otonom_kareler import KAMERA, canli_hayvan
+    from otonom_kim import _filmi, _olay_mi
+
+    if not re.search(r"\b(?:its|the)\s+(?:mother|father)\b", metin, re.I):
+        return metin
+    sahneler, yanlar, ortak = _filmi(metin)
+    hayvanlar = {a: t for a, t in yanlar.items() if canli_hayvan(t)}
+    bas = sahneler[0][0]
+    kucuk = [t for t in [*hayvanlar.values(), *([bas] if canli_hayvan(bas) else [])] if _KUCUK_HAYVAN.search(t.split(" with ")[0])]
+    buyuk = [(a, t) for a, t in hayvanlar.items() if t not in kucuk]
+    if len(kucuk) != 1 or len(buyuk) != 1 or any(re.search(r"\b(?:mother|father)\b", t, re.I) for t in [bas, *yanlar.values()] if t != buyuk[0][1]):
+        return metin
+    ad, tarif = buyuk[0]
+    for c in sahneler:
+        yeni = [re.sub(r"\b(the|its)\s+(?:mother|father)\b(?!-|\s+(?:of|who|and\s+(?:father|mother))\b)", lambda m: ad[0].upper() + ad[1:] if m[1][0].isupper() else ad, x, flags=re.I)
+                if _olay_mi(x, ortak) and not KAMERA.search(x) and not re.search(rf"\b(?:{_INSANLAR})['’]s\s+(?:mother|father)\b", x, re.I) else x for x in c]
+        if yeni != c:
+            c[:] = yeni
+            if not any(re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(ad)},", x, re.I) for x in c):
+                sira = "Third" if any(x.startswith("Second character:") for x in c) else "Second"
+                c.insert(next(j for j, z in enumerate(c) if _olay_mi(z, ortak)), f"{sira} character: {tarif.rstrip('.')}.")
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 _GITTI = re.compile(r"^(?:But\s+|Then\s+|Now\s+)?(?P<kim>she|he|the\s+[a-z][\w' -]*?)\s+(?:is\s+(?:already\s+|long\s+)?gone|has\s+(?:already\s+)?(?:left|gone|vanished|disappeared)|is\s+no\s+longer\s+there)"
                     r"(?:\s*[.!;]+$|(?:,\s*(?:but|and|only)?|\s+(?:but|and)|;)\s+(?P<kalan>(?:the|an?|his|her|only)\s[^.]+[.!]?)$)", re.I)
 
@@ -364,6 +396,15 @@ def hasta_oyuncak(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_CIZEN = re.compile(r"\b(On|Inside|In|Across|Along|Under|Beneath|Behind)\s+([^,.|]{3,60}),\s+(?:(?:an?|the|some)\s+)?(child|kid|little\s+(?:girl|boy)|someone|somebody)\s+has\s+(?:once\s+|carefully\s+)?(?:drawn|sketched|scribbled|doodled|painted)\s+"
+                    r"(an?\s+[^,.|]{2,40})(?=\s*[.,])")
+
+
+def cizeni_gorunmeyen(metin: str) -> str:
+    """"On the back of the last page, a child has drawn a house" (ciltçi, 2 Ocak): çizen karede değildir, yalnız çizim görünür; sayfanın başında ev çizen bir çocuk beliriyordu."""
+    return _CIZEN.sub(lambda m: f"{m[1]} {m[2]} there is {'a small' if m[3].lower().startswith('some') else 'a ' + m[3].lower() + chr(39) + 's'} drawing of {m[4]}", metin)
+
+
 def sozsuz(metin: str) -> str:
     """"Nothing is said": çizilecek bir şey söylemeyen cümle çıkar."""
     from otonom_kareler import KAMERA
@@ -378,7 +419,10 @@ def sozsuz(metin: str) -> str:
         kalan = " ".join(x for x in c if _olay_mi(x, ortak) and not _SESSIZ.fullmatch(x))
         # "The prince has not laughed for a year": prensin sahnede anıldığı tek cümleyse kalır, yoksa tarifi de düşer
         yalniz = [re.escape(a.split()[-1]) for a in yanlar if not re.search(rf"\b{re.escape(a.split()[-1])}\b", kalan, re.I)]
-        c[:] = [x for x in c if not _SESSIZ.fullmatch(x) or any(re.search(rf"\b{y}\b", x, re.I) for y in yalniz)]
+        # "No rabbit.": o sahnede olmayanın tarifi de çıkar
+        yok = [y for y in yalniz if any(re.fullmatch(rf"No\s+(?:[a-z-]+\s+){{0,2}}{y}[.!]", x, re.I) for x in c)]
+        c[:] = [x for x in c if not (_SESSIZ.fullmatch(x) and not any(re.search(rf"\b{y}\b", x, re.I) for y in yalniz if y not in yok)
+                                     or any(re.match(rf"(?:Second|Third)\s+character:\s+the\s+(?:[\w-]+\s+)*?{y},", x, re.I) for y in yok))]
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 

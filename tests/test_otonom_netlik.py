@@ -3137,3 +3137,13 @@ def test_sahne_basindaki_it_ana_esyaysa_da_adini_alir():
     cirak = "Second character: the apprentice, a teenage boy with long hair, wearing a linen shirt."
     son = cizilir(f"{usta} {cirak} Key object: the pipe, a long iron blowpipe. The woman turns the pipe in the fire. Medium wide shot. ||| {usta} {cirak} She holds it out to him. Medium wide shot.").split(" ||| ")
     assert "She holds the pipe out to him." in son[1]
+
+
+def test_kalkan_ucak_adiyla_yazilir():
+    """"The grass drops away beneath the wheels" (pilot nine ve torunu, 2 Ocak): uçak anılmayınca ikisi çimende duruyor, uçak arkada bekliyordu."""
+    bas = "A woman of sixty-three, cropped white hair, wearing a brown flight jacket and brown boots. A grassy airfield at dawn, a yellow biplane, and a tin hangar."
+    torun = "Second character: the granddaughter, a girl of eight with red pigtails, wearing blue dungarees and yellow wellies."
+    son = k_netlik.cizilir(f"{bas} {torun} The engine roars. ||| {bas} {torun} The grass drops away beneath the wheels. The granddaughter throws both arms up in the front seat.").split(" ||| ")
+    assert "The yellow biplane flies low above the grass, the two of them seated in its open cockpit." in son[1]
+    kagit = "A clerk of thirty, brown hair, wearing a white shirt and black shoes. An office. Key object: the paper plane, a small folded white paper plane. The ground falls away. ||| A clerk of thirty. He waits."
+    assert k_netlik.kalkan_ucak(kagit) == kagit
