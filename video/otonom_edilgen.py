@@ -39,6 +39,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence)|Here|There|(?:Then\s+)?[Ss]omething\s+(?:knocks|taps|answers|whispers|calls|shouts|growls)(?:\s+back)?|(?:Everything|All|The\s+(?:room|world|screen))\s+(?:goes|turns|is)\s+(?:completely\s+|suddenly\s+|pitch\s+)?(?:black|dark))[.!]|"
                      r"The\s+(?:king|queen|sultan|emperor|empress|pharaoh|tsar|boss|gods?)\s+(?:does\s+not|doesn['’]t|never|hates\s+to)\s+(?:like|likes|waits?|forgives?|forgets?|sleeps?)\b[^.!?,;]*[.!]|"          # "The king does not like to wait" (Benin, 222. tur): saraydaki kral kareye giriyordu
                      r"Not\s+a\s+(?:single\s+)?[a-z]+[.!]|"          # "Not a single hole."
+                     r"(?:Down|Up|Out|Over|Far)\s+(?:there|below|away|in\s+the\s+dark),?\s+(?:somebody|someone)\s+[^.!?]*[.!]|"          # "Down there somebody lifts an arm" (fener, 223. tur): uzaktaki kişi denetçiye kişi saydırmıyordu
                      r"It\s+says\s+nothing(?:\s+(?:either|at\s+all|back))?[.!]|"          # "He points at the clock. It says nothing either." (Prag'daki saat, 221. tur)
                      r"No\s+(?:[a-z-]+\s+){0,2}[a-z]+[.!]|"          # "No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan kareye çiziliyordu
                      r"(?:Nobody|No\s+one)\s+(?:has|had)\s+(?:\w+ed|seen|heard|come|been|done|gone|known|spoken|sat|stood|worn|won|found|made|taken)\b[^.!?]*[.!]|"
@@ -488,6 +489,15 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 223. tur (Halep'te sabun, berber, fener, Japon kalesi, Copan)
+    (r"\b(tower|pile|stack|wall|mast|ladder|lamp|tree)\s+(?:bows|nods|curtsies)(?:\s+(?:politely|slowly|gently|deeply))?(?:\s+to\s+(?:the\s+(?:two|three)\s+of\s+them|him|her|them))?(?=\s+and\b|[.,;])", r"\1 tips over"),
+    (r"\bworks\s+the\s+brush\s+until\s+(his|her)\s+face\s+(?:disappears|vanishes|is\s+gone)\b", r"brushes white foam over \1 cheeks and chin"),
+    (r"^Only\s+(?:(?:his|her)\s+)?(?:two\s+)?eyes\s+are\s+left\b[^.]*\.", "The eyes laugh above the white foam."),
+    (r"\b(?:an?|the)\s+(?:younger|different|older|stranger|cleaner|smoother)\s+man\s+looks\s+back\s+at\s+him(?:\s+for\s+a\s+(?:second|moment))?", "his own clean-shaven face looks back from the mirror"),
+    (r"\bhas\s+an\s+opinion\s+but\s+keeps\s+it\s+to\s+(?:him|her|it)self\b", "watches in silence"),
+    (r",?\s+and\s+(?:his|her|its|the)\s+[a-z]+\s+makes\s+(?:the|a)\s+(?:[a-z]+\s+)?(?:sound|noise)\s+(?:of|like)\s+[^.,;]+(?=[.;])", ""),
+    (r",\s+where\s+[^.,;]*\bshould\s+(?:be|have\s+been)(?=[.;])", ""),          # "Her own name is on it, where a king's should be"
+    (r"\bcomes\s+out\s+(?:of\s+[^,.;]*?\s+)?with\s+an?\s+(white|brown|milk|milky|foamy|foam|chocolate)\s+(?:beard|mo?ustache)\b", r"lifts a face with \1 foam around the lips"),          # beş yaşındaki çocuğa sakal çiziliyordu
     # 222. tur (Jaisalmer, Ani, piyano, Strasbourg, Benin)
     (r"^One\s+moment\s+(the\s+[a-z]+)\s+(?:is|was)\s+[^,.]+,\s+the\s+next\s+(?:moment\s+)?it\s+is\b", lambda m: f"{m[1][0].upper()}{m[1][1:]} is"),
     (r",\s+(one|two|three)\s+(tooth|teeth)\s+in\s+the\s+whole\s+(?:laugh|smile|grin)\b", r", showing only \1 \2"),

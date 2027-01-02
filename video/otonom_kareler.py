@@ -887,7 +887,7 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
                     r"(?:form|turn)(?:s|ing)\s+(?:[\w-]+\s+){0,3}(?:clouds?|plumes?|mist|fog|steam|vapou?r)\b|visible\b)[^,.;!?]*", re.I)
 
 
-_SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|(?:it|he|she|they|this|that|the\s+[\w-]+|nothing|time|someone|something)\s+(?:had|has|have)\s+[^.,;!?|]+|"
+_SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|(?:it|he|she|they|this|that|the\s+[\w-]+|nothing|time|someone|somebody|something)\s+(?:had|has|have)\s+[^.,;!?|]+|"
                     r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+|(?:someone|somebody|anyone|a\s+(?:child|baby|man|woman))\s+(?:were|was|is)\s+[^.,;!?|]+|(?:against|to|toward|on(?!\s+a\s+sled\b)|under|beside|behind|from|in|by)\s+(?:an?|another|some|someone|somebody|the|his|her)\b[^.,;!?|]*)(?=[.,;!?])", re.I)
 _NASIL_ACAR = re.compile(r",?\s+(?:just\s+|exactly\s+)?the\s+way\s+(?:you|one|we|people|others|children|mothers|fathers|(?:an?|other)\s+[\w-]+)\s+[^.,;!?|]+(?=[.,;!?])|"
                          r",?\s+when\s+you\s+(?:close|shut|open)\s+your\s+eyes\b|"          # "It has the color of the sun when you close your eyes" (Benin'de dökümcü, 222. tur)
