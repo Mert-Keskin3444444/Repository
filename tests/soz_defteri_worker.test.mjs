@@ -92,6 +92,12 @@ test("doğru yazılmış söz yazım hatası sanılmaz: balık başlık, durdu d
   for (const [yazi, acik] of [["kasda ne kldı", "kasada ne kaldı"], ["yutupta ne var", "youtube'ta ne var"], ["rpr istemiyom artk", "rapor istemiyorum artık"], ["bşlık değşitir", "başlık değiştir"], ["hergün at", "her gün at"]]) assert.equal(yaziyiAc(yazi), acik);
 });
 
+test("ünlüsü düşmüş söz tamamlanır; okunabilen, başı ya da sonu başka olan söze dokunulmaz", () => {
+  for (const [yazi, acik] of [["podlr gstr", "podlar göster"], ["kaç video yklendi bgn", "kaç video yüklendi bugün"], ["vdeoyu gzle", "videoyu gizle"], ["müzk olmasn", "müzik olmasın"], ["onu yynla", "onu yayınla"], ["ytda kaç abone var", "youtube'da kaç abone var"],
+    ["ige at", "instagram'a at"], ["ytye at", "youtube'a at"], ["sn videoyu sl", "son videoyu sil"], ["bnm sesim olsun", "benim sesim olsun"]]) assert.equal(yaziyiAc(yazi), acik);
+  for (const soz of ["stil", "gri", "klima", "planın", "tren", "spor", "kral", "film", "renk", "şans", "genç", "dört", "srt", "atm"]) assert.equal(yaziyiAc(soz), "", soz);
+});
+
 test("asistan açılmış yazıyı ve benzer örneği görür; kart açıldıysa ve mesaja yanıt verildiyse neyden söz edildiğini bilir", async () => {
   const b = kur();
   await b.yaz("vds acık kalmıs olmasın knk");
@@ -139,7 +145,8 @@ test("kısaltılmış ekran adı yapay zekâya sorulmadan açılır; iş yapan s
     return b.sorulan.length === 0;
   };
   for (const soz of ["kyrk gstr", "kuyruğu aç", "bky gstr", "bakye ne kdr", "istatislik", "yrmlar gstr", "yorumları göster", "geçmişi göster", "onay bekleyenleri göster", "ayrlar", "rpr gstr", "tt bagla"]) assert.ok(await kisayol(soz), soz);
-  for (const soz of ["kyrktakini sil", "onu yynla", "vdeo üret gece", "yrmlara cvp yaz", "istatistik kötü ya"]) assert.ok(!(await kisayol(soz)), soz);
+  assert.ok(await kisayol("onu yynla"), "bekleyen video yoksa bunu kod söyler");
+  for (const soz of ["kyrktakini sil", "vdeo üret gece", "yrmlara cvp yaz", "istatistik kötü ya"]) assert.ok(!(await kisayol(soz)), soz);
 });
 
 test("Türkçe harfsiz yazılan mesajda \"su\" kesin kalıplarda \"şu\" okunur, su hikâyesine ve harfli mesaja karışılmaz", () => {

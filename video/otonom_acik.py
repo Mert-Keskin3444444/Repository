@@ -92,9 +92,62 @@ def _kapandi(c: str, once: str, ad: str) -> bool:
     return _yapilan(c, once, ad, _KAPAR) or bool(re.search(rf"\b(?:snaps|slams|claps|flips|clicks|pushes)\s+(?:shut\s+{_obek(ad)}|{_obek(ad)}\s+(?:shut|closed))\b", c, re.I))
 
 
+_KAPLARI = r"jar|bottle|flask|thermos|teapot|kettle|pot|jug|pitcher|canister|vial|urn|barrel|cauldron|basket|bucket|pail|sack|bag|bowl|cup|mug"
+_KAPAGI = re.compile(r",?\s+(?:and\s+)?sealed\s+(?:shut\s+)?with\s+(?:(?:red|black|green|old|thick|cracked)\s+)?wax\b|,?\s+(?:with|and|under|sealed\s+with|closed\s+with)\s+(?:an?|its|the)\s+(?:[\w-]+\s+){0,3}?(?:(?:lid|cork|stopper|cap)\b(?!\s+(?:missing|off|gone))|(?:cloth|paper|leather|cover|skin|fabric)\s+(?:tied|bound|stretched|fastened)\s+(?:tight(?:ly)?\s+)?"
+                     r"(?:over|across|around|on)\s+(?:its|the)\s+(?:mouth|top|opening|neck|rim))", re.I)
+_ICINDEKI = re.compile(rf"\b({_KAPLARI})\s+(?:full\s+of|filled\s+with|of)\s+(?:[\w-]+\s+){{0,3}}?[\w-]+(?=\s*(?:[,.]|$)|\s+(?:with|on|in|and|under|tied|sealed|closed)\b)", re.I)
+_DOLU = re.compile(r",?\s+(?:and\s+)?(?:(?:half|nearly|almost)[- ])?(?:full\s+of|filled\s+with)\s+[^,.]+", re.I)
+_BOSALTIR = r"(?:tilts|tilting|tips|tipping|pours|pouring|scrapes|scraping|stirs|stirring|drinks|drinking|sips|sipping|scoops|scooping|ladles|ladling|opens|opening|uncorks|uncaps|unscrews)"
+
+
+def _kap_halleri(tarif: str) -> dict[tuple[bool, bool], str]:
+    """{(kapağı açık, boşalmış): kabın tarifi}: "a small glass jar of dark honey with a cloth lid" -> "an open small glass jar of dark honey", "an empty small glass jar"."""
+    m = re.match(r"([^,]+,\s*)(?:an?|one)\s+(.+?)[.\s]*$", tarif.strip(), re.I | re.S)
+    if not m or not re.search(rf"\b(?:{_KAPLARI})$", _adi(tarif), re.I) or re.search(r"\b(?:open|empty)\b", tarif, re.I) or _halleri(tarif)[0]:
+        return {}
+    kapaksiz, bos = _KAPAGI.sub("", m[2], count=1), _DOLU.sub("", _ICINDEKI.sub(r"\1", m[2], count=1), count=1)
+    hal = {(False, False): tarif}
+    if kapaksiz != m[2]:
+        hal[True, False] = f"{m[1]}an open {kapaksiz}."
+    if bos != m[2]:
+        hal[False, True], hal[True, True] = f"{m[1]}an empty {bos}.", f"{m[1]}an empty {_KAPAGI.sub('', bos, count=1)}."
+    return hal if len(hal) > 1 else {}
+
+
+def kap_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> tuple[str, list[tuple[int, str]]]:
+    """(senaryo metni, ara planlar). "She tilts the jar over the cup ... holds the empty jar up to the window" (ballı çay, 2 Ocak): bez kapaklı, dolu kavanozdan bal dökülüyordu. İkinci çağrıda bir şey değişmez."""
+    aralar = list(aralar or [])
+    sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
+    sade, tarifler = nesne_ayir(sahneler)
+    adaylar = {t for t in tarifler if t}
+    hal = next((h for t in adaylar if (h := _kap_halleri(t)) and adaylar <= {*h.values()}), None)
+    if len(sahneler) < 2 or not hal:
+        return prompt, aralar
+    e, kapali, bos, yeni, secilen = re.escape(_adi(hal[False, False]).split()[-1]), True, False, [], []
+    for s, o, t in zip(sahneler, yerlere_ayir(sade)[2], tarifler):
+        kapanir = False
+        for c in _cumleler(o):
+            if KAMERA.search(c) or _OLMADI.search(c):
+                continue
+            if re.search(rf"\b{_BOSALTIR}\b[^.;]*\b{e}\b|\b{e}\b[^.;]*\b{_BOSALTIR}\b|\bscrapes\s+the\s+last\b|\b(?:breaks|cracks|peels\s+off|scrapes\s+off)\s+the\s+(?:wax|seal)\b|"
+                         rf"\b(?:unties|removes|pulls\s+off|lifts\s+off|peels\s+off|tears\s+off)\s+the\s+(?:[\w-]+\s+)?(?:cloth|cork|lid|cover|stopper|cap)\b(?!\s+of\s+the\s+(?!(?:[\w-]+\s+)?{e}\b))", c, re.I):
+                kapali = False
+            if re.search(rf"\bempty\s+(?:[\w-]+\s+)?{e}\b|\b{e}\s+(?:is|stands|lies|sits)\s+(?:now\s+)?empty\b|\bempties\s+(?:the|his|her)\s+(?:[\w-]+\s+)?{e}\b", c, re.I):
+                bos = True
+            elif re.search(rf"\b(?:re)?fills\s+(?:the|his|her)\s+(?:[\w-]+\s+)?{e}\b", c, re.I):
+                bos = False
+            kapanir = kapanir or bool(re.search(rf"\b(?:closes|corks|seals|caps|covers)\s+(?:the|his|her)\s+(?:[\w-]+\s+)?{e}\b|\b(?:lid|cork|cap|stopper)\s+back\b", c, re.I))
+        gorunur = kapali or bool(re.search(r"\b(?:lid|cork|stopper|cap)\b(?!\s+off\b)", o, re.I))          # "a note tucked beneath the cloth lid"
+        secilen.append(hal.get((not gorunur, bos)) or hal.get((not gorunur, False)) or hal.get((False, bos)) or hal[False, False])
+        yeni.append(s.replace(f" {t}", f" {secilen[-1]}") if t else s)
+        kapali = kapali or kapanir
+    aralar = [(no, next((p.replace(f" {t}", f" {secilen[no]}") for t in hal.values() if f" {t}" in p), p) if no < len(secilen) else p) for no, p in aralar]
+    return (prompt if yeni == sahneler else " ||| ".join(yeni)), aralar
+
+
 def acik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> tuple[str, list[tuple[int, str]]]:
     """(senaryo metni, ara planlar): ana eşyanın tarifi açıldığı sahneden sonra (okunduğu sahnede hemen) açık hâli. İkinci çağrıda bir şey değişmez."""
-    prompt, aralar = yarim_hafizasi(prompt, aralar)         # üç çağıran da (üretim, sadeleştirme, yeniden çizim) yarım eşyayı buradan alır
+    prompt, aralar = kap_hafizasi(*yarim_hafizasi(prompt, aralar))         # üç çağıran da (üretim, sadeleştirme, yeniden çizim) yarım eşyayı buradan alır
     sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
     sahne_tarifleri = nesne_ayir(sahneler)[1]
     adaylar = {t for t in sahne_tarifleri if t}

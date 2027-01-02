@@ -109,7 +109,6 @@ test("günlük sorular yapay zekâya gitmez, yanına başka bilgi eklenmez; para
     let soru = "";
     await birMesaj(klasor, "yedek alıyor musun", async (m) => (soru = m.at(-1).content, { metin: "Haftada bir alırım." }), {}); // soru yedek aldırmaz
     assert.match(soru, /haftada bir tek dosya/);
-    await birMesaj(klasor, "bugün kaç video yapabiliriz", async (m) => (soru = m.at(-1).content, { metin: "Bu parayla en çok 11 video çıkar." }), {});
-    assert.match(soru, /hesap soruyor[^]*en çok 11 video çıkar/);
+    assert.match(await yanit("bugün kaç video yapabiliriz"), /11 video/, "paranın hesabını kod yapar");
   });
 });

@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import "./ozelliksiz.mjs";
 import { DOGA_ANLARI, karisikKonu } from "../video/telegram/konu.js";
-import { konuIstegi, oneriMi, oneriNotu, tohumlar } from "../video/telegram/konu_oner.js";
+import { konuIstegi, konuSecimi, oneriMi, oneriNotu, tohumlar } from "../video/telegram/konu_oner.js";
 import { TEMA_SAHNE, TUR_SAHNE } from "../video/telegram/konu_tohumu.js";
 import { kimyasalli, kisitliKonu } from "../video/telegram/mantik.js";
 import { hassasMi } from "../video/telegram/trend.js";
@@ -103,19 +103,39 @@ test("konular hazır sahnelerden numaralı gelir, yapay zekâ beklenmez; beğeni
   assert.deepEqual([b.kayit.ai.length, b.kayit.konu.length], [0, 0]);
 });
 
-test("hazır sahnesi olmayan istek modele yazdırılır, başka model sınar, geçemeyen gösterilmez; \"ikinciyi yap\" tam cümleyle gider", async () => {
+test("hazır sahnesi olmayan istek modele yazdırılır, başka model sınar, geçemeyen gösterilmez; \"ikinciyi yap ama karlı olsun\" tam cümleyle modele gider", async () => {
   const gecer = { olur: "evet", gorulur: "evet", istek: "evet" };
   const b = kur({ oylar: [gecer, { ...gecer, istek: "hayır" }, gecer, { ...gecer, olur: "hayır" }, gecer], yanitlar: ["Tamam."] });
   await b.yaz("uçakta geçen 3 konu öner");
   assert.ok(b.kayit.konu[0].includes('İstekteki "uçakta geçen" sözünü') && b.kayit.sinav[0].includes(UCAKTA[3]));
   assert.ok([UCAKTA[0], UCAKTA[2], UCAKTA[4]].every((k, i) => b.son().text.includes(`${i + 1}) ${k}`)) && !b.son().text.includes(UCAKTA[3]), b.son().text);
-  await b.yaz("ikinciyi yap 20 saniye");
+  await b.yaz("ikinciyi yap ama karlı olsun");
   assert.equal(b.kayit.konu.length, 1);
   assert.ok(JSON.stringify(b.kayit.ai[0].messages).includes(`2) ${UCAKTA[2]}`));
   const sessiz = kur({ konular: [null] });
   await sessiz.yaz("uçakta geçen 3 konu öner");
   assert.match(sessiz.son().text, /iyi bir konu çıkaramadım/);
   assert.equal(sessiz.son().reply_markup.inline_keyboard[0][0].callback_data, "/uret_rastgele");
+});
+
+test("listeden seçim sözden okunur: numarası, sırası, \"sen seç\", \"hepsini yap\"; başka istek taşıyan söz seçim sayılmaz", () => {
+  const liste = { konular: ["A", "B", "C"], tarzlar: ["", "komik", ""] }, sec = (s) => { const r = konuSecimi(s, liste); return r && (r.yanit ? "yok" : r.isler.map((x) => `${x.is === "video_ekle" ? "" : x.is}${x.konu}${x.tarz || ""}${x.sure || ""}`).join()); };
+  const SECIM = {
+    A: ["1", "ilkini yap", "birinci güzelmiş", "tamam 1 olsun", "sen seç", "en iyisini sen seç", "farketmez", "sen karar ver", "kafana göre yap", "hangisi iyiyse onu yap"], Bkomik: ["2", "2.", "2yi yap", "2'yi yap", "ikincisi güzel", "2 numara olsun", "2 nolu olan", "hadi ikinciyi yapalım"],
+    Bkomik20: ["ikinciyi yap 20 saniye"], C: ["3", "üçüncü konuyu yap", "sonuncu olsun", "sonuncusunu çek"], "A,Bkomik,C": ["hepsini yap", "üçünü de yap"], yok: ["5", "7", "beşinci"],
+  };
+  for (const [ne, l] of Object.entries(SECIM)) for (const s of l) assert.equal(sec(s), ne, s);
+  for (const s of ["iki video yap", "2 konu daha ver", "3 tane daha", "ikinciyi yap ama kedi olsun", "ilk videoyu sil", "son videoyu gizle", "son video kaç izlendi", "2 dakika", "bi tane yap", "güzel", "bunu yap", "2 olmaz", "ikinci sahne", "1 dolar kaç lira", "en iyisi hangisi", "son video"]) assert.equal(sec(s), null, s);
+  assert.equal(konuSecimi("2", null), null);
+});
+
+test("\"ikincisi güzel\" sohbet modeline sorulmadan o konunun senaryosunu yazdırır", async () => {
+  const b = kur();
+  await b.yaz("3 komik konu öner");
+  const [, ikinci] = b.son().text.match(/^2\) (.{20})/m);
+  await b.yaz("ikincisi güzel");
+  assert.equal(b.kayit.ai.filter((x) => x.tools).length, 0, "sohbet modeline sorulmaz");
+  assert.match(b.kayit.tg.map((m) => m.text || "").join("\n"), new RegExp(`Yeni video: .${ikinci}`));
 });
 
 test("sayısı ve saatleri belli, konusu yazılmamış videolar için konu sorulmaz: üçü de kendi saatiyle hazırlanır", async () => {

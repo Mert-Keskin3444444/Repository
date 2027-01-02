@@ -338,6 +338,17 @@ test("Mert kotasını düz yazıyla girer; anlaşılmayan yazı ayarı değişti
     }
   }));
 
+test("gün sözleri: 'hariç', 'üretme' ve 'cumaya kadar' istenen günleri verir", () => {
+  // "pazar hariç günde 1 video" yalnız pazar üretiyordu (2 Ocak)
+  for (const [yazi, gunler] of [
+    ["pazar hariç günde 1 video", "123456"], ["hafta sonu hariç her gün", "12345"], ["Hafta sonları dışında günde 2 video", "12345"], ["cumartesi ve pazar günleri hariç saat 9", "12345"],
+    ["hafta içi, cuma hariç", "1234"], ["hafta sonu, cuma hariç", "1234"], ["PAZAR HARİÇ HER GÜN", "123456"], ["pazar günleri üretme", "123456"], ["pazarları video yapmasın", "123456"], ["pazar kapalı olsun", "123456"],
+    ["pazar günü üretme, cumartesi üret", "6"], ["pazar günü çalışmaya başla", "7"], ["cumartesi yükleme yap", "6"], ["pazar 2 video yap", "7"], ["hafta içi ve cumartesi", "123456"], ["salı, perşembe", "24"], ["çarşamba ile cuma", "35"],
+    ["pazartesiden cumaya kadar", "12345"], ["pazartesi-cuma 2 video", "12345"], ["cumadan pazartesiye kadar", "1567"], ["hafta sonu", "67"], ["her gün", ""], ["hafta içi ve hafta sonu", ""],
+    ["günde 2 video", undefined], ["bir hafta sonra bak", undefined], ["müzik hariç günde 1 video", undefined], ["her gün hafta içi hafta sonu hariç", undefined],
+  ]) assert.equal(metindenAyar(yazi).gunler, gunler, yazi);
+});
+
 test("RunPod okunamazken karar verilmez; Mert'in açık podu bitene kadar beklenir", () =>
   saatle(async (ilerlet) => {
     ilerlet(15 * DK);

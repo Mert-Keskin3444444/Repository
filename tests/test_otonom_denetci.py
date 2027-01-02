@@ -63,6 +63,17 @@ def test_yakin_cekimde_gorunen_eller_tek_kisinin_mi_sorulur():
     assert d.onarim_metni(f"{ADAM}. {DUNYA}.", ("kisi", d.IKI_KISI_ELI, False)) == ""           # hangi elin fazla olduğu söylenemez: kare baştan çizilir
 
 
+def test_dikilen_cocuk_gomlegi_cocuk_sayilmaz():
+    """"She sews a button on a boy's blue shirt" (yama diken kadın, 2 Ocak): gömleğin sahibi karede değildir, kişi ve el soruları düşüyordu."""
+    assert {"el", "kisi"} <= {x[0] for x in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", "He sews a button on a boy's small blue shirt. Medium shot.")}
+
+
+def test_sayfadaki_cocuk_resminde_kisi_sayilmaz_eller_sorulur():
+    """"a child's pencil drawing of two figures appears" (ciltçi kadın, 2 Ocak): kişi ve el soruları birlikte düşüyordu."""
+    turler = {x[0] for x in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", "He opens the book on the last page, where a child's pencil drawing of two figures appears. Medium close-up.")}
+    assert "el" in turler and "kisi" not in turler
+
+
 @pytest.mark.parametrize("bas,ozel,ikinci,soru", [
     (f"{ADAM}. {DUNYA}.", "He runs.", "", d.KAC_KISI[1]),
     (f"{ADAM}. {DUNYA}.", "He hugs the brown puppy.", KOPEK, d.KAC_KISI[1]),
@@ -2859,3 +2870,19 @@ def test_kendini_yelpazeleyen_kadin_ve_bekleyen_yaylar_kisi_sorusunu_dusurmez():
                  "A voice reads names, one after another.", "A voice from the radio reads names.", "A tiny painted horseman appears on the egg under the tip.", "The shadows of the painted riders begin to gallop over the wall."):
         assert not d._baskasi(bas, olay), olay
     assert d._baskasi(bas, "He waves at the fans."), "gerçek seyirci"
+
+
+@pytest.mark.parametrize("olay", [
+    "He ties the thin stem to its support, his knuckles swollen, his fingertips patient.",
+    "He rubs the pot with a cloth, his gaze lost in the curved reflection."])
+def test_sabirli_parmak_hasta_degil_bakirdaki_parilti_ayna_degil(olay):
+    """Orkideli kadın ve bakır cezve (2 Ocak): "fingertips patient" hastane hastası, "the curved reflection" ayna sanılıyor, kişi sorusu düşüyordu."""
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", f"{olay} Medium close-up.")}
+    assert "kisi" not in {x[0] for x in d.sahne_sorulari(f"{ADAM}. {DUNYA}.", "He washes the patient. Medium close-up.")}
+
+
+def test_yeni_tokmak_ikinci_tokmaktir():
+    bas = f"{ADAM}. {DUNYA}."
+    tokmak = "the mallet, a heavy wooden mallet bound in iron."
+    assert "cift" not in {x[0] for x in d.sahne_sorulari(bas, "He stares at the mallet while the smith holds out a new mallet.", "", tokmak)}
+    assert "cift" in {x[0] for x in d.sahne_sorulari(bas, "He raises the mallet.", "", tokmak)}

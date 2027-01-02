@@ -106,6 +106,26 @@ async function sondur(o, ayar) {
 const sayi = (x) => Number(String(x).replace(",", "."));
 const saatYaz = (s, d = 0) => `${String(s).padStart(2, "0")}:${String(d).padStart(2, "0")}`;
 const GUNLER = [/pazartesi/, /sal[ıi]/, /çarşamba|carsamba/, /perşembe|persembe/, /cuma(?!rtesi)/, /cumartesi/, /pazar(?!tesi)/];
+const TEK_GUN = "(?:pazartesi|sal[ıi]|çarşamba|carsamba|perşembe|persembe|cumartesi|cuma|pazar)";
+const GUN_ARASI = new RegExp(`(${TEK_GUN})(?:(?:den|dan)?\\s*(?:-|–|ile)?\\s*(${TEK_GUN})(?:ya|ye)?\\s*(?:kadar|aras[ıi]\\p{L}*)|\\s*[-–]\\s*(${TEK_GUN}))`, "gu");
+// "pazar hariç günde 1 video", "hafta sonları dışında her gün", "pazar günleri üretme": gün sayılıp yalnız o günde üretiliyordu, istenenin tersi
+const GUN_HARIC = new RegExp(`(?<!\\p{L})((?:(?:${TEK_GUN}|hafta ?(?:içi|sonu|sonlar))\\p{L}*(?!\\p{L})(?:[\\s,]|(?<!\\p{L})(?:ve|ile|gün\\p{L}*)(?!\\p{L}))*)+)(?:hariç|haric|dışında|disinda|(?:video\\s+)?(?:üretme|çalışma|yapma|çekme|yükleme|olma)(?:s[ıi]n)?(?!\\p{L}|\\s+(?:yap|et)(?!ma|me))|kapalı(?!\\p{L}))`, "gu");
+const haftaNolari = (s) => [...(/hafta ?içi/.test(s) ? "12345" : ""), ...(/hafta ?son(?:u|lar)/.test(s) ? "67" : "")], adNolari = (s) => GUNLER.flatMap((g, i) => (g.test(s) ? [String(i + 1)] : []));
+/** Yazıdaki günler: "" her gün, "12345" hafta içi; gün geçmiyorsa ya da geriye gün kalmıyorsa undefined. */
+function gunleriOku(metin) {
+  const haric = [], yazan = [], no = (g) => GUNLER.findIndex((x) => x.test(g)), adlar = ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"];
+  const acik = metin.replace(GUN_ARASI, (_, a, b, c) => Array.from({ length: ((no(b || c) - no(a) + 7) % 7) + 1 }, (_, i) => adlar[(no(a) + i) % 7]).join(", ") + " ");
+  const kalan = acik.replace(GUN_HARIC, (_, g) => {
+    const [hafta, ad] = [haftaNolari(g), adNolari(g)], icinden = ad.length && ad.every((x) => hafta.includes(x)); // "hafta içi, cuma hariç": dışta kalan yalnız cuma
+    haric.push(...ad, ...(icinden ? [] : hafta));
+    if (icinden) yazan.push(...hafta);
+    return " | ";
+  });
+  yazan.push(...haftaNolari(kalan), ...adNolari(kalan));
+  if (!yazan.length && !haric.length) return /her ?gün/.test(metin) ? "" : undefined;
+  const gunler = [..."1234567"].filter((g) => (!yazan.length || yazan.includes(g)) && !haric.includes(g)).join("");
+  return gunler.length === 7 ? "" : gunler || undefined;
+}
 
 /** "günde 5 video, en çok 3 dolar, saat 14:30 ve 21'de, hafta içi" → değişecek ayarlar; anlaşılan bir şey yoksa boş nesne. */
 export function metindenAyar(metin) {
@@ -120,11 +140,8 @@ export function metindenAyar(metin) {
   al(/paraya göre|paranın yettiği|sınırsız video/, () => (x.kota = 0));
   al(/süresiz/, () => (x.sure = 0));
   al(/(\d+)\s*(gün|hafta|ay)\s*(?:boyunca|sürsün|süreyle|sonra (?:dur|kapan))/, (_, n, b) => (x.sure = Number(n) * { gün: 1, hafta: 7, ay: 30 }[b]));
-  al(/hafta ?içi/, () => (x.gunler = "12345"));
-  al(/hafta ?sonu/, () => (x.gunler = "67"));
-  const gunler = GUNLER.map((d, i) => (d.test(m) ? i + 1 : "")).join("");
-  if (gunler) x.gunler = gunler;
-  else if (/her ?gün/.test(m) && !x.gunler) x.gunler = "";
+  const gunler = gunleriOku(m);
+  if (gunler !== undefined) x.gunler = gunler;
   if (/aralıksız|araliksiz|durmadan|hiç durma|sürekli|7 ?[/.] ?24|24 ?saat/.test(m)) x.mod = "araliksiz";
   const saatler = [];
   al(/(?<!\d)([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/g, (_, s, d) => saatler.push(saatYaz(Number(s), Number(d))));

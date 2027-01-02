@@ -35,5 +35,5 @@ test("yanıt selamın kendisiyle başlar, yanına yalnız kayıttaki durum yazı
 test("selamla başlayan sözün ardındaki söz ayrılır; selamın kendisi ve hikâye cümlesi bölünmez", () => {
   for (const [s, selam, kalan] of [["günaydın kanka yüklendi mi", "Günaydın!", "yüklendi mi"], ["Selam, son videoyu gizle", "Selam!", "son videoyu gizle"], ["iyi akşamlar otopilotu kapat", "İyi akşamlar!", "otopilotu kapat"], ["sa abi naber kuyrukta ne var", "Aleyküm selam!", "kuyrukta ne var"], ["teşekkürler şimdi kuyruğu boşalt", "", "şimdi kuyruğu boşalt"], ["naber bakiye kaç", "", "bakiye kaç"]])
     assert.deepEqual(selamsiz(s), [selam, kalan], s);
-  for (const s of ["günaydın", "selam", "selam kanka", "günaydın nasılsın", "selam veren asker", "teşekkür eden çocuk", "as kadını elinde tutar", "merhaba diyen robot", "iyi günler dileyen adam", "kedi selam verir", "bakiye kaç", "", "yüklendi mi"]) assert.deepEqual(selamsiz(s), ["", s], s);
+  for (const s of ["günaydın", "selam", "selam kanka", "günaydın nasılsın", "selam veren asker", "teşekkür eden çocuk", "as kadını elinde tutar", "merhaba diyen robot", "iyi günler dileyen adam", "kedi selam verir", "bakiye kaç", "", "yüklendi mi", "nasıl gidiyo işler"]) assert.deepEqual(selamsiz(s), ["", s], s);
 });

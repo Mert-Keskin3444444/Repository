@@ -491,7 +491,7 @@ export const isAdi = (k) => ({ istek: "🧬 ", yanlis: "🔎 " }[k.ad] || "🔧 
 const YAPAMADIGIN = /(?:yapama|becereme|düzelteme|onarama|çözeme|halledeme|bitireme|başarama|tamamlayama)d[ıi](?:[ğg][ıi]n|kler[ıi]n|klar[ıi]n|[ğg][ıi] (?:i[şs]|şey))|yapamad[ıi]m\s*["”']*\s*(?:dedi[ğg]in|diye|yazan|olan|sat[ıi]r|denen|[ıi]şler)|yar[ıi]m b[ıi]rakt[ıi](?:[ğg][ıi]n|klar[ıi]n)|hata defter[a-zA-ZÀ-ɏ]* (?:[a-zA-ZÀ-ɏ]+ )?(?:düzelt|onar|temizle|bitir|hallet)|başar[ıi]s[ıi]z (?:olan(?:lar)?[a-zA-ZÀ-ɏ]* )?i[şs]ler/u;
 const YAPAMADIN = /(?:neyi|neleri|neden|niye|ni[çc]in|hangi(?:si|leri)?n?i?)\s(?:[a-zA-ZÀ-ɏ]+\s)?(?:yapam|düzeltem|onaram|çözem)(?:[ae]d[ıi]n|[ıi]yor?s[uı]n)(?![a-zA-ZÀ-ɏ])/u;
 const NEDEN_SORUSU = /(?<![a-zA-ZÀ-ɏ])(?:neden|niye|ni[çc]in|sebeb[a-zA-ZÀ-ɏ]*|ne yüzünden|neymiş|neler|hangi[a-zA-ZÀ-ɏ]*)(?![a-zA-ZÀ-ɏ])|\?\s*$/u;
-const KENDINI_ONAR = /^(?:(?:hadi|lan|ya|artık|git|şimdi|sen|önce|bi|bir)\s+)*(?:kendini|kendi kendini|botu)\s+(?:bi\s+|bir\s+)?(?:onar|tamir et|düzelt|toparla)(?![a-zA-ZÀ-ɏ]*(?:m[ıi]|bil))[a-zA-ZÀ-ɏ]*[\s.!]*$/u;
+const KENDINI_ONAR = /^(?:(?:hadi|lan|ya|artık|git|şimdi|sen|önce|bi|bir)\s+)*(?:kendini|kendi kendini|botu|(?:kendi )?kodunu|(?:kendi |bottaki |kodundaki )?hatalar(?:ını|ı|ini|i))\s+(?:bi\s+|bir\s+)?(?:onar|tamir et|düzelt|toparla|geliştir|kapat|gider)(?![a-zA-ZÀ-ɏ]*(?:m[ıi]|bil))[a-zA-ZÀ-ɏ]*[\s.!]*$/u;
 /** Mert botun yapamadığı kendi işlerinden söz ediyorsa çalışacak komut, değilse "". Videosu yapılamayan iş buraya girmez. */
 export function onarimSozu(metin) {
   const x = String(metin).toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
