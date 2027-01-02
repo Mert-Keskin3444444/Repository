@@ -4127,6 +4127,21 @@ test("son okuma yalnız kusurlu sözü değiştirir; yeni kusur getiren ya da sa
   assert.equal(await ikinci("amacsiz", [{ no: 2, iyi: "B" }]), iyi);
   assert.equal(await ikinci("bozuk", []), iyi);
   assert.deepEqual((await oku(() => [dokunma])).sahneler.map((x) => x.seslendirme), sozler, "eksik yanıt alınmaz");
+  // 2 Ocak 15:00 videosu: "Veteriner köpeği yere bıraktı, annesiyle mutlu adımlarla yürüdü!" yerine "Köpeği yere bıraktı, aslında annesi için onu sırtına almıştı!" yazıldı; sorulmayan sebep görülen sonucun yerini almaz.
+  const son = async (yeni) => (await oku(() => yanit({ [sozler.length - 1]: { kusur: "cevapsiz", yer: "x", yeni } }), ["A", "B"].map((iyi) => ({ no: sozler.length, iyi })))).sahneler.at(-1).seslendirme;
+  assert.equal(await son("Robot kapıyı açtı, aslında kardeşi için onu saklamıştı!"), sozler.at(-1));
+  assert.equal(await son("Robot kapıyı açtı ve kardeşine sımsıkı sarıldı!"), "Robot kapıyı açtı ve kardeşine sımsıkı sarıldı!");
+});
+
+test("düzeltme turları susunca her videoya uyan başlığın yerine yazarın sağlam önerisi, o da yoksa açılış cümlesi geçer (2 Ocak 15:00 videosu)", async () => {
+  const yaz = async (ek) => { const b = hazirKur({ groq: (g) => (kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : { ...paket(6), ...ek }) }); await zaman(b); return havuz(b).liste[0].paket; };
+  const BOZUK = "Ormandaki Kapının Ardındaki Büyük Sır";
+  const a = await yaz({ baslik: BOZUK, baslik_adaylari: [BOZUK, "Denizdeki kaptan pusulasını neden attı?", "Ormandaki robot kapıya neden fener tutuyor?"] });
+  assert.equal(a.baslik, "Ormandaki robot kapıya neden fener tutuyor?", "konuyla ilgisiz öneri alınmaz");
+  assert.ok(!a.kusurlar.some((k) => /beylik başlık/.test(k))); assert.equal(a.ham.baslik, a.baslik);
+  const b = await yaz({ baslik: BOZUK, baslik_adaylari: undefined });
+  assert.equal(b.baslik.toLocaleLowerCase("tr"), b.sahneler[0].seslendirme.replace(/[.!…]+$/, "").toLocaleLowerCase("tr"));
+  assert.equal((await yaz({ baslik_adaylari: ["Ormandaki robot kapıya neden fener tutuyor?"] })).baslik, paket(6).baslik, "sağlam başlık değişmez");
 });
 
 const elestiriIstegi = (g) => g.messages[1].content.includes("ilk kez gören biri gibi sırayla izle, sonra soruları");
