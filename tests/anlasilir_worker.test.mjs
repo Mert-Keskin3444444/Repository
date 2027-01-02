@@ -3996,6 +3996,14 @@ test("hayvanın tarifi bedenini anlatır, duruşunu ve tuttuğunu sahne söyler 
   for (const x of ["a small grey donkey with a white muzzle, standing on four legs, long ears", "a white duck with an orange beak, standing on two orange webbed feet", "a middle-aged man with a beard, sitting upright in a wooden bed, wearing a wool shirt", "a black crow with a strong beak, a tin ring around one leg"]) assert.equal(t(x), x);
 });
 
+test("insan bebeği beşiğinde kalır, sandıktaki izi pati değil avuçtur; filmde köpek varsa pati onundur (359. deneme)", () => {
+  const BEBEK = "a tiny human infant wrapped in thick cream-colored fleece blankets, lying peacefully in a soft padded cradle.";
+  const p = (ikinci, karakter = "A young robot with a matte-grey body") => hayvanTarifi({ karakter, ikinci: { ad: "the other", tarif: ikinci }, nesne: { ad: "the chest", tarif: "a wooden chest with a small pink baby paw print on its side" }, sahneler: [{ prompt: "The robot carries the chest." }, { prompt: "It kneels.", ara: "Macro insert shot of the pink baby paw print." }] });
+  const a = p(BEBEK); assert.equal(a.ikinci.tarif, BEBEK); assert.match(a.nesne.tarif, /baby handprint on its side/); assert.match(a.sahneler[1].ara, /baby handprint\./);
+  assert.match(p(BEBEK, "A brown dog with short fur").nesne.tarif, /paw print/);
+  assert.match(p("a brown puppy with soft fur").nesne.tarif, /paw print/);
+});
+
 test("yakın planda elle tutulan eşya kendi kendine iş yapmaz; kendi düşen, sallanan, rüzgârla oynayan olduğu gibi kalır (2 Ocak 09:00)", () => {
   const M = " Macro insert shot of the thing, eye-level, shallow depth of field, gentle push-in.";
   for (const [once, sonra] of [

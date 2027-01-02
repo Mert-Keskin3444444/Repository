@@ -2768,6 +2768,7 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   // Ana görsel en az iki sahnenin ortak mekânından çizilir: hepsi başka yerdeyse hikâye sonda ana mekâna döner.
   const denizde = (i) => /^Elsewhere/.test(yerler[i]) && Boolean(suYeri(sahneler[i].prompt, dunya, karakter, ikinciler[i]));
   const acikHava = (y, i) => (IC_MEKAN.test(dunya.split(/[.;]/)[0]) || IC_DUNYA.test(dunya.split(/[,.;]/)[0])) && /^Elsewhere/.test(y) && !IC_DUNYA.test(y) && [...new Set(y.match(DISARI_SOZU) || [])].some((k) => new RegExp(`\\b${k}s?\\b(?!\\s+(?:painting|picture|photo|map|poster|view))`, "i").test(cumlele(sahneler[i].prompt).filter((c) => !/\b(?:window|outside)\b/i.test(c)).join(" ")));
+  let iceriGirdi = false; // dışarıda başlayıp aynı içeride süren film (358, 359. deneme: fırtınadan sığınağa giren robot) iki yerde geçer, düzeltme istenmez
   let kendiYeri = false; // geri dönen sahne zaten ana mekânın bir köşesindeyse ("the school garden corner", dünya okul bahçesi) yazardan düzeltme istenmez
   const anaYok = sahneler.length >= 3 && yerler.slice(1).every(Boolean) && !yerler.slice(1).every((_, i) => denizde(i + 1));
   // Dönecek sahne, yazılan yerin eşyasını anmayan son sahnedir: vagonun koltuğunda biten final kasabanın ortasına taşınmasın.
@@ -2793,17 +2794,18 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
       // "Side light from the window illuminates her weary profile" (342. deneme): vagonda geçen sahne, çamurlu yol ana mekân diye yağmurun altına oturtulmuştu. Çevresinde bina olmayan açık havada pencere ve duvar o içerinindir.
       if (IC_KANIT.test(sahneler[i].prompt) && !IC_KANIT.test(dunya) && !BINA_SOZU.test(dunya)) return true;
       if (EV_ICI.test(y) && EVDE_OLAN.test(sahneler[i].prompt) && !/\btable/i.test(dunya)) return true;
-      // "The dark interior of the boat is in the background" (358. deneme): teknenin içinde geçen sahne, dünya teknenin dışı diye fırtınanın ortasına konmuştu.
-      if (/\bthe\s+(?:[\w-]+\s+){0,2}?interior\b(?!\s+(?:light|lamp|glow)\b)/i.test(sahneler[i].prompt) && !cumlele(sahneler[i].prompt).some((c) => /\binterior\b/i.test(c) && /\b(?:through|behind|beyond|visible|glimpsed|toward|into)\b/i.test(c))) return true;
+      // "The dark interior of the boat is in the background" (358. deneme): teknenin içinde geçen sahne, dünya teknenin dışı diye fırtınanın ortasına konmuştu. "The shelter's interior" (359) de odur.
+      if (/\bthe\s+(?:[\w'’-]+\s+){0,2}?interior\b(?!\s+(?:light|lamp|glow)\b)/i.test(sahneler[i].prompt) && !cumlele(sahneler[i].prompt).some((c) => /\binterior\b/i.test(c) && /\b(?:through|behind|beyond|visible|glimpsed|toward|into)\b/i.test(c))) return true;
       return IC_ESYA.test(sahneler[i].prompt) || (/\btable\b/i.test(sahneler[i].prompt) && /\bwindow\b/i.test(sahneler[i].prompt)) || (!!ad && new RegExp(`\\b${ad}\\b`, "i").test(sahneler[i].prompt)) || (KORIDOR.test(y) && KORIDOR.test(sahneler[i].prompt)) || (kapali(y) && oradaGecen(sahneler[i].prompt, y, dunya, kisiler));
     };
     const at = [(y, i) => disarida && kendisi(y), (y, i) => !anan(i), (y, i) => !oradaGecen(sahneler[i].prompt, y, dunya, kisiler), () => true].map((f) => yerler.findLastIndex((y, i) => i > 0 && !kalir(y, i) && f(y, i))).find((x) => x > 0) ?? -1;
     kendiYeri = at > 0 && disarida && kendisi(yerler[at]);
+    iceriGirdi = disarida && at < 0 && new Set(yerler.slice(1)).size === 1;
     const donen = yerler[at], tasinan = yerler.map((y, i) => i === at || (i > 0 && y === donen && KIR.test(y) && KIR.test(dunya.split(/[,.]/)[0]) && !anan(i)) || (i > 0 && y === donen && at > 0 && !disarida && SABIT_YARIK.test(sahneler[i].prompt) && SABIT_YARIK.test(sahneler[at].prompt)));
     tasinan.forEach((x, i) => { if (x) yerler[i] = ""; });
   }
   if (yerler.slice(1).filter((y) => !y).length < 2) yerler[0] = "";
-  return { yerler: yerler.map((y) => (!y || !gok || gokYok(y) ? y : `${y}, ${gok[0].toLowerCase()}${gok.slice(1)}`)).map((y) => (!y || !vakit || vakitler(y).length ? y : `${y}, ${/window|\bpanes?\b/i.test(y) ? `${pencere} outside the windows` : saat}`)), anaYok: anaYok && !kendiYeri && !yerler.some((y, i) => OLAYIN_YERI.test(y) || (i && acikHava(y, i))) };
+  return { yerler: yerler.map((y) => (!y || !gok || gokYok(y) ? y : `${y}, ${gok[0].toLowerCase()}${gok.slice(1)}`)).map((y) => (!y || !vakit || vakitler(y).length ? y : `${y}, ${/window|\bpanes?\b/i.test(y) ? `${pencere} outside the windows` : saat}`)), anaYok: anaYok && !kendiYeri && !iceriGirdi && !yerler.some((y, i) => OLAYIN_YERI.test(y) || (i && acikHava(y, i))) };
 }
 
 // İlk kare tek an gösterir: "lightning flashing" yazınca aynı şimşek 5 saniye havada asılı kaldı. İlk cümle eylem olduğu için

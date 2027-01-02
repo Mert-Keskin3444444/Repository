@@ -680,6 +680,9 @@ test("tamirci sahnesi yağmurlu sokağa taşınmaz, yatakta uyuyan dede saatçin
   // "The dark interior of the boat is in the background" (358. deneme): içini anlatan sahne dışarı taşınmaz; içi yalnız kapıdan görünüyorsa taşınabilir.
   const ICI = ["", "Inside the small wooden hull", "Inside the small wooden hull"], SIKAR = "She presses the vintage watch against the crack";
   assert.match(yaz(["She reaches down toward the muddy path", `${SIKAR}. The dark interior of the boat is in the background`, "She laughs, shoulders loose, and the interior of the boat glows"], { yerler: ICI, ikinci: null, dunya: KIR_YOLU }).sahneler[1].prompt, /Inside the small wooden hull/);
+  // "The shelter's interior is dark" (359. deneme): dışarıda başlayıp aynı içeride süren film düzeltmeye gönderilmez; içeri sahnelerinden biri içini hiç anmıyorsa ana mekâna döner.
+  const girer = yaz(["She reaches down toward the muddy path", `${SIKAR}. The boat's interior is dark and shadowed`, "She laughs, shoulders loose, and the boat's interior glows"], { yerler: ICI, ikinci: null, dunya: KIR_YOLU });
+  for (const i of [1, 2]) assert.match(girer.sahneler[i].prompt, /Inside the small wooden hull/); assert.ok(!girer.kusurlar.some((k) => /ana mekâna hiç dönmüyor/.test(k)), girer.kusurlar.join());
   // Çocukluk resminde ak saçlı çocuk çizilmez; yaşlı adamın resmi ve kahramanın kendi saçı olduğu gibi kalır.
   const resim = (x) => yaz([KOSAR, OTURUR, x], { yerler: VAGON, ikinci: null, dunya: KIR_YOLU }).sahneler[2].prompt;
   assert.match(resim("She holds a small photograph by the window. The photograph shows a child with similar silver-tinted hair and bright eyes"), /a child with dark brown hair and bright eyes/);
