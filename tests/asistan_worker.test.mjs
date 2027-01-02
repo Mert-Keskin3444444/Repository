@@ -1827,3 +1827,19 @@ test("yarım söylenen emir az önceki sözün konusuyla tamamlanır; konuşulan
   assert.equal(b.json("uret_kuyruk").length, 2, "dokunmadan silinmez");
   assert.equal(b.kayit.ai.length, 0);
 });
+
+test("\"yapma\" sözleri ve saate bağlanan kapama yapay zekâya sorulmaz, hiçbir iş yapılmaz", async () => {
+  for (const soz of ["pod açma sakın", "yarın yayınlama", "silme onu", "dur bi dakka", "müziği kapatma"]) {
+    const b = kur({ kv: { uret_kuyruk: [is("a1")] } });
+    await b.yaz(soz);
+    assert.equal(b.kayit.ai.length, 0, soz);
+    assert.match(b.metinler(), /^Tamam, /, soz);
+    assert.ok(b.zararsiz(), soz);
+  }
+  const s = kur({ pods: [{ id: "canli9", name: "mert-h100", desiredStatus: "RUNNING", costPerHr: 3.29, gpu: { id: "NVIDIA H100 80GB HBM3", count: 1 } }] });
+  await s.yaz("podu 1 saat sonra kapat");
+  assert.equal(s.kayit.ai.length, 0);
+  assert.match(s.kayit.senaryo.join(), /^\/hatirlatici kur \d\d\.\d\d \d\d:\d\d Podu kapat$/); // özellikler bu dosyada kapalı: komutun gittiği görülür
+  assert.match(s.metinler(), /o saatte sana hatırlatacağım/);
+  assert.ok(s.zararsiz(), "pod hemen kapanmaz");
+});
