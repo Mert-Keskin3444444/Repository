@@ -16,7 +16,7 @@ const SOZLER = [
   ["el", /\b(?:el(?:i|in|ini|inin|ler|leri|lerin|lerini|lerinin)?|kol(?:u|un|unu|unun|lar|lari|larin|larini|larinin)?|(?:bacak|parmak|ayak)(?:lar\w*)?|(?:bacag|parmag|ayag)i\w*|uzuv\w*|uzv\w*)\b/],
   ["donen", /(?:kamera\w*|sirt\w*|arka\w*)(?: \w+){0,2} don/],
   ["donuk", /kipirda|kimilda|hareket (?:etmi|yok)|hareketsiz|\bdon(?:uk|mus|uyor|du)\b|fotograf gibi/],
-  ["yuz", /\b(?:yuz(?:u|un|unu|unun|ler|leri)|goz(?:u|un|unu|ler|leri|lerin|lerini)|ag[iz]zi?\w*|dis(?:i|leri|lerin)|burn\w*|surat\w*)\b/],
+  ["yuz", /\b(?:yuz(?:u|un|unu|unun|ler|leri)|goz(?:u|un|unu|ler|leri|lerin|lerini)|ag(?:iz|z)\w*|dis(?:i|leri|lerin)|burn\w*|surat\w*)\b/],
   ["karanlik", /karanlik|\bsecilmiyor/],
   ["yazi", /(?<!alt)(?<!alt )yazi(?:lar|si|yi|da)?\b|\bharf/],
   ["renk", /\brenk|\brengi/],
@@ -36,10 +36,12 @@ const EKRANDA_DA_OLUR = new Set(["yazi", "renk", "karanlik", "atlama", "ayni_kad
 export function kusurOku(soz) {
   const t = sade(soz);
   const kodlar = SOZLER.filter(([, desen]) => desen.test(t)).map(([kod]) => kod);
+  // "Ağzı sesle uyuşmuyor" yüzün bozukluğu değildir: yüz kusuru diye yazılınca sonraki videoların tarifi boşuna değişiyordu. Sesin ekranı açılır.
+  const agizda = /\b(?:ag[iz]z?|duda[kg])\w*/.test(t) && /\b(?:ses|soz|konus)/.test(t) && !/boz|yamu|kay[iu]|kaym|eri|tuhaf|garip|\bdis/.test(t);
   const yuzsuz = kodlar.includes("gorunum") || kodlar.includes("donen"); // "yüzü değişiyor", "yüzünü kameraya dönüyor"
   const nolar = [...t.replace(/\b(\d) (?:ve|ile) (?=\d ?\w* sahne)/g, "$1 sahne ").matchAll(SAHNE)].map(([, sayi, ad, sonra]) => (ad ? (ad.startsWith("son") ? -1 : Math.max(1, SIRA.indexOf(ad))) : Number(sayi || sonra)));
   return {
-    kodlar: kodlar.filter((k) => !((k === "yuz" || k === "donuk") && yuzsuz)).slice(0, 3), nolar: [...new Set(nolar)].filter(Boolean), sesli: SESLI.test(t),
+    kodlar: kodlar.filter((k) => !(agizda && ["yuz", "donuk", "soz_uyusmuyor"].includes(k)) && !((k === "yuz" || k === "donuk") && yuzsuz)).slice(0, 3), nolar: [...new Set(nolar)].filter(Boolean), sesli: agizda || SESLI.test(t),
     kesin: nolar.length > 0 || kodlar.some((k) => !EKRANDA_DA_OLUR.has(k)), video: /\bvideo|\bklip/.test(t),
   };
 }
@@ -70,7 +72,7 @@ export function gorulenKusur(soz) {
   if (!g.bozuk.test(t) && !(g.sayi.test(t) && (g.ses.test(t) || (g.parca.test(t) && g.cikmis.test(t)))) && !(g.basli.test(t) && g.cikmis.test(t))) return null;
   const x = kusurOku(soz);
   if ((x.kodlar.join() === "yazi" && !x.video && !x.nolar.length) || (!x.kodlar.length && /degis/.test(t))) return null; // "yazı bozuk çıkıyo" ekranı da anlatabilir, "sahne değişiyor" kusur değildir
-  return { kodlar: x.kodlar.length ? x.kodlar : g.basli.test(t) ? ["el"] : /\byuz\b/.test(t) ? ["yuz"] : [], nolar: x.nolar, sesli: g.ses.test(t) };
+  return { kodlar: x.kodlar.length ? x.kodlar : g.basli.test(t) ? ["el"] : /\byuz\b/.test(t) ? ["yuz"] : [], nolar: x.nolar, sesli: x.sesli || g.ses.test(t) };
 }
 
 const EKRANDA = "(?:dugme|buton|tus|ekran|panel|menu|link|baglanti|sayfa|sayi|saat|tarih|sure|bakiye|kuyru[kg]|takvim|gecmis|izlenme|liste|finans|istatistik|ayar)[a-z]{0,6}";

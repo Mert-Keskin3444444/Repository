@@ -32,11 +32,11 @@ test("yeni videonun yanında söylenen gün ve saat yayın anıdır, hikâyedeki
 });
 
 test("haftalık adet ve hariç gün otopilotun günlerine bölünür", () => {
-  for (const [x, deger] of [["haftada 5 video yap", "hafta içi günde 1 video"], ["haftada 3 video olsun", "pazartesi, çarşamba, cuma günde 1 video"], ["haftada iki tane video yap", "hafta sonu günde 1 video"], ["haftada 14 video at", "her gün günde 2 video"],
+  for (const [x, deger] of [["iki günde bir video yap", "pazartesi, çarşamba, cuma günde 1 video"], ["gün aşırı video at", "pazartesi, çarşamba, cuma günde 1 video"], ["üç günde bir yayınla", "pazartesi, perşembe günde 1 video"], ["haftada 5 video yap", "hafta içi günde 1 video"], ["haftada 3 video olsun", "pazartesi, çarşamba, cuma günde 1 video"], ["haftada iki tane video yap", "hafta sonu günde 1 video"], ["haftada 14 video at", "her gün günde 2 video"],
     ["pazar hariç her gün 2 video yap", "pazartesi, salı, çarşamba, perşembe, cuma, cumartesi günde 2 video"], ["hafta sonu hariç her gün üret", "pazartesi, salı, çarşamba, perşembe, cuma"],
     ["haftada bir gün dinlen", "pazartesi, salı, çarşamba, perşembe, cuma, cumartesi"], ["haftada 2 gün video yapma", "hafta içi"], ["haftada üç gün çalış", "pazartesi, çarşamba, cuma"]]) assert.equal(soyle(x), `otopilot ${deger}`, x);
   // Günlere bölünemeyen adet, soru, video konusu ve yarım söz
-  for (const x of ["haftada 11 video yap", "haftada kaç video yapıyon", "haftada 5 kere spor yapan adamın videosunu yap", "pazar hariç", "haftada 5 video", "haftada 5 video yapan adamı anlat", "haftada yedi gün dinlen", "haftada bir gün dinlenen adam", "haftada kaç gün dinleniyosun"]) assert.equal(soyle(x), "", x);
+  for (const x of ["iki günde bir ekmek alan adamın videosunu yap", "haftada 11 video yap", "haftada kaç video yapıyon", "haftada 5 kere spor yapan adamın videosunu yap", "pazar hariç", "haftada 5 video", "haftada 5 video yapan adamı anlat", "haftada yedi gün dinlen", "haftada bir gün dinlenen adam", "haftada kaç gün dinleniyosun"]) assert.equal(soyle(x), "", x);
 });
 
 test("otopilot, yayın modu, sessiz saat, kuyruk ve son video sözden bulunur", () => {

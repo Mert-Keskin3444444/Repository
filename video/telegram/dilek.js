@@ -20,7 +20,7 @@ const LISTE = "(?:benim )?(?:dileklerim|tercihlerim)(?:i)?(?: (?:goster|yaz|say|
 /** Sözdeki dilek: { ne, deger, kalici } ya da null. ne "liste": Mert dileklerini soruyor. kalici: tek bir yazıyı değil bundan sonrasını anlattığı kesin. */
 export function dilekOku(metin) {
   const soz = sade(metin), x = soz.replace(ARADA, " ").replace(/\s+/g, " ").trim(); // "bana bi daha kanka deme"
-  if (!x || soz.length > 70 || !/de(?:me|sene|yebil)?(?= |$)|diye|emoji|kisa|uzun|uzat|normal|eskisi|detay|dilek|tercih|(?:sevme|isteme|hoslanma)dig/.test(x)) return null;
+  if (!x || soz.length > 70 || !/de(?:me|sene|yebil)?(?= |$)|diye|emoji|kisa|uzun|uzat|normal|eskisi|detay|samimi|sicak|icten|arkadas|resmi|ciddi|robot|dilek|tercih|(?:sevme|isteme|hoslanma)dig/.test(x)) return null;
   if (tam(x, LISTE)) return { ne: "liste", kalici: true };
   const hitapYok = tam(x, `bana (${AD})(?: diye)? (?:deme(?:yin|sene)?|hitap etme|seslenme|yazma|demeyi birak|demeni istemiyorum)`) || tam(x, `(${AD}) deme bana`);
   if (hitapYok) return { ne: "demez", deger: ADLAR.find(([y]) => y === hitapYok[1])[1], kalici: true };
@@ -29,10 +29,12 @@ export function dilekOku(metin) {
   const EMOJI = "emoji(?:ler|leri|yi)?|gulucuk|ifade(?:ler|leri)? emoji", KOYMA = "kullanma|koyma|atma|yazma|ekleme|gonderme|yapma|istemiyorum|olmasin|kaldir|birak|kullanmani istemiyorum";
   if (tam(x, `(?:(?:${YAZARKEN}) )?(?:${EMOJI}) (?:${KOYMA})`) || tam(x, `(?:(?:${YAZARKEN}) )?emojisiz (?:yaz|konus|cevap ver|olsun)`)) return { ne: "emoji", deger: false, kalici: true };
   if (tam(x, `(?:(?:${YAZARKEN}) )?(?:${EMOJI}) (?:kullan|koy|kullanabilirsin|koyabilirsin|geri (?:koy|getir)|serbest|olsun)`) || tam(x, "emojili (?:yaz|konus)")) return { ne: "emoji", deger: true, kalici: true };
-  const kalici = new RegExp(`(?:^| )(?:${KALICI}|${YAZI})(?= |$)`, "u").test(soz), DE = "yaz|konus|(?:cevap|yanit) ver|cevapla|yanitla|tut";
-  if (tam(x, `(?:(?:${YAZARKEN}) )?(?:daha |cok |biraz daha |biraz )?(?:kisa kisa|kisa ve oz|kisaca|kisa)(?: (?:${YAZARKEN}))? (?:${DE})`) || tam(x, `(?:${YAZI}) (?:daha |cok )?kisa olsun`) || tam(x, `(?:(?:${YAZARKEN}) )?(?:bu kadar |boyle |o kadar |cok )?(?:uzun uzun|uzun|uzatarak) (?:yazma|konusma|anlatma|(?:cevap|yanit) verme)`) || tam(x, `(?:${YAZI}|lafi|sozu) (?:bu kadar |cok )?uzatma`))
+  const SADE = "(?:ceva[pb]|yanit|mesaj)(?:lar)?(?:in|lari|larin)?", kalici = new RegExp(`(?:^| )(?:${KALICI}|${YAZI})(?= |$)`, "u").test(soz), DE = "yaz|konus|(?:cevap|yanit) ver|cevapla|yanitla|tut";
+  if (tam(x, `(?:(?:${YAZARKEN}) )?(?:daha |cok |biraz daha |biraz )?(?:kisa kisa|kisa ve oz|kisaca|kisa)(?: (?:${YAZARKEN}))? (?:${DE})`) || tam(x, `(?:${YAZI}) (?:daha |cok )?kisa olsun`) || tam(x, `(?:${SADE}) (?:cok |fazla |asiri |hep )?(?:uzun|uzun oluyo?r?)`) || tam(x, `(?:${SADE} |bana )?(?:cok |fazla |asiri |hep )?(?:uzun (?:uzun )?(?:yaziyo|anlatiyo|konusuyo)r?s?[iu]?n|uzatiyo?r?s?[iu]?n)`) || tam(x, `(?:daha |cok |biraz daha |biraz )?(?:kisa kisa|kisa) (?:${DE}) bana`) || tam(x, `(?:(?:${YAZARKEN}) )?(?:bu kadar |boyle |o kadar |cok )?(?:uzun uzun|uzun|uzatarak) (?:yazma|konusma|anlatma|(?:cevap|yanit) verme)`) || tam(x, `(?:${YAZI}|lafi|sozu) (?:bu kadar |cok )?uzatma`))
     return { ne: "boy", deger: "kisa", kalici };
   if (tam(x, `(?:(?:${YAZARKEN}) )?(?:daha |cok |biraz daha )?(?:uzun uzun|uzun|detayli|ayrintili)(?: (?:${YAZARKEN}))? (?:${DE}|anlat|olsun)`)) return new RegExp(`(?:^| )(?:${KALICI})(?= |$)`, "u").test(soz) ? { ne: "boy", deger: "uzun", kalici } : null; // "detaylı anlat" az önceki yanıtın devamını ister
+  const ton = tam(x, `(?:(?:${YAZARKEN}) )?(?:daha |cok |biraz daha |biraz )?(samimi|sicak|icten|arkadas gibi|arkadasca|resmi|ciddi)(?: bir dille| bi dille)? (?:${DE})`), tersi = tam(x, `(?:(?:${YAZARKEN}) )?(?:bu kadar |boyle |cok )?(samimi|resmi|ciddi|robot gibi) (?:yazma|konusma)`);
+  if (ton || tersi) return { ne: "ton", deger: /resmi|ciddi/.test((ton || tersi)[1]) === Boolean(ton) && tersi?.[1] !== "robot gibi" ? "ciddi" : "samimi", kalici };
   return tam(x, `(?:(?:${YAZARKEN}) )?(?:normal|eskisi gibi|eski gibi) (?:${DE})`) && { ne: "boy", deger: "", kalici: true };
 }
 
@@ -73,12 +75,14 @@ export function ekle(t, { ne, deger, kalksin }) {
   const { demez = [], ...kalan } = t;
   if (ne === "konu") return { ...t, konu: [...(t.konu || []).filter((x) => sade(x) !== sade(deger)), ...(kalksin ? [] : [deger])].slice(-12) };
   if (ne === "demez") return { ...kalan, demez: [...new Set([...demez, deger])].slice(-8), ...(kalan.hitap === deger && { hitap: "" }) };
+  if (ne === "boy" && !deger) delete kalan.ton; // "normal yaz" ikisini de geri alır
   return { ...kalan, demez: ne === "hitap" ? demez.filter((x) => x !== deger) : demez, [ne]: deger };
 }
 const SOYLE = {
   demez: (x) => `Tamam, sana "${x}" demem.`, hitap: (x) => `Tamam, sana "${x}" derim.`,
   emoji: (x) => (x ? "Tamam, sohbette emoji kullanırım." : "Tamam, sohbette emoji kullanmam. Menü düğmelerindeki simgeler durur."),
   konu: (x, kalksin) => (kalksin ? `Tamam, kendi seçtiğim konularda ${x} yine olabilir.` : `Tamam, kendi seçtiğim konularda ${x} olmaz. Konuyu sen yazarsan yine yaparım.`),
+  ton: (x) => (x === "samimi" ? "Tamam, arkadaş gibi konuşurum." : "Tamam, daha ciddi yazarım."),
   boy: (x) => ({ kisa: "Tamam, bundan sonra kısa yazarım.", uzun: "Tamam, bundan sonra ayrıntılı yazarım." })[x] || "Tamam, eskisi gibi yazarım.",
 };
 /** Söz dilekse saklar ve yanıtını döndürür, değilse "". tekYazi: az önce bir video ya da yazı konuşuldu, "kısa yaz" onu anlatıyor olabilir. */
@@ -95,7 +99,7 @@ export async function dilekSozu(o, metin, tekYazi) {
 
 /** Yapay zekâya her mesajda verilen hatırlatma. */
 export function dilekNotu(t) {
-  const l = [t.demez?.length && `ona ${t.demez.map((x) => `"${x}"`).join(", ")} deme`, t.hitap && `ona "${t.hitap}" de`, t.emoji === false && "emoji kullanma", t.boy === "kisa" && "en çok 2 kısa cümle yaz", t.boy === "uzun" && "ayrıntılı anlat, 8 cümleye kadar yazabilirsin"].filter(Boolean);
+  const l = [t.demez?.length && `ona ${t.demez.map((x) => `"${x}"`).join(", ")} deme`, t.hitap && `ona "${t.hitap}" de`, t.emoji === false && "emoji kullanma", t.boy === "kisa" && "en çok 2 kısa cümle yaz", t.boy === "uzun" && "ayrıntılı anlat, 8 cümleye kadar yazabilirsin", t.ton === "samimi" && "arkadaş gibi, sıcak ve günlük konuş", t.ton === "ciddi" && "ciddi ve saygılı yaz, şaka yapma"].filter(Boolean);
   return l.length ? `\n\nMERT'İN KALICI DİLEKLERİ: ${l.join("; ")}.` : "";
 }
 
@@ -126,7 +130,7 @@ const dugmeSozu = (x) => sade(x).replace(/ /g, "_").slice(0, 40);
 /** Ekranda görünen satırlar: [{ ad, no }]; no, "Unut" düğmesinin sözüdür. */
 export const dilekSatirlari = (t) => [
   ...(t.demez || []).map((x) => ({ ad: `Sana "${x}" demem`, no: `demez:${x.replace(/ /g, "_")}` })), t.hitap && { ad: `Sana "${t.hitap}" derim`, no: "hitap" }, t.emoji === false && { ad: "Sohbette emoji kullanmam", no: "emoji" },
-  ...(t.konu || []).map((x) => ({ ad: `Kendi seçtiğim konuda ${x} olmaz`, no: `konu:${dugmeSozu(x)}` })), t.boy && { ad: t.boy === "kisa" ? "Kısa yazarım" : "Ayrıntılı yazarım", no: "boy" },
+  ...(t.konu || []).map((x) => ({ ad: `Kendi seçtiğim konuda ${x} olmaz`, no: `konu:${dugmeSozu(x)}` })), t.boy && { ad: t.boy === "kisa" ? "Kısa yazarım" : "Ayrıntılı yazarım", no: "boy" }, t.ton && { ad: t.ton === "samimi" ? "Arkadaş gibi konuşurum" : "Ciddi yazarım", no: "ton" },
 ].filter(Boolean);
 /** "Unut" düğmesi. Kaydın yeni hâlini döndürür. */
 export async function dilekUnut(o, no) {

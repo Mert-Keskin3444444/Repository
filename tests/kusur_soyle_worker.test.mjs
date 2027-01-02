@@ -52,7 +52,7 @@ test("söz kusura çevrilir: tür, sahne; ses ayrı, belirsiz söz boş kalır",
     ["kolay oldu, koltuk güzel, elbette ayakkabı", [], []], ["süre yanlış", [], []], ["yüz bin izlenme gelsin", [], []],
   ];
   for (const [soz, kodlar, nolar] of TABLO) assert.deepEqual([kusurOku(soz).kodlar, kusurOku(soz).nolar], [kodlar, nolar], soz);
-  for (const soz of ["ses çok kısık", "müziği yüksek", "altyazı okunmuyor", "kapağı kötü"]) assert.deepEqual([kusurOku(soz).sesli, kusurOku(soz).kodlar], [true, []], soz);
+  for (const soz of ["ses çok kısık", "müziği yüksek", "altyazı okunmuyor", "kapağı kötü", "ağzı sesle uyuşmuyor", "dudakları sese uymuyor"]) assert.deepEqual([kusurOku(soz).sesli, kusurOku(soz).kodlar], [true, []], soz);
   assert.ok(TABLO.flatMap(([, k]) => k).every((k) => KUSURLAR[k]));
 });
 
