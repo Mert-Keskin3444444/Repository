@@ -579,7 +579,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if re.search(r"\bthe\s+(?:whole|entire)\s+(?:camp|village|town|crew|street|class|market|square|team|tavern|bar|cafe|restaurant|station|crowd|tribe|neighbou?rhood)\s+(?:\w+ly\s+)?(?!is\b|was\b|lies\b|glows\b|shines\b|sparkles\b|smells\b)[a-z]+s\b", ozel, re.I):
         return True          # "the whole camp moves at once": kalabalıktır
     # "A nomad camp on the Anatolian plateau" (halı dokuyan kız, 2 Ocak): obanın adıdır, filmin bütün kişi ve el soruları düşüyordu
-    bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop|north|south|east|west|country|lands(?=\s*[,.])|coast|shore|age|era|times(?=\s*[,.])|world|kingdom|empire|port|town|city|island)\b(?!\s+of\b))", "old ", x, flags=re.I) for x in (bas, ozel))
+    bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|shipyard|boatyard|quarry|workshop|north|south|east|west|country|lands(?=\s*[,.])|coast|shore|age|era|times(?=\s*[,.])|world|kingdom|empire|port|town|city|island)\b(?!\s+of\b))", "old ", x, flags=re.I) for x in (bas, ozel))
     # "The goat springs onto the coppersmith's stall" (Mostar, 216. tur): mekânda yazan tezgâhın adıdır, bakırcı kareye girmez
     ozel = re.sub(rf"\b(the|an?)\s+((?:{_MESLEK})['’]s\s+(stall|shop|counter|booth|cart|workshop|forge|bench|tent|hut|boat|wagon))\b", lambda y: f"{y[1]} {y[3]}" if re.search(rf"\b{re.escape(y[2])}\b", bas, re.I) else y[0], ozel, flags=re.I)
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
@@ -598,6 +598,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     bas, ozel = (re.sub(r"\b(?:rear-?view|rear|side|wing|handlebar|door)\s+mirrors?\b", "car window", x, flags=re.I) for x in (bas, ozel))
     # "A misty rice terrace at sunrise, mirrored water" (çeltik tarlasındaki manda, 2 Ocak): durgun sudur, ayna değil; filmin bütün kişi soruları düşüyordu
     bas, ozel = (re.sub(r"\bmirrored\s+(?=(?:[a-z]+\s+)?(?:water|waters|lake|sea|pond|paddies|paddy|fields?|terraces?|pools?|puddles?|canals?|clouds?|sky|skies|light|towers?|windows|skyscrapers?|glass|sunglasses|glasses|lenses|visor)\b)", "still ", x, flags=re.I) for x in (bas, ozel))
+    # "Pink dawn, the sky mirrored underfoot" (Tuz Gölü), "A frozen fjord in the age of the Vikings" (219-220. tur): ne ayna var ne kalabalık, filmin bütün kişi soruları düşüyordu
+    bas, ozel = (re.sub(r"\b(sky|clouds?|stars?|sun|moon|light|trees|mountains?|peaks?|hills?|city|lights|lanterns?)\s+(?:(?:is|are)\s+)?mirrored\b", r"\1 shining", re.sub(
+        r"\b(?:in|from|during)\s+the\s+(?:age|ages|time|times|days|era|reign|century)\s+of\s+(?:the\s+)?(?:[a-z]+\s+)?[A-Z][a-z]+s?\b(?:\s+(?:the\s+[A-Z][a-z]+|[IVX]+))?", "long ago", x), flags=re.I) for x in (bas, ozel))
     # "The baskets of oysters crowd the right" (inci avcısı, 2 Ocak): fiildir, kalabalık yoktur
     bas, ozel = (re.sub(r"(?<!\bthe\s)(?<!\ba\s)(?<!-)\bcrowd(?=\s+(?:the|every|each|both|its|his|her|a)\s+[a-z])", "fill", x) for x in (bas, ozel))
     # "It rattles across the workbench, over the ruler, past the paint pots" (oyuncakçı, 2 Ocak): cetveldir

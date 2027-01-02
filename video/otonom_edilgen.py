@@ -36,7 +36,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:What\s+comes\s+out|It|That|The\s+(?:[\w-]+\s+)?(?:sound|noise|note|voice|melody|song|tune|music))\s+(?:sounds?|smells?|tastes?)\s+like\s+[^.!?]+[.!]|"          # "What comes out sounds like a cat in a washing machine"
                      r"(?:He|She|It|They|Nobody|(?:The|His|Her)\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:has|have|hasn['’]t|haven['’]t)\s+(?:not\s+|never\s+)?(?:eaten|slept|spoken|drunk|heard|seen|left|been|trusted|smiled|laughed|cried|played|visited|called|sung|danced|rested)\b"
                      r"(?=[^.!?]*\b(?:for|since|in)\s+(?:(?:about|almost|nearly|over|the\s+last)\s+)?(?:[\w-]+\s+){0,3}?(?:days?|nights?|weeks?|months?|years?|hours|decades|war|childhood|winter|summer)\b|[^.!?]*\bthat\b)[^.!?]*[.!]|"          # "The king has not eaten for nine days"
-                     r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence))[.!]|"
+                     r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence)|Here|There|(?:Then\s+)?[Ss]omething\s+(?:knocks|taps|answers|whispers|calls|shouts|growls)(?:\s+back)?|(?:Everything|All|The\s+(?:room|world|screen))\s+(?:goes|turns|is)\s+(?:completely\s+|suddenly\s+|pitch\s+)?(?:black|dark))[.!]|"
                      r"No\s+(?:[a-z-]+\s+){0,2}[a-z]+[.!]|"          # "No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan kareye çiziliyordu
                      r"(?:Nobody|No\s+one)\s+(?:has|had)\s+(?:\w+ed|seen|heard|come|been|done|gone|known|spoken|sat|stood|worn|won|found|made|taken)\b[^.!?]*[.!]|"
                      r"(?:Nothing|No\s+words?|Not\s+a\s+(?:single\s+)?word|Nothing\s+else)\s+(?:is|are|needs?\s+to\s+be)\s+(?:said|spoken|exchanged|uttered)(?:\s+between\s+them)?[.!]|"
@@ -485,6 +485,16 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 220. tur: "swings the axe, and the ice only laughs" buza ağız, "something like snow stays behind" (kâğıt kalıbı) kar, "A long scar." (yaş kâğıtta) yüze yara, "turns purple" mor deri çiziyordu
+    (r",\s+(?:and|but)\s+the\s+(?:ice|stone|rock|wall|mountain|sea|wind|lock|door|log|wood|metal|rope|river|knot|machine|engine)\s+(?:only\s+|just\s+)?(?:laughs|smiles|grins|mocks\s+(?:him|her|them))(?=[.;])", ""),
+    (r"\bsomething\s+(?:like|white\s+as)\s+snow\b", "a thin white layer"),
+    (r"^A\s+((?:long|deep|ugly|thin|jagged)\s+)(?:scar|wound|gash)\.", r"It leaves a \1tear."),
+    (r"\b(turns|goes|flushes)\s+(?:purple|crimson|scarlet|beet\s+red|beetroot)(?=\s*[.,;]|\s+(?:with|and|in\s+the\s+face)\b)(?:\s+in\s+the\s+face)?", r"frowns, red in the face"),
+    # "turns down the flame until only her eyes can be seen" (sisli ormandaki korucu, 219. tur): yalnız iki göz görünen kare simsiyah çıkıyor, yüz tutmuyordu
+    (r",?\s+(?:until|so\s+(?:low\s+)?that)\s+only\s+(his|her)\s+eyes\s+(?:can\s+be\s+seen|are\s+(?:visible|left)|show|shine|glow|gleam)\b", r", the light dim on \1 face"),
+    # "finds the old coat of his grandfather on its hanger" (çatı katındaki çocuk, 219. tur): dede karede yoktur, paltosu vardır
+    (r"\b([Tt])he\s+((?:(?:old|worn|torn|faded|dusty|heavy|small|little|big)\s+){0,2}(?:coat|overcoat|jacket|hat|cap|shirt|dress|scarf|apron|sweater|uniform|boots|shoes|gloves|glasses|watch|pocket\s+watch|ring|medal|violin|accordion|chair|tools|toolbox))\s+of\s+(his|her)\s+"
+     r"((?:late\s+|dead\s+)?(?:grand(?:father|mother|pa|ma)|father|mother|husband|wife|brother|sister|uncle|aunt|son|daughter))\b(?!['’])", lambda m: f"{m[3].capitalize() if m[1] == 'T' else m[3]} {m[4]}'s {m[2]}"),
     # "A streetlight slides across her face and is gone" (gece otobüsü, 212. tur): direk otobüsün içine çiziliyordu; kayan ışıktır
     (r"\b(?:A|The)\s+(streetlight|street\s+lamp|headlight|lighthouse)\s+(slides|sweeps|passes|glides|flashes|flickers|moves)\s+(across|over)\s+((?:his|her|their|the)\s+(?:[\w-]+\s+)?[\w-]+)(?:\s+and\s+(?:is|are)\s+gone)?(?=[,.;])", r"The light of a \1 outside \2 \3 \4"),
     # "The child marches through first with her claws raised" (kaplan davulu, 212. tur): çocuğa pençe çiziliyordu
