@@ -1554,7 +1554,7 @@ const YAKINI_DEGIL = K.i`^(?:stranger|visitor|newcomer|rival|opponent)$`;
 const YAN_HAYVAN_SOZU = K.gi`\b(?:the|his|her|its|their)\s+(?:(?!(?:and|or|of|stuffed|toy|wooden|carved|painted)\b)[\w-]+\s+){0,2}?(?:animal|creature|beast)\b(?!['’]s\s+(?:food|bowl|cage|bed|collar))|\bits\s+(?:[\w-]+\s+){0,2}?(?:tail|paws?|wings?|beak|muzzle|snout|fur|feathers|mane|hooves|claws|whiskers|fangs|trunk)\b`;
 // "A tentacle curls around the mast", "a huge eye opens in the dark": adı hiç anılmayan dev mürekkep balığı (denetimin 123. turu). Uzuv onun tarifinde yazıyorsa onundur; göz, kuyruk ve
 // kanat başka şeyin de olabilir ("the tail of the kite"), onlara yalnız hayvan hiçbir sahnede tanınmadıysa bakılır.
-const HAYVAN_UZVU = { guclu: "tentacle|paw|claw|snout|muzzle|beak|antler|fang|tusk|flipper", zayif: "tentacle|paw|claw|snout|muzzle|beak|antler|fang|tusk|flipper|eye|tail|wing|fin|neck|scale" };
+const HAYVAN_UZVU = { guclu: "tentacle|paw|claw|snout|muzzle|beak|antler|fang|tusk|flipper", zayif: "tentacle|paw|claw|snout|muzzle|beak|antler|fang|tusk|flipper|eye|tail|wing|fin|neck|scale|shell|hump|whisker|hoof|hooves" };
 const hayvanUzvu = (tarif, gucu) => {
   const olan = HAYVAN_UZVU[gucu].split("|").filter((x) => new RegExp(`\\b${x}s?\\b`, "i").test(tarif)).join("|");
   return olan && new RegExp(`(?<!\\bkeep(?:s|ing)?\\s)\\b(?:an?|the|one|two|its)\\s+(?:(?!(?:of|and|or|in|on)\\b)[\\w-]+,?\\s+){0,3}?(?:${olan})s?\\b(?!-|['’]|\\s+(?:level|contact|of\\s+the)\\b)`, "gi");

@@ -717,6 +717,10 @@ test("adı hiç anılmayan hayvan uzvuyla, iki kişilik filmde öteki kişi kadr
   bak(BEKCI, [dinozor], { "He locks the gate.": "", "A short green tail slips behind the crate.": "2", "He lifts the lamp.": "" });
   // Fok hayvandır: adı anılmayan sahnede insan zamiriyle çağrılmaz, yüzgeciyle tanınır.
   bak(BEKCI, [fok, cocuk], { "The seal rolls onto its back.": "2", "A flipper slaps the wet floor.": "2", "The boy claps.": "3", "He locks the gate.": "" });
+  // Kaplumbağa üç sahnede de adıyla anılmıyordu (223. tur): kabuğu, hörgücü, toynağı ve bıyığı da onundur; insanın kabuğu soyması onun değildir.
+  const kaplumbaga = { ad: "turtle", tarif: "an old turtle with moss on its shell and a wrinkled neck" };
+  bak(BEKCI, [cocuk, kaplumbaga], { "The boy hauls the rope up.": "2", "It comes up with the bucket: a shell, four slow legs, an offended face.": "3", "He laughs and wipes his hands.": "" });
+  bak(BEKCI, [cocuk, kaplumbaga], { "The turtle blinks.": "3", "The boy picks up a shell from the sand.": "2" });
   const USTA = "A chess master of seventy, white beard, wearing a brown wool coat and grey trousers", rakip = { ad: "rival", tarif: "a thin man of about forty, black hair, round glasses, wearing a navy suit and a white shirt" };
   bak(USTA, [rakip], { "He makes his move. The other leans forward.": "2", "He moves the knight. Medium wide shot, both of them whole in the frame.": "2", "One hand holds the cup. The other trembles.": "", "He picks one pawn. The other falls.": "", "He stares at the board.": "" });
   bak(USTA, [rakip], { "A waiter brings tea.": "", "He makes his move. The other leans forward.": "", "He moves the knight. Medium wide shot, both of them whole in the frame.": "" });
