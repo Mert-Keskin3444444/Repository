@@ -26,7 +26,7 @@ TEPE = .14
 AGIRLIK = {"yuz": 3.0, "hayvan_basi": 3.0, "esya": 2.0, "hayvan": 1.5, "el": .8}
 ORTME = 1.6                     # kutunun bu kadarda biri (yaklaşık üçte ikisi) örtülünce bütünü örtülmüş sayılır
 AYRIL, UZAK = .10, .25          # eski yerinden ayrılmanın ve uzağa gitmenin bedeli
-GECIS, ZIPLA = .05, .25         # çekimden çekime yer değiştirmenin bedeli
+GECIS, ZIPLA = .20, .25         # çekimden çekime yer değiştirmenin bedeli
 GUVEN, KENAR, EN_COK_KARE = .25, 540, 40
 SURE_SINIRI, BEKLE = 300, 30    # ölçümün kendisi; 60 fps bittiğinde hâlâ sürüyorsa son kurgunun onu beklediği süre
 
@@ -69,18 +69,16 @@ def _tur(etiket: str, esyalar: list[str]) -> str:
 
 def onemliler(bulunan, en: int, boy: int, esyalar: list[str]) -> list[list[float]]:
     """[(güven, [x0, y0, x1, y1], etiket)] -> [ağırlık, x0, y0, x1, y1], karenin payı olarak."""
+    alan = lambda k: (k[2] - k[0]) * (k[3] - k[1])
+    ortak = lambda a, b: max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    icinde = lambda a, b: ortak(a, b) > .7 * alan(a)
     kutular = []
-    for guven, (x0, y0, x1, y1), etiket in bulunan:
+    for guven, (x0, y0, x1, y1), etiket in sorted(bulunan, key=lambda x: -x[0]):
         tur, k = _tur(etiket, esyalar), (x0 / en, y0 / boy, x1 / en, y1 / boy)
         if guven < GUVEN or not tur or (tur in ("yuz", "el") and k[3] - k[1] > .5):      # "a face" kimi zaman bütün insanı da sarar
             continue
-        kutular.append((tur, k))
-
-    def icinde(a, b) -> bool:
-        ort = max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
-        return ort > .7 * (a[2] - a[0]) * (a[3] - a[1])
-
-    alan = lambda k: (k[2] - k[0]) * (k[3] - k[1])
+        if not any(t == tur and ortak(b, k) > .5 * (alan(b) + alan(k) - ortak(b, k)) for t, b in kutular):       # aynı şey iki kez bulunmuş
+            kutular.append((tur, k))
     out = []
     for i, (tur, k) in enumerate(kutular):
         oteki = [(t, b) for j, (t, b) in enumerate(kutular) if j != i]
