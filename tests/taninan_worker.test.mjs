@@ -371,6 +371,6 @@ test("ilk otomobil ve 1900 İstanbul'u kendi dönemini alır (73. paket)", () =>
 
 test("yılı yazılan gelecek kendi dönemini alır; gelecekten bugüne gelen ve 'iki bin beş yüz yıllık' sözü almaz (78. paket)", () => {
   for (const konu of ["2100 yılında istanbul", "2050 yılında aşk", "2040'ta okul", "2050 yılının çiftçisi", "3000 yılında dünya"]) { assert.match(cagi(konu)?.gorunum || "", /^gelecek: bilinen yer tanınır/, konu); assert.match(cagSatiri(konu), /yazılan yıllarda geçer/); assert.equal(cagYili(konu), null, konu); }
-  for (const konu of ["2100 yılından gelen mektup", "2100 yılından gelen çocuk", "2500 yıllık zeytin ağacı", "2500 yıl önce", "3000 lira kazanan çocuk", "2026 yılında bir gün", "gelecekteki kendine mektup"]) assert.doesNotMatch(cagi(konu)?.gorunum || "", /^gelecek/, konu);
+  for (const konu of ["2100 yılından gelen mektup", "2100 yılından gelen çocuk", "2500 yıllık zeytin ağacı", "2500 yıl önce", "3000 lira kazanan çocuk", "2026 yılında bir gün", "gelecekteki kendine mektup", "MÖ 2500 yılında mısır", "mö 2300 yılında bir çoban", "M.Ö. 2500 yılında bir köy", "milattan önce 3000 yılında tekerlek", "İsa'dan önce 2500 yılında bir çiftçi"]) assert.doesNotMatch(cagi(konu)?.gorunum || "", /^gelecek/, konu);
   assert.match(cagi("moğollar")?.gorunum || "", /bozkırı/);
 });

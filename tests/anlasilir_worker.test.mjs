@@ -3345,6 +3345,7 @@ test("yan hayvan kahramanla aynı türdense onu yalnız tam adı gösterir: fır
   assert.match(k("The otter slides past the baby otter. Medium wide shot, eye-level."), /it and the baby otter both whole in the frame\.$/);
   assert.match(k("The baby otter squeaks. Medium wide shot, eye-level."), /, the baby otter whole in the frame\.$/);
   assert.equal(k("The otter climbs the rope. Medium wide shot, eye-level."), "The otter climbs the rope. Medium wide shot, eye-level.");
+  for (const ad of ["the baby (otter", "the baby [otter", "the baby *otter"]) assert.doesNotThrow(() => kimlerKadrajda("The otter slides past the baby otter. Medium wide shot, eye-level.", "", [{ ad, insan: false }], T), ad);
 });
 
 test("izleyiciden söz eden olay kahramanın işinde biter, gösterideki seyirci kalır (51. paket)", () => {
