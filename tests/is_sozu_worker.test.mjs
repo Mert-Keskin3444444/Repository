@@ -93,7 +93,7 @@ test("daha iyi olsun sözü senariste açık istek olur; içinde ne istediği va
 test("her gün yazması istenen sayı günlük raporda varsa bunu söyler, kapalıysa ya da başka saat istenirse raporu kurar", async () => {
   const sor = (soz, saat = 21) => raporIstegi(soz, async () => saat);
   for (const s of ["bana hergün abone sayısını yaz", "her gün izlenmeyi yaz", "her gece kaç video çıktığını yaz"]) assert.match((await sor(s)).yanit, /zaten her gün 21:00 raporunda/, s);
-  for (const [s, saat, deger] of [["bana hergün abone sayısını yaz", null, "9"], ["her sabah bakiyeyi yaz", 21, "9"], ["akşamları bana özet at", 21, "18"], ["her gün saat 12 de abone sayısını gönder", 21, "12"]]) assert.deepEqual((await sor(s, saat)).isler, [{ is: "ayar", id: "gunluk_rapor", deger }], s);
+  for (const [s, saat, deger] of [["bana hergün abone sayısını yaz", null, "9"], ["her sabah bakiyeyi yaz", 21, "9"], ["akşamları bana özet at", 21, "18"], ["her gün saat 12 de abone sayısını gönder", 21, "12"], ["günlük raporu akşam 9 da at", 9, "21"], ["raporu sabah gönder", 21, "9"], ["raporu akşam 6 da at", 21, "18"]]) assert.deepEqual((await sor(s, saat)).isler, [{ is: "ayar", id: "gunluk_rapor", deger }], s);
   assert.match((await sor("her akşam 7 de bakiyeyi yaz")).not, /18:00 saatinde gelecek.*en yakını/);
-  for (const s of ["her gün 3 video yap", "her gün komşusuna para veren adam", "her sabah gazete yazan dede", "her gün izlenme neden düşüyor", "abone sayısını yaz", "her gün rapor yazma", "her gün hava durumunu yaz"]) assert.equal(await sor(s), null, s);
+  for (const s of ["her gün 3 video yap", "her gün komşusuna para veren adam", "her sabah gazete yazan dede", "her gün izlenme neden düşüyor", "abone sayısını yaz", "her gün rapor yazma", "her gün hava durumunu yaz", "raporu yarın sabah patrona götüren kız"]) assert.equal(await sor(s), null, s);
 });

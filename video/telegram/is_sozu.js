@@ -48,6 +48,8 @@ function konusulan(d, l) {
   }
   return null;
 }
+/** Az önce bir video konuşuldu, yazıldı ya da bot bir şey sordu mu: "müzik olmasın" o zaman onu anlatıyor olabilir. */
+export const sozBaglami = (d, gecmis, simdi = Date.now()) => Boolean(konusulan(d, notlar(gecmis, SAAT, simdi))) || notlar(gecmis, ON_DK, simdi).slice(0, 2).some((n) => /\?|kuyru|yeni video|senaryo|yaz[ıi]l[ıi]yor/iu.test(n));
 const sonBiten = (d) => d.gecmis.find((k) => !["hata", "silindi"].includes(k.durum)), yuklu = (k) => Boolean(k.videoId) && k.durum !== "silindi"; // "silindi": YouTube'dan elle silinmiş
 /** İşin videosu: söz "son video" diyorsa o; videoyu hiç tarif etmiyorsa az önce konuşulan, yoksa aynı durumdakilerin en yenisi. */
 export function hangiVideo(d, v, metin, gecmis = [], simdi = Date.now()) {
@@ -141,9 +143,9 @@ const RAPOR_SAATLERI = [9, 12, 18, 21];
 /** "Bana her gün abone sayısını yaz": günlük raporda zaten var. Kapalıysa ya da başka saat istediyse ayarı kurar. saatOku: raporun şimdiki saatini okuyan işlev, kapalıysa null verir. */
 export async function raporIstegi(metin, saatOku) {
   const x = sade(metin);
-  if (x.length > 90 || !HER_GUN.test(x) || !RAPORDA.test(x) || !/\b(?:yaz|at|gonder|bildir|soyle|ver|yolla|istiyorum|gelsin)/.test(x) || !x.split(" ").every((s) => RAPOR_SOZU.test(s))) return null;
+  if (x.length > 90 || !(HER_GUN.test(x) || /\braporu\b.*(?:\d|sabah|ogle|aksam|gece)/.test(x)) || !RAPORDA.test(x) || !/\b(?:yaz|at|gonder|bildir|soyle|ver|yolla|istiyorum|gelsin)/.test(x) || !x.split(" ").every((s) => RAPOR_SOZU.test(s))) return null;
   const saat = await saatOku(), sayi = Number(x.match(/\b(\d{1,2})\b/)?.[1]), vakit = /aksam/.test(x) ? 18 : /gece/.test(x) ? 21 : /ogle/.test(x) ? 12 : /sabah/.test(x) ? 9 : 0;
-  const istenen = sayi >= 1 && sayi <= 23 ? (sayi < 9 && vakit >= 12 ? sayi + 12 : sayi) : vakit, yakin = istenen ? RAPOR_SAATLERI.reduce((a, b) => (Math.abs(b - istenen) < Math.abs(a - istenen) ? b : a)) : 0;
+  const istenen = sayi >= 1 && sayi <= 23 ? (sayi < 12 && vakit >= 12 && !(vakit === 12 && sayi > 9) ? sayi + 12 : sayi) : vakit, yakin = istenen ? RAPOR_SAATLERI.reduce((a, b) => (Math.abs(b - istenen) < Math.abs(a - istenen) ? b : a)) : 0;
   const icinde = "İçinde o gün çıkan video, harcama, bakiye, abone ve izlenme var.", ss = (n) => `${String(n).padStart(2, "0")}:00`;
   if (saat !== null && saat !== undefined && (!yakin || yakin === saat)) return { yanit: `Bunu zaten her gün ${ss(saat)} raporunda yazıyorum. ${icinde} Saatini değiştirmek istersen: /rapor_ayar` };
   return { isler: [{ is: "ayar", id: "gunluk_rapor", deger: String(yakin || 9) }], not: `Rapor her gün ${ss(yakin || 9)} saatinde gelecek.${istenen && istenen !== yakin ? ` Raporun saatleri ${RAPOR_SAATLERI.map(ss).join(", ")}, sana en yakını bu.` : ""} ${icinde}${(yakin || 9) === 9 ? " Sabah raporu o saate kadar olanı yazar, günün tamamı için 21:00 daha uygun." : ""}` };
