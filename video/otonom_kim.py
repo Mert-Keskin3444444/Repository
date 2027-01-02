@@ -365,6 +365,14 @@ def esya_iziyle(metin: str) -> str:
                         c[n] = yeni
                         c[:] = c if tarif in c else [*c[:(j := next(j for j, z in enumerate(c) if _olay_mi(z, ortak)))], tarif, *c[j:]]
                         break
+    # "draws it along the crack in one slow stroke" ("a small terracotta vase with a thin jagged crack", çömlekçi, 2 Ocak): altınla doldurulan çatlak vazonundur, sahnede vazo yoktu
+    for b in ("crack", "dent", "scratch"):
+        if re.search(rf"\b{b}\b", izi[1] if izi else "") and not re.search(rf"\b{b}", baska, re.I) and not re.search(rf"\b(?:an?|another)\s+(?:[\w-]+\s+){{0,2}}?{b}\b", " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak)), re.I):
+            for c in sahneler:
+                if tarif not in c and not any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", x, re.I) for x in c if _olay_mi(x, ortak)) and (n := next((n for n, x in enumerate(c) if _olay_mi(x, ortak) and re.search(
+                        rf"\bthe\s+(?:[a-z]+\s+)?{b}\b(?!\s+(?:of|in\s+(?:the|his|her|an?))\b|['’-])", x, re.I)), None)) is not None:
+                    c[n] = re.sub(rf"\b(the\s+(?:[a-z]+\s+)?{b})\b", rf"\1 in the {ad.split()[-1]}", c[n], count=1, flags=re.I)
+                    c.insert(next(j for j, z in enumerate(c) if _olay_mi(z, ortak)), tarif)
     for c in sahneler:
         if tarif in c or not parcalar or any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", x, re.I) for x in c if _olay_mi(x, ortak)):
             continue

@@ -1491,11 +1491,13 @@ def kapiyi_iter(metin: str) -> str:
             yanlar = [y[1] for x in c if (y := _YAN_TARIFI.match(x))]
             kisiler = [t.split(",")[0] for t in yanlar if not canli_hayvan(t) and _insan(t) == 1]
             hayvanlar = [t.split(",")[0] for t in yanlar if canli_hayvan(t)]
+            # "The goat lowers its head and rams the lower hinge" (kale sokağındaki kardeşler, 2 Ocak): iş yapan hayvan arkada durup seyretmez
+            kendi_isi = bool(hayvanlar) and any(re.match(rf"(?:and\s+)?the\s+(?:[\w-]+\s+)?{re.escape(hayvanlar[0].split()[-1])}\s+(?:\w+ly\s+)?(?!stands|watches|waits|sits|looks|is\b|wags|barks)[a-z]+s\b", c[j], re.I) for j in olay)
             # Kapı karşıdan görünür. Yandan istenince adam ile torun yüz yüze durup el ele tutuştu (dört çizim), yalnız adam kapıdan ayrı duran ikinci bir kanadı itti; arkadan istenince
             # kapıya dönüp itti. İtiş ayrı cümleyle bir daha anlatılınca aynı adam iki kez çizildi: sözün kendisi değişir
             if kisiler and re.search(rf"\b{re.escape(kisiler[0].split()[-1])}\b", " ".join(c[j] for j in olay), re.I):
                 c[k] = (f"The {_ad(bas)} and {kisiler[0]} stand side by side right at {kapali} with their backs to the camera, arms stretched forward, palms flat on {onu}, pushing with all their weight."
-                        + (f" {hayvanlar[0][:1].upper()}{hayvanlar[0][1:]} stands right behind them and watches." if hayvanlar else ""))
+                        + (f" {hayvanlar[0][:1].upper()}{hayvanlar[0][1:]} stands right behind them and watches." if hayvanlar and not kendi_isi else ""))
                 kim = "all of them"
             else:
                 c[k] = f"{c[k][:m.start()]}leans hard into {kapali}, {iye} back to the camera, {iye} shoulder and both palms pressed flat on {onu}{c[k][m.end():]}"
@@ -2853,6 +2855,17 @@ def onu_adlandir(metin: str) -> str:
         ozne = re.search(r"\b(?:push|press|dig|sink|plunge|work)(?:es|s)?\s+into\s+the\s+(?:[\w-]+\s+)?([a-z]+)\b", onceki, re.I) or ozne
         surekli = {y for y in once[-1] if sum(y in a for a in once) > 1}
         secim = ozne[1].lower() if ozne and ozne[1].lower() in once[-1] else next(iter(surekli)) if len(surekli) == 1 else (tek := {y for y in _adaylar(onceki) if y in once[-1]}) and len(tek) == 1 and next(iter(tek)) or ""
+        # "A drop of clear glue falls on the line. ||| She sews it onto a small child's coat" (düğme ustası, 2 Ocak): dikilen çatlağın çizgisi değil düğmedir
+        if esya and re.fullmatch(r"line|crack|scratch|stain|mark|spot|dent|seam|tear|hole|edge|groove|gap|drop|dust|glue|light|shadow", secim):
+            secim = esya if not re.search(rf"\b{re.escape(esya)}\b", c[k], re.I) else ""
+            if not secim or not any(re.search(rf"\b{re.escape(esya)}\b", x, re.I) for y in sahneler[:i] for x in y if x not in ortak and not x.startswith("Key object:")):
+                continue
+            c[k] = f"{c[k][:m.start(1)]}the {esya}{c[k][m.end(1):]}"
+            tarif = next((x for y in sahneler for x in y if x.startswith("Key object:")), "")
+            if tarif and tarif not in c:
+                c.insert(k, tarif)
+                yerler[i] += 1
+            continue
         if not secim or re.search(rf"\b{re.escape(secim)}\b", c[k], re.I):
             continue
         # "The gladiator fills the whole counter. ||| He eats it slowly" (Pompeii'deki fırıncının kızı, 1 Ocak): yenen tezgâh değil, koparılan ekmektir
@@ -4703,11 +4716,11 @@ def cizilir(metin: str) -> str:
     eski çağın vinci ve iskelesi, caminin kubbesi, "parents" ve "children" diye anılan iki kişi, üçünün birlikte olduğu sahnede anılmayan yan kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu,
     adı geçmeden binilen ya da onarılan eşya, hareketi aynen yapan, orada olmayan birini anan kişi,
     kayıkta geçen filmin dünyası, bezin üstündeki tüy, tahtanın altında kalan bez, "takes them off" ile çıkarılan çizme, "pedals" diye anılan bisiklet, ağacın altında bekleyen, adı yerine görünüşüyle anılan kişi, yapanı yazılmayan iş, sahibi yazılmayan el."""
-    from otonom_edilgen import adi_konan, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, esya_canlanan, etkene, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan
+    from otonom_edilgen import adi_konan, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, emeklinin_adi, esya_canlanan, esyadaki_figur, etkene, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan
     from otonom_kim import adsiz_kalan, calgisini_yaz, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
 
     ham = metin
-    for kural in (hayvan_ebeveyni, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
+    for kural in (hayvan_ebeveyni, emeklinin_adi, esyadaki_figur, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
                   lakabiyla, unvaniyla, isiyle_anilan_hayvan, sifatiyla, cocuk_takmasi, parcasiyla_anilan, kahramanin_takma_adi, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, yasi_cinsi_tutan, once_gelen, adsiz_kalan, sahnede_kalan, cogulun_esi, kafesteki,
                   cogul_gelen, esyayi_es_adiyla, esya_iziyle,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,

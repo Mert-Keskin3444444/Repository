@@ -292,7 +292,8 @@ _YERDEKI_ESYA = re.compile(
 # "The blue rowboat, a man-high wooden boat", "a hand-sized map", "a hand-carved box": ölçü ve yapılış sözü kimseyi göstermez. Senaryo büyük eşyaya hep "arm-long",
 # "man-high" yazar; o filmlerde kişi ve el sayısı hiç sorulmuyordu, yüze doğru kesme de kapanıyordu.
 _OLCU = r"(?!-(?!in-law|next-door)\w)"
-_EL_ALETI = r"(?!\s+(?:drills?|saws?|planes?|carts?|trucks?|towels?|mirrors?|bells?|lamps?|torch(?:es)?|pumps?|brush(?:es)?|cranks?|grenades?|cream|soap|fans?|rails?|recorders?|rests?)\b)"
+_EL_ALETI = (r"(?!\s+(?:drills?|saws?|planes?|carts?|trucks?|towels?|mirrors?|bells?|lamps?|torch(?:es)?|pumps?|brush(?:es)?|cranks?|grenades?|cream|soap|fans?|rails?|recorders?|rests?|"
+             r"press|mills?|looms?|wheels?|lens(?:es)?|tools?|file|clamp|vi[cs]e|iron|blender|mixer|grinder|winch|roller|sprayer|stamp|drum|axe|trowel|chisel|rake|hoe|organ|baskets?|prints?|puppets?)\b)")          # "a hand press" (düğme ustası, 2 Ocak): tekil, "a hand presses the button" başkasının elidir
 _BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b{_OLCU}{_ESYASI}|\ba (?:\w+ )?(?:hand|arm|voice)\b{_OLCU}{_EL_ALETI}|\b(?:his|her|own|face)\b[^.,]*\breflect(?!ed (?:light|glow|sunlight)\b)\w*", re.I)
 # Sahnedeki "the neighbor's door", "his father's letter", "the driver's seat" o kişiyi göstermez. "The man's coat", "the baker's shop" gösterebilir, bu yüzden yalnız
 # sahibi yanında olmadan duran eşyalar sayılır.
@@ -579,6 +580,15 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "lines it up with the others on the fence" (pekmez kaynatan nine, 2 Ocak): ötekiler kavanozdur
     ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|drops?|arranges?|piles?|tucks?|pins?|slides?|stores?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,3}?[\w-]+)\s+(?:up\s+|down\s+|back\s+|in\s+)?"
                   r"(?:with|among|beside|next\s+to|on\s+top\s+of|between|to|behind|under|above))\s+the\s+others?\b", r"\1 it", ozel, flags=re.I)
+    # "She puts it on the windowsill beside eleven others" (kâğıt turna katlayan hemşire, 2 Ocak): ötekiler turnadır
+    ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|pins?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+(?:(?:on|onto|in|into|at)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+,?\s+)?"
+                  r"(?:with|among|beside|next\s+to|between|behind|under|above))\s+(?:the|all\s+the|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:a\s+|two\s+|three\s+)?(?:dozen|hundred|thousand)s?(?:\s+of)?|many|\d+)\s+others\b", r"\1 it", ozel, flags=re.I)
+    # "The tiny brass ballerina on the music box turns" (2 Ocak): kutunun figürüdür
+    ozel = re.sub(r"\bthe\s+(?:[a-z-]+\s+){0,4}?(?:ballerina|dancer|angel|sailor|soldier|knight|horseman|rider|king|queen|prince|princess|sultan|shepherd|saint|mermaid|bride|groom|skater|fisherman|clown|acrobat|goddess|couple|lady|girl|boy|man|woman)\s+on\s+the\s+"
+                  r"(?=(?:[\w-]+\s+){0,2}?(?:box|lid|vase|clock|watch|plate|coin|medal|jar|cup|teapot|ring|locket|brooch|carpet|rug|kilim|tapestry|tile|stamp|cover|card|poster|shield|hilt|globe|pendant|bowl|cake|bell|button)\b)", "part of the ", ozel, flags=re.I)
+    # "He holds a tiny arm against the shoulder" (kukla ustası, 2 Ocak): kuklanın koludur
+    if re.search(r"\b(?:puppets?|puppeteer|dolls?|marionettes?|mannequins?|toys?|toymaker|sculptor|statues?|figurines?|prosthe\w+)\b", bas, re.I):
+        ozel = re.sub(r"\ba\s+(?:(?:tiny|small|little|wooden|new|missing|broken|painted|porcelain|plastic|clay|tin|carved|loose)\s+)+(?:arm|hand|leg|foot|head|face|finger)\b", "a small part", ozel, flags=re.I)
     # "The others on the beam hum back" (keman tamircisi, 2 Ocak): kirişte asılı duran kemanlardır
     ozel = re.sub(r"\b(the)\s+others\s+(?=(?:hanging\s+|standing\s+|lined\s+up\s+)?(?:on|from|in)\s+(?:the|a|its|his|her|their)\s+(?:[a-z]+\s+)?(?:beam|shel(?:f|ves)|rack|hooks?|nails?|wall|cabinet|drawer|box|tray|case|jar|vase|counter|workbench|rail|"
                   r"string|basket|crate|window\s+sill|windowsill|sill)\b)", r"\1 rest ", ozel, flags=re.I)
