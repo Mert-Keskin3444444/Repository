@@ -581,7 +581,8 @@ def test_kitabin_sirti_kukla_kral_ve_catlagi_dolduran_altin():
     assert kitap in son[0] and "the old spine of the diary" in son[0] and "the pages of the diary" in son[1]
     bas = "A puppet maker of sixty-one, a woman with silver curls, wearing a black dress, a brown apron and wooden clogs. A basement workshop in Prague."
     kral = "Key object: the puppet, a wooden king puppet with a missing arm."
-    assert "The king puppet stares at the ceiling." in cizilir(f"{bas} The king stares at the ceiling. She waits. ||| {bas} {kral} She holds the puppet.").split(" ||| ")[0]
+    ilk = cizilir(f"{bas} The king stares at the ceiling. She waits. ||| {bas} {kral} She holds the puppet.").split(" ||| ")[0]
+    assert kral in ilk and "The puppet stares at the ceiling." in ilk and "The king stares" not in ilk  # yanında tarifiyle: gerçek bir kral çizilmez
     bas = "A tea master of seventy-eight, a tiny woman with a white bun, wearing a pale grey kimono and white socks. A wooden tea house in Kyoto."
     kase, para = "Key object: the bowl, a black tea bowl with a crack filled with gold.", "Key object: the coin, an old gold coin with a hole."
     assert "paints the gold into the crack" in cizilir(f"{bas} {kase} She holds the bowl. ||| {bas} She paints the gold into the crack.").split(" ||| ")[1]
@@ -1491,13 +1492,13 @@ def test_baska_seyi_anlatan_soz_ana_esya_sanilmaz(esya, ilk, olay):
 
 
 CIRAK = "A boy of eleven, slender, auburn hair, wearing a patched grey wool tunic, brown leggings, and brown leather shoes. A stone courtyard of a medieval cathedral."
-PISKOPOS = "the bishop, a tall thin man in his fifties with a stern face, wearing a purple robe and brown shoes."
+UZUN_PISKOPOS = "the bishop, a tall thin man in his fifties with a stern face, wearing a purple robe and brown shoes."
 TASCI_USTA = "the master mason, a stout man of about sixty, bald, thick grey beard, wearing a leather apron over a dark blue tunic and black boots."
 
 
 def test_eli_kimin_omzunda():
     """Usta iki kez çiziliyordu (katedraldeki çırak, 2 Ocak): aynı cinsten kişiler arasında "his shoulder" kimin omzu olduğunu söylemez."""
-    yan = f"Second character: {PISKOPOS} Third character: {TASCI_USTA} "
+    yan = f"Second character: {UZUN_PISKOPOS} Third character: {TASCI_USTA} "
     son = cizilir(f"{CIRAK} {yan}They wait. ||| {CIRAK} {yan}The bishop hands the mallet back to the boy. The mason rests a heavy palm on his shoulder. ||| {CIRAK} {yan}The bishop kneels. The mason puts a hand on his back.").split(" ||| ")
     assert "palm on the boy's shoulder" in son[1] and "hand on the bishop's back" in son[2]
 
