@@ -103,6 +103,7 @@ test("günlük sorular yapay zekâya gitmez, yanına başka bilgi eklenmez; para
     assert.match(await yanit("kaç abonem var"), /^Kanalın 110 abonesi ve toplam 5\.000 izlenmesi var\./);
     assert.match(await yanit("onay bekleyen var mı"), /Video g1[^]*\[/);
     assert.match(await yanit("youtube bağlantısı koptu mu"), /YOUTUBE BAĞLI/, "durumunu söyler, yeniden bağlatmaz");
+    assert.match(await yanit("instagram bağlı mı"), /SOSYAL MEDYA/);
     assert.match(await yanit("tiktok bağlantısı gitti mi"), /SOSYAL MEDYA/);
     assert.match(await yanit("tiktok'a gitti mi"), /^TikTok için son video: yüklenemedi, nedeni: video çok uzun/, "gönderilen videoyu sorar, bağlantıyı değil");
     let soru = "";

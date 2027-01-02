@@ -13,11 +13,19 @@ const SORULAR = {
   tutan: ["en son hangi video tuttu", "son tutan video hangisi"],
   toplam: ["toplam kaç video var", "kanalda kaç video var", "kaç videomuz var", "şimdiye kadar kaç video yaptık"],
   siradaki: ["sıradaki video ne", "sıradaki video ne zaman çıkacak", "bir sonraki video ne zaman", "yeni video var mı", "bugün video çıkacak mı", "şu an hangi video üretiliyor", "ne üretiliyo şu an", "akşam video çıkacak mı", "bugünkü video ne zaman", "video ne zaman çıkacak", "şimdi hangi videoyu yapıyon", "sıradaki ne"],
-  cikacak: ["bugün hangi videolar çıkacak", "yarın kaç video çıkacak", "yarın ne çıkacak", "yarın video var mı", "yarın hangi video yayınlanacak"],
+  sureler: ["videolar kaç saniye oluyo", "video kaç saniye sürüyo", "bi sonraki video kaç saniye olcak"],
+  ogunku: ["dünkü video kaçta çıktı", "bugünkü video ne zaman çıktı", "önceki günkü video neydi", "dün çıkan video hangisiydi"],
+  kacGundur: ["kaç gündür video çıkmıyo", "ne zamandır video atmıyoruz"],
+  gizliler: ["kaç gizli video var", "hangi videolar gizli", "gizli video var mı"],
+  begeniToplam: ["toplam kaç beğeni aldık", "yorum sayısı kaç"],
+  enUzun: ["en uzun videomuz kaç saniye", "en kısa video hangisi"],
+  cikacak: ["yarın ne atıyoruz", "bugün ne atıcaz", "yarınki video ne", "bugün hangi videolar çıkacak", "yarın kaç video çıkacak", "yarın ne çıkacak", "yarın video var mı", "yarın hangi video yayınlanacak"],
   podSuresi: ["pod bugün kaç saat çalıştı", "vds bugün ne kadar açık kaldı", "pod kaç saattir açık", "bu ay pod toplam kaç saat çalıştı"],
   saat: ["saat kaç", "bugün günlerden ne", "bugün ayın kaçı", "saat kaç oldu", "bugün ne günü"],
 };
 const BASKA = [
+  "yarın ne yapalım", "yarın izmir e gidiyoruz", "akşam ne yesek", "kaç saniyelik video yapalım", "30 saniyelik video yapıyoruz", "hangi sahne kötüydü",
+  "gizli videoları aç", "gizli ajan videosu yap", "gizli bir kapı var mı", "kaç gündür yağmur yağmıyor", "yorum sayısını artır", "kuyruk ne güzel", "dünkü video çok güzeldi",
   "iki kediyi karşılaştır", "elma ile armutu kıyasla", "iki videoyu birleştir", "son anda topu kim tuttu", "hangi takım tuttu",
   "yarın ne olacak", "yarın hava nasıl olacak", "yarın kaç video yapalım", "yarın 3 video çıksın", "yarın sınavım var", "yarın kaç misafir gelecek",
   "son videonun adını değiştir", "son videonun başlığı ne olsun", "son videoyu sil", "son video niye kısa", "son videoya müzik ekle", "son videoya yorum yaz", "son videonun yorumlarını oku", "son sahne kaç saniye", "video kaç saniye olsun", "en az izlenen videoyu sil",
@@ -53,6 +61,20 @@ async function sor(metin, { kv = {}, hesap = {}, token = "t", env = {}, kanal = 
   const o = { env, a: { kvGet: async (_, k, yok = null) => ({ uretim_gecmis: GECMIS, ...kv })[k] ?? yok, ytAccessToken: async () => token } };
   try { return (await gunCevabi(o, gunSorusu(metin), metin, hesap, SIMDI)).join(" "); } finally { globalThis.fetch = ag; }
 }
+
+test("o günün videosu, kaç gündür çıkmadığı, gizliler, en uzunu ve beğeni toplamı kayıttan söylenir", async () => {
+  assert.equal(await sor("dünkü video kaçta çıktı"), 'Dün biten video "Kar Topu", saat 07:00, yayında.');
+  assert.equal(await sor("önceki günkü video neydi"), 'Önceki gün biten video yok. Son biten video "Yağmurda Kedi" (06.01 11:00).');
+  assert.equal(await sor("kaç gündür video çıkmıyo"), 'Son video bugün bitti: "Yağmurda Kedi" (06.01 11:00), onayını bekliyor. Herkese açılan son video 1 gün önce: "Kar Topu" (05.01 07:00).');
+  assert.equal(await sor("kaç gizli video var"), 'Üretim kaydımda gizli duran video yok. Onayını bekleyen 1 video da sen onaylayana kadar gizli: "Yağmurda Kedi" (06.01 11:00). Açmak için: /onaylar');
+  assert.equal(await sor("en uzun videomuz kaç saniye"), 'Kaydımdaki en uzun video 1 dakika 15 saniye: "Yağmurda Kedi" (06.01 11:00).');
+  assert.match(await sor("videolar kaç saniye oluyo"), /^Son \d video 10 saniye ile 1 dakika 15 saniye arasında\. Başka süre/);
+  assert.match(await sor("bi sonraki video kaç saniye olcak", { hesap: { sirada: ["Bir"], siradaSn: [30] } }), /^İlk sıradaki "Bir" 30 saniye olacak\./);
+  assert.match(await sor("yarının konusu ne", { hesap: { sirada: ["Bir"] } }), /^Kuyrukta 1 video var, ilk sıradaki "Bir"\./);
+  assert.equal(await sor("toplam kaç beğeni aldık"), "Herkese açık 4 videoda toplam 86 beğeni var.");
+  assert.equal(await sor("yorum sayısı kaç"), "Herkese açık 4 videoda toplam 12 yorum var.");
+  assert.match(await sor("kuyruk ne durumda", { hesap: { sirada: ["Bir", "İki"] } }), /^Kuyrukta 2 video var, ilk sıradaki "Bir"\./);
+});
 
 test("o gün çıkacaklar takvimden, kuyruktan ve otopilottan söylenir; para hesabı yanıt diye verilmez", async () => {
   const yarin = Date.parse("2027-01-07T09:00:00Z"), kv = { yayin_plani: [{ videoId: "y1", ts: yarin }, { videoId: "k1", ts: SIMDI - SAAT }] }, hesap = { sirada: ["Martı", "Ayı"], planli: [{ ad: "Martı", ts: yarin + 8 * SAAT }] };
