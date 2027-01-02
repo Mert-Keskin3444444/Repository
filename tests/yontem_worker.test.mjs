@@ -1524,3 +1524,11 @@ test("68. paket: balık, bahar, lastik, uçurtma, teneke robot, çizgi roman kon
   }
   for (const [konu, soz] of [["karda kulübe", /^Küçük ahşap evin/], ["kazıda altın saçlı bebek", /^Kepçenin/], ["bahar temizliği", /^Kar yalnız/], ["yanardağ patladı", /^Araç yol/], ["yüzü görünmeyen adam", /^Oda loştur/], ["çizgi roman çizen kız", /^Açık sayfada/], ["uçaktaki köpek", /^Açık kafes/], ["yolda kalan yaşlı adam", /^Araç ıssız/], ["Hurdalıkta çalışan adam", /^Gövdesi eski/], ["çiviyle lastik patlatan çocuk", /^Araç yol/]]) assert.doesNotMatch(konununIsi(konu), soz, konu);
 });
+
+test("68. paket: gemici dede, korkunç ev, sakatlanan futbolcu, uzayan saç, göğe merdiven, balonla uçan ev kendi satırını bulur; aynı sözün öbür anlamı satırı almaz", () => {
+  for (const [konu, soz] of [["kedi bir gün konuşmaya başlasa ne yaparsın", /^Hayvan gerçek/], ["dedem eskiden gemiciymiş onu yap", /^Dede pencere/], ["çok korkunç bir ev hikayesi", /^Ev tepede/], ["eski istanbul", /^Dar taş/], ["futbolcu sakatlanıp geri dönüyor", /^Sahada dizini/], ["çocuk oyuncağını satıyor annesine ilaç almak için", /^Çocuk kaldırımda/],
+    ["buzdolabının içinde başka bir dünya", /^Kapak ya da kapı/], ["kızın saçları her gece uzuyor", /^Saç yataktan/], ["gökyüzüne merdiven", /^İnce ahşap/], ["balonla uçan ev", /^Küçük ahşap ev temelinden/]]) {
+    assert.match(konununIsi(konu), soz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu);
+  }
+  for (const [konu, soz] of [["konuşan kedi", /^Hayvan gerçek/], ["kuşla konuşan çocuk", /^Hayvan gerçek/], ["saç kestiren çocuk", /^Saç yataktan/], ["oyuncak satan adam", /^Çocuk kaldırımda/], ["sıcak hava balonu", /^Küçük ahşap ev/], ["aynanın arkasındaki başka dünya", /^Kapak ya da kapı/]]) assert.doesNotMatch(konununIsi(konu), soz, konu);
+});

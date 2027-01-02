@@ -182,3 +182,10 @@ test("319. deneme: eki ortada olan soru ünlemle bitmez; koşul, pekiştirme ve 
   for (const x of ["Herkes sadece ilgi beklediğini mi sanıyor", "Onu sen mi çağırdın", "Kedi mi geldi", "Yoksa onu mu bekliyordu", "Bu iz ayıdan mı kaldı", "Ateş mi yaktılar"]) assert.equal(S(`${x}!`), `${x}?`);
   for (const x of ["Kapı açıldı mı kaçıyordu!", "Bir baktı mı herkes susuyordu!", "Gökyüzü mavi mi maviydi!", "Soğuk mu soğuk bir gece!", "Mi notasını çaldı!", "Gelir mi hiç!", "Onu sen mi çağırdın?"]) assert.equal(S(x), x);
 });
+
+test("yutulan ses geri gelir: gecirio, naparsin, gitmicem, olcak, diyceksin, gemiciymis; yabancı söz ve özel ad bozulmaz (68. paket)", () => {
+  for (const [k, y] of [["ele gecirio", "ele geçiriyor"], ["adam kosuo kopek bakio", "adam koşuyor köpek bakıyor"], ["kedi bi gun konusmaya baslasa naparsin", "kedi bir gün konuşmaya başlasa ne yaparsın"], ["napcaz", "ne yapacağız"], ["ne yapcan", "ne yapacaksın"], ["okula gitmicem", "okula gitmeyeceğim"], ["gelmiyecek", "gelmeyecek"], ["ne olcak", "ne olacak"], ["gelcek misin", "gelecek misin"],
+    ["sana bisey dicem", "sana bir şey diyeceğim"], ["yiycek bulamayan kedi", "yiyecek bulamayan kedi"], ["bekliycem", "bekleyeceğim"], ["dedem eskiden gemiciymis", "dedem eskiden gemiciymiş"], ["spartalilar neden gucluydu", "spartalılar neden güçlüydü"], ["baharat neden pahaliydi", "baharat neden pahalıydı"], ["hicbisey", "hiçbir şey"], ["noldu", "ne oldu"], ["kizim nerde", "kızım nerede"],
+    ["sole duygusal bisey", "şöyle duygusal bir şey"], ["bi gozu kor korsan", "bir gözü kör korsan"], ["volkan patliyo koy kaciyo", "volkan patlıyor köy kaçıyor"], ["arkadasını bulan kız", "arkadaşını bulan kız"]]) assert.equal(duzgunYaz(k), y);
+  for (const k of ["mario", "radio", "sole mio", "napolyon", "masaya koy", "kor ateş", "yiyecek", "heyecan", "mercan", "ocak", "kucak", "Özcan", "içecek", "diyecek"]) assert.equal(duzgunYaz(k), k);
+});

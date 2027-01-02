@@ -280,7 +280,7 @@ export const ekrandakiKisi = (m, adlar, onun) => {
     const ek = c[i].match(new RegExp(`\\bthe\\s+${ad}(?:['’]s\\s+(?:[\\w-]+\\s+){0,2}?(?:face|image|smile))?\\s+(?:\\w+ly\\s+)?${CAM_ISI}(?:\\s+(?!(?:at|to|towards?)\\b)[\\w'’-]+){0,6}?\\s+(?:(?:on|through|from|inside|in|across)\\s+)?${CAM_ADI}|\\bthe\\s+${ad}\\s+(?:\\w+ly\\s+)?${CAM_ISI}\\s+(?:at|to)\\s+(?:him|her|them)\\s+(?:through|from)\\s+${CAM_ADI}`, "i"));
     if (!ek) continue;
     const cihaz = (m.match(/\b(?:smartphone|cell ?phone|phone|tablet|laptop|computer|television|tv)\b/i) || ["device"])[0].toLowerCase();
-    c[k] = `Over-the-shoulder medium shot from behind ${onun === "her" ? "her" : "him"}, eye-level, gentle push-in, the lit ${cihaz} screen clear in the middle of the frame with the ${ad} inside it, the side of ${onun} face in the foreground.`;
+    c[k] = `Over-the-shoulder medium shot from behind ${onun === "her" ? "her" : "him"}, eye-level, gentle push-in, the lit ${cihaz} screen clear in the middle of the frame with the ${ad} inside it.`;
     c.splice(i + 1, 0, `Only the ${ad}'s head and shoulders show, small, inside the lit ${cihaz} screen.`);
     return c.join(" ");
   }

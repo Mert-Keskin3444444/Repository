@@ -1417,6 +1417,7 @@ const COGUL_KISI = K.gi`\b(?:(?:the|both|his|her|its|their|two)\s+)+(?:[\w-]+\s+
 const TEKILI = { twins: "child", siblings: "child", children: "child", grandchildren: "grandchild", women: "woman", men: "man" };
 // Çekimin "both of them whole in the frame" sözü kahraman ile o sahnedeki tek kişiyi söyler: üçüncü kişi bununla çağrılmaz.
 const IKISI_DE = K.i`\b(?:both of them(?!,? (?:\w+ ){0,2}(?:in|inside|within) (?:the )?frame)|them both|(?:hugs?|embraces?|shields?|protects?|comforts?) them|them (?:close|tight(?:ly)?|to (?:his|her|its|their) (?:chest|side))|(?:the|his|her|its) (?:whole )?family(?!['’]s| (?:photo|portrait|picture|boat|house|home|car|table)))\b`;
+const IKISI_KADRAJDA = K.i`\b(?:both\s+of\s+them|them\s+both|the\s+two\s+of\s+them)\b`;
 // Yan hayvan "frigatebird", sahnelerde "the bird rattles its cage", "the black bird climbs", "the seabird circles": tarifi filmin hiçbir sahnesine girmiyor, kare kodu onu
 // bilemiyordu. Hayvanın türünü söyleyen söz, kahraman ya da öteki kişi aynı türden değilse odur. "A bird" arka plandan geçen başka bir kuş, "the bird cage" kafestir.
 const TUR_SOZLERI = [
@@ -1661,13 +1662,20 @@ function yanKisiler(p, karakter, sahneler = []) {
       return Math.min(...[metin.search(aranan), turu[sira - 1] ? metin.search(turu[sira - 1]) : -1, soz ? soz.index : -1, yandanIz(kisiler, metni, sira, metin), ucu(metin), ...birlikte(metin)].filter((x) => x >= 0), Infinity);
     };
   };
+  // "She takes his hand. A medium wide shot captures both of them" (denetim, 2 Ocak): çekim sözündeki ikili, kahramanla o sahnede tanınan yan kişidir; cerrah da sahneye ekleniyordu.
+  // Kadrajın sözü yalnız iki yan kişiden tam biri başka cümleden tanınıyorsa sayılmaz, "He hugs both of them" yine ikisini getirir.
+  const ikiliKadraj = (bul, oteki) => (sahne) => {
+    const sade = cumlele(sahne).map((c) => (KAMERA.test(c) && IKISI_KADRAJDA.test(c) ? c.replace(IKISI_KADRAJDA, "the scene") : c)).join(" ");
+    return sade !== sahne && Number.isFinite(bul(sade)) !== Number.isFinite(oteki(sade)) ? bul(sade) : bul(sahne);
+  };
   const kur = (k, bul, ad, { insan, cins }) => {
     const bilinen = new Map(); // aynı cümle bir ölçümde defalarca sorulur, işlemci hakkı 10 ms
     const yeri = (sahne) => bilinen.get(sahne) ?? (bilinen.set(sahne, bul(sahne)), bilinen.get(sahne));
     const zamiri = new RegExp(`^(?:${insan ? "" : "its?|"}${cins === "e" || (insan && !cins) ? "he|his|" : ""}${cins === "k" || (insan && !cins) ? "she|her|" : ""}they|their)\\b`, "i");
     return k && { ...k, ad, insan, zamiri, yeri, geciyor: (sahne) => yeri(sahne) < Infinity };
   };
-  const [ilki, oteki] = [kur(ikinci, tani(a, b, 1), a.ad, kisiler[1]), kur(ucuncu, tani(b, a, 2), b.ad, kisiler[2])].map((k, i) => {
+  const [taniA, taniB] = [tani(a, b, 1), tani(b, a, 2)];
+  const [ilki, oteki] = [kur(ikinci, ikiliKadraj(taniA, taniB), a.ad, kisiler[1]), kur(ucuncu, ikiliKadraj(taniB, taniA), b.ad, kisiler[2])].map((k, i) => {
     const care = sonCare(k, { ...kisiler[i + 1], ...[a, b][i] }, sahneler, kisiler[0].insan && kisiler[2 - i].insan, kisiler[2 - i].insan && !metni.some((x) => ADSIZ_HIRSIZ.test(`the ${x}`)));
     return care ? { ...k, yeri: (sahne) => Math.min(k.yeri(sahne), care(sahne) ? sahne.length : Infinity), geciyor: (sahne) => k.geciyor(sahne) || care(sahne) } : k;
   });
