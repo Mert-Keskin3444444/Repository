@@ -947,6 +947,8 @@ def dusen_sey(metin: str) -> str:
             if bu and onun and bu[2][2] not in _HAYVAN_ADI and not re.fullmatch(rf"{_INSANLAR}|(?:{_MESLEK})", bu[2][2], re.I):
                 d, y, z = bu
                 c[n], d[y] = f"{z[1][0].upper()}{z[1][1:]} {c[n][m.end():]}", f"{onun} holds {d[y][z.start(1):]}"
+                if d is c:          # "Something slides out. It is a pressed violet" (ciltçi, 251. tur): aynı karede iki menekşe olmasın
+                    d[y] = re.sub(r"\bholds\s+an?\s", "holds the ", d[y], count=1)
             # "Something falls out of the pie ... She wipes the gravy off" (İskoçya'da mühür, 226. tur): düşen, filmin adı henüz geçmeyen küçük ana eşyasıdır
             elif not i and ad and tarif not in c and re.search(rf"\b(?:{_CEBE_GIREN}|seal|pearl|diamond|brooch|earring|bracelet|amulet|tooth|bone|scroll|tablet|figurine|medallion|pendant|nut|screw|bolt|marble|whistle|thimble)$", ad, re.I) and not re.search(
                     rf"\b{re.escape(ad.split()[-1])}\b", " ".join(c[y] for y in o), re.I):
@@ -1268,6 +1270,18 @@ def yerinde_anlam(metin: str) -> str:
             if hayvanim and not re.search(r"\b(?:kites?|(?:air)?planes?|comet|rocket)\b", tarif, re.I) and n + 1 < len(c) and re.match(rf"{re.escape(hayvanim[0])}\b", c[n + 1], re.I) \
                     and not re.search(rf"\b(?:{re.escape(hayvanim[0].split()[-1])}|it)\b", f"{onceki} {x}", re.I):
                 x = re.sub(r"\bits\s+(?=(?:[a-z]+\s+)?(?:tail|wings?|feathers?|beak|talons?|claws?|paws?|muzzle|snout|fur|mane|hooves|horns?|antlers|collar)\b)", f"{hayvanim[0]}'s ", x, count=1)
+            # "She drops the blanket over it ... It thrashes", "They carry it down the slipway between them, the blanket sagging" (fok yavrusu, 251. tur): battaniyenin örttüğü de taşınan da hayvandır
+            if hayvanim and ad and not re.search(rf"\b{re.escape(hayvanim[0].split()[-1])}\b", f"{onceki} {x}", re.I):
+                sonra = " ".join(z for z in c[n + 1:] if _olay_mi(z, ortak))
+                canli = re.search(rf"\bIt\s+(?:thrashes|struggles|wriggles|squirms|kicks|bites|hisses|growls|whimpers|trembles|shivers|blinks|yelps|barks)\b|\b{re.escape(hayvanim[0].split()[-1])}\b", sonra, re.I)
+                adi = rf"\b{re.escape(ad.split()[-1])}\b"
+                if canli and re.search(rf"{adi}\s+(?:\w+ly\s+)?(?:over|around|under|beneath|toward|towards|onto|near|beside)\s+it\b", x, re.I):
+                    x = re.sub(rf"({adi}\s+(?:\w+ly\s+)?(?:over|around|under|beneath|toward|towards|onto|near|beside))\s+it\b", rf"\1 {hayvanim[0]}", x, count=1, flags=re.I)
+                elif canli and len(insanlari) == 1 and not onceki and (m := re.match(r"They\s+((?:\w+ly\s+)?(?:carry|lift|lower|drag|haul|pull|hoist|free|wash|dry|wrap|hold|set))\s+it\b", x)) and (
+                        re.search(adi, x[m.end():], re.I) or not re.search(adi, sonra, re.I)):
+                    x, gelen_kisi = f"The {tam_adi(sahneler[0][0])} and {insanlari[0][0]} {m[1]} {hayvanim[0]}{x[m.end():]}", insanlari[0]
+            # "the three of them stand black against the fire" (İskenderiye feneri, 251. tur): üç kişi kapkara çiziliyordu
+            x = re.sub(r"\b((?:stands?|sits?|waits?|walks?)\s+)(?:black|dark)\s+(?=against\s+the\s+(?:fire|sky|sun|light|flames|sunset|glow|moon)\b)", r"\1", x)
             c[n] = x
         if gelen_kisi:
             _tarifi_gelsin(c, *gelen_kisi, ortak)

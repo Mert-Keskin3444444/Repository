@@ -698,8 +698,12 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if k.canli_hayvan(bas) or ikinci and k.canli_hayvan(ikinci):          # "The chick runs toward its mother" (penguen, 1 Ocak): annesi de hayvandır
         ozel = re.sub(r"\bits\s+(?:own\s+)?(?:mother|father|parents?|brothers?|sisters?|siblings?|family)\b", "the animal", ozel, flags=re.I)
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
+    ozel = re.sub(r"\b(bronze|copper|signal(?:l?ing)?)\s+mirror\b", r"\1 disc", ozel, flags=re.I)          # İskenderiye fenerinin tunç yansıtıcısı (251. tur): tunç kimseyi ikinci bir kişi gibi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    # "writes her own name under three others", "carves a small hand into the last stone" (ciltçi ve basamaklı kuyu, 251. tur): ötekiler addır, oyulan el kimsenin değildir
+    ozel = re.sub(r"\b(names?|signature|initials)\s+(under|below|beneath|among|beside|next\s+to|above|after)\s+(?:the\s+)?(?:[a-z]+\s+){0,2}?others\b", r"\1 \2 the list", ozel, flags=re.I)
+    ozel = re.sub(r"\b(carves|chisels|engraves|scratches|draws|paints|sketches|etches)\s+an?\s+(?:[\w-]+\s+){0,2}?(?:hand|handprint|palm|finger|foot|eye|face)\b(?=\s+(?:in|into|on|onto|beside|at)\b|[.,])", r"\1 a shape", ozel, flags=re.I)
     # "leans against the doorframe with a hand over her heart" (kanal kentindeki yavru kedi, 249. tur): kendi göğsündeki el kendisinindir, omzuna konan el başkasının olabilir
     ozel = re.sub(r"(,\s+|\bwith\s+)an?(?=\s+(?:[\w-]+\s+)?(?:hand|palm|fist|finger)\s+(?:over|on|to|at|against|under|in|pressed\s+(?:to|over|against))\s+(?:her|his)\s+(?:own\s+)?(?:heart|chest|mouth|hips?|knees?|belly|stomach|forehead|cheek|chin|eyes?|lips|"
                   r"throat|waist|brow|ear|face|side|head|pocket|lap|temple|thigh)\b)", r"\1the", ozel, flags=re.I)

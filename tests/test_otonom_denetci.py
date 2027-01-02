@@ -3016,3 +3016,10 @@ def test_ana_gorselde_paltonun_dugme_duzeni_sorulur():
 @pytest.mark.parametrize("olay, yabanci", [("She leans against the doorframe with a hand over her heart.", False), ("She stands still, a hand on her hip.", False), ("She feels a hand on her shoulder.", True), ("A hand reaches in from the dark.", True)])
 def test_kendi_gogsundeki_el_baskasinin_degildir(olay, yabanci):
     assert d._baskasi(f"A woman of sixty, silver cropped hair, wearing a long burgundy coat. {DUNYA}", olay) is yabanci
+
+
+@pytest.mark.parametrize("olay, yabanci", [("She writes her own name under three others.", False), ("She sits down beside three others.", True), ("She carves a small hand into the last stone.", False),
+                                           ("A small hand reaches for the stone.", True), ("She drags the bronze mirror across the terrace.", False), ("She looks into the mirror.", True)])
+def test_listedeki_ad_oyulan_el_ve_tunc_ayna_baska_kisi_degildir(olay, yabanci):
+    """251. tur: bu sözler kişi sayısı sorusunu bütün sahnede düşürüyordu."""
+    assert d._baskasi(f"A woman of sixty, silver cropped hair, wearing a long burgundy coat. {DUNYA}", olay) is yabanci

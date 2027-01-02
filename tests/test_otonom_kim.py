@@ -4041,3 +4041,16 @@ def test_ipi_tutan_abla_ve_sahinin_kuyrugu():
     bas = "A woman of thirty, dark curls, wearing a rust windbreaker. A desert town has a dry fountain in the middle. Second character: the falcon, a brown falcon with a pale chest."
     s = cizilir(_tur227(bas, "The falcon lands on the wall.", "She lunges, her fingertips brushing its tail. The falcon wheels toward the gate."))
     assert "her fingertips brushing the falcon's tail" in s, s
+
+
+def test_battaniyenin_orttugu_fok_ve_dusen_menekse():
+    """251. tur: "drops the blanket over it", "They carry it down the slipway" sahnelerinde fok hiç anılmıyordu; düşen menekşe aynı karede iki tane olmasın."""
+    bas = ("A woman of fifty-five, short silver hair, wearing a dark red raincoat. A harbor town has a stone slipway in the middle. Second character: the boy, a skinny boy of nine, red hair, "
+           "wearing a green anorak. Third character: the seal pup, a round gray seal pup with black eyes. Key object: the blanket, a wet tartan blanket.")
+    s = cizilir(_tur227(bas, "The seal pup lies between two boats and the woman creeps closer.", "She drops the blanket over it and holds on. It thrashes. The boy cuts the net.",
+                        "They carry it down the slipway between them, the blanket sagging. The seal pup slides into the sea."))
+    assert "She drops the blanket over the seal pup and holds on. It thrashes." in s, s
+    assert "The woman and the boy carry the seal pup down the slipway between them" in s and cizilir(s) == s, s
+    bas = "A woman of thirty-four, auburn hair, wearing a slate blue dress. A studio has an oak table in the middle. Key object: the diary, a small green leather diary."
+    s = cizilir(_tur227(bas, "She opens the diary. Something slides out. It is a pressed violet, brown and thin as paper.", "She closes the diary."))
+    assert "A pressed violet slides out. She holds the pressed violet" in s, s
