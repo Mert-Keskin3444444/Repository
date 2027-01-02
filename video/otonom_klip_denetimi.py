@@ -151,7 +151,7 @@ def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = Fals
 
     kusur = []
     for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else ["kadraj"] if bas and not sirttan and _yuz_sor(c, "bas") else [],
-                *([gozle] if metin else []), *([lambda: ["bakis"] if "bakis" not in kusur and _sonu_bakiyor(c) else []] if metin and son else [])):
+                *([gozle] if metin else []), *([lambda: ["bakis"] if "bakis" not in kusur and _kisa_bakis(c, son) else []] if metin else [])):
         try:
             kusur += bak()
         except Exception as exc:
@@ -166,17 +166,24 @@ def _bakis() -> float:
     return otonom_klip_goz.son_bakis()
 
 
-# Filmin son anı ekranda kalan andır: 1 Ocak'ta (clbi6f7x) adam yalnız son 0,8 saniye kameraya baktı, klip gözünün toplamı 0,95'te kaldı (kusur 1,5)
-# ve film o bakışla bitti. Son klipte toplam bu kadarsa sonu sık karelerle bir daha sorulur; hepsinde bakıyorsa kusurdur.
-SON_BAKIS, SON_ANLAR = .6, (.9, .95, 1.0)
+# Kısa ama kesintisiz bakış: 1 Ocak'ta (clbi6f7x) adam yalnız son 0,8 saniye kameraya baktı, 2 Ocak'ta (e0r6w7s4) bitmesine bir saniye kala başını çevirip
+# gülümsedi. Klip gözünün altı anında toplam 0,95 ve 0,87'de kaldı (kusur 1,5). Toplam bu kadarsa klip 0,2 saniyede bir yeniden sorulur, art arda
+# bakılan kare sayılır. Filmin son klibinde ~0,6 saniye, ötekilerde ~1 saniye kusurdur
+KISA_BAKIS, SIK_KARE, BAKTI, ARDARDA = .6, 25, .5, {True: 3, False: 5}
 
 
-def _sonu_bakiyor(c: np.ndarray) -> bool:
-    """Klip, kişi kameraya bakarken mi bitiyor? Klip gözü bu klibe az önce bakmış olmalı."""
+def _kisa_bakis(c: np.ndarray, son: bool) -> bool:
+    """Kişi kısa süre de olsa kesintisiz kameraya mı bakıyor? Klip gözü bu klibe az önce bakmış olmalı."""
     import otonom_klip_goz as goz
-    if goz._GOZ.kapali or _bakis() < SON_BAKIS:
+    if goz._GOZ.kapali or _bakis() < KISA_BAKIS:
         return False
-    return min(goz._GOZ.sor(np.stack([c[int(a * (len(c) - 1))] for a in SON_ANLAR]), [goz.BAKIYOR])[0]) >= SON_BAKIS
+    p = goz._GOZ.sor(np.stack([c[int(a)] for a in np.linspace(0, len(c) - 1, SIK_KARE)]), [goz.BAKIYOR])[0]
+    print("[klip_denetimi] sık bakış " + " ".join(f"{x:.2f}" for x in p), flush=True)
+    en = ard = 0
+    for x in p:
+        ard = ard + 1 if x >= BAKTI else 0
+        en = max(en, ard)
+    return en >= ARDARDA[son]
 
 
 _YERI_BELLI = re.compile(r"\b(?:face stays|faces stay|keep their faces|face,) turned\b", re.I)

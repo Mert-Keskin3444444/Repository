@@ -352,13 +352,14 @@ def test_az_bakan_cizim_baska_kusur_getirirse_secilmez(olc, monkeypatch):
 
 
 @pytest.mark.parametrize("ad,toplam,sonu,tohumlar", [
-    ("parça 3/3", .95, [.9, .9, .88], [1, 1001]),              # clbi6f7x: film kameraya bakarak bitiyor
-    ("parça 3/3", .95, [.9, .9, .3], [1]),                     # bakıp işine dönmüş
-    ("parça 3/3", .32, None, [1]),                             # bakış yoksa bir daha sorulmaz
-    ("parça 2/3", .95, None, [1]),                             # kısa bakış filmin ortasında kusur değil
-    ("parça 3/13", .95, None, [1]),
+    ("parça 3/3", .95, [0] * 21 + [.9, .9, .88, .9], [1, 1001]),                       # clbi6f7x: film kameraya bakarak bitiyor
+    ("parça 3/3", .87, [0] * 19 + [.57, .74, .88, 0, 0, 0], [1, 1001]),                 # e0r6w7s4: dönüp gülümsüyor, sonra işine bakıyor
+    ("parça 3/3", .95, [0, .9, .9, 0, .9, .9, 0, .9] + [0] * 17, [1]),                 # göz kayıyor, kesintisiz değil
+    ("parça 3/3", .32, None, [1]),                                                     # bakış yoksa bir daha sorulmaz
+    ("parça 2/3", .95, [0] * 18 + [.9] * 4 + [0] * 3, [1]),                            # filmin ortasında kısa bakış kusur değil
+    ("parça 3/13", .95, [0] * 18 + [.9] * 5 + [0] * 2, [1, 1001]),                     # bir saniyelik bakış her klipte kusur
 ])
-def test_film_kameraya_bakarak_bitmez(olc, monkeypatch, ad, toplam, sonu, tohumlar):
+def test_kisa_ama_kesintisiz_bakis(olc, monkeypatch, ad, toplam, sonu, tohumlar):
     import otonom_klip_goz as goz
     sorulan, toplamlar = [], [toplam, .02]
     monkeypatch.setattr(goz, "bak", lambda c, m: (monkeypatch.setattr(goz._GOZ, "bakis", toplamlar.pop(0)), [])[1])
@@ -368,7 +369,7 @@ def test_film_kameraya_bakarak_bitmez(olc, monkeypatch, ad, toplam, sonu, tohuml
     monkeypatch.setattr(d, "denetle", lambda c: [])
     x, cagri = d.Denetim(), []
     x.en_iyi(lambda t: (cagri.append(t), (_klip(24), None))[1], 1, ad, metin="m")
-    assert cagri == tohumlar and sorulan == ([(3, [goz.BAKIYOR])] if sonu else [])
+    assert cagri == tohumlar and sorulan == ([(25, [goz.BAKIYOR])] if sonu else [])
     assert x.notlar == ([f"{ad} üretim sırasında yeniden çizildi (kişi işini bırakıp kameraya bakıyor), düzeldi"] if len(tohumlar) > 1 else []) and not x.hatalar
 
 
