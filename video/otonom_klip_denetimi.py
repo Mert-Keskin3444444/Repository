@@ -3,7 +3,7 @@
 
 Bakılanlar: klibin ortasında başka görüntüye atlama, hiç kıpırdamayan görüntü, renklerin patlaması, ekranın kararması ve sırtı dönük
 kahramanın kameraya dönüp uydurma bir yüz göstermesi, başın kadrajdan çıkıp geri gelmemesi; gören modelle
-(otonom_klip_goz) eşyanın başka şeye dönüşmesi ve kişinin işini bırakıp kameraya bakması. Sınırlar 28 Aralık'ta 25 ham klipte ve arşivdeki 9 videonun 51 sahnesinde ölçüldü:
+(otonom_klip_goz) eşyanın başka şeye dönüşmesi ve kişinin işini bırakıp kameraya bakması, kadraja ayaklık, ışık gibi çekim aleti girmesi. Sınırlar 28 Aralık'ta 25 ham klipte ve arşivdeki 9 videonun 51 sahnesinde ölçüldü:
 hiçbiri takılmıyor, videolardaki 42 sahne geçişinin hepsi atlama diye bulunuyor. El, parmak ve yüz bozukluğu burada aranmaz: onu kareleri
 çizerken otonom_denetci görür.
 
@@ -33,7 +33,7 @@ KIPIRTI = 6                 # yarım saniyede en çok değişen onda birlik alan
 KARANLIK = 5                # ortalama ışık; en karanlık gece sahnesinde 22
 ADLAR = {"atlama": "ortasında başka görüntüye atlıyor", "karanlik": "ekran kararıyor", "renk": "renkler patlıyor",
          "kadraj": "kahramanın başı kadrajdan çıkıyor", "yuz": "sırtı dönük kahraman kameraya dönüyor",
-         "esya": "elindeki eşya başka bir şeye dönüşüyor", "donuk": "görüntü hiç kıpırdamıyor", "bakis": "kişi işini bırakıp kameraya bakıyor"}      # ağırdan hafife
+         "esya": "elindeki eşya başka bir şeye dönüşüyor", "alet": "kadraja film çekim aleti giriyor", "donuk": "görüntü hiç kıpırdamıyor", "bakis": "kişi işini bırakıp kameraya bakıyor"}      # ağırdan hafife
 
 
 def gri(c: np.ndarray, n: int = 4) -> np.ndarray:
@@ -152,7 +152,7 @@ def _kusurlar(c: np.ndarray, sirttan: bool, hatalar: list[str], bas: bool = Fals
 
     kusur = []
     for bak in (lambda: denetle(c), lambda: ["yuz"] if sirttan and _yuz_sor(c) else ["kadraj"] if bas and not sirttan and _yuz_sor(c, "bas") else [],
-                *([gozle] if metin else []), *([lambda: ["bakis"] if "bakis" not in kusur and _kisa_bakis(c, son) else []] if metin else [])):
+                *([gozle] if metin else []), *([lambda: ["bakis"] if "bakis" not in kusur and _kisa_bakis(c, son) else [], lambda: ["alet"] if _alet_girdi(c, metin) else []] if metin else [])):
         try:
             kusur += bak()
         except Exception as exc:
@@ -165,6 +165,24 @@ def _bakis() -> float:
     """Az önce bakılan klipte kameraya bakışın toplamı."""
     import otonom_klip_goz
     return otonom_klip_goz.son_bakis()
+
+
+# 2 Ocak 2027, edlce93w'nin ilk klibi: yokuş çıkan adamın yanına 1,7. saniyede kamera ayaklığı girdi, ilk karede ve metinde yoktu. Soru orada 0,02'den
+# 0,84'e çıktı; bu filmin öteki sahnelerinde ve yedi filmin 63 karesinde en çok 0,03. İlk karede duran alet kareyi çizerken denetçinin işidir.
+ALET_ANLARI, ALET = (.03, .5, .75, .96), .6
+_KAMERA_SOZU = re.compile(r"\b(?:static|locked[- ]off|fixed)?\s*(?:camera|shot)?\s*locked (?:off )?on a tripod\b", re.I)
+
+
+def _alet_girdi(c: np.ndarray, metin: str) -> bool:
+    """İlk karede olmayan ayaklık, ışık ya da mikrofon klibin sonuna doğru görünüyor mu? Filmi, kamerayı anlatan metinde sorulmaz."""
+    import otonom_klip_goz as goz
+    from otonom_denetci import cekim_sorusu
+    soru = cekim_sorusu(_KAMERA_SOZU.sub(" ", metin))
+    if not soru or goz._GOZ.kapali or not os.environ.get("MERT_ANA_PYTHON") or os.environ.get("MERT_KLIP_GOZ") == "0":
+        return False
+    p = goz._GOZ.sor(np.stack([c[int(a * (len(c) - 1))] for a in ALET_ANLARI]), [soru[0][1]])[0]
+    print("[klip_denetimi] çekim aleti " + " ".join(f"{x:.2f}" for x in p), flush=True)
+    return p[0] < ALET and sum(x >= ALET for x in p[1:]) >= 2
 
 
 # Kısa ama kesintisiz bakış: 1 Ocak'ta (clbi6f7x) adam yalnız son 0,8 saniye kameraya baktı, 2 Ocak'ta (e0r6w7s4) bitmesine bir saniye kala başını çevirip
