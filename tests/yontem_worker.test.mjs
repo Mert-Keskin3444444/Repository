@@ -1949,3 +1949,11 @@ test("trafikteki korna, yanan yemek, sallanan köprü, su perisi kendi işini an
     ["köy düğününde gelin ayakkabısı", /^Gelinin bir ayağında/], ["saksıdaki çiçeği sulayan dede", /^Saksı pencere/], ["piyano çalan kız", /duvar piyanosu/], ["mars'a giden ilk insan", /^İlk insanlar Afrika/], ["güneş gözlüğü", /^Güneş saati/], ["geçmişten gelen mektup", /kablosu/], ["komşunun bahçesindeki nar ağacı", /^Komşunun dalı/],
     ["çocuğun sahiplendiği sokak köpeği", /^Hayvan çocuğu kendi/]]) assert.ok(!soz.test(konununIsi(konu) || ""), konu);
 });
+
+test("balkonda kalan kedi, kör at, robot süpürge, geçmişe açılan telefon kendi işini anlatır (85. paket)", () => {
+  for (const [konu, soz] of [["balkonda mahsur kalan kedi", /^Kedi balkonun/], ["kör atın son koşusu", /^At kör/], ["kuğunun şarkısı", /^Kuğu gölün/], ["dünyaya dönen son gemi", /^Gemi karanlıkta/], ["geçmişe telefon açan adam", /^Telefon eski/], ["kendi yaşlılığıyla karşılaşan genç", /^İkisi aynı kişidir/], ["temizlik robotunun isyanı", /^Yassı, yuvarlak/],
+    ["telefonu bir gün kapatan gençler", /^Telefonlar masada/], ["instagram için hayatını riske atan kız", /Kimse yaralanmaz/], ["sahte zengin", /^Takımı parlaktır/], ["eski cüzdandaki not", /^Cüzdan kahverengi/], ["beslenmesini paylaşan kız", /^Zil çalar/], ["siperdeki kedi", /^Siper dar/], ["iki ayaklı köpek", /^Köpeğin ön/], ["timsahın gözyaşı", /^Timsah kıyıda/],
+    ["aslanın diş fırçası", /^Fırça süpürge/], ["maymunun çaldığı telefon", /^Maymun tek hamlede/], ["kurabiye kavanozunu kıran çocuk", /^Kavanoz yüksek/], ["robotun ilk yağmuru", /^Robot kapının/], ["batık gemideki sandık", /^Batık geminin/], ["savaşta futbol oynayan askerler", /^İki siperin/]]) assert.match(konununIsi(konu) || "", soz, konu);
+  for (const [konu, soz] of [["balkondaki kedi kaldırımdaki köpeği izliyor", /^Kedi balkonun/], ["kuğu gölü balesi", /^Kuğu gölün/], ["iki çocuk ve köpek", /^Köpeğin ön/], ["timsah ve kuş", /^Timsah kıyıda/], ["salça kavanozu kırılan nine", /^Kavanoz yüksek/], ["simidini martıyla paylaşan dede", /^Zil çalar/], ["zengin adam", /^Takımı/],
+    ["geçmişten gelen telefon", /^Telefon eski/], ["bahçede futbol oynayan çocuklar", /^İki siperin/], ["kurabiye yapan nine", /^Kavanoz/], ["limandaki gizli konteyner", /^Batık/], ["ilk yağmur", /^Robot/]]) assert.ok(!soz.test(konununIsi(konu) || ""), konu);
+});

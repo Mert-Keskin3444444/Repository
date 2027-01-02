@@ -426,7 +426,7 @@ test("sarıklı çağda yetişkin erkek başı açık gezmez, yeniçeri ak keçe
 });
 
 test("84. paket: buluş filmi kendi yılında geçer, yılı konuda yazmasa da bugünün eşyası çıkar", () => {
-  for (const [konu, yil] of [["asansörün icadı", 1854], ["samuraylar kimdi", 1600], ["vikingler boynuzlu miğfer takar mıydı", 1000], ["mumyanın laneti", 1922], ["istanbul nasıl fethedildi", 1453], ["Uzaya çıkan ilk insan", 1961], ["ilk cep telefonu", null], ["ilk e-posta", 1971], ["tutankamon'un mezarı", 1922], ["konservenin icadı", 1810], ["mumun icadı", 0], ["ampulün icadı", 1879], ["ateşin keşfi", 0], ["ilk aşk", null], ["asansörde kalan adam", null]]) assert.equal(cagYili(konu), yil, konu);
+  for (const [konu, yil] of [["asansörün icadı", 1854], ["samuraylar kimdi", 1600], ["vikingler boynuzlu miğfer takar mıydı", 1000], ["mumyanın laneti", 1922], ["türkiye'nin ilk arabası", 1961], ["ilk türk filmi", 1914], ["mikrofonun icadı", 1878], ["istanbul nasıl fethedildi", 1453], ["Uzaya çıkan ilk insan", 1961], ["ilk cep telefonu", null], ["ilk e-posta", 1971], ["tutankamon'un mezarı", 1922], ["konservenin icadı", 1810], ["mumun icadı", 0], ["ampulün icadı", 1879], ["ateşin keşfi", 0], ["ilk aşk", null], ["asansörde kalan adam", null]]) assert.equal(cagYili(konu), yil, konu);
   const p = { karakter: "a young man with short brown hair, in a gray wool tunic and brown leather shoes", dunya: "A workshop with an electric lamp.", sahneler: [{ prompt: "He opens a zipped plastic bag under a light bulb." }] };
   const a = cagaUygun(p, "asansörün icadı");
   assert.doesNotMatch(JSON.stringify(a), /zipped|plastic|light bulb|electric/);

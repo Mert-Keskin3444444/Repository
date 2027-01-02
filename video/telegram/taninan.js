@@ -720,7 +720,7 @@ const bulusCagi = (konu) => {
 export const cagi = (konu) => {
   const b = bulusCagi(konu), c = bilinenCag(konu);
   const y = c && gorunumYili(c.gorunum);
-  return b && (!c || y === null || (/^1\d{3}(?!\d)/.test(b.gorunum) && Math.abs(y - b.yil) > 150)) ? b : c; // "samuraylar kimdi" cevabı 1870'i de anar: film samuray çağında kalır. Görünüşü yılla başlayan cevap (1922 kazısı) kendi yılındadır.
+  return b && (!c || y === null || (/^1\d{3}(?!\d)/.test(b.gorunum) && Math.abs(y - b.yil) > 30)) ? b : c; // "samuraylar kimdi" cevabı 1870'i de anar: film samuray çağında kalır. Görünüşü yılla başlayan cevap (1922 kazısı) kendi yılındadır.
 };
 const bilinenCag = (konu) => {
   const k = taninanOlay(konu)?.cag || kucuk(konu), bilinen = Boolean(taninanOlay(konu)), kilik = !bilinen && BUGUNKU.test(k);

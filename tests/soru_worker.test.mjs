@@ -611,3 +611,8 @@ test("84. paket: buluş ve ilk olan şey kendi gerçek tarihini anlatır, hikây
     "annemin tarihi", "köyün tarihi", "hazinenin keşfi", "bir köpeğin keşfi", "doğum tarihi", "aşk tarihi", "mumyanın uyanışı", "güneşin doğuşu", "çocuğun doğuşu", "ilk okul günü", "ilk cep telefonunu alan çocuk", "robotun ilk gözyaşı", "aya bakan kız", "atın gözyaşı", "köpeğin tarihi eser bulması", "itfaiyeci kedi", "müzede bir gece", "ilk ders", "kaykay yapan dede", "everest'e tırmanan adam", "everest'e çıkan dede", "bankada bekleyen adam"]) assert.equal(soruBilgisi(konu), null, konu);
   assert.equal(soruBilgisi("ampulü ilk kim buldu").kim, true);
 });
+
+test("85. paket: ilk yerli otomobil, ilk Türk filmi, zımba ve mikrofon kendi tarihini anlatır", () => {
+  for (const [konu, soz] of [["ilk türk otomobili", /Eskişehir/], ["devrim arabası", /benzini/], ["ilk türk filmi", /Uzkınay/], ["zımbanın icadı", /McGill/], ["mikrofonu kim buldu", /Hughes/], ["ilk mektup pulu", /1840/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+  for (const konu of ["devrim", "ilk arabam", "mikrofondan korkan çocuk", "zımbayla oynayan kedi", "ilk filmi çeken kız"]) assert.equal(soruBilgisi(konu), null, konu);
+});
