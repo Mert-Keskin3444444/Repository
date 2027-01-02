@@ -2985,6 +2985,44 @@ def test_iskenderiye_sepetinden_eksik_tomar():
     assert "pulls a papyrus scroll out of her sleeve." in son[2] and "missing" not in son[2] and "a column topples over" in son[2], son[2]
 
 
+def test_turtadan_dusen_muhurdur_aslan_kabartmadir():
+    """İskoç şatosunun mutfağı (226. tur): "Something falls out of the pie" filmin gümüş mührüdür; sosu silince "a lion comes out" gerçek aslan değil, mührün kabartmasıdır."""
+    kiz, asci = "A girl of sixteen, slender, freckled, auburn hair pinned under a cap, wearing a grey wool dress with a white apron. The kitchen of a castle in Scotland in 1542 has a huge hearth on the left, a long oak table in the middle.", "Second character: the cook, a giant woman of fifty with red arms, wearing a stained linen apron."
+    muhur = "Key object: the seal, a heavy silver seal on a ribbon."
+    son = cizilir(f"{kiz} {asci} Something falls out of the pie. The cook lays her hand on the girl's shoulder. ||| {kiz} {asci} She wipes the gravy off with her thumb, and a lion comes out, then a crown. Nobody says whose it is. The fire does all the talking. ||| {kiz} {asci} {muhur} Then the seal drops into the glove of the cook.").split(" ||| ")
+    assert "The seal falls out of the pie." in son[0] and muhur in son[0], son[0]
+    assert "gravy off the seal" in son[1] and "an engraved lion appears on it, then a crown." in son[1] and muhur in son[1] and "Nobody" not in son[1] and "talking" not in son[1], son[1]
+
+
+def test_teleskopta_bulunan_defter_degildir():
+    """Gözlemevi (226. tur): "There it is" diyen gökbilimci defterini bulmuş sayılıyordu; kaybolan eşya yoksa teleskoba bakılır."""
+    kadin, defter = "A woman of thirty-seven, lean, olive skin, dark hair in a bun, wearing a white lab coat over a blue dress. An observatory dome has a great brass telescope in the middle, a star chart on the left.", "Key object: the notebook, a worn green notebook full of numbers."
+    son = cizilir(f"{kadin} {defter} She climbs the ladder with the notebook between her teeth. ||| {kadin} There it is. Small, a little to the left of where everybody said. She writes down the number. ||| {kadin} {defter} She tears the old page out of the notebook, very quietly, so as not to frighten it away.").split(" ||| ")
+    assert "looks into the eyepiece of the telescope" in son[1] and "There is" not in son[1] and "everybody" not in son[1], son[1]
+    assert "frighten" not in son[2], son[2]
+
+
+def test_buzdaki_ayak_kugunun_kayan_dikilitastir():
+    """Donmuş kanal ve Asvan (226. tur): "the foot comes up" kuğunun ayağıdır; "It slides" kızaktaki dikilitaştır, tarifi sahneye girmiyordu."""
+    oglan, kugu = "A boy of nine, small, pale, blond hair, wearing a grey duffle coat and green rubber boots. A frozen canal in Amsterdam has narrow brick houses on the left, a moored houseboat in the middle.", "Second character: the swan, a large white swan."
+    son = cizilir(f"{oglan} {kugu} The ice has taken the swan by one foot during the night. ||| {oglan} {kugu} He pours warm tea on the ice. Then the foot comes up, black and wet. The swan stretches. ||| {oglan} {kugu} The swan walks off across the ice. He lets it.").split(" ||| ")
+    assert "One foot of the swan is frozen fast in the ice" in son[0], son[0]
+    assert "the swan's foot comes up" in son[1] and "lets it" not in son[2], son
+    adam, tas = "A man of thirty, big, black skin, shaved head, wearing a white linen kilt and a broad bead collar. A river landing at Aswan in 1400 BC has granite blocks on the left, a wooden barge in the middle.", "Key object: the obelisk, a long rose granite obelisk on a sledge."
+    kiz = "Second character: the girl, a girl of seven with a side braid, wearing a plain linen dress."
+    son = cizilir(f"{adam} {tas} The obelisk does not want to leave. ||| {adam} {kiz} The girl empties a jar of water onto the sand. ||| {adam} {kiz} It slides. The girl sits on the tip and waves.").split(" ||| ")
+    assert "The obelisk stands still." in son[0] and "The obelisk slides." in son[2] and tas in son[2], son
+
+
+def test_cignenen_fotografta_sakal_cikmaz():
+    """Marakeş'te keçi (226. tur): çiğnenen pasaport fotoğrafı "now has a beard" diye kadına sakal çizdiriyordu; yırtılan, keçi değil faturadır."""
+    kadin, keci = "A woman of twenty-eight, tall, black skin, short natural hair, wearing a red windbreaker, black leggings, and white running shoes. A street in Marrakech has brass lamps on the right, a clay arch at the end.", "Second character: the goat, a brown goat with one broken horn."
+    pasaport = "Key object: the passport, a dark red passport with a gold stamp."
+    son = cizilir(f"{kadin} {keci} {pasaport} The goat looks up with the passport in its mouth. ||| {kadin} {keci} She runs after the goat with her arms out. ||| {kadin} {keci} Her photo has been chewed at one corner and now has a beard. She writes a bill, looks at the goat, and tears it up.").split(" ||| ")
+    assert "Her photo in the passport has been chewed at one corner." in son[2] and "beard" not in son[2] and pasaport in son[2], son[2]
+    assert "tears the bill up" in son[2], son[2]
+
+
 def test_yufkanin_son_hali_cizilir_pirinc_parsin_kulagi():
     nine, oklava = "An old woman of eighty, white headscarf, wearing a flowered vest, baggy blue trousers and black shoes. A village courtyard has a clay oven on the left, a mulberry tree on the right.", "Key object: the rolling pin, a long thin wooden rolling pin."
     son = cizilir(f"{nine} The dough was a ball. Now it is a moon. Now it is a sheet so thin that the grain of the table shows through it. ||| {nine} {oklava} She lays it on the hot iron. Brown islands rise and burst. She flips it with the tip of the rolling pin. ||| {nine} She tears it in two.").split(" ||| ")
@@ -2999,3 +3037,63 @@ def test_yufkanin_son_hali_cizilir_pirinc_parsin_kulagi():
     son = cizilir(f"{kiz} {usta} The metal has the color of the sun. ||| {kiz} {usta} The king does not like to wait. The caster breaks the mold, and under the black crust an ear appears. ||| {kiz} {usta} {pars} She rubs the back with sand. The leopard shows its teeth.").split(" ||| ")
     assert "king" not in son[1] and "a brass ear of the leopard appears" in son[1] and pars in son[1], son[1]
     assert "rubs the back of the brass leopard" in son[2], son[2]
+
+
+def _tur227(bas, *olaylar):
+    return " ||| ".join(f"{bas} {o} Medium wide shot, the full subject in the frame." for o in olaylar)
+
+
+def test_kopruden_gecmeyen_yakin_boynuzu_ve_nefesi():
+    """"which is a horn" elde kopuk boynuz, "breathes out" adamın inen omuzları oluyordu (Nepal, 227. tur)."""
+    from otonom_kareler import benzetmesiz
+    bas = ("A man of thirty-four, tan skin, short black beard, wearing an orange rain jacket. A rope bridge in Nepal has a wooden hut on the far side. Second character: the porter, a small woman of forty-five, "
+           "wearing a purple wool shawl. Third character: the yak, a huge black yak with a red tassel on one horn.")
+    s = cizilir(_tur227(bas, "Halfway across, the yak has changed its mind. The bridge swings, and he holds on to the only thing within reach, which is a horn.",
+                        "The yak puts its nose in his hood and breathes out, and he disappears in the cloud."))
+    assert "the yak stands still" in s and "holds on to the yak's horn" in s
+    assert "breathes out a cloud of white steam around him" in benzetmesiz(s) and "lowers his shoulders" not in s
+
+
+def test_ejderha_basi_geminin_yerine_tasinir():
+    """"The ship has no face yet. The shipbuilder carries it": kucakta gemi taşınıyordu (Viking limanı, 227. tur)."""
+    bas = ("A man of forty-two, ruddy skin, red beard, wearing a blue wool cloak. A Viking harbour in Norway has a long dragon ship on the left. Second character: the shipbuilder, an old woman of seventy with tar-black hands, "
+           "wearing a leather apron. Third character: the son, a boy of eight with straw-blond hair, wearing a grey tunic.")
+    anahtar = "Key object: the dragon head, a carved oak dragon head with open jaws."
+    s = cizilir(_tur227(bas, f"{anahtar} The ship has no face yet. The shipbuilder carries it along the pier in her arms, and the boy walks backwards in front of it, making teeth.",
+                        "He lifts it onto the stem with a grunt. It looks left. The old woman spits, hits it once with the flat of her hand, and now it looks at the sea.",
+                        "The boy puts his fist into the jaws and counts his fingers. The red beard laughs until the whole pier shakes."))
+    assert "carries the dragon head along the pier" in s and "lifts the dragon head onto the stem" in s and "The dragon head faces left" in s and "now it faces the sea" in s
+    assert "the jaws of the dragon head" in s and "red beard laughs" not in s and "pier shakes" not in s and "with bared teeth" in s
+
+
+def test_saatin_dislisi_insan_disi_degildir():
+    """"a tooth finds its neighbour" insan dişi, "the bird hits him" gerçek kuş çiziyordu (saatçi, 227. tur)."""
+    bas = "A man of seventy-four, pale wrinkled skin, white hair, wearing a brown cardigan. A clock repair shop has wall clocks on the left, a workbench in the middle."
+    anahtar = "Key object: the cuckoo clock, a small carved wooden cuckoo clock."
+    s = cizilir(_tur227(bas, f"{anahtar} The cuckoo has not come out since the spring. He looks in, and something looks out at him that is only dust.",
+                        "He counts, he holds his breath longer than a man of his age should. Somewhere inside, a tooth finds its neighbour.", "Then the door flies open and the bird hits him on the nose."))
+    assert "door of the cuckoo clock is shut" in s and "there is only dust inside" in s and "Inside the cuckoo clock, a tiny brass gear clicks into place" in s
+    assert "bird" not in s and "tooth" not in s and "of his age should" not in s and s.count(anahtar) >= 2
+
+
+def test_testinin_boynu_ve_sirttaki_sepet():
+    """"The neck leans, folds" kadının boynu, "only the basket can be seen ... by itself" uçan sepet oluyordu (çömlekçi, çay bahçesi, 227. tur)."""
+    bas = "A woman of forty-four, brown skin, black hair, wearing a grey apron. A pottery studio has a potter's wheel in the middle, a brick kiln on the right."
+    s = cizilir(_tur227(bas, "Key object: the jug, a tall clay jug with a narrow neck. She presses with one thumb, and it has a waist.", "Too thin. She sees it a second before it happens. The neck leans, folds, sits down on its own shoulder.",
+                        "Then she takes the wire, cuts it off the wheel as it is, crooked, and carries it to the kiln."))
+    assert "the clay narrows in the middle" in s and "The neck of the jug leans" in s and "cuts the jug off the wheel, still crooked" in s and "Too thin" not in s and "before it happens" not in s
+    bas = "A woman of eighty, silver braid, wearing a black headscarf and a long dark skirt. A mountain terrace has rows of tea bushes in the middle."
+    s = cizilir(_tur227(bas, "Key object: the basket, a tall wicker back basket. She picks two leaves and a bud, and throws them over her shoulder without looking.",
+                        "Now only the basket can be seen, going along above the bushes by itself.", "She sets the basket down at the door and nods at the valley, which is not there."))
+    assert "over her shoulder into the basket on her back" in s and "She walks along between the bushes with the basket on her back" in s and "by itself" not in s and "not there" not in s
+
+
+def test_kutuyla_dans_ve_hamamdaki_halkalar():
+    """Tek kişilik filmde "the two of them dance" kutuyla sallanmaktır; "watches the rings" suya bakmaktır (227. tur)."""
+    bas = "A young man of nineteen, black skin, short twists, wearing a green delivery jacket and a red cap. A stairwell has stone steps in the middle."
+    s = cizilir(_tur227(bas, "Key object: the cake box, a square white cake box with a blue ribbon. The box slides, he bends, it slides back, and for a moment the two of them dance.",
+                        "At the last door he straightens his cap and the ribbon and his face, in that order."))
+    assert "he sways with the cake box" in s and "two of them" not in s and "in that order" not in s and "his face" not in s
+    bas = "A woman of thirty-three, olive skin, black hair in a low knot, wearing a white stola. A bathhouse in Pompeii has a marble basin in the middle."
+    s = cizilir(_tur227(bas, "Rings run across the water, and nobody has thrown anything in. She holds still and watches the rings.", "Through the window, above the mountain, stands a tree of smoke."))
+    assert "Ripples run across the water." in s and "watches the ripples" in s and "rises a tall column of smoke" in s
