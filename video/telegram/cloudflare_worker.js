@@ -2078,7 +2078,7 @@ const NEYIN_BICIMI = K.i`\b(?:figure|figurine|statuette|statue|model|carving|min
 // "It lies open across her knees", "She tucks it under her chin, lifts the bow", "Out of the kiln it comes": sahne "it" ile açılıyorsa önceki sahnelerin eşyası odur. Filmde insan olmayan bir canlı varsa söz onun da olabilir.
 const IT_ILE_ACILAN = K.i`^(?:It\s+(?:lies|sits|rests|stands|glows|opens|hangs|gleams|shines|fits|spins|swings|falls|breaks|cracks)\b|(?:She|He|They)\s+(?:\w+ly\s+)?(?:tucks|lifts|holds|opens|closes|turns|presses|carries|sets|lays|places|puts|raises|winds|wipes|polishes|hugs|clutches|grips|picks|pulls|slides|unwraps|wraps|shakes|tilts|hands|passes|hangs|hides)\s+it\b|Out\s+of\s+the\s+[\w-]+\s+it\s+(?:comes|slides)\b)`;
 // "She lifts a small lace collar out of it" içinden bir şey çıkan sandıktır.
-const CALIYOR = K.i`\b(?:she|he|they)\s+(?:\w+ly\s+)?plays?(?=\s*(?:[,.;!?]|$)|\s+(?:and|on|until|while|as|one\s+(?:long\s+)?note|a\s+(?:slow\s+|soft\s+|sad\s+)?(?:tune|melody|song))\b)`;
+const CALIYOR = K.i`\b(?:she|he|they)\s+(?:\w+ly\s+)?plays?(?=\s*(?:[,.;!?]|$)|\s+(?:and|on|until|while|as|one\s+(?:long\s+)?note|a\s+(?:slow\s+|soft\s+|sad\s+)?(?:tune|melody|song)(?!\s+(?:on|from|through)\s+(?:the|his|her|an?)\s+(?:[\w-]+\s+)?(?:radio|phone|record|gramophone|stereo|television|tv|cassette)))\b)`;
 const KAP_ADI = K.i`\b(?:chest|trunk|box|basket|bag|suitcase|drawer|jar|pouch|sack|crate|casket|case|backpack|satchel|envelope)$`;
 const ICINDEN_CIKAR = K.i`\b(?:lifts?|takes?|pulls?|draws?|puts?|places?|lays?|drops?|slips?)\s+(?:an?|the|his|her|one|two)\s+(?:(?!(?:drawer|box|bag|basket|oven|cupboard|pocket|chest|trunk|jar)\b)[\w-]+\s+){1,5}?(?:out\s+of|into|inside|from)\s+it\b`;
 const esyaSozleri = (ad, tarif, baska) => {
