@@ -481,6 +481,8 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\b(?:A|The)\s+(streetlight|street\s+lamp|headlight|lighthouse)\s+(slides|sweeps|passes|glides|flashes|flickers|moves)\s+(across|over)\s+((?:his|her|their|the)\s+(?:[\w-]+\s+)?[\w-]+)(?:\s+and\s+(?:is|are)\s+gone)?(?=[,.;])", r"The light of a \1 outside \2 \3 \4"),
     # "The child marches through first with her claws raised" (kaplan davulu, 212. tur): çocuğa pençe çiziliyordu
     (r"\b([Tt]he\s+(?:little\s+|small\s+)?(?:child|girl|boy|kid|man|woman|toddler)\b[^.;]*?\bwith\s+(?:his|her))\s+claws\s+(?:raised|up|out)\b", r"\1 hands raised like claws"),
+    # "The sailor begins to laugh, then she does too" (eczacı, 213. tur): kadının ne yaptığı karede görünmüyordu
+    (r"\b((?:begins|starts)\s+to\s+(laugh|smile|cry|sing|dance|clap|run)\b[^.;]*?,\s+(?:and\s+)?then\s+(?:she|he|the\s+[a-z]+))\s+does,?\s+too\b", r"\1 \2s too"),
     # "He lifts the razor to his own cheek ... A bead of foam slides down" (berber, 212. tur): köpüksüz kuru yanak çiziliyordu
     (r"\b(the\s+(?:straight\s+)?razor\s+to\s+his\s+(?:own\s+)?(?:cheek|chin|jaw|throat))\b(?=[,.;])(?![^.]*\bfoam\b)", r"\1 covered in white shaving foam"),
     (r"\b(shaves\s+(?![^.;]*\bfoam\b)(?:a|one|another)\s+(?:[a-z]+\s+)?(?:line|stripe|path|strip)\b[^.,;]*)(?=[.;])", r"\1 through the white shaving foam on his face"),

@@ -900,8 +900,8 @@ def test_mozaikci_ve_londra_polisi_kendi_adiyla(bas, yanlar, ilk, olay, beklenen
 
 @pytest.mark.parametrize("esya, ilk, olay, beklenen", [
     ("the parcel, a flat parcel in brown paper tied with blue string.", "She carries the parcel.", "She unties the blue string.", "the blue string of the parcel"),
-    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "She hides the broken leg behind her back.", "the broken leg of the horse"),
-    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "The foal stands a little crooked.", "The horse stands a little crooked."),
+    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "She hides the broken leg behind her back.", "the broken leg of the glass horse"),
+    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "The foal stands a little crooked.", "The glass horse stands a little crooked."),
     ("the plant, a tiny green bean plant in a glass jar.", "She carries the plant.", "She holds the sprout up to the sun.", "She holds the plant up to the sun."),
     ("the plant, a tiny green bean plant in a glass jar.", "She carries the plant.", "She stops the glass with her boot.", "She stops the plant in its glass jar with her boot."),
 ])
@@ -2304,7 +2304,7 @@ def test_konusu_gemi_olan_cumleden_sonra_kaldirilan_gemidir():
     bas = "A boy of eight, messy blond hair, wearing a striped sweater and yellow rubber boots. A wet backyard with a large apple tree."
     gemi = "Key object: the boat, a small paper boat folded from a newspaper."
     son = cizilir(f"{bas} {gemi} He lowers the boat into a puddle. ||| {bas} {gemi} The boat stops against a fallen apple, its paper growing soft. He lifts it out with both palms.").split(" ||| ")[1]
-    assert "He lifts the boat out with both palms" in son, son
+    assert "He lifts the paper boat out with both palms" in son, son
 
 
 def test_elde_tutulan_saat_masada_yatmaz():
@@ -2454,3 +2454,23 @@ def test_kuregin_agzi_bicak_gitarin_sapi_boyun_degildir(esya, olay, olan):
     bas = "A man in his forties, heavy build, black mustache, wearing a white jacket and dark trousers. A cramped kitchen, a brick oven on the left, a steel counter in the middle."
     metin = cizilir(f"{bas} Key object: {esya}. {olay} Medium shot. ||| {bas} He smiles. Medium shot.")
     assert olan in metin and cizilir(metin) == metin, metin
+
+
+@pytest.mark.parametrize("esya, olaylar, olan", [
+    ("the bicycle, a child's blue bicycle with a bent front wheel", ["He leans the bicycle on the wall.", "He braces the wheel between his knees and hauls on the rim."], "braces the bicycle wheel between"),
+    ("the flashlight, a chunky orange flashlight", ["He lifts the flashlight.", "He unscrews the end and shakes out the batteries."], "unscrews the end of the flashlight"),
+    ("the mortar, a heavy stone mortar with a chipped rim", ["He lifts the mortar.", "The stone bowl slides to the edge of the counter."], "The mortar slides to the edge")])
+def test_bisikletin_tekeri_fenerin_ucu_havanin_cani(esya, olaylar, olan):
+    """213. tur: kucağına araba lastiği, elinde belirsiz bir uç, tezgâhta çorba kâsesi çiziliyordu."""
+    bas = "A man in his thirties, broad, dark skin, shaved head, full black beard, wearing a heather grey hoodie and black jeans. A brick garage, a cluttered workbench on the right, a bare bulb above."
+    metin = cizilir(f"{bas} Key object: {esya}. {olaylar[0]} Medium shot. ||| {bas} {olaylar[1]} Medium shot.")
+    assert olan in metin.split(" ||| ")[1] and cizilir(metin) == metin, metin
+
+
+def test_meydandaki_heykel_canli_degildir():
+    """"a stone statue of a mermaid on the left ... The girl crouches behind the mermaid's tail" (liman, 213. tur): meydana canlı bir denizkızı çiziliyordu."""
+    bas = "A man in his sixties, wiry, short silver beard, wearing a red flat cap, a white shirt, and dark blue trousers. A harbor square, a stone statue of a mermaid on the left, stacked traps on the right."
+    metin = cizilir(f"{bas} He crouches behind the mermaid's tail. Medium shot. ||| {bas} He climbs up and hugs the mermaid. Medium shot. ||| {bas} He sits down. Medium shot.").split(" ||| ")
+    assert "behind the mermaid statue's tail" in metin[0] and "hugs the mermaid statue" in metin[1], metin
+    kiz = "Second character: the mermaid, a young mermaid with a green tail and long red hair."
+    assert "mermaid statue" not in cizilir(f"{bas} {kiz} He waves at the mermaid. Medium shot. ||| {bas} He sits down. Medium shot.")

@@ -2562,6 +2562,37 @@ def yaniltan_parca(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+def tekeri_kimin(metin: str) -> str:
+    """"He braces the wheel between his knees" (bisiklet ustası, 213. tur): bisiklet o sahnede anılmayınca kucağına araba lastiği çiziliyordu. Bisikletin tarifi yazılmaz, yoksa bütün bisiklet kucağına girer."""
+    sahneler, _, ortak = _filmi(metin)
+    _, ad = _tek_ana_esya(sahneler)
+    if not ad or not (m := re.search(r"\b(bicycle|bike|tricycle|cart|wagon|wheelbarrow|motorcycle)$", ad, re.I)):
+        return metin
+    for c in sahneler:
+        olaylar = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not x.startswith("Key object:")]
+        if not re.search(rf"\b{m[1]}\b", " ".join(c[n] for n in olaylar), re.I) and (n := next((n for n in olaylar if re.search(r"\bthe\s+(?:[a-z]+\s+)?wheel\b", c[n])), -1)) >= 0:
+            c[n] = re.sub(r"\b(the\s+(?:(?!(?:steering|spinning|potter|water|ferris|ship|cart|car|front|of)\b)[a-z]+\s+)?)wheel\b(?!\s+of\b|['’-])", rf"\1{m[1].lower()} wheel", c[n], count=1)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+# "a stone statue of a mermaid on the left ... The girl crouches behind the mermaid's tail" (liman, 213. tur): meydana canlı bir denizkızı çiziliyordu
+_MEYDAN_HEYKELI = re.compile(r"\b(?:statue|sculpture|fountain|figure)\s+(?:of|shaped\s+like)\s+an?\s+(?:[\w-]+\s+){0,2}?([a-z]+)(?=\s+(?:on|at|in|with|holding|above|beside|near)\b|\s*[.,])", re.I)
+
+
+def meydandaki_heykel(metin: str) -> str:
+    sahneler, yanlar, ortak = _filmi(metin)
+    dunya = " ".join(x for x in ortak if x != sahneler[0][0] and not x.startswith("Key object:"))
+    oteki = " ".join([sahneler[0][0], *map(str, yanlar), *map(str, yanlar.values() if isinstance(yanlar, dict) else ()), *(x for c in sahneler for x in c if x.startswith("Key object:"))])
+    for kim in {m[1].lower() for m in _MEYDAN_HEYKELI.finditer(dunya)}:
+        if re.search(rf"\b{kim}\b", oteki, re.I) or re.search(rf"\b(?:an?|another|real|living)\s+(?:[\w-]+\s+)?{kim}\b", " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak)), re.I):
+            continue
+        for c in sahneler:
+            for n, x in enumerate(c):
+                if _olay_mi(x, ortak):
+                    c[n] = re.sub(rf"\b(the\s+(?:(?!(?:statue|stone|bronze|marble)\b)[a-z]+\s+)?{kim})\b(?!\s+(?:statue|fountain|sculpture)\b)(?=['’]s\b|\s|[.,;!?])", r"\1 statue", x, flags=re.I)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 _KAPLI_ESYA = r"chest|box|bag|case|trunk|suitcase|basket|jar|drawer|envelope|sack|pouch|crate|hatbox|satchel|backpack|briefcase|casket|tin|handbag|purse|parcel|package"
 _ICINDEN_ALIR = re.compile(r"\b(takes|pulls|lifts|draws|brings|fishes|digs)\s+out\s+((?:an?|the|one|two|his|her)\s+(?:(?!(?:of|from)\b)[\w-]+\s+){0,3}?(?!(?:of|from|and)\b)[\w-]+)(?=\s+and\b|\s*[.,;])", re.I)
 

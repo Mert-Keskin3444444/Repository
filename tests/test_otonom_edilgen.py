@@ -1019,6 +1019,7 @@ def test_coban_degnegi_ve_benzetmedeki_cocuk_kisi_sorusunu_dusurmez():
     assert k.benzetmesiz("The fish hangs level as if swimming.") == "The fish hangs level as if swimming."
     # "her thumb settling into the groove as if it had always been there" (merdane, 211. tur): geçmiş karede görünmez
     assert k.benzetmesiz("Her thumb settles into the groove as if it had always been there.") == "Her thumb settles into the groove."
+    assert k.benzetmesiz("She strokes the wood like a cat's head.") == "She strokes the wood."          # 213. tur
     film = cizilir(f"{kiz} Nobody can see the end of the path. She walks on. Wide shot, side view, static. ||| {kiz} She kneels. Wide shot, side view, static.")
     assert "Nobody" not in film and "She walks on." in film
 
@@ -1517,6 +1518,7 @@ def test_basinc_ibresi_dikis_ignesi_degildir():
     ("A streetlight slides across her face and is gone.", "The light of a streetlight outside slides across her face."),
     ("The child marches through first with her claws raised.", "The child marches through first with her hands raised like claws."),
     ("He lifts the razor to his own cheek, and his hand trembles.", "He lifts the razor to his own cheek covered in white shaving foam, and his hand trembles."),
+    ("The clown begins to laugh, then he does too.", "The clown begins to laugh, then he laughs too."),
     ("He shaves one clean line from ear to jaw.", "He shaves one clean line from ear to jaw through the white shaving foam on his face.")])
 def test_kayan_isik_pence_ve_kopuk_cizilebilir_yazilir(olay, olan):
     """212. tur: sokak lambası otobüsün içine, çocuğa pençe, tıraşta köpüksüz yanak çiziliyordu."""

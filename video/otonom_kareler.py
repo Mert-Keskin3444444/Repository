@@ -747,7 +747,7 @@ _KISI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!
 
 # "with the mallet over his shoulder like a soldier's musket" (tersanedeki çocuk, 2 Ocak): asker çiziliyor, kişi ve el soruları düşüyordu
 _KISININ_ESYASI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\bshaped)(?<!\bsounds),?\s+(?:just\s+|almost\s+)?like\s+(?:an?|the)\s+(?:[a-z]+\s+)?(?:soldier|king|queen|knight|general|conductor|priest|sailor|pirate|hunter|warrior|ghost|mother|father|"
-                             r"giant|dancer|surgeon|doctor|thief|bride|magician|wizard|witch|drummer|shepherd|boxer|cowboy|monk|sultan|emperor)['’]s\s+(?:[a-z]+\s+)?[a-z]+(?=\s*[,.;!]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
+                             r"giant|dancer|surgeon|doctor|thief|bride|magician|wizard|witch|drummer|shepherd|boxer|cowboy|monk|sultan|emperor|cat|dog|puppy|kitten|horse|baby|child|bird|lion|lamb|snake)['’]s\s+(?:[a-z]+\s+)?[a-z]+(?=\s*[,.;!]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
 
 
 # "The gap between the houses is wider than a man" (damdan dama atlayan genç, 2 Ocak): ölçü diye anılan kişi başkası sanılıyor, kişi ve el soruları düşüyordu
