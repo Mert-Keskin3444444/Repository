@@ -1713,3 +1713,13 @@ test("hafızasını yitiren eşten cadı sanılan şifacıya: dördüncü liste 
   ]) assert.match(yontemBilgisi(konu) || "", iz, konu);
   for (const konu of ["kedi evi", "köpek annesi", "aynı yol", "parkta iki çocuk", "eşeğe ters binen adam", "köpeğin sahibini kurtardığı an"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
 });
+
+test("tek sözcüklük konu kendi dünyasını bulur: ay güneşi, saray kaleyi, kılıç şövalyeyi almaz (73. paket)", () => {
+  for (const [konu, iz] of [
+    ["ay", /gri, tozlu ve çukur/], ["dünya", /^Dünya karanlıkta/], ["güneş", /^Güneş yakından/], ["ev", /boy çizgileri/], ["yol", /kağnı/], ["saray", /mermer sütun/], ["kale", /^Duvarlar kalın/],
+    ["dağ", /^Dağ üç kuşaktır/], ["dağa tırmanan adam", /^Tırmanan/], ["kılıç", /^Kılıcın çelik/], ["şövalye", /^Şövalye/], ["sporcu", /^Koşu pistinde/], ["turist", /hasır şapka/], ["turist rehberi", /^Rehber grubun/],
+    ["yaralanan sporcu", /^Yerde oturan dizini/], ["bebek bekleyen aile", /beşiğin tahtalarını/], ["yangın tatbikatı", /^Zil uzun/], ["altın şehir", /basamaklı taş yapılar/], ["geçmişe gidip kendini uyaran adam", /^Aynı kişi iki yaşta/],
+    ["yalan söyleyemeyen adam", /onu ele verir/], ["ay'ın bekçisi", /^Yaşlı bekçi/], ["denizin kalbi", /^Derin mavinin/], ["çocuğuna verdiği sözü unutan baba", /^Bekleyen kişi/], ["kız kardeşinin defterini gizlice okuyor", /^Kapı aralıktır/],
+  ]) assert.match(yontemBilgisi(konu) || "", iz, konu);
+  for (const konu of ["ay ışığı", "altın çocuk", "siyah altın", "babasının sözünü dinlemeyen kız", "şarkının sözünü unutan şarkıcı", "sporcu kız", "geçmişini arayan adam"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
+});

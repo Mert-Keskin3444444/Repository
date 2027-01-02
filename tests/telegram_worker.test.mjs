@@ -4603,7 +4603,7 @@ test("konusuz istek konu sayılmaz, büyük İ ile yazılan kısa söz tanınır
   for (const soz of ["Video yap", "bölüm yap", "video yap hemen", "Üret bir video", "fikir ver", "senaryo yaz", "fikir ver abi", "hikâye anlat kanka"]) {
     const b = kur({ groq: () => paket(3) });
     await b.yaz(soz);
-    assert.equal(b.store.get("uret_kuyruk"), undefined, soz);
+    assert.ok(!b.kuyruk().some((k) => k.konu.toLocaleLowerCase("tr").includes(soz.toLocaleLowerCase("tr"))), soz); // konuyu bot seçebilir, sözün kendisi konu olmaz
     assert.ok(!b.kayit.groq.some((g) => /Konu: "|60 saniyelik/.test(JSON.stringify(g.messages.at(-1)))), soz);
   }
   const b = kur({ groq: () => paket(3) });

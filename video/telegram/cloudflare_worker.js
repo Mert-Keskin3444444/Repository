@@ -35,6 +35,8 @@ import { YONTEM_IZI, gercekHayvani, olayBilgisi, konununIsi } from "./yontem.js"
 import { ikinciUnlu, TANINAN_IZI, cagDisiSoz, cagaUygun, cagaUygunHikaye, cagGorunumu, cagSatiri, gizliGorunen, gizliKisi, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "./taninan.js";
 import { kapakImlasi, duzgunYaz, ekUyumu, harfFazlasi, karaDelik, soruIsareti, YAZIM_IZI } from "./yazim.js";
 import { deyimGoruntu, deyimSatiri, soyutSatiri, soyutlar, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
+import { kurSorusu } from "./kur.js";
+import { sade as soruSadesi } from "./soru_kalibi.js";
 import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soylenmeyenAd, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, kurbanlik, sacmaKonu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
@@ -7528,7 +7530,7 @@ function detectNaturalIntent(text) {
   if (t.split(" ").some((k) => /..s[iu]n(?:lar|ler)?$/.test(k) && !/^(?:m[iu]s[iu]n|nasilsin|degilsin|\w*[aeiou]\w+[aeiou]rs[iu]n|\w+yorsun)$/.test(k))) return null;
   if (t.split(" ").every((k) => BILGI_SOZU.test(k))) {
     if (/\bpara\w* kazan(?!an)|\bkazanc/.test(t)) return "/kazanc";
-    if (/\b(bakiy(?!i?m\b|o)\w*|bky|para(?:m|miz)?|dolar|cuzdan|kredi|hesap)\b/.test(t) && !/\bsaatlik\b|\b(?:gpu|h100|ekran karti?)\b.*\bkac dolar\b/.test(t)) return "/bakiye";
+    if (!kurSorusu(text, soruSadesi) && /\b(bakiy(?!i?m\b|o)\w*|bky|para(?:m|miz)?|dolar|cuzdan|kredi|hesap)\b/.test(t) && !/\bsaatlik\b|\b(?:gpu|h100|ekran karti?)\b.*\bkac dolar\b/.test(t)) return "/bakiye";
     if (/\b(depol|disk|dsk|hafiz|volum|alan|gb)\b/.test(t)) return "/depolama";
     if (/\b(gpu|ekran\s*kart|fiyat|fyt|ucret|kac\s*dolar|saatlik)\b/.test(t) && !/^(?:gpu|ekran\s*karti?)\s+(?:ne|nedir|ne\s+demek|ne\s+ise\s+yar\w*)$/.test(t)) return "/gpulist"; // anlamını soran fiyat ekranı istemiyor
     if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
