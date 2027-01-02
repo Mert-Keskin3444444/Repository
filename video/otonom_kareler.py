@@ -2376,7 +2376,7 @@ _MESLEK_ESI = [x.split() for x in ("ballerina dancer", "chef cook", "doctor phys
                                    "lord aristocrat", "warrior fighter samurai swordsman", 
                                    "gladiator fighter warrior", "guard sentry watchman guardsman soldier warrior", "architect builder", "slave rower oarsman prisoner captive", "messenger runner courier",
                                    "leader caravaneer caravanner guide",
-                                   "monk friar scribe brother churchman clergyman cleric novice", "overseer foreman supervisor official", "butler servant valet footman",
+                                   "monk friar abbot scribe brother churchman clergyman cleric novice", "overseer foreman supervisor official", "butler servant valet footman",
                                    "abbot churchman clergyman", "potter artisan craftsman", "merchant trader dealer", "trader merchant dealer", "master craftsman builder", "maker craftsman artisan craftswoman artist",
                                    "singer vocalist performer songstress diva", "fisherman angler sailor seaman", "shepherd herdsman",
                                    "teacher professor coach instructor", "boxer fighter champ champion veteran pugilist",
@@ -5388,12 +5388,41 @@ def biten_yapi(bas: str, ozel: str) -> str:
     return bas
 
 
+# "He tears the dough in two and shapes one half into a small braided loaf. He wipes his eyes with the back of his wrist" (fırıncı, 2 Ocak): iki iş aynı karede çizilince adamın üç eli oldu; ikinci cümle
+# çıkınca aynı tohumda iki el ve yüzün tamamı geldi. İlk kare ilk işin anıdır, yüze giden eli klip gösterir.
+_YUZ_YERI = r"(?:eyes?|face|brow|forehead|nose|cheeks?|mouth|lips|chin|head|beard|mo?ustache|neck|temples?|ears?|hair|glasses)"
+_YUZE_EL = re.compile(rf"^(?:(?:Then|Now|Finally|And|Slowly|At\s+last),?\s+)?(?P<kim>He|She|The\s[^,.;]{{2,40}}?)\s+(?:\w+ly\s+)?(?:(?:wipes|rubs|covers|scratches|dries|shields|pinches|mops|dabs|hides|touches|strokes|cleans)\s+(?:(?:the\s+)?(?:sweat|tears?|"
+                      rf"flour|dust|snow|rain|mud|soot|grease|dirt|blood|paint)\s+(?:from|off)\s+)?(?:his|her)\s+(?:own\s+)?(?:[\w-]+\s+)?{_YUZ_YERI}\b|(?:runs|puts|presses|raises|lifts|lays|claps|holds)\s+(?:a|one|his|her|both)\s+(?:[\w-]+\s+)?"
+                      rf"hands?\s+(?:to|over|through|on|across|against|in\s+front\s+of)\s+(?:his|her)\s+(?:[\w-]+\s+)?{_YUZ_YERI}\b|pushes\s+(?:his|her)\s+(?:[\w-]+\s+)?glasses\s+(?:up|back))", re.I)
+_ELLE_IS = re.compile(r"^(?:[^,.;]{0,40},\s+)?(?P<kim>He|She|The\s[^,.;]{2,40}?)\s+(?:\w+ly\s+)?(?:tears|kneads|shapes|folds|unfolds|sews|stitches|carves|cuts|slices|peels|chops|ties|unties|knots|weaves|braids|digs|plants|paints|polishes|sands|files|saws|"
+                      r"hammers|screws|unscrews|glues|stirs|rolls|wraps|unwraps|lifts|carries|holds|hauls|pulls|pushes|rows|drags|turns|opens|closes|winds|pours|fills|assembles|builds|squeezes|wrings|scrubs|washes|presses|grinds|plays|writes|draws|types|"
+                      r"cradles|hugs|grips|grabs)\s+(?!back\b|away\b|around\b|over\b|off\b)(?:both\s+|a\s+|an\s+|the\s+|his\s+|her\s+|one\s+|two\s+|it\b|them\b)", re.I)
+
+
+# "He tears the dough in two, shapes one half into a small braided loaf" (fırıncı, 2 Ocak): dört çizimin dördünde de eldeki hamur fırından çıkmış, kızarmış ekmekti
+_HAMUR_ISI = re.compile(r"(\b(?:shapes|forms|rolls|braids|twists|molds|moulds|turns|presses|works|divides|cuts|plaits|knots)\s+(?:[\w-]+\s+){1,6}?into\s+(?:an?|one|two|three|four|five|six|small|little|neat|round|long|tiny)\s+(?:[\w-]+\s+){0,3}?"
+                        r"(?:loaf|loaves|buns?|rolls|braids?|breads?|rings?|pretzels?|baguettes?|cookies|croissants?|balls?|flatbreads?|pies?|dumplings?|noodles|knots?))\b(?!\s+of\b|['’-])", re.I)
+
+
+def cig_hamur(ozel: str) -> str:
+    """Hamurdan biçimlenen ekmek daha pişmemiştir."""
+    return _HAMUR_ISI.sub(r"\1 of raw pale dough", ozel) if re.search(r"\bdough\b", ozel, re.I) and not re.search(r"\b(?:baked|golden|crusty|crust|out\s+of\s+the\s+oven|clay|clays)\b(?!-)", ozel, re.I) else ozel
+
+
+def tek_is(ozel: str) -> str:
+    """Elleriyle iş gören kişinin aynı sahnede sonradan yüzüne giden eli ilk kareye yazılmaz."""
+    cumle = _cumleler(ozel)
+    isler = [m["kim"].lower() for x in cumle if not KAMERA.search(x) and (m := _ELLE_IS.match(x)) and not _YUZE_EL.match(x) and "one hand" not in x]
+    return " ".join(x for n, x in enumerate(cumle) if not (n and (m := _YUZE_EL.match(x)) and m["kim"].lower() in isler and any(
+        _ELLE_IS.match(y) and _ELLE_IS.match(y)["kim"].lower() == m["kim"].lower() for y in cumle[:n])))
+
+
 def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: str = "", nesne: str = "", yuzler: tuple[str, ...] = (), ucuncu: str = "") -> str:
     """yuzler: yüz portresi referans verilen kişilerin adları, kişi ve eşya portrelerinden sonraki sırayla ("the main character", "the old woman").
     Model sınırı aşan metnin sonunu, yani stili keser; onun yerine burada sırayla kısalır: kimlik cümleleri kısa hâline geçer,
     kahramanın genel tarifi ve anılmayan mekân ayrıntısı düşer (referans görsel gösteriyor), sahnenin doku ve ön plan cümleleri
     düşer, en son kahramanın göz, saç ve giysisi."""
-    ozel, asil = tek_olcek(ozel, bas), biten_yapi(bas, ozel)
+    ozel, asil = tek_olcek(cig_hamur(tek_is(ozel)), bas), biten_yapi(bas, ozel)
     bas = elindeki_esya(asil, ozel)
     ozel = askidan_alinan(asil, bas, ozel)
     nesne = onarilmis(nesne, ozel)

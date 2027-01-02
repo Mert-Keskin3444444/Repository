@@ -621,3 +621,124 @@ def test_eldivenli_el_majesteleri_ve_sakal():
     samuray = "the samurai, a broad man of about fifty, grey topknot, wearing black armor and straw sandals"
     film = cizilir(f"{bas} Second character: {samuray}. The samurai bows. Medium wide shot, side view, static. ||| {bas} The armored giant stands behind her. Medium wide shot, side view, static.").split(" ||| ")
     assert "The samurai stands behind her." in film[1] and "Second character: the samurai" in film[1]
+
+
+def test_okunan_mektuptur_radyo_degil():
+    bas = "A man of fifty-nine, heavyset, grey crew cut, wearing a navy work coat, a light blue shirt, grey trousers and black shoes. A tiny radio repair shop, a green desk lamp."
+    radyo = "Key object: the radio, a small wooden radio with a cracked cream dial."
+    film = cizilir(f"{bas} {radyo} He undoes four tiny screws and turns the radio over. Inside, folded small, is a letter. Medium shot, side view, static. ||| {bas} He reads it once. Medium shot, side view, static.")
+    assert "He reads the letter once." in film
+
+
+@pytest.mark.parametrize("cumle", ["Behind him somebody is shouting in three languages.", "Behind her someone calls."])
+def test_arkadan_bagiran_karede_degildir(cumle):
+    bas = "A man of twenty-seven, wiry, short curly black hair, wearing a green canvas jacket, dark jeans and brown boots. The stone alleys of an old city at noon."
+    film = cizilir(f"{bas} He drops his map. {cumle} Medium wide shot, side view, static. ||| {bas} He sits down. Medium wide shot, side view, static.")
+    assert cumle not in film and "He drops his map." in film
+
+
+def test_siyah_ve_ofkeli_sey_teriyerdir():
+    bas = "A woman of thirty-nine, tall, shaved head, wearing an orange raincoat, a black sweater, grey trousers and yellow rubber boots. The stone harbor of an old town in a storm, wet cobbles."
+    teriyer = "the terrier, a small black terrier with a grey chin"
+    film = cizilir(f"{bas} Second character: {teriyer}. The terrier slips off the wall. Medium wide shot, side view, static. ||| {bas} She reaches down with one arm. Something black and furious bites her sleeve and holds on. Medium shot, side view, static.").split(" ||| ")
+    assert "The terrier bites her sleeve" in film[1] and "Second character: the terrier" in film[1]
+
+
+def test_hukumdar_ascibasi_degildir():
+    bas = "A boy of ten, thin, short black hair, wearing a white cotton tunic, a red sash, beige trousers and worn leather slippers. The palace kitchens of Topkapi, giant copper cauldrons."
+    asci = "the head cook, a huge man of about fifty-five, red beard, wearing a white turban, a white robe and a wide leather belt"
+    film = cizilir(f"{bas} Second character: {asci}. The head cook tastes the soup. Medium wide shot, side view, static. ||| {bas} Second character: {asci}. The old ruler lowers the spoon. The head cook closes his eyes. Medium wide shot, side view, static.")
+    assert "The old ruler lowers the spoon." in film
+
+
+def test_iki_robotlu_filmde_makine_sapkali_olandir_sonunda_kiz_da_karededir():
+    bas = "A robot gardener, tall and thin, dented green metal body, one round amber eye, long jointed arms and a straw hat. A glass greenhouse on the Moon, rows of tomato plants."
+    kiz, ari = "the girl, a girl of about seven, two black buns, wearing a silver jumpsuit and white boots", "the bee, a tiny round golden robot bee with glass wings"
+    film = cizilir(f"{bas} Second character: {kiz}. The machine lifts its hat politely and waits. The girl comes out. Medium wide shot, side view, static. ||| "
+                   f"{bas} Second character: {ari}. It kneels and gives her the seed, while the bee hums around its hat. Medium wide shot, side view, static, all three of them whole in the frame.").split(" ||| ")
+    assert "The robot lifts its hat politely" in film[0] and "Third character: the girl" in film[1]
+
+
+def test_yanik_kenar_gunlugundur():
+    bas = "A woman of forty-eight, lean, black bob, wearing a cream apron over a black turtleneck, black trousers and brown clogs. A bookbinder's studio, paper stacks, a cast iron press."
+    gunluk = "Key object: the diary, a small burned diary with a brown leather cover and blackened page edges."
+    film = cizilir(f"{bas} {gunluk} She opens the diary. Medium shot, side view, static. ||| {bas} She lays a sheet of tissue over the burned edge and waits. Medium shot, side view, static.").split(" ||| ")
+    assert "over the burned edge of the diary" in film[1] and "Key object: the diary" in film[1]
+
+
+def test_kadrajdaki_kadin_ikinci_kisinin_kendisidir():
+    bas, usta = "A man of thirty-six, short red beard, wearing a blue racing suit and black boots.", "the mechanic, a woman of about forty-five, brown ponytail, wearing red overalls and grey work boots."
+    assert not d._baskasi(bas, "Medium wide shot, static, the whole woman in the frame.", usta) and d._baskasi(bas, "The boy waves.", usta) and d._baskasi(bas, "A woman waves.", usta)
+
+
+def test_ortulu_ayna_kimseyi_gostermez():
+    bas = "A man of fifty-three, slim, thin mustache, wearing a white shirt, grey trousers and black shoes. A barber shop after closing time, two leather chairs, a long mirror{}."
+    assert not d._baskasi(bas.format(" covered with a sheet"), "He leans back.") and d._baskasi(bas.format(""), "He leans back.")
+
+
+def test_dans_edenler_hemsire_ve_hastadir_cerrah_onceki_sahnede_yoktur():
+    bas = "A woman of thirty-one, black curls, wearing a lavender nurse's uniform, a silver watch and white sneakers. A hospital corridor on New Year's Eve, a row of plastic chairs."
+    hasta = "the patient, a man of about eighty, hospital gown, a drip stand, wearing striped socks"
+    cerrah = "the surgeon, a tall man of about fifty, grey hair, wearing green scrubs and a surgical cap"
+    film = cizilir(f"{bas} Second character: {hasta}. Third character: {cerrah}. The patient rolls his drip stand down the corridor like a dance partner. He bows. She takes his hand. A medium wide shot captures both of them, static. ||| "
+                   f"{bas} Second character: {cerrah}. The surgeon leans in the doorway. The dancers do not see him. Medium wide shot, side view, static, all three of them whole in the frame.").split(" ||| ")
+    assert "the surgeon" not in film[0] and "Third character: the patient" in film[1]
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(bas, "The surgeon leans in the doorway. The dancers do not see him.", cerrah, "", "", hasta)}
+
+
+def test_bayiltilan_hasta_gergedandir():
+    bas = "A man of forty-five, broad, short grey-blond hair, wearing a khaki ranger shirt, olive shorts and dusty boots. A dirt road through the African savanna, yellow grass, an open green jeep."
+    film = cizilir(f"{bas} Second character: the rhino, a young rhino with a bandaged front leg. The rhino charges. Wide shot, side view, static. ||| {bas} The patient snores. Its big head rests on the ranger's lap. Medium wide shot, side view, static.").split(" ||| ")
+    assert "The rhino snores. Its big head" in film[1] and "Second character: the rhino" in film[1]
+
+
+def test_iri_olan_porsuktur_basrahip_kesistir():
+    bas = "A hedgehog, small and round, brown spines, a wet black nose, wearing a red knitted scarf. A forest in late autumn, fog, a hollow log."
+    film = cizilir(f"{bas} Second character: the badger, a big badger with a white stripe and round spectacles. The badger comes out. Medium wide shot, side view, static. ||| {bas} The big one takes off his spectacles. Wide shot, side view, static.").split(" ||| ")
+    assert "The badger takes off his spectacles." in film[1] and "Second character: the badger" in film[1]
+    bas = "A woman of twenty-nine, athletic, long red ponytail, wearing a yellow climbing jacket, black leggings and grey hiking boots. The ruins of a mountain monastery, a dry well."
+    film = cizilir(f"{bas} Second character: the monk, a monk of about seventy-five, long white beard, wearing a black robe and felt boots. The monk lowers a rope. Medium wide shot, side view, static. ||| {bas} The abbot pulls her over the edge. Medium wide shot, side view, static.")
+    assert "The monk pulls her over the edge." in film
+
+
+def test_yeni_dogan_tay_ve_kucuk_olan():
+    bas = "A Mongolian girl of thirteen, red cheeks, two black braids, wearing a blue deel with a yellow sash, a fox fur hat and leather boots. The steppe under a stormy sky, a white yurt."
+    tay = "the foal, a newborn white foal with long thin legs"
+    film = cizilir(f"{bas} Second character: {tay}. Only the newborn is left in the grass. She kneels down. Medium wide shot, side view, static. ||| "
+                   f"{bas} Second character: {tay}. The little one drinks the milk, and the girl sleeps with her cheek on its back. Medium wide shot, side view, static.").split(" ||| ")
+    assert "Only the foal is left" in film[0] and "The foal drinks the milk" in film[1]
+
+
+def test_adanin_tek_arkadasi_yengectir_itilen_dugme_degildir():
+    bas = "A man of thirty, lean, sandy beard, wearing a torn white sailor shirt, rolled-up brown trousers and no shoes. A tiny desert island, one palm tree, white sand."
+    film = cizilir(f"{bas} Second character: the crab, a big red crab with one oversized claw. The crab climbs onto his knee. Medium shot, side view, static. ||| {bas} He throws the bottle. His companion raises the big claw. Wide shot, side view, static.").split(" ||| ")
+    assert "The crab raises the big claw." in film[1] and "Second character: the crab" in film[1]
+    bas = "A man of sixty-eight, round, white beard, wearing a brown corduroy vest, a cream shirt, grey trousers and felt slippers. A toy workshop, wood shavings, a small round window."
+    film = cizilir(f"{bas} He holds a button against the hole. Medium shot, side view, static. ||| {bas} He gives it a push. It rattles across the workbench, over the ruler, and stops against his cup. Medium shot, side view, static.")
+    assert "the button a push" not in film and not d._baskasi(bas, "It rattles across the workbench, over the ruler, and stops against his cup.")
+    assert d._baskasi("A boy of ten. A palace.", "The ruler waves.")
+
+
+def test_ikisi_de_zamirle_gecen_sahnede_antrenor_yoktur():
+    bas = "A boy of eleven, stocky, short twists, wearing a green football shirt, white shorts, white socks and orange football boots. A muddy football pitch in the rain, a goal with a torn net."
+    kaleci = "the goalkeeper, a tall girl of about twelve, blond ponytail, wearing a yellow jersey, black shorts and big gloves"
+    hoca = "the coach, a short woman of about sixty, grey curls, wearing a red tracksuit and a whistle"
+    film = cizilir(f"{bas} Second character: {kaleci}. Third character: {hoca}. She spreads her arms. He runs. A medium wide shot captures both of them, static. ||| "
+                   f"{bas} Second character: {kaleci}. Third character: {hoca}. The coach stands below the tree, and the two rivals climb up from both sides. Wide shot, side view, static, all three of them whole in the frame.").split(" ||| ")
+    assert "the coach" not in film[0] and "the goalkeeper" in film[0] and "the coach" in film[1]
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(bas, "The coach stands below the tree, and the two rivals climb up from both sides.", kaleci, "", "", hoca)}
+
+
+@pytest.mark.parametrize("once, sonra", [
+    ("He tears the dough in two. The crust shines. He wipes his eyes with the back of his wrist. Medium wide shot, static.", "He tears the dough in two. The crust shines. Medium wide shot, static."),
+    ("He holds the lantern in one hand. He wipes his forehead.", "He holds the lantern in one hand. He wipes his forehead."),
+    ("The stoker shovels coal. He wipes his forehead.", "The stoker shovels coal. He wipes his forehead."), ("He wipes his eyes. He folds the letter.", "He wipes his eyes. He folds the letter."),
+    ("She kneads the dough. The girl covers her ears.", "She kneads the dough. The girl covers her ears.")])
+def test_eli_dolu_kisinin_yuzune_giden_eli_ilk_kareye_yazilmaz(once, sonra):
+    assert k.tek_is(once) == sonra
+
+
+def test_hamurdan_bicimlenen_ekmek_cigdir():
+    assert "a small braided loaf of raw pale dough and places it" in k.cig_hamur("He tears the dough in two, shapes one half into a small braided loaf and places it in front of the stool.")
+    for x in ("He shapes the clay into a small bowl.", "She kneads the dough. She takes the golden loaf out of the oven."):
+        assert k.cig_hamur(x) == x
