@@ -1846,6 +1846,11 @@ test("78. paket: kısa duygu ve eşya konuları kendi satırını bulur; babası
   for (const konu of ["ormandaki ışık hızı", "Yıkılan okulun tahtasını duvara asan öğretmen", "karınca robotu", "MÖ 2500 yılında okul", "milattan önce 3000 yılında dersler"]) assert.doesNotMatch(konununIsi(konu), /^(?:Orman karanlıktır|Moloz yığınının|Robot kapının|Sınıfın tavanı)/, konu);
 });
 
+test("80. paket: uyuyan şehir, aynadaki yabancı, kafese dönen kuş, yama ve bırakılan taç", () => {
+  for (const [konu, soz] of [["bütün dünya uyuyor bir kız uyanık", /^Herkes olduğu yerde/], ["aynadan başka biri bakıyor", /^Kişi yüzünü yıkar/], ["kuş kafesten kaçıp geri dönüyor", /^Kafesin kapağı açık/], ["anne gece oğlunun pantolonunu dikiyor", /^Gece tek lambanın/], ["kral tahtını çobana veriyor", /^Kral ağır tacı/]]) assert.match(yontemBilgisi(konu), soz, konu);
+  for (const [konu, yok] of [["kuşunu kafesten salan çocuk", /^Kafesin kapağı açık/], ["kralın tacını çalan hırsız", /^Kral ağır/], ["gelinlik diken terzi", /^Gece tek/], ["saat duruyor ev halkı donuyor", /^Duran saatin/], ["uyuyan bebek", /^Herkes olduğu/]]) assert.doesNotMatch(yontemBilgisi(konu), yok, konu);
+});
+
 test("79. paket: tam cümleyle yazılan konu genel satıra değil kendi satırına gider", () => {
   for (const [konu, soz] of [["torununa mektup yazmayı öğrenen dede", /^Yaşlı el kalemi/], ["babasının yarım bıraktığı tekneyi bitiren kız", /^Yarım kalan iş/], ["kardeşinin ateşini düşürmek için kar toplayan çocuk", /^Hasta çocuk yatakta/], ["uçağı kaçırınca hayatı değişen kadın", /^Kişi bavulunu/], ["eski okulunu satın alan iş adamı", /^Dönen kişi pahalı/], ["hastanede aynı odayı paylaşan iki çocuk", /^İki yatak yan yanadır/], ["terk edilmiş lunaparkta çalışan son dönme dolap", /^Lunaparkın her yeri/], ["terk edilmiş lunapark", /^Dönme dolap hareketsiz/],
     ["kütüphanede her kitabın içine çiçek bırakan gizemli okur", /^Raf arasından/], ["çölde su satan çocuk", /^Taşıyanın sırtında/], ["çölde su arayan çocuk", /^Çölde susuz/], ["karlı geçitte kapanan yolda düğün alayı", /^Dar geçidin/], ["yangından sonra küllerin arasında kedisini arayan çocuk", /^Alev yoktur/], ["sınır köyünde karşılıklı el sallayan akrabalar", /^Dikenli tel yeşil/], ["duvarın iki yanında top oynayan çocuklar", /^Yüksek gri duvar/],
