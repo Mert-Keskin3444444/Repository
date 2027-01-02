@@ -2706,6 +2706,11 @@ test("Rastgele hiçbir yoldan konu listesi göstermez: eski düğmeler, menüler
   for (const yazi of ["🎲 Rastgele", "rasgele", "rastgele konu seç", "Rastgele video yap"]) await dene((b) => b.yaz(yazi));
 });
 
+test("selamın ardındaki kısa söz tek başınaymış gibi okunur", async () => {
+  const ekran = async (yazi) => { const b = kur(); await b.yaz(yazi); return b.son()?.text; };
+  for (const [selamli, duz] of [["günaydın kanka panel", "panel"], ["selam kanka yardım", "yardım"], ["iyi akşamlar tarzlar", "tarzlar"]]) assert.equal(await ekran(selamli), await ekran(duz), selamli);
+});
+
 test("Rastgele eski konuları hatırlar: ekleri değişmiş tekrar elenir, sıradaki modele yeni konu yazdırılır", async () => {
   const eski = "Emekli marangoz Cem dağ köyündeki eski kulenin çatısında sönen mum ışığını yeniden yakar";
   const tekrar = "Marangoz Cem emekliliğinde dağ köyünün kulesinde, çatıdaki mumun ışığını yakmaya tırmanır";
@@ -3061,6 +3066,12 @@ test("ara yakın plan sabit tariflerle işe eklenir; kusurlusu atılır, ilk sah
   assert.match((await uret(["", DONUK, ""], ekli("Waves crash against the dark hull."))).is.ara_cekimler[0].prompt, /Waves crash against the dark hull\. Macro/);
   for (const c of ["Snow rests on the pine branches.", "A thin layer of dust covers the wooden shelves.", "Wet sand and small stones lie on the path.", "Soft light reflects on the calm water."])
     assert.ok(!("ara_cekimler" in (await uret(["", DONUK, ""], ekli(c))).is), c);
+  // Eli olmayan kahramanın filminde kendi kendine iş yapan iğnenin yerine çevrenin hareketi geçer; o da yoksa plan atılır, kimse yokken iğne uçmaz (2 Ocak 09:00).
+  const IGNE = "The needle pierces the blue linen. Macro insert shot of the needle, silver steel, eye-level, shallow depth of field, gentle push-in.";
+  assert.match((await uret(["", IGNE, ""], ekli("Grey dust pours from the widening crack in the slab."))).is.ara_cekimler[0].prompt, /Grey dust pours from the widening crack in the slab\. Macro insert shot of the needle/);
+  assert.ok(!("ara_cekimler" in (await uret(["", IGNE, ""])).is));
+  const INSAN = "A woman in her late 20s, wearing a blue blouse and dark trousers, long brown hair";
+  assert.match((await uret(["", IGNE, ""], { karakter: INSAN })).is.ara_cekimler[0].prompt, /Fingers hold the needle as it pierces the blue linen\. Macro insert shot of the needle/);
   // Boş, kalıpsız, kısa, Türkçe, yazı okutan veya geniş çekim: sahneler kalır, ara plan düşer.
   for (const kotu of ["", null, "The copper claw closes around the rusted lever and rust flakes fall", "Close-up of the lever", "Paslı kolu kavrayan pençenin yakın planı, kolun üstünden pas dökülüyor", "Close-up of the rusted sign, the words on it glow brighter as the claw wipes the dust away", "Wide shot of the misty forest while the robot pulls the lever down with its claw"]) {
     const { is: x } = await uret(["", kotu, ""]);
