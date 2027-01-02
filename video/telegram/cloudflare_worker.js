@@ -37,6 +37,7 @@ import { kapakImlasi, duzgunYaz, ekUyumu, harfFazlasi, karaDelik, soruIsareti, Y
 import { deyimGoruntu, deyimSatiri, soyutSatiri, soyutlar, deyimsiz, DEYIM_IZI, kansizTer } from "./deyim.js";
 import { kurSorusu } from "./kur.js";
 import { sade as soruSadesi } from "./soru_kalibi.js";
+import { istenmezKonu } from "./dilek.js";
 import { basligiUydur, soruBasligi, SORU_FINALI, SORU_IZI, SORU_SONU, soruBasamak, soruBilgisi, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soylenmeyenAd, yalnizSoru } from "./soru.js";
 import { cizgiTohumu, GERCEKLIK, hamleCekirdegi, HAMLELER, KALIPLAR, karisikKonu, karistir, sartliIsler, tarzTohumu, KONU_SADE_IZI, konuSade, kurbanlik, sacmaKonu, tohumKonu, yakininYasi, YALIN_KONU } from "./konu.js";
 import { penceresiz, ayirtEden, gercekcilestir, GERCEKCILIK_KURALLARI, gercekciMi, gercekGok, gercekRenkli, giysiRengi, gokIstendi, gokMaddesi, havasizdaAcan, sadeUfuk, gunessiz, gunessizSahne, kapaliGok, tarzIsigi, ufuksuz, yeraltiGok, cikistakiGok, yuzIsigi } from "./gercekcilik.js";
@@ -456,6 +457,7 @@ function dizineEkle(dizin, konu) {
 }
 // En az 3 ve kısa olanın en az yarısı kadar sözcük ortaksa aynı konu sayılır.
 function konuYeni(dizin, konu) {
+  if (dizin.istenmez?.(konu)) return false; // Mert "hayvan videosu yapma" dedi (dilek.js)
   const x = sozcukler(konu);
   const ortak = new Map();
   for (const k of x) for (const id of dizin.k[k] || []) ortak.set(id, (ortak.get(id) || 0) + 1);
@@ -463,8 +465,9 @@ function konuYeni(dizin, konu) {
   return ![...ortak].some(([id, n]) => n >= 3 && n / Math.min(x.size, dizin.b[id - ilk]) >= 0.5);
 }
 async function konuHafizasi(env) {
-  const [gecmis, kayitli] = await Promise.all([kvGet(env, "konu_gecmisi", [], "json"), kvGet(env, "konu_dizini", null, "json")]);
+  const [gecmis, kayitli, istenmez] = await Promise.all([kvGet(env, "konu_gecmisi", [], "json"), kvGet(env, "konu_dizini", null, "json"), istenmezKonu(env)]);
   const dizin = kayitli?.k ? kayitli : bosDizin();
+  dizin.istenmez = istenmez; // işlev kayda yazılmaz
   if (!kayitli?.k) gecmis.forEach((g) => dizineEkle(dizin, g));
   return { gecmis, dizin };
 }
@@ -816,11 +819,11 @@ const hazirImza = (ayar) => JSON.stringify([ayar.yayin, Number(ayar.sure), ayar.
 const hazirPaketler = new Map(); // konu → {imza, paket}: ajansKarari'nin verdiği konunun senaryosu aynı istekte hemen istenir
 async function hazirKarar(env, yayin) {
   if (!env.CHAT_MEMORY) return null;
-  const [h, ayar, birakilan] = await Promise.all([hazirOku(env, !env.YAZIM_NOTU), sihirbazAyar(env), kvGet(env, "zevk", [], "json")]); // yazara ulaşılamayan istekte senaryo eski kurallarıyla verilir
+  const [h, ayar, birakilan, istenmez] = await Promise.all([hazirOku(env, !env.YAZIM_NOTU), sihirbazAyar(env), kvGet(env, "zevk", [], "json"), istenmezKonu(env)]); // yazara ulaşılamayan istekte senaryo eski kurallarıyla verilir
   // Az önce bırakılanın eşi hemen ardından gelmesin.
   const ayni = (k) => Number((gercekOlay(k.karar.fikir) ? YASANMIS : k.karar.tarz) === birakilan.at(-1));
   // Anlatıcı için seçilmiş konu (hayvan, tek başına kahraman) konuşmalı videoya, konuşmalınınki anlatıcıya verilmez.
-  const [x] = h.liste.filter((k) => k.karar.yayin === yayin && (k.imza || "").endsWith(',"acik"]') === konusmali(ayar)).sort((a, b) => ayni(a) - ayni(b) || kusurYuku(a.paket) - kusurYuku(b.paket) || (b.puan ?? -1e9) - (a.puan ?? -1e9) || a.ts - b.ts);
+  const [x] = h.liste.filter((k) => k.karar.yayin === yayin && (k.imza || "").endsWith(',"acik"]') === konusmali(ayar) && !istenmez?.(k.karar.fikir)).sort((a, b) => ayni(a) - ayni(b) || kusurYuku(a.paket) - kusurYuku(b.paket) || (b.puan ?? -1e9) - (a.puan ?? -1e9) || a.ts - b.ts);
   if (!x) return null;
   const { verilen, eskidi, ...kalan } = h;
   try {
@@ -6385,7 +6388,7 @@ const panelOrtami = (env, chatId, messageId = null) => ({
   env,
   chatId,
   messageId,
-  a: { konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, kuyruktanSil, surumBedeli, kopyaKapagi, kopyaYazisi, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, acilisYaz, merakYaz, kusurYuku, ajansKarari, konuyuYaz, planKonulari, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, guncellemeIsle, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
+  a: { KONU_DILEGI: true, konuTarifi, KONU_MODELLER, tgCall, tgRender, groqJson, tekSatir, baslikKusuru, baslikHarfi, hayvanMi, konuHafizasi, konuYeni, konuHatirla, ilham, kvGet, runpodHesap, podListesi, kuyrukOku, kuyruktanSil, surumBedeli, kopyaKapagi, kopyaYazisi, yayinModu, ytAccessToken, ytOturum, ytGizlilik, uretimPaketi, sahneDegistir, acilisYaz, merakYaz, kusurYuku, ajansKarari, konuyuYaz, planKonulari, kahramanaYaz, isEkle, sihirbazAyar, TARZLAR, isKur, yazaraVer, yazarDurumu, SENARYO_YAZAN, CEVIRI_ISI, fabrikaBaslat, planSuresi, runCommand, dugmeCalistir, guncellemeIsle, webSearch, ytSearch, konuKaydet, uretimPodlari, uretimPoduAc, OTOFABRIKA_MIN_BAKIYE, GITHUB_REPO },
 });
 
 async function runCommand(cmdText, env, chatId, messageId) {

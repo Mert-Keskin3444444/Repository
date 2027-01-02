@@ -4242,6 +4242,20 @@ const havuzKonulari = (b) => havuz(b).liste.map((x) => x.karar.fikir);
 const okuyan = (puan, x = {}) => (g) =>
   kararIstegi(g) ? { adaylar: [aday("Yaşlı balıkçı kopan halata asılıp batan kayığı buz tutmuş iskeleye çekerken iskele çöker", 9)] } : juriIstegi(g) ? JURI : elestiriIstegi(g) ? { ...SAGLAM, puan: { kanca: puan, merak: puan, surpriz: puan, duygu: puan, akis: puan }, ...x } : paket(6);
 
+test("Mert \"hayvan videosu yapma\" dediyse hazır havuzdaki hayvan konusu verilmez, öteki verilir (dilek.js)", async () => {
+  const sec = async (dilek) => {
+    const b = await doluHavuz([{ puan: 90 }, { puan: 40 }], okuyan(9)), h = havuz(b);
+    h.liste[0].karar.fikir = "Köpeği kaybolan çocuk sisli yolda koşar"; // en yüksek puanlı
+    b.store.set("hazir_rastgele", JSON.stringify(h));
+    if (dilek) b.store.set("asistan_ders", JSON.stringify({ dilek: { konu: dilek } }));
+    await b.dokun("🎲 Rastgele");
+    const kalan = havuz(b).liste.map((x) => x.karar.fikir);
+    return ["Köpeği kaybolan çocuk sisli yolda koşar", "1. hazır konu"].filter((x) => !kalan.includes(x));
+  };
+  assert.deepEqual(await sec(null), ["Köpeği kaybolan çocuk sisli yolda koşar"]);
+  assert.deepEqual(await sec(["hayvan"]), ["1. hazır konu"]);
+});
+
 test("hazırlık yazarın kendi işlemci hakkıyla çalışır: kurallar değişse de aynı turda yeni aday yazılır, bot güncellenirse Mert'e mesaj gitmez", async () => {
   const eski = [{ puan: 80, kod: "eski" }, { puan: 40, kod: "eski" }, { puan: 70, kod: "eski" }];
   const b = await doluHavuz(eski, okuyan(9));
