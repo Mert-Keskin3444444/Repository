@@ -1716,3 +1716,17 @@ test("gece şehri iç mekân değildir; ilk sahnesi fırının tezgâhında geç
   assert.match(film("He walks along the curb with slow steps")[0], /cobblestone streets lie on the left/, "fırını anmayan ilk sahne ana mekândadır");
   assert.match(film("He walks along the curb", "Interior of a small city apartment. The bed lies on the left, the desk stands on the right.")[1], /Interior of a small city apartment/);
 });
+
+test("yalnız ilk sahnesi başka yerde geçen film orada başlar: enkaz, şato, kulis; adı değişen aynı oda ve ana mekânın eşyasını anan sahne yerinde kalır (363, 364, 369. denemeler)", () => {
+  const film = (dunya, yerler, ilk) => olc({ ...paket(), dunya, nesne: null, sahneler: [ilk, "He walks along the floor with slow steps", "He stops and lifts his head"].map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, eye-level, gentle push-in.` })) }).sahneler.map((x) => x.prompt);
+  const HASTANE = "Interior of a modern hospital, polished white marble floors. The bright white hallway lies on the left, the reception desk stands on the right. Midday, soft daylight.";
+  const [bir, iki] = film(HASTANE, ["Inside the dark debris-filled void", "Inside the modern hospital", "Inside the modern hospital"], "He pushes a slab aside. The debris lies on the left, the collapsed ceiling stands on the right");
+  assert.match(bir, /Inside the dark debris-filled void\./, "enkazın altına gün ışığı yazılmaz"); assert.doesNotMatch(bir, /hospital|reception desk/); assert.match(iki, /Interior of a modern hospital/);
+  // Yeri andığı eşyadan değil, yalnız ilk sahneye başka yapı yazılmasından belli olan film.
+  const KULUBE = "Interior of a small rustic stone hut, with a dirt floor. The stone fireplace stands on the right, the wooden door stands on the left. Morning light through a small window.";
+  const sato = (ilk, yerler = ["Inside the grand stone castle hall", "Inside the small round stone hut", "Inside the small round stone hut"]) => film(KULUBE, yerler, ilk)[0];
+  assert.match(sato("He holds the crown with both hands, dust motes dancing in the torchlight"), /Inside the grand stone castle hall\./);
+  assert.match(sato("He holds the crown with both hands beside the stone fireplace"), /stone hut/, "kulübenin ocağını anan sahne kulübededir");
+  assert.match(sato("He holds the crown with both hands", ["Inside the grand stone castle hall", "", ""]), /stone hut/, "öteki sahneler yerini yazmadıysa ilkin yeri okunmaz");
+  assert.match(sato("He holds the crown with both hands", ["Inside the rustic stone hut", "Inside the small round stone hut", "Inside the small round stone hut"]), /stone hut/);
+});
