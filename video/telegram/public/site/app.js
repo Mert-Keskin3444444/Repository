@@ -843,8 +843,8 @@ function ayarlar() {
   const saatler = [[9, "09"], [12, "12"], [18, "18"], [21, "21"], [null, "Kapalı"]];
   const ayarSec = (ad, secenek, deger, kmt) => secim(ad, secenek, deger, (v) => komut(null, `${kmt} ${v ?? "kapat"}`, "Kaydedildi."));
   const videoAyar = (k, v) => komut(null, `/video_ayar ${k} ${v}`, `Yeni videolarda ${D.secenek[k].find((x) => x.id === v).ad}.`);
-  const pod = (p) => satir(p.ad, `${p.gpu}, ${para(p.ucret)}/saat${p.acik ? (p.acikSn ? `, ${Math.round(p.acikSn / 60)} dakikadır açık` : ", açılıyor") : ", kapalı"}${p.yuk === null ? "" : `, GPU yükü %${p.yuk}`}`,
-    p.acik ? h("button.dugme.kirmizi.kucuk", { onclick: async (e) => {
+  const pod = (p) => satir(p.ad, `${p.gpu}, ${para(p.ucret)}/saat${p.acik ? (p.acikSn ? `, ${Math.round(p.acikSn / 60)} dakikadır açık` : ", açılıyor") : ", kapalı"}${p.yuk === null ? "" : `, GPU yükü %${p.yuk}`}${p.baska ? ". Başka projenin podu, buradan kapatılmaz." : ""}`,
+    p.acik && !p.baska ? h("button.dugme.kirmizi.kucuk", { onclick: async (e) => {
       const d = e.currentTarget;
       if (await sor("Pod kapatılsın mı?", D.uretim && p.uretim ? `Şu an çekilen video yarıda kalır: ${D.uretim.baslik}` : "Ücret yazmayı durdurur, dosyaların kalır.", "Podu kapat", true)) komut(d, `/kapat ${p.id} evet`);
     } }, "Kapat") : null);
@@ -985,7 +985,7 @@ function ciz() {
   govde.classList.remove("yukleniyor");
   govde.dataset.sekme = ad;
   for (const a of $("sekmeler").children) a.hash === `#${ad}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  const acik = D.pod?.liste.some((p) => p.acik);
+  const acik = D.pod?.liste.some((p) => p.acik && !p.baska);
   $("ust-durum").replaceChildren(h(`span.isaret${acik ? ".acik" : ""}`), acik ? "Pod açık" : "Pod kapalı", D.pod ? `, ${para(D.pod.bakiye)}` : "");
   sahneCiz();
   if (ad === "diziler" && Date.now() - dizilerZamani > 120000) dizilerTazele();
