@@ -38,7 +38,12 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?=[^.!?]*\b(?:for|since|in)\s+(?:(?:about|almost|nearly|over|the\s+last)\s+)?(?:[\w-]+\s+){0,3}?(?:days?|nights?|weeks?|months?|years?|hours|decades|war|childhood|winter|summer)\b|[^.!?]*\bthat\b)[^.!?]*[.!]|"          # "The king has not eaten for nine days"
                      r"(?:Nobody|No\s+one)\s+(?:has|had)\s+(?:\w+ed|seen|heard|come|been|done|gone|known|spoken|sat|stood|worn|won|found|made|taken)\b[^.!?]*[.!]|"
                      r"(?:Nothing|No\s+words?|Not\s+a\s+(?:single\s+)?word|Nothing\s+else)\s+(?:is|are|needs?\s+to\s+be)\s+(?:said|spoken|exchanged|uttered)(?:\s+between\s+them)?[.!]|"
-                     r"(?:Nobody|No\s+one|Neither(?:\s+of\s+them)?)\s+(?:speaks|talks|says\s+(?:a\s+(?:single\s+)?word|anything))[.!]", re.I)
+                     r"(?:For\s+(?:a|one|several)\s+(?:[\w-]+\s+)?(?:moments?|seconds?|while),?\s+)?(?:Nobody|No\s+one|Neither(?:\s+of\s+them)?)\s+(?:speaks|talks|breathes|moves|stirs|answers|laughs|smiles|blinks|notices(?:\s+[^.!?,;]+)?|"
+                     r"says\s+(?:a\s+(?:single\s+)?word|anything))[.!]|"
+                     r"(?:It|This|That)\s+(?:is\s+not|isn['’]t|was\s+not|wasn['’]t)\s+(?:an?|the)\s+[^.!?,;]+[.!]|"          # "It is not a child": model çocuğu çizer
+                     # "Across the river somebody answers on a pot" (radyolu kız, 2 Ocak): yalnız duyulur; model ırmağın karşısına birini koyar, denetçi kişi sayamaz
+                     r"(?:(?:Across|Beyond|Behind|Outside|Below|Above|From\s+(?:behind|across|beyond))\s+(?:the|his|her|their)\s+[\w-]+(?:\s+[\w-]+)?|Somewhere(?:\s+[\w-]+){0,4}?|Far\s+away|In\s+the\s+distance|Outside|Upstairs|Downstairs|Next\s+door),?\s+"
+                     r"(?:somebody|someone|a\s+(?:man|woman|child|neighbou?r|voice))\s+(?:\w+ly\s+)?(?:answers|calls|shouts|laughs|sings|whistles|cries|screams|coughs|claps|plays|hums|knocks|applauds)\b[^.!?]*[.!]", re.I)
 
 
 def kahramanin_cinsi(sahneler: list[list[str]], yanlar: dict[str, str], ortak: set[str]) -> str:
@@ -225,6 +230,8 @@ def yasca_buyuk(metin: str) -> str:
                 if len(uyan) < 2:
                     return m[0]
                 i, j = (0, 1) if m[2].lower() == "younger" else (-1, -2)
+                if re.fullmatch(r"man|woman|boy|girl", uyan[i][1]):          # "The younger man lowers his fists" (boksör ve antrenör, 2 Ocak): "the man" ikisinden hangisi olduğunu söylemez
+                    return m[0]
                 return f"{m[1]} {uyan[i][1]}" if abs(uyan[i][0] - uyan[j][0]) >= 5 else m[0]
             c[n] = re.sub(r"\b(the)\s+(older|elder|younger)\s+(man|woman|lady|gentleman|one|brother|sister)\b(?!['’-])", adi, c[n], flags=re.I)
     return " ||| ".join(" ".join(c) for c in sahneler)
@@ -255,6 +262,7 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r",?\s+(?:and|but|yet)\s+(?:still\s+)?(?:(?:he|she|it)\s+)?(?:doesn['’]t|does\s+not|cannot|can['’]t)\s+(?:quite\s+)?(?:understand|know|believe|remember|recogni[sz]e|reali[sz]e)\b[^,.;]*(?=[,.;])", ""),
     (r",?\s+because\s+(?:his|her|their)\s+(?:late\s+|dead\s+|old\s+)?[\w-]+\s+(?:used\s+to|once|always|never|had|loved|told|taught)\b[^.;]*(?=[.;])", ""),          # "because her husband used to stand exactly like that"
     (r",?\s+(?:before|until)\s+(?:(?:he|she|it|they|anyone)|(?:the|his|her)\s+(?:[\w-]+\s+){1,2}?)\s*(?:can|could)\s+(?:even\s+)?(?:ask|say|speak|scream|shout|answer|react|move|protest|stop|thank|object|reply|blink)\b[^,.;]*(?=[,.;])", ""),
+    (r",?\s+before\s+(?:he|she|it|they)\s+(?:can|could)\s+[a-z]+\b[^,.;]*(?=[,.;])", ""),          # "his eyes fill before he can turn away from the window" (keman ustası)
     (r",?\s+(?:just\s+ahead,?\s+)?(?:exactly\s+|right\s+|just\s+)?where\s+[^,.;]{2,50}\bwould\s+have\b[^,.;]*(?=[,.;])", ""),          # "comes down exactly where the bus would have been"
     (r"\b(?:searches|gropes|feels|fumbles|reaches)\s+for\s+((?:the|his|her|its|an?)\s+(?:[\w-]+\s+){0,3}?[\w-]+)\s+and\s+(finds|grabs|clings\s+to|catches|grips|closes\s+around|holds)\s+(?:it|him|them)\b", r"\2 \1"),          # "His hand searches for the white fur and clings to it"
     (r"^(?i:(?:the\s+)?(?:leaves|snow|rain|blossoms?|flowers|seasons?)\s+(?:falls?|melts?|blooms?|changes?|turns?)(?:,\s+(?:and\s+|then\s+)?|\s+and\s+))+(?=(?:the|his|her)\s+[\w-]+\s+[a-z]+s\b)", "@mevsim"),
@@ -342,6 +350,57 @@ def gelen_hayvan(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+def tanisan(metin: str) -> str:
+    """"At the gate stands a soldier with snow on his shoulders" (Rus köyünde nine, 2 Ocak): filme ilk kez giren yan kişi "a" ile yazılınca tarifinin yanında ikinci bir asker daha isteniyor, kişi ve el soruları da düşüyordu."""
+    from otonom_kareler import canli_hayvan
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    for ad, tarif in yanlar.items():
+        yalin = re.escape(re.sub(r"^(?:the|an?|his|her)\s+", "", ad))
+        if not ad.startswith("the ") or canli_hayvan(tarif) or re.search(rf"\b{yalin}s?\b", sahneler[0][0], re.I):
+            continue
+        for c in sahneler:
+            if not (n := next((n for n, x in enumerate(c) if _olay_mi(x, ortak) and re.search(rf"\b{yalin}s?\b", x, re.I)), None)) and n != 0:
+                continue
+            m = re.search(rf"(?<!like )(?<!as )(?<!for )(?<!of )\b(an?)(?=\s+(?:(?!(?:second|new|different|toy|tin|wooden|dead|stone|bronze|painted|of|with|and|or)\b)[\w-]+,?\s+){{0,2}}?{yalin}\b(?!['’-])(?!\s+(?:of|made)\b))", c[n], re.I)
+            if m and not re.search(rf"\b{yalin}s?\b", c[n][:m.start()], re.I) and any(x.startswith(("Second character:", "Third character:")) and re.search(rf":\s+the\s+{yalin}\b", x, re.I) for x in c):
+                c[n] = f"{c[n][:m.start()]}{'The' if m[1][0] == 'A' else 'the'}{c[n][m.end():]}"
+            break
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+_YAPMASI = r"painted|carved|stone|bronze|wooden|stuffed|clay|paper|embroidered|knitted|porcelain|glass|iron|snow|tin|marble|wax|plaster|chalk|plush"
+
+
+def boyali_kalan(metin: str) -> str:
+    """"In front of his nose a painted goose has no eye. ||| The goose looks back at him" (firavun mezarındaki çırak, 2 Ocak): duvardaki kaz sonraki sahnede canlı çiziliyordu."""
+    from otonom_denetci import _TUM_HAYVAN
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    tarifler = " ".join([sahneler[0][0], *yanlar.values(), *(x for x in sahneler[0] if x in ortak or x.startswith("Key object:"))])
+    olayi = " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak))
+    for m in re.finditer(rf"\b(?:an?|the|one|his|her)\s+(?:(?:small|little|big|large|huge|old|tiny)\s+)?({_YAPMASI})\s+(?:(?:small|little|big|large|white|black|red|blue|green|golden|brown)\s+)?([a-z]+)\b(?!['’-]|\s+(?!(?:has|is|looks|stands|hangs|lies|sits|on|"
+                         r"with|above|over|in|at|and)\b)[a-z]+\b(?<!s))", olayi, re.I):
+        ad = m[2].lower()
+        if (ad not in _TUM_HAYVAN or re.search(rf"\b{ad}s?\b", tarifler, re.I) or re.search(rf"\b(?:an?|real|live|another|two|three)\s+(?:(?!(?:{_YAPMASI})\b)[a-z]+\s+)?{ad}s?\b", olayi[:m.start()] + olayi[m.end():], re.I)
+                or re.search(rf"\b{ad}\b[^.]*\b(?:alive|(?:steps|climbs|flies|leaps|jumps|crawls|walks)\s+(?:out|off|down)|peels|breaks\s+free)\b", olayi, re.I)):
+            continue
+        goruldu = False
+        for c in sahneler:
+            for n, x in enumerate(c):
+                if _olay_mi(x, ortak):
+                    if goruldu:
+                        c[n] = re.sub(rf"\b(the)\s+(?={ad}\b)", lambda y: f"{y[1]} {m[1].lower()} ", x, flags=re.I)
+                    goruldu = goruldu or bool(re.search(rf"\b{m[1]}\s+(?:[a-z]+\s+)?{ad}\b", x, re.I))
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+_MECHUL = (r"^Something\b(?=\s+(?:\w+ly\s+)?(?:slides|jumps|leaps|runs|darts|creeps|crawls|climbs|lands|swims|dives|slips|snatches|grabs|steals|takes|rushes|flies|swoops|pounces|sneaks|scurries|scampers|hops|licks|bites|nibbles|tugs|sniffs)\b)")
+_MECHUL_KAPAR = r"\b(?:snatches|grabs|steals|takes|licks|bites|nibbles|sniffs)\b"
+
+
 def yalniz_zamirli(metin: str) -> str:
     """"The boy offers the meat with trembling fingers. At last it eats" (kartal, 2 Ocak): filmin tek hayvanı sahnede yalnız "it" diye geçince tarifi yazılmıyor, kare iki kişiyle bir et parçası oluyordu."""
     from otonom_denetci import _TUM_HAYVAN
@@ -354,10 +413,28 @@ def yalniz_zamirli(metin: str) -> str:
         return metin
     ad, yalin = hayvanlar[0], re.sub(r"^(?:the|an?|his|her)\s+", "", hayvanlar[0])
     kalip = re.compile(rf"(?:(?<=^)|(?<=,\s)|(?<=\band\s)|(?<=\blast\s)|(?<=Finally\s)|(?<=Then\s))(it)\s+(?=(?:\w+ly\s+)?(?:{_HAYVAN_EYLEMI})\b)", re.I)
-    for c in sahneler:
+    esyali = any(x.startswith("Key object:") for c in sahneler for x in c)
+    for i, c in enumerate(sahneler):
         olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
+        # "On four legs that do not agree with each other, the small thing takes three steps" (çiftçi ve yeni doğan buzağı, 2 Ocak)
+        for n in olay:
+            c[n] = re.sub(rf"\b(the)\s+(?:(?:poor|wet|shivering|trembling|wobbly|frightened|sleepy|furry)\s+)?(?:small|little|tiny|poor|furry|wobbly|shivering|trembling)\s+thing\b(?=\s+(?:\w+ly\s+)?(?:{_HAYVAN_EYLEMI}|takes|stands|walks|runs|jumps|"
+                          r"climbs|crawls|looks|lifts|shakes|trembles|shivers|sneezes|yawns|sleeps|falls|bumps|follows|leans|presses|curls|hides|opens|closes|blinks|stares|tries|gets|stumbles|hops|slides)\b)", rf"\1 {yalin}", c[n], flags=re.I)
+        # "Something slides out of the water and takes the pencil. The thief sits on the walkway and bites it in two" (sarnıçtaki su samuru, 2 Ocak): adı o sahnede hiç geçmeyen tek hayvandır
+        if not any(y in _TUM_HAYVAN for n in olay for y in re.findall(r"[a-z]+", c[n].lower())) and (gelen := [n for n in olay if re.match(_MECHUL, c[n])]) and (
+                any(re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(ad)}\b", x, re.I) for x in c) or re.search(_MECHUL_KAPAR, c[gelen[0]], re.I) and _tarifi_gelsin(c, ad, yanlar[ad], ortak)):
+            olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
+            for n in olay:
+                c[n] = re.sub(rf"(?:{_MECHUL}|\b([Tt]he)\s+(?:(?:little|small|furry|wet|sleek|feathered|tiny)\s+)?(?:thief|culprit|intruder|robber|rascal)\b(?!['’-]))", lambda m: f"{m[1] or 'The'} {yalin}", c[n])
         # başka bir hayvan anılıyorsa "it" odur
         if any(y in _TUM_HAYVAN for n in olay for y in re.findall(r"[a-z]+", c[n].lower())):
+            continue
+        # "The calf slides out of the ditch. ||| She rubs it dry with her own flannel shirt. Its first breath is a sneeze": önceki sahnede anılan hayvandır
+        if i and olay and not esyali and re.search(rf"\b{re.escape(yalin)}\b", sahneler[i - 1][-1] if len(sahneler[i - 1]) == 1 else " ".join(x for x in sahneler[i - 1] if _olay_mi(x, ortak)), re.I) and (m := re.match(
+                r"(?:He|She|The\s+[a-z]+)\s+(?:\w+ly\s+)?(?:rubs|dries|lifts|carries|hugs|strokes|pets|feeds|washes|wraps|cradles|brushes|warms|covers|scoops|catches|picks|holds|cuddles|calms|tickles|scratches|kisses|follows|chases)\s+(it)\b", c[olay[0]])) \
+                and _tarifi_gelsin(c, ad, yanlar[ad], ortak):
+            n = olay[0] + 1
+            c[n] = f"{c[n][:m.start(1)]}the {yalin}{c[n][m.end(1):]}"
             continue
         for n in olay:
             if (m := kalip.search(c[n])) and _tarifi_gelsin(c, ad, yanlar[ad], ortak):
@@ -479,6 +556,8 @@ def repligi_sil(metin: str) -> str:
     return "|||".join(sahneler)
 
 
+_HAYVAN_USTUNDE = (r"blanket|saddle|reins?|bridle|halter|harness|collar|leash|rope|bell|stirrups?|mane|fur|coat|feathers|back|neck|head|ears?|eyes?|nose|breath|side|flank|belly|chest|shoulders?|legs?|feet|"
+                   r"tongue|muzzle|snout|paws?|claws?|hoof|hooves|wings?|beak|tail|trunk|flippers?|horns?|antlers")
 _HAYVAN_PARCASI = r"tongue|muzzle|snout|paws?|claws?|hoof|hooves|wings?|beak|tail|trunk|flippers?|whiskers|horns?|antlers|fins?|tentacles?|talons"
 
 
@@ -533,6 +612,10 @@ def hayvan_da_kadrajda(metin: str) -> str:
     for c in sahneler:
         olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
         metni, kadraj = " ".join(c[n] for n in olay), " ".join(x for x in c if KAMERA.search(x))
+        # "one hand gripping the yak's blanket for balance" (manastıra tırmanan kadın, 2 Ocak): bot sahip ekini eşya sayıyor; tutulan yular, örtü ya da yele hayvanın üstündedir
+        if re.search(rf"\b(?:the|his|her)\s+{re.escape(yalin)}['’]s\s+(?:[\w-]+\s+){{0,2}}?(?:{_HAYVAN_USTUNDE})\b", metni, re.I) and not re.search(r"\b(?:hangs?|folds?|washes|mends?|sews|packs?|finds?|empty|photo\w*|portrait|paintings?|drawing)\b", metni, re.I):
+            _tarifi_gelsin(c, ad, yanlar[ad], ortak)
+            continue
         if any(re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(ad)}\b", x, re.I) for x in c) or any(y in _TUM_HAYVAN for y in re.findall(r"[a-z]+", metni.lower())) or re.search(_YABANCI_BIRI, metni, re.I):
             continue
         # "A rough tongue finds them": parçanın sahibi, filmin tek hayvanıdır

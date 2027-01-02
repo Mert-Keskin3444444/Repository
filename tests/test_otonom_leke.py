@@ -45,7 +45,7 @@ def test_baska_rengi_yazili_hayvana_ve_insana_dokunulmaz(metin):
 
 
 def test_cinsiyle_yazilan_kopek_de_taninir():
-    assert "sheepdog dog with a black patch over its left eye, an all-white body" in k.benzetmesiz("A shaggy white sheepdog with a black patch over its left eye.")
+    assert "sheepdog with a black patch over its left eye, an all-white body" in k.benzetmesiz("A shaggy white sheepdog with a black patch over its left eye.")
 
 
 def test_dort_ayakli_yan_karakterin_portresi_yandan_durur():

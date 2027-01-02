@@ -204,7 +204,7 @@ _INSAN_COBAN = re.compile(r"\b(?:german|belgian|dutch|australian|anatolian)\s+sh
 _CINS_ARDI = (r"(?=\s*(?:[,.;!?]|$|['’]s\b)|\s+(?:with|who|that|which|whose|named|called|is|was|has|and|or|but|as|while|in|on|at|from|of|to|into|onto|under|over|beside|behind|near|through|across|"
               r"along|against|wearing|(?:\w+ly\s+)?\w*[^\Ws]s)\b)")
 CINSLER = (
-    (re.compile(rf"\b(?<!\bin\s)(?<!\bnear\s)(?<!\bof\s)(?<!\bfrom\s)(?<!\boutside\s)({_CINSI}){_CINS_ARDI}", re.I), r"\1 dog"),           # "a village near Akita" kenttir
+    (re.compile(rf"\b(?<!\bin\s)(?<!\bnear\s)(?<!\bof\s)(?<!\bfrom\s)(?<!\boutside\s)({_CINSI}){_CINS_ARDI}", re.I), lambda m: m[1] if m[1].lower().endswith("dog") else f"{m[1]} dog"),           # "a village near Akita" kenttir
     (re.compile(rf"\b((?<=\ba\s)siamese|(?<=\bthe\s)siamese|tabby|calico|(?<!\bthe\s)tomcat|maine\s+coon|ragdoll\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|ears|purrs?)\b)|sphynx\b(?=[^.]*\b(?:cat|fur|whiskers|paws?|"
                 rf"ears)\b)){_CINS_ARDI}", re.I), r"\1 cat"),
     # "the swallow, a small dark blue swallow with a forked tail" (mozaik ustası, 1 Ocak): hayvan sayılmıyor, üç kişilik karede kişi sorusu düşüyordu
@@ -737,7 +737,13 @@ def tek_kollu(metin: str) -> str:
 _KISI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!\bseem)(?<!\bseems)(?<!\bdressed)(?<!\bdisguised)(?<!\bshaped)(?<!\bsomething)(?<!\bcarved)(?<!\bpainted)(?<!\bbuilt)(?<!\bsounds)(?<!\bsound),?\s+(?:just\s+|almost\s+)?like\s+"
                         r"(?:(?:an?\s+)?(?:(?:small|little|happy|excited|naughty|old|young|proud|tired|sleepy|lost|frightened|scared|real|five-year-old|drunken|drunk|newborn)\s+){0,2}(?:"
                         r"boy|girl|child|kid|baby|toddler|schoolboy|schoolgirl|teenager|man|woman|king|queen|prince|princess|soldier|dancer|ballerina|ghost|clown|statue|general|captain|gentleman|lady|hero|father|mother|grandmother|grandfather|"
-                        r"children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats))\b(?=\s*[,.;!?]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
+                        r"children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats)(?:\s+(?:button|carry|hold|walk|danc|wait|look|listen|read|open|sleep|pray|greet|say|tell|teach|feed|comfort|count|climb|play|cross|hid|search|wash|dress|tuck|sign|conduct|plant|rock|bath)\w*ing\b"
+                        r"(?:(?!\s+(?:and|while|as|but|then|until|before|when)\b)[^,.;!?])*)?)\b(?=\s*[,.;!?]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
+
+
+# "The gap between the houses is wider than a man" (damdan dama atlayan genç, 2 Ocak): ölçü diye anılan kişi başkası sanılıyor, kişi ve el soruları düşüyordu
+_KISI_KADAR = re.compile(r"(?P<fiil>\b(?:is|are|was|were|looks?|seems?))?(?P<virgul>,)?\s+(?:(?:much|far|even|a\s+little|no|not|almost|nearly|about)\s+)?(?:(?P<sifat>wid|broad|long|deep|high|thick|heavi|tall|bigg|larg)er\s+than|as\s+"
+                         r"(?P<sif>wide|broad|long|deep|high|thick|heavy|tall|big|large)\s+as)\s+(?:an?|any|two|three)\s+(?:(?:grown|full-grown|tall)\s+)?(?:man|men|person|people|woman|women|adults?|humans?)\b(?!['’-])(?P<son>\s*,)?", re.I)
 
 
 def benzetmesiz(metin: str, cizim: bool = False) -> str:
@@ -759,6 +765,11 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     # "covered in dust, laughing like children" (kurtarılan mağaracı, 2 Ocak): benzetmedeki çocuklar kareye çiziliyor, kişi sorusu da düşüyordu
     # "He throws his head back and laughs like a little boy": altmışlık kel hademe saçlı, bıyıksız, çocuk boyunda çizildi; "like a sword", "like a cat" ise kareyi bozmadı (6 prova çizimi, 2 Ocak)
     metin = _KISI_GIBI.sub("", metin)
+
+    def olcu(m: re.Match) -> str:
+        sifat = {"bigg": "huge", "big": "huge", "larg": "huge", "large": "huge", "heavi": "very heavy", "wid": "very wide"}.get((m["sifat"] or m["sif"]).lower(), f"very {(m['sifat'] or m['sif']).lower()}")
+        return f"{m['fiil']} {sifat}{m['son'] or ''}" if m["fiil"] else f", {sifat}{',' if m['son'] or re.match(r' [a-z]', metin[m.end():]) else ''}"
+    metin = _KISI_KADAR.sub(olcu, metin)
     if not cizim:
         metin = damari_dogal(gozyasini_sil(gozu_dogal(disi_dogal(burnu_dogal(yanagi_boyama(yanigi_dogal(kiragiyi_dogal(metin))))))))
     return KOYU_ARKA.sub(r"\1", AYAZ.sub("flushed", BENZETME.sub(yaz, metin)))
@@ -859,7 +870,7 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
 # "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede
 # verilen nefes inen omuzdur. Eline, cama, ateşe üfleyen, duman çıkaran ve hayvan olduğu gibi kalır.
 _VERILEN_NEFES = re.compile(r"\b(?:(?P<e>exhal(?:es|ing)|breath(?:es|ing)\s+out)(?:\s+(?:(?:a|an|one|his|her)\s+)?(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?|air)\b|(?:\s+\w+ly\b){0,2}(?:\s+(?:in|with)\s+relief\b)?)|"
-                            r"(?P<l>let(?:s|ting)\s+out|releas(?:es|ing)|blow(?:s|ing)\s+out)\s+(?:a|an|one|his|her)\s+(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?)\b)(?:\s+of\s+relief\b)?"
+                            r"(?P<l>let(?:s|ting)\s+out|releas(?:es|ing)|blow(?:s|ing)\s+out)\s+(?:a|an|one|his|her)\s+(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?)\b)(?:\s+of\s+relief\b)?(?:\s+(?:\w+ly\s+)?through\s+(?:(?:his|her|pursed|parted|clenched|the)\s+)+(?:nose|nostrils|lips|teeth|mouth)\b)?"
                             r"(?!\s+(?:(?:[\w-]+,?\s+){0,4}?(?:smoke|fire|flames?|steam|bubbles?|breaths?)|on|onto|into|over|against|at|across)\b)", re.I)
 
 
@@ -1159,6 +1170,19 @@ _AD_SONU = re.compile(rf"\s*\b(?:{_ILGEC}|(?:shows|reveals|captures|catches|fill
 # arkadan çapraz açı ve kişi sayısı yazılınca dört denemenin dördünde ikisi de birer kez çizildi (24 Aralık, fener sahneleri).
 OMUZ_IKILI = ("Exactly two characters in the frame, each of them only once: the main character seen from behind at a three-quarter angle, "
               "the other one seen from the front.")
+# Görüntülü aramada ya da televizyonda görünen kişi (botun cümlesi, 2 Ocak): iki kişi sayan metin babayı mutfakta ayakta çizdiriyordu.
+_EKRANDAKI = re.compile(r"\bOnly the ([^.]+?)['’]s head and shoulders show, small, inside the lit ([a-z]+(?: [a-z]+)?) screen\b", re.I)
+EKRAN_KADRAJI = ("Only one person is in the room: the main character, seen from behind at a three-quarter angle. The {kim} is somewhere else and is visible only as a small moving picture on the "
+                 "lit {cihaz} screen, as in a video call.")
+EKRAN_KIMLIK = "The second reference image shows who is on the {cihaz} screen: {{tarif}} Same face, hair and age as in that image, only the head and shoulders, small, inside the screen."
+
+
+def ekrandaki(ozel: str, tarif: str) -> str:
+    """Tarifi verilen kişi bu sahnede yalnız ekranda görünüyorsa cihazın adı, yoksa boş."""
+    m = _EKRANDAKI.search(ozel)
+    return m[2].lower() if m and re.match(rf"(?:the\s+)?{re.escape(m[1])}\b", tarif, re.I) else ""
+
+
 # Bel altı kadraj dışındayken bunları anlatan ortak cümle modeli yine tam boya itiyor.
 _ALT_GIYSI = r"boots?|shoes?|sneakers|sandals|slippers|clogs|loafers|moccasins|trousers|(?<!\bhe )(?<!\bshe )(?<!\bit )pants|breeches|leggings|tights|jeans|skirt|shorts|socks|stockings"
 # Tek parlak eşya hep "one bright red scarf" ya da "with a single red scarf" diye yazılır: çizmenin parçasında kalınca atkı da onunla atılıyordu
@@ -5375,7 +5399,7 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     nesne = onarilmis(nesne, ozel)
     no, olcek = _kadraj_no(ozel, bas), kadraj(ozel, bas)
     if no == 0:
-        olcek = OMUZ_IKILI if ikinci else olcek
+        olcek = EKRAN_KADRAJI.format(kim=_kisa_ad(ikinci), cihaz=cihaz) if ikinci and (cihaz := ekrandaki(ozel, ikinci)) else OMUZ_IKILI if ikinci else olcek
         if COGUL.match(bas):        # "the only character" iki kardeşle çelişir
             olcek = f"The {_ad(bas)} are seen from behind at a three-quarter angle{', the second character from the front' if ikinci else ''}."
         ozel = re.sub(r"\b(an? )?over[- ]the[- ]shoulder\b", lambda m: "a rear three-quarter" if m[1] else "rear three-quarter",
@@ -5461,6 +5485,9 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
     hayvan = _ikinci_hayvan(ikinci, son)
     uzun, kisa = (_ortusuz(x.format(tarif="{tarif}", **hayvan)) for x in (IKINCI_HAYVAN, KISA_IKINCI_HAYVAN)) if hayvan else (
         IKINCI_MAKINE, KISA_IKINCI_MAKINE) if makine_mi(ikinci) else (IKINCI_KIMLIK, KISA_IKINCI)
+    if ikinci and (cihaz := ekrandaki(ozel, ikinci)):
+        uzun = kisa = EKRAN_KIMLIK.format(cihaz=cihaz)
+        ikinci = _ustu(ikinci) or ikinci
     if cogul(ikinci):
         uzun, kisa = (x.replace("another character", "the other characters").replace("Same face, hair, age, body and clothes", "Same faces, hair, ages, bodies and clothes") for x in (uzun, kisa))
     if any(map(GIYDIGI.match, _cumleler(ozel))):        # paltoyu çocuk giyiyor: "wearing nothing of the main character" ile çelişmesin
