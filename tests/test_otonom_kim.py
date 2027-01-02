@@ -2349,3 +2349,62 @@ def test_altin_cizgi_onarilan_kasenindir():
     kase = "Key object: the bowl, a dark brown tea bowl with a thin gold line running through its glaze."
     son = cizilir(f"{bas} {kase} She lifts the bowl from a cloth. ||| {bas} She wipes the excess lacquer with a cotton swab, rolling it along the gold line a little at a time.").split(" ||| ")[1]
     assert kase in son and "the gold line of the bowl" in son, son
+
+
+def test_dala_baglanan_sepet_ipten_duz_sarkar():
+    """"He smiles, then secures the basket to a sturdy branch, the rope tight against the rough bark" (sepet ören adam, 2 Ocak yayını): ip boştaydı, kulp kuşun içinden geçiyordu; bağlarken üçüncü el çiziliyor."""
+    bas = "A man in his thirties, wearing a red sweater and grey trousers. A garden with an old willow tree."
+    f = lambda *o: " ||| ".join(f"{bas} {x} Medium shot." for x in ("He waves.", *o))
+    metin = cizilir(f("He gently places the fledgling into the woven basket, its tiny claws gripping the white cloth. He smiles, then secures the basket to a sturdy branch, the rope tight against the rough bark."))
+    assert "The fledgling sits low inside the woven basket, its tiny claws gripping the white cloth." in metin
+    assert "He smiles, the basket hanging straight down from a sturdy branch above by a rope tied to its arched handle, his open hands just below it." in metin and "bark" not in metin
+    assert cizilir(metin) == metin
+    metin = cizilir(f("He puts the apples into the bucket. He ties the bucket to the hook.", "He fastens the lantern to a low beam, its light flickering."))
+    assert "The apples lie low inside the bucket. He lets go of the bucket, now hanging straight down from the hook above" in metin
+    assert "from a low beam above by its rope, his open hands just below it, its light flickering." in metin
+    # botun yazdığı biçim (Senaryo, 74. paket): eller yalnız içine koyan kişinindir
+    metin = cizilir(f("He gently places the fledgling into the basket. The basket is already tied to a sturdy branch. He smiles.", "He points up. The bucket is already tied to the beam."))
+    assert "The fledgling sits low inside the basket. The basket hangs straight down from a sturdy branch above by a rope tied to its arched handle, his open hands just below it. He smiles." in metin
+    assert "hangs straight down from the beam above by a rope tied to its arched handle. Medium" in metin and cizilir(metin) == metin
+    for olay in ("He ties the rope around the beam with both hands.", "He ties the horse to the post.", "He hangs the basket on a hook by the door."):
+        assert olay[:-1] in cizilir(f(olay)), olay
+
+
+def test_muzik_kutusunun_disi_insan_disi_degildir():
+    """"With tweezers he bends a crooked tooth back into line" (müzik kutusu onarımcısı, 209. tur): insan dişi ve saç tarağı çiziliyor, kutu karede yoktu."""
+    bas = "A man in his forties, short brown beard, wearing a charcoal grey sweater and dark jeans. A small attic workshop at night, shelves on the left."
+    kutu = "Key object: the music box, a palm-sized walnut music box with a brass crank."
+    metin = cizilir(" ||| ".join((f"{bas} {kutu} He lifts the lid of the music box. The brass comb gleams beneath his breath. Medium shot.",
+                                  f"{bas} With tweezers he bends a crooked tooth back into line, his jaw tight. Close-up.",
+                                  f"{bas} He turns the crank, and the cylinder begins to spin, the teeth flickering one after another. He smiles, showing his teeth. Medium shot.")))
+    bir, iki, uc = metin.split(" ||| ")
+    assert "The brass comb inside the music box gleams" in bir and "a crooked steel tine of the music box back into line" in iki and kutu in iki
+    assert "the steel tines" in uc and "showing his teeth" in uc and kutu in uc and cizilir(metin) == metin
+    assert "a crooked tooth" in cizilir(f"{bas} The dentist pulls a crooked tooth. Medium shot. ||| {bas} He smiles. Medium shot.")
+
+
+@pytest.mark.parametrize("esya, olay, olan", [
+    ("the map, a rolled goatskin map tied with a blue thread", "She runs, clutching the rolled goatskin to her chest.", "the rolled goatskin map to her chest"),
+    ("the bell, a small bronze bell with a cracked lip", "She taps the cracked bronze with a knuckle.", "the cracked bronze bell with"),
+    ("the tent, a patched canvas tent", "The canvas snaps in the wind.", "The canvas tent snaps")])
+def test_malzemesiyle_anilan_esya_adini_alir(esya, olay, olan):
+    """"clutching the rolled goatskin to her chest" (keçi derisi harita, 210. tur): harita karede yoktu, yerine deri parçası çiziliyordu."""
+    bas = "A woman in her twenties, long black braids, wearing a burnt orange tunic and sandals. A winding street in an old walled city, a stone well on the right."
+    metin = cizilir(f"{bas} Key object: {esya}. She holds {esya.split(',')[0]}. Medium shot. ||| {bas} {olay} Medium shot.")
+    assert olan in metin.split(" ||| ")[1] and f"Key object: {esya}." in metin.split(" ||| ")[1] and cizilir(metin) == metin
+
+
+def test_dikilen_kumas_daha_giysi_degildir():
+    bas = "A tailor of sixty, slim, silver hair, wearing a charcoal vest and a white shirt. A narrow tailor shop, rolls of fabric on the left."
+    metin = cizilir(f"{bas} Key object: the suit, a dark velvet suit. He holds the suit. Medium shot. ||| {bas} The scissors whisper through the velvet. Medium shot.")
+    assert "velvet suit." not in metin.split(" ||| ")[1].split("fabric on the left. ")[1].replace("Key object: the suit, a dark velvet suit.", "")
+
+
+def test_sandiktan_cikan_esya_sandigiyla_cizilir():
+    """"She lifts the lid. ||| She takes out a single peacock feather and laughs" (Nübye kraliçesi, 210. tur): sandık karede yoktu."""
+    bas = "A queen of thirty-five, tall, deep brown skin, wearing a pleated white linen dress. A river palace terrace, painted columns on the left."
+    sandik = "Key object: the chest, a small ebony chest with ivory corners."
+    f = lambda ikinci: cizilir(f"{bas} {sandik} She lifts the lid of the chest. Medium shot. ||| {bas} {ikinci} Medium shot.").split(" ||| ")[1]
+    son = f("She takes out a single peacock feather and laughs.")
+    assert "takes a single peacock feather out of the chest and laughs" in son and "ebony chest" in son
+    assert "out of the chest" not in f("She reaches into her sleeve and takes out a letter.")

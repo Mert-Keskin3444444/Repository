@@ -139,3 +139,13 @@ def test_yirtilmayan_mektuba_dokunulmaz(olay):
     ("the notebook, a brown leather notebook.", ""), ("the letter, a torn yellowed letter.", ""), ("the photograph, a framed photograph.", ""), (VAZO, "")])
 def test_yalniz_kagit_yirtilir(tarif, beklenen):
     assert kagit(tarif) == beklenen
+
+
+def test_kopan_kolye_dagilan_incidir():
+    """"The string snaps, and white pearls bounce" (gece pazarındaki inci kolye, 207. tur): sonraki sahnede kolye bütündü."""
+    bas, kolye = "A woman in her thirties, wearing a red jacket and black trousers. A wet alley.", "Key object: the pearl necklace, a long white pearl necklace."
+    metin = kirik_hafizasi(" ||| ".join(f"{bas} {kolye} {x} Medium shot." for x in ("She holds the necklace.", "The string snaps, and white pearls bounce over the stones.", "He pours the pearls into her palm.")))[0]
+    assert metin.count("a long white pearl necklace.") == 1 and metin.count("the pearl necklace, a handful of loose white pearls from a broken string.") == 2
+    assert kirik_hafizasi(metin)[0] == metin
+    saglam = " ||| ".join(f"{bas} {kolye} {x} Medium shot." for x in ("She holds the necklace.", "The string of lights snaps.", "She smiles at the necklace."))
+    assert kirik_hafizasi(saglam)[0] == saglam

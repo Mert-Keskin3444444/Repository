@@ -7,7 +7,8 @@
  * Depo herkese açıktır: hesap, kimlik, anahtar ve Mert'in gerçek sözü buraya girmez.
  */
 import { KART_SAAT } from "./runpod.js";
-import { benzerSozler, dizinKur } from "./soz_defteri.js";
+import { kavramlari } from "./bilgi_kavram.js";
+import { benzerSozler, dizinKur, sadele, yaziyiAc } from "./soz_defteri.js";
 
 /** [Mert'in sorabileceği sözler, yanıtı kurmaya yeten bilgi] */
 export const BILGI = [
@@ -144,15 +145,24 @@ export const BILGI = [
 
 const SORU = /[?]|(?<![a-zA-ZÀ-ɏ])(?:ni[yç]e|neden|nas[ıi]l|ne(?:dir|ler|yi|ye|rede[a-zA-ZÀ-ɏ]*|reden|rden|rde)?|ka[cç][a-zA-ZÀ-ɏ]*|hangi[a-zA-ZÀ-ɏ]*|kim[a-zA-ZÀ-ɏ]*|anlat[a-zA-ZÀ-ɏ]*|a[çc][ıi]kla[a-zA-ZÀ-ɏ]*|[öo][ğg]ret[a-zA-ZÀ-ɏ]*|bilgi|merak|fark[a-zA-ZÀ-ɏ]*|[öo]neri[a-zA-ZÀ-ɏ]*|[öo]nemli|sence|m[ıiuü](?:s[ıiuü]n|y[ıiuü][mz]|y[dm][a-zA-ZÀ-ɏ]+)?|ol(?:ur|sa|maz)|yapam[a-zA-ZÀ-ɏ]+|yapsam|ats[ae][a-zA-ZÀ-ɏ]*|laz[ıi]m|[a-zA-ZÀ-ɏ]*(?:[ıiuü]yor?|ol[ua]r|bil[ıi]r|var|yok)m[ıiuü](?:s[ıiuü]n|y[ıiuü][mz])?)(?![a-zA-ZÀ-ɏ])/iu; // son parça bitişik yazılan soru eki: "alıyomusun", "olurmu"
 const ara = dizinKur(BILGI, 30);
+/** Emin olunan benzerlik; altındaki eşleşmeyi yapay zekâ da onaylar. */
+export const KESIN = 0.7;
 const EN_AZ = 0.45, YAKIN = 0.8; // ikinci bilgi, birincinin en az bu payı kadar benziyorsa eklenir
 
 // Satırın üçüncü öğesi: benzerlikle karışan sorunun kesin deseni. "Videoyu düzeltebiliyor musun", "kendini düzeltebiliyor musun"a çok benziyor ama başka sorudur.
 const adla = new Map(BILGI.map(([s, x]) => [bilgiAdi(s), x]));
-const KENDI_EN_AZ = 0.6, SORUSUZ = 0.75; // öğrenilen soruluş kısa bir listede arandığı için daha sıkı bakılır; tıpatıp benzeyende soru sözü aranmaz
+const KAVRAM_PUANI = 0.6, KENDI_EN_AZ = 0.6, SORUSUZ = 0.75; // öğrenilen soruluş kısa bir listede arandığı için daha sıkı bakılır; tıpatıp benzeyende soru sözü aranmaz
 
 /** Satırın adı: ilk sözü. Alıştırmada öğrenilen soruluş satırına bununla bağlanır. */
 export function bilgiAdi(sozler) {
   return sozler.split("|")[0].trim();
+}
+
+// Kavram yalnız kısa ve açıkça soru olan sözde aranır: senaryo cümlesinde de "yüz" ve "değişir" geçer.
+const KESIN_SORU = /(?:^| )(?:ni[yc]e|neden|nicin|nasil|ne|nedir|neler|neyi[nm]?|neye|neyle|nerde(?:n|sin)?|nerede(?:n|sin)?|nereye|kac[a-z]*|hangi[a-z]*|kim(?:in|ler)?|nesin|kimsin|m[iu](?:s[iu]n|y[iu][mz])?|[a-z]*(?:yo|yor|ur|ir|ar|er|ol|var|yok)m[iu](?:s[iu]n|y[iu][mz])?|[a-z]+s(?:ak|ek|am|em)|anlat(?:sana|iyo[a-z]*| bana)?$|fark[a-z]*|istiyorum)(?= |$)/;
+export function kavramBul(metin) {
+  const sade = sadele(yaziyiAc(metin) || metin).replace(/[^a-z\d]+/g, " ").trim();
+  return sade.split(" ").length <= 12 && KESIN_SORU.test(sade) ? kavramlari(sade).slice(0, 2) : [];
 }
 
 /** Soruya uyan bilgiler: [{ soz, karsilik, puan }]; soru değilse ya da bilinen bir konu değilse []. ogrenilen: alıştırmada öğrendiği soruluşlar [{ soz, bilgi }]. */
@@ -164,7 +174,12 @@ export function bilgiBul(metin, ogrenilen = []) {
     ...(kendi.length ? dizinKur(kendi, 30)(metin, 2).filter((x) => x.puan >= (soru ? KENDI_EN_AZ : SORUSUZ)) : []),
     ...(soru ? ara(metin, 2).filter((x) => x.puan >= EN_AZ) : []),
   ].sort((a, b) => b.puan - a.puan);
-  return bulunan.filter((x, i) => bulunan.findIndex((y) => y.karsilik === x.karsilik) === i && x.puan >= YAKIN * bulunan[0].puan).slice(0, 2);
+  const benzeyen = bulunan.filter((x, i) => bulunan.findIndex((y) => y.karsilik === x.karsilik) === i && x.puan >= YAKIN * bulunan[0].puan).slice(0, 2);
+  const kavram = soru ? kavramBul(metin) : [];
+  if (!kavram.length) return benzeyen;
+  const puani = (x) => benzeyen.find((y) => y.karsilik === x)?.puan || 0; // iki yol aynı bilgiyi gösterirse yapay zekâya konu seçtirilmez
+  const l = kavram.map((ad) => ({ soz: ad, karsilik: adla.get(ad) })).map((x) => ({ ...x, puan: puani(x.karsilik) && kavram.length === 1 ? Math.max(KESIN, puani(x.karsilik)) : Math.max(KAVRAM_PUANI, puani(x.karsilik)) })).sort((a, b) => b.puan - a.puan);
+  return [...l, ...benzeyen.filter((x) => x.puan >= KAVRAM_PUANI && !l.some((y) => y.karsilik === x.karsilik))].slice(0, 2);
 }
 
 /** Mert gerçekten bilgi mi soruyor? Söz defterindeki iş örneği daha çok benziyorsa iş istiyordur, []. */
@@ -187,8 +202,6 @@ export function konuOku(cevap) {
   const x = BILGI[Number(String(cevap || "").match(/^\W*(\d{1,3})(?!\d)/)?.[1] || 0) - 1];
   return x ? [{ soz: bilgiAdi(x[0]), karsilik: x[1], puan: 0 }] : [];
 }
-/** Emin olunan benzerlik; altındaki eşleşmeyi yapay zekâ da onaylar. */
-export const KESIN = 0.7;
 /** Konusu yapay zekâya sorulacak söz mü? Rica eden ("kapatabilir misin"), tek videoyu, o anki hâli ya da sahneyi soran ve bir iki sözlük mesaj değil. */
 const RICA = /(?<![a-zA-ZÀ-ɏ])[a-zA-ZÀ-ɏ]+(?:[aeıiuü]r|[ae]bil[ıi]r)\s?m[ıi]s[ıi]n(?:[ıi]z)?(?![a-zA-ZÀ-ɏ])/iu, TEK_VIDEO = /(?<![a-zA-ZÀ-ɏ])(?:bu|[sş]u|o|son(?:uncu)?|ilk|[oö]nceki|\d+\.?)\s+(?:video|sahne|klip|ba[sş]l[ıi]|i[sş](?![a-zA-ZÀ-ɏ]))|(?<![a-zA-ZÀ-ɏ])(?:hikaye|hik[aâ]ye)(?:de|deki|nin)(?![a-zA-ZÀ-ɏ])/iu;
 const ANLIK = /(?<![a-zA-ZÀ-ɏ])(?:s[ıi]rada|kuyrukta|bakiye[a-zA-ZÀ-ɏ]*|[sş]u ?an|[sş]imdi|bug[uü]n|d[uü]n|yar[ıi]n|demin|az [oö]nce)(?![a-zA-ZÀ-ɏ])/iu;

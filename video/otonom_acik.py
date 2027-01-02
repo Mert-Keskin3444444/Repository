@@ -15,7 +15,7 @@ from otonom_yarim import yarim_hafizasi
 
 _YAZILI = r"letter|note|telegram|invitation|document|contract|message"           # açılınca yazılı bir yaprak olur
 _KAGIT = rf"{_YAZILI}|map|scroll|parchment|newspaper|chart|blueprint"
-_KAPAKLI = r"box|chest|case|trunk|suitcase|tin|casket|coffer|crate|briefcase|toolbox|lunchbox|jewel(?:le)?ry box|music box"
+_KAPAKLI = r"box|chest|case|trunk|suitcase|tin|casket|coffer|crate|briefcase|toolbox|lunchbox|jewel(?:le)?ry box|music box|hatbox"
 _KITAP = r"book|notebook|diary|journal|album|sketchbook|bible"
 _KAPALI = r"(?:closed|shut|sealed|folded|furled|rolled(?:[- ]up)?|unopened|locked|unread|latched)"
 _ACIK = re.compile(r"\b(?:open|opened|unfolded|unrolled|unfurled|half-open)\b", re.I)
@@ -28,6 +28,8 @@ _KAGIT_SIFATI = re.compile(r"\b(?:yellowed|yellow|white|cream|ivory|brown|gr[ae]
 
 
 _TOKA = re.compile(r",?\s*\b(?:with|and|held\s+shut\s+by|tied\s+with)\s+(?:an?\s+|its\s+)?(?:[\w-]+\s+){0,3}(?:clasp|lock|strap|buckle|padlock|ribbon|cord|band)s?\b", re.I)
+
+_BAGI = re.compile(r",?\s*\b(?:(?:and|,)\s+)?(?:(?:tightly|still)\s+)?(?:wrapped|bound|tied|held|fastened|chained)\s+(?:shut\s+|closed\s+|up\s+)?(?:in|with|by)\s+(?:an?\s+)?(?:[a-z]+\s+){0,2}?(?:chains?|strings?|ropes?|cords?|ribbons?|twine|wire|belts?|straps?)\b", re.I)
 
 
 def _belgisiz(ad: str) -> str:
@@ -53,6 +55,8 @@ def _halleri(tarif: str) -> tuple[str, str]:
     if tur == "kitap":          # "an open thick leather book with a gold clasp" tokasından tutulu, kapalı bir kitap çizdirdi
         sayfa = "handwriting" if ad in ("diary", "journal", "notebook") else "old photographs" if ad == "album" else "pencil drawings" if ad == "sketchbook" else "small print"
         return f"{m[1]}an open {_TOKA.sub('', govde)}, its two facing pages covered in {sayfa}.", kapanan
+    if tur == "kapakli":        # "an open rusted iron box wrapped in chain": zincir de ip de açılırken çözülür
+        govde = _BAGI.sub("", govde).strip(" ,")
     return f"{m[1]}an open{', unfolded' * (tur == 'kagit')} {govde}{', its lid raised' * (tur == 'kapakli')}{', spread wide' * (ad == 'fan')}.", kapanan
 
 
@@ -65,6 +69,14 @@ def acik_sorulari(nesneler: list[str], ozel: list[str]) -> list[list[tuple[str, 
     """Sahne başına denetçi sorusu: açık anlatılan eşya karede açık mı? nesneler: karede görünen ana eşyanın tarifi ya da "". Zarfı da anlatan sahnede zarf sorulmaz."""
     return [[("acik", MUHURLU, False)] if re.search(r"^[^,]+, an unfolded sheet of [^,]*paper covered in handwriting\.$", t) and not re.search(r"\benvelopes?\b", o, re.I)
             else [("acik", ACIK_MI.format(_adi(t).lower().split()[-1]), True)] if re.search(r"^[^,]+, an open\b", t) and _SORULUR.fullmatch(_adi(t)) else [] for t, o in zip(nesneler, ozel)]
+
+
+# "She breaks the lock with one blow, and the dog pushes its nose inside. Inside lie dozens of old letters" (limandaki sandık, 203. tur): içi görünen sandık "with a heavy lock" diye, kapalı anlatılıyordu
+_KILIDI = re.compile(r"\b(?:lifts|raises|opens|pries\s+(?:off|up|open)|throws\s+(?:back|open)|flips\s+(?:up|open)|pushes\s+(?:up|open)|eases\s+(?:up|open))\s+the\s+lid\b|\bthe\s+lid\s+(?:springs|floats|swings|flies|creaks|lifts|pops|falls)\s+"
+                     r"(?:open|up|back)\b|\b(?:breaks|snaps|smashes|forces|picks|cuts|shatters|unlocks)\s+(?:open\s+)?the\s+(?:[a-z]+\s+){0,2}?(?:lock|padlock|latch)\b(?!\s+(?:of|on)\s+the\s+(?:door|gate|cage|shop|cell))", re.I)
+_ICINDE = re.compile(rf"\bInside(?:\s+(?:it|the\s+(?:[a-z]+\s+)?(?:{_KAPAKLI})))?,?\s+(?:lies?|is|are|sits?|rests?|sleeps?|glows?|waits?)\b")
+_ICI = re.compile(rf"{_ICINDE.pattern}|\b(?:takes|lifts|pulls|draws|scoops)\s+out\b|\b(?:floats?|jumps?|spills?|rises?|fl(?:y|ies)|bursts?|tumbles?|pours?|leaps?)\s+out\b"
+                  rf"(?!\s+of\s+(?!(?:it|the\s+(?:[a-z]+\s+)?(?:{_KAPAKLI}))\b))|\b(?:light|glow)\s+(?:shines?|spills?|pours?|falls|washes)\s+(?:out|on|onto|over|across|up)\b|\b(?:nose|head|snout|beak|muzzle|face|hand|hands|arm)\s+inside\b|\bnothing\s+in\s+it\b", re.I)
 
 
 def _yapilan(c: str, once: str, ad: str, fiil: str) -> bool:
@@ -85,7 +97,8 @@ def _acildi(c: str, once: str, ad: str) -> bool:
     n = _obek(ad)
     return (_yapilan(c, once, ad, _ACAR)
             or bool(re.search(rf"\b(?:breaks|breaking|cracks|cracking)\s+(?:the|its)\s+(?:[\w-]+\s+){{0,2}}seal\b(?:\s+(?:of|on)\s+{n})?", c, re.I) and re.search(rf"\b{re.escape(ad)}\b", f"{once} {c}", re.I))
-            or bool(re.search(rf"\b(?:tears|flips|pops|snaps|pries|swings|cracks|flicks|spreads|lifts|clicks|pushes|throws|flings|forces|shakes|pulls|eases)\s+(?:open\s+{n}|{n}\s+open)\b", c, re.I)) and not _OLMADI.search(c))
+            or bool(re.search(rf"\b(?:tears|flips|pops|snaps|pries|swings|cracks|flicks|spreads|lifts|clicks|pushes|throws|flings|forces|shakes|pulls|eases)\s+(?:open\s+{n}|{n}\s+open)\b", c, re.I)) and not _OLMADI.search(c)
+            or bool(re.fullmatch(_KAPAKLI, ad, re.I) and (_KILIDI.search(c) or _ICINDE.search(c))) and not _OLMADI.search(c))
 
 
 def _kapandi(c: str, once: str, ad: str) -> bool:
@@ -174,6 +187,9 @@ def acik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> t
                 if not m[1]:
                     durum = acik
                 simdi = acik
+        # içi görünen kutu o karede açıktır; yalnız açılan kutuyu klip açar
+        if durum == acik and re.fullmatch(_KAPAKLI, ad, re.I) and any(_ICI.search(c) for c in cumleler[next((j for j, c in enumerate(cumleler) if _acildi(c, " ".join(cumleler[:j]), ad)), 0):]):
+            simdi = acik
         hal.append(simdi)
         yeni.append(s.replace(f" {tarif}", f" {simdi}") if t else s)
     aralar = [(no, p.replace(f" {tarif}", f" {hal[no]}") if no < len(hal) else p) for no, p in aralar]

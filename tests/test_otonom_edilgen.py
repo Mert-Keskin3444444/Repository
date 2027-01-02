@@ -426,6 +426,7 @@ def test_gozde_parlayan_isik_ayna_degildir_otekiler_kavanozdur():
 
 def test_burundan_verilen_nefes():
     assert k._omzu_iner("He exhales through his nose, eyes wet from the wind.") == "He lowers his shoulders, eyes wet from the wind."
+    assert k._omzu_iner("He exhales, shoulders sinking.") == "He lowers his shoulders."
     assert k._omzu_iner("He exhales smoke through his nose.") == "He exhales smoke through his nose."
 
 
@@ -1012,6 +1013,10 @@ def test_coban_degnegi_ve_benzetmedeki_cocuk_kisi_sorusunu_dusurmez():
     kiz = "A girl of thirteen, slight, two light brown braids, wearing a sheepskin coat, a blue wool skirt, thick grey stockings and felt boots. A snowbound mountain pasture at night, a stone sheepfold."
     assert "kisi" in {x[0] for x in d.sahne_sorulari(kiz, "She raises her crook with both hands. Medium wide shot, side view, the whole girl in the frame.", "", "", "Real film frame.")}
     assert k.benzetmesiz("She waves at it as if at a child leaving for school.") == "She waves at it."
+    # "as if it were a bird", "as if the devil were behind him" (müzik kutusu, 209. tur): benzetilen de karede yoktur
+    assert k.benzetmesiz("He covers the open box with both hands as if it were a bird.") == "He covers the open box with both hands."
+    assert k.benzetmesiz("He rows as if the devil were behind him, oars bending.") == "He rows, oars bending."
+    assert k.benzetmesiz("The fish hangs level as if swimming.") == "The fish hangs level as if swimming."
     film = cizilir(f"{kiz} Nobody can see the end of the path. She walks on. Wide shot, side view, static. ||| {kiz} She kneels. Wide shot, side view, static.")
     assert "Nobody" not in film and "She walks on." in film
 
@@ -1489,3 +1494,18 @@ def test_kadraj_ucunu_isteyince_onceki_sahnede_tanitilanlar_eklenir():
     assert f"Second character: {sovalye} Third character: {yamak} Her hammer falls twice." in son[1] and "character:" not in son[2]
     tek = f"{bas} Second character: {sovalye} The knight snaps his fingers. {k} ||| {bas} Her hammer falls twice. {k}"
     assert f"Second character: {sovalye} Her hammer falls twice." in ikisi_kadrajda(tek)
+
+
+def test_gorunmez_es_cizilmez():
+    """"holds out his arms to an invisible partner" (radyo tamircisi, 204. tur): eş çizilebiliyor, kişi sorusu da düşüyordu."""
+    from otonom_netlik import cizilir
+
+    bas = "A man in his seventies, wearing a mustard cardigan and grey trousers. A cluttered repair shop."
+    metin = cizilir(f"{bas} He smiles. Medium shot. ||| {bas} He straightens his back and holds out his arms to an invisible partner. Medium shot. ||| {bas} She waltzes with an imaginary partner and bows to an invisible audience. Medium shot.")
+    assert "holds out his arms in a waltz pose, dancing all alone." in metin and "waltzes all alone and bows all alone." in metin
+
+
+def test_basinc_ibresi_dikis_ignesi_degildir():
+    """"The pressure needle trembles" (buhar atölyesi, 210. tur)."""
+    bas = "A young man of nineteen, slim, wearing a grey wool work shirt and a flat cap. A steam railway workshop, a black locomotive on the left."
+    assert "The needle of the pressure gauge trembles" in cizilir(f"{bas} He smiles. Medium shot. ||| {bas} The pressure needle trembles, then climbs. Medium shot.")
