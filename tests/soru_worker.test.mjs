@@ -524,3 +524,9 @@ test("kahve ve çay nereden geldi, susuz, telefonsuz, ölümsüz ve uykusuz dün
   for (const k of ["su olmasa da yaşayan kaktüs", "ölümsüz olan adam", "çay içen dede", "kahve falında çıkan yol", "telefonu olmayan çocuk", "köyde kimse uyumuyor"]) assert.ok(!soruBilgisi(k)?.cevap, k);
   for (const k of ["çay nasıl yapılır", "kahve nasıl yapılır"]) assert.equal(soruBilgisi(k).cevap, "", k);
 });
+
+test("genel \"düşer mi\" sorusu cevap alır, düşen ya da kaybolan eşya hikâyesi almaz; timsah gözyaşı insanınki sanılmaz (75. paket)", () => {
+  for (const [konu, cevap] of [["asansör düşer mi", /halat/], ["uçak düşer mi", /süzül/], ["yıldırım iki kere düşer mi aynı yere", /defalarca/], ["timsah gözyaşı nedir", /yerken ağlar/], ["neden gökyüzü kırmızı olur akşamları", /uzun yol/], ["köpek ağlar mı", /inler/], ["kuşlar uyur mu uçarken", /yarısı uyur/],
+    ["metro neden yer altında", /1863/], ["ördekler neden sıra halinde yürür", /ilk gördüğü/], ["makarna neden şişer", /nişasta/], ["ayna nasıl yapılır", /gümüş/]]) assert.match(soruBilgisi(konu)?.cevap || "", cevap, konu);
+  for (const konu of ["telefonu düştü", "cebinden düşen para", "çocuk düşer mi", "dolar düşer mi", "uçak düşüyor", "köpek neden ağlıyor", "ayna neden kırıldı", "mars'ın gökyüzü neden kırmızı"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+});

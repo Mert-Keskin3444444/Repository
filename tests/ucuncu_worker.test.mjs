@@ -11,8 +11,8 @@ import { sahneleriAyir } from "../video/telegram/istek.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `ucuncu_worker_${process.pid}.mjs`);
-writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi, anaNesne, YAPMA_PARCASI };\n");
-const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi, anaNesne, YAPMA_PARCASI } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
+writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi, anaNesne, YAPMA_PARCASI, duzPaket };\n");
+const { panelOrtami, paketDogrula, goruntuIstegi, hikayeIstegi, goruntuyuDuzelt, eksigiTamamla, TARZLAR, IKI_YAN, BELIRSIZ_KISI, TARIFSIZ_UCUNCU, TARIFSIZ_KISI, canliSay, yasAraligi, yanKisiler, hayvanMi, anaNesne, YAPMA_PARCASI, duzPaket } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 const KONU = "Yaşlı balıkçı fırtınada torununu ve köpeğini kurtarmak için sandala atlar";
 const BALIKCI = "An old fisherman in his seventies, stout and stooped, with a thick white beard, pale grey eyes and deep wrinkles, wearing a mustard yellow waterproof jacket, dark wool trousers and black rubber boots";
@@ -777,6 +777,49 @@ test("kahramanı hayvan olan filmin ekibi kareye girer; renk, giysi ve mahmuzla 
   // Kalabalık başka cümledeyse "all three of them" filmin kişileridir; üç dansçı kendileridir.
   const hasta = { ad: "the patient", tarif: "an old man of eighty with thin white hair, wearing a striped hospital gown" }, hemsire = { ad: "the nurse", tarif: "a young woman of twenty-five with a black bun, wearing a blue uniform" };
   bak("A surgeon of fifty, a man with silver hair, wearing a white coat", [hasta, hemsire], { "The dancers do not see him. Wide shot, all three of them whole in the frame.": "23", "Three dancers bow to him. Wide shot, all three of them whole in the frame.": "", "The nurse laughs.": "3" });
+});
+
+test("ana eşya hiçbir sahnede adıyla anılmıyorsa eş adı tanınır; kişide ya da mekânda geçen ad ve başka eşya sayılmaz (denetimin isteği, 2 Ocak)", () => {
+  const ADAM = "An old man in his 70s, grey beard, wearing a brown apron", bak = (ad, tarif, sahneler, dunya = "") => { const e = anaNesne({ ad, tarif }, ADAM, "", Object.keys(sahneler), [], dunya); for (const [x, v] of Object.entries(sahneler)) assert.equal(e.geciyor(x), v, x); };
+  bak("the medallion", "a round bronze medallion with a worn eagle", { "He lifts the small disc to the light.": true, "He polishes the disc with a cloth.": true, "He opens the door.": false });
+  bak("the letter", "a yellowed letter folded twice, with a red wax seal", { "He unfolds the paper.": true, "His eyes move over the page.": true, "He sits down on the bench.": false });
+  bak("the book", "a thick leather-bound book with a brass clasp", { "He opens the heavy volume.": true, "He closes the door.": false });
+  bak("the letter", "a small lead letter block with an inked face", { "He unfolds the paper.": false, "He turns the wheel.": false });
+  bak("the watch", "a silver pocket watch with a cracked lid", { "He picks up the timepiece.": true, "He looks out.": false });
+  bak("the map", "a torn map with a red line across it", { "He pins the sheet to the wall.": false, "He walks out.": false }, "A workshop with a paper lamp, a sheet hanging by the window.");
+  // Adı bir sahnede geçiyorsa öteki ad başka bir eşya olabilir: eskisi gibi yalnız kendi adı aranır.
+  bak("the letter", "a yellowed letter folded twice, with a red wax seal", { "He holds the letter.": true, "He wraps the fish in the paper.": false });
+});
+
+test("resim, heykel ve yontu gösterdiği kişiyle ya da hayvanla, eşya dokusuyla anılınca da tanınır; filmde yaşayan kişi, hayvan ve başka eşyanın madeni sayılmaz (denetimin okuduğu üç film, 2 Ocak)", () => {
+  const ADAM = "An old man in his 70s, grey beard, wearing a brown apron", bak = (ad, tarif, sahneler, dunya = "", yanlar = []) => { const e = anaNesne({ ad, tarif }, ADAM, "", Object.keys(sahneler), yanlar, dunya); for (const [x, v] of Object.entries(sahneler)) assert.equal(e.geciyor(x), v, x); };
+  bak("the painting", "a half-finished portrait of a young sailor", { "He stares at the sailor's unfinished eyes.": true, "He drags the brush down the canvas.": true, "He adds light to his cheek.": false, "He opens the window.": false });
+  // Denizci filmin ikinci kişisiyse "the sailor" odur, resim değil.
+  bak("the painting", "a half-finished portrait of a young sailor", { "The sailor walks through the door.": false, "He drags the brush down the canvas.": true }, "", ["the sailor a young sailor in a blue coat"]);
+  bak("the statue", "a marble statue of a winged woman with a broken arm", { "He brushes dust off the woman's shoulder.": true, "He climbs the ladder.": false });
+  bak("the dragon head", "a carved oak dragon head with open jaws", { "He runs his thumb over the dragon's teeth.": true, "The dragon seems to wake.": true, "He sweeps the floor.": false });
+  // "The dog collar" köpeğin kendisi değildir.
+  bak("the dog collar", "a worn red leather collar with a brass tag", { "The dog runs across the yard.": false, "He sits down.": false });
+  bak("the carabiner", "a scratched blue steel carabiner with a screw lock", { "He snaps the blue ring shut.": true, "His thumb presses the scratched metal.": true, "He leans on the scratched metal door.": false, "He looks down.": false });
+});
+
+// 1.200 bozma denemesi (denetim, 2 Ocak): yapay zekâ metin yerine sayı, dizi ya da nesne döndürürse film hazırlanamıyordu.
+test("bozuk gelen alan filmi durdurmaz: sayı, dizi, nesne ve özel işaretli ad; metni doğru gelen paket olduğu gibi kalır", () => {
+  const saglam = { baslik: "Son ekmek", karakter: "A baker in his 50s, wearing a white apron", dunya: "A small bakery lies on the left", ikinci: { ad: "the robot", tarif: "a small metal robot with one blue lamp" }, ucuncu: null, nesne: { ad: "the loaf", tarif: "a round dark loaf" }, sahneler: [{ prompt: "He kneads the dough.", ara: "Flour falls.", yer: "", olay: "He kneads.", seslendirme: "Usta hamuru yoğurur." }] };
+  assert.equal(duzPaket(saglam), saglam);
+  // İki gerçek filmde mekân nesne olarak geldi (250, 280): tarifi bütün karelerden düşüyordu.
+  assert.equal(duzPaket({ ...saglam, dunya: { ad: "the stone steps", tarif: "An ancient street with steep steps." } }).dunya, "An ancient street with steep steps.");
+  const isaretli = duzPaket({ ...saglam, ikinci: { ad: "the C++ robot", tarif: "a small metal robot" }, sahneler: [{ prompt: "The C++ robot waves. He hugs the C++ robot." }] });
+  assert.equal(isaretli.ikinci.ad, "the C robot");
+  assert.match(isaretli.sahneler[0].prompt, /hugs the C robot\.$/);
+  assert.equal(duzPaket({ ...saglam, ikinci: { ad: "the boy (age 5)", tarif: "a boy" } }).ikinci.ad, "the boy");
+  assert.deepEqual(duzPaket({ ...saglam, ikinci: "the neighbour, a woman of forty in a green coat" }).ikinci, { ad: "the neighbour", tarif: "a woman of forty in a green coat" });
+  assert.deepEqual([duzPaket(null), duzPaket([1]), duzPaket({ sahneler: 5 }), duzPaket({ sahneler: [null, "He waits."] })], [{}, {}, { sahneler: [] }, { sahneler: [{}, { prompt: "He waits." }] }]);
+  for (const bozuk of [5, true, null, undefined, [["a"]], { a: 1 }, "x (y) [z] $& \\"]) for (const yol of [["karakter"], ["dunya"], ["nesne"], ["ikinci"], ["ucuncu"], ["sahneler"], ["ikinci", "ad"], ["ikinci", "tarif"], ["nesne", "ad"], ["nesne", "tarif"], ["sahneler", 0], ["sahneler", 0, "prompt"], ["sahneler", 0, "ara"]]) {
+    const q = structuredClone(saglam);
+    yol.slice(0, -1).reduce((o, k) => o[k], q)[yol.at(-1)] = bozuk;
+    assert.doesNotThrow(() => paketDogrula(q, 1, TARZLAR.sinematik, "son ekmek"), `${yol.join(".")} = ${JSON.stringify(bozuk)}`);
+  }
 });
 
 // Parçası parantezli yazılan satır ("(?:wind-up|winding)\\s+key") dikey çizgiden bölününce yarım kalıyor, oyuncak robot, kukla ya da bebek olan film hazırlanamıyordu (#1113'ten beri, denetim buldu).

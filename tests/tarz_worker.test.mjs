@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { cizgiTohumu } from "../video/telegram/konu.js";
 import { konusurMu } from "../video/telegram/konusma.js";
-import { cizgiDunyasi, cizilenMi, dokuMaddesi, GRUPLAR, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, TARZLAR, turler, TURLER, turuOlur, yabanciDoku } from "../video/telegram/tarz.js";
+import { cizgiDunyasi, cizilenMi, dokuMaddesi, GRUPLAR, gorunumAnahtarlari, gorunumKurali, tarzAdaylari, TARZLAR, turler, TURLER, turuOlur, yabanciDoku, tarifDerisiz } from "../video/telegram/tarz.js";
 
 const py = (ad) => readFileSync(new URL(`../video/${ad}`, import.meta.url), "utf8");
 
@@ -73,4 +73,14 @@ test("malzemesi yazılmayan çizimde de gerçek deri ve film greni yoktur (74. p
     assert.match(dokuMaddesi(TARZLAR[k]), /yüz pürüzsüzdür/, k);
   }
   assert.ok(!yabanciDoku(TARZLAR.sinematik)("Visible skin pores on his cheek."));
+});
+
+test("çizilen görünümde kişinin tarifinden gerçek derinin gözeneği düşer, gerçek çekimde kalır (349. deneme)", () => {
+  const p = { karakter: "A man in his mid 20s, lean build, young skin with visible pores, dark tired eyes", ikinci: { ad: "the girl", tarif: "a girl, pale skin with visible skin pores and fine facial hair, green eyes" }, ucuncu: null };
+  for (const k of ["kagit", "pixar", "kil"]) {
+    const y = tarifDerisiz(p, TARZLAR[k]);
+    assert.equal(y.karakter, "A man in his mid 20s, lean build, young skin, dark tired eyes", k);
+    assert.equal(y.ikinci.tarif, "a girl, pale skin, green eyes", k);
+  }
+  assert.equal(tarifDerisiz(p, TARZLAR.sinematik), p);
 });

@@ -1,0 +1,35 @@
+// Kahramanı eşya ya da gök cismi olan konular (video/telegram/canli_esya.js). 349. yerel deneme: "uykusu kaçan ay" filmi bir saat tamircisini anlattı, ay hiç görünmedi.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CANLI_ESYA_IZI, canliEsya, canliGorunum, canliKural, canliSatir, canliTarif, gorunmeyenEsya } from "../video/telegram/canli_esya.js";
+import { konununIsi } from "../video/telegram/yontem.js";
+
+test("eşyanın başına insan huyu gelince kahraman odur; olağan söz, insan ve insan adı öyle sayılmaz", () => {
+  for (const [konu, ad] of [["uykusu kaçan ay", "ay"], ["Yağmak istemeyen bulut", "bulut"], ["denizden korkan tekne", "tekne"], ["denize aşık olan dağ", "dağ"], ["güneşi kıskanan ay", "ay"], ["eşini arayan ayakkabı", "ayakkabı"], ["küçük tohumun büyük hayali", "tohum"],
+    ["ay ile yıldızın dostluğu", "ay"], ["inatçı kalem", "kalem"], ["terk edilmiş ev ağlıyor", "ev"], ["küçük sandalın büyük yolculuğu", "tekne"], ["yalnız ay", "ay"], ["aşık olan robot", "robot"], ["fırından kaçan ekmek", "ekmek"], ["küçük yıldızın dileği", "yıldız"], ["ayın rüyası", "ay"], ["karanlığa küsen deniz feneri", "deniz feneri"], ["köprünün rüyası", "köprü"],
+    ["parlamayan yıldız", "yıldız"], ["uçamayan uçurtma", "uçurtma"], ["ipinden kaçan balon", "balon"], ["sahibini terk eden gölge", "gölge"], ["öksüren volkan", "volkan"], ["küçük uçağın ilk uçuşu", "uçak"], ["susan zil", "çan"], ["sesini kaybeden çan", "çan"]]) assert.equal(canliEsya(konu)?.ad, ad, konu);
+  for (const konu of ["mutlu ev", "asi nehir", "öfkeli deniz", "öfkeli dalgalar", "deniz aşık oldu", "deniz ağlıyor", "yıldızın hayali", "genç yıldız", "yalnız ağaç", "yalnız ev", "yolunu kaybeden gemi", "kaçan tren", "kaçan balon", "ağlayan heykel", "konuşan telefon", "uyuyan volkan", "öfkeli volkan", "uyuyan dev", "çalışmayan saat", "yanmayan lamba", "uçamayan kuş", "sesini kaybeden şarkıcı", "gölgesini kaybeden adam", "yolcusunu arayan taksi",
+    "ağlayan çocuk ve ay", "ay ışığında dans eden çift", "denizi özleyen kaptan", "trenden korkan kız", "karanlıktan korkan çocuk", "korkak tavşan", "inatçı eşek", "mutlu prens", "kaybolan saat", "duran saat", "ay neden parlıyor", "güneş tutulması", "ekmek arayan çocuk", "oyuncak isteyen çocuk", "uçmak isteyen penguen", "küçük evin sırrı", "kalem kılıçtan keskindir", "", null]) assert.equal(canliEsya(konu), null, String(konu));
+});
+
+test("eşya kahramanın satırı kendi görünüşünü anlatır; yüzü zaten yazılan satır kalır", () => {
+  const satir = (k) => canliSatir(k, konununIsi(k), konununIsi);
+  for (const [konu, iz] of [["uykusu kaçan ay", /gözleri yarı kapalı/], ["yağmak istemeyen bulut", /^Bulut kabarık/], ["denizden korkan tekne", /^Teknenin yüzü burnundadır/], ["uçmaktan korkan uçak", /^Uçağın yüzü burnundadır/], ["çalınmak isteyen piyano", /çalan insan görünmez/], ["ağlayan bulut", /^Yüzü kendi gövdesindendir/],
+    ["konuşan ağaç", /^Yüzü kendi kabuğundan/], ["aşık olan robot", /^Robotun yüzü metaldir/], ["laboratuvardan kaçan robot", /^Robot metal ve eklemlidir/], ["terk edilmiş ev ağlıyor", /^Yapının yüzü kendi duvarındandır/]]) assert.match(satir(konu), iz, konu);
+  assert.match(satir("güneşe küsen ay"), /^Ay gökte.*Güneş tepenin ardından/); // öteki de canlıdır
+  assert.doesNotMatch(satir("denizi görmek isteyen tren"), /Deniz kıyıdan/); // deniz yalnız yerdir
+  for (const konu of ["denizi özleyen kaptan", "kırık ayna", "gemi batıyor"]) assert.equal(satir(konu), konununIsi(konu), konu);
+  for (const x of JSON.parse(CANLI_ESYA_IZI().split("\n")[0])) { assert.ok(x[3].length <= 345, `${x[0]} ${x[3].length}`); assert.ok(!/["“”]/.test(x[3]), x[0]); }
+});
+
+test("yazara ve görüntü yazarına kahramanın eşyanın kendisi olduğu söylenir; olaylarda görünmeyen eşya yakalanır", () => {
+  assert.match(canliKural("uykusu kaçan ay"), /kahramanı konudaki ay KENDİSİDİR.*elle yapılan iş yazılmaz/);
+  assert.match(canliKural("güneşe küsen ay"), /Konudaki öteki \(güneş\) da canlıdır/);
+  assert.match(canliTarif("yağmak istemeyen bulut"), /the cloud.*insan yüzü, saç, deri ve giysi yazılmaz/);
+  assert.match(canliGorunum("korkak fener"), /pixar/);
+  for (const f of [canliKural, canliTarif, canliGorunum]) assert.equal(f("denizi özleyen kaptan"), "");
+  const olaylar = (...x) => x.map((olay) => ({ olay }));
+  assert.equal(gorunmeyenEsya("uykusu kaçan ay", olaylar("Genç saat tamircisi masada paslı saatin parçalarını ayırır.", "Tamirci feneri sarsar, içindeki yayı fark eder.", "Tamirci yayı fenere takar, fener parlar.")), "ay");
+  assert.equal(gorunmeyenEsya("uykusu kaçan ay", olaylar("Ay çatıların üstünde bir yana yatar.", "Ay buluta yaslanır, ışığı kısılır.", "Çocuk pencerede gülümser.")), "");
+  assert.equal(gorunmeyenEsya("denizi özleyen kaptan", olaylar("Kaptan iskelede yürür.")), "");
+});
