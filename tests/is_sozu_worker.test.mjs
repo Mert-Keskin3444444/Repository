@@ -97,3 +97,17 @@ test("her gün yazması istenen sayı günlük raporda varsa bunu söyler, kapal
   assert.match((await sor("her akşam 7 de bakiyeyi yaz")).not, /18:00 saatinde gelecek.*en yakını/);
   for (const s of ["her gün 3 video yap", "her gün komşusuna para veren adam", "her sabah gazete yazan dede", "her gün izlenme neden düşüyor", "abone sayısını yaz", "her gün rapor yazma", "her gün hava durumunu yaz", "raporu yarın sabah patrona götüren kız"]) assert.equal(await sor(s), null, s);
 });
+
+test("'iptal et', 'dur': süren iş kayıttan bulunur, kesen iş düğmesini bekler", () => {
+  const is = (soz, ek, gecmis = []) => { const r = isSozu(d(ek), soz, gecmis, SIMDI); return r && (r.yanit || r.isler.map((v) => `${v.is} ${v.id}`).join()); };
+  const suren = { u: { id: "u1", baslik: "Ada" }, h: { uretim: [{ id: "p1" }] } }, yazilan = { taslaklar: [{ v: { kimlik: "k7", konu: "Ayı" }, yaziliyor: true }] }, kuyruk = { kuyruk: [{ id: "a1" }, { id: "a2" }] };
+  for (const s of ["iptal et", "dur", "videoyu durdur", "tamam iptal", "durdur hemen"]) {
+    assert.equal(is(s, suren), "pod_kapat p1", s);
+    assert.equal(is(s, { ...suren, ...yazilan }), "kuyruk_sil k7", s); // az önce istenen, hâlâ yazılan
+    assert.match(is(s), /süren bir iş yok/, s);
+  }
+  assert.equal(is("vazgeçtim", yazilan), "kuyruk_sil k7");
+  assert.equal(is("vazgeçtim", suren, [bot("Yatay mı olsun, dikey mi?")]), "Tamam, vazgeçtik."); // üretimi durdurmak için "durdur" demesi gerekir
+  assert.equal(is("iptal et", kuyruk, [bot('🎬 Yeni video: "Ada"\nKuyruğa eklendi')]), "kuyruk_sil a2");
+  for (const s of ["iptal etme", "yayını iptal et", "dur bi dakika", "otopilotu durdur", "duran saati çalıştıran çocuk", "iptal edilen uçuş", "durdurulamaz robot"]) assert.equal(is(s, suren), null, s);
+});

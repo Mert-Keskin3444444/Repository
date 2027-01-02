@@ -247,7 +247,7 @@ test("sohbette biten videonun tek sahnesi söylenince yalnız onun taslağı gel
   assert.equal(iki.json("cizmeden_taslak").sahne.no, 1);
   assert.ok(iki.tg.some((x) => /yalnız 1\. sahne değişecek[\s\S]*Bir seferde bir sahne/.test(x.text)) && !iki.json("asistan_bekleyen"));
   // Ne değişeceğini söylemedi: o sahnenin ekranı açılır, taslak hakkı harcanmaz
-  for (const [soz, ekran] of [["son videonun 2. sahnesini değiştir", /2\. SAHNE/], ["ikinci sahne kötü olmuş, baştan çiz", /2\. SAHNE/], ["1. ve 2. sahneyi değiştir", /Hangisi değişsin/], ["2. sahnenin eli bozuk", /2\. SAHNE/], ["2. sahnedeki müzik çok yüksek", /BU VİDEONUN MÜZİĞİ/]]) {
+  for (const [soz, ekran] of [["son videonun 2. sahnesini değiştir", /2\. SAHNE/], ["ikinci sahne kötü olmuş, baştan çiz", /2\. SAHNE/], ["1. ve 2. sahneyi değiştir", /Hangisi değişsin/], ["2. sahnenin eli bozuk", /KAYDETTİM[^]*2\. sahneyi baştan çizerim/], ["2. sahnedeki müzik çok yüksek", /BU VİDEONUN MÜZİĞİ/]]) {
     const b = kur({ asistan: [istek({ metin: "sahneyi değiştir" })] });
     assert.match((await b.soyle(soz)).text, ekran, soz);
     assert.deepEqual([b.cizilen.length, b.json("cizmeden_taslak")], [0, null], soz);
