@@ -91,7 +91,8 @@ def test_klibe_kare_ortaminin_pythonu_bakar(monkeypatch, tmp_path):
 
 def _cosmoslu(tmp_path, monkeypatch, dusen=0, biten=0, parca=2, prompt=PROMPT, erken=False, hazir=True, sakla=lambda isler: None, **ek):
     """uret(), Cosmos hazırken. dusen: ilk kaç Cosmos koşusu düşer; biten: düşen koşunun bitirdiği parça."""
-    monkeypatch.setitem(sys.modules, "cosmos", types.SimpleNamespace(hazir=lambda: hazir, sakla=sakla, SURUM="s1", ORTAM={"HF_HOME": "/x"}, __file__="/w/cosmos.py"))
+    monkeypatch.setitem(sys.modules, "cosmos", types.SimpleNamespace(hazir=lambda: hazir, sakla=sakla, SURUM="s1", ORTAM={"HF_HOME": "/x"}, __file__="/w/cosmos.py",
+                                                                       kamera_basta=lambda m: "ÇEKİM. " + m))
     [monkeypatch.delenv(ad, raising=False) for ad in ("MERT_KANDINSKY_AYAR", "MERT_KANDINSKY_ALAN")]       # kalite_kiyas ortama yazıp bırakıyor
     monkeypatch.setattr(k.time, "sleep", lambda _: None)
     cagri, notlar = [], []
@@ -104,6 +105,7 @@ def _cosmoslu(tmp_path, monkeypatch, dusen=0, biten=0, parca=2, prompt=PROMPT, e
         isler = json.loads(Path(cmd[cmd.index("--isler") + 1]).read_text())
         cagri.append((motor, "--basla" in cmd, [bool(i["son"]) for i in isler]))
         assert ortam["HF_HUB_OFFLINE"] == "1" and "MERT_ANA_PYTHON" in ortam
+        assert all(i["metin"].startswith("ÇEKİM. ") == (motor == "cosmos") for i in isler)       # kamera cümlesi yalnız Cosmos'a giden metinde başa alınır
         duser = motor == "cosmos" and len(cagri) <= dusen
         for i in isler[:biten if duser else None]:
             Path(i["yol"]).write_text(motor)
@@ -714,7 +716,19 @@ def test_el_yakin_planinda_kamera_kilitlenir(tmp_path, monkeypatch, altlar, yuz)
     monkeypatch.setattr(k, "yuz_altlari", altlar)
     m = _metinler(tmp_path, [SEPET, "He walks to the window. Wide shot."])[0]
     assert k.KILIT in m and "handheld" not in m and k.KADRAJDA.format("his hands and the basket") in m
-    assert ("His face stays turned toward the thin white cloth" in m) == yuz
+    assert ("His face stays turned toward the thin white cloth" in m) == yuz == ("His determined eyes" in m)
+
+
+@pytest.mark.parametrize("olay, kalan", [
+    ("He lifts the basket, his breath shallow. His determined eyes fixed on the cloth. The cloth snaps.", "He lifts the basket, his breath shallow. The cloth snaps."),
+    ("He turns the key as his eyes widen. Close-up of his hands.", "He turns the key. Close-up of his hands."),
+    ("The bulb flickers twice, casting a flash that illuminates the man's shocked face. He drops the card.", "The bulb flickers twice. He drops the card."),
+    ("He smiles, then ties the knot and pulls it tight, her lips pressed together.", "He ties the knot and pulls it tight."),
+    ("He wipes the watch's face with a cloth.", "He wipes the watch's face with a cloth."),
+    ("His eyes narrow. Close-up of his hands.", "His eyes narrow. Close-up of his hands.")])       # geriye olay kalmıyorsa dokunulmaz
+def test_karede_olmayan_yuzun_isi_el_planinda_yazilmaz(olay, kalan):
+    """Cosmos metni harfiyen çizer: "his eyes fixed on the cloth" yazan el planına başka bir adamın yüzünü getirdi (2 Ocak, e0r6w7s4)."""
+    assert k.yuzsuz_olay(f"{olay}{k.MEKAN} A man with dark eyes.") == f"{kalan}{k.MEKAN} A man with dark eyes."
 
 
 @pytest.mark.parametrize("sahne, kalan", [
