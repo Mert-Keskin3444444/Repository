@@ -2987,3 +2987,14 @@ def test_yikik_panoda_yuz_yoktur_kisi_sorulari_dusmez():
     tek = lambda yer: {x[0] for x in d.sahne_sorulari(f"{ADAM}. {yer}", "He climbs onto the ledge. Medium shot.")}
     assert tek("A flooded rooftop has water tanks on the left, a collapsed billboard on the right.") == tek("A flooded rooftop has water tanks on the left, a metal frame on the right.")
     assert "kisi" in tek("A flooded rooftop has a collapsed billboard on the right.") and "kisi" not in tek("A busy avenue has a giant billboard on the right.")
+
+
+def test_hayvan_heykeli_insan_sanilmaz():
+    """"holds the cat statue behind his back" (246. tur): "statue" sözü filmin bütün kişi ve el sorularını düşürüyordu; heykel kedinin patisi de yoktur."""
+    kedi = "the cat, a small striped cat statue, carved from alabaster."
+    bas = "A boy of ten, tan skin, shaved head, wearing a white linen kilt. A riverside granary has mudbrick walls on the left."
+    sorular = d.sahne_sorulari(bas, "The boy holds the cat statue behind his back. Medium wide shot.", "", kedi)
+    assert any(t == "kisi" and "exactly one person" in str(s) for t, s, _ in sorular), sorular
+    assert d._biblosuz("The boy holds the cat. The cat statue gleams.", kedi) == "The boy holds the figurine. The figurine gleams."
+    assert d.k._yapma(kedi) and not d.k.canli_hayvan(kedi) and not d.k._yapma("A jade green parrot with a red beak.") and not d.k._yapma("A stone marten with a white throat.")
+    assert not any(t == "kisi" for t, s, _ in d.sahne_sorulari(bas, "The boy stands beside the statue of a king. Medium wide shot.", ""))          # insan heykeli karıştırır

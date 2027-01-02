@@ -599,6 +599,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     bas, ozel = (k._AFIS.sub("prints", x) for x in (bas, ozel))
     # "a collapsed billboard on the right" (sel altındaki çatı, 245. tur): yıkık panoda yüz yoktur, filmin bütün kişi soruları düşüyordu
     bas, ozel = (re.sub(r"\b(?:collapsed|fallen|toppled|blank|empty|bare|rust(?:y|ed)|broken|wrecked)\s+billboards?\b", "metal frame", x, flags=re.I) for x in (bas, ozel))
+    # "holds the cat statue behind his back" (Teb'de tahıl ambarı, 246. tur): heykel hayvandır, insana benzemez; üç kişilik filmin bütün kişi ve el soruları düşüyordu
+    bas, ozel = (re.sub(r"\b([a-z]+)\s+(?:statues?|statuettes?|figurines?|sculptures?|carvings?|figures?|figureheads?|idols?)\b", lambda y: f"{y[1]} toy" if y[1].lower() in k._HAYVAN_ADI | k._YARATIKLAR else y[0], x, flags=re.I) for x in (bas, ozel))
     # "a long mirror covered with a sheet" (kapanan berber, 2 Ocak): örtülü ayna kimseyi göstermez
     bas, ozel = (re.sub(r"\bmirrors?\s+(?:is\s+|are\s+|all\s+|now\s+)?(?:covered|draped|hidden|wrapped)\s+(?:with|by|in|under|behind)\b", "shelf covered with", x, flags=re.I) for x in (bas, ozel))
     # "He checks the rearview mirror" (taksici), "the motorcycle's side mirror": avuç kadar cam kimseyi çoğaltmaz
@@ -1675,6 +1677,7 @@ _HAYVAN_OZNE = re.compile(rf"(?:The|An?)\s+(?:[\w-]+\s+){{0,2}}?({'|'.join(sorte
 def _biblosuz(ozel: str, nesne: str = "") -> str:
     """Camdan, tahtadan, kumaştan hayvanların adı çıkarılmış metin. Ana eşya böyle bir hayvansa yalın adı da ("the horse") odur."""
     hayvan = rf"(?:{'|'.join(sorted(k._HAYVAN_ADI | k.YAVRU, key=len, reverse=True))})s?\b"
+    ozel = re.sub(rf"\b{hayvan}\s+(?:statue|statuette|figurine|sculpture|carving|figurehead|idol)\b", "figurine", ozel, flags=re.I)          # "the cat, a small striped cat statue" (246. tur)
     # Peluş ayının patisi ele benzer, o yine patili sayılır. "a wooden ox cart"ı gerçek bir öküz çeker
     ozel = re.sub(rf"(?!(?:plush|stuffed|teddy|knitted|crocheted|woollen|felt|cloth|rag|sock|toy)\b){k._YAPMA.pattern}\s+(?:[\w-]+\s+)?{hayvan}(?!['’]|\s+(?:cart|wagon|carriage|stall|stable|pen|cage|house|bowl|collar)s?\b)",
                   "figurine", ozel, flags=re.I)

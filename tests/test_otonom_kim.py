@@ -3957,3 +3957,35 @@ def test_oyma_ejderha_canli_degil_vinc_turna_degil_havadaki_eller_insandir():
     bas = "A woman of thirty, auburn hair, wearing a white blouse. A concert hall has red curtains on the left."
     s = cizilir(_tur227(bas, "She bows slowly.", "She turns, and a thousand hands are waving white handkerchiefs."))
     assert "people in the crowd are waving white handkerchiefs" in s and "hands" not in s, s
+
+
+def test_heykel_kedi_asil_adi_ve_ekranin_sahibi():
+    """246. tur: heykel kedi canlı kedi sanılmaz, usturlap ile pusula iki eşya olmaz, telefonun ekranı televizyon çıkmaz."""
+    bas = ("A boy of ten, tan skin, shaved head, wearing a white linen kilt. A riverside granary in Thebes in 1290 BC has mudbrick walls on the left. Second character: the mother, a woman of thirty, long black braids, wearing a cream linen dress. "
+           "Key object: the cat, a small striped cat statue, carved from alabaster.")
+    s = cizilir(_tur227(bas, "The boy pulls the alabaster cat out of the barley, pointing at the statue.", "The boy holds the cat behind his back as his mother hurries toward him."))
+    assert "the alabaster cat statue" in s and "holds the cat statue behind his back" in s and "statue statue" not in s and cizilir(s) == s, s
+    bas = "A woman of forty, gray eyes, wearing a thick gray coat. An ice festival square has snow walls on the left. Key object: the swan, a life-sized swan carved from clear ice."
+    assert "the ice swan" in cizilir(_tur227(bas, "She lifts the chisel and carves the swan.", "She steps back from the swan."))
+
+    bas = "A man of eighty, white stubble, wearing a white cotton turban and a long indigo robe. A salt caravan camp at the edge of the Sahara in 1352 has stacked slabs of salt on the left. Key object: the compass, a flat brass astrolabe engraved with stars."
+    s = cizilir(_tur227(bas, "He tilts the astrolabe toward the sun, his fingers steady on the brass ring.", "He holds the astrolabe against his heart."))
+    assert "Key object: the astrolabe, a flat brass astrolabe" in s and "compass" not in s and cizilir(s) == s, s
+    atolye = "A man of forty, black beard, wearing a blue shirt. A workshop has a bench on the left."
+    for esya, olaylar, sonuc in (("the iron, a short iron chisel with a flat end", ("He strikes the iron twice.", "He sets the iron bars aside."), ("strikes the chisel", "the iron bars")),
+                                 ("the keepsake, a silver pocket watch", ("He winds the watch.", "He closes the keepsake."), ("closes the watch",)),
+                                 ("the gift, a small silver music box", ("He opens the gift.", "He smiles at the gift."), ("opens the music box",))):
+        s = cizilir(_tur227(f"{atolye} Key object: {esya}.", *olaylar))
+        assert all(x in s for x in sonuc), s
+    for esya, olaylar in (("the blade, a long curved sword blade", ("He lifts the blade.", "He sharpens the sword.")), ("the compass, a flat brass astrolabe", ("He tilts the astrolabe.", "He lowers the compass."))):          # adı olayda geçiyorsa o ad kalır
+        assert f"Key object: {esya}." in cizilir(_tur227(f"{atolye} Key object: {esya}.", *olaylar))
+
+    mutfak = "A woman of thirty-three, dark brown skin, wearing a mustard yellow sweater. A small kitchen has a tiled stove on the left. Key object: the dough, a round ball of pale bread dough."
+    s = cizilir(_tur227(mutfak, "She kneads the dough. A phone buzzes on the counter beside her.", "She stops and stares at the glowing screen, then turns the phone face down."))
+    assert "stares at the phone's glowing screen" in s and cizilir(s) == s, s
+    s = cizilir(_tur227(mutfak, "She kneads the dough while the television murmurs. A phone buzzes on the counter.", "She stares at the glowing screen."))          # iki ekran: hangisi bilinmez
+    assert "stares at the glowing screen" in s, s
+
+    bas = "A man of sixty, white braided beard, wearing a leather apron. A Viking shipyard by a fjord in 890 has the ribs of a longship on the left."
+    s = cizilir(_tur227(bas, "The man sharpens his chisel by the fire. Sparks drift upward from the whetstone.", "He lifts the chisel. Sparks rise from the fire."))          # elde bilenen keski kıvılcım saçmaz
+    assert "whetstone" not in s and "Sparks rise from the fire." in s, s
