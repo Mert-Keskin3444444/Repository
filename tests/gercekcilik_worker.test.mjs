@@ -1690,3 +1690,13 @@ test("sokaktaki kapının basamağı ayrı yapı değildir, kapalı gökten gün
   assert.doesNotMatch(kulube("Inside the small round stone tower"), /stone fireplace stands on the right/);
   assert.doesNotMatch(kulube("Inside the large stone hut", "Interior of a tiny crowded stone hut, with a dirt floor. The stone fireplace stands on the right. Morning light through a small window."), /stone fireplace stands on the right/, "karşıt boy başka kulübedir");
 });
+
+test("camdaki yağmur izi dışarıdaki sahnenin göğüne yazılmaz, 'small wooden room' şirin odanın kendisidir (365. deneme)", () => {
+  const ODA = "Interior of a cozy wooden room with a large window. The empty bowl lies on the left, the wooden window sill stands on the right. Outside, a dark blue twilight sky with falling rain streaks visible on the glass.";
+  const film = (yer, dunya = ODA, yerler = [yer, "Elsewhere, under a dark wooden eaves", yer]) => olc({ ...paket(), nesne: null, dunya, sahneler: ["He opens the cage door with one hand", "He waits under the wet eave, shivering", "He sits down at the table"].map((x, i) => ({ yer: yerler[i], ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, eye-level, gentle push-in.` })) });
+  const f = film("Inside the small wooden room");
+  assert.match(f.sahneler[1].prompt, / Elsewhere, under a dark wooden eaves, a dark blue twilight sky with falling rain\. /); assert.match(f.sahneler[2].prompt, /The empty bowl lies on the left/);
+  assert.ok(!f.kusurlar.some((k) => /ana mekâna hiç dönmüyor/.test(k)), f.kusurlar.join());
+  const orta = (dunya) => film("", dunya, ["", "Inside the small wooden room", ""]).sahneler[1].prompt;
+  assert.match(orta(ODA), /The empty bowl lies on the left/); assert.doesNotMatch(orta(ODA.replace("cozy", "vast")), /The empty bowl lies on the left/, "geniş salonda küçük oda başka yerdir");
+});

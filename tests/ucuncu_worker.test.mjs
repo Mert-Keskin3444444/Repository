@@ -805,6 +805,9 @@ test("ana eşya ve yan hayvan hiç adıyla anılmasa da bir kareye girer: boru, 
   const S = ["He walks to the bench, shoulders low. Medium shot.", "He puts it down between the two cups. Medium shot.", "He smiles at the door, shoulders loose. Medium shot."], T = [S[0], "He wipes his forehead with a cloth. Medium shot.", S[2]];
   assert.equal(filmi(S), "010"); assert.equal(filmi(T), "001");
   assert.equal(filmi([S[0], T[1], "He looks at his palms, empty-handed, and laughs. Medium shot."]), "000");
+  // "Gitti" sözü eşyanın kendisi içindir (denetimin 236-240. turu): kesilen ses, pastanın eksik dilimi ve kayıp parça eşyayı kareden düşürmez.
+  for (const x of ["He looks into the box. It is gone.", "He opens the door, and it has vanished."]) assert.equal(filmi([S[0], T[1], `${x} Medium shot.`]), "000", x);
+  for (const x of ["He holds his breath until it is gone.", "He laughs at the cake, three slices missing.", "One piece is missing, and the admiral has it."]) assert.notEqual(filmi([S[0], T[1], `${x} Medium shot.`]), "000", x);
   assert.equal(filmi(T, { karakter: "A large grey seal with dark spots and long whiskers" }), "000");
   assert.equal(filmi(T, { nesne: { ad: "the golden light", tarif: "a warm golden light with soft drifting edges" } }), "000");
   const COCUK = "A boy of eight with curly black hair, wearing a red sweater and blue jeans", panda = { ad: "the panda", tarif: "a small round panda with black ears, black eye patches and white fur" };
@@ -1115,4 +1118,19 @@ test("topu, kılıcın ağzı, piyanonun tuşu, güveç kabı ve kuklanın figü
   bak([{ ad: "the raven", tarif: "a large glossy black raven" }], { "The raven lands on the railing.": "2", "He climbs the stairs alone.": "" });
   bak([{ ad: "the seagull", tarif: "a large white seagull with grey wings, a yellow beak and one missing toe" }, { ad: "the boy", tarif: "a boy of eight with freckles, wearing a blue sweater" }], { "The gull lands on the edge of the boat.": "2", "The boy laughs and throws a fish.": "3" });
   assert.equal(yanKisiler({ ikinci: { ad: "the man", tarif: "a tall old man" } }, ADAM, ["The man waves."]).ikinci, null);
+});
+
+test("kareye adı yazılmadan giren hayvan, müşteri ve yabancı kendi kişisidir; yer sözünden sonraki 'she' tek kadındır (denetimin 236-240. turu)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const ADAM = "A man of sixty with a grey beard, wearing a brown coat", KADIN = "A woman of thirty with a black bob, wearing a mustard raincoat";
+  const hakem = { ad: "the referee", tarif: "a young woman of thirty with a blonde ponytail, wearing a striped shirt" }, kaz = { ad: "the goose", tarif: "a big white goose with an orange beak" };
+  bak(ADAM, [hakem, kaz], { "He opens the bag.": "", "What comes out is white, offended, and louder than the crowd.": "3", "What comes out is a surprise.": "" });
+  bak(ADAM, [kaz], { "He opens the bag.": "", "Nobody has bitten him so politely, and the whistle belongs to someone else.": "2", "Nobody has seen the goal.": "" });
+  bak(KADIN, [{ ad: "the pigeon", tarif: "a grey pigeon with one white wing feather" }], { "She looks up at the wire.": "", "Tangled, tired, one wing out.": "2", "She counts the steps.": "" });
+  bak(KADIN, [{ ad: "the fox", tarif: "a thin red fox with a white tail tip" }], { "She closes the hen house.": "", "On the wall sits somebody red.": "2", "Something red falls from the roof.": "", "Somebody red haired walks by.": "" });
+  bak(ADAM, [{ ad: "the deer", tarif: "a young brown deer with short antlers" }], { "He drives through the forest.": "", "Two eyes on the other side of the road.": "2", "He switches off the lamps.": "" });
+  bak(ADAM, [{ ad: "the tourist", tarif: "a tall woman of forty in a yellow dress, a camera around her neck" }], { "He sets the table.": "", "Today only one customer has come, with a camera.": "2", "One customer with an umbrella waits.": "" });
+  bak(ADAM, [{ ad: "the stranger", tarif: "a tall woman of forty in a wet black coat" }, { ad: "the dog", tarif: "a small brown dog" }], { "He lights the lamp.": "", "Somebody has come in with the storm.": "2", "The dog barks.": "3" });
+  bak(ADAM, [{ ad: "the granddaughter", tarif: "a girl of eight with red braids, wearing a blue dress" }], { "He repairs the clock.": "", "On the last step she turns around.": "2", "Behind the old wooden counter she counts the coins.": "2", "In the morning he opens the shop.": "" });
+  assert.equal(anaNesne({ ad: "the triangle", tarif: "a steel bar bent into three sides, hanging on a white string" }, ADAM, "", ["The steel turns on its string."]).geciyor("The steel turns on its string."), true);
 });
