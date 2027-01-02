@@ -1599,5 +1599,19 @@ test("tür adıyla istenen film (motivasyon videosu, ibretlik hikaye, kamp hikay
   ]) { assert.match(konununYontemi(konu), iz, konu); assert.ok(konununYontemi(konu).length <= 345, konu); }
   // Türün adı atılınca kalan sözün satırı aranır.
   for (const [uzun, kisa] of [["kamp hikayesi", "kamp"], ["ramazan videosu", "ramazan"], ["köy hikayesi", "köy"], ["deprem hakkında kısa bir film", "deprem"]]) { assert.ok(konununYontemi(kisa), kisa); assert.equal(konununYontemi(uzun), konununYontemi(kisa), uzun); }
-  for (const konu of ["kısa film", "bir film", "benim hikayem", "adamın hikayesi", "kardeşimin hikayesi", "Gizem", "uyku", "çocuk", "büyük savaş", "karanlık gelecek", "eski kahve"]) assert.equal(konununYontemi(konu), "", konu);
+  for (const konu of ["kısa film", "bir film", "benim hikayem", "adamın hikayesi", "kardeşimin hikayesi", "Gizem", "uyku", "büyük savaş", "karanlık gelecek", "eski kahve"]) assert.equal(konununYontemi(konu), "", konu);
+  assert.doesNotMatch(konununYontemi("çocuk"), /iyi geceler/); // yalın söz uyku masalı değildir, çocuğun kendi satırı vardır
+});
+
+test("kısa ve türle yazılan konu: uzay, ağaç, yaşlı adam, korkunç bir hikaye; rica sözü ve ad eki satırı bulmaya engel olmaz (70. paket)", () => {
+  for (const [konu, iz] of [
+    ["uzay", /^Uzay kapkaradır/], ["ağaç", /^Ağaç tek bir yerde/], ["ağaçlar", /^Ağaç tek bir yerde/], ["yaşlı adam", /^Yaşlı adamın/], ["çocuk", /^Çocuk altı yedi/], ["kar", /^Kar iri tanelerle/], ["gece", /koyu lacivert/], ["gün batımı", /^Güneş ufka/],
+    ["kurtuluş savaşı", /Yıl 1921/], ["osmanlı hikayesi", /kavuk ya da fes/], ["çevre kirliliği", /kaplumbağa/], ["trafik kuralları", /^Yaya geçidinde/], ["sır", /^Sır bir yere/],
+    ["korkunç bir hikaye", /^Ürperti/], ["duygusal video", /^Duygu gözyaşından/], ["aksiyon filmi", /tek açık iş/], ["komedi", /^Gülünç olan/], ["polisiye", /^Olay bir eksikle/],
+  ]) { assert.match(konununYontemi(konu), iz, konu); assert.ok(konununYontemi(konu).length <= 345, konu); }
+  // Rica sözü atılır, kalanın satırı aranır.
+  for (const [uzun, kisa] of [["bana bir kedi videosu yap", "kedi"], ["abi bana bir motivasyon videosu yap", "motivasyon videosu"], ["kısa bir çizgi film yap", "çizgi film"], ["uzay videosu çek", "uzay"]]) { assert.ok(konununIsi(kisa), kisa); assert.equal(konununIsi(uzun), konununIsi(kisa), uzun); }
+  // "ile ilgili" ve "-nin hikayesi" önündeki ad yalın hâline iner.
+  for (const [uzun, kisa] of [["köpekle ilgili bir video istiyorum", "köpek"], ["yaşlı bir demircinin hikayesi", "yaşlı demirci"], ["balinalarla ilgili bir video", "balina"], ["kedinin hikayesi", "kedi"]]) { assert.ok(konununIsi(kisa), kisa); assert.equal(konununIsi(uzun), konununIsi(kisa), uzun); }
+  for (const konu of ["bana bir şey yap", "güzel bir video yap", "bana bir hikaye yaz", "benim hikayem", "onun hikayesi", "video çekmek", "yalnız ağaç", "futbol topu", "para çantası", "çocuk kaçıran adam", "ağaçtan düşen elma"]) assert.equal(konununIsi(konu), "", konu);
 });
