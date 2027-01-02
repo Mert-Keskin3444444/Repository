@@ -178,7 +178,7 @@ test("istekteki kalıbın boş yeri ve onluk çocuk yaşı görüntü metnine ge
   const istek = (konu) => goruntuIstegi(konu, { kurgu: {}, sahneler: Array(4).fill({ olay: "Kız koşar.", seslendirme: "Kız durmadan koştu!" }) }, TARZLAR.pixar, { sahne: 4, sure: 20, yayin: "short" });
   assert.match(istek("Küçük kız çatıdan atlar, yavru kediyi kurtarır"), /boyuyla \("the cat"\)/);
   assert.match(istek("Göçebe develeri serbest bırakır, develer suya koşar"), /boyuyla \("the lead camel"\)/);
-  assert.match(istek("Küçük kız sepet örer"), /üçüncü kol çizilir\. Düğüm, dikiş, örgü, vida ve sarma iki eli de ister: o sırada eşya masada ya da kucakta durur/); // 2 Ocak 09:00: kaldırılan sepetin düğümünü üçüncü el atıyordu
+  assert.match(istek("Küçük kız sepet örer"), /Düğüm, dikiş, örgü, vida ve sarma iki eli de ister: eşya masada ya da kucakta durur, başka el işi yazılmaz, yoksa üçüncü kol çizilir/); // 2 Ocak 09:00: kaldırılan sepetin düğümünü üçüncü el atıyordu
 });
 
 test("tarzın cümlesi dünya tarifinde yinelenmez; dünyanın kendi ayrıntısı kalır", () => {
