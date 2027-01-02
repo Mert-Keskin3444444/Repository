@@ -47,6 +47,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"(?:He|She)\s+(?:does\s+not\s+reach\s+for|could\s+leave)\s+it\.|The\s+other\s+(?:twenty|thirty|forty|fifty|sixty|ninety)[a-z-]*\s+[^.]*\.|The\s+(?:custard|dough|tea|snow|river|night)\s+takes\s+its\s+time\.|It\s+does\s+not\s+(?:even\s+)?notice\.|"
+                     r"(?:His|Her)\s+(?:hair|coat|hands|clothes|apron)\s+smells?\s+of\s+[^.]*\.|"          # 234. tur
                      r"The\s+(?:river|sea|wind|rain|snow|mountain|ice|desert|forest)\s+has\s+never\s+(?:read|heard|learned|seen|asked|signed)\s+[^.]*\.|The\s+(?:ice|house|wind|river|sea|forest|city|ship)\s+(?:talks|mumbles|mutters|sighs|murmurs)\s+in\s+its\s+sleep\.|"
                      r"[A-Z][a-z]+\s+years\s+they\s+have\s+[^.]*\.|It\s+answers\s+with\s+an?\s+(?:click|creak|squeak|groan|sigh|crack|pop)\.|(?:He|She)\s+has\s+[a-z]+\s+(?:breaths|seconds|heartbeats|minutes)\s+before\s+[^.]*\.|"
                      r"The\s+(?:door|wall|clock|house|mirror|sea|moon|stone|window)\s+looks\s+(?:back\s+)?at\s+(?:him|her|them)\.|"          # 233. tur
@@ -508,6 +510,36 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 234. tur (Venedik'te su baskını, İsfahan damları, tartçı, atkı, saatçi, bostanda balkabağı, Berlin 1989, Lizbon tersanesi)
+    (r"^The\s+(city|town|village|street)\s+has\s+gone\s+down\s+to\s+(?:the|its)\s+knees\b[^.]*(?=\.)", r"The \1 stands knee-deep in water"),
+    (r"\bshows\s+(?:her|him|them)\s+(two|three|four)\s+fingers,\s+then\b[^.]*(?=\.)", r"holds up \1 fingers"),
+    (r"\b(rope|string|cord|strap|handle|zipper|button)(\s+of\s+the\s+(?:[a-z]+\s+)?[a-z]+)?\s+gives\s+up(?=\.)", r"\1\2 snaps"),
+    (r"\s+and\s+swears\s+in\s+an?\s+[^.]*\blanguage(?=\.)", " and shouts"),
+    (r",?\s+(?:and|but)\s+will\s+not\s+(?:discuss|explain|talk\s+about)\s+it(?=\.)", ""),
+    (r"\s+until\s+the\s+[a-z]+\s+laughs\s+back(?=\.)", ""),
+    (r"^Two\s+pairs\s+of\s+feet\b[^.]*\bacross\s+(the\s+[a-z]+)(?=\.)", r"They run across \1"),
+    (r"^(He|She)\s+measures\s+it,\s+and\s+(?:his|her)\s+stomach\s+[^.]*(?=\.)", r"\1 stops at the edge and looks down into the gap"),
+    (r"\b(he|she)\s+has\s+run\s+out\s+of\s+(roof|road|street|bridge)(?=\.)", r"\1 stands at the end of the \2"),
+    (r",\s+who\s+has\s+(?:an?|his|her|its)\s+(?:own\s+)?opinion\s+(?:about|on|of)\s+[^,.]*,", ""),
+    (r"^When\s+(he|she)\s+looks\s+up\s+again,\s+\1\s+is\s+holding\s+nothing,\s+and\s+", lambda m: f"{m[1].capitalize()} looks up, and "),
+    (r"\bthe\s+(steam|smell|smoke)\s+tells\s+(him|her)\s+everything\b[^.]*(?=\.)", lambda m: f"the {m[1]} rises into {'his' if m[2] == 'him' else 'her'} face"),
+    (r",\s+where\s+the\s+(?:second|other)\s+chair\s+has\s+been\s+empty\s+(?:since|for)\s+[^.]*(?=\.)", " beside an empty chair"),
+    (r",?\s+and\s+now\s+it\s+is\s+starting\s+to\s+look\s+for\s+the\s+door(?=\.)", " and lies in folds toward the door"),
+    (r"^(?:It|The\s+(?:[a-z]+\s+)?(watch|clock))\s+stopped\s+at\s+([a-z -]+?)\s+on\s+an?\s+(?:day|night|morning|evening)\b[^.]*(?=\.)", lambda m: f"The hands of the {m[1] or 'watch'} stand still at {m[2]}"),
+    (r"\bputs\s+the\s+(?:glass|loupe)\s+to\s+(his|her)\s+eye\s+and\s+goes\s+in(?=\.)", r"puts the loupe to \1 eye and bends over the workbench"),
+    (r",?\s+and\s+(his|her)\s+hands,\s+which\s+[^,.]*,\s+do\s+not\s+[^.]*(?=\.)", r", and \1 hands are steady"),
+    (r"\bbreathes\s+out\s+through\s+(his|her)\s+nose,\s+away\s+from\s+(?:it|them)(?=\.)", r"holds \1 breath"),
+    (r"^All\s+(?:summer|year|spring|autumn)\s+(it|the\s+[a-z ]+?)\s+has\s+been\s+eating\s+the\s+sun,\s+and\s+now\s+it\s+", lambda m: f"{m[1][0].upper()}{m[1][1:]} "),
+    (r"\bwill\s+not\s+fit\s+through\s+the\s+(gate|door|doorway|window)(?=\.)", r"is wider than the \1"),
+    (r"^(He|She)\s+gets\s+both\s+arms\s+around\s+(it|the\s+[a-z ]+?),\s+and\s+(his|her)\s+cheek\b[^.]*(?=\.)", r"\1 wraps both arms around \2 and presses \3 cheek against it"),
+    (r"^For\s+[a-z-]+\s+years\s+(he|she)\s+has\s+known\s+the\s+other\s+side\b[^.]*(?=\.)", lambda m: f"{m[1].capitalize()} looks up at the wall"),
+    (r"\bholds\s+the\s+(lamp|lantern|torch|flashlight)\s+a\s+little\s+lower,\s+where\s+[^.]*(?=\.)", r"lowers the \1 a little"),
+    (r"^(The\s+[a-z]+)\s+knows\s+the\s+([a-z]+)\s+before\s+(?:he|she)\s+knows\s+the\s+[a-z]+(?=\.)", r"\1 stares at the \2"),
+    (r"\bis\s+very\s+busy\s+with\s+the\s+(tower|sky|clouds|ceiling)(?=\.)", r"looks up at the \1"),
+    (r"^[A-Z][^.\"]*,\s+says\s+the\s+([a-z]+),\s+and\s+(?=[a-z]+s\b)", r"The \1 "),
+    (r"^At\s+noon\s+they\s+let\s+the\s+(?:river|sea|water)\s+in\b[^.]*(?=\.)", "At noon the ship stands in the water"),
+    (r"^One\s+drop\s+has\s+found\s+a\s+way(?:\s+in)?(?=[,.])", "One drop of water comes through the planks"),
+    (r"\bknocks\s+on\s+the\s+(wall|door|gate)\s+with\s+(his|her)\s+knuckles,\s+politely,\s+as\s+one\s+[^.]*(?=\.)", r"knocks on the \1 with \2 knuckles"),
     # 233. tur (Vietnam'da mağara, İzlanda'da buzul, kuklacı, gelinlikçi, süt dişi, demirci, Ninova kitaplığı, Britanya'da Roma kampı)
     (r"^The\s+(ceiling|roof)\s+comes\s+down\s+to\s+meet\s+(them|him|her)(?=\.)", r"The low \1 hangs just above \2"),
     (r"\bpush\s+the\s+(?:stone|rock|ceiling)\s+along\s+with\s+their\s+hands(?=\.)", "push against the low ceiling with their hands"),
