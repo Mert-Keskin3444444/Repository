@@ -219,5 +219,8 @@ test("yüzde ve dört işlem kodla hesaplanır; içinde başka söz olan cümle 
   for (const soz of ["2 video yap", "1920x1080", "12/5", "9-10 arası yap", "saat 9 da 2 video", "5 çarpı işareti çiz", "100 dolar kaç lira", "3 kaç", "bir adam 3 elma alır", "15-20 saniye olsun", "2 kere izledim", "yüzde 20", "yüzde kaç bitti", "video yüzde kaçta", "video yüzde 60 ta mı", "3+1 ev kaç para", "10 bölü 0", "(3+4 kaç", "1e999 çarpı 2"]) assert.equal(hesapCevabi(soz), "", soz);
   const b = kur();
   assert.equal(await b.yaz("250 nin yüzde 18i kaç"), "45 eder.");
+  assert.equal(await b.yaz("2 saat kaç dakika"), "120 dakika eder.");
+  assert.match(await b.yaz("yılbaşına kaç gün var"), /^Yılbaşı 31 Aralık \d{4} /);
+  assert.match(await b.yaz("japonyada saat kaç"), /^Japonya: saat \d\d:\d\d/);
   assert.equal(b.ai.length, 0);
 });

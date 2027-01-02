@@ -1,23 +1,24 @@
 // Yanıtı kayıtta duran günlük sorular: yapay zekâya sorulmaz, cümleyi kod kurar. Bu sözlere benzeyen iş emri, hikâye ve başka soru buraya düşmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { basligiYenilenecek, ekranSorusu, gunCevabi, gunSorusu } from "../video/telegram/gun_sorusu.js";
+import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu } from "../video/telegram/gun_sorusu.js";
 import { kurUnut } from "../video/telegram/kur.js";
 
 const SORULAR = {
   adet: ["bugün kaç video yüklendi", "bugün kaç tane video çıktı", "dün kaç video yaptık", "bu hafta kaç video yayınlandı", "bugün video çıktı mı", "bugün hiç video çıktımı", "bu ay kaç video ürettik", "son 7 günde kaç video bitti", "bugün kaç video yaptın"],
-  harcama: ["bugün ne kadar harcadım", "bu ay kaç para gitti", "bugün kaç dolar harcadık", "dün ne kadar gitti", "bu hafta videolara ne kadar harcadık", "bugün vds'ye ne kadar gitti", "bu ay masrafımız ne kadar", "bugün kaç lira harcadık", "bu ay kaç tl gitti"],
+  harcama: ["bugün ne kadar harcadım", "bu ay kaç para gitti", "bugün kaç dolar harcadık", "dün ne kadar gitti", "bu hafta videolara ne kadar harcadık", "bugün vds'ye ne kadar gitti", "bu ay masrafımız ne kadar", "bugün kaç lira harcadık", "bu ay kaç tl gitti", "vds kaç para yaktı", "pod ne kadar harcadı", "bu ay giderimiz ne kadar"],
+  gidecek: ["bu ay kaç dolar gider", "günde ne kadar yakıyoruz", "ayda kaç para gider böyle giderse", "haftada ne kadar harcıyoruz", "yarın kaç para gider"],
   deneme: ["bugünkü deneme ne zaman", "sıradaki deneme kaçta", "bugün deneme var mı", "bugün kaç deneme kaldı", "sonraki deneme videosu saat kaçta"],
   kanal: ["kaç abonem var", "abone arttı mı", "kaç abone olduk", "bugün kaç abone geldi", "toplam kaç izlenme var", "kanalın abone sayısı kaç"],
   izlenen: ["son video kaç izlendi", "en son video ne kadar izlendi", "son yüklenen video kaç kez izlendi", "son video kaç beğeni aldı"],
   son: ["son video yüklendi mi", "son video yayınlandımı", "son video ne oldu", "en son ne üretildi"],
-  bitti: ["üretim bitti mi", "video hazır mı", "video bittimi"],
+  bitti: ["video bitti mi la", "üretim bitti mi", "video hazır mı", "video bittimi"],
   link: ["son videonun linkini at", "son videonun linki ne", "son videonun youtube linkini yollasana"],
   onay: ["onay bekleyen var mı", "kaç video onay bekliyor", "onayımı bekleyen video var mı"],
   kusur: ["son videoda ne kusur vardı", "son videoda hata var mı", "son videodaki kusurlar neler"],
   otopilot: ["otopilot açık mı", "otopilot çalışıyo mu hala", "otopilotum ne durumda", "otopilot durdu mu"],
   baglanti: ["youtube bağlantısı koptu mu", "youtube hesabı duruyo mu", "youtube bağlı mı", "youtube izni ne zaman bitiyo"],
-  ulasti: ["instagram'a gitti mi", "youtube'a yüklendi mi", "tiktoka yüklendi mi", "instaya düştü mü", "video yüklendi mi", "instagrama da atıyo musun", "tiktoka gidiyor mu"],
+  ulasti: ["instagram'a gitti mi", "youtube'a yüklendi mi", "tiktoka yüklendi mi", "instaya düştü mü", "video yüklendi mi", "instagrama da atıyo musun", "tiktoka gidiyor mu", "tiktok a yükledin mi", "instagrama attın mı"],
   yaptigi: ["bugün ne yaptın", "bugün kendinde ne düzelttin", "en son hangi hatayı düzelttin", "ne öğrendin bugün", "bu hafta neleri onardın", "bugün neler oldu", "dünkü özet"],
   kur: ["10 dolar kaç lira", "dolar kaç tl", "dolar kaç", "bir dolar ne kadar", "euro kaç lira oldu", "500 lira kaç dolar eder", "$20 kaç lira", "yüz dolar kaç lira", "5 bin dolar ne kadar", "bakiyem kaç lira", "kaç liram var", "bakiyem tl olarak ne kadar", "bir video kaç lira", "kuyruktakiler kaç lira tutar", "10 DOLAR KAÇ LİRA", "bakiyem kaç TL"],
   suan: ["boş musun", "şu an ne yapıyosun", "meşgul müsün", "bitmesine kaç dakika kaldı", "videonun bitmesine ne kadar var"],
@@ -38,6 +39,7 @@ const SORULAR = {
   acilmadi: ["pod niye açılmadı", "deneme niye olmadı", "bugünkü video niye gecikti", "vds niye hala açılmadı"],
 };
 const BASKA = [
+  "videoya kaç para gitti", "pod saatte kaç para yakıyor", "vds kaç para", "günde 3 video kaç para tutar", "çocuğa günde ne kadar harçlık gider", "gemi günde ne kadar yol gider", "kapak hazır mı",
   "boş oda çok korkutucu olsun", "boş mu kuyruk", "adam şu an ne yapıyor", "maçın bitmesine kaç dakika kaldı", "video kaç dakika olsun", "bugün hata yapan çocuk", "hata var", "bugün ne oldu okulda", "yarım kalan köprüde koşan adam", "hangi konuyu yapalım", "1000 abone özel videosu yap", "son videonun başlığını Kayıp Kedi yap", "kuyruktaki ikincinin başlığını değiştir", "başlığı değiştir", "yedek al", "yedek oyuncu ne zaman girecek", "kaç fikir lazım", "param kaç gün sonra gelecek", "3 gün yetecek para bulan adam", "kanal adı öner", "kanalın adını değiştir", "kanalın adı ne olsun", "yorum yaz", "yorumlara ne yazalım", "videonun yorumu kötü",
   "bugün kaç video yapabiliriz", "bugün 3 video yap", "bugün video çıksın", "bugün kaç video çıksın", "son videoyu sil", "son videoyu tekrar yükle", "deneme videosu yap", "yeni deneme ne zaman yapalım", "dün sildim videoyu",
   "son videoda kadının kolu iki tane çıkmış", "son videoda hata var", "son video niye izlenmiyor", "son videoda ne anlatıyor", "rakip kanalın kaç abonesi var", "kaç abone lazım para kazanmak için", "bugün kaç para kazandım",
@@ -89,6 +91,23 @@ test("şu anki iş, dönemin hataları, paranın kaç gün yeteceği ve kanalın
   assert.equal(await sor("param kaç gün yeter", { pod_harcama }, {}, { bakiye: 10, kira: 1, acik: [] }), "Bakiye $10.00. Son 4 günde pod günde ortalama $1.00 tuttu, disk kirası günde $1.00. Böyle giderse yaklaşık 5 gün yeter.");
   assert.match(await sor("param kaç gün yeter", {}, {}, { bakiye: 0 }), /RunPod şu an yanıt vermiyor/);
   assert.match(await sor("kanal linkini at"), /YouTube şu an yanıt vermiyor/);
+});
+
+test("bu hızla gidecek para son yedi günün ortalamasından; dönem söylenmeyen pod harcaması bugün ve bu ay diye söylenir", async () => {
+  const pod_harcama = { gunler: { "2026-12-31": 7, "2027-01-04": 7, "2027-01-06": 2 } }, hesap = { bakiye: 10, kira: 3, acik: [] };
+  const hiz = "Son 6 günde pod günde ortalama $2.33 tuttu, disk kirası günde $3.00.";
+  assert.equal(await sor("bu ay kaç dolar gider", { pod_harcama }, {}, hesap), `Bu ay şimdiye kadar pod için $9.00 gitti. Böyle giderse ay sonuna kadar yaklaşık $133.33 daha gider (25 gün). ${hiz}`);
+  assert.equal(await sor("bu hafta ne kadar gider", { pod_harcama }, {}, hesap), `Bu hafta şimdiye kadar pod için $9.00 gitti. Böyle giderse hafta sonuna kadar yaklaşık $21.33 daha gider (4 gün). ${hiz}`);
+  assert.equal(await sor("günde ne kadar yakıyoruz", { pod_harcama }, {}, hesap), `Böyle giderse günde yaklaşık $5.33 gider. ${hiz}`);
+  assert.match(await sor("ayda kaç para gider", { pod_harcama }, {}, hesap), /^Böyle giderse ayda yaklaşık \$160\.00 gider\./);
+  assert.equal(await sor("yarın kaç para gider"), "Son günlerde pod gideri kayıtta yok, ne kadar gideceğini hesaplayamam.");
+  assert.match(await sor("bu ay kaç dolar gider"), /^Bu ay \d videonun çizimine \$\d\.\d\d gitti\. .*hesaplayamam\.$/);
+  assert.match(await sor("vds kaç para yaktı", { pod_harcama }, {}, hesap), /^Bugün pod için yaklaşık \$2\.00 gitti: .* Bu ay pod için yaklaşık \$9\.00 gitti: .*Disk kirası ayrıca günde \$3\.00\.$/);
+});
+
+test("öznesiz kısa soru ancak video üretilirken o videonun sorusudur", () => {
+  for (const s of ["bitti mi la", "ne kadar kaldı", "hazır mı", "çalışıyo mu şu an", "daha bitmedi mi", "yüzde kaçta", "ne zaman biter"]) assert.equal(ciplakSoru(s), "suan", s);
+  for (const s of ["kapak hazır mı", "ne kadar", "maç bitti mi", "bitti", "çocuk ne zaman biter", "oldu mu", "3 dakika kaldı"]) assert.equal(ciplakSoru(s), "", s);
 });
 
 test("yapılan konular, yarım kalanlar ve abone hedefi kayıttan; hız ölçülemiyorsa tarih verilmez", async () => {

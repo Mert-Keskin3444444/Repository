@@ -1080,7 +1080,12 @@ _HAYVAN_ADI = {x for *_, t in HAYVANLAR for x in t.split()}
 _KUS_ADI = set(HAYVANLAR[0][2].split())
 # "A beekeeper's twins of nine, a boy and a girl", "A Nubian boatman's twin sons" (arıcının ikizleri ve ayı, 2 Ocak): kahraman iki kişidir; tek kişi sayılınca portresi tek çocukla çiziliyor, kişi soruları susuyordu
 _IKIZI = r"Twins\b|An?\s+(?:[\w-]+\s+){0,3}?[\w-]+['’]s\s+(?:[\w-]+\s+){0,2}?(?:twins|(?:two|twin)\s+(?:(?:little|small|young|teenage|grown|blond|blonde|red-haired|identical)\s+)?(?:sons|daughters|boys|girls|children|sisters|brothers|grandsons|granddaughters|nephews|nieces))\b"
-COGUL = re.compile(rf"(?:Two|Three|Four|Five|Twin|A (?:pair|couple|group|team))\b|{_IKIZI}", re.I)
+# "An elderly couple, a tall thin man … and a tiny woman" (istasyondaki yaşlı çift, 2 Ocak): başına sıfat gelince tek kişi sayılıyor, kişi ve el soruları hiç sorulmuyordu. "A husband and father" tek adamdır
+_CIFT_BAS = (r"An?\s+(?:(?!(?:of|with|in|who|and|wearing|for)\b)[\w-]+,?\s+){1,3}?(?:couple|pair|duo)\b(?!['’-])|(?:Identical|Young|Little|Teenage|Elderly|Old|Small)\s+twins?\b|(?:An?\s+)(?:(?!(?:of|with|in|who|and|wearing|for)\b)[\w-]+,?\s+){0,3}?"
+             r"(?:husband\s+and\s+(?:his\s+)?wife|wife\s+and\s+(?:her\s+)?husband|man\s+and\s+(?:an?\s+|his\s+)?(?:[\w-]+\s+){0,2}?(?:woman|wife|girl|daughter|son|boy|granddaughter|grandson)|woman\s+and\s+(?:an?\s+|her\s+)?(?:[\w-]+\s+){0,2}?(?:man|husband|boy|son|daughter|girl|granddaughter|grandson)|"
+             r"boy\s+and\s+(?:an?\s+|his\s+)?(?:[\w-]+\s+){0,2}?(?:girl|sister|brother)|girl\s+and\s+(?:an?\s+|her\s+)?(?:[\w-]+\s+){0,2}?(?:boy|brother|sister)|(?:grand)?(?:father|mother)\s+and\s+(?:his\s+|her\s+)?(?:[\w-]+\s+){0,2}?(?:grand)?(?:son|daughter|child)|"
+             r"brother\s+and\s+(?:his\s+)?sister|sister\s+and\s+(?:her\s+)?brother|bride\s+and\s+(?:her\s+)?groom|groom\s+and\s+(?:his\s+)?bride|king\s+and\s+(?:his\s+)?queen|prince\s+and\s+(?:an?\s+)?princess)\b(?!['’-])")
+COGUL = re.compile(rf"(?:Two|Three|Four|Five|Twin|A (?:pair|couple|group|team))\b(?!['’])|{_CIFT_BAS}|{_IKIZI}", re.I)
 # Yan karakterin adı çoğul, sayısı tarifinde: "the apprentice boys, two young boys, 12 years old". Tek kişi sayılınca denetçi üç kişilik doğru kareye "exactly two people?" diye
 # soruyor, iki çırağa tek yüz portresi çiziliyordu (31 Aralık). "the princess", "the genius" ve "the sister, two years older" tek kişidir.
 _COGUL_YAN = re.compile(r"(?:the|his|her|their)\s+(?P<ikisi>two\s+)?(?:[\w'’-]+\s+){0,4}?(?:(?!\w*(?:ss|us|is)\b)[\w-]+s|[\w-]*men|children|people|couple|pair|duo|trio)\s*,\s*(?P<iki>(?:both\s+)?(?:two|twin|a (?:pair|couple) of)\b"
@@ -1286,7 +1291,7 @@ def ortak_ayir(sahneler: list[str]) -> tuple[str, list[str], str]:
 def cogul(tarif: str) -> int:
     """Çoğul karakterin kişi sayısı ("Two sisters", "the twins, two girls"): 2, sayısı ikiden çok ya da belirsizse 3; tek kişide 0."""
     m = _COGUL_YAN.match(tarif)
-    return (2 if m["iki"] or m["ikisi"] else 3) if m else 0 if not COGUL.match(tarif) else 2 if re.match(rf"(?:Two|Twin|A (?:pair|couple))\b|{_IKIZI}", tarif, re.I) else 3
+    return (2 if m["iki"] or m["ikisi"] or re.match(r"[^,]*\b(?:couple|pair|duo|twins)\s*,", tarif, re.I) else 3) if m else 0 if not COGUL.match(tarif) else 2 if re.match(rf"(?:Two|Twin|A (?:pair|couple))\b(?!['’])|{_CIFT_BAS}|{_IKIZI}", tarif, re.I) else 3
 
 
 def sayisini_yaz(ozel: str, *yanlar: str) -> str:
@@ -5595,6 +5600,8 @@ def sahne_promptu(bas: str, ozel: str, son: str, kimlik: str = KIMLIK, ikinci: s
                      .replace("in mid-action,", "in a quiet moment, settled in place,").replace(" and separate in mid-motion", ""))
             if insan and not _OTURUR.search(" ".join((one, *sahne))):          # uzaktaki atlılara bakan bekçi iki tohumda da yolun ortasına oturdu; "still" yazınca ikisinde de ayakta baktı
                 metin = metin.replace("settled in place", "still")
+        if COGUL.match(bas):          # "Exactly the same character: same face" iki kişilik kahramanda ikisine tek yüz istiyordu (yaşlı çift, 2 Ocak)
+            metin = re.sub(r"\bThe character is\b", "The characters are", re.sub(r"\bsame character(?=\b[^.]{0,30}: same face)", "same characters", metin)).replace("same face, age, body,", "same faces, ages, bodies,").replace("same face, age, body proportions,", "same faces, ages, body proportions,")
         metin = esya_yaz(metin, bas)
         return metin
 

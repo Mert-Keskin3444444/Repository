@@ -34,7 +34,7 @@ import { defterim, defterMetni, isDurumu, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, ONAY_BEKLER, raporIstegi } from "./is_sozu.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
-import { basligiYenilenecek, ekranSorusu, gunCevabi, gunSorusu } from "./gun_sorusu.js";
+import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu } from "./gun_sorusu.js";
 import { hatirlatmaKomutu, hatirlatmaParcasi } from "./hatirlat_sozu.js";
 import { hesapCevabi } from "./hesap_sozu.js";
 import { kodDevami, kodIstek, kodTuru, kodYazisi, tehlikeliyiSoyle } from "./kod_sozu.js";
@@ -45,6 +45,7 @@ import { disFiyat, durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, kon
 import { benzerSozler, celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 import { sozdenEkran } from "./yanlis.js";
+import { tarihCevabi } from "./tarih_sozu.js";
 import { kisaZaman as saat, tamZaman } from "./zaman_yaz.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
@@ -1363,7 +1364,7 @@ export async function asistanYanitla(o, yazi) {
     await sohbeteYaz(hatirlat.includes(" kur ") ? `(hatırlatma yazıldı: ${kestirme.slice(17)})` : `(ekran açıldı: ${kestirme})`);
     return true;
   }
-  const hesabi = hesapCevabi(metin);
+  const hesabi = hesapCevabi(metin) || tarihCevabi(metin);
   if (hesabi) {
     await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: hesabi });
     await sohbeteYaz(hesabi);
@@ -1398,7 +1399,7 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), gunluk = env.YETKI || izleyen ? "" : gunSorusu(metin);
+  const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), gunluk = env.YETKI || izleyen ? "" : gunSorusu(metin) || (d.u && !env.YANITLANAN ? ciplakSoru(metin) : "");
   const ogrendi = await dersOku(o).catch(() => ({ dersler: [] })), tur_ = turleri(metin); let bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler).filter((x) => x.puan >= KESIN || !disFiyat(metin));
   const acEmri = /(?<![a-zA-ZÀ-ɏ])(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
   const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum || gunluk) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
