@@ -3756,3 +3756,61 @@ def test_spitsbergende_balina_ve_izlandada_yabanci():
     s = cizilir(_tur227(bas, "Somebody has come in with the storm. Nobody asks for a name, because here one drinks first.", k + "The horn goes round. The grandfather holds it a moment longer than the others, and smells it, and smells more than mead on it.",
                         "The grandfather says the name of a farm. The stranger puts the horn down, very slowly, and she is suddenly standing between him and the door."))
     assert "The stranger stands dripping wet inside the door." in s and "asks for a name" not in s and "The grandfather holds the horn under his nose and smells it." in s and "The grandfather speaks. The stranger puts the horn down, very slowly, and she stands between him and the door." in s and "Somebody" not in s
+
+
+def test_gece_treninde_kaz_ve_delhide_guvercin():
+    """"What comes out is white, offended", "the whistle, for once, belongs to someone else", "Tangled, tired, one wing out" (gece treni, Delhi, 240. tur): çıkan kaz, dolanan güvercindir."""
+    bas = ("A woman of forty, tall, pale, short black hair with a grey streak, wearing a mustard raincoat. A night train compartment has two bunks on the left. Second character: the conductor, a round man of sixty with a silver whistle, wearing a navy uniform. "
+           "Third character: the goose, a white goose with an orange beak.")
+    k = "Key object: the suitcase, a battered green suitcase with a rope around it. "
+    s = cizilir(_tur227(bas, k + "The suitcase has been breathing since Brasov. She puts her foot on it and smiles at the conductor, who punches her ticket twice because he is listening.",
+                        "Between two tunnels the rope gives up. What comes out is white, offended, and in possession of a valid opinion about the upper bunk.",
+                        "The conductor takes off his cap. In nineteen years nobody has bitten him so politely, and the whistle, for once, belongs to someone else."))
+    assert "The suitcase bulges and moves a little." in s and "who punches her ticket." in s and "The goose climbs out of the suitcase." in s and "opinion" not in s and "The conductor takes off his cap. The goose holds the whistle in its beak." in s
+    bas = ("A boy of thirteen, skinny, brown skin, buzz cut, wearing an orange football shirt. A rooftop in old Delhi has pigeon cages on the left. Second character: the neighbour, a woman of seventy with a walking stick, wearing a green sari. Third character: the pigeon, a speckled pigeon with pink feet.")
+    k = "Key object: the whistle, a small silver whistle on a string. "
+    s = cizilir(_tur227(bas, k + "All of them have come home but one. He blows until his ears ring, and the evening gives him back nothing but evening.", "The neighbour points upward with the stick, the way she points at everything that is wrong with the world. This time she is right.",
+                        "Tangled, tired, one wing out. He climbs on the tank, she holds his ankles, and together they are exactly as tall as the problem."))
+    assert "He blows the whistle with full cheeks." in s and "come home" not in s and "The neighbour points upward with the stick. " in s and "is right" not in s and "The pigeon hangs tangled in the wires above, one wing out." in s and "problem" not in s
+
+
+def test_cellocu_gul_asisi_magara_ve_hastane():
+    """"The plane takes off a curl", "A wild one below, a noble one above", "Something without eyes looks at him", "gives it to the ceiling" (240. tur): takılan tel kopmaz, rende uçak değildir, balon tavana çıkar."""
+    bas = "A man of forty-five, heavyset, fair skin, receding brown hair, wearing a green knitted vest. A cello maker's room has wood shavings on the left."
+    k = "Key object: the cello, a pale unvarnished cello without strings. "
+    s = cizilir(_tur227(bas, k + "He knocks on it as on the door of a friend. Somebody is at home: it takes a moment, and then the whole belly answers.", "Too thick, here, a hair. The plane takes off a curl so thin that it has to think about falling.",
+                        k + "The first string goes on. He does not play yet. He puts his ear where the shoulder would be, and waits for it to tell him who it is going to be."))
+    assert "He knocks on the cello." in s and "omebody" not in s and "He pushes a small hand plane along the cello, and a thin curl of wood comes off." in s and "snaps" not in s and "He fits the first string onto the cello." in s and "He lays his ear against the cello and listens." in s
+    bas = "A woman of fifty, wiry, sun-browned, grey plait, wearing a faded pink shirt. A rose nursery has rows of pots on the left."
+    k = "Key object: the rose, a potted rose with one closed dark red bud. "
+    s = cizilir(_tur227(bas, "A wild one below, a noble one above, and between them nothing but her knife and a strip of raffia.", "Eleven days she has not been allowed to look. She looks. The cut has closed its mouth.",
+                        k + "It has chosen a Tuesday, no audience, half past six. By the time she has found her glasses it is finished being a bud."))
+    assert "She ties two cut green stems together with a strip of raffia, her knife beside them." in s and "She bends down to the green stem. The cut in the stem has healed." in s and "The rose is wide open, and she bends over it." in s and "Tuesday" not in s
+    bas = "A man of thirty-one, slim, light brown skin, dark stubble, wearing a grey hoodie and a headlamp. A cave in Slovenia has a still black pool in the middle."
+    k = "Key object: the notebook, a waterproof yellow notebook. "
+    s = cizilir(_tur227(bas, "He turns the lamp off, to see how dark it really is. It is darker than that.", "Something without eyes looks at him from the edge of the water. Pale, as long as a finger, it has never met an outline before.",
+                        k + "He draws it without moving his feet. Four lines, two dots where there are none, and he rubs the dots out again."))
+    assert "He puts one hand on the headlamp on his forehead." in s and "darker" not in s and "A small pale cave salamander without eyes lies at the edge of the water." in s and "outline" not in s and "He draws in the notebook." in s and "dots" not in s
+    bas = "A girl of seven, round-faced, black skin, beads in her braids, wearing a white nightgown. A hospital corridor at night has a row of plastic chairs on the left."
+    k = "Key object: the balloon, a silver heart-shaped balloon. "
+    s = cizilir(_tur227(bas, k + "It was meant for the morning, but it has been getting smaller since supper. She holds the string with both hands so that at least it does not leave.", "The machine hums her a song with one note. Her feet do not reach the floor, and they have stopped trying.",
+                        k + "The round window lights up. Somebody in there lifts a thumb, and the balloon, which has very little left, gives it to the ceiling."))
+    assert "The balloon is soft and wrinkled and has lost half its air." in s and "leave" not in s and "She sits on a chair, and her feet hang above the floor." in s and "hums" not in s and "The balloon floats up to the ceiling." in s and "omebody" not in s
+
+
+def test_kartacada_kalas_ve_romada_seker_kale():
+    """"says the cloak", "She sits down on the wrong one", "whether the flag was sweet" (Kartaca, Roma 1570, 240. tur): konuşan amiraldir, oturulan kalas, yenen kaledir."""
+    bas = ("A man of thirty-four, lean, tanned, black beard, wearing a short brown tunic. A shipyard in Carthage has a hull on rollers on the left. Second character: the admiral, a tall man of fifty-five with a gold earring, wearing a purple cloak. "
+           "Third character: the daughter, a girl of eight with a wooden horse, wearing a yellow dress.")
+    k = "Key object: the plank, a cedar plank marked with a red letter. "
+    s = cizilir(_tur227(bas, k + "Sixty ships in sixty days, says the cloak. He looks at the letters on the wood, and then at his hands, and begins to count both.", "A is for the keel, his daughter knows that, she has learned to read on warships. She sits down on the wrong one.",
+                        "One piece is missing, and the admiral has it in his shadow. The daughter gets up. It fits."))
+    assert "The admiral speaks. He looks at the red letter on the plank, and then at his hands." in s and "The daughter runs one finger over the painted red letter. She sits down on the plank." in s and "warships" not in s
+    assert "One gap is still open in the side, and the admiral stands beside it. The daughter gets up. He fits the plank into the gap." in s
+    bas = ("A woman of sixty, heavy, olive skin, grey hair in a net, wearing a dark red velvet dress. A kitchen in Rome has a fireplace with turning spits on the left. Second character: the cook, a small man of forty-five with flour in his eyebrows, wearing a white linen cap. "
+           "Third character: the page, a boy of eleven with scabbed knees, wearing a blue doublet.")
+    k = "Key object: the castle, a white sugar castle with four towers. "
+    s = cizilir(_tur227(bas, "It has taken four nights, and it will live for one dinner. The cook walks around it on tiptoe, as around a sleeping bishop.", "The page only wanted to know whether the flag was sweet. Now there are three towers, and a very long silence with sugar on its lips.",
+                        k + "She breaks off the second one herself. War, she says, wipes her fingers, and sends the whole thing upstairs."))
+    s = s.replace("the sugar castle", "the castle")
+    assert "The cook walks around the castle on tiptoe." in s and "bishop" not in s and "The page stands in front of the castle with sugar on his lips. One tower of the castle is broken off." in s and "She breaks one tower off the castle. She wipes her fingers." in s and "War" not in s

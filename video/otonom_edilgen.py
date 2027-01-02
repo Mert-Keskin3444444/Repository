@@ -47,6 +47,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"All\s+of\s+them\s+have\s+come\s+home\s+but\s+one\.|This\s+time\s+(?:he|she)\s+is\s+right\.|Somebody\s+is\s+at\s+home:[^.]*\.|Too\s+(?:thick|thin|long|short),\s+here,[^.]*\.|[A-Z][a-z]+\s+(?:days|weeks|years)\s+(?:he|she)\s+has\s+not\s+been\s+allowed\b[^.]*\.|It\s+is\s+(?:darker|colder|quieter)\s+than\s+that\.|"
+                     r"Pale,\s+as\s+long\s+as\s+a\s+[a-z]+,\s+it\s+has\s+never\b[^.]*\.|(?:Two|Three|Four|Five)\s+lines,[^.]*\.|The\s+machine\s+hums\s+(?:him|her)\b[^.]*\.|[A-Z]\s+is\s+for\s+the\s+[a-z]+,[^.]*\.|It\s+has\s+taken\s+[a-z]+\s+(?:nights|days|weeks),\s+and\s+it\s+will\s+live\b[^.]*\.|It\s+has\s+chosen\s+an?\s+[A-Z][a-z]+,[^.]*\.|"          # 240. tur
                      r"The\s+[a-z]+\s+has\s+read\s+the\s+situation\b[^.]*\.|The\s+last\s+(?:bus|train|boat|tram)\s+is\s+an?\s+[a-z]+\s+late\b[^.]*\.|(?:He|She)\s+has\s+told\s+the\s+worm\b[^.]*\.|No\s+[a-z]+\s+for\s+(?:two|three|four|five|six|seven)\s+(?:days|weeks|months)\.|"
                      r"(?:Nobody|No\s+one)\s+asks\s+for\s+a\s+name\b[^.]*\.|The\s+(?:horn|cup|bottle|bowl)\s+goes\s+round\.|Green,\s+(?:he|she)\s+says,\s+wait\.|Then\s+the\s+air\s+does\s+its\s+work\.|"          # 239. tur
                      r"[^.:]*:\s+(?:his|her)\s+knees\s+have\s+already\s+voted\.|Something\s+rings,[^.]*\.|The\s+(?:biggest|oldest|last|smallest)\s+[a-z]+\s+has\s+been\s+holding\s+its\s+breath\b[^.]*\.|The\s+[a-z]+\s+note\s+is\s+the\s+right\s+one\.|(?:[A-Z][a-z]+\s+)?[a-z]+\s+(?:a\s+)?chair\s+scrapes,\s+and\s+someone\s+[^.]*\.|"
@@ -520,6 +522,24 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 240. tur (gece treninde kaz, Delhi'de güvercin, çellocu, gül aşısı, mağara, hastane koridoru, Kartaca MÖ 260, Roma 1570)
+    (r"^Something\s+without\s+eyes\s+looks\s+at\s+(?:him|her)\s+from\s+([^.]*)(?=\.)", r"A small pale cave salamander without eyes lies at \1"),
+    (r"^[A-Z]\s+is\s+for\s+the\s+[a-z]+,\s+(?:his|her|the)\s+(daughter|son|boy|girl|child)\s+knows\s+that\b[^.]*(?=\.)", r"The \1 runs one finger over the painted red letter"),
+    (r"\bwas\s+meant\s+for\s+the\s+[a-z]+,\s+but\s+it\s+has\s+been\s+getting\s+smaller\b[^.]*(?=\.)", "is soft and wrinkled and has lost half its air"),
+    (r"\bhas\s+been\s+breathing\s+since\s+[A-Z][a-z]+(?=\.)", "bulges and moves a little"),
+    (r"\s+(?:twice\s+)?because\s+(?:he|she)\s+is\s+listening(?=\.)", ""),
+    (r",\s+the\s+way\s+(?:he|she)\s+[a-z]+(?:\s+[a-z]+)?\s+(?:at\s+)?everything\b[^.]*(?=\.)", ""),
+    (r",\s+and\s+together\s+they\s+are\s+exactly\s+as\s+[^.]*(?=\.)", ", and he reaches up"),
+    (r",?\s+as\s+(?:on\s+the\s+door\s+of|around|beside|before)\s+(?:an?|the)\s+(?:sleeping\s+[a-z]+|old\s+friend|friend)(?=[.,])", ""),
+    (r",\s+to\s+see\s+how\s+(?:dark|cold|deep|quiet|bright)\s+it\s+really\s+is(?=\.)", ""),
+    (r"\s+so\s+that\s+at\s+least\s+it\s+does\s+not\s+(?:leave|go|fly\s+away)(?=\.)", ""),
+    (r",\s+and\s+they\s+have\s+stopped\s+trying(?=\.)", ""),
+    (r"^(?:His|Her)\s+feet\s+do\s+not\s+reach\s+the\s+floor(?=\.)", lambda m: ("He sits on a chair, and his" if m[0].startswith("His") else "She sits on a chair, and her") + " feet hang above the floor"),
+    (r"^Somebody\s+in\s+there\s+lifts\s+a\s+thumb,\s+and\s+(the\s+[a-z]+),\s+which\s+[^,]*,\s+gives\s+it\s+to\s+the\s+ceiling(?=\.)", lambda m: f"{m[1][0].upper()}{m[1][1:]} floats up to the ceiling"),
+    (r",\s+and\s+then\s+at\s+(his|her)\s+hands,\s+and\s+begins\s+to\s+count\s+both(?=\.)", r", and then at \1 hands"),
+    (r"\bOne\s+piece\s+is\s+missing,\s+and\s+(the\s+[a-z]+)\s+has\s+it\s+in\s+(?:his|her)\s+shadow(?=\.)", r"One gap is still open in the side, and \1 stands beside it"),
+    (r"\.\s*War,\s+(?:he|she)\s+says,\s+wipes\b", ", wipes"),
+    (r"^War,\s+(he|she)\s+says,\s+wipes\s+(his|her)\s+fingers,\s+and\s+sends\s+[^.]*(?=\.)", lambda m: f"{m[1].capitalize()} wipes {m[2]} fingers"),
     # 239. tur (Palermo'da ahtapot, Kars'ta tilki, yorgan, cam üfleyen, Mali'de çivit, göl iskelesi, Spitsbergen 1630, İzlanda 1000)
     (r"^He\s+shouts\s+the\s+price,\s+the\s+price\s+shouts\s+back\s+from\s+the\s+walls\b", "He shouts with one hand beside his mouth"),
     (r"^They\s+run,\s+the\s+[a-z]+\s+in\s+front,\s+the\s+[a-z]+\s+behind,\s+and\s+at\s+the\s+([a-z ]+?)\s+all\s+they\s+can\s+do\s+is\s+wave(?=\.)", r"They run to the \1 and wave"),
