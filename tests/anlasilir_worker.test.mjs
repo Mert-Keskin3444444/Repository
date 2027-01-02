@@ -3996,12 +3996,11 @@ test("hayvanın tarifi bedenini anlatır, duruşunu ve tuttuğunu sahne söyler 
   for (const x of ["a small grey donkey with a white muzzle, standing on four legs, long ears", "a white duck with an orange beak, standing on two orange webbed feet", "a middle-aged man with a beard, sitting upright in a wooden bed, wearing a wool shirt", "a black crow with a strong beak, a tin ring around one leg"]) assert.equal(t(x), x);
 });
 
-test("mekânda aynı eşyaya iki yer verilmez, ilk yeri kalır (293 ve 362. denemeler)", () => {
+test("mekânda aynı eşyaya iki yer verilmez, ilk yeri kalır (362. deneme)", () => {
   const d = (x) => tekYerde({ dunya: x }).dunya;
   assert.equal(d("Dry dusty ground. The wire fence stands in the center, dividing the two sides. The grey sky lies on the left, the wire fence stands on the right. Overcast midday."), "Dry dusty ground. The wire fence stands in the center, dividing the two sides. The grey sky lies on the left. Overcast midday.");
-  assert.equal(d("The workbench lies on the left, the heavy wooden workbench stands on the right. Dim light."), "The workbench lies on the left. Dim light.");
   assert.equal(d("The fence stands in the centre. The fence stands on the right. Dim light."), "The fence stands in the centre. Dim light.");
-  for (const x of ["The stove stands on the left, the table stands on the right.", "The stove stands on the left. The stove stands on the left, the door is on the right.", "The bakery counter stands on the left, the brick oven glows on the right."]) assert.equal(d(x), x);
+  for (const x of ["The workbench lies on the left, the heavy wooden workbench stands on the right. Dim light.", "The stove stands on the left, the table stands on the right.", "The stove stands on the left. The stove stands on the left, the door is on the right.", "The bakery counter stands on the left, the brick oven glows on the right."]) assert.equal(d(x), x);
   assert.deepEqual(tekYerde({}), {});
 });
 

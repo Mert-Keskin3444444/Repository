@@ -3809,7 +3809,7 @@ export const olaydakiEsya = (ad, olay) => {
   const kisa = String(ad || "").trim().split(/\s+(?:of|with|from|in|on|for)\s+/i)[0].replace(/[^\p{L}\d]+$/u, ""), soz = ESYA_ADLARI().find(([en]) => en.test(kisa));
   return Boolean(soz && typeof olay === "string" && soz[1].test(olay) && !ESYA_YOK.test(olay));
 };
-// "The wire fence stands in the center ... the wire fence stands on the right" (293 ve 362. denemeler): aynı eşya mekânda iki ayrı yerdeydi, iki çit, iki tezgâh çiziliyordu. İlk yeri kalır.
+// "The wire fence stands in the center ... the wire fence stands on the right" (362. deneme): aynı çit mekânda hem ortada hem sağdaydı, iki çit çiziliyordu. İlk yeri kalır.
 const YERI_SOYLEYEN = K.i`^(?:and\s+)?the\s+(?:[\w'-]+\s+){0,3}?([\w'-]+)\s+(?:stands?|lies|sits?|is|rises?|hangs?|rests?|runs?)\s+(?:\w+\s+)?(?:in|on|at|to)\s+the\s+(?:far\s+)?(left|right|center|centre|middle)(?:\s+side)?$`;
 export const tekYerde = (p) => {
   if (typeof p?.dunya !== "string") return p;
@@ -3820,7 +3820,7 @@ export const tekYerde = (p) => {
       if (!m) return true;
       const ad = m[1].toLowerCase(), yer = m[2].toLowerCase().replace(/^cent(?:er|re)$/, "middle"), once = yeri.get(ad);
       if (!once) yeri.set(ad, yer);
-      return !once || once === yer;
+      return !once || once === yer || (once !== "middle" && yer !== "middle"); // biri solda biri sağda iki ayrı tezgâh olabilir, ortadaki ile yandaki aynı şeydir
     });
     return kalan.length === c.split(/[,;]\s+/).length ? c : kalan.length ? `${kalan.join(", ").replace(/^(?:and\s+)?\w/, (x) => x.replace(/^and\s+/, "").toUpperCase())}.` : "";
   }).filter(Boolean).join(" ");
