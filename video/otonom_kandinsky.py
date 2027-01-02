@@ -252,6 +252,7 @@ def el_kalan(sahneler: list[str]) -> dict[str, str]:
     return sonuc
 
 
+_KULAK = re.compile(r"\bears (?:perk|prick) up\b", re.I)       # sarkık kulaklı Labrador'un kulakları dikildi, bir saniye başka cins köpek oldu (2 Ocak, edlce93w, 7. saniye)
 # Kişiyi yerinden götüren iş. "leans forward" yürümek değildir; kayığı kuma, kızağı yokuşa çeken yürür
 _GIDEN = re.compile(r"(?<!lean )(?<!leans )(?<!leaning )\bforward\b|\b(?:pull|drag|push|haul)\w* (?:the|his|her|their|an?) (?:[\w-]+ )?(?:boat|canoe|raft|sled|sleigh|cart|wagon|bike|bicycle)\b(?! door)|"
                     r"\b(?:(?:walk|run|sprint|jog|step|stride|march|climb|jump|leap|hop|rid(?:e|ing)|driv|cross|enter|exit|leav(?:e|ing)|approach|rush|sail|swim|fl(?:y|ies)|crawl|creep|wad(?:e|ing)|stumbl|stagger|"
@@ -509,7 +510,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
     if motor:                                   # aynı sekiz klipte (2 Ocak, e0r6w7s4) kamera cümlesi başta olunca kamera durdu, kişi kadrajda kaldı
-        metin = [motor.kamera_basta(m) for m in isini_izler(promptlar, metin)]
+        metin = [motor.kamera_basta(_KULAK.sub("head lifts", m)) for m in isini_izler(promptlar, metin)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()]), *([motor.SURUM] if motor else [])]).encode()).hexdigest()[:8]
@@ -633,12 +634,6 @@ def uret(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, out_dir
             ozet = re.search(r"ÖZET: (.+)", cikti)
             notlar.append(f"görüntü {len(isler)}x5 sn Kandinsky" + (f" ({ozet.group(1)})" if ozet else ""))
             notlar += re.findall(r"^\[klip_denetimi\] NOT: (.+)", cikti, re.M)
-            if yalniz is None and not any(konusma):
-                try:                            # Cosmos kurulunca aynı sahnelerle bir kez denenir
-                    import cosmos as siradaki
-                    siradaki.sakla(listele(siradaki))
-                except Exception as exc:
-                    print(f"[otonom_kandinsky] Cosmos denemesi için ayrılamadı: {type(exc).__name__}: {exc}", flush=True)
             return yollar
         notlar.append(f"Kandinsky denemesi {deneme} başarısız (rc={rc}): {cikti[-300:]}")
         if deneme == 1:
