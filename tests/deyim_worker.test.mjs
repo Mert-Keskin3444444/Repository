@@ -111,5 +111,8 @@ test("kahramanı eşya olan kısa konuda yazardan kişi istenmez, eşyanın kend
   assert.match(y, /gözleri yarı kapalı/); // deyim sayılan "uykusu kaçan" ayın kendi satırını gizlemez
   assert.doesNotMatch(y, /kahramanın yaşı ve mesleği/);
   assert.match(hikayeIstegi("uykusu kaçan ay", null, { sahne: 3 }, [], ""), /"pixar" seçilir/);
+  // Kahramanı hayvan olan kısa konuda yaş ve meslek değil, tür ve huy istenir.
+  for (const x of ["aslan ceylanı kovalıyor", "yavru fil annesini arıyor", "sadık köpek", "balık akvaryumdan kaçıyor", "İki köpek kemik için dövüşüyor"]) assert.match(hikayeIstegi(x, TARZLAR.sinematik, { sahne: 3 }, [], ""), /kahramanın türü, rengi, boyu ve huyu/, x);
+  for (const x of ["gladyatör aslanla dost oluyor", "balık tutan dede", "Kartal Mahallesi'nde deprem"]) assert.match(hikayeIstegi(x, TARZLAR.sinematik, { sahne: 3 }, [], ""), /kahramanın yaşı ve mesleği/, x);
   assert.match(hikayeIstegi("uykusu kaçan çocuk", TARZLAR.sinematik, { sahne: 3 }, [], ""), /kahramanın yaşı ve mesleği/);
 });
