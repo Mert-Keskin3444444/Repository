@@ -1185,7 +1185,7 @@ const AYIRT_EDEN = K.g`(^|[.!?]\s+)(His|Her|Its)\s+(?:(?:single|only|one|sole)\s
 // Kahraman tarifi her sahnede aynen geçer; içindeki sürekli hareket ("four flippers moving rhythmically") duran sahneyle çelişir.
 // "smooth wet skin, swimming through water or sliding on its belly with a thick neck" (186. deneme): tarif her kareye girer, fok akvaryumda da karada kayıyor yazılırdı.
 const TARIF_GEZEN = K.gi`(?:,\s*|\s+)(?:and\s+)?(?:swimming|sliding|crawling|flying|diving|gliding|leaping|galloping|moving)\s+(?:through|on|across|over|in|along|around)\s+[^,.;]*?(?=\s+with\b|[,.;]|$)`;
-const TARIF_HAREKETI = K.gi`\s+(?:moving|paddling|flapping|swaying|twitching|wagging|fluttering|swishing|flicking)(?:\s+\w+ly)?(?=[,.;]|$|\s+and\b)`;
+const TARIF_HAREKETI = K.gi`\s+(?:moving|paddling|flapping|swaying|twitching|wagging|fluttering|swishing|flicking|gripping|clutching|grasping|clenching)(?:\s+\w+ly)?(?=[,.;]|$|\s+and\b)`;
 const adsiz = (metin, ad, tarif) =>
   ad ? metin.replace(new RegExp(`(?<!\\p{L})${ad}(?!\\p{L})`, "gu"), (_, yer) => `${/(?:^|[.!?]\s+)$/.test(metin.slice(0, yer)) ? "The" : "the"} ${kahramanAdlari(tarif)[0] || "hero"}`) : metin;
 // "Teal photons that flood the cavern, walls glowing like molten gold" bütün kareyi iki renge boyadı (2tzx9lmn).
@@ -2782,6 +2782,8 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
       // "Side light from the window illuminates her weary profile" (342. deneme): vagonda geçen sahne, çamurlu yol ana mekân diye yağmurun altına oturtulmuştu. Çevresinde bina olmayan açık havada pencere ve duvar o içerinindir.
       if (IC_KANIT.test(sahneler[i].prompt) && !IC_KANIT.test(dunya) && !BINA_SOZU.test(dunya)) return true;
       if (EV_ICI.test(y) && EVDE_OLAN.test(sahneler[i].prompt) && !/\btable/i.test(dunya)) return true;
+      // "The dark interior of the boat is in the background" (358. deneme): teknenin içinde geçen sahne, dünya teknenin dışı diye fırtınanın ortasına konmuştu.
+      if (/\bthe\s+(?:[\w-]+\s+){0,2}?interior\b(?!\s+(?:light|lamp|glow)\b)/i.test(sahneler[i].prompt) && !cumlele(sahneler[i].prompt).some((c) => /\binterior\b/i.test(c) && /\b(?:through|behind|beyond|visible|glimpsed|toward|into)\b/i.test(c))) return true;
       return IC_ESYA.test(sahneler[i].prompt) || (/\btable\b/i.test(sahneler[i].prompt) && /\bwindow\b/i.test(sahneler[i].prompt)) || (!!ad && new RegExp(`\\b${ad}\\b`, "i").test(sahneler[i].prompt)) || (KORIDOR.test(y) && KORIDOR.test(sahneler[i].prompt)) || (kapali(y) && oradaGecen(sahneler[i].prompt, y, dunya, kisiler));
     };
     const at = [(y, i) => disarida && kendisi(y), (y, i) => !anan(i), (y, i) => !oradaGecen(sahneler[i].prompt, y, dunya, kisiler), () => true].map((f) => yerler.findLastIndex((y, i) => i > 0 && !kalir(y, i) && f(y, i))).find((x) => x > 0) ?? -1;
@@ -4571,7 +4573,7 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
     const yan = x.konusan ? [] : [ikinci, ucuncu].filter((k) => k?.geciyor(x.prompt)).map((k) => { const [, a, t] = k.cumle.match(/character: the ([^,]+),\s*(.*)/) || [, k.ad || "", ""]; return { ad: a, insan: k.insan ?? (insanMi(t) && !hayvanMi(t) && !hayvanMi(`a ${a}`)), dev: /^(?:an?\s+)?(?:[\w-]+,?\s+){0,2}(?:massive|giant|huge|enormous|colossal|towering|gigantic)\b/i.test(t) && !(SIGAN_HAYVAN.test(`${a} ${t.split(" ").slice(0, 8).join(" ")}`) && !/\b(?:giant|colossal|towering|gigantic)\b/i.test(t)) }; }).filter((k) => k.ad), adsiz = hayvan || x.konusan ? [] : dokunulanHayvan(x.prompt, yan);
     yan.push(...adsiz);
     if (!yan.length) { if (!hayvan) x.prompt = ayakGorunur(x.prompt); return; }
-    const m = cumlele(x.prompt).some((c) => KAMERA.test(c)) ? x.prompt : `${x.prompt.replace(/[.!?\s]*$/, "")}. ${(hayvan ? belsiz : String)(uygunKamera(x.prompt, i, tarif))}.`, y = kimlerKadrajda(yalnizBakilan(m, yan.filter((k) => !adsiz.includes(k))), hayvan ? "" : { she: "her", he: "him" }[zamiri(tarif)] || "", yan), yakin = hayvan ? y : yakindaHayvan(y);
+    const m = cumlele(x.prompt).some((c) => KAMERA.test(c)) ? x.prompt : `${x.prompt.replace(/[.!?\s]*$/, "")}. ${(hayvan ? belsiz : String)(uygunKamera(x.prompt, i, tarif))}.`, y = kimlerKadrajda(yalnizBakilan(m, yan.filter((k) => !adsiz.includes(k))), hayvan ? "" : { she: "her", he: "him" }[zamiri(tarif)] || "", yan, tarif), yakin = hayvan ? y : yakindaHayvan(y);
     if (yakin !== m) x.prompt = yakin;
     if (!hayvan) x.prompt = ayakGorunur(x.prompt);
     if (!hayvan && i === sahneSayisi - 1 && yan.length === 1) x.prompt = gelenKadrajda(x.prompt, yan[0].ad, { she: "her", he: "his" }[zamiri(tarif)]);

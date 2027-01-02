@@ -677,6 +677,9 @@ test("tamirci sahnesi yağmurlu sokağa taşınmaz, yatakta uyuyan dede saatçin
   const v = yaz(["She reaches down toward the muddy path to retrieve the vintage watch", OTURUR, "She opens the vintage watch with both thumbs, shoulders loose. The candle flame flickers in the corner"], { yerler: VAGON, ikinci: null, dunya: KIR_YOLU }).sahneler.map((x) => x.prompt);
   assert.match(v[0], /muddy rural path/); assert.match(v[1], /Inside the dark wooden train carriage/); assert.doesNotMatch(v[1], /muddy rural path/); assert.match(v[2], /Inside the small dim room/); assert.doesNotMatch(v[2], /muddy rural path/);
   assert.match(yaz(["She reaches down toward the muddy path", OTURUR, "She lifts the ticking watch high and laughs, shoulders loose"], { yerler: VAGON, ikinci: null, dunya: KIR_YOLU }).sahneler[2].prompt, /muddy rural path/);
+  // "The dark interior of the boat is in the background" (358. deneme): içini anlatan sahne dışarı taşınmaz; içi yalnız kapıdan görünüyorsa taşınabilir.
+  const ICI = ["", "Inside the small wooden hull", "Inside the small wooden hull"], SIKAR = "She presses the vintage watch against the crack";
+  assert.match(yaz(["She reaches down toward the muddy path", `${SIKAR}. The dark interior of the boat is in the background`, "She laughs, shoulders loose, and the interior of the boat glows"], { yerler: ICI, ikinci: null, dunya: KIR_YOLU }).sahneler[1].prompt, /Inside the small wooden hull/);
   // Çocukluk resminde ak saçlı çocuk çizilmez; yaşlı adamın resmi ve kahramanın kendi saçı olduğu gibi kalır.
   const resim = (x) => yaz([KOSAR, OTURUR, x], { yerler: VAGON, ikinci: null, dunya: KIR_YOLU }).sahneler[2].prompt;
   assert.match(resim("She holds a small photograph by the window. The photograph shows a child with similar silver-tinted hair and bright eyes"), /a child with dark brown hair and bright eyes/);

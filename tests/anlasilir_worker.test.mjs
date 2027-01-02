@@ -3336,6 +3336,17 @@ test("yalnız öteki varlığın koştuğu sahnede kamera orada olmayan kahraman
   const INSAN = "The assistant runs to the door. Medium shot, the whole face in the frame, moving beside him."; assert.equal(p(INSAN, { ad: "the young assistant", tarif: "a man in his early 20s" }), INSAN);
 });
 
+test("yan hayvan kahramanla aynı türdense onu yalnız tam adı gösterir: fırtınadaki su samurunun karesine uyuyan yavru konmaz (358. deneme)", () => {
+  const yavru = { ad: "the baby otter", tarif: "a tiny light brown otter pup" }, T = "An otter with thick dark brown fur";
+  const p = (prompt) => otekininCekimi({ karakter: T, ikinci: yavru, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  const TEK = "The otter hauls the heavy sail cloth toward the crack. Three-quarter front tracking shot showing the whole face, eye-level."; assert.equal(p(TEK), TEK);
+  assert.match(p("The baby otter squeaks in the nook. Close-up of his whole face."), /the baby otter whole in the frame\.$/);
+  const k = (x) => kimlerKadrajda(x, "", [{ ad: "baby otter", insan: false }], T);
+  assert.match(k("The otter slides past the baby otter. Medium wide shot, eye-level."), /it and the baby otter both whole in the frame\.$/);
+  assert.match(k("The baby otter squeaks. Medium wide shot, eye-level."), /, the baby otter whole in the frame\.$/);
+  assert.equal(k("The otter climbs the rope. Medium wide shot, eye-level."), "The otter climbs the rope. Medium wide shot, eye-level.");
+});
+
 test("izleyiciden söz eden olay kahramanın işinde biter, gösterideki seyirci kalır (51. paket)", () => {
   assert.equal(izleyicisiz("Adam huniye fısıldamaya devam ederken, izleyici onun boş bir odada yalnız olduğunu fark eder."), "Adam huniye fısıldamaya devam eder.");
   assert.equal(izleyicisiz("Kız kapıyı açar ve izleyici içerideki kediyi görür."), "Kız kapıyı açar.");
@@ -3980,6 +3991,7 @@ test("hayvanın tarifi bedenini anlatır, duruşunu ve tuttuğunu sahne söyler 
   assert.equal(t("a small brown and yellow songbird with soft feathers, perched on a thin white cloth, beak gently holding the cloth"), "a small brown and yellow songbird with soft feathers");
   assert.equal(t("a grey donkey with shaggy fur, standing firmly on stone steps, worn leather halter"), "a grey donkey with shaggy fur, worn leather halter");
   assert.equal(t("a brown horse with a dark mane, head resting against the fence, white blaze"), "a brown horse with a dark mane, white blaze");
+  assert.equal(t("a tiny, fluffy, light brown otter pup with soft fur and closed eyes, sleeping peacefully in a dry wooden nook"), "a tiny, fluffy, light brown otter pup with soft fur and closed eyes");
   for (const x of ["a small grey donkey with a white muzzle, standing on four legs, long ears", "a white duck with an orange beak, standing on two orange webbed feet", "a middle-aged man with a beard, sitting upright in a wooden bed, wearing a wool shirt", "a black crow with a strong beak, a tin ring around one leg"]) assert.equal(t(x), x);
 });
 

@@ -1099,6 +1099,9 @@ test("bedenin izi ya da uzvu eşya kartı olmaz; bütün bedeniyle iş yapan hay
   const CIRPAR = "The baby stork flaps its wings frantically against the wind, jumping repeatedly in place. It looks upward. Close-up of the face, handheld shot, shallow depth of field.";
   assert.match(hayvanBedeni(CIRPAR), /Medium wide shot, its whole body in the frame, handheld shot/);
   for (const x of ["The old dog lowers its head onto its paws. Close-up of the face, 50mm lens.", "Rain runs down the window beside the cat. Close-up of the face.", "The fox runs along the ridge. Wide shot, 35mm lens.", "A tear runs down its cheek. Close-up of its face.", "A cold stream runs past the fox. Close-up of its eyes."]) assert.equal(hayvanBedeni(x), x);
+  // 358. deneme: bezi çeken su samurunun yalnız yüzü görünüyordu; yanında giden kamera sözünü başka kural yazar.
+  assert.equal(hayvanBedeni("The otter hauls the heavy sail cloth toward the crack. Three-quarter front tracking shot showing the whole face, eye-level."), "The otter hauls the heavy sail cloth toward the crack. Medium wide tracking shot from the side, its whole body in the frame, eye-level.");
+  assert.match(hayvanBedeni("The fox runs along the ridge. Three-quarter front tracking shot showing the whole face, moving back in front of it at running speed."), /showing the whole face, moving back/);
   assert.equal(hayvanBedeni("The cat leaps onto the wall. Extreme close-up of its eyes, soft light."), "The cat leaps onto the wall. Medium wide shot, its whole body in the frame, soft light.");
   assert.equal(hayvanBedeni("The dog runs fast. Close-up of the small dog's face."), "The dog runs fast. Medium wide shot, its whole body in the frame.");
   for (const [ad, tarif] of [["the glass ear", "a clear glass ear on a stand"], ["the red mark", "a round mark on the neck of a bottle"]]) assert.equal(nesne(ad, tarif).ad, ad);
