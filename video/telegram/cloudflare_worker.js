@@ -3536,7 +3536,11 @@ const kolKadraji = (metin) => {
 };
 const yanindakiKadraj = (metin, kisiler, onu = "") => {
   const c = cumlele(metin), yuz = c.findLastIndex((x) => YALNIZ_YUZ.test(x) || KENDI_YAKINI.test(x)), k = yuz < 1 ? c.findLastIndex((x) => TEK_BEL.test(x)) : yuz, adlar = kisiler.map((y) => String(y?.ad || "").match(/([a-z]{3,})\s*$/i)?.[1]);
-  if (k < 1) return metin;
+  if (k < 1) {
+    // "He and the blind athlete run side by side ... tracking shot showing the whole face" (366. deneme): işi birlikte yapan iki insanın ikisi de yüzüyle görünür.
+    const esi = kisiler.find((y, n) => adlar[n] && insanMi(String(y.tarif || "")) && new RegExp(`^(?:He|She)\\s+and\\s+(?:the|his|her)\\s+(?:[\\w-]+\\s+){0,2}?${adlar[n]}\\b(?!['’])`, "i").test(c[0]));
+    return esi ? metin.replace(/\b(shot\b[^.]*?\bshowing)\s+the\s+whole\s+face\b(?!\s+(?:of|and))/i, "$1 both whole faces") : metin;
+  }
   for (const [n, y] of kisiler.entries()) {
     const son = adlar[n];
     if (!son) continue;

@@ -1161,10 +1161,10 @@ test("yalnız 'it' diye anılan ana eşya: açılan kitap, taranan dal ve fırı
 test("işiyle anılan kahraman kendi cümlesinde 'He' olur, yan kişinin cümlesinden sonra iş adı kalır; iş tarife de yazılır (366. deneme)", () => {
   const REHBER = "A man in his late 30s, athletic build, short dark hair, wearing a cobalt blue running shirt and grey shorts";
   const film = (kahraman) => paketDogrula(paket(undefined, { karakter: REHBER, ikinci: { ad: "the blind athlete", tarif: "a man in his 20s with a shaved head, wearing a black blindfold and a white tank top" }, ucuncu: null, kurgu: { kahraman }, dunya: "An outdoor stadium under a pale sky. The red running track lies on the left, the white bleachers stand on the right", sahneler: [
-    "The guide and the blind athlete run side by side toward the finish line. The guide's jaw is set. Waist-up tracking shot.", "He winces in sudden pain. The guide trips on the track edge and his ankle twists. Medium shot.", "The blind athlete slows down. The guide pushes forward, teeth clenched. Medium shot.",
+    "The guide and the blind athlete run side by side toward the finish line. The guide's jaw is set. Three-quarter front tracking shot showing the whole face, eye-level, moving at running speed.", "He winces in sudden pain. The guide trips on the track edge and his ankle twists. Medium shot.", "The blind athlete slows down. The guide pushes forward, teeth clenched. Medium shot.",
   ].map((prompt, i) => ({ olay: ["Rehber ve atlet yan yana koşar.", "Rehberin ayağı burkulur.", "Rehber ipi bırakmadan koşar."][i], seslendirme: SOZLER[i], yer: "", ara: "", prompt })) }), 3, TARZLAR.sinematik, "Görmeyen atletin rehberi ipi bırakmıyor").sahneler.map((x) => x.prompt);
   const [bir, iki, uc] = film("atletin rehberi");
-  assert.match(bir, /^A man in his late 30s, a guide, athletic build/); assert.match(bir, /He and the blind athlete run side by side/); assert.match(bir, /His jaw is set/);
+  assert.match(bir, /^A man in his late 30s, a guide, athletic build/); assert.match(bir, /He and the blind athlete run side by side/); assert.match(bir, /His jaw is set/); assert.match(bir, /showing both whole faces/);
   assert.match(iki, /He winces in sudden pain\. He trips on the track edge/); assert.match(uc, /The blind athlete slows down\. The guide pushes forward/);
   // İş emrinde kahraman başka biriyse (koşan iki atlet) rehber üçüncü bir kişidir, dokunulmaz.
   assert.match(film("iki atlet")[1], /The guide trips on the track edge/);
