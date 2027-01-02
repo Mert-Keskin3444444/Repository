@@ -2962,3 +2962,9 @@ def test_arac_aynasi_kisi_sorusunu_dusurmez():
     """"A taxi interior at night, a rearview mirror above" (2 Ocak): avuç kadar cam kimseyi çoğaltmaz."""
     bas = "A man in his thirties, lean, short brown hair, wearing a teal shirt and beige trousers. A narrow taxi interior at night, a rearview mirror above."
     assert {"kisi", "el"} <= {x[0] for x in d.sahne_sorulari(bas, "He grips the steering wheel. Medium shot.")}
+
+
+@pytest.mark.parametrize("yer,yabanci", [("A frozen fjord in the age of the Vikings has a longship locked in the ice.", False), ("Pink dawn, the sky mirrored underfoot.", False), ("A Viking shipyard by a grey fjord.", False),
+                                         ("A hall full of Vikings.", True), ("A room with a tall mirror.", True)])
+def test_cagin_adi_ve_gokyuzunun_yansimasi_kimseyi_gostermez(yer, yabanci):
+    assert d._baskasi(f"A man in his forties, scarred, wearing a mail shirt and boots. {yer}", "") is yabanci
