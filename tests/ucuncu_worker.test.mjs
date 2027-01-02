@@ -779,6 +779,18 @@ test("kahramanı hayvan olan filmin ekibi kareye girer; renk, giysi ve mahmuzla 
   bak("A surgeon of fifty, a man with silver hair, wearing a white coat", [hasta, hemsire], { "The dancers do not see him. Wide shot, all three of them whole in the frame.": "23", "Three dancers bow to him. Wide shot, all three of them whole in the frame.": "", "The nurse laughs.": "3" });
 });
 
+test("ana eşya hiçbir sahnede adıyla anılmıyorsa eş adı tanınır; kişide ya da mekânda geçen ad ve başka eşya sayılmaz (denetimin isteği, 2 Ocak)", () => {
+  const ADAM = "An old man in his 70s, grey beard, wearing a brown apron", bak = (ad, tarif, sahneler, dunya = "") => { const e = anaNesne({ ad, tarif }, ADAM, "", Object.keys(sahneler), [], dunya); for (const [x, v] of Object.entries(sahneler)) assert.equal(e.geciyor(x), v, x); };
+  bak("the medallion", "a round bronze medallion with a worn eagle", { "He lifts the small disc to the light.": true, "He polishes the disc with a cloth.": true, "He opens the door.": false });
+  bak("the letter", "a yellowed letter folded twice, with a red wax seal", { "He unfolds the paper.": true, "His eyes move over the page.": true, "He sits down on the bench.": false });
+  bak("the book", "a thick leather-bound book with a brass clasp", { "He opens the heavy volume.": true, "He closes the door.": false });
+  bak("the letter", "a small lead letter block with an inked face", { "He unfolds the paper.": false, "He turns the wheel.": false });
+  bak("the watch", "a silver pocket watch with a cracked lid", { "He picks up the timepiece.": true, "He looks out.": false });
+  bak("the map", "a torn map with a red line across it", { "He pins the sheet to the wall.": false, "He walks out.": false }, "A workshop with a paper lamp, a sheet hanging by the window.");
+  // Adı bir sahnede geçiyorsa öteki ad başka bir eşya olabilir: eskisi gibi yalnız kendi adı aranır.
+  bak("the letter", "a yellowed letter folded twice, with a red wax seal", { "He holds the letter.": true, "He wraps the fish in the paper.": false });
+});
+
 // Parçası parantezli yazılan satır ("(?:wind-up|winding)\\s+key") dikey çizgiden bölününce yarım kalıyor, oyuncak robot, kukla ya da bebek olan film hazırlanamıyordu (#1113'ten beri, denetim buldu).
 test("yapma eşyanın her türü ana eşya olabilir: hiçbir ad hata atmaz, kurma anahtarı ve ipi eşyanındır", () => {
   const ADAM = "An old man in his 70s, grey beard, wearing a brown apron";
