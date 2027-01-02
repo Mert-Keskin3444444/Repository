@@ -323,8 +323,7 @@ export function hazirAdaylar({ dosyalar, hata, bozuk = [], kosan = {} }) {
   else if (/undefined|NaN|\[object/.test(m)) l = [...bekle, ...bozukYazi(dosyalar, bozuk, kosan, false, yerler.slice(0, 2))];
   else if (/etiket|kaçırılmamış|can't parse/.test(m)) l = bozukYazi(dosyalar, bozuk, kosan, true, yerler.slice(0, 5));
   if (/of (?:undefined|null)|undefined or null|^(?:undefined|null|object null)/.test(m)) l.splice(bekle.length, 0, ...bosOkuma(dosyalar, yerler.slice(0, 2).map((y) => y.dosya)));
-  const gorulen = new Set();
-  return l.filter((x) => { const k = `${x.dosya}\n${x.kod}`; return x.kod !== dosyalar[x.dosya] && !gorulen.has(k) && gorulen.add(k); });
+  return l.filter((x, i) => x.kod !== dosyalar[x.dosya] && l.findIndex((y) => y.dosya === x.dosya && y.kod === x.kod) === i);
 }
 /** Hata yardımcı bir işlevin içinde çıktıysa onu çağıran satırdaki değerler: kisa(k.not, 40) → kisa(k.not || "", 40). */
 function cagriDegeri(dosyalar, { dosya, satir, sutun }) {
