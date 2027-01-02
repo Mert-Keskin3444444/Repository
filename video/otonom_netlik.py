@@ -2363,7 +2363,7 @@ _PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"towers?|walls?|moat|gate|
             (r"starter|engine|throttle|kickstand|exhaust|fuel\s+tank", r"motorcycle|motorbike|scooter|moped"), (r"hood|engine|steering\s+wheel|windshield|headlights?|bumper|dashboard", r"car|truck|taxi|van|jeep|bus"),
             (r"keys|keyboard", r"piano|accordion|typewriter|organ"), (r"hands|crown|(?:hour|minute|second)\s+hand", r"watch|clock"), (r"dial", r"watch|clock|radio|compass|safe"),
             (r"roots|stem|leaf|leaves|branches|buds?|petals?", r"sapling|seedling|plant|tree|rose|flower|bush|vine|orchid|lily|tulip|camellia|magnolia|peony|lotus|poppy|cactus"),
-            (r"wheels?|smokestack|funnel|cab", r"locomotive"), (r"wick|flame", r"candle|lamp|lantern|torch"),
+            (r"wheels?|smokestack|funnel|cab", r"locomotive"), (r"photo(?:graph)?", r"passport"), (r"wick|flame", r"candle|lamp|lantern|torch"),
             (r"(?:(?:red|broken|cracked)\s+)?wax\s+seal|seal|wax", r"map|letter|scroll|envelope|parchment"), (r"(?:fresh\s+|wet\s+|red\s+)?paint|rim|boss|(?:leather\s+)?straps?", r"shield"), (r"cord|chain|clasp", r"amulet|necklace|pendant|medallion|locket|"
                                                             r"talisman|medal"), (r"corners?", r"tarp|blanket|sheet|sail|carpet|rug|quilt|banner|flag|tapestry|tablecloth|kilim"), (r"eyepiece", r"telescope|microscope|spyglass"), (r"visor|faceplate", r"helmet"), (r"(?:red\s+)?(?:engine|locomotive)|wagons?|"
                                                             r"carriages?", r"train"), (r"rim|spokes?|hub", r"wheel"), (r"neck|lip", r"vase|jug|pitcher|amphora"), (r"frame", r"photograph|picture|painting|portrait|mirror"),

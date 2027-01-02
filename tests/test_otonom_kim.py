@@ -2985,6 +2985,44 @@ def test_iskenderiye_sepetinden_eksik_tomar():
     assert "pulls a papyrus scroll out of her sleeve." in son[2] and "missing" not in son[2] and "a column topples over" in son[2], son[2]
 
 
+def test_turtadan_dusen_muhurdur_aslan_kabartmadir():
+    """İskoç şatosunun mutfağı (226. tur): "Something falls out of the pie" filmin gümüş mührüdür; sosu silince "a lion comes out" gerçek aslan değil, mührün kabartmasıdır."""
+    kiz, asci = "A girl of sixteen, slender, freckled, auburn hair pinned under a cap, wearing a grey wool dress with a white apron. The kitchen of a castle in Scotland in 1542 has a huge hearth on the left, a long oak table in the middle.", "Second character: the cook, a giant woman of fifty with red arms, wearing a stained linen apron."
+    muhur = "Key object: the seal, a heavy silver seal on a ribbon."
+    son = cizilir(f"{kiz} {asci} Something falls out of the pie. The cook lays her hand on the girl's shoulder. ||| {kiz} {asci} She wipes the gravy off with her thumb, and a lion comes out, then a crown. Nobody says whose it is. The fire does all the talking. ||| {kiz} {asci} {muhur} Then the seal drops into the glove of the cook.").split(" ||| ")
+    assert "The seal falls out of the pie." in son[0] and muhur in son[0], son[0]
+    assert "gravy off the seal" in son[1] and "an engraved lion appears on it, then a crown." in son[1] and muhur in son[1] and "Nobody" not in son[1] and "talking" not in son[1], son[1]
+
+
+def test_teleskopta_bulunan_defter_degildir():
+    """Gözlemevi (226. tur): "There it is" diyen gökbilimci defterini bulmuş sayılıyordu; kaybolan eşya yoksa teleskoba bakılır."""
+    kadin, defter = "A woman of thirty-seven, lean, olive skin, dark hair in a bun, wearing a white lab coat over a blue dress. An observatory dome has a great brass telescope in the middle, a star chart on the left.", "Key object: the notebook, a worn green notebook full of numbers."
+    son = cizilir(f"{kadin} {defter} She climbs the ladder with the notebook between her teeth. ||| {kadin} There it is. Small, a little to the left of where everybody said. She writes down the number. ||| {kadin} {defter} She tears the old page out of the notebook, very quietly, so as not to frighten it away.").split(" ||| ")
+    assert "looks into the eyepiece of the telescope" in son[1] and "There is" not in son[1] and "everybody" not in son[1], son[1]
+    assert "frighten" not in son[2], son[2]
+
+
+def test_buzdaki_ayak_kugunun_kayan_dikilitastir():
+    """Donmuş kanal ve Asvan (226. tur): "the foot comes up" kuğunun ayağıdır; "It slides" kızaktaki dikilitaştır, tarifi sahneye girmiyordu."""
+    oglan, kugu = "A boy of nine, small, pale, blond hair, wearing a grey duffle coat and green rubber boots. A frozen canal in Amsterdam has narrow brick houses on the left, a moored houseboat in the middle.", "Second character: the swan, a large white swan."
+    son = cizilir(f"{oglan} {kugu} The ice has taken the swan by one foot during the night. ||| {oglan} {kugu} He pours warm tea on the ice. Then the foot comes up, black and wet. The swan stretches. ||| {oglan} {kugu} The swan walks off across the ice. He lets it.").split(" ||| ")
+    assert "One foot of the swan is frozen fast in the ice" in son[0], son[0]
+    assert "the swan's foot comes up" in son[1] and "lets it" not in son[2], son
+    adam, tas = "A man of thirty, big, black skin, shaved head, wearing a white linen kilt and a broad bead collar. A river landing at Aswan in 1400 BC has granite blocks on the left, a wooden barge in the middle.", "Key object: the obelisk, a long rose granite obelisk on a sledge."
+    kiz = "Second character: the girl, a girl of seven with a side braid, wearing a plain linen dress."
+    son = cizilir(f"{adam} {tas} The obelisk does not want to leave. ||| {adam} {kiz} The girl empties a jar of water onto the sand. ||| {adam} {kiz} It slides. The girl sits on the tip and waves.").split(" ||| ")
+    assert "The obelisk stands still." in son[0] and "The obelisk slides." in son[2] and tas in son[2], son
+
+
+def test_cignenen_fotografta_sakal_cikmaz():
+    """Marakeş'te keçi (226. tur): çiğnenen pasaport fotoğrafı "now has a beard" diye kadına sakal çizdiriyordu; yırtılan, keçi değil faturadır."""
+    kadin, keci = "A woman of twenty-eight, tall, black skin, short natural hair, wearing a red windbreaker, black leggings, and white running shoes. A street in Marrakech has brass lamps on the right, a clay arch at the end.", "Second character: the goat, a brown goat with one broken horn."
+    pasaport = "Key object: the passport, a dark red passport with a gold stamp."
+    son = cizilir(f"{kadin} {keci} {pasaport} The goat looks up with the passport in its mouth. ||| {kadin} {keci} She runs after the goat with her arms out. ||| {kadin} {keci} Her photo has been chewed at one corner and now has a beard. She writes a bill, looks at the goat, and tears it up.").split(" ||| ")
+    assert "Her photo in the passport has been chewed at one corner." in son[2] and "beard" not in son[2] and pasaport in son[2], son[2]
+    assert "tears the bill up" in son[2], son[2]
+
+
 def test_yufkanin_son_hali_cizilir_pirinc_parsin_kulagi():
     nine, oklava = "An old woman of eighty, white headscarf, wearing a flowered vest, baggy blue trousers and black shoes. A village courtyard has a clay oven on the left, a mulberry tree on the right.", "Key object: the rolling pin, a long thin wooden rolling pin."
     son = cizilir(f"{nine} The dough was a ball. Now it is a moon. Now it is a sheet so thin that the grain of the table shows through it. ||| {nine} {oklava} She lays it on the hot iron. Brown islands rise and burst. She flips it with the tip of the rolling pin. ||| {nine} She tears it in two.").split(" ||| ")

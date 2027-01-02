@@ -39,6 +39,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence)|Here|There|(?:Then\s+)?[Ss]omething\s+(?:knocks|taps|answers|whispers|calls|shouts|growls)(?:\s+back)?|(?:Everything|All|The\s+(?:room|world|screen))\s+(?:goes|turns|is)\s+(?:completely\s+|suddenly\s+|pitch\s+)?(?:black|dark))[.!]|"
                      r"The\s+(?:king|queen|sultan|emperor|empress|pharaoh|tsar|boss|gods?)\s+(?:does\s+not|doesn['’]t|never|hates\s+to)\s+(?:like|likes|waits?|forgives?|forgets?|sleeps?)\b[^.!?,;]*[.!]|"          # "The king does not like to wait" (Benin, 222. tur): saraydaki kral kareye giriyordu
                      r"Not\s+a\s+(?:single\s+)?[a-z]+[.!]|"          # "Not a single hole."
+                     r"(?:He|She)\s+lets\s+(?:it|him|her|them)\.|It\s+goes\s+where\s+it\s+likes\.|(?:One|Two|Three)\s+fingers?,\s+a\s+turn,\s+(?:one|two|three)\s+fingers?\.|Nobody\s+(?:says|knows|asks)\s+[^.]*\.|"          # 226. tur
+                     r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"The\s+(?:wind|clock|silence)\s+keeps\s+score\.|Neither\s+of\s+(?:them|the\s+two)\s+(?:is\s+going\s+to|will|wants\s+to|means\s+to)\s+[^.]*\.|It\s+answers\.|It\s+does\s+not\s+take\s+(?:him|her|them)\s+seriously\.|"          # 225. tur
                      r"The\s+(?:last\s+|first\s+)?note\s+(?:hangs|floats|stays|lingers|trembles)\s+in\s+the\s+[a-z]+\.|The\s+dent\s+has\s+the\s+shape\s+of\s+[^.]*\.|The\s+(?:[a-z]+\s+){1,5}gets\s+it\s+back,\s+plus\s+[^.]*\.|"
                      r"(?:One|Two|Three|Four|A\s+few)\s+(?:moves|beats|seconds|minutes|heartbeats)\.|"
@@ -494,6 +496,22 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 226. tur (Marakeş, Amsterdam, suşi, terzi, top sahası, gözlemevi, Asvan, İskoçya)
+    (r"\s+and\s+now\s+has\s+an?\s+(?:beard|mo?ustache)(?=\.)", ""),          # köşesi çiğnenen fotoğraf: kadına sakal çiziliyordu
+    (r"^The\s+ice\s+has\s+(?:taken|caught|got)\s+the\s+([a-z]+)\s+by\s+(?:one|the)\s+(foot|leg|wing|paw|tail)\b(?:\s+during\s+the\s+night)?", r"One \2 of the \1 is frozen fast in the ice"),
+    (r"\s+without\s+asking\s+(?:anyone|anybody|permission)(?=[.,;])", ""),
+    (r",\s+an?\s+[a-z]+\s+of\s+nothing(?=[.,;])", ""),
+    (r",\s+never\s+[^.,;]+(?=,)", ""),          # "wipes the knife from the back, never from the edge, and hangs it up"
+    (r"\s+and\s+a\s+(?:great|good)\s+deal\s+of\s+(?:patience|pride|courage|time|hope|dignity|history)(?=[.,;])", ""),
+    (r"\s+and\s+tells\s+(?:the\s+[a-z]+|it)\s+what\s+(?:he|she)\s+thinks\s+of\s+it(?=[.,;])", ""),
+    (r"\b(machine)\s+eats\s+(?:its\s+way\s+)?along\b", r"\1 stitches along"),
+    (r",\s+(?:just\s+)?as\s+in\s+an?\s+[a-z]+(?:\s+[a-z]+)?(?=\.)", ""),          # "lifts her foot just before the corner, as in a car"
+    (r"\bthe\s+neighbou?r['’]s\s+(cat|dog|hen|rooster|parrot)\b", r"a \1"),          # karede komşu yok; adı geçince kişi sorusu düşüyordu
+    (r"\bwith\s+everything\s+(?:he|she)\s+(?:had\s+for\s+[a-z]+|has|had|owns)(?=[.,;])", "with full force"),
+    (r"^The\s+(crossbar|post|goalpost)\s+says\s+[^.]*\.", r"The ball hits the \1 of the goal."),
+    (r",\s+(?:very\s+)?(quietly|slowly|gently|softly),\s+so\s+as\s+not\s+to\s+(?:frighten|scare|startle|wake)\s+(?:it|them)(?:\s+away)?(?=\.)", r" \1"),
+    (r",\s+so\s+as\s+not\s+to\s+(?:frighten|scare|startle)\s+(?:it|them)(?:\s+away)?(?=[.,;])", ""),
+    (r"\b(writes|takes|holds|reads|picks\s+up)\s+(?:an?|the)\s+([a-z]+),\s+looks\s+at\s+the\s+([a-z]+),\s+and\s+(tears|crumples|folds|throws|burns|hides)\s+it\b", r"\1 a \2, looks at the \3, and \4 the \2"),
     # 225. tur (İzlanda, su parkı, yay, balkabağı, el gölgesi, dalgıç, İskenderiye, Grönland)
     (r"\s+with\s+the\s+(?:face|interest|patience|dignity|calm|air|look|seriousness|care|pride|expression)\s+of\s+an?\s+[a-z]+(?:\s+[a-z]+)?(?=[.,;])", ""),          # "considers the offer with the face of a banker"
     (r"\bbehaves\s+like\s+[a-z]+:\s+it\s+", ""),

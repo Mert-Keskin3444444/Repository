@@ -896,7 +896,7 @@ _NASIL_ACAR = re.compile(r",?\s+(?:just\s+|exactly\s+)?the\s+way\s+(?:you|one|we
 _SIGACAK = re.compile(r"\b(big|large|wide|high|deep|tall|small|narrow)\s+enough\s+(?:for\s+(?:an?|two|three|ten)\s+(?:[a-z]+\s+){1,2}to\s+[a-z]+(?:\s+(?:through|in|into|under|inside|on|over|across|up))?|to\s+(?:hide|swallow|hold|fit)\s+an?\s+(?:[a-z]+\s+)?[a-z]+)(?=\s*[.,;!?]|\s+and\b)", re.I)
 # "It opens all at once, like someone who has been holding a secret" (orkide, 224. tur): benzetilen kişi başkası sanılıyor, kişi ve el soruları düşüyordu
 _BIRI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!\bseem)(?<!\bseems)(?<!\bdressed)(?<!\bsounds)(?<!\bsomething),?\s+(?:just\s+|almost\s+|exactly\s+)?like\s+(?:someone|somebody|anyone|people|those|"
-                        r"(?:an?|the)\s+(?:[a-z]+\s+)?(?:person|man|woman|child|boy|girl|mother|father|king|queen|thief|doctor|teacher|soldier|guest|friend))\s+(?:who|that|[a-z]+ing)\b"
+                        r"(?:an?|the)\s+(?:[a-z]+\s+)?(?:person|man|woman|child|boy|girl|mother|father|king|queen|thief|doctor|teacher|soldier|guest|friend|animal|bird|cat|dog|horse|fish|eye))\s+(?:who|that|[a-z]+ing)\b"
                         r"(?:(?!\s+(?:and|while|as|but|then|until|before)\b)[^.,;!?|])*(?=\s*[.,;!?]|\s+(?:and|while|as|but|then|until|before)\b)", re.I)
 _KADAR_IRI = re.compile(r"\b(an?|one|his|her)\s+(fingers?|thumbs?|hands?|fists?|palms?|feet|foot)\s+(?:the\s+size\s+of|as\s+(?:big|thick|large|fat)\s+as)\s+(?:an?\s+)?(?:(?:dinner|frying|soup)\s+)?"
                         r"(?:sausages?|shovels?|plates?|hams?|spades?|potatoes|potato|cucumbers?|bananas?|carrots?|bricks?|loaf|loaves|pans?|melons?|tree\s+roots?)\b", re.I)
