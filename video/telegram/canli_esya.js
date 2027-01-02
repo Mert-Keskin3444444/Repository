@@ -139,7 +139,8 @@ export const canliKadraj = (prompt, konu, karakter, yanlar = []) => {
   const e = canliEsya(konu);
   const bas = String(karakter || "").split(/[,.]/)[0]; // kahraman yine de insan yazıldıysa bel planı onundur
   if (!e || KOLLU.test(e.en) || !new RegExp(`\\b${e.en}\\b`, "i").test(bas) || /\b(?:man|woman|boy|girl|child|person|astronaut|sailor|driver)\b/i.test(bas)) return prompt;
-  const yan = yanlar.find((x) => x && new RegExp(`\\b${x}\\b`, "i").test(prompt));
+  // Adı yapay zekâ yazar: "**cat**", "dog (Rex" kalıbı bozmasın (denetim, #1165).
+  const yan = yanlar.map((x) => String(x || "").replace(/[^\p{L}\d' -]/gu, "").trim()).find((x) => x && new RegExp(`\\b${x}\\b`, "i").test(prompt));
   return prompt.replace(BEL_GOSTEREN, "Medium wide shot").replace(BEL_CEKIMI, yan ? `Medium wide shot, the whole ${e.en} and the ${yan} in the frame` : `Medium shot, the whole ${e.en} in the frame`);
 };
 /** Konunun kahramanı olan eşya en az iki olayda adıyla geçmiyorsa adı; değilse "". */

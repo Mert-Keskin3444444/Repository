@@ -37,6 +37,9 @@ test("yazara ve görüntü yazarına kahramanın eşyanın kendisi olduğu söyl
 test("beli olmayan kahraman bel planına alınmaz: ay bütün olarak, yanındaki çocukla görünür (353. deneme)", () => {
   const ay = "A large pale moon with a textured surface forming a weary face, heavy eyelids", bel = "It lowers the cloud over the little boy. Waist-up medium shot, both faces in the frame, 35mm film.";
   assert.match(canliKadraj(bel, "uykusu kaçan ay", ay, ["little boy"]), /Medium wide shot, the whole moon and the little boy in the frame, 35mm film\.$/);
+  // Yan karakterin adını yapay zekâ yazar: içindeki yıldız, açık ayraç kalıbı bozmaz (denetim, #1165).
+  assert.match(canliKadraj("The **cat** sits by the moon. Waist-up medium shot, 35mm film.", "uykusu kaçan ay", ay, ["**cat**"]), /the whole moon and the cat in the frame/);
+  for (const ad of ["dog (Rex", "robot [x", "*", "a+", undefined]) assert.match(canliKadraj("It sighs. Waist-up medium shot, 35mm film.", "uykusu kaçan ay", ay, [ad]), /the whole moon in the frame/, String(ad));
   assert.match(canliKadraj("It sighs. Waist-up medium shot, 35mm film.", "uykusu kaçan ay", ay), /Medium shot, the whole moon in the frame, 35mm film\.$/);
   const ucurtma = "A diamond-shaped kite made of taut, vibrant yellow paper with two large painted eyes"; // 355. deneme
   assert.equal(canliKadraj("It leans into the wind. Waist-up medium shot showing the kite and the little boy's hands holding the string.", "uçamayan uçurtma", ucurtma, ["little boy"]), "It leans into the wind. Medium wide shot showing the kite and the little boy's hands holding the string.");
