@@ -759,6 +759,10 @@ test("üçü birden diyen çekim iki yan kişiyi de getirir; tutulan dizgin hayv
   bak(coban, [yak], { "Snow whips across the pass, one hand gripping the yak's blanket.": "2", "He rests his cheek against the yak's blanket.": "2", "He tightens the yak's saddle.": "2", "He hangs the yak's blanket on the wall.": "", "He folds the yak's blanket.": "", "He sleeps on the yak's blanket on the floor.": "", "He finds the yak's bridle in the grass.": "", "He holds the yak's collar.": "" });
   const kopek = "A scruffy ginger dog with one torn ear and a white chest", marti = { ad: "gull", tarif: "a fat white gull with grey wings, a yellow beak and pink legs" };
   bak(kopek, [marti], { "The dog guards the simit.": "", "A scream from above, and half a simit is gone. He barks; the thief laughs from the railing.": "2", "He sleeps.": "" });
+  // Adı hiç geçmeyen tek yan hayvan: kendinden memnun olan, başını eğen "it" papağandır; masada duran "it" eşya da olabilir.
+  const papagan = { ad: "parrot", tarif: "a bright green parrot with a yellow head and a hooked grey beak" }, KIZ = "A girl of eight with two brown braids, wearing a yellow raincoat and red boots";
+  bak(KIZ, [papagan], { "She runs into the park.": "", "It is on top of the slide and very pleased with itself.": "2", "It tilts its head.": "2", "It sits on the table.": "", "It looks old and dusty.": "" });
+  bak(KIZ, [papagan], { "The parrot lands on the slide.": "2", "It tilts its head.": "" });
   bak(kopek, [marti], { "The gull watches.": "2", "The thief runs out of the shop.": "" }); // martı adıyla anılıyorsa hırsız başka biri olabilir
   const giyimi = (tarif) => yanKisiler({ ikinci: { ad: "sultan", tarif } }, "A miniature painter named Nigar, about thirty, long black hair, wearing a cream tunic", []).ikinci.cumle;
   assert.equal(giyimi("a tall man of about forty, trimmed black beard, stern dark eyes, wearing a green silk kaftan with gold embroidery, a large white turban and yellow leather boots"), "Second character: the sultan, a tall man of about forty, trimmed black beard, wearing a green silk kaftan, a large white turban and yellow leather boots");
@@ -783,6 +787,25 @@ test("kahramanı hayvan olan filmin ekibi kareye girer; renk, giysi ve mahmuzla 
   // Kalabalık başka cümledeyse "all three of them" filmin kişileridir; üç dansçı kendileridir.
   const hasta = { ad: "the patient", tarif: "an old man of eighty with thin white hair, wearing a striped hospital gown" }, hemsire = { ad: "the nurse", tarif: "a young woman of twenty-five with a black bun, wearing a blue uniform" };
   bak("A surgeon of fifty, a man with silver hair, wearing a white coat", [hasta, hemsire], { "The dancers do not see him. Wide shot, all three of them whole in the frame.": "23", "Three dancers bow to him. Wide shot, all three of them whole in the frame.": "", "The nurse laughs.": "3" });
+});
+
+test("ana eşya ve yan hayvan hiç adıyla anılmasa da bir kareye girer: boru, yazma kitap, tahta at, panda (denetimin 229. turu)", () => {
+  const ADAM = "An old man in his 70s, grey beard, wearing a brown apron", bak = (ad, tarif, sahneler) => { const e = anaNesne({ ad, tarif }, ADAM, "", Object.keys(sahneler)); for (const [x, v] of Object.entries(sahneler)) assert.equal(e.geciyor(x), v, x); };
+  bak("the alphorn", "a three-metre curved wooden instrument with a wide bell", { "The horn is longer than the hut.": true, "He climbs the path.": false });
+  bak("the manuscript", "a thick hand-written volume with a cracked leather cover", { "Four paw prints cross the Gospel of Matthew.": true, "He bends over the page.": true, "He pours the milk.": false });
+  bak("the wooden horse", "a knee-high carved toy with red wheels", { "He opens the belly with a small knife.": true, "He sweeps the floor.": false });
+  bak("the daisy petals", "tiny white petals with yellow centers", { "A single small daisy petal rests on the cloth.": true, "He kneads the dough.": false });
+  // Hiçbir eş ad da yoksa: elle tutulduğu sahne, yoksa son sahne; yitip gittiyse, kahraman hayvansa ya da ışıksa hiçbiri. "Ana nesne yok" kusuru yine sorulur.
+  const filmi = (sahneler, ek = {}) => paketDogrula(paket(undefined, { ikinci: null, ucuncu: null, kurgu: {}, karakter: ADAM, dunya: "A small wooden workshop with a long bench, warm lamp light. The bench lies on the left, the door stands on the right", nesne: { ad: "the astrolabe", tarif: "a round brass plate with engraved rings and a thin pointer" }, sahneler: sahneler.map((prompt, i) => ({ olay: `Yaşlı adam işini sürdürür ${i}.`, seslendirme: "Bir şey oldu.", yer: "", prompt })), ...ek }), 3, TARZLAR.sinematik, "yaşlı adam").sahneler.map((x) => (/Key object:/.test(x.prompt) ? 1 : 0)).join("");
+  const S = ["He walks to the bench, shoulders low. Medium shot.", "He puts it down between the two cups. Medium shot.", "He smiles at the door, shoulders loose. Medium shot."], T = [S[0], "He wipes his forehead with a cloth. Medium shot.", S[2]];
+  assert.equal(filmi(S), "010"); assert.equal(filmi(T), "001");
+  assert.equal(filmi([S[0], T[1], "He looks at his palms, empty-handed, and laughs. Medium shot."]), "000");
+  assert.equal(filmi(T, { karakter: "A large grey seal with dark spots and long whiskers" }), "000");
+  assert.equal(filmi(T, { nesne: { ad: "the golden light", tarif: "a warm golden light with soft drifting edges" } }), "000");
+  const COCUK = "A boy of eight with curly black hair, wearing a red sweater and blue jeans", panda = { ad: "the panda", tarif: "a small round panda with black ears, black eye patches and white fur" };
+  const yan = (x) => yanKisiler({ ikinci: panda }, COCUK, ["He opens his bag at the bench.", x]).ikinci.geciyor(x);
+  for (const x of ["The lunch has grown two black ears.", "It eats the last dumpling.", "Something follows them down the stairs."]) assert.ok(yan(x), x);
+  for (const x of ["He waits for the bus.", "It lies on the bench."]) assert.ok(!yan(x), x);
 });
 
 test("ana eşya hiçbir sahnede adıyla anılmıyorsa eş adı tanınır; kişide ya da mekânda geçen ad ve başka eşya sayılmaz (denetimin isteği, 2 Ocak)", () => {
@@ -957,7 +980,7 @@ test("eşyayı parçası, kısa adı, tarifindeki adı ya da işi de anar; başk
   for (const [ad, tarif, evet, hayir] of [
     ["scale", "a small brass balance scale with two pans", ["The merchant piles silver coins on one pan until it touches the ground.", "He lays the crust on the empty pan.", "He pushes the beam with his finger."], ["A beam of light falls on the floor.", "He stirs the soup."]],
     ["amulet", "a round jade amulet on a leather cord", ["She lays the jade in her palm."], ["He walks along the jade river."]], ["snow globe", "a small glass snow globe with a tiny chalet inside", ["It takes the ball between two fingers."], ["A ball rolls down the hill."]],
-    ["recipe", "a yellowed handwritten page with a grease stain", ["He holds the page at arm's length."], ["He kneads the dough."]], ["fish", "one large silver fish with a red tail", ["He shows him how to scale it on the plank.", "Scales fly like sparks."], ["He rows the boat."]],
+    ["whistle", "a small tin whistle on a red cord", ["He blows it once and waits.", "He blows hard, cheeks round."], ["He blows out the lamp."]], ["recipe", "a yellowed handwritten page with a grease stain", ["He holds the page at arm's length."], ["He kneads the dough."]], ["fish", "one large silver fish with a red tail", ["He shows him how to scale it on the plank.", "Scales fly like sparks."], ["He rows the boat."]],
     ["shovel", "a wide coal shovel with a cracked handle", ["The handle snaps. She stares at the two pieces."], ["She turns the door handle.", "She opens the drawer handle."]], ["net", "a wide brown fishing net with cork floats", ["They haul it in hand over hand."], ["He hauls the boat up."]],
     ["bathtub", "a white enamel bathtub with iron feet", ["She climbs into the tub."], ["She opens the tap."]], ["seedling", "a small green seedling in a glass tube", ["He taps the glass with one finger."], ["He opens the door."]],
     ["old telephone", "a vintage black rotary telephone with a coiled cord", ["She stares at the phone."], ["The man outside holds a phone to his ear."]], ["gloves", "a pair of thick red wool gloves", ["She wears them and waves.", "She pulls them on."], ["She wears a coat."]],

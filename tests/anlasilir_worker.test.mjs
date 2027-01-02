@@ -2461,6 +2461,10 @@ test("yardım edenin ya da peşinden koşanın sahnesinde kahraman da görünür
     "The girl pedals the red bicycle down the lane. He runs after the girl a few steps behind, his whole body in the frame. Medium wide tracking shot from the side, moving beside them at running speed, eye-level, both of them whole in the frame.");
   // Kahraman zaten anılıyorsa, ikinci kişi tek başınaysa ya da sahne kahramanınsa dokunulmaz.
   for (const [k, ad, e, o, m] of [["A woman", "the neighbor boy", "the silver platter", "Çocuk tepsiyi tutar.", "The neighbor boy steadies the silver platter from the opposite side as she smiles."], ["A woman", "the neighbor boy", "the silver platter", "Çocuk bekler.", "The neighbor boy waits at the gate."], ["An elderly man", "the girl", "the red bicycle", "Dede arkasından koşar.", "He runs down the lane after the red bicycle."], ["A dog", "the boy", "the ball", "Köpek peşinden koşar.", "The boy throws the ball."]]) assert.equal(f(k, ad, e, o, m), m);
+  // Kız babasının hediyesini bulurken baba görünmüyordu (346. deneme): olay onu anıyorsa son sahnede o da bakar. Ölen, giden, uykuda olan ya da hiç anılmayan kahraman eklenmez.
+  const son = (olay, seslendirme, karakter = "A man in his late 40s") => unutulanKahraman({ karakter, ikinci: { ad: "the daughter", tarif: "a young woman" }, nesne: { ad: "the gold ring" }, sahneler: [{ prompt: "He sews." }, { prompt: "He waits." }, { olay, seslendirme, prompt: "The daughter unfolds the silk. The gold ring falls from the seam." + KAM }] }).sahneler[2].prompt;
+  assert.match(son("Kız, terzinin bitirdiği kumaşı açtığında yüzük yere düşüyor.", "Yüzük, babasının sessiz hediyesiydi."), /falls from the seam\. He takes a slow step closer behind the daughter.* him and the daughter both whole in the frame\.$/);
+  for (const [olay, soz] of [["Kız, terzinin bitirdiği kumaşı açar.", "Yüzük, ölen babasının hediyesiydi."], ["Kız kumaşı açar.", "İçinde bir yüzük vardı."], ["Kız, yıllar sonra terzinin kumaşını açar.", "Yüzük hep oradaydı."]]) assert.doesNotMatch(son(olay, soz), /takes a slow step/, olay);
 });
 
 test("odanın içinde sis olmaz, ışık kapıyı titretmez, palto ışık saçmaz; tünelin, hayaletin sisi kalır (26, 33, 82. denemeler)", async () => {
@@ -3332,6 +3336,18 @@ test("yalnız öteki varlığın koştuğu sahnede kamera orada olmayan kahraman
   const INSAN = "The assistant runs to the door. Medium shot, the whole face in the frame, moving beside him."; assert.equal(p(INSAN, { ad: "the young assistant", tarif: "a man in his early 20s" }), INSAN);
 });
 
+test("yan hayvan kahramanla aynı türdense onu yalnız tam adı gösterir: fırtınadaki su samurunun karesine uyuyan yavru konmaz (358. deneme)", () => {
+  const yavru = { ad: "the baby otter", tarif: "a tiny light brown otter pup" }, T = "An otter with thick dark brown fur";
+  const p = (prompt) => otekininCekimi({ karakter: T, ikinci: yavru, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  const TEK = "The otter hauls the heavy sail cloth toward the crack. Three-quarter front tracking shot showing the whole face, eye-level."; assert.equal(p(TEK), TEK);
+  assert.match(p("The baby otter squeaks in the nook. Close-up of his whole face."), /the baby otter whole in the frame\.$/);
+  const k = (x) => kimlerKadrajda(x, "", [{ ad: "baby otter", insan: false }], T);
+  assert.match(k("The otter slides past the baby otter. Medium wide shot, eye-level."), /it and the baby otter both whole in the frame\.$/);
+  assert.match(k("The baby otter squeaks. Medium wide shot, eye-level."), /, the baby otter whole in the frame\.$/);
+  assert.equal(k("The otter climbs the rope. Medium wide shot, eye-level."), "The otter climbs the rope. Medium wide shot, eye-level.");
+  for (const ad of ["the baby (otter", "the baby [otter", "the baby *otter"]) assert.doesNotThrow(() => kimlerKadrajda("The otter slides past the baby otter. Medium wide shot, eye-level.", "", [{ ad, insan: false }], T), ad);
+});
+
 test("izleyiciden söz eden olay kahramanın işinde biter, gösterideki seyirci kalır (51. paket)", () => {
   assert.equal(izleyicisiz("Adam huniye fısıldamaya devam ederken, izleyici onun boş bir odada yalnız olduğunu fark eder."), "Adam huniye fısıldamaya devam eder.");
   assert.equal(izleyicisiz("Kız kapıyı açar ve izleyici içerideki kediyi görür."), "Kız kapıyı açar.");
@@ -3976,6 +3992,7 @@ test("hayvanın tarifi bedenini anlatır, duruşunu ve tuttuğunu sahne söyler 
   assert.equal(t("a small brown and yellow songbird with soft feathers, perched on a thin white cloth, beak gently holding the cloth"), "a small brown and yellow songbird with soft feathers");
   assert.equal(t("a grey donkey with shaggy fur, standing firmly on stone steps, worn leather halter"), "a grey donkey with shaggy fur, worn leather halter");
   assert.equal(t("a brown horse with a dark mane, head resting against the fence, white blaze"), "a brown horse with a dark mane, white blaze");
+  assert.equal(t("a tiny, fluffy, light brown otter pup with soft fur and closed eyes, sleeping peacefully in a dry wooden nook"), "a tiny, fluffy, light brown otter pup with soft fur and closed eyes");
   for (const x of ["a small grey donkey with a white muzzle, standing on four legs, long ears", "a white duck with an orange beak, standing on two orange webbed feet", "a middle-aged man with a beard, sitting upright in a wooden bed, wearing a wool shirt", "a black crow with a strong beak, a tin ring around one leg"]) assert.equal(t(x), x);
 });
 
