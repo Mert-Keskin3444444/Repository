@@ -1880,7 +1880,7 @@ test("göğe bakanın baktığı şey karede görünür", () => {
   const g = (olay, prompt, konu = "", karakter = "A man in his late 20s, athletic build") => gogeBakan({ karakter, sahneler: [{ olay, prompt }] }, konu).sahneler[0].prompt;
   const K = "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame.";
   assert.equal(g("Çoban gökyüzünde asılı duran ışığa bakar.", `He stands on the hill, eyes fixed on the pale light in the sky. The soft light from the sky hits his face. ${K}`, "Kuyruklu yıldızı ilk gören çoban"),
-    "He stands on the hill, eyes fixed on the comet, a soft round glow with one long faint tail, in the sky. The soft light from the sky hits his face. Medium wide low-angle shot from the side, gentle push-in, him in the lower corner with his face turned up, the comet with its long tail whole in the sky above him.");
+    "He stands on the hill, eyes fixed on the comet, a soft round glow with one long faint tail, in the sky. The soft light from the sky hits his face. Medium wide low-angle shot from the side, the camera keeps the same distance from start to end, him in the lower corner with his face turned up, the comet with its long tail whole in the sky above him.");
   assert.match(g("Kız gökyüzüne bakıp balonu izler.", `The girl looks up. The red balloon drifts in the sky. ${K}`, "", "A girl around 8 years old, slim"), /her in the lower corner with her face turned up, the red balloon whole in the sky above her\.$/);
   // Gökte bakılan şey yazılı değilse, olay göğe bakmıyorsa ya da kamera zaten alttansa değişmez.
   for (const [o, m] of [["Çocuk gökyüzüne doğru bakar.", `He looks up at the blue sky. ${K}`], ["Adam kapıya bakar.", `The bright star shines in the sky. ${K}`], ["Adam gökyüzüne bakar.", "The bright star shines in the sky. Low-angle shot of him."], ["Adam gökyüzüne bakar.", `He walks on. The soft light from the sky hits his face. ${K}`]]) assert.equal(g(o, m), m, o);
@@ -4188,4 +4188,47 @@ test("odun bacaya değil ocağa atılır, ateş ocakta yanar; tüten baca ve tem
   assert.equal(x.olay, "Değirmenci yandaki evin ocağına odun atarak ateşi yakar."); assert.equal(x.seslendirme, "Değirmen dönmezse köydeki tek ocağın ateşi sönecekti.");
   assert.equal(yaz("Nine bacaya iki kütük atar.").olay, "Nine ocağa iki kütük atar.");
   for (const o of ["Leylek bacaya dal taşıyıp yuva yapar.", "Usta bacasına merdiven dayar.", "Bacanın dumanı göğe yükselir.", "Kedi bacaya çıkar."]) assert.equal(yaz(o).olay, o);
+});
+
+test("genel adla başlayan işte kahraman başka hâlde geçiyorsa işi konudaki öteki kişi yapar: \"Adam diz çöker ... babanın avcuna bırakır\" (374. deneme)", async () => {
+  const { otekininIsi } = await import("../video/telegram/anlasilir.js");
+  const yaz = (konu, olay) => otekininIsi({ sahneler: [{ olay }] }, konu).sahneler[0].olay, ISTASYON = "askerden dönen oğlunu istasyonda tanıyamayan baba";
+  assert.equal(yaz(ISTASYON, "Adam diz çöker, cebinden çocuğun eski oyuncağını çıkarıp babanın avcuna usulca bırakır."), "Oğlu diz çöker, cebinden çocuğun eski oyuncağını çıkarıp babanın avcuna usulca bırakır.");
+  assert.equal(yaz(ISTASYON, "Genç asker babasının kayan atkısını düzeltir."), "Oğlu babasının kayan atkısını düzeltir.");
+  assert.equal(yaz("yıllar sonra kızını bulan anne", "Kadın annenin elini tutar."), "Kızı annenin elini tutar.");
+  // Kahramanın kendi işi, öteki kişinin adıyla yazılmış iş ve iki yakını olan konu olduğu gibi kalır.
+  for (const [konu, olay] of [[ISTASYON, "Yaşlı baba peronda bekler."], [ISTASYON, "Adam kalabalığın arasından geçer."], [ISTASYON, "Oğlu babanın elini tutar."], [ISTASYON, "Adam oğlunu görünce babanın çantasını bırakır."],
+    ["kızını arayan adam", "Adam adamın elini sıkar."], ["babasını arayan çocuk", "Çocuk çocuğa bakar."], ["oğlunu ve kızını bekleyen baba", "Adam babanın elini tutar."], ["fırında çalışan baba", "Adam babaya ekmek uzatır."]]) assert.equal(yaz(konu, olay), olay, olay);
+});
+
+test("giysinin renk ölçüsü tarife geçmez, eşya kalır; yaması ana eşya olan uçurtma her sahnede aynı görünür (2 Ocak 18:00)", () => {
+  const r = (x) => renkNotsuz(film("He runs.", { karakter: x })).karakter;
+  assert.equal(r("A man, wearing a single teal shirt with a crisp white collar, and worn boots; the shirt is the only non-natural colour in his outfit."), "A man, wearing a single teal shirt with a crisp white collar, and worn boots.");
+  assert.equal(r("A man in dark trousers; a single deep violet silk tie provides the only distinct color"), "A man in dark trousers; a single deep violet silk tie");
+  assert.equal(r("A man in worn boots; his single distinctive color is a deep ochre scarf wrapped loosely around his neck"), "A man in worn boots; a deep ochre scarf wrapped loosely around his neck");
+  for (const x of ["A man wearing a coat of many colors, a red cap", "A woman who gives a red scarf to the boy"]) assert.equal(r(x), x);
+  const X = ["He kneels in the shade, pressing a torn piece of teal cloth onto the kite's rip.", "He grips the kite's frame, threading the teal patch with a thin needle.", "He lifts the repaired kite, running toward the open sky as the kite climbs."];
+  const yama = { ad: "the kite patch", tarif: "a small square of teal fabric, palm-sized, sewn onto the kite's sail" };
+  const y = tarifsizEsya(film(X, { nesne: yama }), "ressam yırtılan uçurtmayı gömleğinden kestiği kumaşla yamalar");
+  for (const s of y.sahneler) assert.match(s.prompt, /plain cream diamond-shaped kite/);
+  assert.match(y.sahneler[0].prompt, /onto the plain cream diamond-shaped kite's rip/);
+  assert.match(tarifsizEsya(film(X, { nesne: { ...yama, tarif: "a small square of white cloth" } }), "yırtılan uçurtma").sahneler[0].prompt, /plain red diamond-shaped kite/);
+  const kendisi = film(X, { nesne: { ad: "the kite", tarif: "a cream paper kite with a long tail" } });
+  assert.deepEqual(tarifsizEsya(kendisi, "uçurtma"), kendisi);
+});
+
+test("yeniden yazılan söz filmde olmayan hayvan, figür ya da resim getiremez (2 Ocak 18:00)", async () => {
+  const { sozeGiren } = await import("../video/telegram/anlasilir.js");
+  const FILM = ["Ressam yırtılan uçurtmayı gömleğinden kestiği kumaşla yamalar.", "Ressam uçurtmayı gökyüzüne bırakır.", "Tamir edilen uçurtma gökyüzüne yükseldi, oğlumun gülüşüyle sonsuz!"];
+  assert.equal(sozeGiren("Uçurtma yükselirken gömleğindeki çocuk figürü rüzgarda dalgalanıyor!", FILM), "figürü");
+  assert.equal(sozeGiren("Uçurtmayı yaşlı bir köpek yakaladı!", FILM), "köpek");
+  assert.equal(sozeGiren("Duvardaki resmi annesi yapmıştı!", FILM), "resmi");
+  for (const x of ["Yamalı uçurtma bulutların yanına yükseldi!", "Oğlu uçurtmayı ipinden yakaladı!", "Kızıl kumaş gökyüzünde dalgalandı!"]) assert.equal(sozeGiren(x, FILM), "", x);
+});
+
+test("son söz neden diye işin kendisini söyleyemez: \"bileğini tutması gerekiyordu\" (375. deneme)", async () => {
+  const { bosGerekce } = await import("../video/telegram/anlasilir.js");
+  const s = (...x) => x.map((seslendirme) => ({ olay: "x", seslendirme })), soru = "Büyük kardeş neden kardeşinin bileğini bu kadar sert tutuyor?";
+  assert.ok(bosGerekce({ soru }, s("Fırtına çıktığında büyük kardeş küçük kardeşin bileğini bırakmadı!", "Peki, bu sert tutuş canını mı yakıyordu?", "Çünkü büyük olan kardeşin bileğini sıkıca tutması gerekiyordu.")));
+  for (const son of ["Çünkü yolun bir yanı uçurumdu!", "Gerçek sadakati kimin sunduğunu test etmek gerekiyordu.", "Çünkü yükün içindeki oyuncağı koruması gerekiyordu.", "Çünkü çantasını tutması gerekiyordu."]) assert.equal(bosGerekce({ soru }, s("Fırtına çıktı!", "Neden bırakmıyor?", son)), "", son);
 });

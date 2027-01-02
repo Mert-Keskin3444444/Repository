@@ -582,3 +582,9 @@ test("'neden ... ama ...' diye yazılan soru tanınır, sorulan ilk yarıdır; i
   assert.ok(soruFilmi(PENGUEN, { olaylar: ["Penguenin neden uçamadığı anlatılır.", "Penguenin denizde uçuyormuş gibi yüzdüğü gösterilir."] }));
   assert.equal(soruFilmi(PENGUEN, { olaylar: ["Penguen buzdan atlar.", "Penguen balık yakalar."] }), null);
 });
+
+test("balina ve yunusun uykusu, deniz kaplumbağasının soluğu, kelebeğin tozu ve ayçiçeğinin yönü doğru cevaplanır; adaş konu almaz (83. paket)", () => {
+  for (const [konu, cevap] of [["yunuslar uyur mu", /yalnız yarısını uyutur/], ["balinalar nasıl uyur", /suda dik durup/], ["kaplumbağalar su altında nasıl nefes alır", /ciğeriyle solur/], ["kelebeğin kanadındaki toz nedir", /minik pullardır/], ["ayçiçeği neden güneşe döner", /olgunlaşınca hep doğuya/],
+    ["kaplumbağa neden yavaş", /ağır zırhı/], ["kelebek neden renkli", /ışığı kırıp/]]) assert.match(soruBilgisi(konu)?.cevap || "", cevap, konu);
+  for (const konu of ["yunus emre nasıl uyudu", "yunus uyuyan kardeşini uyandırıyor"]) assert.ok(!/yarısını uyutur/.test(soruBilgisi(konu)?.cevap || ""), konu);
+});
