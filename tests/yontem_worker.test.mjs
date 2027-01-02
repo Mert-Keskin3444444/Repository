@@ -1591,3 +1591,13 @@ test("tek sözcüklü soyut konu (umut, sabır, adalet) ve \"... hakkında bir f
   for (const konu of ["umutsuz ev kadını", "umut adında bir çocuk", "zafer abi", "güven abi", "barış ve ayşe"]) assert.equal(konununYontemi(konu), "", konu);
   assert.notEqual(konununYontemi("meraklı kedi"), konununYontemi("merak"));
 });
+
+test("tür adıyla istenen film (motivasyon videosu, ibretlik hikaye, kamp hikayesi) kendi bilgisini bulur; yalnız türü söyleyen istek ve ad satır almaz (70. paket)", () => {
+  for (const [konu, iz] of [
+    ["motivasyon videosu", /tek ve ölçülen/], ["ilham verici bir hikaye", /tek ve ölçülen/], ["ibretlik hikaye", /^İbret/], ["dini hikaye", /hiç gösterilmez/], ["sonu şaşırtan hikaye", /^Son, baştan beri/], ["gerçek yaşanmış olay", /^Gerçeklik/], ["gizemli olay", /^Gizem yerinde/],
+    ["uyku masalı", /iyi geceler/], ["yemek videosu", /tek iş görünür/], ["komik video", /ciddiyetle yapılan/], ["aşk acısı", /^Kırılan kalp/], ["uzay savaşı", /beyaz ve yuvarlak/], ["30 ağustos", /kağnılar/], ["cumhuriyet", /havai fişek/], ["2100 yılında dünya", /^Gelecek tanıdık/],
+  ]) { assert.match(konununYontemi(konu), iz, konu); assert.ok(konununYontemi(konu).length <= 345, konu); }
+  // Türün adı atılınca kalan sözün satırı aranır.
+  for (const [uzun, kisa] of [["kamp hikayesi", "kamp"], ["ramazan videosu", "ramazan"], ["köy hikayesi", "köy"], ["deprem hakkında kısa bir film", "deprem"]]) { assert.ok(konununYontemi(kisa), kisa); assert.equal(konununYontemi(uzun), konununYontemi(kisa), uzun); }
+  for (const konu of ["kısa film", "bir film", "benim hikayem", "adamın hikayesi", "kardeşimin hikayesi", "Gizem", "uyku", "çocuk", "büyük savaş", "karanlık gelecek", "eski kahve"]) assert.equal(konununYontemi(konu), "", konu);
+});
