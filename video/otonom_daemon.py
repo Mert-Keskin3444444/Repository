@@ -720,8 +720,8 @@ def _yayinla_ve_bitir(job: dict, metin: dict, yt_mode: str, mp4_path: str | None
 
 
 def _motor_kiyasi(jid: str) -> None:
-    """Denemenin videosu yayına ve arşive gittikten sonra yeni video motorunun işi koşar (runpod/cosmos.py: ağırlıkları bir kez iner,
-    yarım kalan sonraki denemede sürer). Kuyruğa iş düştüğü an ve süre dolunca kesilir: Mert'in videosu onu beklemez, pod da onun yüzünden açık kalmaz."""
+    """Denemenin videosu yayına ve arşive gittikten sonra video motorunun kısa klip denemeleri koşar (runpod/cosmos.py; sonuç arşive gider,
+    yayına gitmez). Kuyruğa iş düştüğü an ve süre dolunca kesilir: Mert'in videosu onu beklemez, pod da onun yüzünden açık kalmaz."""
     if not os.path.isfile(KIYAS):
         return
     os.environ.pop("MERT_IS_ID", None)      # biten işin adıyla ilerleme gitmesin: bot onu yeniden "üretiliyor" sayardı
@@ -746,7 +746,7 @@ def _motor_kiyasi(jid: str) -> None:
                 if not soylendi and time.time() - t0 >= KIYAS_HABER_SEC:
                     soylendi = True
                     bildir({"nabiz": f"mesgul_{RUNPOD_POD_ID}"}, deneme=2)
-                    bildir({"message": f"🔬 Deneme videosu bitti. Pod yeni video motorunu bir kez indiriyor, en çok {KIYAS_SEC // 60} dakika sürer, sonra kapanır. "
+                    bildir({"message": f"🔬 Deneme videosu bitti. Pod aynı karelerle birkaç kısa klip daha deniyor, en çok {KIYAS_SEC // 60} dakika sürer, sonra kapanır. "
                                        "Üret'e basarsan bunu bırakıp senin videona geçer."}, deneme=1)
     finally:
         try:

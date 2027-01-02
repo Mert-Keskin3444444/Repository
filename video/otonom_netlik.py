@@ -2348,7 +2348,7 @@ _KIRIK_HALI = {"torn": "tear rip", "ripped": "tear rip", "tear": "tear", "cracke
 
 
 # "She finds a small key hidden in the handle" (şemsiye), "A string snaps and he keeps playing" (keman), "They plant it under the rain together" (fide): eşya yalnız parçasıyla ya da zamirle anılıyor
-_PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"towers?|walls?|moat|gate|drawbridge", r"castle|sandcastle|fortress"), (r"crook", r"staff"), (r"shaft|tip", r"spear|arrow|lance|"
+_PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"antenna|dial", r"radio|transmitter"), (r"page", r"manuscript|codex|psalter"), (r"mouthpiece", r"alphorn|horn|trumpet|flute|bugle|trombone|tuba|pipe"), (r"towers?|walls?|moat|gate|drawbridge", r"castle|sandcastle|fortress"), (r"crook", r"staff"), (r"shaft|tip", r"spear|arrow|lance|"
                                                             r"harpoon"), (r"(?:wooden\s+)?(?:shaft|handle)", r"axe|ax|pickaxe|hammer"), (r"(?:(?:copper|brass|wooden|metal|iron)\s+)?rim", r"drum|kettledrum|cauldron|bucket|"
                                                             r"bowl|barrel|pot|bathtub|pail"), (r"strings", r"piano"), (r"(?:iron\s+|metal\s+|dented\s+)?hoops?", r"barrel|cask|keg"), (r"(?:(?:sharp|blunt|copper|iron|steel)\s+)?edge(?=\s+(?:and|then)\s+(?:strikes|hits|taps|pushes|hammers))", r"chisel|gouge|wedge"), (r"handle", r"trunk|"
                                                             r"chest|umbrella|parasol|knife|dagger|sword|axe|hammer|suitcase|bag|briefcase|basket|teapot|kettle|jug|pitcher|cup|mug|broom|shovel|lantern|"
@@ -2367,7 +2367,7 @@ _PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"towers?|walls?|moat|gate|
             (r"roots|stem|leaf|leaves|branches|buds?|petals?", r"sapling|seedling|plant|tree|rose|flower|bush|vine|orchid|lily|tulip|camellia|magnolia|peony|lotus|poppy|cactus"),
             (r"wheels?|smokestack|funnel|cab", r"locomotive"), (r"photo(?:graph)?", r"passport"), (r"wick|flame", r"candle|lamp|lantern|torch"),
             (r"(?:(?:red|broken|cracked)\s+)?wax\s+seal|seal|wax", r"map|letter|scroll|envelope|parchment"), (r"(?:fresh\s+|wet\s+|red\s+)?paint|rim|boss|(?:leather\s+)?straps?", r"shield"), (r"cord|chain|clasp", r"amulet|necklace|pendant|medallion|locket|"
-                                                            r"talisman|medal"), (r"corners?", r"tarp|blanket|sheet|sail|carpet|rug|quilt|banner|flag|tapestry|tablecloth|kilim"), (r"eyepiece", r"telescope|microscope|spyglass"), (r"visor|faceplate", r"helmet"), (r"(?:red\s+)?(?:engine|locomotive)|wagons?|"
+                                                            r"talisman|medal"), (r"corners?", r"tarp|blanket|sheet|sail|carpet|rug|quilt|banner|flag|tapestry|tablecloth|kilim"), (r"eyepiece", r"telescope|microscope|spyglass"), (r"visor|faceplate", r"helmet"), (r"(?:empty|other)\s+pan", r"scales?"), (r"(?:red\s+)?(?:engine|locomotive)|wagons?|"
                                                             r"carriages?", r"train"), (r"rim|spokes?|hub", r"wheel"), (r"neck|lip", r"vase|jug|pitcher|amphora"), (r"frame", r"photograph|picture|painting|portrait|mirror"),
             (r"brim|crown", r"hat|cap|bonnet|fedora|sombrero"), (r"lens|shutter|viewfinder", r"camera"), (r"tail|fins?|scales|gills", r"fish|mackerel|salmon|tuna|sardine|trout|carp|cod|sea\s*bass|anchovy"),          # "pokes through the hole in the crown" (sihirbazın şapkası, 2 Ocak)
             (r"cockpit|nose\s+cone|propeller|wings?|landing\s+gear", r"rocket|airplane|aeroplane|plane|aircraft|spaceship|spacecraft|biplane"))
@@ -2926,6 +2926,10 @@ def akintidaki(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+# "He walks out with the umbrella over his shoulder like a rifle. ||| He opens it" (230. tur): "He opens the rifle" yazılıyordu, benzetmedeki eşya sahnede yoktur
+_BENZETME_SOZU = re.compile(r"\s+(?:like|as\s+[a-z]+\s+as)\s+(?:an?|the|two|his|her)\s+[^.,;]*", re.I)
+
+
 def onu_adlandir(metin: str) -> str:
     """Önceki sahnenin konusu olan eşya bu sahnede yalnız "it" ise adıyla yazılır."""
     from otonom_denetci import _insan
@@ -2939,7 +2943,7 @@ def onu_adlandir(metin: str) -> str:
     ortak = yinelenen(sahneler)
     esya = m[1].split()[-1].lower() if (m := re.search(r"Key object:\s+(?:the|an?|his|her)\s+([^,.!?|]+)", metin, re.I)) else ""
     yerler = [next((k for k, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third)\s+character:|Key object:|Elsewhere\b", x, re.I)), None) for c in sahneler]
-    adlar = [[] if k is None else [(m[1], m[2].lower()) for m in _ISIMLER.finditer(c[k]) if not _KONU_OLMAZ.fullmatch(m[2]) and not _insan(f"The {m[2]}.") and not INSANLAR.search(f"the {m[2]}")] for c, k in zip(sahneler, yerler)]
+    adlar = [[] if k is None else [(m[1], m[2].lower()) for m in _ISIMLER.finditer(_BENZETME_SOZU.sub("", c[k])) if not _KONU_OLMAZ.fullmatch(m[2]) and not _insan(f"The {m[2]}.") and not INSANLAR.search(f"the {m[2]}")] for c, k in zip(sahneler, yerler)]
     for i, (c, k) in enumerate(zip(sahneler, yerler)):
         # "The glass cracks at the foot. ||| The boy carries it through the workshop on his open palms" (Murano'daki çırak, 2 Ocak): işi yapan adıyla da anılabilir
         adiyla = re.match(r"The\s+((?:[a-z]+\s+)?[a-z]+)(?=\s+[a-z]+s\s+it\b)", c[k] if k is not None else "")
@@ -2947,7 +2951,7 @@ def onu_adlandir(metin: str) -> str:
             adiyla = None
         if not i or k is None or yerler[i - 1] is None or not (m := _ONU_YAPAR.match(c[k]) or adiyla and re.match(r"The\s+(?:[a-z]+\s+)?[a-z]+\s+(?:carries|lifts|raises|holds|hides|sets|places|hangs|drops|wraps|polishes|cleans)\s+(it)\b", c[k])):
             continue
-        once, onceki = [[y for _, y in a] for a in adlar[:i]], sahneler[i - 1][yerler[i - 1]]
+        once, onceki = [[y for _, y in a] for a in adlar[:i]], _BENZETME_SOZU.sub("", sahneler[i - 1][yerler[i - 1]])
         ozne = re.search(r"(?:^|,\s+|\b(?:and|as|while|until)\s+)the\s+(?:[\w-]+\s+){0,2}?([a-z]+)\s+(?:\w+ly\s+)?[a-z]+s\b[^,]*$", onceki, re.I)
         # "Her knuckles push into the dough. ||| She shapes it into a ball" (fırıncı, 1 Ocak): yoğrulan hamur ikinci karede yoktu
         ozne = re.search(r"\b(?:push|press|dig|sink|plunge|work)(?:es|s)?\s+into\s+the\s+(?:[\w-]+\s+)?([a-z]+)\b", onceki, re.I) or ozne
@@ -3326,6 +3330,7 @@ def esyanin_isi(metin: str) -> str:
 # "The little thief bites into the gold", "The pendant swings from its neck" (ormandaki maymun ve muska), "points at the silver thing" (mızıka), "takes the feather from the inkwell" (tüy kalem), "She swings
 # the light in wide circles" (fener): ana eşya o sahnede başka sözle anılınca karede yoktu (botun uzun yazımıyla sekiz film, 1 Ocak). Her söz yalnız o eşyayı anlatabiliyorsa değişir.
 _ESYA_ESI = (
+    (r"alphorn", r"horn"),
     (r"amulet|necklace|pendant|medallion|locket|talisman", r"amulet|necklace|pendant|medallion|locket|talisman|charm|jewel"), (r"quill", r"feather|pen"), (r"ladle", r"scoop"), (r"mortar", r"bowl"), (r"carabiner", r"ring|clip|metal|steel"), (r"doll", r"ragdoll"), (r"blanket|"
                                                             r"quilt", r"cloth|fabric|wool"), (r"rope", r"line|"
                                                             r"cord"), (r"train", r"engine|locomotive"), (r"letter|telegram", r"paper|envelope|message|note"), (r"seedling|sapling|sprout|cactus|bonsai|orchid|tulip|"
@@ -5082,10 +5087,10 @@ def cizilir(metin: str) -> str:
     adı geçmeden binilen ya da onarılan eşya, hareketi aynen yapan, orada olmayan birini anan kişi,
     kayıkta geçen filmin dünyası, bezin üstündeki tüy, tahtanın altında kalan bez, "takes them off" ile çıkarılan çizme, "pedals" diye anılan bisiklet, ağacın altında bekleyen, adı yerine görünüşüyle anılan kişi, yapanı yazılmayan iş, sahibi yazılmayan el."""
     from otonom_edilgen import gecmisteki_kisi, adi_konan, hayaletsiz, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, emeklinin_adi, esya_canlanan, esyadaki_figur, etkene, buyugun_evladi, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kilidin_kapisi, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan, yavrunun_annesi, cizeni_gorunmeyen, ikisi_kadrajda, altindaki_yuz, resmin_icinde
-    from otonom_kim import adsiz_kalan, arada_kalan_zamir, biri_kim, esyanin_devami, ezgiyle_anilan, hangi_kapi, isiyle_anilan_kahraman, kabaran_hamur, yanlis_kafa, dusen_sey, parcasi_kimin, hangisi, pesinden, savrulan_esya, yerinde_anlam, camdaki_cizim, kipirdayan_yigin, testerenin_disi, govdesi_kimin, yaniltan_parca, tekeri_kimin, meydandaki_heykel, beliren_el, birakilan_esya, basta_anilan, boyanan_figur, boyaya_batan, oymanin_basi, dala_baglanan, kutudan_cikan, malzemesiyle_anilan, muzik_kutusunun_disi, iki_elli_is, isten_cikan, duyulan_ses, oteki_eli, bulunan_sey, mozaikteki_yuz, tablodaki_kisi, tam_adiyla, calgisini_yaz, parcanin_sahibi, kulagi_gorunen, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, omzu_kimin, ona_veren, esyasindan_belli, esyayi_ceviren, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, saatin_kolu, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
+    from otonom_kim import adsiz_kalan, arada_kalan_zamir, biri_kim, esyanin_devami, ezgiyle_anilan, hangi_kapi, isiyle_anilan_kahraman, kabaran_hamur, yanlis_kafa, dusen_sey, parcasi_kimin, hangisi, pesinden, savrulan_esya, gizlenen, yerinde_anlam, camdaki_cizim, kipirdayan_yigin, testerenin_disi, govdesi_kimin, yaniltan_parca, tekeri_kimin, meydandaki_heykel, beliren_el, birakilan_esya, basta_anilan, boyanan_figur, boyaya_batan, oymanin_basi, dala_baglanan, kutudan_cikan, malzemesiyle_anilan, muzik_kutusunun_disi, iki_elli_is, isten_cikan, duyulan_ses, oteki_eli, bulunan_sey, mozaikteki_yuz, tablodaki_kisi, tam_adiyla, calgisini_yaz, parcanin_sahibi, kulagi_gorunen, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, omzu_kimin, ona_veren, esyasindan_belli, esyayi_ceviren, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, saatin_kolu, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
 
     ham = metin
-    for kural in (hayaletsiz, hangi_kapi, yanlis_kafa, kabaran_hamur, dusen_sey, parcasi_kimin, hangisi, pesinden, savrulan_esya, yerinde_anlam, camdaki_cizim, biri_kim, arada_kalan_zamir, kipirdayan_yigin, tam_adiyla, tablodaki_kisi, meydandaki_heykel, bulunan_sey, birakilan_esya, duyulan_ses, akintidaki, oteki_eli, boyaya_batan, oymanin_basi, isten_cikan, basta_anilan, boyanan_figur, gecmisteki_kisi, parcanin_sahibi, mozaikteki_yuz, beliren_el, kulagi_gorunen, hayvan_ebeveyni, yavrunun_annesi, cizeni_gorunmeyen, altindaki_yuz, resmin_icinde, emeklinin_adi, esyadaki_figur, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
+    for kural in (hayaletsiz, hangi_kapi, yanlis_kafa, kabaran_hamur, dusen_sey, parcasi_kimin, hangisi, pesinden, savrulan_esya, gizlenen, yerinde_anlam, camdaki_cizim, biri_kim, arada_kalan_zamir, kipirdayan_yigin, tam_adiyla, tablodaki_kisi, meydandaki_heykel, bulunan_sey, birakilan_esya, duyulan_ses, akintidaki, oteki_eli, boyaya_batan, oymanin_basi, isten_cikan, basta_anilan, boyanan_figur, gecmisteki_kisi, parcanin_sahibi, mozaikteki_yuz, beliren_el, kulagi_gorunen, hayvan_ebeveyni, yavrunun_annesi, cizeni_gorunmeyen, altindaki_yuz, resmin_icinde, emeklinin_adi, esyadaki_figur, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
                   lakabiyla, unvaniyla, isiyle_anilan_hayvan, sifatiyla, cocuk_takmasi, parcasiyla_anilan, kahramanin_takma_adi, isiyle_anilan_kahraman, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, yasi_cinsi_tutan, once_gelen, esyasindan_belli, adsiz_kalan, sahnede_kalan, cogulun_esi, kafesteki,
                   cogul_gelen, esyayi_es_adiyla, esya_iziyle, saatin_kolu, iki_elli_is, dala_baglanan, muzik_kutusunun_disi, yaniltan_parca, tekeri_kimin, malzemesiyle_anilan, kutudan_cikan, kilidin_kapisi,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,
