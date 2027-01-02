@@ -968,3 +968,26 @@ test("aksanlı İngilizce ad harfini yitirmez, tarifi sahnesine girer; sızmış
   // Türkçe harfli görüntü metni İngilizce sayılmaz.
   assert.equal(olc(paket(["Yaşlı balıkçı sandalı iskeleden aşağıya doğru iter ve kürekleri sıkıca kavrar", ...sahneler.slice(1)], { ikinci: esi, ucuncu: null })), null);
 });
+
+test("topu, kılıcın ağzı, piyanonun tuşu, güveç kabı ve kuklanın figürü ana eşyadır; koli müzik kutusu değildir, karganın kısa tarifi düşmez (denetimin 156-171. turu)", () => {
+  const ADAM = "A man of forty, wearing a plain grey coat", KIZ = "the girl, a girl of nine with two braids, wearing a yellow dress";
+  for (const [ad, tarif, dunya, evet, hayir] of [
+    ["the basketball", "an old orange basketball with a worn grey patch", "An outdoor court, a bent hoop", ["He bounces the ball once."], ["He ties his shoe."]],
+    ["the fencing foil", "a thin silver fencing foil with a red leather grip", "A wooden fencing hall", ["The blade bends against the girl's shoulder."], ["She opens the tall window."]],
+    ["the grand piano", "a black grand piano with a long scratch on its side", "An empty concert hall", ["He props up the lid and leans inside.", "The girl lays her hands on the keys.", "He plucks the bare strings.", "Every chord makes the red seats tremble."], ["The girl picks up the house keys.", "He closes the lid of his toolbox."]],
+    ["the soufflé", "a golden cheese soufflé in a white ramekin", "A small restaurant kitchen", ["He carries the ramekin to the table."], ["He wipes the counter."]],
+    ["the propeller", "a large wooden propeller with a splintered tip", "A grass airfield", ["He runs his thumb over the splintered tip.", "He saws the other blade to the same length."], ["He pulls his goggles down."]],
+    ["the fish soup", "a big dented pot of fish soup", "A harbor quay at dusk", ["He sets the pot down between them."], ["He coils the rope."]],
+    ["the compass", "a cracked brass compass", "A foggy mountain ridge", ["The needle spins and stops."], ["He pulls his hood up."]],
+    ["the gauntlet", "a heavy steel gauntlet with a dent in the knuckles", "A smithy with a glowing forge", ["The steel rings against the anvil."], ["He unbuttons his coat."]],
+    ["the puppet", "a leather phoenix puppet with red and gold feathers", "A small shadow theater", ["The phoenix stumbles across the screen."], ["He blows out the lamp."]],
+    ["the puppet", "a grey sock puppet with two button eyes", "A hospital room", ["He pulls a sock over his hand.", "The sock bows to the girl."], ["He sits on the edge of the bed."]],
+    ["the mural", "a mural of a running white horse on a grey wall", "A narrow street at night", ["A horse's neck appears under his brush."], ["He climbs down the ladder."]],
+    ["the gavel", "a dark wooden gavel", "A courtroom with high windows", ["He lifts the gavel and waits."], ["He closes the file."]],
+    ["the music box", "a small round music box of dark wood with a brass key", "An almost empty apartment", ["The box plays three notes."], ["The mover tapes the last box shut.", "He carries the cardboard box down the stairs.", "He stacks another box by the door."]],
+  ]) { const e = anaNesne({ ad, tarif }, ADAM, "", [...evet, ...hayir], [KIZ], dunya); for (const x of evet) assert.ok(e.geciyor(x), `${ad}: ${x}`); for (const x of hayir) assert.ok(!e.geciyor(x), `${ad}: ${x}`); }
+  const bak = (yanlar, sahneler) => { const y = yanKisiler({ ikinci: yanlar[0], ucuncu: yanlar[1] }, ADAM, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal([y.ikinci?.geciyor(x) && "2", y.ucuncu?.geciyor(x) && "3"].filter(Boolean).join(), beklenen, x); };
+  bak([{ ad: "the raven", tarif: "a large glossy black raven" }], { "The raven lands on the railing.": "2", "He climbs the stairs alone.": "" });
+  bak([{ ad: "the seagull", tarif: "a large white seagull with grey wings, a yellow beak and one missing toe" }, { ad: "the boy", tarif: "a boy of eight with freckles, wearing a blue sweater" }], { "The gull lands on the edge of the boat.": "2", "The boy laughs and throws a fish.": "3" });
+  assert.equal(yanKisiler({ ikinci: { ad: "the man", tarif: "a tall old man" } }, ADAM, ["The man waves."]).ikinci, null);
+});
