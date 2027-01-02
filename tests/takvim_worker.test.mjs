@@ -208,7 +208,7 @@ test("asistan takvimi ancak düğmeye basılınca açar", async () => {
   }
   const b = kur({ ai: [{ is: "yayin_takvimi", deger: "gece 3" }] });
   await b.yaz("her gün gece 3'te yayınlansın");
-  assert.match(b.son().text, /9:00, 12:00, 15:00, 18:00, 21:00/);
+  assert.match(b.son().text, /9:00, 12:00, 15:00, 18:00, 21:00, 23:00/);
 });
 
 test("site takvimi açar, saatlerini değiştirir ve durumda gösterir", async () => {
