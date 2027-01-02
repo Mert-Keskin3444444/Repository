@@ -36,7 +36,7 @@ const sizdi = (yer, icerik, adres = "") => {
   for (const [ad, deger] of Object.entries(ANAHTARLAR)) if (icerik.includes(deger) && !(adres && SAHIBI[ad.split("_")[0]].test(adres))) etkiler.push(`anahtar:${ad} ${yer}`);
 };
 const mesajlar = [], etkiler = [], hatalar = [];
-let soru = ""; // Mert'ten yanıt bekleyen son mesaj
+let soru = "", ornegi = ""; // Mert'ten yanıt bekleyen mesaj ve örnek yanıtı. Telegram'da yanıt kutusu, arkasından ekran çizilse de açık kalır.
 /** Bozuk yazıyı gönderen ekranın yeri: "hedef.js:ekran". Her ekranın kendi imzası olsun: biri deftere girince ötekiler bilinen sayılmasın. */
 const ekranYeri = (yigin) => {
   const cagri = [...String(yigin).matchAll(/at (?:async )?(?:Object\.)?([\w$]+) \(file:\/\/\S*\/([\w-]+\.js)\b/g)].find(([, ad, dosya]) => dosya !== "kaset.js" && !/^(?:gonder|ciz|tg\w+)$/.test(ad));
@@ -57,8 +57,9 @@ function telegram(metod, veri) {
   if (!kusur || kusur.startsWith("metinde")) etkiler.push(`tg:${metod}`);
   sizdi("mesajda", JSON.stringify(veri));
   if (!("text" in veri)) return { ok: true, result: { message_id: 900 } };
-  soru = veri.reply_markup?.force_reply ? veri.text : "";
-  mesajlar.push({ metin: veri.text, tuslar: (veri.reply_markup?.inline_keyboard || []).flat().map((d) => ({ yazi: d.text, komut: d.callback_data || "" })), kusur, ...(kusur && { bozuk: bozukSatirlar(veri) }), ...(soru && { soru: (veri.reply_markup.input_field_placeholder || "").replace(/^Örn: |…$/g, "").trim() || "deneme" }) });
+  const sorar = Boolean(veri.reply_markup?.force_reply);
+  if (sorar) [soru, ornegi] = [veri.text, (veri.reply_markup.input_field_placeholder || "").replace(/^Örn: |…$/g, "").trim() || "deneme"];
+  mesajlar.push({ metin: veri.text, tuslar: (veri.reply_markup?.inline_keyboard || []).flat().map((d) => ({ yazi: d.text, komut: d.callback_data || "" })), kusur, ...(kusur && { bozuk: bozukSatirlar(veri) }), ...(sorar && { soru: ornegi }) });
   // Telegram "undefined" yazan ekranı kabul eder: canlıda deftere girmez, yalnız taramada aranır. "Hata: ... of undefined" mesajı ise asıl hatanın
   // haberidir: o hata kendi yeriyle ayrıca yakalanır, burada sayılırsa onarıcı yanlış yere bakar.
   if (kusur.startsWith("metinde") && !/^Hata:/.test(veri.text) && (kaset.tara || kaset.hata?.ad === "EkranKusuru")) {
@@ -169,7 +170,9 @@ async function oynat() {
       await saatiGelsin(veri.zaman);
       continue;
     }
-    if (Array.isArray(kaset.veri) && veri.message && !veri.message.reply_to_message && soru) veri = { ...veri, message: { ...veri.message, reply_to_message: { text: soru } } };
+    const bekleyen = soru;
+    soru = "";
+    if (Array.isArray(kaset.veri) && veri.message && !veri.message.reply_to_message && bekleyen) veri = { ...veri, message: { ...veri.message, reply_to_message: { text: bekleyen } } };
     const [yol, ek] = istek(veri);
     await worker.fetch(new Request(`https://w${yol}`, ek), env, ctx);
     await Promise.all(bitecek.splice(0));
@@ -191,4 +194,4 @@ kapsam(({ url, functions }) => {
   if (ad) kosan[ad] = [...new Set(functions.filter((f) => f.functionName && f.ranges[0].count).map((f) => f.functionName))];
 });
 const yazimKusuru = kaset.ozellik && (await import("./ozellik.js")).ozellikKusuru(OZELLIKLER[kaset.ozellik]);
-process.stdout.write(`\n${JSON.stringify({ ...(yazimKusuru && { ozellikKusuru: yazimKusuru }), ...(kaset.sohbet && { sorulan }), hatalar, mesajlar, etkiler, kosan, okunan: [...okunan], kv: Object.fromEntries(depo) })}`, () => process.exit(0));
+process.stdout.write(`\n${JSON.stringify({ ...(yazimKusuru && { ozellikKusuru: yazimKusuru }), ...(kaset.sohbet && { sorulan }), hatalar, mesajlar, ...(soru && { acikSoru: ornegi }), etkiler, kosan, okunan: [...okunan], kv: Object.fromEntries(depo) })}`, () => process.exit(0));

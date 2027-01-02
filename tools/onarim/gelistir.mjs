@@ -98,6 +98,7 @@ function esnekArama(x) {
   for (const m of yerler) (desen += x.slice(son, m.index).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (m[1] ? SAYI : ".{1,60}?")), (son = m.index + m[0].length);
   return new RegExp(desen + x.slice(son).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gu");
 }
+const gorunenYazi = (s) => s.mesajlar.map((m) => `${m.metin.replace(/<[^>]+>/g, "")}\n${m.tuslar.map((t) => t.yazi).join("\n")}`).join("\n");
 const CIFT_SOZ = /(?<!\p{L})(\p{L}{4,}):?[ \t]+\1(?!\p{L})/iu;
 const simgeler = (satirlar) => satirlar.join(" ").match(/\p{Extended_Pictographic}/gu) || [];
 /**
@@ -111,6 +112,15 @@ export function beklenenGeldi(beklenen, once, sonra) {
   if (aranan.length ? aranan.map(esnekArama).some((r) => r && kac(b, r) > kac(a, r)) : sonra.split("\n").some((x) => duzYazi(x) && !eski.has(duzYazi(x)))) return "benzer";
   return aranan.some((x) => b.includes(x)) ? "onceden" : "";
 }
+const kokleri = (x) => [...new Set((x.toLocaleLowerCase("tr").match(/\p{L}{2,}/gu) || []).map((s) => s.slice(0, 4)))], sayilari = (x) => (x.match(/\d+/g) || []).join(" ");
+/** Yeni yazı eskisine yeni bir söz ya da sayı katmıyor mu? "onayınla" → "onayla" böyledir: 2 Ocak 2027'de bot doğru yazılmış sözü yazım hatası sanıp "onayla" yaptı, anlamı değişti. */
+export const yalnizEk = (eski, yeni) => eski !== yeni && sayilari(eski) === sayilari(yeni) && kokleri(yeni).every((k) => kokleri(eski).some((x) => x.startsWith(k.slice(0, 3)) && k.startsWith(x.slice(0, 3))));
+/** Ekranın değişen bütün satırlarında yalnız sözün eki ya da yeri mi değişmiş? */
+function yalnizSozEki(once, sonra) {
+  const satirlar = (s) => gorunenYazi(s).split("\n").map((x) => x.trim()).filter(Boolean), [a, b] = [satirlar(once), satirlar(sonra)];
+  const gelen = b.filter((x) => !a.includes(x)), giden = a.filter((x) => !b.includes(x));
+  return gelen.length > 0 && gelen.every((x) => giden.some((y) => yalnizEk(y, x)));
+}
 /** Ekranda önce olup sonra hiçbir izi kalmayan ilk satır: ne kendisi ne de bir sözünü ya da sayısını taşıyan yeni bir satır var. */
 export function kaybolan(once, sonra) {
   const satirlar = (s) => s.split("\n").map(duzYazi).filter(Boolean), sozler = (x) => x.match(/\p{L}{3,}|\d+(?:[.,]\d+)*/gu) || [];
@@ -123,7 +133,7 @@ export function kaybolan(once, sonra) {
  */
 export async function ozellikDene(eskiKlasor, yeniKlasor, { adimlar, beklenen }, eskiEkranlar, cikarma, siralama, { istek = "", eklenen = [] } = {}) {
   if (!adimlar.length) return { hata: "DENEME satırı yok" };
-  const gorunen = (s) => s.mesajlar.map((m) => `${m.metin.replace(/<[^>]+>/g, "")}\n${m.tuslar.map((t) => t.yazi).join("\n")}`).join("\n");
+  const gorunen = gorunenYazi;
   // Yalnız sıra istendiyse yeni bir yazı yoktur, model BEKLENEN'e çoğu zaman kendi açıklamasını yazar: aynı satırlar başka sıradaysa istek olmuştur.
   const satirlari = (s) => gorunen(s).split("\n").map((x) => x.replace(/^\d+\.\s*/, "").trim()).filter(Boolean);
   const yerDegisti = (a, b) => siralama && satirlari(a).join("\n") !== satirlari(b).join("\n") && satirlari(a).sort().join("\n") === satirlari(b).sort().join("\n");
@@ -326,6 +336,7 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
           // Model denemeyi başka ekranda ya da olmayan bir işin kartında yapabilir ("/is 1"): değişen ekran biliniyorsa sonuca orada da bakılır.
           if (d.gorunmedi && !cikarma && ekrani[0] && !adimlar.some((x) => x.dokun === ekrani[0])) d = await dene([{ dokun: ekrani[0] }]);
           if (d.hata) return d;
+          if (fikir && yalnizSozEki(d.once, d.sonra)) return { hata: "Yalnız sözün eki ya da yeri değişti, ekrana yeni bilgi gelmedi. Ekrandaki sözler doğru yazılmıştır, yazım düzeltme: istenen sayıyı ya da açıklamayı ekle" };
           const kod = Object.entries(g.yeni).map(([ad, k]) => fark(dosyalar[ad], k)).flatMap((f) => [...f.cikan.map((s) => `- ${s}`), ...f.eklenen.map((s) => `+ ${s}`)]).join("\n").slice(0, 3000);
           const yargi = await sor([
             { role: "system", content: YARGI_YONERGESI },
@@ -347,7 +358,7 @@ export async function istekYap({ dosyalar, istek, sor, testler, parca = false, f
 
 const FIKIR_YONERGESI = `You are the Telegram bot's own developer. The owner is not technical and wants the bot simpler and clearer.
 From the screens below, choose ONE small improvement to an existing screen: a clearer sentence, a missing useful number computed from the same data, a confusing label. No new buttons, menus, commands or settings; nothing about pods, money, keys or publishing. If you are not certain what a number is, leave it alone.
-Swapping words for synonyms is not an improvement: if a sentence can already be understood, choose another place. Best is a number or a plain explanation the owner now has to work out alone.
+The Turkish on the screens is spelled right, endings too ("onayınla" means "with your approval"): never correct spelling. Swapping words for synonyms is not an improvement: if a sentence can already be understood, choose another place. Best is a number or a plain explanation the owner now has to work out alone.
 The screens show sample data: say which number ("kalan abone sayısı"), never its value.
 ${SOZLUK}
 Reply with one line only, in Turkish: FIKIR: which screen (its command) and exactly what should be written there`;
@@ -381,8 +392,9 @@ export async function fikirBul({ dosyalar, sor, gecmis, zevk = {}, yeniOzellik =
   ];
   const oku = ({ metin }) => (String(metin || "").match(/FIKIR:\s*(.+)/)?.[1] || "").replace(/[*`_]/g, "").replace(/^\s*(?:screen|ekran)\s*:?\s*(?=\/)/i, "").trim().slice(0, 400); // "SCREEN /kazanc: ..." diye de yazıyor
   const ilk = oku(await sor(mesajlar)), olmaz = (x) => yeni && x.toLocaleLowerCase("tr").match(OKUYAMADIGI)?.[0];
-  if (!olmaz(ilk)) return ilk;
+  const ekDuzeltir = (x) => { const soz = [...x.matchAll(/[“"'‘«]([^“”"'‘’«»]{2,80})[”"'’»]/g)].map((m) => m[1].trim()), son = soz.pop(); return !yeni && soz.some((s) => yalnizEk(s, son)); };
+  if (!olmaz(ilk) && !ekDuzeltir(ilk)) return ilk;
   // Yapılamayacak fikre kod yazdırmak üç hak yakar, yenisini sormak bir hak
-  const ikinci = oku(await sor([...mesajlar, { role: "assistant", content: `FIKIR: ${ilk}` }, { role: "user", content: `The bot cannot read that ("${olmaz(ilk)}"). Choose another feature that uses only the data listed above. One line: FIKIR: ...` }]));
-  return olmaz(ikinci) ? "" : ikinci;
+  const ikinci = oku(await sor([...mesajlar, { role: "assistant", content: `FIKIR: ${ilk}` }, { role: "user", content: olmaz(ilk) ? `The bot cannot read that ("${olmaz(ilk)}"). Choose another feature that uses only the data listed above. One line: FIKIR: ...` : "That word is already right, only its ending would change. Choose a number or an explanation that is missing on one of the screens. One line: FIKIR: ..." }]));
+  return olmaz(ikinci) || ekDuzeltir(ikinci) ? "" : ikinci;
 }
