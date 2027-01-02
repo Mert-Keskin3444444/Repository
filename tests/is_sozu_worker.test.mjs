@@ -53,7 +53,7 @@ test("silme, ses kısma, yeniden yükleme ve ekran isteği tanınır; hikâye ve
   assert.equal(coz("yayındaki videoyu sil", EKLENDI)?.sil?.id, "v9");
   for (const s of ["sesi kıs", "müziği biraz kıs", "sesi kısar mısın"]) assert.deepEqual(coz(s, KUSUR)?.isler, [{ is: "cizmeden_duzelt", id: "v8", deger: "muzik_kisik" }], s);
   assert.deepEqual(coz("videoyu tekrar yükle").isler, [{ is: "yukle_tekrar" }]);
-  for (const s of ["kuyruk ekranına süre ekle", "ayarlar sayfasında toplam parayı göster", "ana menüye karne butonu ekle"]) assert.deepEqual(coz(s)?.isler, [{ is: "bota_ozellik", metin: s }], s);
+  for (const s of ["istatistik ekranını sadeleştir", "menüyü biraz kısalt", "kuyruk ekranına süre ekle", "ayarlar sayfasında toplam parayı göster", "ana menüye karne butonu ekle"]) assert.deepEqual(coz(s)?.isler, [{ is: "bota_ozellik", metin: s }], s);
   assert.equal(coz("kuyruk ekranındaki", EKRAN)?.ekran, "/kusur ekran bi buton çalışmıyo, kuyruk ekranındaki");
   for (const s of [
     "kuyruktaki videoyu sil", "bu videoyu sil", "son videoyu silmek istemiyorum", "son videoyu sildin mi", "kedi son videoyu siliyor", "sesi kıs", "radyonun sesini kıs diye bağıran dede", "adam sesini kısıyor", "birincinin müziğini kıs",

@@ -50,7 +50,7 @@ export function selamsiz(metin) {
   if (l.length < 2 || l.length > 20 || !ISI.test(sade(l.slice(0, 2).join(" "))) || selamSozu(metin)) return ["", metin];
   for (let n = Math.min(5, l.length - 1); n; n--) {
     const bas = sade(l.slice(0, n).join(" "));
-    if (tam(bas)) return /^(?:ve|ile|icin|olsun|(?:ver|ed|et|di[yl]|gonder|soyle|dile)[a-z]*)$/.test(sade(l[n])) ? ["", metin] : [karsilik(bas, soz(SELAM).test(bas) ? "selam" : ""), l.slice(n).join(" ")];
+    if (tam(bas)) return /^(?:ve|ile|icin|olsun|isler|uretim(?:ler)?|(?:ver|ed|et|di[yl]|gonder|soyle|dile)[a-z]*)$/.test(sade(l[n])) ? ["", metin] : [karsilik(bas, soz(SELAM).test(bas) ? "selam" : ""), l.slice(n).join(" ")];
   }
   return ["", metin];
 }

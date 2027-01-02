@@ -6,11 +6,15 @@
  */
 import { asili } from "./cizmeden.js";
 import { sade, sozdenEkran } from "./yanlis.js";
+import { yaziyiAc } from "./soz_defteri.js";
 
 /** Sohbet kaydına yazılan not: düğme çıktı, Mert henüz dokunmadı. */
 export const ONAY_BEKLER = "(onay düğmesi gösterildi, henüz yapılmadı)";
 const ON_DK = 600000, SAAT = 3600000;
 const notlar = (gecmis, sure, simdi) => gecmis.filter((m) => m.role === "model" && simdi - (m.yanit || m.ts || 0) < sure).map((m) => String(m.parts?.[0]?.text || "")).reverse();
+
+/** Botun son on dakikadaki son yazısı, yoksa "". */
+export const yakinNot = (gecmis, simdi = Date.now()) => notlar(gecmis, ON_DK, simdi)[0] || "";
 
 // ───────── Vazgeçme ─────────
 const VAZ = /^(?:vazgec(?:tim|tik|iyorum|elim)?|bosver(?:sene|elim|dim)?|iptal|gerekyok|istemiyorum|istemem|kalsin|dursun)$/;
@@ -111,8 +115,13 @@ const SIL = /^(?:(?:hadi|lutfen|sen|su|ya) )*(?:youtube ?\w* )?(?:son|en son|son
 const YENIDEN_YUKLE = /^(?:(?:hadi|lutfen|son|su|bu|o) )*video(?:yu|lari|mu)? (?:tekrar|yeniden|bi daha|bir daha|bidaha)(?: youtube ?\w*)? yukle(?:sene|r ?misin|yelim|yiver)?$/;
 const KIS = /^(?:(?:videonun|videodaki|son|o|bu|biraz|lutfen|hadi) )*(?:ses|muzig?k?)(?:i|in|ini|inin|i de)? (?:sesini )?(?:(?:biraz|cok|az|daha) )*(?:kis|azalt|dusur)(?:sana|iver|alim|elim|ar ?misin|ir ?misin|t)?$/;
 const EKRANA = /^(?:(?:bi|bir|su|lutfen|botun|bottaki|hadi) )*((?:\w+ ){0,3}?)(?:ekran|sayfa|menu|panel)(?:i|si|su)?(?:n?[ae]|y[ae]|n?d[ae]|n?[iu]n) (?!ne\b|neden|niye|nasil|kac|hangi|nerede)(?:\S+ ){1,14}(?:ekle|koy|goster|yaz|cikar|kaldir|gorunsun|yazsin|olsun)(?:sene|sana|elim|alim|r ?misin|er ?misin|ar ?misin|ir ?misin|iver)?$/;
+const SADELESTIR = /^(?:(?:bi|bir|su|lutfen|botun|bottaki|hadi) )*((?:\w+ ){0,3}?)(?:ekran|sayfa|menu|panel)(?:i|si|su|yu)?(?:n?[iu])? (?:(?:biraz|daha|cok) )*(?:sadelestir|kisalt|toparla|guzellestir|duzenle|basitlestir)(?:sene|sana|elim|alim|ir ?misin|iver)?$/;
 /** Kodun tek başına çözdüğü söz: { yanit }, { isler }, { sil } ya da { ekran }. Değilse null: söz her zamanki yoldan gider. */
 export function isSozu(d, metin, gecmis = [], simdi = Date.now()) {
+  const r = sozunIsi(d, metin, gecmis, simdi), acik = !r && yaziyiAc(metin);
+  return acik ? sozunIsi(d, acik, gecmis, simdi) : r;
+}
+function sozunIsi(d, metin, gecmis, simdi) {
   const x = sade(metin), son = notlar(gecmis, ON_DK, simdi);
   if (!x || x.length > 160) return null;
   const vaz = vazgecti(x, son);
@@ -131,7 +140,7 @@ export function isSozu(d, metin, gecmis = [], simdi = Date.now()) {
   // "Hangi ekranda, ne yanlış?" sorusunun yanıtı, yanıtla düğmesi kullanılmadan yazılmış olabilir.
   const sorulan = son[0]?.match(/\/kusur ekran ([^)]+)\)?\s*$/)?.[1]?.trim();
   if (sorulan && !sozdenEkran(sorulan) && sozdenEkran(x) && x.split(" ").length <= 8 && !/\b(?:ac|goster|ekle|yap|uret|baslat|sil|koy)\b/.test(x)) return { ekran: `/kusur ekran ${sorulan}, ${metin.trim()}` };
-  const yer = x.match(EKRANA);
+  const yer = x.match(EKRANA) || x.match(SADELESTIR);
   if (yer && !/\b(?:video|sahne|hikaye|film|klip|foto|resim)/.test(x) && (/^(?:ana |botun )?(?:menu|panel)/.test(yer[0]) || sozdenEkran(yer[1]))) return { isler: [{ is: "bota_ozellik", metin: metin.trim() }] };
   return null;
 }

@@ -41,7 +41,7 @@ import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu, tamS
 import { hatirlatmaKomutu, hatirlatmaParcasi } from "./hatirlat_sozu.js";
 import { hesapCevabi } from "./hesap_sozu.js";
 import { kodDevami, kodIstek, kodTuru, kodYazisi, tehlikeliyiSoyle } from "./kod_sozu.js";
-import { konuIstegi, konuOner, konuOnerKomutu, onerilenler, oneriMi, oneriNotu } from "./konu_oner.js";
+import { konuIstegi, konuOner, konuOnerKomutu, konuSecimi, onerilenler, oneriMi, oneriNotu } from "./konu_oner.js";
 import { onundekiMetni } from "./onundeki.js";
 import { bilgileri, bilgiMetni, KESIN, konuIstemi, konuOku, konuSorulur, soruNotu } from "./bilgi_defteri.js";
 import { disFiyat, durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, konusuzVideolar, sayilarTutar, turleri, yayinlariOku, yolMetni, zorMu } from "./dusunme_yolu.js";
@@ -1273,18 +1273,19 @@ async function kisaYol(o, metin, gecmis) {
   if (SONU_BASTA.test(x)) return "/video_ayar acilis ac";
   // "videoda kelimeyi yanlış okuyo, nereden düzeltiyoduk": tek videoyu değil düzeltilecek yeri soruyor.
   if (x.length < 100 && /(?:yanlış|kötü|bozuk|garip)\s+(?:oku|söylü|telaffuz)|okunuş|telaffuz|söyleniş/.test(x) && /(?:ner[e]?den?|nasıl)\s+(?:düzel|değiş|ayarla|öğret)/.test(x)) return "/telaffuz";
-  const sorulan = gunSorusu(metin), basligi = sorulan === "yeniBaslik" && basligiYenilenecek((await oku(o, "uretim_gecmis", [])) || [], metin);
+  const sorulan = gunSorusu(tamSoru(metin, true)), basligi = sorulan === "yeniBaslik" && basligiYenilenecek((await oku(o, "uretim_gecmis", [])) || [], metin);
   if (basligi) return `/basliklar yaz ${basligi.videoId}`;
+  if (sorulan === "yorumlar") return "/yorumlar"; // "son videoya yorum geldi mi"
   if (x.length > 120 || /video|sahne|hik[aâ]ye/.test(x)) return "";
   if (IZIN_TAKILDI.test(x) && (await bekleyenIzin(o.env))) return "/youtube_bagla durum";
   if (/(?<![a-zA-ZÀ-ɏ])yede[kğ](?!\s(?:bir?\s)?(?:plan|parça|fikir|konu|senaryo|son|sahne))/u.test(x) && !/(?<![a-zA-ZÀ-ɏ])geri/u.test(x) && /(?<![a-zA-ZÀ-ɏ])(?:al|ver|indir|gönder|çıkar)(?!an|[ıi]p|d[ıi]|m[ıi]ş|[ıi]yo)/u.test(x)) return "/yedek al";
   if (/para kazan(?!an)/.test(x) && /ne zaman|ne kadar|kaç|kald[ıi]|başla/.test(x) && (!/kazanm[ıi]ş(?!\s?[ıi]z|[ıi]m)/.test(x) || /kanal|youtube|biz(?!ans)/.test(x))) return "/kazanc"; // "adam kaç para kazanmış" kanalın parası değil
   if (x.length > 60) return "";
-  const ekrani = sorulan === "yorumlar" ? "/yorumlar" : !sorulan && ekranSorusu(metin);
+  const ekrani = !sorulan && ekranSorusu(metin);
   if (ekrani) return ekrani;
   const [platform] = x.match(PLATFORM) || [];
   // "Bağlantısı koptu mu" durumu sorar: bağlama ekranı, bağlı hesabı yeniden bağlatıyordu.
-  if (platform === "youtube" && (/bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x) || sorulan === "baglanti")) return "/youtube_bagla durum";
+  if (sorulan === "baglanti" || (platform === "youtube" && /bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x))) return "/youtube_bagla durum";
   // "Instagram'a gitti mi" videoyu sorar: araya yalnız hesap, bağlantı, oturum ya da anahtar girebilir.
   if (platform && /(?:tiktok|instagram|buffer|groq|runpod|github)(?: [iıu]n)?(?: (?:bağlant[ıi]|hesa[bp]|oturum|anahtar)[a-zA-ZÀ-ɏ]*)?(?: h[aâ]l[aâ])? (?:kop(?:tu|muş|uk)|gitti|kapand[ıi]|duruyor?|bağl[ıi]|bağland[ıi]|bağlanm[ıi]ş)\s?m[ıiu](?![a-zA-ZÀ-ɏ])/u.test(x)) return /groq|runpod|github/.test(platform) ? "/sistem" : "/sosyal";
   if (platform && /bağla(?!nan|nd|nm|ma[mdz]|nt[ıi] (?:koy|ekle|at|yaz))|anahtar(?! kelime)|oturum(?:u)? aç/.test(x)) return BAGLANTI[platform];
@@ -1429,7 +1430,9 @@ export async function asistanYanitla(o, yazi) {
   // Benzerlikle bulunamayan ya da zayıf bulunan konuyu küçük model seçer. Yanıt gelmezse eldeki kalır.
   const konusuz = env.YETKI || d.kuyruk.some((k) => !k.yayin_ani) ? 0 : konusuzVideolar(metin, yayinOku); // kuyrukta saati yazılmamış video varsa söz onlar için olabilir
   const sonYanit = gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text, kodu = env.YETKI || gunluk || izleyen ? "" : kodTuru(metin) || (kodDevami(metin, sonYanit) ? "devam" : "");
-  const kisaIs = env.YETKI || env.YANITLANAN ? null : isSozu(d, oz, gecmis) || (await duzelme(d, oz, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, oz, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(oz, async () => (await panelAyari(o)).rapor)) || ayarSozu(d, oz, gecmis, ogrendi.dersler);
+  // Sayısı kayıtta olan soru ("kaç para gitti") ekran açmaz; önünde konu listesi dururken ya da sayısı okunmuşken "video yap" rastgele video değildir.
+  const sozdenIs = (r) => ((v) => ((v?.is === "ekran" && (gunluk || izleyen)) || (["video_ekle", "seri_uretim"].includes(v?.is) && (onerilen || konusuz)) ? null : r))(r?.isler?.[0]);
+  const kisaIs = env.YETKI ? null : konuSecimi(oz, onerilen) || (env.YANITLANAN ? null : isSozu(d, oz, gecmis) || (await duzelme(d, oz, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, oz, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(oz, async () => (await panelAyari(o)).rapor)) || sozdenIs(ayarSozu(d, oz, gecmis, ogrendi.dersler)));
   const secilir = !env.YETKI && !kisaIs && !kodu && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
   // Dünyayı soran mesajda ("iPhone kaç para", "maç kaç kaç") aramayı kod yapar: küçük model aramadan fiyat uyduruyordu.
   // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).
