@@ -40,6 +40,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:king|queen|sultan|emperor|empress|pharaoh|tsar|boss|gods?)\s+(?:does\s+not|doesn['’]t|never|hates\s+to)\s+(?:like|likes|waits?|forgives?|forgets?|sleeps?)\b[^.!?,;]*[.!]|"          # "The king does not like to wait" (Benin, 222. tur): saraydaki kral kareye giriyordu
                      r"Not\s+a\s+(?:single\s+)?[a-z]+[.!]|"          # "Not a single hole."
                      r"(?:He|She)\s+lets\s+(?:it|him|her|them)\.|It\s+goes\s+where\s+it\s+likes\.|(?:One|Two|Three)\s+fingers?,\s+a\s+turn,\s+(?:one|two|three)\s+fingers?\.|Nobody\s+(?:says|knows|asks)\s+[^.]*\.|"          # 226. tur
+                     r"Nobody\s+(?:on|in|at|from)\s+(?:this|the)\s+[a-z]+\s+[^.]*\.|(?:He|She)\s+(?:sees|knows|feels)\s+it\s+a\s+(?:second|moment|heartbeat)\s+before\s+it\s+happens\.|Too\s+[a-z]+\.|"          # 227. tur
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"The\s+(?:wind|clock|silence)\s+keeps\s+score\.|Neither\s+of\s+(?:them|the\s+two)\s+(?:is\s+going\s+to|will|wants\s+to|means\s+to)\s+[^.]*\.|It\s+answers\.|It\s+does\s+not\s+take\s+(?:him|her|them)\s+seriously\.|"          # 225. tur
                      r"The\s+(?:last\s+|first\s+)?note\s+(?:hangs|floats|stays|lingers|trembles)\s+in\s+the\s+[a-z]+\.|The\s+dent\s+has\s+the\s+shape\s+of\s+[^.]*\.|The\s+(?:[a-z]+\s+){1,5}gets\s+it\s+back,\s+plus\s+[^.]*\.|"
@@ -496,6 +497,26 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 227. tur (Nepal'de yak, İstanbul vapuru, saatçi, çömlekçi, pasta kuryesi, Karadeniz'de çay, Viking limanı, Pompeii hamamı)
+    (r"\b([Tt]he\s+[a-z]+)\s+has\s+changed\s+its\s+mind(?=[.,;])", r"\1 stands still"),
+    (r"\bthe\s+(?:only|first|nearest)\s+thing\s+(?:within\s+(?:his\s+|her\s+)?reach|he\s+can\s+reach|she\s+can\s+reach|at\s+hand),\s+which\s+is\s+an?\s+([a-z]+)(?=[.,;])", r"the \1"),
+    (r"\b([Tt]he\s+[a-z]+)\s+thinks\s+(?:it\s+over|about\s+it)\s+with\s+its\s+whole\s+face(?=[.,;])", r"\1 turns its head"),
+    (r"\bbreathes\s+out,\s+and\s+(he|she)\s+(?:disappears|vanishes)\s+in(?:to)?\s+the\s+(?:cloud|steam)(?=\.)", lambda m: f"breathes out a cloud of white steam around {'him' if m[1] == 'he' else 'her'}"),
+    (r"^(Half\s+an?\s+[a-z ]+?),\s+in\s+((?:two|three|four|five)\s+pieces)(?=\.)", r"\1 lies in \2"),
+    (r"\bcloses\s+the\s+eye\s+(?:it|he|she)\s+has(?=\.)", "closes its one eye"),          # tek gözlü kedi
+    (r",?\s+and\s+something\s+looks\s+(?:out|back)\s+at\s+(?:him|her)\s+that\s+is\s+only\s+([a-z]+)(?=\.)", r", and there is only \1 inside"),
+    (r",?\s+longer\s+than\s+an?\s+(?:man|woman|person|boy|girl|child)\s+of\s+(?:his|her|that)\s+age\s+(?:should|can|could|ought\s+to)(?=[.,;])", " for a long time"),
+    (r",?\s+sits\s+down\s+on\s+its\s+own\s+shoulders?(?=[.,;]|\s)", ", sinks down"),
+    (r"\s+as\s+it\s+is,\s+(crooked|broken|wet|half-finished)(?=,)", r", still \1"),
+    (r"\s+and\s+(?:his|her)\s+face,\s+in\s+that\s+order(?=\.)", ""),          # "straightens his cap and the ribbon and his face, in that order"
+    (r",\s+in\s+that\s+order(?=\.)", ""),
+    (r",\s+which\s+(?:is|are)\s+(?:not|no\s+longer)\s+there(?=[.,;])", ""),          # "nods at the valley, which is not there"
+    (r",\s+making\s+teeth(?=\.)", " with bared teeth"),
+    (r"\s+until\s+the\s+(?:whole\s+)?(?:pier|house|room|hall|street|ship|table|tent|village|building|boat)\s+(?:shakes|trembles|rings)(?=\.)", ""),
+    (r",\s+and\s+(?:nobody|no\s+one)\s+has\s+[^.,;]+(?=\.)", ""),          # "Rings run across the water, and nobody has thrown anything in"
+    (r",\s+because\s+that\s+is\s+what\s+(?:he|she|they)\s+(?:does|do)\b[^.;]*(?=\.)", ""),
+    (r"\b(?:stands|rises|grows)\s+a\s+(?:huge\s+|great\s+|black\s+|tall\s+)?tree\s+of\s+(smoke|ash)\b", r"rises a tall column of \1"),          # Vezüv'ün dumanı: göğe ağaç çiziliyordu
+    (r"\s+before\s+(?:anyone|anybody)\s+has\s+(?:given\s+an\s+order|said\s+(?:a\s+word|anything)|asked|noticed|blinked|moved)(?=[.,;]|\s+and\b)", ""),
     # 226. tur (Marakeş, Amsterdam, suşi, terzi, top sahası, gözlemevi, Asvan, İskoçya)
     (r"\s+and\s+now\s+has\s+an?\s+(?:beard|mo?ustache)(?=\.)", ""),          # köşesi çiğnenen fotoğraf: kadına sakal çiziliyordu
     (r"^The\s+ice\s+has\s+(?:taken|caught|got)\s+the\s+([a-z]+)\s+by\s+(?:one|the)\s+(foot|leg|wing|paw|tail)\b(?:\s+during\s+the\s+night)?", r"One \2 of the \1 is frozen fast in the ice"),

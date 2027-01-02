@@ -71,7 +71,9 @@ def su_halkasi(metin: str) -> str:
         for aranan, yeni in _HALKA:
             cumle = aranan.sub(lambda x, y=yeni: (s := x.expand(y))[:1].upper() + s[1:] if x[0][:1].isupper() else x.expand(y), cumle)
         return cumle
-    return re.sub(r"[^.!?|]+", yaz, metin)
+    yeni = re.sub(r"[^.!?|]+", yaz, metin)
+    # "Rings run across the water ... she holds still and watches the rings" (Pompeii, 227. tur): ikinci söz parmaktaki yüzük sanılıyordu
+    return re.sub(r"\b(watch(?:es|ing)?|count(?:s|ing)?|looks?\s+at|stares?\s+at)\s+the\s+rings\b(?!\s+on\b)", r"\1 the ripples", yeni) if yeni != metin else yeni
 
 
 # "The camel tracks, a faint line of moist footprints" beş parmaklı insan ayağı, "wolf tracks, a line of footprints" ayakkabı izi çizdirdi (29 Aralık, aynı tohum).
@@ -2512,6 +2514,10 @@ def saatin_kusu(metin: str) -> str:
     """"The cuckoo jumps out and they both laugh": kuş saatin parçasıdır; hayvan sanılınca gülen torun o sahnede yoktu. Kişilere bakan kurallardan önce çalışır."""
     if not re.search(r"\bKey object:[^.|]*\bcuckoo\s+clock\b", metin, re.I):
         return metin
+    # "The cuckoo has not come out since the spring", "the door flies open and the bird hits him on the nose" (saatçi, 227. tur): odaya gerçek kuş giriyordu
+    metin = re.sub(r"\bThe\s+cuckoo\s+has\s+not\s+(?:come\s+out|called|sung|moved)\b[^.!?|]*(?=[.!?])", "The little door of the cuckoo clock is shut", metin)
+    metin = re.sub(r"\bthe\s+(?:little\s+|small\s+|wooden\s+|tiny\s+)*bird\b(?!['’-])", lambda m: f"{m[0][0]}he little carving of the clock", metin, flags=re.I) if not re.search(
+        r"\b(?:Second|Third)\s+character:[^.|]*\bbird\b|\ban?\s+(?:[a-z]+\s+)?bird\b", metin, re.I) else metin
     return re.sub(r"\bthe\s+(?:little\s+|small\s+|wooden\s+|tiny\s+)*cuckoo\b(?!\s+clock)", lambda m: f"{m[0][0]}he little carving of the clock", metin, flags=re.I)
 
 

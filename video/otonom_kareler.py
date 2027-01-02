@@ -912,6 +912,9 @@ def _omzu_iner(c: str) -> str:
     if not kim or re.search(r"\b(?:smok\w*|cigar\w*|pipe|hookah)\b", c, re.I):
         return c
     onun = "his" if kim[1].lower() in ("he", "his") else "her"
+    # "The yak puts its nose in his hood and breathes out" (Nepal, 227. tur): soluyan hayvandır, adamın omuzları iniyordu
+    if (m := _VERILEN_NEFES.search(c)) and (x := re.search(r"(?:^|[.!?]\s+)The\s+((?:[a-z]+\s+)?[a-z]+)\b[^.!?]*$", c[:m.start()])) and set(x[1].split()) & _HAYVAN_ADI and re.search(r"\bits\b", x[0]):
+        return c
     c = _VERILEN_NEFES.sub(lambda m: f"{'lowering' if re.match(r'(?:exhaling|breathing|letting|releasing|blowing)', m[0], re.I) else 'lowers'} {onun} shoulders", c, count=1)
     # "He exhales, shoulders sinking" (havuzdaki çocuk, 209. tur): aynı omuz iki kez yazılıyordu
     return re.sub(r"\b(lower(?:s|ing)\s+(?:his|her)\s+shoulders),?\s+(?:and\s+)?(?:(?:his|her|the)\s+)?shoulders\s+(?:(?:finally|slowly|visibly)\s+)?(?:sink|drop|sag|slump|fall|loosen|relax|lower)(?:s|ing|ping|ging)?\b(?!\s+(?:against|onto|into))", r"\1", c, flags=re.I)
