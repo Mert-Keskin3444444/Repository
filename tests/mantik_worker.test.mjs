@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { ikisiKalir, kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1082,4 +1082,11 @@ test("sahnede işiyle anılan kahramanın işi bulunur; yanındakinin işi, tari
   assert.equal(kahramaninIsi("genç fırıncı", "A man in his 20s", ["He kneads the dough."]), "");
   // "The captain chair" eşyadır.
   assert.equal(kahramaninIsi("yaşlı kaptan", "A man in his 60s", ["He sits in the captain chair."]), "");
+});
+
+test("iki kişilik filmin çekimi üç kişi saymaz; gerçekten üç kişi varsa söz kalır (356. deneme)", () => {
+  const SON = "The boy kneels on the ground. Waist-up medium shot of all three of them, the boy embracing the dog on the path, 50mm lens.";
+  const kur = (prompt, ek = {}) => ikisiKalir({ karakter: "A 10-year-old boy with messy chestnut hair", ikinci: null, ucuncu: { ad: "the dog", tarif: "an old grey dog with matted fur" }, sahneler: [{ prompt }], ...ek }).sahneler[0].prompt;
+  assert.match(kur(SON), /shot of both of them, the boy embracing/);
+  for (const [prompt, ek] of [[SON, { ikinci: { ad: "the mother", tarif: "a woman in a blue coat" } }], [SON, { ucuncu: { ad: "the puppies", tarif: "two brown puppies with floppy ears" } }], [SON, { karakter: "Two brothers in matching red sweaters" }], [SON, { ucuncu: null }], ["An old man waits beside the boy and the dog, all three of them whole in the frame.", {}]]) assert.equal(kur(prompt, ek), prompt);
 });

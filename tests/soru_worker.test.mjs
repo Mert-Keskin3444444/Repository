@@ -530,3 +530,9 @@ test("genel \"düşer mi\" sorusu cevap alır, düşen ya da kaybolan eşya hik�
     ["metro neden yer altında", /1863/], ["ördekler neden sıra halinde yürür", /ilk gördüğü/], ["makarna neden şişer", /nişasta/], ["ayna nasıl yapılır", /gümüş/]]) assert.match(soruBilgisi(konu)?.cevap || "", cevap, konu);
   for (const konu of ["telefonu düştü", "cebinden düşen para", "çocuk düşer mi", "dolar düşer mi", "uçak düşüyor", "köpek neden ağlıyor", "ayna neden kırıldı", "mars'ın gökyüzü neden kırmızı"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
 });
+
+test("dünyanın çekirdeği küresel ısınma cevabı almaz, ayın öteki yüzü kayıp eşya sanılmaz; on bir yeni merak (77. paket)", () => {
+  for (const [konu, cevap] of [["dünya'nın çekirdeği neden sıcak", /çarpışan kayalardan/], ["dünya neden ısınıyor", /karbondioksit/], ["ay'ın öteki yüzü neden görünmez", /aynı yüzünü/], ["eyfel kulesi yazın neden uzar", /genleşir/], ["pisa kulesi neden yıkılmaz", /tabanının/], ["samuray kılıcı neden eğri", /kille/], ["kargalar insan yüzünü hatırlar mı", /maske/],
+    ["istanbul'un altında ne var", /sarnıcı/], ["en derin çukurda ne var", /Mariana/], ["fırtınanın gözünde ne olur", /rüzgâr neredeyse durur/], ["venüs bitkisi sineği nasıl yakalar", /iki kez değerse/], ["klavye neden karışık dizilmiş", /daktilo/], ["kurşun kalemde kurşun var mı", /grafit/], ["internet kabloları denizin altında mı", /bahçe hortumu/]]) assert.match(soruBilgisi(konu)?.cevap || "", cevap, konu);
+  for (const konu of ["fırtınanın gözündeki gemi", "istanbul'un altında kaybolan çocuk", "karga ile insan", "eyfel kulesinde evlenme teklifi", "samuray kılıcını gömüyor", "pisa kulesini iten turist", "masadaki elma neden çürük", "öteki çocuk neden ağlıyor"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+});
