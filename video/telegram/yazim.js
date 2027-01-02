@@ -23,14 +23,20 @@ const IKI_ANLAMLI = new Set("acıdan acım acın acıyla acıyorum ahir aksak ak
 const SIK_KOK = new Set(`${SIK} ${SADE}`.split(" ")), SADE_KOK = new Set(SADE.split(" "));
 let sozluk = null;
 const enCok = (x) => [...x].sort((a, b) => b[1] - a[1])[0][0];
-/** Kendi metinlerimizdeki sözcükler, harfleri katlanmış hâliyle sıralı; ilk gerektiğinde bir kez kurulur. */
-const kur = () => {
-  if (sozluk) return sozluk;
+/** Kendi metinlerimizdeki sözcükler, harfleri katlanmış hâliyle sıralı: [katlanmış, sayısı ya da okunuşları]. JSON yazısı döner: sözcük, içinden kesildiği beş milyon harflik metni bellekte tutmasın. */
+const sozcukler = () => {
   const metin = [sozlukMetni(), CAGLAR.map(([r, g, h]) => `${r.source || r} ${String(g).replace(/"[^"]*"/g, " ")} ${h || ""}`).join(" "), OZGUN_ADLAR(), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular])), JSON.stringify(HAMLELER), DOGA_ANLARI.join(" ")].join(" ");
   const say = new Map(`${SIK} ${SADE}`.split(" ").map((w) => [w, 40])), tam = new Map();
-  for (const w of metin.toLocaleLowerCase("tr").replace(/\\[a-z](?:\{[^}]*\})?/g, " ").match(/[a-zâçğıîöşüû]{2,}/g) || []) say.set(w, (say.get(w) || 0) + 1);
+  for (const [w] of metin.toLocaleLowerCase("tr").replace(/\\[a-z](?:\{[^}]*\})?/g, " ").matchAll(/[a-zâçğıîöşüû]{2,}/g)) say.set(w, (say.get(w) || 0) + 1);
   for (const [w, n] of say) if (!/[âîû]/.test(w)) { const k = katla(w), x = tam.get(k); if (x) x.set(w, n); else tam.set(k, new Map([[w, n]])); }
-  return (sozluk = { tam, sira: [...tam.keys()].sort() });
+  return JSON.stringify([...tam].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, x.size === 1 && x.has(k) ? x.get(k) : [...x]]));
+};
+const okunuslar = (k, x) => (x === undefined ? undefined : new Map(typeof x === "number" ? [[k, x]] : x)); // sözcüklerin çoğunun tek okunuşu vardır ("masa"): her birine ayrı Map 8 MB tutuyordu
+/** İlk gerektiğinde bir kez kurulur. */
+const kur = () => {
+  if (sozluk) return sozluk;
+  const yer = new Map(JSON.parse(sozcukler()));
+  return (sozluk = { tam: { has: (k) => yer.has(k), get: (k) => okunuslar(k, yer.get(k)) }, sira: [...yer.keys()] });
 };
 // "yagi..." ile başlayan sözcüklerin gerçek yazılışı: en çok geçen.
 const baslangic = (k) => {
