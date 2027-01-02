@@ -172,6 +172,8 @@ test("ne tutuyor: saat, tarz ve süre ancak yeterli video ve belirgin farkla sö
   const gecmis = videolar.map((v, i) => ({ videoId: v.id, tarz: i < 4 ? "anime" : "pixar", sure: 15 }));
   const t = neTutuyor(videolar, gecmis, simdi);
   assert.deepEqual([t.saat.ad, t.saat.kat, t.tarz.ad, t.sure], ["21", "3,4", "anime", null]);
+  const gece = videolar.map((v) => (v.ts % GUN === an(4, "21") % GUN ? { ...v, ts: v.ts + 1.8 * 3600000 } : v)).filter((v) => v.ts !== an(6, "20"));
+  assert.equal(neTutuyor([...gece, { ...video(20, 980, 0), ts: an(13, "23") }], gecmis, simdi).saat.ad, "23"); // günün son denemesi de bir saattir
   assert.equal(neTutuyor(videolar.slice(1), gecmis, simdi).saat, null); // üç videoyla karar verilmez
   assert.equal(neTutuyor(videolar, gecmis, an(12, 12)).saat, null); // izlenmesi oturmamış video sayılmaz
 });
