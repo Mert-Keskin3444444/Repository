@@ -3259,9 +3259,18 @@ def test_omuzdaki_kopegi_eller_tutar_tasma_ikinci_kopek_cizdirmez():
     film = (f"{_TASIYAN}{_TASINAN_KOPEK}{_KOPEGIN_TASMASI}He climbs the steep street. The dog lies across his shoulders, behind the neck, its legs hanging down over the chest, the leash held tight in his hand. Wide shot."
             f" ||| {_TASIYAN}He drinks water at the well. Wide shot.")
     ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
-    assert "both his hands holding them" in ilk and "leash" not in ilk, ilk
+    assert "He carries the dog on his own shoulders: its belly rests on the back of his neck" in ilk and "holds them with both hands" in ilk and "leash" not in ilk, ilk
+    assert "in its mouth" not in k_netlik.cizilir(film)          # "both his hands holding them" yazılışı "holding them in its mouth" oluyordu
     assert "labrador with cream fur, about half a meter tall" in ilk, ilk
     assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
+
+
+def test_botun_yazdigi_bacak_tutan_eller_iki_kez_yazilmaz():
+    """Bot "both his hands holding the dog's legs in front of his chest" yazar (#1181): tek taşıma cümlesi kalır, el sayısı bire düşmez."""
+    film = (f"{_TASIYAN}{_TASINAN_KOPEK}He climbs the slope, both his hands holding the dog's legs in front of his chest. The dog lies across his shoulders, behind the neck, its legs hanging down over the chest. Wide shot."
+            f" ||| {_TASIYAN}He drinks water at the well. Wide shot.")
+    ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
+    assert "He carries the dog on his own shoulders" in ilk and "holds them with both hands. He climbs the slope." in ilk and ilk.count("hands") == 1, ilk
 
 
 def test_annenin_yaninda_kopegi_tasiyan_adamdir():
@@ -3270,7 +3279,7 @@ def test_annenin_yaninda_kopegi_tasiyan_adamdir():
             f" ||| {_TASIYAN}He drinks water at the well. Wide shot.")
     ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
     assert "The man carries the dog on his own shoulders: its belly rests on the back of his neck" in ilk and "he holds them with both hands" in ilk, ilk
-    assert "The mother stands with both hands folded." in ilk, ilk
+    assert "both hands. The mother stands beside him with both hands folded and watches anxiously." in ilk and "pauses" not in ilk and ilk.count("mother") == 2, ilk          # "He pauses, while his mother watches ... The man carries ..." iki anne çizdirdi
     assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
 
 
@@ -3279,7 +3288,7 @@ def test_tasinan_kopegin_birakildigi_kare_birakma_anidir():
     film = (f"{_TASIYAN}{_TASINAN_KOPEK}{_KOPEGIN_TASMASI}He climbs the steep street with the dog on his back. Wide shot."
             f" ||| {_TASIYAN}{_TASINAN_KOPEK}{_TASIYANIN_ANNESI}{_KOPEGIN_TASMASI}He reaches the clinic doorway, lowers the dog gently onto the stone steps, then takes the mother's hand, the leash now slack, the dog standing close beside them. Wide shot.")
     son = k_netlik.omuzda_tasinan(film).split(" ||| ")[1]
-    assert "He reaches the clinic doorway, bends down and lowers the dog gently onto the stone steps with both arms around its body. The mother stands right beside them." in son, son
+    assert "At the clinic doorway, he crouches and sets the dog down gently onto the stone steps, both his arms still around its body. The mother stands right beside them." in son, son
     assert "leash" not in son and "takes the mother" not in son, son
     assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
 

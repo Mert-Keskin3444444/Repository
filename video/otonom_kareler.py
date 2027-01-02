@@ -783,7 +783,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = _SIGACAK.sub(r"very \1", metin)
     metin = _KADAR_IRI.sub(lambda m: f"{m[1]} {'thick' if re.match(r'finger|thumb', m[2], re.I) else 'big'} {m[2]}", metin)
     # "He lays the grapes in the cart as gently as an egg" (buz şarabı, 214. tur): arabaya yumurta çiziliyor; nasıl yaptığı kalır, benzetilen düşer
-    metin = re.sub(r"\bas\s+((?!(?:near|ear|dai|week|fami|on|like|far)ly\b)[a-z]+ly|still|quiet|silent|light|white|pale|red|black|cold)\s+as\s+(?:an?|the|his|her)\s+(?:(?!(?:and|while|as|but|before|in|on|at)\b)[\w-]+\s*){1,3}(?=[.,;!?]|\b(?:and|while|as|but|before|in|on|at)\b)",
+    metin = re.sub(r"\bas\s+((?!(?:near|ear|dai|week|fami|on|like|far)ly\b)[a-z]+ly|still|quiet|silent|light|white|pale|red|black|cold|heavy|warm|soft|hard|smooth|stiff|calm|flat|dry|thin)\s+as\s+(?:an?|the|his|her)\s+(?:(?!(?:and|while|as|but|before|in|on|at)\b)[\w-]+\s*){1,3}(?=[.,;!?]|\b(?:and|while|as|but|before|in|on|at)\b)",
                    lambda m: (m[1] if m[1].endswith("ly") else f"very {m[1]}") + (" " if metin[m.end():m.end() + 1].isalpha() else ""), metin)
 
     def olcu(m: re.Match) -> str:
