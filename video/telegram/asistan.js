@@ -31,10 +31,12 @@ import { kayitliSesler } from "./sesim.js";
 import { araOku, sessizAdi } from "./sessiz.js";
 import { gorselSozu } from "./ekran_yardim.js";
 import { defterim, defterMetni, isDurumu, onarimSozu } from "./onarim.js";
-import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
+import { parcala } from "./coklu_soz.js";
+import { devamSorusu, geriAlinacak, geriIsleri, yarimEmir } from "./devam_sozu.js";
+import { bilemedi, dersMetni, dersOku, ogren, ogrendigi } from "./ogren.js";
 import { ayarSozu } from "./ayar_sozu.js";
 import { dilekle, dilekNotu, dilekSozu } from "./dilek.js";
-import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, ONAY_BEKLER, raporIstegi, sozBaglami } from "./is_sozu.js";
+import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, konusulanVideo, ONAY_BEKLER, raporIstegi, sozBaglami } from "./is_sozu.js";
 import { selamsiz } from "./selam_sozu.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
 import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu, tamSoru } from "./gun_sorusu.js";
@@ -571,6 +573,7 @@ async function isDuzelt(o, id, alanlar) {
   return gonder(o, "✅ Tamam.");
 }
 
+const AYAR_ADI = { res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" };
 const AYARLAR = {
   yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "takvim", "manuel"], adlar: { manuel: { ad: "biten video senin onayını bekler" } } },
   kalite_kapisi: { ad: "Kalite Kapısı (kusurlu video sormadan yayınlanmaz)", komut: "/yayin_mod kapi", degerler: ["ac", "kapat"] },
@@ -586,7 +589,7 @@ const AYARLAR = {
   bakiye_uyarisi: { ad: "Bakiye uyarısı ($)", komut: "/uyari", degerler: ["1", "2", "5", "10", "kapat"] },
   // Yeni videoların ayarları panelle aynı tablodan gelir; panelde gizli olan burada da görünmez.
   sonu_basta: { ad: "Yeni videolarda sonu başta gösteren açılış", komut: "/video_ayar acilis", degerler: ["ac", "kapat"] },
-  ...Object.fromEntries(acikAyarlar().filter(([k]) => k !== "acilis").map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler), adlar: t.degerler }])),
+  ...Object.fromEntries(acikAyarlar().filter(([k]) => k !== "acilis").map(([k, t]) => [AYAR_ADI[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler), adlar: t.degerler }])),
 };
 const AC_KAPAT = Object.keys(AYARLAR).filter((k) => AYARLAR[k].degerler.join() === "ac,kapat");
 // Küçük model kapatılacak ayara "manuel", açılacağa "otomatik" yazabiliyor.
@@ -1019,6 +1022,16 @@ async function calistir(o, h) {
   return oldu ? { ok: true, satir: h.metin } : { ok: false, satir: kisa(nedeni(sonuc), 300) || "❌ İş tamamlanamadı." };
 }
 
+/** "Geri al" denirse yapılacak iş: yeni videoların ayarının şimdiki değeri, kapanan otopilot. Eski hâli bilinmeyen işte null. İş yapılmadan önce okunur. */
+const GERI_KAYDI = "asistan_geri", VIDEO_ALANI = Object.fromEntries(acikAyarlar().map(([k]) => [AYAR_ADI[k] || k, k]));
+async function tersi(o, v) {
+  if (v.is === "otopilot_kapat") return (await oku(o, "otopilot", null))?.acik ? { is: "otopilot", deger: "" } : null; // açması düğmesini bekler
+  const alan = v.is === "ayar" && VIDEO_ALANI[v.id];
+  if (!alan) return null;
+  const eski = String((await o.a.sihirbazAyar(o.env).catch(() => null))?.[alan] ?? "");
+  return AYARLAR[v.id].degerler.includes(eski) && eski !== String(v.deger) ? { is: "ayar", id: v.id, deger: eski } : null;
+}
+
 /** Botun senaryo işlevlerini bu işin süresi ve ayarlarıyla çalıştırır; ortak ayarlara dokunmaz. */
 const ozelAraclar = (o, v, bitis) => ({
   ...o.a,
@@ -1320,6 +1333,8 @@ function yakinEkran(metin, enAz = 1) {
 const sozdeki = (v) => (v.tekIs && v.yazi ? yakinEkran(v.yazi, 2) : "");
 
 // Hiçbir iş çalışmadan verilen "kapattım", "artık hatırlatmayacağım" sözü boştur.
+// Yanıtı yazıyla değil düğmeleriyle ekranında olan günlük sorular.
+const EKRANDAKI = ["onay", "baglanti", "yorumlar", "yeniBaslik"];
 const YAPTIM = /(?:ekle|sil|yayınla|başlat|durdur|aç|kapat|değiştir|ayarla|zamanla|kaydet|kaldır|gönder|hatırlat|çevir|hallet|yap|[iİ]ptal et|kur)(?:[dt][ıiuü]m|(?:m[ae])?y?[ae]ca[ğk][ıi]m|(?:m[ae])?y?ece[ğk]im)(?![a-zA-ZÀ-ɏ])/iu;
 
 /** Hesap sorusunun dayandığı sayılar (dusunme_yolu.js): kuyruktaki her iş kendi ayarındaki videoların ortalamasıyla sayılır. */
@@ -1417,11 +1432,11 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), tam = tamSoru(oz, Boolean(env.YANITLANAN) || sozBaglami(d, gecmis)), gunluk = env.YETKI || izleyen ? "" : gunSorusu(tam) || (d.u && !env.YANITLANAN ? ciplakSoru(oz) : "");
+  const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), devam = env.YANITLANAN ? "" : devamSorusu(oz, gecmis), tam = devam ? tamSoru(devam) : tamSoru(oz, Boolean(env.YANITLANAN) || sozBaglami(d, gecmis)), gunluk = env.YETKI || izleyen ? "" : ((t) => (t === "ayarHali" && konusulanVideo(d, gecmis) ? "" : t))(gunSorusu(tam)) || (d.u && !env.YANITLANAN ? ciplakSoru(oz) : "");
   const tur_ = turleri(metin); let bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler).filter((x) => x.puan >= KESIN || !disFiyat(metin));
   const acEmri = /(?<![a-zA-ZÀ-ɏ])(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
   const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum || gunluk) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
-  if (gunluk && !["onay", "baglanti", "yorumlar", "yeniBaslik"].includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, tam, hesapV)));
+  if (gunluk && !EKRANDAKI.includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, tam, hesapV)));
   const cikan = [...kayitta, ...(tur_.hesap && !gunluk && !env.YETKI ? hesaplar(metin, hesapV) : [])];
   // "Pod kapandı mı" söz defterinde pod ekranına da benziyor; sorduğunun yanıtı tek cümledir, ekran ancak "aç, göster" derse açılır.
   const yalnizSoru = !(tur_.durum === "pod" || izleyen ? acEmri : ekranAcar()) && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t] && !(t === "kanal" && izleyen && !izleyen.fikir));
@@ -1432,7 +1447,17 @@ export async function asistanYanitla(o, yazi) {
   const sonYanit = gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text, kodu = env.YETKI || gunluk || izleyen ? "" : kodTuru(metin) || (kodDevami(metin, sonYanit) ? "devam" : "");
   // Sayısı kayıtta olan soru ("kaç para gitti") ekran açmaz; önünde konu listesi dururken ya da sayısı okunmuşken "video yap" rastgele video değildir.
   const sozdenIs = (r) => ((v) => ((v?.is === "ekran" && (gunluk || izleyen)) || (["video_ekle", "seri_uretim"].includes(v?.is) && (onerilen || konusuz)) ? null : r))(r?.isler?.[0]);
-  const kisaIs = env.YETKI ? null : konuSecimi(oz, onerilen) || (env.YANITLANAN ? null : isSozu(d, oz, gecmis) || (await duzelme(d, oz, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, oz, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(oz, async () => (await panelAyari(o)).rapor)) || sozdenIs(ayarSozu(d, oz, gecmis, ogrendi.dersler)));
+  // "Altyazıyı kapat müziği de kapat", "bakiye kaç kuyrukta ne var": her parçayı kod tek başına anlıyorsa hepsi sırayla yapılır.
+  const parcalari = () => ((l) => l && { parcalar: l })(parcala(oz, (x) => {
+    const sorulan = tamSoru(x), soru = gunSorusu(sorulan), is = soru ? null : isSozu(d, x, gecmis) || sozdenIs(ayarSozu(d, x, gecmis, ogrendi.dersler));
+    if (soru) return !EKRANDAKI.includes(soru) && (soru !== "birVideo" || /video/i.test(x)) && { soru, sorulan }; // "sırada ne var ne zaman biter" kuyruğun bitişini sorar
+    // Görülen kusur ve "önce bana sor" bütün cümleyle anlaşılır, parçasıyla değil.
+    return is && Object.keys(is).every((k) => ["isler", "yanit", "ekran"].includes(k)) && !/^\/(?:kusur|yayin_mod)/.test(is.ekran || "") ? is : null;
+  }));
+  // "Müzik açık mı"nın ardından "kapat": az önceki söz konuyu zaten söylüyor. Düğme bekleyen ya da bota sorulmuş bir şey varsa söz onundur.
+  const tamamlanan = () => gunluk || izleyen || onerilen || /\?\s*$/.test(sonYanit || "") || String(sonYanit).includes(ONAY_BEKLER) ? null : yarimEmir(oz, gecmis).reduce((r, x) => r || ayarSozu(d, x, [], ogrendi.dersler), null);
+  const yalin = !env.YANITLANAN && !onerilen && !sozBaglami(d, gecmis); // söz tek başına ne istediğini söylüyor
+  const kisaIs = env.YETKI ? null : konuSecimi(oz, onerilen) || (env.YANITLANAN ? null : (geriAlinacak(oz) && geriIsleri(await oku(o, GERI_KAYDI, null), gecmis)) || isSozu(d, oz, gecmis) || (await duzelme(d, oz, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, oz, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(oz, async () => (await panelAyari(o)).rapor)) || sozdenIs(ayarSozu(d, oz, gecmis, ogrendi.dersler)) || (yalin ? sozdenIs(ogrendigi(ogrendi, oz)) : null) || tamamlanan() || (gunluk || izleyen || onerilen || dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi) }, oz) ? null : parcalari()));
   const secilir = !env.YETKI && !kisaIs && !kodu && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
   // Dünyayı soran mesajda ("iPhone kaç para", "maç kaç kaç") aramayı kod yapar: küçük model aramadan fiyat uyduruyordu.
   // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).
@@ -1462,7 +1487,7 @@ export async function asistanYanitla(o, yazi) {
   let yarimEkran = ""; // düğmesi bulunamayan ekran: Mert boş dönmesin, kendisi görsün
   let uyarilan = ""; // düzeltilmesi istenen yanıt; ikinci yanıt gelmezse elde kalan odur
   let neden = ""; // takıldıysa nedeni (ogren.js)
-  const yapilan = [];
+  const yapilan = [], geriler = []; // geriler: bu mesajda değişen ayarların eski hâli
   const soruMu = Boolean(bilgi || tur_.kod || (tur_.anlatim && metin.length < 60)) && !(bilgi && VIDEO_EMRI.test(metin));
   const bosMu = (cevap) => YAPTIM.test(cevap) || (sonHata.length > 0 && YAPILDI.test(cevap));
   const sozunuYaz = (cevap) => void satirlar.push(cevap, ...(bosMu(cevap) ? ["\nℹ️ Bu mesajda bir işlem çalıştırmadım. İş yapmamı istiyorsan ne yapacağımı açıkça yaz."] : []));
@@ -1500,7 +1525,7 @@ export async function asistanYanitla(o, yazi) {
       if (!env.YANITLANAN) v.id = hangiVideo(d, v, metin, gecmis); // küçük model "son video" deyince listenin altındaki en eskisini seçiyor
       for (const x of ["konu", "metin"]) if (v[x]) v[x] = ornekSoz(v.is, v[x], metin);
       if (IS_DEGISTIREN.test(v.is)) v.id = isKimligi(d, v.id);
-      if (yayin && [...SAATLI, "zamanla"].includes(v.is)) {
+      if (yayin && !v.kesin && [...SAATLI, "zamanla"].includes(v.is)) { // kesin: saati ayar_sozu.js okudu, "saat 8 de yayınla" bugün 20:00'dir
         // Birkaç videoya tek saat verildiyse aynı anda değil, birer saat arayla çıkarlar.
         const an = saatli ? saatler[yayinSira++] : yayin + 3600000 * yayinSira++;
         Object.assign(v, { yayin_ani: an, yayinNotu: `\n🗓 ${gunluSaat(an)} ${d.mod === "manuel" ? "için hazırlanacak: bitince o saatin düğmesini gönderirim" : "yayınlanacak, o zamana kadar gizli kalır"}.` });
@@ -1539,7 +1564,11 @@ export async function asistanYanitla(o, yazi) {
         const komut = h.onay && h.komut ? h.komut : `/asistan_yap ${await sakla(o, h.uzun || v)}`;
         onaylar.push({ text: h.onay || `✅ Yap: ${kisa(h.metin, 40)}`, callback_data: komut });
       } else if (h.uzun) uzunlar.push({ v: h.uzun, metin: h.metin });
-      else satirlar.push((await calistir(o, h)).satir);
+      else {
+        const geri = await tersi(o, v), r = await calistir(o, h);
+        satirlar.push(r.satir);
+        if (r.ok && geri) geriler.push({ satir: r.satir, geri });
+      }
     }
     if (liste.length > IS_SINIRI) satirlar.push(`ℹ️ Bir mesajda en çok ${IS_SINIRI} iş alıyorum; kalan ${liste.length - IS_SINIRI} işi yeniden yaz.`);
     if (olan) satirlar.push(...hatalar.map((x) => `⚠️ ${x}`));
@@ -1555,7 +1584,7 @@ export async function asistanYanitla(o, yazi) {
     else await yap([{ is: "yukle_tekrar", id: takilan.id }]);
     bitti = true;
   } else if (kisaIs) {
-    const { yanit = "", not = "", isler = [], ekran = "", sil, kayit } = kisaIs, duzelir = !kayit || (await bul(o, kayit));
+    const { yanit = "", not = "", isler = [], ekran = "", sil, kayit, parcalar: istekler = [] } = kisaIs, duzelir = !kayit || (await bul(o, kayit));
     if (yanit) satirlar.push([yanit, kayit && (duzelir ? kisaIs.sec : kisaIs.bastan)].filter(Boolean).join(" "));
     if (ekran) ekranlar.push(duzelir ? ekran : `/kayit ${kayit}`);
     if (sil === null) satirlar.push("YouTube'a yüklenmiş bir videon yok, silinecek bir şey de yok.");
@@ -1567,6 +1596,12 @@ export async function asistanYanitla(o, yazi) {
     }
     const hatalar = isler.length ? await yap(isler) : [];
     satirlar.push(...hatalar, not);
+    const veri = istekler.some((x) => x.soru) && { ...hesapV, ...(await hesapVerisi(o, d)) };
+    for (const x of istekler) {
+      if (x.soru) satirlar.push((await gunCevabi(o, x.soru, x.sorulan, veri)).join(" "));
+      else satirlar.push(x.yanit, ...(x.isler ? await yap(x.isler) : []));
+      if (x.ekran) ekranlar.push(x.ekran);
+    }
     bitti = true;
   } else if (konusuz) {
     await yap(Array.from({ length: konusuz }, () => ({ is: "video_ekle" }))); // konuyu senaryo yazarı seçer, "hangi konu" diye sorulmaz
@@ -1691,9 +1726,10 @@ export async function asistanYanitla(o, yazi) {
     const kisi = { id: o.chatId };
     if (!a.SENARYO_YAZAN.test(e) || !(await a.yazaraVer(env, e, { message: { text: e, from: kisi, chat: kisi } }))) await a.runCommand(e, env, o.chatId, null);
   }
+  if (geriler.length) await yaz(o, GERI_KAYDI, { ts: Date.now(), satir: geriler.at(-1).satir, isler: geriler.map((x) => x.geri).reverse() }).catch(() => {});
   const not = [yanit, onaylar.length ? ONAY_BEKLER : "", ekranlar.length ? `(ekran açıldı: ${ekranlar.join(", ")})` : ""].filter(Boolean).join("\n");
   await sohbeteYaz(not);
-  if (!env.YETKI) await ogren(o, { metin, neden, isler: yapilan, onceki: gecmis.findLast((m) => m.role === "user" && basla - m.ts < 600000)?.parts?.[0]?.text }).catch(() => {});
+  if (!env.YETKI) await ogren(o, { metin, neden, isler: yapilan, tek: yalin && !kisaIs, onceki: gecmis.findLast((m) => m.role === "user" && basla - m.ts < 600000)?.parts?.[0]?.text }).catch(() => {});
   if (hemen && !(await a.yazaraVer(env, `asistan:${hemen.v.kimlik || yeniKimlik()}:${hemen.v.surum || 0}`, { asistan: hemen.v }))) await uzunIs(o, hemen.v, OMUR_MS - (Date.now() - basla));
   return true;
 }

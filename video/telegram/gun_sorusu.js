@@ -3,6 +3,7 @@
  * "son video kaç izlendi", "son videonun linkini at", "onay bekleyen var mı", "son videoda ne kusur vardı", "otopilot açık mı", "pod niye açılmadı". Küçük model bunlara tahmin ya da başka bilgi yazıyordu; cümleyi artık kod kurar.
  * Soru dar okunur: cümledeki her söz o sorunun sözlerinden olmalı. Böylece hikâye cümlesi, iş emri ve başka nesne sorusu buraya düşmez.
  */
+import { VIDEO_AYAR } from "./ayar.js";
 import { durumlar, hesaplar } from "./dusunme_yolu.js";
 import { fikirleriOku } from "./fikir.js";
 import { kaliteNotu, KUSURLAR } from "./inceleme.js";
@@ -42,7 +43,13 @@ const ONARDI = "(?:duzelttin|onardin|tamir ettin|cozdun|duzeltmissin|onarmissin)
 const HEDEF = /(?:^| )(\d{2,7}|\d{1,3} bin|bin) abone(?:ye|yi)? (?:.* )?(?:olur|oluruz|olacak|olacagiz|ulasir|ulasiriz|geliriz|geceriz|gecer|kaldi|kalmis|var)(?: |$)/;
 const YAPIM = "(?:tut|cik|sur|bit|patl)[iu]yo?r?|(?:tut|cik|sur|bit)(?:ar|er)|surecek|surcek|para|dolar|maliyet(?:i)?|mal oluyo?r?|yapiliyo?r?|uretiliyo?r?|hazir oluyo?r?|(?:yaz|yak|harc)[iu]yo(?:r(?:uz|sun)?|z)?";
 const YETER = "(?:yap|cikar(?:t)?|uret|cek)(?:ar|abil|ebil)?(?:ir|iyor?)?(?:iz|im|uz|um|z|m)?|cikar|yeter|olur|eder|cikiyo?r?|yapabilir(?:iz|im)|cekebilir(?:iz|im)|uretebilir(?:iz|im)|uretir(?:iz|im)";
+// "Müzik açık mı", "altyazı nasıl şu an", "süre kaç": yeni videoların şimdiki ayarı. [Mert'in sözü, ayarın adı, panelde yazan adı]
+const AYARI = [["muzik|muzigi", "muzik"], ["alt ?yazi(?:lar)?(?:si)?", "altyazi"], ["(?:video(?:nun|larin)? )?suresi|sure|(?:video(?:lar)? )?kac saniye(?:lik)?", "sure"], ["kalite(?:si)?|cozunurluk|cozunurlugu", "res"], ["anlatici(?:nin sesi)?|anlatan|okuyan", "anlatici"]];
+// "Akşamki video hazır mı", "15 teki video noldu": o vakitte biten video ve günün kalan denemesi kayıtta. Saatler günün başından sayılır, 24'ten sonrası ertesi gündür.
+const VAKTI = [["sabah", 4, 13, "sabah"], ["ogle", 11, 19, "öğlen"], ["aksam", 17, 28, "akşam"], ["gece", 20, 30, "gece"]], VIDEOSU = "video(?:su|sunu|nun|yu|m|muz)?";
+const VAKIT_SOZU = "(?:bu )?(?:sabah|oglen?|aksam|gece)(?:ki)?|(?:saat )?\\d{1,2}(?: 00)? ?[dt][ae](?:ki)?|(?:saat )?\\d{1,2}(?: 00)?(?= videosu)", VAKIT_HALI = "(?:cikti|hazir|bitti|yuklendi|yayinlandi|yayinda|basladi|geldi|oldu|uretildi) ?m[iu]|(?:cikmadi|bitmedi|gelmedi) ?m[iu]|noldu|ne oldu|ne durumda|nasil(?: oldu| olmus| cikti| cikmis)?|nerde|nerede|ne alemde";
 const TURLER = {
+  ayarHali: (x) => AYARI.some(([k]) => soz(k).test(x) && yalniz(k, "(?:acik|kapali|var|yok) ?m[iu]|nasil|ne(?: durumda)?|hangisi|kac|su an(?:da|ki)?|simdi(?:ki)?|ayarli|yeni videolar(?:da|in)?|videolar(?:da|in)?|secili|ayari|olarak|duruyo?r?").test(x) && /(?:^| )(?:nasil|ne|hangisi|kac|m[iu]|(?:acik|kapali|var|yok)m[iu])(?= |$)/.test(x)),
   adet: (x) => soz(DONEM).test(x) && soz(VIDEO).test(x) && soz(CIKTI).test(x) && /(?:^| )kac|m[iu](?: |$)/u.test(x) &&
     yalniz(DONEM, VIDEO, CIKTI, "kac", "mi|mu", "hic", "youtubea?|kanala").test(x),
   // "Bu ay kaç dolar gider", "günde ne kadar yakıyoruz": harcanan değil, bu hızla gidecek olan sorulur.
@@ -111,6 +118,7 @@ const TURLER = {
   hataOldu: (x) => soz(DONEM).test(x) && soz("hata(?:lar)?|sorun|ariza|aksilik").test(x) && yalniz(DONEM, "hata(?:lar)?|sorun|ariza|aksilik", "kac|ne|hangi|hic", "(?:var|vardi|oldu|olmus|cikti|cikmis|yasandi)(?: ?m[iu](?:ydi|ydu)?)?", "bot(?:ta|un)?|sen(?:de|in)?|uretim(?:de)?").test(x),
   kacGun: (x) => soz(PARA).test(x) && x.length < 50 && (soz("(?:ne kadar|kac) (?:paramiz|param|bakiyem|bakiyemiz|kredim)").test(x) && yalniz("ne kadar|kac", PARA, "var|kaldi|kalmis|simdi|su anda").test(x) || soz("yukleme(?:m|miz|k)|yukleyeyim").test(x) && yalniz(PARA, "yukleme(?:m|miz|k)|yukleyeyim", "lazim|gerek|gerekiyo?r?|sart", "m[iu]|ne zaman|daha").test(x)) ||
     soz(PARA).test(x) && soz("kac gun(?:luk)?|ne zaman").test(x) && yalniz(PARA, "kac gun(?:luk)?|ne zaman|daha|bu|kalan|elimizdeki|elimdeki|runpod(?:da|daki)?|boyle giderse", "kaldi|kalmis|var|yeter|yetiyo?r?|gider|dayanir|idare eder|biter|bitiyo?r?|bitecek").test(x),
+  vakitli: (x) => soz(VIDEOSU).test(x) && soz(VAKIT_SOZU).test(x) && soz(VAKIT_HALI).test(x) && yalniz(VAKIT_SOZU, VIDEOSU, VAKIT_HALI, "bugun(?:ku)?|dun(?:ku)?|hala|daha|deneme").test(x),
   kanalAdi: (x) => soz("kanal(?:in|im|imin|imiz|imizin)?").test(x) && soz(`${KANAL_ADI}|${ADRES}`).test(x) && yalniz("kanal(?:in|im|imin|imiz|imizin)?|youtube", KANAL_ADI, ADRES, "ne|neydi|nedir|at|atsana|ver|versene|yolla|yollasana|gonder|gondersene|nerede|lazim|var mi").test(x),
   ...VIDEO_TURLERI,
 };
@@ -159,6 +167,15 @@ async function denemelerCumlesi(o, metin, gecmis, d, uretilen, simdi) {
     l.some((k) => k.durum !== "hata") && "Kusurları için: /inceleme",
   ];
 }
+async function vakitliCumlesi(o, metin, gecmis, uretilen, simdi) {
+  const x = sade(metin), dun = soz("dun(?:ku)?").test(x), s = Number(x.match(/\d{1,2}/)?.[0] ?? NaN), saat = s < 8 ? s + 12 : s; // "3 teki" öğleden sonradır
+  const [, bas, bit, vakti] = Number.isNaN(s) ? VAKTI.find(([k]) => x.includes(k)) : ["", saat, saat + 5, `saat ${saat}.00'dan sonra`];
+  const geri = dun || (bas > 12 && Number(gunSaati(simdi).slice(0, 2)) < 5), gunBasi = Date.parse(`${gun(simdi - (geri ? GUN_MS : 0))}T00:00:00+03:00`), adi = `${geri ? "Dün" : "Bugün"} ${vakti}`; // gece yarısından sonra "akşamki" dünkü akşamdır
+  const l = gecmis.filter((k) => k.ts >= gunBasi + bas * 3600000 && k.ts < gunBasi + bit * 3600000), deneme = geri ? [] : await denemeCumlesi(o, simdi), siradaki = deneme.find((c) => /^Sıradaki deneme|^Bugünün deneme/.test(c)) || deneme[0];
+  if (l.length) return [`${adi} ${l.length > 1 ? `${l.length} video sonuçlandı: ` : ""}${l.slice(0, 4).map((k) => `${ad(k.baslik)} ${k.durum === "hata" ? "üretilemedi" : HAL[k.durum] || "kaydı eksik"} (${tarih(k.ts).slice(-5)})`).join(", ")}.`, uretilen && !geri && `Şu an ${ad(uretilen.ad)} üretiliyor, %${uretilen.yuzde} bitti.`, l.some((k) => k.durum !== "hata") && "Kusurları için: /inceleme"];
+  const erken = simdi < gunBasi + bas * 3600000;
+  return [erken ? `Daha vakti gelmedi, şu an ${gunSaati(simdi)}.` : `${adi} biten video yok.`, uretilen && !geri && `Şu an ${ad(uretilen.ad)} üretiliyor, %${uretilen.yuzde} bitti.`, siradaki, !erken && deneme.find((c) => /^Bugün deneme için/.test(c))];
+}
 /** Kaç işi bitirdiği: dönem söylenmediyse defterin tamamı. Mert'in istediği ekler hata sayılmaz. */
 async function onarimSayisiCumlesi(o, metin, d) {
   const donemli = soz(DONEM).test(sade(metin)), l = (await defterim(o.env).catch(() => [])).filter((k) => !donemli || icinde(d)(gun(k.degisti || k.son))), sayi = (durum) => l.filter((k) => k.durum === durum).length, n = sayi("onarildi"), ek = sayi("eklendi"), kalan = l.filter(yapamadi).length;
@@ -185,9 +202,9 @@ async function anahtarSuresiCumlesi(o, simdi) {
 
 /** Bu söz geçmiyorsa o türün desenleri hiç kurulmaz: bot yeni açıldığında gelen ilk mesaj 7 ms daha hafif olur. */
 const GEREK = {
-  denemeler: /deneme/, herSey: /her ?sey|sikinti|sorun|problem|aksilik|sistem|bot/, kendiHali: /kod|sende|bot|kendin|takildig|cozemedig|yapamadig|yerin|duzelttig|onardig|cozdug/, anahtarSuresi: /anahtar/, yeniBaslik: /bas(?:lik|lig)/, yorumlar: /yorum/,
+  denemeler: /deneme/, vakitli: /sabah|ogle|aksam|gece|\d/, herSey: /her ?sey|sikinti|sorun|problem|aksilik|sistem|bot/, kendiHali: /kod|sende|bot|kendin|takildig|cozemedig|yapamadig|yerin|duzelttig|onardig|cozdug/, anahtarSuresi: /anahtar/, yeniBaslik: /bas(?:lik|lig)/, yorumlar: /yorum/,
   hafta: /hafta/, suan: /(?:bos|mesgul|musait) ?m|su ?an|simdi|kac|ne kadar|sahne|parca|asama/, hataOldu: /hata|sorun|ariza|aksilik/, kacGun: /para|bakiye|kredi/, paraNeden: /para|bakiye|kredi/, kurulu: /pod|vds|otopilot|uretim/, podSon: /pod|vds/, onarimSayisi: /kac|kendin/, gidecek: /kac|ne kadar/, podHali: /^pod/, birVideo: /kac|ne kadar/, kacVideo: /kac/, kusurlar: /video(?:lar|da|nun)/, kanalAdi: /kanal/, yapilanlar: /konu|videolar/, taslak: /taslak|yarim|yarida/, yedek: /yede[kg]/, kusur: /son .*video/, deneme: /deneme/,
-  otopilot: /otopilot/, onay: /onay/, kanal: /abone|izlen/,
+  ayarHali: /muzi[kg]|yazi|sure|saniye|kalite|cozunurl|anlat|okuyan/, otopilot: /otopilot/, onay: /onay/, kanal: /abone|izlen/,
 };
 /** Başlığı yenilenecek video: söylenen dönemde YouTube'a yüklenmiş en son video. */
 export function basligiYenilenecek(gecmis, metin, simdi = Date.now()) {
@@ -204,6 +221,10 @@ export function gunSorusu(metin) {
 
 /** Mert'in yarım bıraktığı soru → tam hâli. "Yüklendi mi" son videoyu, "noldu ya" genel durumu sorar. Yalnız bütün söz buysa çevrilir; az önce bir şey konuşulduysa (baglam) onu sorar, yalnız sonu 1 olanlar her yerde aynı şeyi sorar. */
 const YARIM = [
+  ["(?:bugun )?kac (?:tane )?(?:video )?(?:attin|yukledin|yaptin|cikardin)(?: bugun)?", "bugün kaç video attın"], ["(?:bi |bir )?(?:sonraki|siradaki)(?: video)? (?:ne zaman|kacta)", "bugün ne çıkacak", 1],
+  ["(?:neyi|ne) bekliyo(?:n|sun|rsun)|uyuyo ?m[iu] ?s[iu]n|calisiyo ?m[iu] ?s[iu]n|su an ne ?ap(?:tin|iyo(?:n|sun|rsun))|(?:niye|neden) durdu[nk]?|takildi[nk]? ?m[iu]|(?:hala )?bitmedi ?m[iu](?: hala)?|cok uzun surdu", "ne durumdayız"],
+  ["(?:en )?son hata(?:n|niz)? (?:neydi|ne|nedir)|(?:niye|neden) hata verd(?:i|in)", "bugün ne hata oldu"], ["yeni ne(?:ler)? yaptin", "en son ne yaptın", 1],
+  ["(?:son )?videoyu (?:at|yolla|gonder)(?:sana|sene)? (?:buraya|bana)|youtube linki(?:ni)?(?: (?:at|ver)(?:sene|sana)?)?|(?:son )?videoyu goster(?:sene)?|(?:videoyu )?indirmek istiyorum", "son videonun linki"], ["hangi(?:si| video(?:muz|lar)?) patla(?:di|mis)|patlayan (?:video )?var ?m[iu]", "en çok izlenen video hangisi", 1],
   ["(?:video |videoyu |youtube ?[ae]? )?(?:yuklendi|yukledin|attin|yayinladin|yayinlandi|paylastin) ?m[iu]", "son video yüklendi mi"],
   ["(?:youtube ?[ae]? )?(?:videoyu |video )?(?:niye|neden) (?:yuklemedin|atmadin|paylasmadin|yayinlamadin)", "son video ne durumda"],
   ["(?:video )?kac (?:kisi )?(?:izlendi|izledi|izlenmis|izlenme (?:aldi|almis|var))", "son video kaç izlendi"], ["bugun kac (?:izlendi[mk]?|kisi izledi)", "bugün kaç izlenme geldi"],
@@ -215,7 +236,9 @@ const YARIM = [
   ["(?:acik|calisan|bosa calisan|bosa yanan) (?:bi |bir )?(?:pod|vds|makine|sunucu|sey) (?:var|kaldi) ?m[iu]|(?:pod|vds|makine|sunucu)(?:lar)? acik (?:di ?mi|degil mi)", "pod açık mı", 1], ["(?:pod|vds|makine|sunucu)(?:lar)? (?:kapali|kapandi) (?:di ?mi|degil mi)", "pod kapalı mı", 1],
   ["(?:cepte|kasada|cuzdanda) (?:ne(?: kadar)?|kac (?:para|dolar)) (?:var|kaldi)|ne kadar kaldi (?:para|bakiye)(?:m|miz)|(?:para|bakiye)(?:m|miz) ne kadar(?: kaldi)?|(?:elimdeki|elimizdeki|bu) para ne kadar", "ne kadar param var", 1],
   ["(?:elimdeki|elimizdeki|bu|kalan) para(?:yla)? (?:neye yeter|ne yapilir)|para(?:m|miz) kac video(?:ya)? (?:yeter|eder|cikarir)|kac (?:tane |video )?daha (?:cekeri[mz]|yapari[mz]|ureti?ri[mz]|cikar)", "bu parayla kaç video çıkar", 1],
-  ["kac (?:is|tane|video) (?:bekliyo?r?|kaldi sirada|kaldi kuyrukta)|bekleyen (?:is|video) var ?m[iu]|sirada kim var", "sıradaki video ne", 1], ["gelisme(?:ler)? (?:var ?m[iu]|ne)|(?:isler|uretimler) nasil(?: gidiyo?r?)?|nasil gidiyo?r? isler", "ne durumdayız", 1], ["video(?:ya|lara)? (?:ne oldu|noldu)|(?:ne oldu|noldu) video(?:ya|lara)", "ne durumdayız"],
+  ["kuyruk(?:taki(?:ler|lerin)?|tekiler|un)?(?: (?:is(?:ler|lerin)?|video(?:lar|larin)?|hepsi|tamami|toplam))* (?:(?:kac para|ne kadar|kac dolar) ?(?:tutar|eder|yazar|tutuyo?r?)?|(?:ne zaman|kacta) (?:biter|bitiyo?r?|bitecek)|(?:ne kadar|kac dakika|kac saat) (?:surer|suruyo?r?|surecek))", "bi video kaç para", 1],
+  ["(?:bakiye|param|para) (?:kac|ne kadar|ne durumda)", "ne kadar param var", 1],
+  ["kac (?:is|tane|video) (?:var )?(?:kuyrukta|sirada)|(?:kuyrukta|sirada) kac (?:is|tane|video) (?:var|kaldi)|kac (?:is|tane|video) (?:bekliyo?r?|kaldi sirada|kaldi kuyrukta)|bekleyen (?:is|video) var ?m[iu]|sirada kim var", "sıradaki video ne", 1], ["gelisme(?:ler)? (?:var ?m[iu]|ne)|(?:isler|uretimler) nasil(?: gidiyo?r?)?|nasil gidiyo?r? isler", "ne durumdayız", 1], ["video(?:ya|lara)? (?:ne oldu|noldu)|(?:ne oldu|noldu) video(?:ya|lara)", "ne durumdayız"],
   ["ne kadar kaldi|yuzde kac(?:ta)?|(?:daha )?cok var ?m[iu]|kac (?:dakika|dk|dakka)(?:si)? kaldi|uretim nasil gidiyo?r?|kacta biter video", "bitmesine ne kadar kaldı"], ["bitti ?m[iu](?: video)?|(?:video )?hazir ?m[iu](?: video)?", "video bitti mi"],
   ["(?:en )?son video(?:muz|m|yu|nun)? (?:sence )?(?:nasil (?:olmus|cikmis|oldu|cikti)|(?:guzel|iyi|kotu) ?m[iu](?: olmus| cikmis)?|(?:guzel|iyi|kotu) (?:olmus|cikmis|oldu) ?m[iu]|kac puan(?: aldi| almis| verdin)?|puani (?:kac|ne)|begendin ?m[iu])(?: sence)?", "son videoda kusur var mı", 1],
   ["(?:sence )?(?:nasil (?:olmus|cikmis)|(?:guzel|iyi|kotu) ?m[iu](?: olmus| cikmis)?|(?:guzel|iyi|kotu) (?:olmus|cikmis) ?m[iu]|kac puan (?:aldi|almis|verdin)|begendin ?m[iu])(?: sence)?|icime sinmedi sen ne ders?in", "son videoda kusur var mı"],
@@ -231,7 +254,7 @@ const YARIM = [
   ["kanal(?:in)?(?: baglantisi)? (?:dustu|koptu|kopmus|gitti|bagli) ?m[iu]|(?:kanal )?baglanti(?:si|miz)? (?:koptu|dustu|gitti) ?m[iu]", "youtube bağlantısı koptu mu", 1],
   ["bot (?:bozuldu|bozuk|bozulmus|coktu|cokmus|calismiyo?r?)(?: ?mu)?|(?:bot |sen )?(?:(?:bozuldun|bozulmussun|coktun|cokmussun)(?: ?mu)?|bozuk ?musun|calismiyo(?:n|sun|rsun)|(?:niye|neden) (?:calismiyo(?:n|sun|rsun)|bozuldun))", "her şey yolunda mı", 1],
 ].map(([k, tam, her]) => [new RegExp(`^(?:${k})$`, "u"), tam, her]);
-const YARIM_ISI = /masraf|acik|kapali|bosa|sey var|elim|bekle|gelisme|isler|yuzde|cok var|guzel|iyi|kotu|puan|begendin|sinmedi|cepte|kasada|cuzdan|yorum|hazir|bit|ne kadar|kac|rapor|nasil|hangi|bugun|aksam|yarin|insta|tik ?tok|kanal|baglanti|kuyru|sirada|yukle|yayin|paylas|at(?:tin|madin)|izle|para|bakiye|kapandi|video|nerde|oldu|oluyo|yazmadin|haber|ses|boz|cok(?:tu|mus)|calismiyo|cevap/, SUS = /(?:^| )(?:ya+|la|lan|be|abi|kanka|hocam|peki|acaba|galiba|heralde|herhalde|hala|daha|artik|simdi|hadi|bana)(?= |$)/g;
+const YARIM_ISI = /bekli|uyuyo|durdu|takildi|surdu|sonraki|siradaki|hata|link|goster|indir|patla|napi|naptin|yaptin|masraf|acik|kapali|bosa|sey var|elim|bekle|gelisme|isler|yuzde|cok var|guzel|iyi|kotu|puan|begendin|sinmedi|cepte|kasada|cuzdan|yorum|hazir|bit|ne kadar|kac|rapor|nasil|hangi|bugun|aksam|yarin|insta|tik ?tok|kanal|baglanti|kuyru|sirada|yukle|yayin|paylas|at(?:tin|madin)|izle|para|bakiye|kapandi|video|nerde|oldu|oluyo|yazmadin|haber|ses|boz|cok(?:tu|mus)|calismiyo|cevap/, SUS = /(?:^| )(?:ya+|la|lan|be|abi|kanka|hocam|peki|acaba|galiba|heralde|herhalde|hala|daha|artik|simdi|hadi|bana)(?= |$)/g;
 /** Kısaltılmış ya da harfi eksik soru ("kç izlendi", "bakye ne zmn biter") olduğu gibi tanınmıyorsa açılmış hâliyle aranır. */
 export function tamSoru(metin, baglam) {
   const tam = yarimdan(metin, baglam), acik = tam === metin && metin.length < 80 ? yaziyiAc(metin) : "";
@@ -494,22 +517,30 @@ async function haftaCumlesi(o, gecmis, simdi) {
 const bekle = (is) => Promise.race([is, new Promise((ok) => setTimeout(ok, BEKLEME_MS, [SUSTU]))]);
 
 /** Sorunun yanıtı olan cümleler. uretilen: şu an üretilenin { ad, yuzde } bilgisi. */
+async function ayarHaliCumlesi(o, metin) {
+  const x = sade(metin), [, alan] = AYARI.find(([k]) => soz(k).test(x)) || [], ayar = alan && (await o.a.sihirbazAyar(o.env).catch(() => null)), a = ayar && VIDEO_AYAR[alan], deger = a?.degerler[ayar[alan]];
+  if (!deger) return [];
+  const ad = deger.ad.replace(/^[^\p{L}\d]+/u, ""), cins = alan === "anlatici" && ayar.cins !== "oto" ? `, sesi ${VIDEO_AYAR.cins.degerler[ayar.cins]?.ad.replace(/^[^\p{L}]+/u, "").toLocaleLowerCase("tr")}` : "";
+  const kapali = ayar[alan] === "yok", evet = /kapali ?m[iu]|yok ?m[iu]/.test(x) ? (kapali ? "Evet, " : "Hayır, ") : /(?:acik|var) ?m[iu]/.test(x) ? (kapali ? "Hayır, " : "Evet, ") : "";
+  return [`${evet}yeni videolarda ${a.ad.replace(/^[^\p{L}]+/u, "").toLocaleLowerCase("tr")}: ${ad}${deger.ne ? ` (${deger.ne})` : ""}${cins}.`.replace(/^y/, "Y"), `Değiştirmek için: ${a.ekran || "/ayarlar"}`];
+}
+
 export async function gunCevabi(o, tur, metin, hesap = {}, simdi = Date.now()) {
   const { uretilen, kira = 0 } = hesap;
   if (tur === "kur") return kurCevabi(kurSorusu(metin, sade), await kurOku(o.env, simdi), hesap);
   if (VIDEO_TURLERI[tur]) return (await bekle(videoCevabi(o, tur, metin, hesap, simdi, () => denemeCumlesi(o, simdi)))).filter(Boolean);
   const d = donem(metin, simdi);
-  const gecmis = ["adet", "harcama", "gidecek", "paraNeden", "son", "bitti", "link", "ulasti", "yaptigi", "hataOldu", "yapilanlar", "taslak", "denemeler", "herSey", "hafta", "selam"].includes(tur) ? (await gecmisOku(o)) || [] : [], son = gecmis[0];
+  const gecmis = ["adet", "harcama", "gidecek", "paraNeden", "son", "bitti", "link", "ulasti", "yaptigi", "hataOldu", "yapilanlar", "taslak", "denemeler", "vakitli", "herSey", "hafta", "selam"].includes(tur) ? (await gecmisOku(o)) || [] : [], son = gecmis[0];
   const yer = tur === "ulasti" && Object.keys(YERLER).find((y) => sade(metin).includes(y.slice(0, 5)));
   const harcama = async (d, donemli) => { // "vds kaç para yaktı": dönem söylenmediyse bugün ve bu ay
     const pod = d.bas > gun(simdi - 32 * GUN_MS) && (await oku(o, "pod_harcama"));
     return donemli ? harcamaCumlesi(gecmis, d, pod, kira) : [harcamaCumlesi(gecmis, d, pod, 0)[0], ...harcamaCumlesi(gecmis, donem("bu ay", simdi), pod, kira)];
   };
-  const l = tur === "podHali" ? durumlar(metin, hesap) : tur === "kusurlar" ? kusurlarCumlesi((await kendiRaporu(o.env, simdi)).video) : tur === "kacVideo" ? ((c) => (c.length > 1 ? [c[1], c[0]] : ["Hesap yapacak kadar bitmiş video kaydı ya da bakiye bilgim yok."]))(hesaplar(metin, { ...hesap, kuyruk: null }, simdi)) : tur === "birVideo" ? birVideoCumlesi(metin, hesap) : yer ? await ulastiCumlesi(o, yer) : tur === "yaptigi" ? await yaptigiCumlesi(o, metin, gecmis, d, uretilen, simdi) : tur === "adet" ? adetCumlesi(gecmis, d, uretilen, simdi) : tur === "paraNeden" ? [...(await harcama(donem("bugün", simdi), false)), `Pod açıkken saatte ${para(KART_SAAT)} yazar${kira ? ", disk kirası pod kapalıyken de işler" : ""}.`] : tur === "kurulu" ? ((l) => (/^Kurulu deneme/.test(l[0]) ? ["Kurulu üretim saati yok, pod sen üretimi başlatınca açılır.", "Saat kurmak için: /otopilot"] : l))(await denemeCumlesi(o, simdi)) : tur === "podSon" ? await podSonCumlesi(o, hesap) : tur === "onarimSayisi" ? await onarimSayisiCumlesi(o, metin, d) : tur === "gidecek" ? [...(/bu (?:ay|hafta)/.test(sade(metin)) && !kira && !(await podHizi(o, simdi)).n ? await harcama(d, true) : []), ...(await gidecekCumlesi(o, metin, hesap, simdi))] : tur === "harcama" ? await harcama(d, soz(DONEM).test(sade(metin))) : tur === "deneme" ? await denemeCumlesi(o, simdi)
+  const l = tur === "ayarHali" ? await ayarHaliCumlesi(o, metin) : tur === "podHali" ? durumlar(metin, hesap) : tur === "kusurlar" ? kusurlarCumlesi((await kendiRaporu(o.env, simdi)).video) : tur === "kacVideo" ? ((c) => (c.length > 1 ? [c[1], c[0]] : ["Hesap yapacak kadar bitmiş video kaydı ya da bakiye bilgim yok."]))(hesaplar(metin, { ...hesap, kuyruk: null }, simdi)) : tur === "birVideo" ? birVideoCumlesi(metin, hesap) : yer ? await ulastiCumlesi(o, yer) : tur === "yaptigi" ? await yaptigiCumlesi(o, metin, gecmis, d, uretilen, simdi) : tur === "adet" ? adetCumlesi(gecmis, d, uretilen, simdi) : tur === "paraNeden" ? [...(await harcama(donem("bugün", simdi), false)), `Pod açıkken saatte ${para(KART_SAAT)} yazar${kira ? ", disk kirası pod kapalıyken de işler" : ""}.`] : tur === "kurulu" ? ((l) => (/^Kurulu deneme/.test(l[0]) ? ["Kurulu üretim saati yok, pod sen üretimi başlatınca açılır.", "Saat kurmak için: /otopilot"] : l))(await denemeCumlesi(o, simdi)) : tur === "podSon" ? await podSonCumlesi(o, hesap) : tur === "onarimSayisi" ? await onarimSayisiCumlesi(o, metin, d) : tur === "gidecek" ? [...(/bu (?:ay|hafta)/.test(sade(metin)) && !kira && !(await podHizi(o, simdi)).n ? await harcama(d, true) : []), ...(await gidecekCumlesi(o, metin, hesap, simdi))] : tur === "harcama" ? await harcama(d, soz(DONEM).test(sade(metin))) : tur === "deneme" ? await denemeCumlesi(o, simdi)
     : tur === "selam" ? await selamCumlesi(o, metin, gecmis, hesap, simdi) : tur === "hafta" ? await bekle(haftaCumlesi(o, gecmis, simdi)) : tur === "yapilanlar" ? yapilanlarCumlesi(gecmis, metin, d) : tur === "taslak" ? taslakCumlesi(hesap, gecmis) : tur === "aboneHedefi" ? await aboneHedefiCumlesi(o, metin, simdi)
     : tur === "fikirler" ? ((n) => [n ? `Fikir defterinde ${n} fikir var.` : "Fikir defteri boş.", "Görmek için: /fikir"])((await fikirleriOku(o.a.kvGet, o.env).catch(() => [])).length)
     : tur === "yedek" ? ((k) => [k?.ts ? `Son yedek ${tarih(k.ts)} alındı.` : "Daha yedek alınmadı.", k?.oto === false ? "Otomatik yedek kapalı." : "Otomatik yedek açık.", "Şimdi almak için: /yedek al"])(await oku(o, "yedek"))
-    : tur === "kendiHali" ? await kendiHaliCumlesi(o) : tur === "denemeler" ? await denemelerCumlesi(o, metin, gecmis, d, uretilen, simdi) : tur === "herSey" ? await herSeyCumlesi(o, metin, gecmis, hesap, simdi) : tur === "anahtarSuresi" ? await anahtarSuresiCumlesi(o, simdi) : tur === "suan" ? await suanCumlesi(o, metin, hesap, simdi) : tur === "hataOldu" ? await hataOlduCumlesi(o, gecmis, d) : tur === "kacGun" ? await kacGunCumlesi(o, hesap, simdi) : tur === "kanalAdi" ? await bekle(kanalAdiCumlesi(o))
+    : tur === "kendiHali" ? await kendiHaliCumlesi(o) : tur === "vakitli" ? await vakitliCumlesi(o, metin, gecmis, uretilen, simdi) : tur === "denemeler" ? await denemelerCumlesi(o, metin, gecmis, d, uretilen, simdi) : tur === "herSey" ? await herSeyCumlesi(o, metin, gecmis, hesap, simdi) : tur === "anahtarSuresi" ? await anahtarSuresiCumlesi(o, simdi) : tur === "suan" ? await suanCumlesi(o, metin, hesap, simdi) : tur === "hataOldu" ? await hataOlduCumlesi(o, gecmis, d) : tur === "kacGun" ? await kacGunCumlesi(o, hesap, simdi) : tur === "kanalAdi" ? await bekle(kanalAdiCumlesi(o))
     : tur === "otopilot" ? await otopilotCumlesi(o, metin) : tur === "acilmadi" ? await acilmadiCumlesi(o, simdi) : tur === "kusur" ? await kusurCumlesi(o)
     : ["son", "bitti", "link", "ulasti"].includes(tur) ? sonCumlesi(tur, gecmis, uretilen)
     : await bekle(kanalCumlesi(o, metin, simdi));

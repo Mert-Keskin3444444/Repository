@@ -16,6 +16,7 @@ const SORULAR = {
   link: ["son videonun linkini at", "bana videoyu at", "son videoyu göster", "son videoyu izleyeyim", "son videonun linki ne", "son videonun youtube linkini yollasana"],
   onay: ["onay bekleyen var mı", "kaç video onay bekliyor", "onayımı bekleyen video var mı"],
   kusur: ["son videoda ne kusur vardı", "son videoda hata var mı", "son videodaki kusurlar neler"],
+  ayarHali: ["müzik açık mı", "altyazı nasıl şu an", "altyazı var mı", "süre kaç", "videolar kaç saniye", "kalite ne", "anlatıcı nasıl", "müzik kapalı mı şimdi"],
   otopilot: ["otopilot açık mı", "otopilot çalışıyo mu hala", "otopilotum ne durumda", "otopilot durdu mu"],
   baglanti: ["youtube bağlantısı koptu mu", "youtube hesabı duruyo mu", "youtube bağlı mı", "youtube izni ne zaman bitiyo"],
   ulasti: ["instagram'a gitti mi", "youtube'a yüklendi mi", "tiktoka yüklendi mi", "instaya düştü mü", "video yüklendi mi", "instagrama da atıyo musun", "tiktoka gidiyor mu", "tiktok a yükledin mi", "instagrama attın mı"],
@@ -329,4 +330,30 @@ test("durum soruları yarım yazılsa da kayıttan yanıtlanır: pod, cepteki pa
   for (const s of ["açık kapı kaldı mı", "kapı kapalı di mi", "dolapta ne var", "senaryo nasıl olmuş", "yemek güzel mi", "dünkü video nasıl olmuş", "adam kaç para verdi", "iyi misin", "makine dairesi açık mı"]) assert.equal(tamSoru(s), s, s);
   assert.match(await sor("pod açık mı", {}, {}, { acik: [] }), /^Hayır, pod kapalı/);
   assert.match(await sor("pod kapalı mı", {}, {}, { acik: [] }), /^Evet, pod kapalı/);
+});
+
+test("günün vaktiyle sorulan video kayıttan bulunur; vakti gelmediyse, çıkmadıysa ve gece yarısından sonra doğru günü söyler", async () => {
+  const kayitlar = [{ id: "a", baslik: "Kar Küresi", durum: "yayinda", ts: Date.parse("2027-01-06T07:40:00Z") }, { id: "b", baslik: "Eski Köprü", durum: "hata", ts: Date.parse("2027-01-05T18:50:00Z") }, { id: "c", baslik: "Fener", durum: "onay", ts: Date.parse("2027-01-05T12:45:00Z") }];
+  const soru = async (m, simdi = SIMDI, ek = {}) => { assert.equal(gunSorusu(m), "vakitli", m); return (await gunCevabi(ortam({ uretim_gecmis: kayitlar }), "vakitli", m, ek, simdi)).join(" "); };
+  for (const m of ["sabahki video çıktı mı", "sabah videosu noldu", "9 daki video hazır mı"]) assert.match(await soru(m), /^Bugün .*"Kar Küresi" yayında \(10:40\)/, m);
+  assert.match(await soru("akşamki video hazır mı"), /^Daha vakti gelmedi, şu an 13:00\./);
+  assert.match(await soru("dünkü akşam videosu ne oldu"), /^Dün akşam "Eski Köprü" üretilemedi \(21:50\)\.$/);
+  assert.match(await soru("dün 3 teki video noldu"), /^Dün saat 15.00'dan sonra "Fener"/);
+  assert.match(await soru("akşamki video noldu", Date.parse("2027-01-05T22:30:00Z")), /^Dün akşam "Eski Köprü"/, "01:30'da sorulan akşam, biten günün akşamıdır");
+  assert.match(await soru("öğlenki video bitti mi", Date.parse("2027-01-06T13:00:00Z"), { uretilen: { ad: "Saat", yuzde: 40 } }), /^Bugün öğlen biten video yok\. Şu an "Saat" üretiliyor, %40 bitti\./);
+  for (const s of ["akşam videosu yap", "akşam 9 da video at", "2 video çıktı mı", "gece bekçisi videosu nasıl olsun", "sabah uyanan adamın videosu hazır mı", "akşamki maç ne oldu", "3 teki odada ne var"]) assert.notEqual(gunSorusu(s), "vakitli", s);
+  const TAM = { "bugün kaç video attın": ["kaç tane attın bugün"], "ne durumdayız": ["neyi bekliyosun", "takıldı mı", "uyuyo musun", "niye durdu", "bitmedi mi hala"], "bugün ne hata oldu": ["son hatan neydi", "neden hata verdi"], "son videonun linki": ["son videoyu at buraya", "youtube linki", "indirmek istiyorum"], "en çok izlenen video hangisi": ["hangi video patladı"] };
+  for (const [tam, l] of Object.entries(TAM)) { assert.ok(gunSorusu(tam), tam); for (const s of l) assert.equal(tamSoru(s), tam, s); }
+  for (const s of ["uyuyo mu çocuk", "asansör durdu", "neden hata yapıyoruz", "linki değiştir"]) assert.equal(tamSoru(s), s, s);
+});
+
+test("yeni videoların şimdiki ayarı panelden okunur, soru hangi yönden sorulduysa oradan yanıtlanır", async () => {
+  const ayar = { muzik: "yok", altyazi: "neon", sure: "20", res: "4K60", anlatici: "oto", cins: "kadin" }, o = { env: {}, a: { kvGet: async () => null, sihirbazAyar: async () => ayar } }, soru = async (m) => (await gunCevabi(o, gunSorusu(m), m, {}, SIMDI)).join(" ");
+  assert.match(await soru("müzik açık mı"), /^Hayır, yeni videolarda müzik: Müziksiz\./);
+  assert.match(await soru("müzik kapalı mı"), /^Evet, yeni videolarda müzik: Müziksiz\./);
+  assert.match(await soru("altyazı nasıl şu an"), /^Yeni videolarda altyazı: Neon \(.+\)\.[^]*\/altyazi/);
+  assert.match(await soru("süre kaç"), /süre: 20 sn/);
+  assert.match(await soru("kalite ne"), /kalite: 4K/);
+  assert.match(await soru("anlatıcı nasıl"), /anlatıcı: [^]*sesi kadın/);
+  for (const s of ["müzik nasıl olmuş", "videonun müziği nasıl", "son videoda altyazı var mı", "müzik kutusu nasıl açılır", "süre ne zaman doluyor"]) assert.notEqual(gunSorusu(tamSoru(s)), "ayarHali", s);
 });
