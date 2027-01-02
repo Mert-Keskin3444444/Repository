@@ -137,6 +137,7 @@ test("sesin kalınlığı yakınma ise erkek ses istenmez; kalan, kopan ve ters 
   for (const [soz, duz] of [["konuşan adam çok kalın", "anlatıcının sesini değiştir"], ["kalın ses olsun", "anlatıcı hep erkek olsun"], ["kanala düşmemiş hala", "niye yüklenmedi"], ["podu boşuna açık bırakma", "pod açık mı"], ["hazır olunca yaz bana", "bitince haber ver"], ["video bitince haber ver", "bitince haber ver"],
     ["kolu ters dönmüş", "eli bozuk çıkmış"], ["aynı adam iki kere çıkmış", "beğenmedim"], ["görüntü donup kalıyo", "beğenmedim"], ["yüklenmiş mi yeni video", "son video ne durumda"], ["sonuncusu nasıl olmuş sence", "son videoda kusur var mı"], ["altyazı gözükmüyo", "altyazı büyük olsun"],
     ["kapak resmi alakasız", "kapağı değiştir"], ["hangi tarzlar var", "tarzları göster"], ["tarz seç", "tarzları göster"], ["sessiz ol biraz", "beni rahatsız etme"]]) assert.equal(niyetBul(soz).kesin, duz, soz);
+  assert.equal(niyetBul("bakiyem yeter mi sence").kesin, ""); // fikir soruluyor, yanıtı sohbet verir
   assert.deepEqual(niyetBul("dünkü gibi bi tane daha").adaylar.map((a) => a.soz), ["aynısını yap", "yeni video yap"]);
 });
 
