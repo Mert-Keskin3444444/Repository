@@ -791,6 +791,37 @@ test("ana eşya yalnız parçasıyla anılınca da tarifi kareye girer; başka e
   bak("the lantern", "an arm-long brass lantern with a cracked green glass and a brass ring", "A rider with a black horse", { "She lifts the brass ring.": true, "The horse shakes its mane.": false, "The green door opens.": false });
 });
 
+test("adı hiç anılmayan ana eşya parçasından, biçiminden ya da yapılan işten tanınır (denetimin 172-189. turu)", () => {
+  const ADAM = "A man of sixty with a white beard, pale skin, wearing a grey wool apron and brown trousers", KIZ = "A young woman with brown skin and short curls, wearing a green shirt and dark jeans";
+  const bak = (ad, tarif, sahneler, karakter = KIZ, yanlar = [], dunya = "") => { const e = anaNesne({ ad, tarif }, karakter, "", Object.keys(sahneler), yanlar, dunya); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(e.geciyor(x), beklenen, `${ad}: ${x}`); };
+  // Biçimi ve türüyle
+  bak("neon sign", "a small red neon sign in the shape of a heart", { "He holds a glass tube over the flame and turns it until it sags.": false, "The heart flickers, dies, and then burns steady.": true, "Her heart pounds.": false, "They walk into the heart of the city.": false }, ADAM);
+  bak("cuckoo", "a tiny carved wooden cuckoo with a missing beak", { "He holds the little bird between two fingers and blows the dust off its wings.": true, "He finds the splinter with his tongue.": false, "He sets the bird behind its door.": true }, ADAM);
+  bak("owl", "a big owl welded from spoons and gears", { "He holds a spoon against the breast.": true, "One wing hangs lower than the other.": true, "He screws two headlights into the head. The eyes open.": true, "He opens his eyes and shakes his head.": false }, ADAM);
+  // Filmde gerçek bir hayvan varsa baş onundur.
+  bak("owl", "a big owl welded from spoons and gears", { "The head turns toward the sound.": false }, ADAM, ["the dog a black dog with a grey muzzle"]);
+  // Parçasıyla
+  bak("drum", "a small goatskin hand drum with red cords", { "The guide taps the skin with two fingers.": true, "The rain is cold on her skin.": false, "He taps the table.": false }, KIZ);
+  bak("saz", "a long-necked wooden saz with seven strings", { "He tightens the last peg and plucks a string.": true, "The string breaks and whips across his cheek.": true, "All seven sound together.": true, "A string of lights hangs over the square.": false }, ADAM);
+  bak("globe", "a snow globe with a tiny wooden chalet inside", { "She lowers the tiny chalet into the glass with long tweezers.": true, "She seals the bottom with wax and turns it over.": true, "One flake lets go, then a hundred.": true, "She drinks a glass of tea.": false, "Snow falls behind the glass door.": false });
+  bak("cake", "a five-tier white wedding cake with sugar roses", { "The top tier tilts a finger's width.": true, "She drops the piping bag and holds the top with both hands.": true, "He holds the top shelf steady.": false });
+  bak("press", "an old iron hand press with a round handle", { "He leans on the iron handle, and nothing moves.": true, "He turns the door handle.": false, "He tears a piece of bread and lets the oil soak in.": false }, ADAM);
+  bak("vial", "a small glass vial with a blue label", { "She reads the label, then the list.": true, "She draws the liquid into a syringe.": true, "She closes the door.": false });
+  bak("tile", "a square white tile with a half-painted blue tulip", { "The line climbs the petal without a tremor.": true, "The fly walks into the wet blue.": true, "Six tiny footprints run across the white.": true, "She hangs up the wet blue coat.": false });
+  bak("jug", "a tall red clay jug with two handles", { "The neck grows thin as paper.": true, "She crushes the whole thing into a lump.": false, "The horse lowers its neck.": false });
+  // Yalnız işiyle; başka bir aletle ya da başkasının yaptığı iş sayılmaz.
+  bak("rolling pin", "a very long thin wooden rolling pin", { "She rolls the dough so thin that her hand shines through it.": true, "She rolls the dough with a bottle.": false, "A tear opens in the middle.": false });
+  bak("toothbrush", "a soft green toothbrush", { "She holds the blackened bird between her knees and brushes the foam into its neck.": true, "She opens her hands.": false }, KIZ, ["the bird a small black bird covered in oil"]);
+  bak("skateboard", "a scratched skateboard with a shark painted underneath", { "The board rolls away.": true, "She rolls down the curve, the gown flying behind her.": true, "A car speeds down the street.": false, "He moves a pawn on the chess board.": false });
+  bak("the old broom", "a worn straw broom with a long handle", { "She sweeps the leaves into a pile.": true, "A cold light sweeps the floor.": false });
+  // Kahramanın mesleğinde adı geçen eşya ("drone pilot") kahramanın kendisi değildir; "skin" kahramanın tenidir, su tulumu değil. Beş sözcüklü ad da kabul edilir.
+  bak("drone", "a small white racing drone with orange propellers", { "The drone dives between the rocks.": true, "An orange propeller spins away.": true, "The boy drops to his knees.": false }, "A drone pilot of eighteen, lanky, curly brown hair, wearing a grey hoodie and torn jeans");
+  bak("the heavy water skin", "a large, bulging tan leather pouch with thick dark straps", { "He clings to the heavy water skin.": true, "Sand pelts his skin.": false }, "A 10-year-old boy with sun-browned skin, dark messy hair, wearing a teal linen shirt");
+  bak("the thick dark oak wood staff", "an arm-long, heavy dark oak wood staff with a rough texture", { "He strikes the staff hard against the seabed.": true }, ADAM);
+  // Oğlak insan çocuğu değildir: kısa tarifi yeter.
+  assert.match(yanKisiler({ ikinci: { ad: "kid goat", tarif: "a white kid goat with black knees" } }, KIZ, ["The kid goat stands on the highest stone."]).ikinci.cumle, /a white kid goat with black knees/);
+});
+
 test("yalnız resimde görünen kişi, resmin tarifinde kendi yüzü ve giysisiyle yazılır; canlıysa ya da cinsi uymuyorsa resme dokunulmaz (324. deneme)", () => {
   const KIZ = "A woman in her early 20s, slender build, hazel eyes, dark braided hair, wearing a long emerald green silk kaftan, a wide sash and simple leather slippers.";
   const sultan = { ad: "the sultan", tarif: "An older man, heavy features, salt-and-pepper beard, wearing a large white silk turban and a gold-embroidered crimson kaftan." };
