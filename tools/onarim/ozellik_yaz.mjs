@@ -139,7 +139,7 @@ async function ornekVeri(dosyalar) {
  * yeniden yazdırılmaz. s: yazdığı adımların sonucu. Dönen: { adimlar, s } ya da null; yazdığından iyisi yoksa kendi adımları kalır.
  */
 async function adimTamamla(oyna, komut, kod, { adimlar, beklenen }, s) {
-  const kusur = kusuru(s, "Deneme"), puan = (x) => (kusuru(x, "") ? -1 : geldiMi(beklenen, gorunen(x))), acik = (x) => x.mesajlar.at(-1)?.soru;
+  const kusur = kusuru(s, "Deneme"), puan = (x) => (kusuru(x, "") ? -1 : geldiMi(beklenen, gorunen(x))), acik = (x) => x.acikSoru;
   if (puan(s) === 2 || (kusur && !kusur.includes(SORUSUZ))) return null;
   const i = adimlar.findIndex((x) => x.yaz), once = i < 0 ? adimlar : adimlar.slice(0, i), yollar = kusur ? [] : [adimlar];
   if (islevVar(kod, "yanit") && (kusur || i < 0)) {
@@ -177,7 +177,7 @@ async function kullan(klasor, komut, kod, { adimlar, beklenen }) {
   const tuslar = [...new Set([...ilk.mesajlar, ...son.mesajlar].flatMap((m) => m.tuslar.map((t) => t.komut)).filter((k) => k.startsWith(`${komut} `)))].slice(0, 12);
   // Modelin denemediği yanıt ve saat burada denenir: soru soran düğmeye basılıp örneği yazılır, saati geldi sayılır.
   const basilan = await yanYana(tuslar, async (dokun) => {
-    const s = await oynat(klasor, kasetKur([...adimlar, { dokun }])), soru = s.mesajlar.at(-1)?.soru;
+    const s = await oynat(klasor, kasetKur([...adimlar, { dokun }])), soru = s.acikSoru;
     return { soru, ...(bak(s, `"${dokun}" düğmesi`) || (soru && bak(await oynat(klasor, kasetKur([...adimlar, { dokun }, { yaz: soru }])), `"${dokun}" sorusuna "${soru}" yanıtı`))) };
   });
   if (islevVar(kod, "yanit") && !adimlar.some((x) => x.yaz) && !basilan.some((x) => x.soru)) return { hata: "yanit işlevi var ama hiçbir düğme b.sor ile soru sormuyor. İstek yazı girmeyi gerektirmiyorsa yanit işlevini sil, gerektiriyorsa ekrana b.sor çağıran bir düğme ekle" };

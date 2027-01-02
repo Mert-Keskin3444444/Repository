@@ -52,6 +52,15 @@ test("eksik deneme adımı tamamlanır, iş ilk yazışta biter", async () => {
   }
 });
 
+test("soruyu sorup ekranı da çizen özellikte soru açık kalır: yanıtı özelliğe ulaşır", async () => {
+  const kod = HEDEF().replace('if (is === "ayarla") return b.sor(', 'if (is === "ayarla") await b.sor(');
+  assert.match(kod, /await b\.sor/);
+  for (const adimlar of [[AC, AYARLA, { yaz: "5000" }], [AC, { yaz: "5000" }], [AC, AYARLA]]) {
+    const s = await yaz(yanit(adimlar, "Hedefini kaydettim", kod), "EVET");
+    assert.deepEqual([s.durum, s.denemeler.length], ["onarildi", 0], `${JSON.stringify(adimlar)}: ${s.denemeler[0]?.neden || s.not}`);
+  }
+});
+
 test("beklenen söz başka sırayla yazıldıysa ya da yeri boş bırakıldıysa ekrana ikinci model bakar", async () => {
   for (const beklenen of ["İzlenme kalan: 5.000", "Kalan izlenme: {hedef}"]) {
     const s = await yaz(yanit([AC, AYARLA, { yaz: "5000" }, AC], beklenen), "EKRAN", "EVET");

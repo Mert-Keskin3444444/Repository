@@ -165,6 +165,8 @@ async function isle(k, tur, calis) {
   console.log(`${tur}: ${s.durum}, ${s.denemeler.length + (s.durum === "onarildi")} deneme`);
   const nedenler = s.denemeler.map((d) => String(d.neden).slice(0, 250));
   if (ozelDegil) for (const x of [s.not, ...nedenler]) console.log(`  ${x}`); // kendi bulduğu iş yalnız örnek kayıttan yazılır, özel bir şey taşımaz
+  // Nedeni tek başına öğretmeye yetmiyor: yazdığı da okunur. Mert'in isteği ve şikâyeti herkese açık günlüğe hiç yazılmaz.
+  if (kendi) s.denemeler.forEach((d, i) => console.log(`::group::${i + 1}. denemede yazdığı\n${String(d.yama).slice(0, 9000).replace(/^/gm, "| ")}\n::endgroup::`));
   if (s.durum === "ertele") return sonuc(k.imza, kendi || k.gece ? "birakildi" : "yeni", { not: "Yapay zekâ yanıt vermedi, yeniden deneyeceğim.", dolu, ...((kendi || k.gece) && { yine: "bekler" }) });
   if (s.duzelmis && (k.gece || sessiz)) return sonuc(k.imza, "duzelmis", { not: "Bu hata artık çıkmıyor." });
   if (s.durum !== "onarildi") return sonuc(k.imza, "birakildi", { not: s.not, nedenler, beceri: BECERI, sessiz, ...(s.yine && { yine: "denendi" }) });
