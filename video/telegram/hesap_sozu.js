@@ -51,9 +51,11 @@ const BIRIMLER = [
   [["kb", 1 / 1024, "KB"], ["mb|megabayt", 1, "MB"], ["gb|gigabayt|giga", 1024, "GB"], ["tb|terabayt|tera", 1048576, "TB"]],
 ];
 const MIKTAR = { bir: 1, bi: 1, yarim: 0.5, bucuk: 1.5, iki: 2, uc: 3, dort: 4, bes: 5, on: 10 };
+const MIKTARLA = new RegExp(`^(?:\\d|(?:${Object.keys(MIKTAR).join("|")}) )`);
 /** "3 saat 20 dk kaç saniye" → "12.000 saniye eder.", "200 saniye kaç dakika" → "3 dakika 20 saniye eder." */
 function birimCevabi(metin) {
   const x = metin.toLocaleLowerCase("tr").replace(/(\d)\.(?=\d{3}(?:\D|$))/gu, "$1").replace(/(\d),(?=\d)/gu, "$1.").replace(/[ıüğşöç]/gu, (h) => ({ ı: "i", ü: "u", ğ: "g", ş: "s", ö: "o", ç: "c" })[h]).replace(/['’?]/gu, " ").replace(/(\d)(?=[a-z])/g, "$1 ").replace(/\s+/g, " ").trim();
+  if (!MIKTARLA.test(x)) return ""; // "kaç video çıktı" gibi sözde aşağıdaki kalıplar hiç kurulmasın
   for (const aile of BIRIMLER) {
     const birim = aile.map(([ad]) => ad).join("|"), bul = (ad) => aile.find(([r]) => new RegExp(`^(?:${r})$`).test(ad));
     const m = x.match(new RegExp(`^((?:(?:\\d+(?:\\.\\d+)?|${Object.keys(MIKTAR).join("|")}) (?:bucuk )?(?:${birim})(?:[dt][ae]|lik)? ?)+)(?:toplam )?kac (${birim})(?:dir|dur)?(?: (?:eder|ediyo?r?|yapar|yapiyo?r?|olur|oluyo?r?|var|tutar))?(?: (?:kanka|abi|ya|acaba))?$`));

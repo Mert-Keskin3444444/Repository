@@ -21,7 +21,7 @@ const SAYMA = /ka[cç]\s+[a-zA-ZÀ-ɏ]+\s+(?:[a-zA-ZÀ-ɏ]+\s+)?(?:var|kald|gitt
 const SORU_EKI = String.raw`\s*m[ıiuü](?:y[dm][a-zA-ZÀ-ɏ]*)?(?![a-zA-ZÀ-ɏ])`, PODLAR = String.raw`(?<![a-zA-ZÀ-ɏ])(?:pod|vds|sunucu|h100)[a-zA-ZÀ-ɏ]*|(?<![a-zA-ZÀ-ɏ])makine(?![a-zA-ZÀ-ɏ])`;
 // Söz iki sırayla da gelir: "pod açık mı", "açık mı pod". Kapalı deseninde "açık mı (yoksa) kapalı mı" da geçer.
 const podDeseni = (hal, arada = "") => new RegExp(String.raw`(?:${PODLAR}|^makine[a-zA-ZÀ-ɏ]*)\s+(?:[a-zA-ZÀ-ɏ]+\s+){0,2}?${arada}(?:${hal})${SORU_EKI}|(?<![a-zA-ZÀ-ɏ])(?:${hal})${SORU_EKI}\s+(?:[a-zA-ZÀ-ɏ]+\s+)?(?:${PODLAR})$`, "u");
-const ACIK_HAL = String.raw`a[cç][ıi]k|a[cç][ıi]ld[ıi]|[cç]al[ıi][sş][ıi]yo[a-zA-ZÀ-ɏ]*?|duruyo[a-zA-ZÀ-ɏ]*?`;
+const ACIK_HAL = String.raw`a[cç][ıi]k(?:\s+(?:kalm[ıi][sş]|kald[ıi]|unutulmu[sş]))?|a[cç][ıi]ld[ıi]|[cç]al[ıi][sş][ıi]yo[a-zA-ZÀ-ɏ]*?|duruyo[a-zA-ZÀ-ɏ]*?`;
 const POD_ACIK = podDeseni(ACIK_HAL), POD_KAPALI = podDeseni("kapal[ıi]|kapand[ıi]|kapanm[ıi][sş]|kapat[ıi]ld[ıi]|kapatt[ıi]n|durdu", String.raw`(?:(?:${ACIK_HAL})${SORU_EKI}\s+(?:yoksa\s+)?)?`);
 const PARA_YIYOR = new RegExp(String.raw`(?<![a-zA-ZÀ-ɏ])para\s+(?:yiyo|gidiyo|yaz[ıi]yo|harc[ıi]yo)[a-zA-ZÀ-ɏ]*?${SORU_EKI}`, "u");
 const SIRA_SORU = new RegExp(String.raw`(?<![a-zA-ZÀ-ɏ])(?:s[ıi]rada|kuyrukta)\s+(?:(?:ne(?:ler)?|hangi[a-zA-ZÀ-ɏ]*)\s*(?:[a-zA-ZÀ-ɏ]+\s+)?(?:var|bekliyo[a-zA-ZÀ-ɏ]*|kald[ıi])(?![a-zA-ZÀ-ɏ])|ka[cç]\s+(?:tane\s+)?(?:(?:i[sş]|video)\s+)?(?:var|bekliyo[a-zA-ZÀ-ɏ]*|kald[ıi])(?![a-zA-ZÀ-ɏ])|(?:bi[r]?\s*)?[sş]ey\s+(?:[a-zA-ZÀ-ɏ]+\s+)?var${SORU_EKI})|(?<![a-zA-ZÀ-ɏ])kuyruk\s+bo[sş]${SORU_EKI}`, "u");
