@@ -371,7 +371,9 @@ DIS = (
     (re.compile(rf"\bwith\s+{_ALTIN_DIS}(?:,\s+(?:and\s+)?|\s+and\s+)(?=an?\s)", re.I), "with "),
     (re.compile(rf"\s+with\s+{_ALTIN_DIS}(?=\s*(?:[,.;]|$))", re.I), ""),
     (re.compile(rf"(?:,?\s+and\s+|,\s+){_ALTIN_DIS}(?=\s*(?:[,.;]|$)|\s+and\b)", re.I), ""),
-    (re.compile(r"\b(?:(?:his|her)\s+)?teeth\s+(?:\w+ly\s+)?(?:clenched|gritted)\b(?:\s+(?:tight(?:ly)?|hard))?", re.I), _SIKAR),
+    # "over the merchant's swollen wrist, her fingers firm, his teeth clenched" (kervansaraydaki şifacı, 2 Ocak): dişini sıkan tüccardır
+    (re.compile(r"\b(?:(his|her)\s+)?teeth\s+(?:\w+ly\s+)?(?:clenched|gritted)\b(?:\s+(?:tight(?:ly)?|hard))?", re.I),
+     lambda m: f"{m[1]} jaw set and {m[1]} brow furrowed" if m[1] and re.search(rf"\b{'her' if m[1].lower() == 'his' else 'his'}\b", re.split(r"[.!?]\s", m.string[:m.start()])[-1], re.I) else _SIKAR),
     (re.compile(r"\b(?:clench|gritt)ing\s+(?:his|her)\s+teeth\b", re.I), _SIKAR),
     (re.compile(r"\b(?:clenches|grits)\s+(his|her)\s+teeth\b", re.I), r"sets \1 jaw"),
     (re.compile(r"\b(?:with|through)\s+(?:(?:his|her)\s+)?(?:clenched|gritted)\s+teeth\b", re.I), "with a set jaw"),
