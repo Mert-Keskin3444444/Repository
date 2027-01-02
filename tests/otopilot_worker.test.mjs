@@ -611,7 +611,7 @@ test("denemeler: senaryosu yazılamayan saat bitti sayılmaz, dört kez denenir 
     assert.equal(istenen.length, 5);
   }));
 
-test("denemeler: boş kart bulunamayan saatin videosu sıradaki saatin podunda çizilir; bir podda en çok iki, günde altı video", () =>
+test("denemeler: boş kart bulunamayan saatin videosu sıradaki saatin podunda çizilir; bir podda en çok iki, son saatte kalanların hepsi, günde altı video", () =>
   saatle(async (ilerlet) => {
     const runpod = { hata: { ac: YOK } }, b = kur({ ...CANLI, kv: { otopilot_deneme: { bas: 1 } }, runpod }), verilen = [];
     const git = async (s) => { for (const t = Date.parse(`2026-12-30T${s}:00+03:00`); Date.now() < t; ) { ilerlet(15 * DK); await b.zaman(); } };
@@ -634,7 +634,16 @@ test("denemeler: boş kart bulunamayan saatin videosu sıradaki saatin podunda �
     }
     assert.deepEqual(verilen, [["15:00", "2"], ["18:00", "2"], ["21:00", "1"], ["23:00", "1"]]);
     assert.deepEqual([b.json("otopilot_deneme").acilis, b.json("otopilot_gun").verilen], [4, 6]);
-    assert.ok(b.haberler().some((m) => /Günün 1\. ve 2\. deneme videosu başladı.*Boş kart bulunamayan saatin videosu da bu podda/.test(m)));
+    assert.ok(b.haberler().some((m) => /Günün 1-2\. deneme videoları başladı.*Boş A40 bulunamayan saatin videosu da bu podda/.test(m)));
+    // Dört saat kartsız geçti: 21:00 ikisini, günün son saati kalan dördünü çizer.
+    for (const [s, once, beklenen] of [["21:05", { seans: "18:00", hak: 4, pay: 2 }, "2"], ["23:05", { seans: "21:00", hak: 5, pay: 2, bitti: true }, "4"]]) {
+      b.store.set("otopilot_deneme", JSON.stringify({ bas: 1, gun: "2026-12-30", acilis: 0 }));
+      b.store.set("otopilot_gun", JSON.stringify({ gun: "2026-12-30", verilen: 2, deneme: 4, ...(!once.bitti && { acilamadi: true, neden: "boş A40 yok" }), ...once }));
+      mock.timers.setTime(Date.parse(`2026-12-30T${s}:00+03:00`));
+      await b.zaman();
+      assert.equal(b.store.get("otofabrika_kalan"), beklenen, s);
+      b.store.set("otofabrika_kalan", "0");
+    }
     // Gün dönünce dünün kaçanı istenmez.
     b.store.set("otopilot_gun", JSON.stringify({ gun: "2026-12-30", seans: "23:00", hak: 3, pay: 2, verilen: 6, deneme: 4, acilamadi: true, neden: "boş A40 yok" }));
     mock.timers.setTime(Date.parse("2026-12-31T09:05:00+03:00"));
