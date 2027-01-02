@@ -2104,6 +2104,16 @@ export const soylenmeyenAd = (s, sozler) => {
   const adlar = s.cevap.match(BULAN_ADI()) || [], t = (sozler || []).join(" ").toLocaleLowerCase("tr");
   return !adlar.length || adlar.some((a) => (a === "bilinmiyor" ? /bil(?:in|)m(?:iyor|ez)|meçhul/.test(t) : t.includes(a.toLocaleLowerCase("tr")))) ? "" : adlar[0];
 };
+// "O devasa cihazla aslında sadece bir ses iletmişti." (379. deneme, ilk cep telefonu): cevap "aradığı kişi rakibiydi" iken son söz cevaptan hiçbir şey söylemiyordu. Cevabı bilinen öteki 17 eski filmin hepsinde son söz cevapla en az bir sözü paylaşıyor ("yay", "yayın").
+const DOLGU_SOZ = K.u`^(?:aslı|sade|yaln|bütü|daha|kada|gibi|içil|için|çünk|böyl|şöyl|öyle|olar|oldu|olan|olma|olab|sonr|önce|artı|vard|yokt|hiçb|herk|insa|baze|hepi|bura|nede|nası|hang|kend|onla|bunl|şimd|beri|göre|karş|üzer|çoğu|biri|biraz)`;
+const KISA_DOLGU = K.u`^(?:bir|çok|her|ise|ama|iki|hiç|tek|son|ilk|kez|yıl|gün|var|yok|ile|ona|onu|onun|bile|daha|kim|bin|yüz|üst|alt|yer|yan|iyi|kat|ara|eli|bey|san|new)$`;
+const sozKokleri = (x) => new Set((String(x || "").toLocaleLowerCase("tr").match(/\p{L}{4,}/gu) || []).map((w) => w.slice(0, 4)).filter((w) => !DOLGU_SOZ.test(w)));
+/** Cevabı bilinen filmin son sözü cevaptan hiçbir şey söylemiyorsa o söz; yoksa "". */
+export const cevapsizSon = (s, sozler) => {
+  const son = String((sozler || []).at(-1) || ""), cevap = s?.cevap && !s.yapilis ? sozKokleri(s.cevap) : new Set(), kisa = (String(s?.cevap || "").toLocaleLowerCase("tr").match(/(?<!\p{L})\p{L}{3}(?!\p{L})/gu) || []).filter((w) => !KISA_DOLGU.test(w));
+  return son && cevap.size > 3 && ![...sozKokleri(son)].some((w) => cevap.has(w)) && !kisa.some((w) => new RegExp(`(?<!\\p{L})${w}`, "u").test(son.toLocaleLowerCase("tr"))) ? son : "";
+};
+
 // "Çay poşetinin icadı" (378. deneme): film "Küçük ipek kese doğrudan sıcak suya atıldı." diye bitiyor, çay poşeti sözü hiç duyulmuyordu.
 const BULUNAN_ADI = K.u`^(?:(?:[^\s]+\s+)*?(\p{L}{2,}?)(?:n?[ıiuü]n)\s+(?:icad|keşf|bulunuş|bulunma|doğuş|ortaya\s+çıkış|tarih)\p{L}*|ilk\s+(?:[^\s]+\s+)*(\p{L}{3,}))$`;
 /** Buluş filminde bulunan şeyin adını hiçbir söz söylemiyorsa o ad; yoksa "". */
@@ -2126,11 +2136,24 @@ export const soruBasamak = (n, s) => {
   const sira = ["soruyu doğuran çarpıcı görüntü", ...orta.slice(0, Math.max(0, n - 2)), "cevap: sebep ile sonuç aynı karede"].slice(-n);
   return `"basamaklar": tam ${n} öğelik dizi; her öğe izleyicinin o sahnede İLK KEZ öğrendiği şey, en çok 10 kelimelik tek cümle. Sırayla: ${sira.map((x, i) => `${i + 1}) ${x}`).join("; ")}. Her basamak öncekinin sonucudur.\n`;
 };
+// "İlk cep telefonu?", "Zımbanın icadı?", "Ay yok olsaydı?" (379. deneme): soru sözü taşımayan konunun başlığı yalnız soru işaretiyle yarım kalıyordu. Filmin cevapladığı soru tam yazılır.
+const SORAN_SOZ = K.iu`(?<!\p{L})(?:ne(?:den|yi|yin|ye|yle|dir|ler|lerdir|rede\p{L}*|reye|reden|resi)?|nasıl\p{L}*|niye|niçin|kim\p{L}*|kaç\p{L}*|hangi\p{L}*|m[ıiuü](?:y\p{L}*|d[ıiuü]r)?)(?!\p{L})`;
+const ILK_KISI = K.iu`(?<!\p{L})(?:insan|kadın|erkek|adam|kişi|çocuk|pilot|astronot|kozmonot|doktor|hekim|hemşire|öğretmen|ressam|yazar|şair|padişah|sultan|kral|kraliçe|cumhurbaşkanı|başbakan|başkan|bakan|milletvekili|vali|hakem|futbolcu|sporcu|dağcı|denizci|kâşif|kaşif|avukat|hâkim|hakim|mimar|mühendis|şoför|itfaiyeci|polis|oyuncu|şarkıcı|yönetmen|tüccar|halife|türk)$`;
+const soruEki = (x) => {
+  const k = x.toLocaleLowerCase("tr");
+  if (/(?:s[ae]yd[ıi]|[^rR]s[ae])$/u.test(k)) return `${x} ne olurdu`;
+  if (/rs[ae]$/u.test(k)) return `${x} ne olur`;
+  if (/(?:icad|keşf|bulunuş|doğuş|çıkış)[ıiuü]$/u.test(k)) return `${x} nasıl oldu`;
+  if (/(?:tarih|hikaye|hikâye|geçmiş)[ıis]i?$/u.test(k)) return `${x} nasıl başladı`;
+  if (!/(?<!\p{L})ilk(?!\p{L})/u.test(k)) return "";
+  return ILK_KISI.test(k) ? `${x} kimdi` : /adım$/u.test(k) ? `${x} nasıl atıldı` : `${x} nasıldı`;
+};
 // Soruyu arayan izleyici başlıkta sorunun kendisini görür: "Gökyüzü neden mavi?"
 export const soruBasligi = (konu) => {
   const s = soruBilgisi(konu), x = String(konu || "").replace(/[\s.!?…"]+$/, "").trim();
   if (!s || x.length > 60 || /(?:anlat|video|hakkında|olduğu)/iu.test(x)) return "";
-  const soru = EN.test(duz(x)) && !/hangi/iu.test(x) ? `${x}${/(?:l[ae]r|l[ae]rı|l[ae]ri)$/u.test(x) ? " hangileri" : " hangisi"}` : x;
+  const soru = EN.test(duz(x)) && !/hangi/iu.test(x) ? `${x}${/(?:l[ae]r|l[ae]rı|l[ae]ri)$/u.test(x) ? " hangileri" : " hangisi"}` : SORAN_SOZ.test(x) ? x : soruEki(x);
+  if (!soru) return "";
   return `${soru.replace(/^\p{Ll}/u, (h) => h.toLocaleUpperCase("tr"))}?`;
 };
 // "Küçük çırak dev kayığı yağlı kalaslarla nasıl çekti?" başlıklı film "neden sürüklüyor?" diye açılıp nedeni söylüyordu (31 Aralık 21:00 videosu): başlık filmin cevapladığı soruyu sorar.
@@ -2174,4 +2197,4 @@ export const olayIstegi = (konu) => {
 /** Testler için bütün satırlar. */
 export const soruSatirlari = () => [...ILKLER(), ...CEVAPLAR, ...BULUS_CEVAPLARI, ...MERAK_CEVAPLARI(), ...ENLER];
 /** Kod izi için. */
-export const SORU_IZI = () => [BULUNAN_ADI, String(anilmayanBulus), TAMLAMA, SADE_TARIH, ILKLER().map(String).join(), String(esyaninIlki), BULUNUSU, ILK_ESYA, BULUNUS_ANLATIR, String(bulunusu), String(bulanSoru), BULUNAN_SEY, ON_SOZ, TAMLANMIS, SAYI_ADI, String(kendiBulusu), KARSITLI, SORAN_BAS, DILEK_EKI, String(karsitsiz), ANLATILIR, JSON.stringify(BILGI_HAVUZU()), BILGI_TURU, BILGI_ADI, ILGINC, BILGI_DOLGU, String(bilgiSorulari), OLAY_ADI, YASANMIS_SOZU, OLAY_DOLGU, String(olayIstegi), UZAY_GOSTERI, UZAYDA_BIRI, String(uzayiGosterir), EGER, String(soruyaBak), KENDI_BEDENI, String(TAKVIM_AYI), String(SIKAYET), String(sikayetiBilir), String(soruFilmi), String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(BULUS_CEVAPLARI), JSON.stringify(MERAK_CEVAPLARI()), String(MERAK_SORAN), String(OLUNUR), String(PRATIK), String(UZAKTA), String(pratik), CANLI_SORUSU, YAPILAN, String(kisisiz), String(kendiSozu), String(BULUS), String(KAYIP_SORU), String(YUKLEMI()), EKI, OLUSU, JSON.stringify(ENLER), SORU, String(DUYGU), String(EN_ACIK), String(TEHLIKELI), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(YO_EKI), String(SIMDIKI), String(genisli), String(TAMLANAN), String(TAMLANMAZ), String(baskaSeyin), String(CALISAN), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soylenmeyenAd), String(BULAN_ADI()), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();
+export const SORU_IZI = () => [SORAN_SOZ, ILK_KISI, String(soruEki), DOLGU_SOZ, KISA_DOLGU, String(cevapsizSon), BULUNAN_ADI, String(anilmayanBulus), TAMLAMA, SADE_TARIH, ILKLER().map(String).join(), String(esyaninIlki), BULUNUSU, ILK_ESYA, BULUNUS_ANLATIR, String(bulunusu), String(bulanSoru), BULUNAN_SEY, ON_SOZ, TAMLANMIS, SAYI_ADI, String(kendiBulusu), KARSITLI, SORAN_BAS, DILEK_EKI, String(karsitsiz), ANLATILIR, JSON.stringify(BILGI_HAVUZU()), BILGI_TURU, BILGI_ADI, ILGINC, BILGI_DOLGU, String(bilgiSorulari), OLAY_ADI, YASANMIS_SOZU, OLAY_DOLGU, String(olayIstegi), UZAY_GOSTERI, UZAYDA_BIRI, String(uzayiGosterir), EGER, String(soruyaBak), KENDI_BEDENI, String(TAKVIM_AYI), String(SIKAYET), String(sikayetiBilir), String(soruFilmi), String(soruBasligi), String(basligiUydur), JSON.stringify(CEVAPLAR), JSON.stringify(BULUS_CEVAPLARI), JSON.stringify(MERAK_CEVAPLARI()), String(MERAK_SORAN), String(OLUNUR), String(PRATIK), String(UZAKTA), String(pratik), CANLI_SORUSU, YAPILAN, String(kisisiz), String(kendiSozu), String(BULUS), String(KAYIP_SORU), String(YUKLEMI()), EKI, OLUSU, JSON.stringify(ENLER), SORU, String(DUYGU), String(EN_ACIK), String(TEHLIKELI), String(KISI), String(GENIS), String(OLAN), String(SUREN), String(SIRALAMA), String(SIFAT), String(BITEN), String(YAPILIR), String(duz), String(YO_EKI), String(SIMDIKI), String(genisli), String(TAMLANAN), String(TAMLANMAZ), String(baskaSeyin), String(CALISAN), String(soruBilgisi), String(soruFilmi), String(yalnizSoru), String(INSANLI), String(soruHakemi), String(soruBasamak), String(soruSatiri), String(soylenmeyenAd), String(BULAN_ADI()), String(soruGorunumu), SORU_FINALI, SORU_SONU].join();

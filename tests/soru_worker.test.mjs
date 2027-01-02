@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { anilmayanBulus, bilgiSorulari, olayIstegi, basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soylenmeyenAd, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soruSatirlari, yalnizSoru } from "../video/telegram/soru.js";
+import { anilmayanBulus, bilgiSorulari, cevapsizSon, olayIstegi, basligiUydur, soruBasligi, SORU_FINALI, soruBasamak, soruBilgisi, soylenmeyenAd, soruFilmi, soruGorunumu, soruHakemi, soruSatiri, soruSatirlari, yalnizSoru } from "../video/telegram/soru.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
 const kopya = join(tmpdir(), `soru_worker_${process.pid}.mjs`);
@@ -93,6 +93,9 @@ test("başlık filmin cevapladığı soruyu sorar", () => {
   assert.equal(soruBasligi("dünyanın en hızlı hayvanı"), "Dünyanın en hızlı hayvanı hangisi?");
   assert.equal(soruBasligi("en tehlikeli hayvanlar"), "En tehlikeli hayvanlar hangileri?");
   assert.equal(soruBasligi("Yağmurda dans eden kız") + soruBasligi("gökyüzünün neden mavi olduğunu anlatan video"), "");
+  // Soru sözü taşımayan konu tam soruya döner (379. deneme): "İlk cep telefonu?" yarım başlıktı.
+  for (const [konu, baslik] of [["ilk cep telefonu", "İlk cep telefonu nasıldı?"], ["çay poşetinin icadı", "Çay poşetinin icadı nasıl oldu?"], ["çikolatanın tarihi", "Çikolatanın tarihi nasıl başladı?"], ["uzaya çıkan ilk insan", "Uzaya çıkan ilk insan kimdi?"], ["Ay'a ilk adım", "Ay'a ilk adım nasıl atıldı?"],
+    ["güneş sönseydi", "Güneş sönseydi ne olurdu?"], ["dünya dönmeyi bıraksa", "Dünya dönmeyi bıraksa ne olurdu?"], ["deniz bir gün kurursa", "Deniz bir gün kurursa ne olur?"], ["telefonu kim buldu", "Telefonu kim buldu?"], ["kara delik nedir", "Kara delik nedir?"], ["roma nasıl yıkıldı", "Roma nasıl yıkıldı?"]]) assert.equal(soruBasligi(konu), baslik);
   const sozler = ["Küçük çocuk, devasa kayığı yağlı kalaslarla neden sürüklüyor?", "Bu ağır yükü tek başına çekmesi imkansız!", "Bu çaba, babasından kalan son mirası korumak içindi."];
   assert.equal(basligiUydur("Küçük çırak dev kayığı yağlı kalaslarla nasıl çekti?", sozler), "Küçük çırak dev kayığı yağlı kalaslarla neden çekti?");
   assert.equal(basligiUydur("Dev kayık nasıl çekildi?", ["Çırak kalasları neden yağladı?", "Yağlı kalaslar sayesinde kayık kaydı.", "Hepsi babası içindi."]), "Dev kayık nasıl çekildi?");
@@ -622,4 +625,10 @@ test("85. paket: buluş filminin sözleri bulunan şeyi adıyla anar (378. denem
   for (const [konu, soz] of [["çay poşetinin icadı", "Küçük ipek kese doğrudan sıcak suya atıldı."], ["ilk cep telefonu", "Adam sokakta rakibini aradı."], ["ateşin bulunuşu", "Kıvılcım kuru otu tutuşturdu."]]) assert.ok(ad(konu, soz), konu);
   for (const [konu, soz] of [["çay poşetinin icadı", "Çay poşeti bu yanlışlıktan doğdu."], ["ilk cep telefonu", "İlk cep telefonu bir kilodan ağırdı."], ["ekmeğin tarihi", "Ekmek tarımdan önce vardı."], ["çayın keşfi", "Çay yaprağı suya düştü."], ["telefonu kim buldu", "Ses tele geçti."], ["gökyüzü neden mavi", "Işık saçılır."], ["ilk aşk", "Kız bekledi."]]) assert.equal(ad(konu, soz), "", konu);
   assert.match(soruSatiri(soruBilgisi("çay poşetinin icadı")), /herkesin bildiği adıyla anar/);
+});
+
+test("85. paket: cevabı bilinen filmin son sözü cevaptan bir şey söyler (379. deneme, ilk cep telefonu)", () => {
+  const son = (konu, soz) => cevapsizSon(soruBilgisi(konu), ["Bir söz.", "Bir soru?", soz]);
+  assert.ok(son("ilk cep telefonu", "O devasa cihazla aslında sadece bir ses iletmişti."));
+  for (const [konu, soz] of [["ilk cep telefonu", "Aradığı kişi rakip şirketteki meslektaşıydı."], ["saat nasıl çalışır", "Zamanı hareket ettiren güç, gerilen yayın serbest kalmasıdır."], ["balina neden bu kadar büyük", "Su, bu devasa bedeni taşıyan tek güçtür."], ["penguen neden uçamaz ama denizde uçar gibi yüzer", "Aslında kanatları okyanusun derinliklerinde uçuyor."], ["Yağmurda dans eden kız", "Kız eve döndü."]]) assert.equal(son(konu, soz), "", konu);
 });
