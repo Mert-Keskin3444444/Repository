@@ -1697,3 +1697,15 @@ test("kapı çizen kızdan batan gemiye: üçüncü liste kendi satırını bulu
   for (const konu of ["genç telefonunu masaya bırakır", "okulda kalan çanta", "denizi gören çocuk", "bavulundan para çıkan adam", "dünyanın en yalnız ağacı", "yalnız ağaç", "annesinin hastalığı", "robot ile insan"])
     assert.equal(yontemBilgisi(konu) || "", "", konu);
 });
+
+test("hafızasını yitiren eşten cadı sanılan şifacıya: dördüncü liste kendi satırını bulur (73. paket)", () => {
+  for (const [konu, iz] of [
+    ["saçları dökülen arkadaşı için saçını kesen sınıf", /yirmi başta/], ["protez koluyla resim yapan çocuk", /Takma kol/], ["görme engelli piyanist", /Kör müzisyenin/], ["karısını her gün yeniden tanıyan adam", /aynı iki fincan/],
+    ["köprüde tanışan iki yabancı", /üç adımla/], ["itfaiyecinin kurtardığı bebek yıllar sonra karşısında", /yanık küçük bir battaniye/], ["babasının yeni eşini kabul etmeyen kız", /bir tabak fazladır/],
+    ["ateşböceklerinin yol gösterdiği çocuk", /alçak bir ip gibi/], ["kediyi evlat edinen köpek", /kendi cinsini/], ["her gün aynı yolu yürüyen kadın", /aynı kadrajdan/], ["eşeğine ağıt yakan köylü", /askıda duran yular/],
+    ["kurtardığı köpek yıllar sonra karşısında", /Büyümüş hayvan/], ["eşeğe binen köylü", /binenden alçaktır/], ["ata binen çocuk", /üzengiye/], ["kaldırımda kitap satan adam", /serili bir örtünün/],
+    ["orta çağda cadı sanılan şifacı kadın", /sıradan bir köylüdür/], ["spartalı çocuk", /tunç kalkanı/], ["ejderhayla çay içen nine", /^Ejderhanın/], ["alaaddin'in lambasındaki cin emekli oluyor", /şişenin dar ağzından|lamba/],
+    ["hafızasını kaybeden öğretmen", /beyaz bant|Unutan kişi/], ["saçını kesen kız", /^Saçı kesilen/], ["saçları dökülen adam", /^Tarakta/],
+  ]) assert.match(yontemBilgisi(konu) || "", iz, konu);
+  for (const konu of ["kedi evi", "köpek annesi", "aynı yol", "parkta iki çocuk", "eşeğe ters binen adam", "köpeğin sahibini kurtardığı an"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
+});
