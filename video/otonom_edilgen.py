@@ -47,6 +47,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"The\s+(?:sea|river|desert|sand|earth|ice|forest)\s+has\s+(?:kept|hidden|held)\s+it\s+for\s+[^.]*\.|It\s+sighs\.|The\s+letter\s+[A-Z]\s+has\s+[^.]*\.|(?:It|The\s+[a-z]+)\s+has\s+(?:come|gone|been)\s+with\s+(?:him|her)\s+to\s+[^.]*\.|It\s+answers\s+from\s+[^.]*\.|"
+                     r"(?:Two|Three|Four)\s+languages\s+[^.]*\.|(?:He|She)\s+has\s+(?:run|walked|ridden|climbed)\s+since\s+[^.]*\.|The\s+(?:mountains|hills|stars|trees|river|sea|city|road)\s+waits?\.|Somewhere\s+(?:below|above),\s+without\s+knowing\s+it,\s+[^.]*\.|"          # 235. tur
                      r"(?:He|She)\s+(?:does\s+not\s+reach\s+for|could\s+leave)\s+it\.|The\s+other\s+(?:twenty|thirty|forty|fifty|sixty|ninety)[a-z-]*\s+[^.]*\.|The\s+(?:custard|dough|tea|snow|river|night)\s+takes\s+its\s+time\.|It\s+does\s+not\s+(?:even\s+)?notice\.|"
                      r"(?:His|Her)\s+(?:hair|coat|hands|clothes|apron)\s+smells?\s+of\s+[^.]*\.|"          # 234. tur
                      r"The\s+(?:river|sea|wind|rain|snow|mountain|ice|desert|forest)\s+has\s+never\s+(?:read|heard|learned|seen|asked|signed)\s+[^.]*\.|The\s+(?:ice|house|wind|river|sea|forest|city|ship)\s+(?:talks|mumbles|mutters|sighs|murmurs)\s+in\s+its\s+sleep\.|"
@@ -510,6 +512,30 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 235. tur (Umman'da sandık, Gent'te atlıkarınca, Girit'te hamur, tabelacı, kesilen örgü, peynir mahzeni, Toledo çevirmenleri, And Dağları'nda kipu)
+    (r"\bhas\s+rusted\s+into\s+a\s+single\s+[a-z]+(?=\.)", "is rusted shut"),
+    (r",\s+who\s+(?:only\s+)?came\s+for\s+the\s+[a-z]+,\s+sits\s+down\s+instead(?=\.)", " sits down"),
+    (r",?\s+but\s+it\s+has\s+forgotten\s+(?:what|how|why)\s+[^.]*(?=\.)", ""),
+    (r"^The\s+horses\s+go\s+round,\s+one,\s+two,\s+an?\s+[a-z]+\s+one,", "The wooden horses of the carousel go round,"),
+    (r"\s+to\s+(?:somebody|someone)\s+who\s+is\s+(?:not|no\s+longer)\s+there(?=\.)", ""),
+    (r"\bhas\s+doubled\s+its\s+opinion\s+of\s+itself\b", "has doubled in size"),
+    (r",?\s+and\s+with\s+every\s+[a-z]+\s+it\s+forgives\s+(?:him|her)\b[^.]*(?=\.)", ""),
+    (r",?\s+and\s+the\s+whole\s+(?:yard|garden|street|sky|room|village)\s+is\s+in\s+it\b[^.]*(?=\.)", ""),
+    (r"\bdoes\s+the\s+steering\s+on\b", "rests on"),
+    (r"\s+and\s+has\s+the\s+(window|sky|lamp|moon)\s+in\s+it(?=\.)", r" and shines in the light of the \1"),
+    (r"\bsees\s+the\s+fly(?=\.)", "sees a fly on the wet paint"),
+    (r",?\s+and\s+the\s+[a-z]+\s+looks?\s+at\s+(?:nobody|no\s+one)(?=\.)", ""),
+    (r"^On\s+the\s+(front|back|cover|label)\s+(he|she)\s+has\s+written\b[^.]*(?=\.)", lambda m: f"{m[2].capitalize()} has written a few words on the {m[1]}"),
+    (r",\s+as\s+(?:he|she)\s+has\s+done\s+(?:every|since|for|all)\s+[^,.]*(?=[,.])", ""),
+    (r"\bthe\s+(?:face|side)\s+(?:that\s+)?it\s+(?:does\s+not|never)\s+shows?\s+[^,.]*(?=[,.])", "its lower side"),
+    (r",?\s+so\s+that\s+(?:nobody|no\s+one)\s+will\s+(?:ever\s+)?(?:know|notice|see|guess)\b[^.]*(?=\.)", ""),
+    (r"\b(he|she)\s+catches\s+it\s+in\s+(?:Latin|Greek|Arabic|Spanish|French|English|Hebrew)\b", r"\1 writes it down"),
+    (r"^At\s+the\s+(?:word|sign)\s+for\s+[a-z]+\s+they\s+stop(?=\.)", "They stop reading"),
+    (r"\bdraws\s+it\s+(in\s+the\s+[^,.]*),\s+(an?\s+(?:[a-z]+\s+)?[a-z]+),", r"draws \2 \1,"),
+    (r"\bthe\s+middle\s+of\s+the\s+nothing\b", "the middle of the ring"),
+    (r",\s+just\s+as\s+it\s+is,\s+with\s+the\s+hole(?=\.)", ""),
+    (r"\band\s+then\s+(his|her)\s+knees\s+hold\s+a\s+meeting\b[^.]*(?=\.)", r"and \1 knees shake"),
+    (r"\breads\s+over\s+(his|her)\s+shoulder\b", r"looks over \1 shoulder"),
     # 234. tur (Venedik'te su baskını, İsfahan damları, tartçı, atkı, saatçi, bostanda balkabağı, Berlin 1989, Lizbon tersanesi)
     (r"^The\s+(city|town|village|street)\s+has\s+gone\s+down\s+to\s+(?:the|its)\s+knees\b[^.]*(?=\.)", r"The \1 stands knee-deep in water"),
     (r"\bshows\s+(?:her|him|them)\s+(two|three|four)\s+fingers,\s+then\b[^.]*(?=\.)", r"holds up \1 fingers"),

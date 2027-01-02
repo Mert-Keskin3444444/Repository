@@ -3463,3 +3463,62 @@ def test_duvara_vuran_cekic_ve_kalafat_demiri():
                         "Key object: the caulking iron, a short iron chisel with a flat end. At noon they let the river in on trial. One drop has found a way, and the master puts his finger on it."))
     assert "The master puts his one eye to the gap." in s and "into the seam with the caulking iron" in s and "wedding" not in s and "At noon the ship stands in the water." in s and "One drop of water comes through the planks" in s
     assert benzetmesiz("She walks around it once, like a buyer of horses.") == "She walks around it once." and "statue of a king" in benzetmesiz("It looks like a statue of a king.")
+
+
+def test_basamaga_itilen_sandik_muzik_kutusu_ve_hamur():
+    """"The diver pushes it up onto the last step" sandıksız, "to somebody who is not there" hayalet, "into the middle of the conversation" hamursuz çiziliyordu (Umman, Gent, Girit, 235. tur)."""
+    bas = ("A man of thirty-six, broad, brown skin, long black hair, wearing a grey linen shirt. An old harbour town in Oman has white houses on the left. Second character: the diver, a thin woman of forty, wearing a black cotton swimsuit. "
+           "Third character: the goat, a small white goat with one black ear.")
+    k = "Key object: the chest, a small iron-bound wooden chest covered with barnacles. "
+    s = cizilir(_tur227(bas, "The sea has kept it for a hundred years and gives it back with interest. The diver pushes it up onto the last step, and the water runs out of every crack.",
+                        k + "He tries the lid, and the goat tries the rope. The lock has rusted into a single opinion.", k + "One kick from the goat, and the matter is settled. Inside there is nothing but sand."))
+    assert "The diver pushes the chest up onto the last step" in s and "interest" not in s and "The lock is rusted shut." in s and "The goat kicks the chest, and the lid flies open." in s and s.count(k.strip()) == 3
+    bas = ("A girl of sixteen, thin, freckled, short brown hair, wearing a yellow rain jacket. A cobbled square in Ghent has a carousel under a canvas cover in the middle. Second character: the night watchman, a tall old man with a white moustache, "
+           "wearing a dark blue uniform coat. Third character: the fox, a red fox with a torn ear.")
+    k = "Key object: the music box, a small silver music box with a little crank. "
+    s = cizilir(_tur227(bas, "Three turns of the key, and the square holds its breath. The fox, who came for the bins, sits down instead.",
+                        "The watchman has his whistle already between his lips, but it has forgotten what it is for. Under the cover something wooden begins to turn.",
+                        k + "The horses go round, one, two, a white one, and the fox goes round with them. The watchman takes off his cap to somebody who is not there."))
+    assert "She turns the small key of the music box." in s and "The fox sits down." in s and "forgotten" not in s and "Under the cover the carousel begins to turn." in s and "The wooden horses of the carousel go round, and the fox" in s and "takes off his cap." in s
+    bas = "A woman of fifty-one, plump, olive skin, black hair in a low bun, wearing a dark green dress. A kitchen in Crete has a wooden table with flour in the middle."
+    k = "Key object: the dough, a large ball of soft white dough. "
+    s = cizilir(_tur227(bas, k + "It has doubled its opinion of itself under the cloth. She lets it talk for a moment, then puts her fist into the middle of the conversation.", k + "It sighs. She folds it over, turns it, and with every turn it forgives her a little.",
+                        "The thinnest place lets the fig tree through. She holds it up on the backs of her hands, and the whole yard is in it, green and trembling."))
+    assert "has doubled in size" in s and "She pushes one fist into the middle of the dough." in s and "sighs" not in s and "forgives" not in s and "The dough is stretched so thin that light shines through it." in s and "yard" not in s and s.count(k.strip()) == 3
+
+
+def test_kesilen_orgu_peynir_ve_tabelacinin_harfi():
+    """"One sound ... and her head is suddenly lighter" kesilen örgüsüz, "He knocks, and waits, as one waits at the door of an aunt" kapı ve teyzeyle çiziliyordu (berber, peynir mahzeni, tabelacı, 235. tur)."""
+    bas = "A girl of seven, small, dark skin, two puffs of black hair, wearing a purple T-shirt. A barber shop has red leather chairs on the left."
+    k = "Key object: the braid, a long black braid tied with a white ribbon. "
+    s = cizilir(_tur227(bas, k + "It has come with her to every birthday she can remember. She holds the end of it and looks at the scissors, and the scissors look at nobody.", "One sound, like a step on dry snow, and her head is suddenly lighter than her thoughts.",
+                        "She lays it in the envelope herself, and makes a face. On the front she has written, in capitals, FOR SOMEBODY WHO NEEDS IT."))
+    assert "birthday" not in s and "She holds the end of the braid and looks at the scissors." in s and "The scissors cut through the braid close to her neck." in s and "She lays the braid in the envelope" in s and "She has written a few words on the front." in s and s.count(k.strip()) == 3
+    bas = "A man of sixty, heavy, ruddy skin, a thick brown beard, wearing a blue smock. A cheese cellar has a stone arch in the middle."
+    k = "Key object: the cheese, a big round yellow cheese with a dark rind. "
+    s = cizilir(_tur227(bas, "He knocks, and waits, as one waits at the door of an aunt. It answers from deep inside.", k + "He turns it over, as he has done every third day since the snow, and wipes the face it does not show to visitors.",
+                        "The little drill goes in and comes out with a secret the length of a finger. He breaks off the tip, and puts the rest back, so that nobody will ever know he was there."))
+    assert "He knocks on the cheese and listens." in s and "aunt" not in s and "answers" not in s and "He turns the cheese over, and wipes its lower side." in s and "He pushes a thin drill into the cheese and pulls out a thin piece." in s and "nobody" not in s and s.count(k.strip()) == 3
+    bas = "A man of twenty-six, lanky, pale, curly blond hair, wearing a navy overall. A sign painter's studio has glass panes on the left."
+    k = "Key object: the brush, a long thin brush with a wooden handle. "
+    s = cizilir(_tur227(bas, k + "The letter S has had three people crying this year, and it is only March. He loads the brush.", "Down, round, and back into itself, without once asking the way. The little finger of his other hand does the steering on the glass.",
+                        "He steps back. The gold is still wet and has the window in it. Then he sees the fly."))
+    assert "crying" not in s and "He paints a curved gold letter on the glass with the brush." in s and "rests on the glass" in s and "shines in the light of the window" in s and "a fly on the wet paint" in s
+
+
+def test_cevirmenlerin_sifiri_ve_kipunun_dugumu():
+    """"Three languages sit at this table", "his knees hold a meeting", "The llama reads" (Toledo 1160, And Dağları 1450, 235. tur): masaya insanlar, okuyan lama çizdiriyordu."""
+    from otonom_kareler import benzetmesiz
+    bas = ("A man of forty-seven, wiry, olive skin, a clipped grey beard, wearing a brown wool robe. A workshop in Toledo has shelves of scrolls on the left. Second character: the translator, a young woman in a white veil, wearing a blue tunic. "
+           "Third character: the boy, an errand boy of nine, wearing a sack shirt.")
+    k = "Key object: the book, a thick book with a red leather cover. "
+    s = cizilir(_tur227(bas, "Three languages sit at this table, and only one of them has eaten. She reads the Arabic aloud, he catches it in Latin, and the boy catches the crumbs.",
+                        "At the word for zero they stop. She draws it in the flour of the bread, a little ring, and he looks into it as if into a well.", k + "The boy puts his finger in the middle of the nothing and laughs. He writes it down, just as it is, with the hole."))
+    assert "languages" not in s and "She reads aloud from the book, he writes it down" in s and "They stop reading. She draws a little ring in the flour of the bread, and he looks into it" in s and "in the middle of the ring" in s and "The man writes in the book." in s
+    assert benzetmesiz("He looks into it as if into a well.") == "He looks into it."
+    bas = ("A woman of sixty-six, tiny, wrinkled brown skin, white hair, wearing a red woven skirt. A terrace in the Andes has stone walls on the left. Second character: the runner, a young man with strong legs, wearing a short cream tunic. "
+           "Third character: the llama, a brown llama with red tassels in its ears.")
+    k = "Key object: the quipu, a bundle of knotted coloured cords. "
+    s = cizilir(_tur227(bas, k + "He has run since the moon was on the other side, and the message weighs nothing at all. He holds it out with both hands and then his knees hold a meeting of their own.", "Her fingers go down the red cord. The llama reads over her shoulder. The mountains wait.",
+                        "She unties one. Somewhere below, without knowing it, a whole valley has just been forgiven its maize. The runner sleeps sitting up."))
+    assert "the moon" not in s and "holds the quipu out with both hands and his knees shake" in s and "The llama looks over her shoulder." in s and "mountains wait" not in s and "She unties one knot of the quipu." in s and "valley" not in s
