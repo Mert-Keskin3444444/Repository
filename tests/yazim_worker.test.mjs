@@ -195,3 +195,9 @@ test("kale suru \"şurada\" olmaz, \"söle bana\" söyledir, \"patio\" ve \"bio\
     ["kalcam kırıldı", "kalçam kırıldı"], ["kalcam cok agriyor", "kalçam çok ağrıyor"], ["nenemin kalcası kırıldı", "nenemin kalçası kırıldı"], ["burda kalcam", "burada kalacağım"], ["evde kalcam çıkmıcam", "evde kalacağım çıkmayacağım"]]) assert.equal(duzgunYaz(k), y);
   for (const k of ["Surda bir nöbetçi uyuyakalır", "Surda bir gedik açan asker", "Kalenin surda bir bayrağı", "patio kapısı", "bio enerji", "kardio yapan dede", "o sole mio"]) assert.equal(duzgunYaz(k), k);
 });
+
+test("yanlış ya da bitişik yazılan yaygın sözcükler düzelir, doğrusu ve benzeri olduğu gibi kalır (73. paket)", () => {
+  for (const [x, y] of [["çocuk annesine süpriz yapıyo", "çocuk annesine sürpriz yapıyor"], ["ormanda terkedilmiş ev", "ormanda terk edilmiş ev"], ["Yanlız adam", "Yalnız adam"], ["yalnış adres", "yanlış adres"], ["herkez gitmiş", "herkes gitmiş"], ["çamaşır makinası", "çamaşır makinesi"],
+    ["eşşeğini kaybeden hoca", "eşeğini kaybeden hoca"], ["traş olan adam", "tıraş olan adam"], ["kıralın tacı", "kralın tacı"], ["farketmeden geçen yıllar", "fark etmeden geçen yıllar"], ["supriz dogum gunu", "sürpriz doğum günü"], ["ejderya yumurtası", "ejderha yumurtası"], ["YANLIZ ADAM", "Yalnız ADAM"], ["YALNIŞ ADRES", "YANLIŞ ADRES"], ["suprizi bozan cocuk", "sürprizi bozan çocuk"], ["Fotorafı yırtan", "Fotoğrafı yırtan"]]) assert.equal(duzgunYaz(x), y, x);
+  for (const x of ["farkında olmadan", "farkı nedir", "kapıyı kıralım", "yalnızlık", "terk", "travma", "makinist", "trenden inen adam", "kirpik", "ejderhanın yumurtası", "fotoğrafçı", "kral"]) assert.equal(duzgunYaz(x), x, x);
+});
