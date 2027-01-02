@@ -71,6 +71,13 @@ def test_yalniz_yuruyen_insana_ve_kaydi_olan_zemine_ses():
     assert ayak.zeminler([prompt(e, kahraman=kopek) for e in ("It runs along the cobblestones.", "It sits by the door.")]) == [None, None]
 
 
+def test_yokusu_cikan_da_yurur():
+    """edlce93w (2 Ocak 15:00): "climbs the steep stone slope" yürüyüş sayılmıyor, adımlarına hiç bakılmıyordu. Duvara, ağaca tırmanan yürümez."""
+    eylemler = ["He climbs the steep stone slope, both arms wrapped around the leash.", "He descends the narrow cobblestone street.", "He climbs the stone wall above the street.",
+                "He climbs out of the car on the stone street.", "He climbs the street lamp on the stone square.", "He sits on the steep stone slope."]
+    assert ayak.zeminler([prompt(e) for e in eylemler]) == ["tas", "tas", None, None, None, None]
+
+
 def test_film_hic_yer_degistirmezse_zemin_ortak_yerden_okunur():
     """Yer tarifi ortak başta kahramana katılıyordu, "runs down the hallway" ahşap döşemeli köşkte taş sesi çıkarıyordu."""
     yer = "A long abandoned mansion hallway at night, a dusty wooden floor."
