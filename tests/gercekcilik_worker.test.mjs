@@ -1656,6 +1656,10 @@ test("lambaya uzanan kadının çekimi yalnız yüz değildir, eller de kareye g
   // Tel örgünün ardından el sallayan kardeşin eli yüz çekiminin dışında kalıyordu (362. deneme).
   assert.match(yaz("He raises his arm toward the left, looking through the metal gaps"), /Medium wide shot, the whole face and both hands in the frame/);
   assert.doesNotMatch(yaz("He raises his eyes toward the left, looking through the metal gaps"), /both hands in the frame/);
+  // İşi yapan parmaklar cümlede adıyla yazılıysa yüz çekimi onları da alır (164, 199, 235 ve 307. denemeler).
+  assert.match(yaz("He leans forward, both of his arms reaching toward the trembling mechanical fingers"), /Medium wide shot, the whole face and both hands in the frame/);
+  for (const x of ["He kneads the fine dust and wet clay together, his fingers working deeply into the mass", "He bends toward the open table clock, his fingers gently nudging the brass cogs", "He rubs the condensation from the window with a trembling hand"]) assert.match(yaz(x), /lose-up shot, the whole face and both hands in the frame/, x);
+  for (const x of ["He listens to the silence, his hands cold", "He looks at the child with a gentle smile", "He remembers her fingers on the piano"]) assert.match(yaz(x), /Close-up of the face/, x);
   assert.doesNotMatch(yaz("He reaches for the stars in the dark sky"), /Medium wide shot, the whole face and both hands/);
 });
 
