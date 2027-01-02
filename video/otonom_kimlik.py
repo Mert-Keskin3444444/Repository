@@ -24,7 +24,8 @@ DONUK = 0.35                # burnun iki gözün ortasından uzaklığı / göz 
 PORTRE = 512                # yüz portresinin kenarı (piksel)
 BUYUK = 0.2                 # yüz boyu / kare boyu: bundan büyük yüz küçültülmüş karede aranır
 PORTRE_KABUL = 0.33         # portrenin ana karedeki yüze en az benzerliği
-KABUL = 0.36                # sahnedeki yüzün portreye en az benzerliği: aynı kişide 0,47-0,62, başka kişide en çok 0,28 (iki ayrı kişinin portreleri 0,44'e çıkabiliyor)
+KABUL = 0.40                # sahnedeki yüzün portreye en az benzerliği: aynı kişide 0,47-0,62, başka kişide en çok 0,28 (iki ayrı kişinin portreleri 0,44'e çıkabiliyor).
+                            # 0,36 iken yüzü genişleyen bahçıvan geçti (arşiv karesinde 0,35); dört videonun önden görünen sağlam yüzleri en az 0,41 (2 Ocak)
 
 
 def acik() -> bool:

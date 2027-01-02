@@ -141,3 +141,18 @@ def test_mumu_kirilan_sise_acik_cizilir():
     assert acik.nesne_ayir([s.strip() for s in metin.split("|||")])[1] == ["the bottle, a green glass bottle sealed with red wax, a rolled paper inside.", "the bottle, an open green glass bottle, a rolled paper inside."]
     metin = acik.acik_hafizasi(film("the jar, a small green glazed jar with a waxed cloth tied over its mouth.", "She carries the jar.", "The healer breaks the wax of the jar.", "She lifts the jar."))[0]
     assert acik.nesne_ayir([s.strip() for s in metin.split("|||")])[1][1:] == ["the jar, an open small green glazed jar."] * 2
+
+
+def test_ici_gorunen_kutu_o_sahnede_aciktir():
+    """"She breaks the lock with one blow ... Inside lie dozens of old letters" (limandaki sandık, 203. tur): içi görünen sandık kapalı, açılan kutu hâlâ zincirli anlatılıyordu."""
+    def haller(tarif, *olaylar):
+        metin = acik.acik_hafizasi(film(tarif, *olaylar))[0]
+        assert acik.acik_hafizasi(metin)[0] == metin
+        return acik.nesne_ayir([s.strip() for s in metin.split("|||")])[1]
+    sandik, acilan = "the chest, an iron-bound wooden chest with a heavy lock.", "the chest, an open iron-bound wooden chest with a heavy lock, its lid raised."
+    assert haller(sandik, "He drags the chest.", "She breaks the lock with one blow, and the dog pushes its nose inside.") == [sandik, acilan]
+    assert haller(sandik, "He drags the chest.", "He opens the chest and golden coins float out.")[1] == acilan
+    assert haller(sandik, "He drags the chest.", "He lifts the lid of the chest. Inside lie old letters.")[1] == acilan
+    assert haller(sandik, "He drags the chest.", "He opens the chest.", "He smiles at the chest.") == [sandik, sandik, acilan]          # yalnız açılışı klip oynatır
+    assert haller(sandik, "He drags the chest.", "She grabs his wrist before he can lift the lid of the chest.") == [sandik, sandik]
+    assert haller("the iron box, a rusted iron box wrapped in chain.", "He digs up the iron box.", "Inside the iron box lies a white egg.")[1] == "the iron box, an open rusted iron box, its lid raised."

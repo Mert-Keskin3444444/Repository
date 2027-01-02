@@ -217,9 +217,31 @@ def _yirtik_film(sahneler: list[str], sade: list[str], ozel: list[str], ad: str,
     return yeni, [(no, _yirtik(nesne_ayir([p])[0][0], ad, ne)) if no in yirtik and no != ilk else (no, p) for no, p in aralar]
 
 
+_DIZILI = re.compile(r"\b((?:(?:white|black|pink|cream|ivory|golden|red|blue|green|amber|small|large|round|tiny|glass|wooden|jade|coral)\s+){0,2})(pearl|bead|shell|coral|turquoise|amber|jade)s?\b", re.I)
+_IPI_KOPAR = re.compile(r"\b(?:string|thread|cord|strand|necklace|bracelet|rosary|it)\s+(?:suddenly\s+)?(?:snaps|breaks|bursts|tears)\b", re.I)
+
+
+def inci_hafizasi(prompt: str, aralar: list[tuple[int, str]]) -> tuple[str, list[tuple[int, str]]]:
+    """"The string snaps, and white pearls bounce over the wet stones. ||| He pours a handful of pearls into her palm" (gece pazarındaki inci kolye, 207. tur): kopan kolye bütün bir kolye diye anlatılıyordu."""
+    sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
+    sade, tarifler = nesne_ayir(sahneler)
+    tarif = next(filter(None, tarifler), "")
+    if not re.fullmatch(r"necklace|bracelet|rosary|beads", _adi(tarif) if tarif else "") or not (m := max(_DIZILI.finditer(tarif), key=lambda x: len(x[0]), default=None)) or any(t and t != tarif for t in tarifler):
+        return prompt, aralar
+    tane = f"{m[1]}{m[2]}".lower() + ("" if re.fullmatch(r"coral|turquoise|amber|jade", m[2], re.I) else "s") + (" beads" if re.fullmatch(r"coral|turquoise|amber|jade", m[2], re.I) else "")
+    kopuk, yeni, hal = f"{tarif.split(',')[0]}, a handful of loose {tane} from a broken string.", tarif, []
+    for o in yerlere_ayir(sade)[2]:
+        if re.search(r"\b(?:restrings?|re-strings?|strings|threads)\s+(?:the|them|each|every|one)\b", o, re.I):
+            yeni = tarif
+        elif any(_IPI_KOPAR.search(c) and not _OLMADI.search(c) for c in _cumleler(o)) and re.search(rf"\b(?:{m[2]}|bead)s\b[^.]*\b(?:bounc|scatter|roll|spill|fl[iy]|rain|skitter|tumbl|pour|clatter|drop|fall)\w*\b", o, re.I):
+            yeni = kopuk
+        hal.append(yeni)
+    return " ||| ".join(s.replace(f" {tarif}", f" {h}") for s, h in zip(sahneler, hal)) if kopuk in hal else prompt, [(no, p.replace(f" {tarif}", f" {hal[no]}") if no < len(hal) else p) for no, p in aralar]
+
+
 def kirik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> tuple[str, list[tuple[int, str]]]:
     """(senaryo metni, ara planlar): ana eşyanın kırıldığı sahne ve sonrakiler onu kırık anlatır, onarıldığı sahneden sonrası eskisi gibidir. İkinci çağrıda bir şey değişmez."""
-    aralar = list(aralar or [])
+    prompt, aralar = inci_hafizasi(prompt, list(aralar or []))
     sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
     if len(sahneler) < 2:
         return prompt, aralar

@@ -477,6 +477,7 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    (r"\b([Tt])he\s+(?:steam\s+)?pressure\s+needle\b", r"\1he needle of the pressure gauge"),          # "The pressure needle trembles" (buhar atölyesi, 210. tur): dikiş iğnesi değil göstergenin ibresi
     (r"^(?:Before|Until)\s+(?:(?:he|she|it|they)|(?:the|his|her)\s+(?:[\w-]+\s+){1,2}?)\s*(?:can|could)\s+[^,.;]{2,60},\s+", ""),          # "Before she can scream, his hand closes around her wrist"
     (r",?\s+instead\s+of\s+[a-z]+ing\b[^,.;]{0,60}(?=[,.;])", ""),          # "hands the man a lamp instead of calling the guards" (Timbuktu kütüphanesi, 2 Ocak): çağrılmayan muhafız çizilir
     (r",\s+not\s+(?:(?:at|to|on|in|for|from|towards?|with)\s+)?(?:the|his|her|their|an?)\s+[a-z]+(?:\s+[a-z]+)?(?=[.;])", ""),          # "the crooked wing faces him, not the guests" (şekerci, 2 Ocak): bakmadığı konuklar çizilir
@@ -500,6 +501,10 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     # "the strap has the same buckle he once sewed on for his own daughter" (ayakkabıcı, 2 Ocak): eskiden olan karede değildir, kızı sahnede sanılıyordu
     (r"\b(?!(?:as|and|but|when|because|if|then|like|than|so|or|while|though)\b)([a-z]+)\s+(?:(?:that|which|where)\s+)?(?:he|she|they)\s+(?:had\s+)?once\s+(?!more\b|again\b|[a-z]+s\b)[a-z]+\b[^.,;!?]*", r"\1"),
     (r"\bpretends?\s+to\s+(?:be\s+(?:fast\s+)?asleep|sleep)\b", "@kapali"),
+    # "holds out his arms to an invisible partner" (radyo tamircisi, 204. tur): eş ya çiziliyor ya da ikinci kişi sanılıp kişi sorusu düşüyordu
+    (r"\b(dances|dancing|waltzes|waltzing|sways|swaying|spins|spinning|twirls|twirling)\s+with\s+(?:an?|his|her|the)\s+(?:invisible|imaginary|unseen)\s+(?:\w+\s+)?partner\b", r"\1 all alone"),
+    (r"\b(?:to|around|for|towards?|with)\s+(?:an?|his|her|the)\s+(?:invisible|imaginary|unseen)\s+(?:\w+\s+)?partner\b", "in a waltz pose, dancing all alone"),
+    (r"\b(?:to|for|before|at|towards?)\s+(?:an?|his|her|the)\s+(?:invisible|imaginary|unseen|absent)\s+(?:audience|crowd|friends?|guests?|listeners?|person|king|queen)\b", "all alone"),
     (r"^(?:Nobody|No\s+one|None)\b[^,.;]*,\s+except\s+(?:for\s+)?((?:the|his|her)\s+[^,.;]{2,40}?),\s+who\s+(is\s+\w+ing\b|\w+s\b)", r"\1 \2"),          # "Nobody on the bench dares to breathe, except the little sister, who is chewing a mango"
     (r"^(He|She)\s+wants\s+to\s+(?:warn|stop|tell|ask|thank|comfort)\s+(him|her|them|the\s+[\w-]+)\b,?\s+(?:but|yet)\b[^.;]*(?=[.;])", r"\1 looks at \2 with parted lips")))
 _KIMSE = re.compile(r"(?:Nobody|No\s+one)\s+(laughs|smiles|claps|cheers|moves|speaks|sings|dances|cries|eats|drinks|bows|nods|kneels|stands|waves|jumps|runs)[.!]")

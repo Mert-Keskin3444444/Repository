@@ -776,6 +776,8 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = _KISININ_ESYASI.sub("", _KISI_GIBI.sub("", metin))
     # "She waves at it as if at a child leaving for school" (çay toplayan kadın, 2 Ocak): benzetmedeki çocuk kareye giriyor, kişi ve el soruları düşüyordu
     metin = re.sub(r",?\s+as\s+(?:if|though)\s+(?:at|to|for|with|from)\s+(?:an?|the|his|her)\s+[^.,;!?|]+(?=[.,;!?])", "", metin)
+    # "He covers the open box with both hands as if it were a bird", "as if the devil were behind him" (müzik kutusu, 209. tur): benzetilen kuş da şeytan da kareye girer
+    metin = _SANKI.sub("", metin)
 
     def olcu(m: re.Match) -> str:
         sifat = {"bigg": "huge", "big": "huge", "larg": "huge", "large": "huge", "heavi": "very heavy", "wid": "very wide"}.get((m["sifat"] or m["sif"]).lower(), f"very {(m['sifat'] or m['sif']).lower()}")
@@ -878,6 +880,8 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
                     r"(?:form|turn)(?:s|ing)\s+(?:[\w-]+\s+){0,3}(?:clouds?|plumes?|mist|fog|steam|vapou?r)\b|visible\b)[^,.;!?]*", re.I)
 
 
+_SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|"
+                    r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+)(?=[.,;!?])", re.I)
 # "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede
 # verilen nefes inen omuzdur. Eline, cama, ateşe üfleyen, duman çıkaran ve hayvan olduğu gibi kalır.
 _VERILEN_NEFES = re.compile(r"\b(?:(?P<e>exhal(?:es|ing)|breath(?:es|ing)\s+out)(?:\s+(?:(?:a|an|one|his|her)\s+)?(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?|air)\b|(?:\s+\w+ly\b){0,2}(?:\s+(?:in|with)\s+relief\b)?)|"
@@ -890,7 +894,9 @@ def _omzu_iner(c: str) -> str:
     if not kim or re.search(r"\b(?:smok\w*|cigar\w*|pipe|hookah)\b", c, re.I):
         return c
     onun = "his" if kim[1].lower() in ("he", "his") else "her"
-    return _VERILEN_NEFES.sub(lambda m: f"{'lowering' if re.match(r'(?:exhaling|breathing|letting|releasing|blowing)', m[0], re.I) else 'lowers'} {onun} shoulders", c, count=1)
+    c = _VERILEN_NEFES.sub(lambda m: f"{'lowering' if re.match(r'(?:exhaling|breathing|letting|releasing|blowing)', m[0], re.I) else 'lowers'} {onun} shoulders", c, count=1)
+    # "He exhales, shoulders sinking" (havuzdaki çocuk, 209. tur): aynı omuz iki kez yazılıyordu
+    return re.sub(r"\b(lower(?:s|ing)\s+(?:his|her)\s+shoulders),?\s+(?:and\s+)?(?:(?:his|her|the)\s+)?shoulders\s+(?:(?:finally|slowly|visibly)\s+)?(?:sink|drop|sag|slump|fall|loosen|relax|lower)(?:s|ing|ping|ging)?\b(?!\s+(?:against|onto|into))", r"\1", c, flags=re.I)
 
 
 def dumansiz(metin: str) -> str:
@@ -1804,11 +1810,25 @@ def _ikisi_birlikte(sahneler: list[str], tarifler: list[str]) -> list[str]:
     return [t or (yan if _IKISI.match(c) or onunla(bas, yan, c) or canli_hayvan(yan) and onunki(c, o, yan) or onlar(c, e) else "") for t, c, o, e in zip(tarifler, ilk, ["", *ilk], ["", *tarifler])]
 
 
+# "The master holds the pages ... The gentleman drums his fingers" (ciltçi dükkânı, 207. tur): üçüncünün tarifi ucuncu_ayir'da çıkınca filmde tek beyefendi usta sanılıyor, "The master drums his fingers" oluyordu
+_UCUNCUSU: dict[str, str] = {}
+
+
+def _ucuncusuyla(metin: str, ikinci: str, ucuncu: str) -> str:
+    """ikinciyi_adiyla; sahneden çıkarılmış üçüncü kişinin adı ikinciye geçtiyse üçüncü de bilinerek yeniden."""
+    yeni = ikinciyi_adiyla(metin, ikinci)
+    adi = re.compile(rf"\b{re.escape(ucuncu.split(',')[0].split()[-1])}\b", re.I) if ucuncu.split(",")[0].split() else None
+    if not adi or len(adi.findall(yeni)) >= len(adi.findall(metin)):
+        return yeni
+    yeni = ikinciyi_adiyla(f"{metin} Third character: {ucuncu}", ikinci)
+    return yeni[:yeni.rindex(" Third character: ")]
+
+
 def ikinci_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(ikinci kişinin cümlesi çıkarılmış sahneler, her sahnedeki ikinci kişinin tarifi ya da "")."""
     metinler, tarifler = _isaret_ayir(IKINCI, sahneler)
     tarifler = _ikisi_birlikte(sahneler, tarifler)
-    return [_hayvana_genis(sac_isi(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t), t), t) if t else m for m, t in zip(metinler, tarifler)], tarifler
+    return [_hayvana_genis(sac_isi(ormeyi_yaz(opmeyi_yaz(_ucuncusuyla(m, t, _UCUNCUSU.get(s, "")), t), t), t), t) if t else m for s, m, t in zip(sahneler, metinler, tarifler)], tarifler
 
 
 # Üç kişi göğüs planına sığmaz, çocuk kadrajın altında kalır: yakın ölçek dizden yukarısını gösteren plana döner
@@ -1827,7 +1847,9 @@ def _ucluye_genis(metin: str) -> str:
 def ucuncu_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     """(üçüncü kişinin cümlesi çıkarılmış, yakın ölçeği üç kişiye göre açılmış sahneler, üçü bir arada olan sahnede onun tarifi, ötekilerde "")."""
     metinler, tarifler = _isaret_ayir(UCUNCU, sahneler)
-    return [_ucluye_genis(sac_isi(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t), t)) if t else m for m, t in zip(metinler, tarifler)], tarifler
+    yeni = [_ucluye_genis(sac_isi(ormeyi_yaz(opmeyi_yaz(ikinciyi_adiyla(m, t), t), t), t)) if t else m for m, t in zip(metinler, tarifler)]
+    _UCUNCUSU.update((x, t) for x, t in zip(yeni, tarifler) if t)
+    return yeni, tarifler
 
 
 # "the dough, a large soft ball of pale dough ... She slides the baked loaf out of the oven": hamur ekmek olmuşken hamurun görseli verilirse karede ekmeğin yanında bir top hamur da durur
@@ -3794,8 +3816,20 @@ def ustune_yatilir(nesne: str, ozel: list[str]) -> bool:
         rf"(?:(?!(?:and|beside|near|with|to|towards?|from|by|under|behind|at|in|on|against)\b)[\w-]+\s+){{0,4}}?{re.escape(ad)}\b", o, re.I) for o in ozel)
 
 
+# "Gentle handheld movement, ..., natural skin tones, visible skin pores": gerçek fotoğraf modeli eşyayı bir elin içinde çizdi. Arşivdeki üç eşya görselinden bu sözler yazan
+# ikisinde el var (clbi6f7x, e0r6w7s4), yazmayan üçüncüsünde yok. Eşyanın tenle işi yoktur.
+_TEN_SOZU = re.compile(r",\s*(?:(?!and\b)[\w-]+\s+){0,3}?skin(?:\s+(?:and\s+)?[\w-]+)*(?=\s*(?:[,.;]|$))", re.I)
+
+
+def tensiz_stil(son: str) -> str:
+    """Filmin görünüm sözü, eşyanın tek başına fotoğrafı için: kamera aleti ve ten çıkar, ışık, renk ve gren kalır."""
+    from otonom_gercek import aletsiz
+
+    return son if CIZIM.search(son) else _TEN_SOZU.sub("", aletsiz(son, True))
+
+
 def nesne_prompt(tarif: str, son: str, yatik: bool = False) -> str:
-    son = mekansiz_stil(son)
+    son = tensiz_stil(mekansiz_stil(son))
     if yatik:       # duvara dayalı çizilen merdiven buzda da dik durdu
         return f"{'Picture' if CIZIM.search(son) else 'Product photograph'} of {tarif} It lies flat on the floor, full length, seen whole from a low side angle, alone on a plain gray floor. {son}".strip()
     return f"{'Picture' if CIZIM.search(son) else 'Product photograph'} of {tarif} The object alone, seen whole from a slight angle, on a plain gray surface. {son}".strip()
@@ -6014,7 +6048,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     from otonom_kirik import kirik_sorulari
     from otonom_netlik import dokmeden
     from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cekim_sorusu, cift_sorulari, gerileyen, kayma_sorulari, kesince_bozulan, kusur, lamba_sorusu, notu,
-                                onarim_metni, portre_orani, portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
+                                elsiz_sorusu, onarim_metni, portre_orani, portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
                                 yuz_kusur_sorulari, yuz_portre_sorulari)
 
     denet = None
@@ -6390,7 +6424,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
 
     eski_ek, eski_yuz = {x["tarif"]: x["yol"] for x in eski.get("portreler") or []}, {x["tarif"]: x for x in eski.get("yuzler") or []}
     ek_gorsel = {tarif: sakli(eski_ek[tarif], f"{tur}_{n:02d}") if tarif in eski_ek else
-                 portre_ciz(kod, tarif, ana_sorulari(tarif) if tur == "ikinci" else portre_sorulari(tarif), f"{tur}_{n:02d}")
+                 portre_ciz(kod, tarif, ana_sorulari(tarif) if tur == "ikinci" else portre_sorulari(tarif) + elsiz_sorusu(tarif), f"{tur}_{n:02d}")
                  for n, ((tarif, (tur, _)), kod) in enumerate(zip(ek.items(), kodlar[1 + len(ozel):]))}
     for n, (tarif, (tur, _)) in enumerate(ek.items()):         # şişenin etiketindeki uydurma harfler referansla bütün sahnelere geçer
         if tur != "ikinci" and tarif not in eski_ek and (temiz := yazisiz(ek_gorsel[tarif], tarif, f"{tur} görseli", tohum + 70 + n)) is not ek_gorsel[tarif]:
