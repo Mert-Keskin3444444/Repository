@@ -1141,6 +1141,128 @@ def esli_giysi(metin: str) -> str:
     return _GIYIMLI.sub(liste, metin)
 
 
+# 15:00 videosu (edlce93w, 2 Ocak): "both arms wrapped around the leash as the dog rests on his back" köpeği sırtta kimse tutmadan dikti; "The dog lies across his shoulders ... hand reaching toward the leash" omuzdaki köpeğin
+# yanına tasmanın ucunda ikinci bir köpek çizdirdi. Taşınan hayvanın ayakları önden elle tutulur, o sahnede tasma yoktur; tarifindeki "standing half a meter tall" da boyudur, yerde duruşu değil.
+_SIRTA_ALINAN = r"dog|hound|puppy|pup|cat|kitten|lamb|sheep|ewe|goat|calf|foal|fawn|deer|fox|wolf|cub|piglet|labrador|retriever|shepherd|collie|husky"
+_BOYU_AYAKTA = re.compile(r"((?:Second|Third)\s+character:\s*[^.!?|]*?)\bstanding\s+(?=(?:(?:about|around|roughly|nearly|almost|only|just)\s+)?(?:[\w-]+\s+){1,5}?(?:tall|high)\b)", re.I)
+_OMUZ = r"(?P<kimin>his|her)\s+(?:(?:broad|bent|own|strong|shaking|tired|weary)\s+)?"
+_TASINIRKEN = r"(?:rests?|resting|sits|sitting|rides|riding|hangs|hanging|slung|draped|balanced|clings|clinging|slumps|slumped|sprawled)"
+_TASINAN = rf"(?P<hayvan>the\s+(?:[\w-]+\s+){{0,2}}?(?:{_SIRTA_ALINAN}))\s+(?:is\s+)?(?:\w+ly\s+)?"
+# "The dog lies on his back" kendi sırtıdır, "The cat sits on his shoulder" olduğu gibi kalır
+_OMZUNDA = rf"{_TASINAN}(?:(?:(?:{_TASINIRKEN}|lies|lying)\s+)?(?:\w+ly\s+)?(?:up\s+)?(?:on|across|over|along|around)\s+{_OMUZ}(?:shoulders|neck)|(?:slung|draped)\s+over\s+(?P<kimin2>his|her)\s+shoulder)\b"
+_SIRTINDA = rf"{_TASINAN}(?:{_TASINIRKEN}\s+)?(?:\w+ly\s+)?(?:up\s+)?(?:on|across|over|along)\s+{_OMUZ}back\b".replace("<hayvan>", "<hayvan3>").replace("<kimin>", "<kimin3>")
+_OMZUNDA_YAN = re.compile(rf"(?:\s*,?\s*\b(?:as|while|with)\s+|\s*,\s*)(?:{_OMZUNDA}|{_SIRTINDA})", re.I)
+_OMZUNDA_CUMLE = re.compile(rf"^{_OMZUNDA}", re.I)
+_SIRTINDA_TASIR = re.compile(rf"(?:,?\s*\b(?:while\s+|and\s+)?(?=[a-z]+ing\b))?\b(?:carries|carrying|hauls|hauling|bears|lugs)\s+(?:{_OMZUNDA}|{_SIRTINDA})", re.I)
+_TASMASI = r"(?:the|a|an|its|his|her)\s+(?:(?!(?:and|as|while)\b)[\w'’-]+,?\s+){0,5}?(?:leash|lead\s+rope|halter|harness|reins)\b"
+_TASMAYI_TUTAN = re.compile(rf"\s*,?\s*(?:\b(?:and|with|as|while)\s+)?(?:(?:both|one|two)\s+(?:of\s+)?)?(?:(?:his|her)\s+)?(?:arms?|hands?|fingers|fists?)\s+(?:is\s+|are\s+)?(?:(?!(?:and|as|while)\b)[\w-]+\s+){{0,3}}?(?:(?:around|on|over|toward|towards|to|for|at)\s+)?{_TASMASI}"
+                            r"(?:\s+(?:in|for|with)\s+[^,.]+)?", re.I)
+_TASMA_OZNE = re.compile(rf"^{_TASMASI}\s+[^,.]*(?P<kalan>(?:,|\.)?.*)$", re.I | re.S)
+_TASMA_ARADA = re.compile(rf",\s*(?:and\s+)?{_TASMASI}\s+(?:now\s+)?[^,.]*(?=[,.])", re.I)
+
+# Aynı videonun 3. sahnesi: "lowers the dog gently onto the stone steps, then takes the mother's hand, ... the leash now slack, the dog standing close beside them" işin sonunu çizdirdi: köpek yerdeydi, bırakıldığı hiç görünmedi.
+_YERE_KOYAR = re.compile(rf"^(?P<once>.*?(?:(?<!\w)(?:he|she)\s+(?:\w+ly\s+)?|,\s*(?:and\s+)?(?:then\s+)?|\s*\band\s+(?:then\s+)?))(?:lowers|sets|puts|lays|places|eases)\s+(?P<hayvan>the\s+(?:[\w-]+\s+){{0,2}}?(?:{_SIRTA_ALINAN}))"
+                         r"\s+(?:(?:down|back|\w+ly)\s+){0,2}(?P<yer>(?:on|onto|to|upon|in|into|at)\s+(?:the|his|her|a)\s+(?!(?:and|then|while|as)\b)[\w'’-]+(?:\s+(?!(?:and|then|while|as)\b)[\w'’-]+)*)(?P<kalan>[^.]*)\.$", re.I)
+
+# botun yazdığı "both his hands holding the dog's legs in front of his chest": taşıma cümlesi aynısını söyler
+_BACAGINI_TUTAN = re.compile(r"\s*,?\s*\b(?:with\s+|and\s+)?both\s+(?:of\s+)?(?:his\s+|her\s+)?hands\s+(?:firmly\s+|tightly\s+|gently\s+)?(?:holding|gripping)\s+(?:its|the\s+(?:[\w-]+\s+){0,2}?[\w-]+['’]s)\s+(?:front\s+|hind\s+)?(?:legs|paws)\b[^,.]*", re.I)
+
+
+def _tasmasiz(c: list[str], olay: list[int]) -> None:
+    """Olayında tasma geçmeyen sahneden ana eşya tasmanın tarifi çıkar: kalsaydı ürün fotoğrafıyla birlikte ikinci bir köpek çiziliyordu."""
+    if not re.search(r"\b(?:leash|lead\s+rope|halter|harness|reins)\b", " ".join(c[n] for n in olay), re.I):
+        for n, x in enumerate(c):
+            c[n] = "" if re.match(r"Key object:\s+(?:the|an?|his|her|its)\s+(?:[\w-]+\s+){0,2}?(?:leash|lead|halter|harness|reins),", x, re.I) else x
+
+
+def omuzda_tasinan(metin: str) -> str:
+    """Sırtta ya da omuzda taşınan hayvanı kahramanın iki eli önden tutar; o sahnede tasma ve tasmayı tutan el yazılmaz, tasmanın ürün fotoğrafı da verilmez. Yere bırakıldığı sahnede kare bırakma anıdır."""
+    from otonom_denetci import _insan
+    from otonom_edilgen import kahramanin_cinsi
+    from otonom_kareler import KAMERA
+    from otonom_kim import tam_adi
+
+    metin = _BOYU_AYAKTA.sub(r"\1", metin)
+    sahneler = [re.split(r"(?<=[.!?])\s+", x.strip()) for x in metin.split("|||")]
+    ortak, tasindi = yinelenen(sahneler), False
+    cins = kahramanin_cinsi(sahneler, {}, ortak)
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third)\s+character:|Key object:", x, re.I) and not KAMERA.search(x)]
+        if not (b := next((b for n in olay if (b := _OMZUNDA_CUMLE.search(c[n]) or _SIRTINDA_TASIR.search(c[n]) or _OMZUNDA_YAN.search(c[n]))), None)) or re.search(r"\b(?:horse|donkey|camel|saddle|cart|sled|stretcher)\b", " ".join(c[n] for n in olay), re.I):
+            if tasindi and (koyan := next(((n, m) for n in olay if "arms still around its body" not in c[n] and (m := _YERE_KOYAR.match(c[n]))), None)):
+                n, m = koyan
+                once = re.sub(r"\s*(?:,\s*(?:and\s+)?(?:then\s+)?|\band\s+(?:then\s+)?)$", ", ", m["once"])
+                # "he reaches the clinic doorway, crouches down and sets the dog" iki iş: biri ayakta biri çömelmiş iki adam çizildi
+                once = re.sub(r"\b(he|she)\s+(?:\w+ly\s+)?(?:reaches|arrives\s+at|stops\s+at|comes\s+to|gets\s+to|halts\s+at|pauses\s+at)\s+([^,]+),\s*$", lambda h: f"{'At' if h[1][0].isupper() else 'at'} {h[2]}, {h[1].lower()} ", once, flags=re.I)
+                once = re.sub(r"\b(he|she)\s+(?:\w+ly\s+)?(?:kneels|bends|crouches|stoops|squats|leans)(?:\s+(?:down|over|forward))?,\s*$", r"\1 ", once, flags=re.I)
+                once = re.sub(r"\b(he|she)\s+\w+ly\s+$", r"\1 ", once, flags=re.I)
+                onun = {"he": "his", "she": "her"}.get((re.findall(r"\b(he|she)\b", once.lower()) or [""])[-1]) or ("her" if cins == "D" else "his")
+                egilir = "leans over and lays" if re.search(r"\b(?:bed|table|sofa|couch|bench|seat|cart|counter|chair|desk|cot|stretcher|crate|armchair)\b", m["yer"], re.I) else "crouches and sets"
+                c[n] = f"{once}{egilir} {m['hayvan']} down gently {m['yer'].strip()}, both {onun} arms still around its body."
+                kalan = " ".join(c[j] for j in olay)
+                for ad in (y[1] for x in c if (y := re.match(r"(?:Second|Third)\s+character:\s+(the\s+[^,]+),", x, re.I))):          # kesilen sözde anılan yan kişi kadrajda kalır
+                    if re.search(rf"\b{re.escape(ad)}\b", m["kalan"], re.I) and not re.search(rf"\b{re.escape(ad)}\b", kalan, re.I):
+                        c[n] += f" {ad[0].upper()}{ad[1:]} stands right beside them."
+                _tasmasiz(c, olay)
+                c[:] = [x for x in c if x]
+            tasindi = False
+            continue
+        tasindi = True
+        b = b.groupdict()
+        ad, kimin = b["hayvan"] or b["hayvan3"], (b["kimin"] or b["kimin2"] or b["kimin3"]).lower()
+        if re.search(r"\bits belly rests on the back of (?:his|her) neck\b", " ".join(c)):          # yazılmış
+            _tasmasiz(c, olay)
+            c[:] = [x for x in c if x]
+            continue
+        yeni = {}
+        for n in olay:
+            x = c[n]
+            if re.search(rf"\b{_TASMASI}", x, re.I):
+                x = _TASMA_ARADA.sub("", _TASMAYI_TUTAN.sub("", x))
+                if m := _TASMA_OZNE.match(x):
+                    x = re.sub(r"^[,\s]*(?:and\s+|as\s+|while\s+)?([a-z])", lambda h: h[1].upper(), m["kalan"]).strip(" .") and re.sub(r"^[,\s]*(?:and\s+|as\s+|while\s+)?([a-z])", lambda h: h[1].upper(), m["kalan"])
+                elif re.search(rf"\b{_TASMASI}", x, re.I):
+                    x = ""
+            if m := _OMZUNDA_CUMLE.search(x):          # kendi cümlesi: yerine tek bir duruş yazılır
+                kalan = re.sub(r"^[^,.]*(?:,\s*(?:behind|its|with|legs|head|paws|both\s+(?:his|her)|one\s+of\s+(?:his|her))\b[^,.]*)*", "", x[m.end():])
+                yeni[n] = "" if "DURUR" in yeni.values() else "DURUR"
+                if kalan.strip(" .,!"):
+                    yeni[n] += " " + re.sub(r"^,\s*(?:and\s+|while\s+|as\s+)?(\w)", lambda h: h[1].upper(), kalan)
+                continue
+            x = _BACAGINI_TUTAN.sub("", x)
+            x = _SIRTINDA_TASIR.sub(lambda m: "" if re.match(r"\W*(?:\w+\s+)?[a-z]+ing\b", m[0], re.I) else "walks", _OMZUNDA_YAN.sub("", x))          # taşıma kendi cümlesinde yazılır, iki kez söylenmez
+            x = "" if re.fullmatch(r"(?:he|she|the\s+[\w-]+)\s+(?:(?:slowly|carefully|gently)\s+)?walks\.", x, re.I) else x
+            yeni[n] = x
+        ilki = olay[0]          # denetçi ilk cümleyi sorar: taşıma cümlesi öne geçer
+        yeni = {n: v.replace("DURUR", "").strip() for n, v in yeni.items()}
+        baska = re.search(rf"^(?:he|she)\b[^.]*\b(?:{kimin}\s+(?:\w+\s+)?|one\s+)hands?\b(?![^.]*\b(?:legs|paws)\b)", " ".join(v for v in yeni.values() if v and "DURUR" not in v[:5]), re.I)
+        # "his mother watches ... The dog lies across his shoulders, both his hands holding them" karesinde köpeği anne taşıdı: yanında biri varken taşıyan adıyla yazılır (3 çizimin 3'ünde doğru kişi)
+        o_ = "she" if kimin == "her" else "he"
+        tasiyan, yanlar = o_, [y[2] for x in c if (y := re.match(r"(?:Second|Third)\s+character:\s+((the\s+[^,]+),.*)", x, re.I)) and _insan(y[1]) and not re.search(rf"\b(?:{_SIRTA_ALINAN})$", y[2], re.I)]
+        if yanlar:
+            tasiyan = f"the {tam_adi(sahneler[0][0])}" if not cins or cins == ("D" if kimin == "her" else "E") else yanlar[0] if len(yanlar) == 1 else o_
+        durus = (f"{tasiyan[0].upper()}{tasiyan[1:]} carries {ad[0].lower()}{ad[1:]} on {kimin} own shoulders: its belly rests on the back of {kimin} neck, its legs hang down over {kimin} chest, "
+                 f"and {o_} holds them with {'one hand' if baska else 'both hands'}.")
+        for y in yanlar:
+            if y == tasiyan:
+                continue
+            kim = rf"(?:{re.escape(y)}|(?:his|her)\s+{re.escape(y[4:])})"
+            # "his mother watches ..., hand reaching toward the dog": uzanan elle köpek ikisinin arasında, iki başlı çizildi
+            yeni = {n: re.sub(rf"(\b{kim}\s[^.]*?),\s*(?:(?:one|a|his|her)\s+)?(?:trembling\s+)?hands?\s+(?:reaching|stretched|extended|outstretched)[^,.]*", r"\1", v, flags=re.I) for n, v in yeni.items()}
+            # "He pauses midway, while the mother watches from the street edge. The man carries the dog ..." iki anne çizdirdi (aynı tohumla 2'de 2); bakan kişi taşıma cümlesinin ardında tek kez anılınca tek çizildi
+            bakan = re.compile(rf"(?:,?\s*\b(?:while|as|and)\s+|^){kim}\s+(?:\w+ly\s+)?(?P<is>watches|looks|waits|stands|smiles|stares|gazes)\b(?:\s+(?P<nasil>[a-z]+ly)\b)?(?![^.]*\b(?:hands?|arms?|fingers?|holding|carrying|palms?)\b)[^.]*", re.I)
+            if (n := next((n for n, v in yeni.items() if bakan.search(v)), None)) is not None:
+                m = bakan.search(yeni[n])
+                durus += f" {y[0].upper()}{y[1:]} stands beside {'him' if o_ == 'he' else 'her'} with both hands folded and {'smiles' if m['is'].lower() == 'smiles' else 'watches'}{' ' + m['nasil'].lower() if m['nasil'] else ''}."
+                yeni[n] = bakan.sub("", yeni[n], count=1)
+        for n, v in yeni.items():          # "He pauses midway, breath ragged.": taşıyan ikinci kez, başka bir duruşta anılmaz
+            v = "" if not v.strip(" .,") or yanlar and re.match(r"(?:he|she)\s+(?:\w+ly\s+)?(?:pauses|stops|halts|waits|stands|rests)\b(?![^.]*\b(?:at|in\s+front\s+of|before)\s+the\b)", v, re.I) else v
+            c[n] = f"{durus} {v}".strip() if n == ilki else v
+        _tasmasiz(c, olay)
+        c[:] = [x for x in c if x]
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 # "The gull tries to hobble forward with its bandaged wing" (205. prova, 31 Aralık): ikinci sahnede kanat sargısız çizildi. "A wide band of white cotton bandage wrapped around its
 # body and folded wing" ile sargı göründü.
 _SARGILI = re.compile(r"\b(?P<ile>with\s+)?(?P<kim>its|the\s+(?!man|woman|boy|girl|child)[a-z]+['’]s)\s+(?:(?:small|little|tiny|injured|broken|hurt)\s+)?bandaged\s+(?P<uzuv>wing|paw|leg|foot|tail|ear|head|neck|body)\b", re.I)
@@ -2892,6 +3014,7 @@ _KONU_OLMAZ = re.compile(r"(?:\w*light|wind|rain|storm|sun|moon|music|silence|ni
                          r"ceiling|table|workbench|bench|street|road|"
                          r"kitchen|workshop|window|shop|house|garden|fire|hands?|fingers?|eyes?|face|head|hair|heart|breath|arms?|shoulders?|knees?|feet|foot|lips?|cheeks?|forehead|sweat|tears?|smile|blood|world|"
                          r"moment|side|edge|top|bottom|end|corner|turn|time|while|inch|step|second|minute|hour|beat|"
+                         r"secret|reason|answer|question|story|mistake|problem|idea|truth|trouble|promise|luck|name|number|hundred|"          # "One of them has a secret. ||| He holds it up to the sky" (Semerkant'ta çini, 241. tur)
                          r"tip|rest|way|work|job|thumbs?|palms?|fists?|knuckles?|elbows?|wrists?|toes?|ankles?|nose|chin|ears?|mouth|beard|moustache|mustache|tongue)", re.I)          # "He hits his thumb with the hammer. ||| He hangs it on the hook": asılan parmak değildir
 
 
@@ -5098,7 +5221,7 @@ def cizilir(metin: str) -> str:
                   adsiz_hayvan, anilmayan_yan, hayvanli_ikili, ucu_birden, ona_veren, kadraji_say, onarimi_biten, omzu_kimin, govdesi_kimin, buyugun_evladi, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, kabiyla_anilan, onu_adlandir, esyanin_devami, ezgiyle_anilan, testerenin_disi, tam_adiyla, bisikletli, piyanolu, aynilayan, anan, tam_boy,
                   giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, evcil_tasma, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, yerdeki_is, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, masada_calgi, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
+                  pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, omuzda_tasinan, aletle_isler, masada_calgi, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
                   kapiyi_iter, ahsap_vinc, kubbeli_cami, yazisiz_kapak, yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde, kalkan_ucak):
         metin = adi_konan(ham, metin) if kural is adsiz_hayvan else metin          # adını koyan kuralların hepsi bitti
         metin = _isi_ortulu(kural, metin) if kural in (esyayi_es_adiyla, anilmayan_esya, belirtisiyle, ilk_gorunen, olmayan_esya, esyanin_isi, onu_adlandir) else kural(metin)

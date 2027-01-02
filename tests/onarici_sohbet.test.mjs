@@ -16,7 +16,7 @@ test("kusuru iki çağrıyla kaydeden bot sözü anlamış sayılır, kaydetmeye
 test("sohbet ölçümü: soru kafesin dışında yanıtlanır, bot işi yapar; uzun ve teknik söz kusur sayılır", async () => {
   const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname);
   const yanit = [{ metin: "", cagri: [{ id: "1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: [{ is: "ekran", deger: "kuyruk" }] }) } }] }];
-  const [s] = await sohbetEt(dosyalar, ["sırada ne varmış bi baksana kanka"], async (m, araclar) => (assert.ok(m[0].content.length > 1000 && araclar.length), yanit.shift() || { hata: "bitti" }));
+  const [s] = await sohbetEt(dosyalar, ["sırada ne varmış bi baksana kanka"], async (m, araclar) => anlamMi(m) ? HICBIRI : (assert.ok(m[0].content.length > 1000 && araclar.length), yanit.shift() || { hata: "bitti" }));
   assert.deepEqual([s.kusur, s.isler.length], ["", 1]);
   assert.match(s.yanit, /Başlık a1/);
   assert.equal(konusmaKusuru("Bakiyende 10 dolar var."), "");
@@ -28,16 +28,17 @@ test("botla kendi sistemimizden konuşulur: aynı sohbette önceki mesajları ve
   assert.deepEqual(konusmaOku("yaz: selam, nasılsın | kuyruğu aç"), ["selam, nasılsın", "kuyruğu aç"]);
   assert.equal(konusmaOku("kucuk,sohbet"), null);
   const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname);
-  const cagri = (v) => ({ metin: "", cagri: [{ id: "1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: [v] }) } }] });
-  const yanit = [{ metin: "Bunu yapamam, böyle bir özellik yok." }, { metin: "Bunu yapamam, böyle bir özellik yok." }, cagri({ is: "kuyruk_temizle" }), { metin: "Tamam." }];
+  const yanit = [{ metin: "Bunu yapamam, böyle bir özellik yok." }, { metin: "Bunu yapamam, böyle bir özellik yok." }, { metin: "Tamam." }]; // ikinci sözü kod tanır, modele sorulmaz
   const sorulan = [];
-  const s = await sohbetEt(dosyalar, ["bekleyenlerin hepsini uçursana be kanka", "bekleyenlerin hepsini sil kanka", "Vazgeç", "bekleyenlerin hepsini uçursana"], async (m) => (sorulan.push(m), yanit.shift() || { hata: "bitti" }));
+  const s = await sohbetEt(dosyalar, ["bekleyenlerin hepsini uçursana be kanka", "bekleyenlerin hepsini sil kanka", "Vazgeç", "bekleyenlerin hepsini uçursana"], async (m) => anlamMi(m) ? HICBIRI : (sorulan.push(m), yanit.shift() || { hata: "bitti" }));
   assert.match(s[1].yanit, /Dokunmadan yapmam/);
   assert.ok(s[1].tuslar.some((t) => t.yazi === "Vazgeç") && !s[2].kusur && s[2].isler.length === 0, JSON.stringify(s[2]).slice(0, 300));
-  assert.match(sorulan[2].map((m) => m.content).join("\n"), /uçursana be kanka/, "önceki mesajı hatırlar");
-  assert.match(sorulan[3][1].content, /ÖĞRENDİKLERİN[^]*uçursana be kanka/, "öğrendiğini hatırlar");
+  assert.match(sorulan[2].map((m) => m.content).join("\n"), /uçursana be kanka[^]*hepsini sil kanka/, "önceki mesajı hatırlar");
+  assert.match(sorulan[2][1].content, /ÖĞRENDİKLERİN[^]*uçursana be kanka/, "öğrendiğini hatırlar");
 });
 
+// Tanımadığı sözün anlamını listeden seçtiren kısa çağrı (niyet.js); "0" hiçbiri demektir, söz sohbete gider.
+const anlamMi = (m) => m[0].content.startsWith("Topics a Turkish owner"), HICBIRI = { metin: "0" };
 const cagir = (ad, v) => ({ metin: "", cagri: [{ id: "1", type: "function", function: { name: ad, arguments: JSON.stringify(v) } }] });
 test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anlaşılıyorsa öğrenilir, belirsiz söz sayılmaz", async () => {
   const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname), gunluk = [];
@@ -45,6 +46,7 @@ test("kendi alıştırması: yanlış anladığı söz ancak dersle doğru anla�
   const [g1, , g3] = [0, 1, 2].map((i) => GOREVLER[(i * 7) % GOREVLER.length]);
   const sozler = ["kanka kasayı bi gösterir misin ne kalmış", "şu garip şeyi göster bakayım hele", "gece susmasını istiyorum orayı aç bana"];
   const s = await alistirma({ dosyalar, sira: 0, yaz: (x) => gunluk.push(x), sor: async (m, x) => {
+    if (anlamMi(m)) return HICBIRI;
     if (x.kendi) return { metin: sozler.map((y, i) => `${i + 1}. ${y}`).join("\n") };
     if (x.yargic) assert.match(m[0].content, /what the bot did: \{"is":"ekran","deger":"kuyruk"\}/);
     if (x.yargic) return { metin: m[0].content.includes(sozler[0]) ? "1" : "0" };

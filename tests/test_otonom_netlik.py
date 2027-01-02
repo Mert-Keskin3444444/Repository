@@ -3246,3 +3246,57 @@ def test_tablet_ve_vazo_parcasiyla_anilir(esya, olay, olan):
     bas = "A girl of nine, small, black hair in one thick braid, wearing an undyed wool dress. A mudbrick courtyard, a row of tall barrels on the left."
     son = cizilir(f"{bas} Key object: {esya}. She holds {esya.split(',')[0]}. Medium shot. ||| {bas} {olay} Medium shot.").split(" ||| ")[1]
     assert olan in son and f"Key object: {esya}." in son
+
+
+_TASIYAN = "A 28-year-old man with short dark hair, wearing a brick red wool coat. A steep cobbled street between stone walls, in daylight. "
+_TASINAN_KOPEK = "Second character: the dog, a large golden labrador with cream fur, standing about half a meter tall. "
+_TASIYANIN_ANNESI = "Third character: the mother, a 70-year-old woman, silver hair in a bun, wearing a gray cardigan. "
+_KOPEGIN_TASMASI = "Key object: the leash, a white nylon leash, about a foot long. "
+
+
+def test_omuzdaki_kopegi_eller_tutar_tasma_ikinci_kopek_cizdirmez():
+    """"sırtındaki köpeğiyle dik yokuşu tırmanıyor" (15:00 denemesi, 2 Ocak): tasma ve "standing about half a meter tall" yerde ikinci bir köpek çizdirdi, sırttakini de kimse tutmuyordu."""
+    film = (f"{_TASIYAN}{_TASINAN_KOPEK}{_KOPEGIN_TASMASI}He climbs the steep street. The dog lies across his shoulders, behind the neck, its legs hanging down over the chest, the leash held tight in his hand. Wide shot."
+            f" ||| {_TASIYAN}He drinks water at the well. Wide shot.")
+    ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
+    assert "He carries the dog on his own shoulders: its belly rests on the back of his neck" in ilk and "holds them with both hands" in ilk and "leash" not in ilk, ilk
+    assert "in its mouth" not in k_netlik.cizilir(film)          # "both his hands holding them" yazılışı "holding them in its mouth" oluyordu
+    assert "labrador with cream fur, about half a meter tall" in ilk, ilk
+    assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
+
+
+def test_botun_yazdigi_bacak_tutan_eller_iki_kez_yazilmaz():
+    """Bot "both his hands holding the dog's legs in front of his chest" yazar (#1181): tek taşıma cümlesi kalır, el sayısı bire düşmez."""
+    film = (f"{_TASIYAN}{_TASINAN_KOPEK}He climbs the slope, both his hands holding the dog's legs in front of his chest. The dog lies across his shoulders, behind the neck, its legs hanging down over the chest. Wide shot."
+            f" ||| {_TASIYAN}He drinks water at the well. Wide shot.")
+    ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
+    assert "He carries the dog on his own shoulders" in ilk and "holds them with both hands. He climbs the slope." in ilk and ilk.count("hands") == 1, ilk
+
+
+def test_annenin_yaninda_kopegi_tasiyan_adamdir():
+    """Aynı video, 2. sahne: "his mother watches" sözünden sonra "his shoulders" köpeği anneye taşıttı."""
+    film = (f"{_TASIYAN}{_TASINAN_KOPEK}{_TASIYANIN_ANNESI}He pauses midway, while his mother watches anxiously from the street edge, the dog on his shoulders. Wide shot."
+            f" ||| {_TASIYAN}He drinks water at the well. Wide shot.")
+    ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
+    assert "The man carries the dog on his own shoulders: its belly rests on the back of his neck" in ilk and "he holds them with both hands" in ilk, ilk
+    assert "both hands. The mother stands beside him with both hands folded and watches anxiously." in ilk and "pauses" not in ilk and ilk.count("mother") == 2, ilk          # "He pauses, while his mother watches ... The man carries ..." iki anne çizdirdi
+    assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
+
+
+def test_tasinan_kopegin_birakildigi_kare_birakma_anidir():
+    """Aynı video, 3. sahne: "lowers the dog ..., then takes the mother's hand, ... the dog standing close beside them" işin sonunu çizdirdi, köpek yerdeydi."""
+    film = (f"{_TASIYAN}{_TASINAN_KOPEK}{_KOPEGIN_TASMASI}He climbs the steep street with the dog on his back. Wide shot."
+            f" ||| {_TASIYAN}{_TASINAN_KOPEK}{_TASIYANIN_ANNESI}{_KOPEGIN_TASMASI}He reaches the clinic doorway, lowers the dog gently onto the stone steps, then takes the mother's hand, the leash now slack, the dog standing close beside them. Wide shot.")
+    son = k_netlik.omuzda_tasinan(film).split(" ||| ")[1]
+    assert "At the clinic doorway, he crouches and sets the dog down gently onto the stone steps, both his arms still around its body. The mother stands right beside them." in son, son
+    assert "leash" not in son and "takes the mother" not in son, son
+    assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
+
+
+@pytest.mark.parametrize("olay", ["He grips the leash, and the dog pulls him up the street.", "The dog jumps on his back.", "The dog lies on his back and waits.", "The dog rests its head on his shoulder.", "The dog leans against his leg, the leash slack in his hand."])
+def test_tasinmayan_kopegin_tasmasi_kalir(olay):
+    """Yürüyen, atlayan ya da başını yaslayan köpek taşınmıyordur."""
+    bas = f"{_TASIYAN}{_TASINAN_KOPEK}{_KOPEGIN_TASMASI}"
+    ikinci = f"{_TASIYAN}{_TASINAN_KOPEK}He sets the dog down on the straw, then pats its head. Wide shot."
+    cikan = k_netlik.omuzda_tasinan(f"{bas}{olay} Wide shot. ||| {ikinci}")
+    assert olay in cikan and "Key object: the leash" in cikan and "then pats its head" in cikan, cikan

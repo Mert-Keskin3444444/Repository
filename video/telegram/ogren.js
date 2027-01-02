@@ -2,8 +2,8 @@
  * Asistan sohbetten öğrenir. Takıldığı ya da Mert'in "öyle değil" dediği söz saklanır; Mert aynı şeyi başka türlü söyleyip iş olunca ikisi ders olur
  * ve benzer söz bir daha gelince asistan o dersi görür. Yalnız kurucunun kendi sohbeti: kayıt botta kalır, dışarıya sözün kendisi değil sayısı çıkar.
  */
-const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts, soz, dogru, isler, kendi: alıştırmada öğrendi }], bilgiler: [{ ts, soz, bilgi: bilgi defterindeki satırın adı }], bilinen: [{ ts, soz, is, deger, n: kaç kez aynı anlaşıldı }], dilek: Mert'in sohbet dilekleri (dilek.js) }
-const EN_COK = 40, KENDI_EN_COK = 20, BILGI_EN_COK = 60, BILINEN_EN_COK = 80, KAC_KEZ = 2, ARA_MS = 10 * 60000, GUN_MS = 86400000, SOZ = 160;
+const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts, soz, dogru, isler, kendi: alıştırmada öğrendi }], bilgiler: [{ ts, soz, bilgi: bilgi defterindeki satırın adı }], bilinen: [{ ts, soz, is, deger, n: kaç kez aynı anlaşıldı }], esler: [{ ts, soz, dogru: Mert'in düğmeden seçtiği düz söz (niyet.js) }], dilek: Mert'in sohbet dilekleri (dilek.js) }
+const EN_COK = 40, KENDI_EN_COK = 20, BILGI_EN_COK = 60, BILINEN_EN_COK = 80, ES_EN_COK = 120, KAC_KEZ = 2, ARA_MS = 10 * 60000, GUN_MS = 86400000, SOZ = 160;
 /** Neden takıldı: günlükte ve ekranda görünen adı. */
 export const NEDENLER = { yapamam: "yapamam dedi", bos: "iş yapmadan yaptım dedi", hata: "iş olmadı", yetismedi: "yanıtı yetişmedi", bilemedi: "bilemedi", duzeltti: "Mert düzeltti" };
 const DUZELTME = /^(?:(?:yok|hay[ıi]r|ya|of|yaa+|abi|kanka)[\s,]+)*(?:öyle değil|onu (?:demedim|demiyorum|istemedim)|yanl[ıi]ş anla|anlamad[ıi]n|beni anlam[ıi]yo|(?:onu|o|bu|bunu) değil|ne alaka)/iu;
@@ -23,11 +23,11 @@ const epostaMi = (w) => ((i) => i > 0 && w.lastIndexOf(".", w.length - 2) > i + 
 const temiz = (x) => String(x || "").slice(0, 3 * SOZ).replace(/\S+/g, (w) => (epostaMi(w) ? "…" : w)).replace(/\d{7,}/g, "…").replace(/(?!https?:)\S{30,}/g, "…").replace(/\s+/g, " ").trim().slice(0, SOZ);
 
 export const dersOku = async (o) => ({ takilan: [], dersler: [], ...((await o.a.kvGet(o.env, KAYIT, null, "json")) || {}) });
-export const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)], ...(d.bilgiler?.length && { bilgiler: d.bilgiler.slice(-BILGI_EN_COK) }), ...(d.bilinen?.length && { bilinen: d.bilinen.slice(-BILINEN_EN_COK) }), ...(d.dilek && { dilek: d.dilek }) }));
+export const dersYaz = (o, d) => o.env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ takilan: d.takilan.slice(-EN_COK), dersler: [...d.dersler.filter((x) => x.kendi).slice(-KENDI_EN_COK), ...d.dersler.filter((x) => !x.kendi).slice(-EN_COK)], ...(d.bilgiler?.length && { bilgiler: d.bilgiler.slice(-BILGI_EN_COK) }), ...(d.bilinen?.length && { bilinen: d.bilinen.slice(-BILINEN_EN_COK) }), ...(d.esler?.length && { esler: d.esler.slice(-ES_EN_COK) }), ...(d.dilek && { dilek: d.dilek }) }));
 
 // ───────── Yapay zekâya sormadan bildiği sözler ─────────
 // Yalnız ekran açan işler: yanlış anlaşıldıysa da bir şey silinmez, yayınlanmaz, harcanmaz.
-const BILINEN_ISI = new Set(["ekran", "bagla"]);
+const BILINEN_ISI = new Set(["ekran", "bagla"]), SECILEN = "niyet"; // niyet: yapay zekânın listeden seçtiği düz söz (niyet.js)
 const DUZ = { ı: "i", ş: "s", ğ: "g", ü: "u", ö: "o", ç: "c", â: "a", î: "i", û: "u" };
 const duz = (x) => String(x || "").toLocaleLowerCase("tr").replace(/[ışğüöçâîû]/g, (h) => DUZ[h]).replace(/['’]/g, "").replace(/[^\p{L}\d]+/gu, " ").trim();
 // "Onu aç", "öbürünü göster", "ikincisi", "aynısı": ne dediği önceki söze bağlıdır, ezberlenmez.
@@ -44,14 +44,28 @@ export function ogrendigi(d, metin) {
 }
 /** Yapay zekâdan gelen anlamı sayar; Mert düzeltirse, iş olmazsa ya da bu kez başka anlaşıldıysa unutur. Kayıt değiştiyse true. */
 function bilineniYaz(d, { metin, neden, isler, onceki, tek, simdi }) {
-  const x = duz(metin), yanlis = duzeltiyor(metin) ? duz(onceki) : "", eski = d.bilinen || [], is = tek && !neden && isler.length === 1 && BILINEN_ISI.has(isler[0].is) && isler[0].deger ? isler[0] : null;
+  const x = duz(metin), yanlis = duzeltiyor(metin) ? duz(onceki) : "", eski = d.bilinen || [], is = tek && !neden && isler.length === 1 && (BILINEN_ISI.has(isler[0].is) || isler[0].is === SECILEN) && isler[0].deger ? isler[0] : null;
   const k = eski.find((y) => duz(y.soz) === x), ayni = Boolean(is && k && k.is === is.is && k.deger === is.deger);
   const ekle = is && !duzeltiyor(metin) && ezberlenir(x) && !d.takilan.some((y) => y.neden === "duzeltti" && duz(y.soz) === x);
   const l = eski.filter((y) => duz(y.soz) !== yanlis && (y !== k || (!neden && !tek)));
   if (ekle) l.push({ ts: simdi, soz: temiz(metin), is: is.is, deger: is.deger, n: ayni ? k.n + 1 : 1 });
+  const esler = (d.esler || []).filter((y) => duz(y.soz) !== yanlis), unuttu = esler.length !== (d.esler || []).length;
+  if (unuttu) d.esler = esler;
   const degisti = ekle || l.length !== eski.length;
   if (degisti) d.bilinen = l;
-  return degisti;
+  return degisti || unuttu;
+}
+/** Mert'in "bunlardan biri mi" düğmesiyle öğrettiği karşılık: düz söz ya da "". */
+export const esi = (d, metin) => ((x) => (d.esler || []).find((y) => duz(y.soz) === x)?.dogru || (d.bilinen || []).find((y) => y.is === SECILEN && y.n >= KAC_KEZ && duz(y.soz) === x)?.deger || "")(duz(metin));
+/** Mert bu sözü yanlış anladığımızı söylemişti: aynı seçim yinelenmez, söz her zamanki yoldan gider. */
+export const duzeltildi = (d, metin) => ((x) => d.takilan?.some((y) => y.neden === "duzeltti" && duz(y.soz) === x))(duz(metin));
+/** Mert düğmeyle neyi kastettiğini gösterdi: aynı söz bir daha sorulmaz. "Bunu at" gibi önceki söze bağlı söz saklanmaz. */
+export async function esYaz(o, soz, dogru) {
+  const d = await dersOku(o), x = duz(soz);
+  if (!ezberlenir(x.replace(/(?:^| )(?:bu|su|o)(?= )/g, " ").trim())) return; // "şu müzik işi" kendi başına anlaşılır, "bunu at" anlaşılmaz
+  d.esler = [...(d.esler || []).filter((y) => duz(y.soz) !== x), { ts: Date.now(), soz: temiz(soz), dogru }];
+  d.takilan = d.takilan.map((y) => (duz(y.soz) === x ? { ...y, ders: true } : y));
+  await dersYaz(o, d);
 }
 /** Artık yapay zekâya sorulmadan yapılan sözler, yenisi sonda. */
 export const bilinenler = (d) => (d.bilinen || []).filter((k) => k.n >= KAC_KEZ);
@@ -107,7 +121,7 @@ export async function alistirmaYaz(env, { n = 0, dogru = 0, dersler = [], bilgil
 export function takilmaSayisi(d, simdi = Date.now(), gun = 1) {
   const son = d.takilan.filter((x) => simdi - x.ts < gun * GUN_MS), say = {};
   for (const x of son) say[x.neden] = (say[x.neden] || 0) + 1;
-  return { takildi: son.length, nedenler: say, ders: d.dersler.length, ...(bilinenler(d).length && { bilinen: bilinenler(d).length }) };
+  return { takildi: son.length, nedenler: say, ders: d.dersler.length, ...(bilinenler(d).length && { bilinen: bilinenler(d).length }), ...(d.esler?.length && { es: d.esler.length }) };
 }
 
 /** Yanlış öğrenilen ders unutulur. */

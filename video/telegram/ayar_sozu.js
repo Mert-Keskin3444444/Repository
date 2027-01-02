@@ -130,7 +130,7 @@ const ONAYLA = "onayla(?:sana|dim)?|onayliyorum|onay (?:ver|veriyorum)|yayinla(?
 const NUMARA = (n) => `${n} ?(?:nci|inci|uncu|ncu)(?:yi|yu|sini|sunu)?|${n} (?:yi|yu|u|i|numara(?:yi|li|lisini)?|nolu)`; // "3 işi sil" üçüncü değil, üç iştir
 const SIRASI = [[`ilk(?:i|ini)?|birinci(?:yi|sini)?|bastaki(?:ni)?|${NUMARA(1)}`, 0], [`ikinci(?:yi|sini)?|${NUMARA(2)}`, 1], [`ucuncu(?:yu|sunu)?|${NUMARA(3)}`, 2], [`dorduncu(?:yu|sunu)?|${NUMARA(4)}`, 3], [`besinci(?:yi|sini)?|${NUMARA(5)}`, 4], ["sonuncu(?:yu|sunu)?|sondaki(?:ni)?|en son(?:daki|dakini)?", -1]];
 function siradaki(d, x, sonNot) {
-  const secilen = SIRASI.filter(([k]) => soz(k).test(x.replace(/ ilk ciksin/, " "))), [[, no] = []] = secilen, AD = SIRASI.map(([k]) => k).join("|"), ARA = "kuyruk(?:ta|tan|taki)|sira(?:da|dan|daki)?|video(?:yu|su|sunu)?|is(?:i|ini)?|olan(?:i)?", kuyrukta = /kuyru|\bsira/.test(x) || /ekran açıldı: \/kuyruk|(?:Kuyrukta|Sırada) \d+ video/u.test(sonNot);
+  const secilen = SIRASI.filter(([k]) => soz(k).test(x.replace(/ ilk ciksin/, " "))), [[, no] = []] = secilen, AD = SIRASI.map(([k]) => k).join("|"), ARA = "kuyruk(?:ta|tan|taki)|sira(?:da|dan|daki(?:ni)?)?|video(?:yu|su|sunu)?|is(?:i|ini)?|olan(?:i)?", kuyrukta = /kuyru|\bsira/.test(x) || /ekran açıldı: \/kuyruk|(?:Kuyrukta|Sırada) \d+ video/u.test(sonNot);
   if (secilen.length !== 1 || (!kuyrukta && sonNot)) return null;
   const SILSIN = `${RICA("sil")}|${RICA("iptal et")}|iptal|${RICA("cikar")}|${RICA("kaldir")}|${RICA("at")}|vazgectim|gitsin|istemiyorum`, ONE = "(?:en )?(?:one|basa) (?:al|cek|gecir|gecsin|gelsin|koy)(?:sana|sene|alim|elim)?|ilk ciksin|once (?:ciksin|olsun|yapilsin)";
   const sil = (kuyrukta || !/video/.test(x)) && emir(x, AD, SILSIN, ARA), one = !sil && emir(x, AD, ONE, ARA);

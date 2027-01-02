@@ -327,6 +327,13 @@ def _icerde(yer: str) -> bool:
     return bool(re.match(r"\s*Inside\b", yer) and not _SOKAKTA.match(yer) and not _SANDALDA.match(yer) or (not re.match(r"\s*Elsewhere\b", yer) and _IC.search(ilk) and not _DIS_YAPI.search(ilk)))
 
 
+# Kapısı, kırık penceresi sokağa açık duran iç mekân: kent sokağından oraya girince sokak birden susmaz, uzaktan sürer (edlce93w)
+_SOKAGA_ACIK = re.compile(r"\b(?:doors?|doorway|gates?|windows?|shutters)\b(?! (?:frames?|handles?|knobs?)\b)(?: (?!closed\b|shut\b|closes\b|shuts\b|and\b|as\b|while\b)[\w-]+){0,4} (?:open|ajar)\b"
+                          r"|\b(?:open|broken|shattered|glassless) (?:[\w-]+ )?(?:doors?|doorway|gates?|windows?|shutters)\b"
+                          r"|\b(?:streets?|alley(?:way)?|lane|square) (?:is |lies |stretches |can be seen |visible )?(?:behind|beyond|outside|below) (?:him|her|them)?|\b(?:onto|across) the (?:[\w-]+ )?(?:cobbles|cobblestones|street|alley|square)\b", re.I)
+_KAPANAN = re.compile(r"\b(?:doors?|gates?|shutters) (?:\w+ )?(?:slams?|closes?|shuts?|is (?:closed|shut|bolted|locked))\b|\b(?:closes?|shuts?|slams?|bolts?) (?:the|his|her|their) (?:[\w-]+ ){0,2}(?:doors?|gates?|shutters)\b", re.I)
+
+
 # "Elsewhere" ile geçilen yer açık havadaysa filmin açık havasının sesi orada da sürer. Oda, kuyu dibi ve mağara açık hava değildir
 _YANINDA = re.compile(r"\b(?:outside|below|beside|behind|beyond|near|around|above|off|beneath|under|in front of|just off|on the (?:edge|roof|steps|wall) of) (?:the|a|an) [^,.;]*", re.I)
 _YERALTI = re.compile(r"\b(?:bottom of|well shaft|tunnels?|caves?|caverns?|crypts?|vaults?|bunkers?|sewers?|mines?|under(?:ground|water)|subterranean|beneath the (?:surface|water|waves|ground))\b", re.I)
@@ -606,6 +613,11 @@ def plan(parca_promptlari: list[str]) -> list[list[tuple[str, bool, float]]]:
                 and bool(_GECE.search(simdi)) == bool(_GECE.search(onceki)) and not (_YERALTI.search(y) or _BASKA_HAVA.search(y) or _ACIK.search(simdi) or _DINDI.search(o))):
             bul[s] = [x for x in sahne_sesleri(y, o + hava) if x[0] in kayitli]
             iceri.add(s)
+    for once, s, y, o in zip(sahneler, sahneler[1:], yerler[1:], ozel[1:]):
+        metin = f"{y} {o}"
+        if (y and not bul[s] and any(x[:2] == ("kent", False) for x in bul[once]) and _icerde(y) and _SOKAGA_ACIK.search(metin)
+                and not any(k.search(metin) for k in (_KAPANAN, _YERALTI, _KENTSIZ, _GECE, _KIS, _YANGIN, _UZAY, _MINIK))):
+            bul[s] = [("kent", False, HAFIF_DB + IC_DB)]
     # Giden araba bir sonraki sahnede de gider: yol sözü geçmese de kahraman hâlâ içindeyse ve araba durmadıysa sürer
     for once, s, y, o in zip(sahneler, sahneler[1:], yerler[1:], ozel[1:]):
         if any(x[0] == "araba" for x in bul[once]) and not any(x[0] == "araba" for x in bul[s]):

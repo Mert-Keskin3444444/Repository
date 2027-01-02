@@ -2013,6 +2013,16 @@ def notu(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> tuple[f
     return (sum(dogru) / len(dogru) if dogru else 1.0), all(p >= ESIK[tur] for p, (tur, _, _) in zip(dogru, soru))
 
 
+# 15:00 videosunun 2. sahnesi (edlce93w, 2 Ocak): dört denemenin ikisinde iki köpek vardı, ikisinde yalnız iş eksikti. On yedi sorunun ortalamasında fazladan köpek notu 0,04 düşürüyor; iki köpekli kare
+# 0,84 ile 0,81'i geçip videoya girdi. İzleyenin ilk bakışta gördüğü kusuru olan kare, olmayan her kareden sonra gelir.
+COK_GORUNEN = frozenset(("kisi", "ikiz", "kol", "bassiz", "cins"))
+
+
+def cok_gorunen(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> bool:
+    """Karede fazladan kişi ya da hayvan, üçüncü kol, başsız gövde ya da cinsiyeti değişmiş kişi var mı?"""
+    return any(p < ESIK[tur] for p, (tur, _, _) in zip(dogru, soru) if tur in COK_GORUNEN)
+
+
 def kusur(dogru: list[float], soru: list[tuple[str, str | int, bool]]) -> int | None:
     """Eşiğinin en çok altında kalan sorunun sırası; hepsi geçtiyse None."""
     return min((i for i, p in enumerate(dogru) if p < ESIK[soru[i][0]]), key=lambda i: dogru[i] - ESIK[soru[i][0]], default=None)

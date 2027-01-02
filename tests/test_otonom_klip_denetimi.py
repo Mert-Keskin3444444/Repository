@@ -374,6 +374,25 @@ def test_kisa_ama_kesintisiz_bakis(olc, monkeypatch, ad, toplam, sonu, tohumlar)
     assert x.notlar == ([f"{ad} üretim sırasında yeniden çizildi (kişi işini bırakıp kameraya bakıyor), düzeldi"] if len(tohumlar) > 1 else []) and not x.hatalar
 
 
+@pytest.mark.parametrize("puan,metin,kusur", [
+    ([.05, .84, .88, .87], "He climbs the slope. Three-quarter front tracking shot, steady.", True),     # edlce93w'nin ilk klibi: ayaklık 1,7. saniyede giriyor
+    ([.05, .84, .88, .87], "He waits. Close-up shot, static camera locked on a tripod.", True),          # kendi kamera sözümüz filmin konusu değil
+    ([.05, .1, .2, .9], "He climbs the slope.", False),                                                  # tek karede yanılma
+    ([.9, .9, .9, .9], "He climbs the slope.", False),                                                   # ilk karede duran alet denetçinin işi
+    (None, "The photographer lifts his camera, then walks on.", False),                                   # filmin konusu çekim: sorulmaz
+])
+def test_kadraja_giren_cekim_aleti(monkeypatch, puan, metin, kusur):
+    import otonom_klip_goz as goz
+    sorulan = []
+    monkeypatch.setenv("MERT_ANA_PYTHON", sys.executable)
+    monkeypatch.delenv("MERT_KLIP_GOZ", raising=False)
+    monkeypatch.setattr(goz._GOZ, "kapali", False)
+    monkeypatch.setattr(goz._GOZ, "sor", lambda kareler, soru: (sorulan.append(len(kareler)), [puan])[1])
+    assert d._alet_girdi(_klip(24), metin) is kusur and sorulan == ([4] if puan else [])
+    monkeypatch.setattr(goz._GOZ, "kapali", True)
+    assert not d._alet_girdi(_klip(24), metin) and len(sorulan) == (1 if puan else 0)
+
+
 _YER = "The place never changes: same. A man. Second character: the dog, a Labrador. Third character: her aunt, old."
 
 

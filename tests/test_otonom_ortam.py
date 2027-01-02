@@ -864,6 +864,23 @@ def test_acilan_kent_kapisinin_icinde_sokak_susmaz():
     assert _film((sokak, "He leans against the gate."), ("Inside the dim interior of the old house, a narrow room.", "He smiles."))[1] == []
 
 
+def test_sokaga_acik_kapidan_iceri_girince_sokak_birden_susmaz():
+    """edlce93w (2 Ocak 15:00): iki sahne boyunca süren sokak sesi klinik merdiveninde bıçakla kesilir gibi bitiyordu."""
+    sokak = "A narrow ancient stone street in an old town, cobblestones uneven and damp, stone walls on both sides."
+    merdiven = "Inside a narrow stairwell, steep wooden stairs along a round stone wall, in daylight."
+    kapi = "He lowers the dog gently. The clinic’s wooden door stands open, warm light spilling out onto the cobbles."
+
+    def son(yer, eylem, once="He climbs the slope."):
+        return o.plan([f"{FENERCI} {y} {e} {MERCEK}" for y, e in ((sokak, once), (sokak, "He pauses."), (yer, eylem))])
+
+    acik, kisik = ("kent", False, o.HAFIF_DB), ("kent", False, o.HAFIF_DB + o.IC_DB)
+    assert son(merdiven, kapi) == [[acik], [acik], [kisik]]
+    assert son("Inside the small dusty room, made of old wood.", "He moves past the broken window toward the group.")[2] == [kisik]
+    for yer, eylem in ((merdiven, "He lowers the dog gently."), (merdiven, "He closes the wooden door. The other door stands open."), (merdiven, "The wooden door stands closed, the box is open."),
+                       ("Inside a dark crypt beneath the church, stone vaults.", kapi), (merdiven, f"{kapi} Moonlight falls at night."), (merdiven, f"{kapi} Snow covers the sill.")):
+        assert son(yer, eylem)[2] == [], (yer, eylem)
+
+
 KUYU, CIFTLIK = "Interior of a stone well chamber, damp earthen floor, rough stone walls, a wooden bucket on a rope.", "A quiet farm yard, a stone well, a red barn."
 
 

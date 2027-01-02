@@ -144,9 +144,9 @@ test("kısaltılmış ekran adı yapay zekâya sorulmadan açılır; iş yapan s
     assert.equal(b.acan(), 0, soz);
     return b.sorulan.length === 0;
   };
-  for (const soz of ["kyrk gstr", "kuyruğu aç", "bky gstr", "bakye ne kdr", "istatislik", "yrmlar gstr", "yorumları göster", "geçmişi göster", "onay bekleyenleri göster", "ayrlar", "rpr gstr", "tt bagla"]) assert.ok(await kisayol(soz), soz);
+  for (const soz of ["kyrk gstr", "kuyruğu aç", "bky gstr", "bakye ne kdr", "istatislik", "yrmlar gstr", "yorumları göster", "geçmişi göster", "onay bekleyenleri göster", "ayrlar", "rpr gstr", "tt bagla", "yrmlara cvp yaz"]) assert.ok(await kisayol(soz), soz);
   assert.ok(await kisayol("onu yynla"), "bekleyen video yoksa bunu kod söyler");
-  for (const soz of ["kyrktakini sil", "vdeo üret gece", "yrmlara cvp yaz", "istatistik kötü ya"]) assert.ok(!(await kisayol(soz)), soz);
+  for (const soz of ["kyrktakini sil", "vdeo üret gece", "istatistik kötü ya"]) assert.ok(!(await kisayol(soz)), soz);
 });
 
 test("Türkçe harfsiz yazılan mesajda \"su\" kesin kalıplarda \"şu\" okunur, su hikâyesine ve harfli mesaja karışılmaz", () => {

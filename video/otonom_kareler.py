@@ -783,7 +783,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = _SIGACAK.sub(r"very \1", metin)
     metin = _KADAR_IRI.sub(lambda m: f"{m[1]} {'thick' if re.match(r'finger|thumb', m[2], re.I) else 'big'} {m[2]}", metin)
     # "He lays the grapes in the cart as gently as an egg" (buz şarabı, 214. tur): arabaya yumurta çiziliyor; nasıl yaptığı kalır, benzetilen düşer
-    metin = re.sub(r"\bas\s+((?!(?:near|ear|dai|week|fami|on|like|far)ly\b)[a-z]+ly|still|quiet|silent|light|white|pale|red|black|cold)\s+as\s+(?:an?|the|his|her)\s+(?:(?!(?:and|while|as|but|before|in|on|at)\b)[\w-]+\s*){1,3}(?=[.,;!?]|\b(?:and|while|as|but|before|in|on|at)\b)",
+    metin = re.sub(r"\bas\s+((?!(?:near|ear|dai|week|fami|on|like|far)ly\b)[a-z]+ly|still|quiet|silent|light|white|pale|red|black|cold|heavy|warm|soft|hard|smooth|stiff|calm|flat|dry|thin)\s+as\s+(?:an?|the|his|her)\s+(?:(?!(?:and|while|as|but|before|in|on|at)\b)[\w-]+\s*){1,3}(?=[.,;!?]|\b(?:and|while|as|but|before|in|on|at)\b)",
                    lambda m: (m[1] if m[1].endswith("ly") else f"very {m[1]}") + (" " if metin[m.end():m.end() + 1].isalpha() else ""), metin)
 
     def olcu(m: re.Match) -> str:
@@ -6085,7 +6085,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
     from otonom_acik import acik_sorulari
     from otonom_kirik import kirik_sorulari
     from otonom_netlik import dokmeden
-    from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cekim_sorusu, cift_sorulari, gerileyen, kayma_sorulari, kesince_bozulan, kusur, lamba_sorusu, notu,
+    from otonom_denetci import (GIYSILI, TEN, _anilan, _insan, _tarifi, ana_sorulari, boy_plani, cekim_sorusu, cift_sorulari, cok_gorunen, gerileyen, kayma_sorulari, kesince_bozulan, kusur, lamba_sorusu, notu,
                                 elsiz_sorusu, onarim_metni, portre_orani, portre_sorulari, sahne_sorulari, son_kare_metinleri, yakin_plan, yerinde_duruyor, yan_portre_sorulari, yuz_onarim_metni,
                                 yuz_kusur_sorulari, yuz_portre_sorulari)
 
@@ -6119,9 +6119,12 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 denet = None
         return None
 
+    ikilenen = [False]                  # son incelenen karede ilk bakışta görünen bir kusur var mı (cok_gorunen)
+
     def incele(gorsel, soru) -> tuple[float, int | None]:
         """(karenin notu, geçemediği sorunun sırası ya da None)."""
         dogru = sor(gorsel, soru)
+        ikilenen[0] = dogru is not None and cok_gorunen(dogru, soru)
         return (1.0, None) if dogru is None else (notu(dogru, soru)[0], kusur(dogru, soru))
 
     def geri_kalan(kare, i: int) -> str:
@@ -6504,6 +6507,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             ana = ana or aday
             continue
         puan, kusurlu = incele(aday, sorular[0])
+        puan -= 1.01 * ikilenen[0]
         if bozuk is None or kusurlu is None or puan > en:
             ana, en, bozuk = aday, puan, kusurlu
         if kusurlu is None:
@@ -6677,6 +6681,7 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
                 print(f"{iz}, elendi", flush=True)
                 continue
             puan, kusurlu = incele(adaylar[-1], sorular[i + 1])
+            kaba = ikilenen[0]
             benzemeyen, fark = yuz_farki(adaylar[-1], kisiler[i]) if portreli else ("", 0.0)
             oyuncak = bool(portreli) and kusurlu is None and not benzemeyen and renk <= RENK_KABUL and oyuncak_ten(adaylar[-1], kisiler[i])
             kusurlar.append(sorular[i + 1][kusurlu][0] if kusurlu is not None else "renk" if renk > RENK_KABUL else "yuz" if benzemeyen else "ten" if oyuncak else "")
@@ -6687,15 +6692,17 @@ def kareleri_uret(sahneler: list[str], w: int, h: int, tohum: int, deneme: int, 
             if dusuk and (kusurlu is not None or renk > RENK_KABUL or not (portreli and taninan(adaylar[-1], kisiler[i]))):
                 kusurlar[-1] = kusurlar[-1] or "benzerlik"
                 # Benzerliği tutan her kareden sonra gelir; aralarından metne en çok uyan, eşitlikte ana kareye en çok benzeyen seçilir
-                n.append(puan - 2.02 + max(0.0, p[-1]) / 1000)
+                n.append(puan - 3.03 + max(0.0, p[-1]) / 1000)
                 continue
             if renk > RENK_KABUL:
                 # Havai fişek ya da neon rengi gerçekten yayabilir: hiçbir deneme sınırı tutmazsa yine de metne en çok uyan seçilsin, benzerliğe
                 # kalmasın. Düzeltmeye kaynak olmaz.
-                n.append(puan - 1.01)
+                n.append(puan - 2.02)
                 continue
-            bozuk = kusurlu if puan > max(n, default=-1.0) else bozuk
-            n.append(puan)
+            # İki köpekli, üç kollu kare notu yüksek olsa da yalnız işi eksik olan karenin önüne geçmez (edlce93w, 2 Ocak)
+            deger = puan - 1.01 * kaba
+            bozuk = kusurlu if deger > max(n, default=-9.0) else bozuk
+            n.append(deger)
             if gecti := kusurlu is None:
                 break
         en_uzun = max(en_uzun, time.monotonic() - t_deneme)

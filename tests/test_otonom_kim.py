@@ -3814,3 +3814,42 @@ def test_kartacada_kalas_ve_romada_seker_kale():
                         k + "She breaks off the second one herself. War, she says, wipes her fingers, and sends the whole thing upstairs."))
     s = s.replace("the sugar castle", "the castle")
     assert "The cook walks around the castle on tiptoe." in s and "bishop" not in s and "The page stands in front of the castle with sugar on his lips. One tower of the castle is broken off." in s and "She breaks one tower off the castle. She wipes her fingers." in s and "War" not in s
+
+
+def test_semerkantta_cini_lizbonda_kitap():
+    """"one of them has a secret ||| He holds it up to the sky" (Semerkant 1428, 241. tur): göğe tutulan sır değil çinidir; "opens it where it falls open by itself" kitaptır."""
+    bas = ("A man of sixty-five, lean, copper-toned skin, long grey beard, wearing a faded turquoise robe. A potter's yard in Samarkand in 1428 has stacked tiles on the left. "
+           "Second character: the apprentice, a boy of twelve with a shaved head, wearing a sand-coloured tunic.")
+    k = "Key object: the tile, a star-shaped blue tile with a hairline crack. "
+    s = cizilir(_tur227(bas, k + "Three hundred came out of the kiln, and one of them has a secret. The apprentice has already hidden it behind his back.",
+                        k + "He holds it up to the sky, and the crack lights up. A falling star, says the one in white silk, who has been counting the others for eight years.",
+                        k + "So it goes up, in the middle. The apprentice presses it into the wet plaster with both palms."))
+    assert "The apprentice holds the tile hidden behind his back." in s and "He holds the tile up to the sky, and the crack lights up." in s and "holds the secret" not in s
+    assert "white silk" not in s and "The apprentice presses the tile into the wet plaster with both palms." in s, s
+    bas = "A man of seventy, tall, thin, dark skin, wearing a pale blue work coat. A bookbinder's room in Lisbon has a cast iron press on the left. Key object: the book, a thick old book with a broken spine."
+    s = cizilir(_tur227(bas, "Somebody has read this to death. He opens it where it falls open by itself, and there is a pressed fern.", "In the morning he bends it, gently."))
+    assert "omebody" not in s and "He opens the book, and there is a pressed fern." in s and "he bends the book, gently." in s, s
+
+
+def test_sicilyada_esek_cekic_ve_ag():
+    """"the donkey resigns", "negotiates with a pear", "what a bell thinks of a man's spine", "Her brother says crocodile" (241. tur): görünen iş yazılır."""
+    bas = ("A man of fifty, bony, olive skin, wearing a wine-red shirt. A hill village in Sicily has a steep flight of steps on the left. Second character: the girl, a girl of eight with pigtails, wearing a white dress. "
+           "Third character: the donkey, a grey donkey with one torn ear.")
+    s = cizilir(_tur227(bas, "On the forty-first step the donkey resigns. Nobody has told it that there are sixty, but it has always been good with numbers.",
+                        "The girl negotiates with a pear. He, meanwhile, unties the load and finds out what a bell thinks of a man's spine."))
+    assert "the donkey stops and does not move." in s and "numbers" not in s and "The girl holds out a pear. He, meanwhile, unties the load." in s, s
+    bas = ("A girl of eleven, thin, pale skin, wearing a patched green dress. The beach below the cliffs of Lyme Regis in 1811 has grey rock on the left. Second character: the brother, a boy of fifteen with freckles, wearing a brown jacket. "
+           "Key object: the hammer, a short iron hammer with a wooden handle.")
+    s = cizilir(_tur227(bas, "Her brother says crocodile. She says nothing, and taps, and the stone lets go of another inch.", "The boy finds that something has got into his eye."))
+    assert "crocodile" not in s and "She taps the rock with the hammer, and a small piece of stone breaks off." in s and "wipes his eye" in s, s
+    bas = "A woman of sixty, broad, short white hair, wearing a yellow oilskin apron. A harbour shed has hanging nets on the left. Key object: the net, a wide green fishing net with a torn hole."
+    s = cizilir(_tur227(bas, "Over, under, around the thumb, pull. Her hands have been having this conversation since she was six, and she no longer needs to listen.", "She sits on the crate."))
+    assert "She ties a knot in the torn net with both hands." in s and "conversation" not in s, s
+
+
+def test_uyuyan_cocuk_kadar_agir_peynir():
+    """"comes up dripping, as heavy as a sleeping child" (peynirci, 241. tur): karede uyuyan çocuk olmaz."""
+    from otonom_kareler import benzetmesiz
+    assert benzetmesiz("The cheese comes up dripping, as heavy as a sleeping child.") == "The cheese comes up dripping, very heavy."
+    assert benzetmesiz("The blanket is as soft as a kitten, and she smiles.") == "The blanket is very soft, and she smiles."
+    assert benzetmesiz("She holds it as warm as toast.") == "She holds it as warm as toast."
