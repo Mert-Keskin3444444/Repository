@@ -23,6 +23,13 @@ test("son video en yenisidir: yapay zekâ listenin altındakini seçse de iş do
     ["gizle", "eski saatçi videosunu gizle", yt("v5"), yt("v5")], ["sorun_bildir", "dünkü videoda el bozuk", "v8", "v8"], ["yeniden_uret", "3 gün önceki videoyu tekrar yap", "v5", "v5"],
     ["kuyruk_sil", "son videoyu sil", "a1", "a1"], ["sorun_bildir", "sesi kötü", "a1", "a1"], ["sorun_bildir", "bir şey bozuk", "", ""],
   ]) assert.equal(sec(is, soz, id, gecmis), beklenen, `${is}: ${soz}`);
+  // Son video söyleniyor ama iş onun değil: yapay zekânın seçtiği kalır
+  for (const soz of ["son videodan önceki videoyu gizle", "son videoyu değil ondan öncekini gizle", "son video hariç hepsini gizle", "son videonun altındaki videoyu gizle", "son videonun altındakini gizle", "son video kalsın saatçi videosunu gizle", "son videoya dokunma tüneli gizle", "son videodaki gibi olmasın eski saatçi videosunu gizle"])
+    assert.equal(sec("gizle", soz, yt("v5")), yt("v5"), soz);
+  assert.equal(sec("yeniden_uret", "son video kalsın saatçi videosunu yeniden yap", "v5"), "v5");
+  for (const [is, soz] of [["sorun_bildir", "son videonun altındaki yazı yanlış"], ["sorun_bildir", "son video eski gibi değil sesi kötü"], ["sorun_bildir", "son videodaki saat çok eski duruyor"]]) assert.equal(sec(is, soz, "v5"), "v9", soz);
+  for (const soz of ["son videoyu gizle", "en son videoyu gizliye al", "son çıkan videoyu gizle"]) assert.equal(sec("gizle", soz, yt("v5")), yt("v9"), soz);
+  assert.equal(sec("yayinla", "son çıkan videoyu herkese aç", yt("v5")), yt("v8"));
   const planli = d({ plan: [{ videoId: yt("v5"), ts: SIMDI + SAAT }] });
   assert.equal(hangiVideo(planli, { is: "zamanla", id: yt("v5"), deger: "iptal" }, "yayın saatini iptal et", [], SIMDI), yt("v5"));
 });

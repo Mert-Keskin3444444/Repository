@@ -28,11 +28,18 @@ function vazgecti(x, [son = ""]) {
 
 // ───────── Hangi video ─────────
 const SON_VIDEO = /\b(?:en )?son(?:uncu)? (?:cikan |biten |yuklenen |yukledigi\w+ |attigi\w+ |yaptigi\w+ |uretilen )?video(?!lar)/;
+// "Son videodan önceki", "son video hariç", "son video kalsın": son video söyleniyor ama iş onun değil. "Son videonun altındaki yazı" yine onundur.
+const SON_DEGIL = /\b(?:onceki\w*|oncesindeki\w*|haric\w*|disinda\w*|digerleri\w*)\b|\b(?:altinda|ustunde)ki(?: video|n[iea]\b)|\bson(?:uncu)? (?:\w+ )?video\w* (?:degil|kalsin|dursun|dokunma\w*|elleme\w*)\b/;
 // Videoyu başka türlü tarif ediyorsa yapay zekânın seçtiği kalır.
 const TARIF = /\d|\b(?:onceki|evvelki|gecen|dun\w*|ilk|eski\w*|diger\w*|obur\w*|oteki\w*|sabah\w*|aksam\w*|gece\w*|ogle\w*|pazar\w*|sali\w*|carsamba\w*|persembe\w*|cuma\w*|iki|uc|birinci\w*|ikinci\w*|ucuncu\w*|hakkinda\w*|olan)\b/;
 const KAYITTAN = new Set(["sorun_bildir", "cizmeden_duzelt", "yeniden_uret"]), YOUTUBEDE = new Set(["gizle", "yayinla", "zamanla", "yt_duzenle", "ceviri"]);
 const kokler = (x) => sade(x).split(" ").filter((s) => s.length > 3 && s !== "video").map((s) => s.slice(0, 5));
 const adiGeciyor = (k, sozler) => ((s) => kokler(k.baslik).some((y) => s.includes(y)))(kokler(sozler));
+/** Söz videoyu adıyla anıyor mu: başlığından iki söz ya da "kemal videosunu". Tek söz yetmez: "son video çok karanlık" Karanlık adlı videoyu anlatmaz. */
+const adiyla = (k, x) => {
+  const l = x.replace(SON_VIDEO, " ").split(" ").filter(Boolean), ad = new Set(kokler(k.baslik)), gecen = l.map((s) => s.length > 3 && ad.has(s.slice(0, 5)));
+  return new Set(l.filter((_, i) => gecen[i]).map((s) => s.slice(0, 5))).size > 1 || gecen.some((g, i) => g && /^(?:video|isimli|adli)/.test(l[i + 1] || ""));
+};
 /** Az önce konuşulan video: botun son notlarındaki kimlik ya da başlık. */
 function konusulan(d, l) {
   for (const n of l) {
@@ -47,11 +54,12 @@ export function hangiVideo(d, v, metin, gecmis = [], simdi = Date.now()) {
   const yt = YOUTUBEDE.has(v.is), id = String(v.id || "");
   if (!yt && !KAYITTAN.has(v.is)) return v.id;
   const x = sade(metin), ad = (k) => (k ? (yt ? k.videoId : k.id) : v.id), yayinda = (k) => k.durum === "yayinda";
+  const secilen = id && d.gecmis.find((k) => k.id === id || k.videoId === id);
   if (SON_VIDEO.test(x)) {
+    if (SON_DEGIL.test(x) || (secilen && adiyla(secilen, x))) return v.id;
     const l = yt ? d.gecmis.filter(yuklu) : d.gecmis;
     return ad(["yayinla", "zamanla"].includes(v.is) ? l.find((k) => !yayinda(k)) || l[0] : yt || v.is === "yeniden_uret" ? l[0] : sonBiten(d));
   }
-  const secilen = id && d.gecmis.find((k) => k.id === id || k.videoId === id);
   if (!secilen || TARIF.test(x) || (v.is === "zamanla" && d.plan?.some((p) => p.videoId === id))) return v.id; // saati kurulu video: "yayın saatini iptal et"
   const sozler = [metin, ...gecmis.filter((m) => m.role === "user" && simdi - (m.ts || 0) < SAAT).map((m) => m.parts?.[0]?.text)].join(" ");
   if (adiGeciyor(secilen, sozler)) return v.id;
