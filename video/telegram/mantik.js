@@ -622,7 +622,7 @@ export function baslayanHava(p, konu) {
   // "dağda yürüyen iki kardeş birden fırtına çıkıyor" (375. deneme): yağmuru ilk anan olay ikincisiydi, ama ilk sahne "Soaked and frantic, he runs" diyordu; olaylar söylüyorsa erken ıslanan söz düşer.
   const olayda = baslar >= 0 ? baslar : YAGIS_BASLAR.test(String(konu || "")) ? s.findIndex((x) => YAGIS_ANILAN.test(olay(x))) : -1;
   if (olayda > 0 && anilir < olayda && s.slice(0, olayda).every((x) => !YAGIS_ANILAN.test(olay(x)) && !SUYA_GIREN.test(olay(x)))) {
-    const kuru = (m) => m.replace(ISLAK_ONCE, (_, bas, c) => (c ? `${bas}${bas ? c.toLowerCase() : c.toUpperCase()}` : bas)).replace(ISLAK_GIYSI, "");
+    const kuru = (m) => m.replace(ISLAK_ONCE, (_, bas, c) => `${bas}${c.toUpperCase()}`).replace(ISLAK_GIYSI, "");
     const q = { ...p, sahneler: s.map((x, i) => (i < olayda && metin(x) ? { ...x, prompt: kuru(metin(x)) } : x)) };
     return q.sahneler.slice(0, olayda).some((x) => YAGIS_ANILAN_EN.test(metin(x))) ? p : baslayanHava(q, konu);
   }
