@@ -122,7 +122,7 @@ export async function hazirYamalar({ dosyalar, kaset, hata, bozuk, kosan, tohum 
       if (s.cokme) return null;
       const kalan = gorulen(s, yamali);
       if (kalan) return { sonraki: { ...x, ...kalan, adim: x.adim + 1 } };
-      return sinirla(dosyalar, x.yeni).hata || (await dene(x.yeni)) ? null : { kapatan: { yeni: x.yeni, not: x.notlar[0], duzey: Math.min(2, x.duzey + (bosYer(s.mesajlar) ? 2 : 0)), adim: x.adim } };
+      return sinirla(dosyalar, x.yeni).hata || (await dene(x.yeni)) ? null : { kapatan: { yeni: x.yeni, not: x.notlar[0], yalnizAd: x.notlar.every((n) => n === "alan_adi"), duzey: Math.min(2, x.duzey + (bosYer(s.mesajlar) ? 2 : 0)), adim: x.adim } };
     })) {
       if (s?.kapatan) kapatan.push(s.kapatan);
       const y = s?.sonraki, iz = y && `${y.hata.mesaj} ${izi(y.hata.yigin)[0]?.dosya}:${izi(y.hata.yigin)[0]?.satir}`;
@@ -182,16 +182,16 @@ export async function hataOnar({ dosyalar, kaset, sor, testler, eski = [], onari
       }
       return listeler.length ? `Yamadan sonra ${listeler.map(([ad]) => ad).join(", ")} kaydındaki satırlar ekrana gelmiyor: kaydı boş ya da eksik saymak onarım değildir` : red(degisen[0]);
     };
-    /** Sağlam ekranlar aynı mı, bütün testler geçiyor mu? Geçiyorsa "". */
-    const saglamMi = (yeni) => kopyada({ ...dosyalar, ...yeni }, async (yamali) => {
+    /** Sağlam ekranlar aynı mı, bütün testler geçiyor mu? Geçiyorsa "". yalnizAd: hiçbir yerde geçmeyen alan adı düzeltildi, onu okuyan öteki ekranlar da eksik gösteriyordu ve değişmeleri gerekir. */
+    const saglamMi = (yeni, yalnizAd = false) => kopyada({ ...dosyalar, ...yeni }, async (yamali) => {
       const simdi = await ekranlariCek(yamali);
-      const degisen = Object.keys(saglam).filter((e) => !arizali(saglam[e]) && !ayni(simdi[e], saglam[e])); // zaten bozuk açılan ya da "undefined" gösteren ekran değişmeli
+      const degisen = Object.keys(saglam).filter((e) => !arizali(saglam[e]) && !ayni(simdi[e], saglam[e]) && (!yalnizAd || arizali(simdi[e]))); // zaten bozuk açılan ya da "undefined" gösteren ekran değişmeli
       return (degisen.length && (await yutanlarDuzeldi(yamali, yeni, simdi, degisen))) || testler(yeni);
     });
     // Önce bilinen düzeltmeler: yapay zekânın hakkını yemez. Ekranda boş yer bırakanı yedekte bekler, yapay zekâ daha iyisini yazamazsa o girer.
     const hazir = await hazirYamalar({ dosyalar, kaset, tohum, dene, ...gorulen({ ...once, kosan }, dosyalar, kaset.hata) });
     const hazirDene = async (liste) => {
-      for (const x of liste.slice(0, 3)) if (!(await saglamMi(x.yeni))) return { durum: "onarildi", not: hazirAciklama(x.not), yeni: x.yeni, model: "hazır düzeltme", denemeler };
+      for (const x of liste.slice(0, 3)) if (!(await saglamMi(x.yeni, x.yalnizAd))) return { durum: "onarildi", not: hazirAciklama(x.not), yeni: x.yeni, model: "hazır düzeltme", denemeler };
       return null;
     };
     const cabuk = await hazirDene(hazir.filter((x) => x.duzey < 2));
