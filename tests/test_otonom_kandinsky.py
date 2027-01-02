@@ -724,6 +724,8 @@ def test_el_yakin_planinda_kamera_kilitlenir(tmp_path, monkeypatch, altlar, yuz)
     ("He turns the key as his eyes widen. Close-up of his hands.", "He turns the key. Close-up of his hands."),
     ("The bulb flickers twice, casting a flash that illuminates the man's shocked face. He drops the card.", "The bulb flickers twice. He drops the card."),
     ("He smiles, then ties the knot and pulls it tight, her lips pressed together.", "He ties the knot and pulls it tight."),
+    ("The girl's hand, small and cold, lies on his cheek. He closes his eyes.", "The girl's hand, small and cold, lies on his cheek."),
+    ("Her fingers press the clay, her lips moving as she counts. He ties the knot, then wipes his forehead.", "Her fingers press the clay. He ties the knot."),
     ("He wipes the watch's face with a cloth.", "He wipes the watch's face with a cloth."),
     ("His eyes narrow. Close-up of his hands.", "His eyes narrow. Close-up of his hands.")])       # geriye olay kalmıyorsa dokunulmaz
 def test_karede_olmayan_yuzun_isi_el_planinda_yazilmaz(olay, kalan):

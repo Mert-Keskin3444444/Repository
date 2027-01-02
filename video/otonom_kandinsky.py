@@ -303,6 +303,9 @@ _YUZ_ISI = re.compile(r"\b(?:(?:his|her|their|the (?:\w+ )?(?!(?:watch|clock|roc
 _GULUP = re.compile(r"^(He|She|They) (?:\w+ly )?(?:smiles?|frowns?|grins?|squints?|blinks?)(?:,? and then |, then |,? and )(?=\w+s?\b)")
 
 
+_EK_PARCA = re.compile(r"[,\s]*(?:and|then|with|as|while|before|until|his|her|their|the|an?|\w+ing|\w+ed)\b", re.I)
+
+
 def yuzsuz_olay(metin: str) -> str:
     """Yüzü karede olmayan el planının metni: gözü, bakışı, yüz ifadesini anlatan cümle ve parçalar düşer. Cosmos metni harfiyen çizer: "His determined eyes
     fixed on the cloth" yazan sepet planında kadraja başka bir adamın yüzünü getirdi (2 Ocak, e0r6w7s4); kim olduğu bu planın metninde yazmaz."""
@@ -313,8 +316,8 @@ def yuzsuz_olay(metin: str) -> str:
     for c in cumleler:
         c = _GULUP.sub(r"\1 ", c)
         ilk, *ek = re.split(r"(?=,\s|\s(?:as|while) (?:his|her|their)\b)", c.rstrip("."))
-        if h._KAMERA.search(c) or not _YUZ_ISI.search(c):
-            yeni.append(c)
+        if h._KAMERA.search(c) or not _YUZ_ISI.search(c) or any(_YUZ_ISI.search(x) and not _EK_PARCA.match(x) for x in ek):
+            yeni.append(c)                      # "The girl's hand, small and cold, lies on his cheek": yüklem yüz sözüyle aynı parçada
         elif not _YUZ_ISI.search(ilk) and len(ilk.split()) > 2:
             yeni.append("".join([ilk, *(x for x in ek if not _YUZ_ISI.search(x))]) + ".")
     return " ".join(yeni if any(not h._KAMERA.search(c) for c in yeni) else cumleler) + ayrac + kalan
