@@ -35,6 +35,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"[^.!?|]*\b(?:did\s+not|didn['’]t)\s+(?:survive|make\s+it|come\s+back|return|wake\s+up)\b[^.!?]*[.!]|"          # "The mare did not survive the night": kareye ikinci bir at çiziyordu
                      r"(?:Inside|Somewhere)\s+[^.!?|]*?\bsomething\s+(?:[a-z]+\s+)?(?:clinks|rattles|knocks|scratches|ticks|creaks|clicks|thumps)[.!]|"          # "Inside the belly something metallic clinks" (Truva atı, 263. tur)
                      r"(?:Mallets|Hammers|Bells|Drums|Axes|Chisels|Voices|Footsteps|Engines|Horns|Cartwheels)\s+(?:knock|ring|clang|echo|tap|pound|thud|beat|murmur|sound|hum|blare|rattle|chime)\s+(?:out\s+)?(?:somewhere|in\s+the\s+distance|far\s+(?:off|away))\b[^.!?|]*[.!]|"          # "Mallets knock somewhere behind them" (tersane, 265. tur)
+                     r"(?:The|His|Her|Their)\s+(?:[a-z]+['’]s?\s+)?(?:shouts?|voices?|cry|cries|screams?|words?|calls?|footsteps|laughter|answers?|songs?)\s+(?:is|are|gets?|disappears?|vanish(?:es)?|drowns?)\s+(?:lost|drowned(?:\s+out)?|swallowed|carried\s+(?:away|off)|in|under)\b[^.!?|]*[.!]|"          # "The captain's shout is lost in the creak of timber" (Haliç 1453, 268. tur)
+                     r"(?:A|The|One|Somewhere\s+a)\s+(?:(?:distant|faint|far-off|lone|single|low|thin)\s+)?(?:bugle|horn|trumpet|siren|whistle|bell|drum|gong|foghorn)\s+(?:(?:sounds?|calls?|blows?|echo(?:es)?|wails?|moans?|cries|answers?|beats?|tolls?)\s+)(?:\w+ly\s+)?(?:from|in|across|over|far|somewhere|behind|beyond|down|up|through|out)\b[^.!?|]*[.!]|"          # "A bugle sounds thinly from the valley" (1915, 268. tur)
                      r"(?:The|A)\s+(?:(?:distant|faint|far-off|muffled|soft|low)\s+)?(?:calls?|cry|cries|songs?|laughter|shouts?|shouting|voices?|sounds?|music|hum|murmur|clatter|clang|ringing|barking|chatter|singing)\s+of\s+[^.!?|]*?\b(?:drifts?|floats?|rises?|echo(?:es)?|carries|carry|rings?|comes?|fades?|reach(?:es)?|spills?)\b[^.!?|]*[.!]|"          # "The call of a street vendor drifts up" (çarşının damı, 267. tur): satıcı kareye girerdi
                      r"(?:A|An|Some|Another)\s+(?:[a-z]+\s+)?(?:child|children|baby|babies|dog|dogs|man|woman|men|women|cow|rooster|owl|wolf|goat|horse)\s+(?:coughs?|cr(?:y|ies)|sobs?|barks?|howls?|calls?|laughs?|sings?|whimpers?|wails?|crows?|hoots?|bleats?|whinn(?:y|ies)|moos?|shouts?|snores?)\s+(?:inside|outside|somewhere|upstairs|downstairs|next\s+door|far\s+(?:off|away)|in\s+the\s+(?:distance|next\s+room|dark))(?:\s+[^.!?|]*)?[.!]|"          # "A child coughs inside" (kanyon kliniği, 266. tur): duyulan çocuk kareye girerdi
                      r"(?:The|Its|Her|His)\s+(?:(?:long|deep|low|great)\s+)?blast\s+(?:rolls|echoes|rings|carries|booms|travels|sweeps|fades|dies)\b[^.!?|]*[.!]|"          # "The blast rolls down the valley" (boruyu çalan nine, 265. tur): patlama çiziliyor, duyulan borunun sesidir
@@ -527,7 +529,7 @@ def sozsuz(metin: str) -> str:
         yalniz = [re.escape(a.split()[-1]) for a in yanlar if not re.search(rf"\b{re.escape(a.split()[-1])}\b", kalan, re.I)]
         # "No rabbit.": o sahnede olmayanın tarifi de çıkar
         yok = [y for y in yalniz if any(re.fullmatch(rf"No\s+(?:[a-z-]+\s+){{0,2}}{y}[.!]", x, re.I) for x in c)]
-        c[:] = [x for x in c if not (_SESSIZ.fullmatch(x) and not any(re.search(rf"\b{y}\b", x, re.I) for y in yalniz if y not in yok)
+        c[:] = [x for x in c if not (_SESSIZ.fullmatch(x) and not any(re.search(rf"\b{y}\b(?!['’]s\s+(?:shouts?|voice|cry|cries|screams?|calls?|footsteps|laughter)\b)", x, re.I) for y in yalniz if y not in yok)
                                      or any(re.match(rf"(?:Second|Third)\s+character:\s+the\s+(?:[\w-]+\s+)*?{y},", x, re.I) for y in yok))]
     return " ||| ".join(" ".join(c) for c in sahneler)
 
@@ -687,6 +689,15 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     # "They collapse in a tangle of limbs" (buzdaki koç, 265. tur): yığın hâlinde fazladan kol bacak çiziliyor; tek kişide söz düşer
     (r"^((?:They|(?:Both|All|The\s+two|The\s+three)(?:\s+of\s+them)?|(?:The\s+)?[\w-]+\s+and\s+(?:the\s+|his\s+|her\s+)?[\w-]+)\b[^.]*?)\s+(?:in|into)\s+an?\s+(?:[a-z]+\s+)?(?:tangle|heap|knot|jumble|pile|mess)\s+of\s+(?:[a-z]+\s+)?(?:limbs|arms\s+and\s+legs|legs\s+and\s+arms|arms|legs|elbows)(?:\s+and\s+[a-z]+)?\b", r"\1 side by side"),
     (r",?\s+(?:in|into)\s+an?\s+(?:[a-z]+\s+)?(?:tangle|heap|knot|jumble|pile|mess)\s+of\s+(?:[a-z]+\s+)?(?:limbs|arms\s+and\s+legs|legs\s+and\s+arms|elbows)(?:\s+and\s+[a-z]+)?\b", ""),
+    # "all three of them black with tallow" (Haliç 1453, 268. tur): ten siyaha boyanır; "For a heartbeat the ship hangs on nothing": gemi havada durur; "walk off the far end of the bridge": köprüden atlarlar
+    (r"\bblack\s+with\s+(tallow|grease|oil|soot|coal(?:\s+dust)?|mud|dirt|ink|ash|tar|smoke)\b", r"streaked with dark \1"),
+    (r"^(?:For\s+(?:a|one|an)\s+(?:\w+\s+)?(?:heartbeat|moment|second|instant|breath),?\s+)[^,.;]*\b(?:hangs?|hovers?|floats?|dangles?)\s+(?:on|over|above|in)\s+(?:nothing|nothingness|empty\s+air|thin\s+air)[.]", ""),
+    (r"\b(walks?|walking|steps?|stepping)\s+off\s+the\s+(?:far|other|opposite)\s+(?:end|side)\s+of\s+the\s+((?:[a-z]+\s+)?bridge)\b", r"\1 onto the road at the far end of the \2"),
+    # "A single gear glints, one tooth missing" (saatçi, 268. tur): eksik diş adamın ağzında çizilir
+    (r"\b((?:gear|cog|cogwheel|wheel|sprocket)\b[^.;]*?,\s+)one\s+tooth\s+(?:missing|gone|broken)\b", r"\1a small gap in its toothed edge"),
+    # "He chalks a smaller statue inside the broken half of the stone" (Nil taş ocağı, 268. tur): tebeşirle çizilen heykel gerçek heykel olurdu
+    (r"\b(H|h|Sh|sh)e\s+(?:chalks|scratches|sketches)\s+(an?)\s+((?:(?!of\b)[a-z]+\s+){0,2}?(?:statue|figure|face|bird|lion|fish|boat|ship|horse|sun|eye|hand|column|door))\s+(?:inside|in|on|onto|into|across)\s+", r"\1e draws the white chalk outline of \2 \3 on "),
+    (r"\b(crust|bread|loaf)\s+sings\b", r"\1 crackles"),
     # "with a thin bone folder, easing it up a hair at a time" (ciltçi, 267. tur): dosya ve saç çiziliyor; "tucked under his arm like a loaf of bread": elinde ekmek
     (r"\bbone\s+folder\b", "flat bone tool"),
     (r"\b(?:a|one)\s+hair(?:['’]s\s+(?:breadth|width))?\s+at\s+a\s+time\b", "little by little"),

@@ -4815,3 +4815,16 @@ def test_yavru_hayvan_ilk_cumlede_turuyle_sayilir():
                       ("the joey, a baby kangaroo", "kangaroo"), ("the falcon, a gray falcon", "falcon"), ("the foal, a chestnut foal", "foal")):
         assert k.yavru_adi(tarif) == ad
     assert k._ikinci_hayvan("the seal pup, a small white seal pup with big black eyes", "Real film frame.")["ad"] == "seal pup"
+
+
+def test_gorunmeyen_ve_daha_olmayan_esyanin_gorseli_verilmez():
+    """Montun içindeki yumurta ve daha hamur olan ekmek (268. tur): görseli verilen eşya karede ikinci kez çizilirdi."""
+    yumurta = "Key object: the egg, a speckled blue egg as large as a melon."
+    _, tarifler = k.nesne_ayir([f"{yumurta} He inches across the bridge with the egg zipped inside his windbreaker.", f"{yumurta} He holds the egg against his chest.", f"{yumurta} The plank breaks, the egg bulging against the zipper."])
+    assert [bool(x) for x in tarifler] == [False, True, False]
+    ekmek = "Key object: the bread, a round sourdough loaf with a leaf pattern cut into its crust."
+    _, tarifler = k.nesne_ayir([f"{ekmek} She folds the dough over itself.", f"{ekmek} She breaks the bread in half."])
+    assert [bool(x) for x in tarifler] == [False, True]
+    vazo = "Key object: the vase, a tall blue vase."
+    _, tarifler = k.nesne_ayir([f"{vazo} She centers a lump of wet clay on the wheel.", f"{vazo} She smooths the clay rim of the vase."])
+    assert [bool(x) for x in tarifler] == [False, True]

@@ -1901,7 +1901,9 @@ def ucuncu_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
 _DONUSUR = [(re.compile(rf"\b(?:{neden})\b", re.I), re.compile(rf"\b(?:{ne})\b", re.I)) for neden, ne in (
     ("dough|batter", r"baked|loaf|loaves|bread|flatbread|pastry|pastries|pies?|pizza|cookies|buns|cakes?|pancakes?|bagels?|simit"), ("clay", r"pots?|vases?|jugs?|bowls?|cups?|jars?|pitchers?|figurine|statue|sculpture"),
     ("seeds?|seedlings?|saplings?|acorn", r"trees?|sprouts?|flowers?|blossoms?|plants?"), ("eggs?", r"chicks?|hatchlings?|duckling|gosling"), ("caterpillar|cocoon|chrysalis", r"butterfly|moth"),
-    ("yarn|wool", r"scarf|sweater|cardigan|mittens?|blanket|socks?|shawl|hat"), ("fabric|cloth", r"dress|shirt|coat|curtains?|flag|sail|quilt"), ("grapes", r"juice|wine"))]
+    ("yarn|wool", r"scarf|sweater|cardigan|mittens?|blanket|socks?|shawl|hat"), ("fabric|cloth", r"dress|shirt|coat|curtains?|flag|sail|quilt"), ("grapes", r"juice|wine"),
+    # "the bread, a round loaf ... She folds the dough over itself" (fırın, 268. tur): yoğrulurken ekmek daha yoktur
+    ("bread|loaf|loaves|baguette|buns?|pies?|cakes?|pizza|pastry|cookies?|simit|pretzel", r"dough|batter"), ("vase|pot|jug|bowl|cup|jar|pitcher|figurine|plate|lamp", r"(?:lump|ball|slab|block)\s+of\s+(?:wet\s+|raw\s+|gray\s+|red\s+)?clay"))]
 
 
 def nesne_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
@@ -1909,7 +1911,10 @@ def nesne_ayir(sahneler: list[str]) -> tuple[list[str], list[str]]:
     metinler, tarifler = _isaret_ayir(NESNE, sahneler)
     for i, (metin, tarif) in enumerate(zip(metinler, tarifler)):
         ad, isi = tarif.split(",")[0], " ".join(olaylar(metin)) if tarif else ""
-        if ad and any(neden.search(ad) and ne.search(isi) and not neden.search(isi) for neden, ne in _DONUSUR):
+        # "with the egg zipped inside his windbreaker ... the egg bulging against the zipper" (kanyon, 268. tur): giysinin içindeki eşya görünmez, görseli verilirse karede ikinci bir yumurta durur
+        gizli = ad and re.search(rf"\b(?:the|his|her)\s+{re.escape(ad.split()[-1])}\s+(?:\w+ly\s+)?(?:zipped|buttoned|hidden|stuffed|tucked(?:\s+away)?|safe|warm|snug|bulging)\s+(?:up\s+)?(?:inside|under|beneath|into|against)\s+(?:his|her|the)\s+"
+                                 r"(?:[\w-]+\s+){0,2}?(?:jacket|coat|windbreaker|shirt|sweater|hoodie|parka|vest|robe|tunic|kaftan|cloak|zipper|buttons)\b", isi, re.I)
+        if gizli or ad and any(neden.search(ad) and ne.search(isi) and not neden.search(isi) for neden, ne in _DONUSUR):
             tarifler[i] = ""
     return metinler, tarifler
 

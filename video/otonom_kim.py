@@ -1017,7 +1017,7 @@ def parcasi_kimin(metin: str) -> str:
     tarif, esya = _tek_ana_esya(sahneler)
     # "a tall painted clay cup with a jaguar on it ... the jaguar between her hands seems to lick its lips" (Copan, 223. tur): jaguar kadehin üstünde boyalıdır
     if (ustunde := re.search(r"\bwith\s+an?\s+(?:(painted|carved|embroidered|engraved|drawn|etched)\s+)?(?:(?:small|tiny|little|single)\s+)?([a-z]+)\s+((?:painted|carved|engraved|etched|embroidered|scratched|stamped)\s+)?(?:on|into)\s+"
-                             r"(?:it|(?:the|its|one)\s+(?:side|lid|front|back|base|handle|rim|bottom))\b", tarif)) and ustunde[2] in _HAYVAN_ADI and not hayvanlar:
+                             r"(?:it|(?:the|its|one)\s+(?:side|lid|front|back|base|handle|rim|bottom))\b", tarif)) and ustunde[2] in _HAYVAN_ADI | {"swallow"} and not hayvanlar:          # "an engraved swallow on its lid ... He closes the lid over the swallow" (saatçi, 268. tur)
         nasil = ustunde[1] or (ustunde[3] or "painted").strip()
         for c in sahneler:
             for n, x in enumerate(c):

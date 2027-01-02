@@ -4453,6 +4453,27 @@ def test_tersane_ustasi_boru_sesi_ve_kemanin_koprusu():
         assert cizilir(" ||| ".join(x)) == " ||| ".join(x)
 
 
+def test_tersane_saatci_ve_tas_ocagi_sozleri():
+    """268. tur: Haliç 1453, kağnı 1915, saatçi, fırın, Nil taş ocağı."""
+    def c(dunya, *s):
+        return cizilir(" ||| ".join(f"{dunya} {x}" for x in s)).split(" ||| ")
+    halic = c("A boy of thirteen, wiry, wearing a brown linen tunic. A shipyard with a greased slipway in the middle. Second character: the captain, a broad man of fifty wearing a crimson kaftan.",
+              "He smears tallow over the logs. The captain's shout is lost in the creak of timber.", "He pulls the captain back from the rope. For a heartbeat the ship hangs on nothing.",
+              "He stands beside the captain on the hill, both of them black with tallow. The captain is lost in the crowd.")
+    assert "shout" not in halic[0] and "nothing" not in halic[1] and "He pulls the captain back from the rope." in halic[1]
+    assert "both of them streaked with dark tallow" in halic[2] and "The captain is lost in the crowd." in halic[2]
+    kopru = c("A woman in her sixties, thin, wearing a blue wool dress. A snowbound mountain road with a stone bridge in the middle.", "She walks off the far end of the bridge. A bugle sounds thinly from the valley.", "She raises a bugle. The bugle sounds.")
+    assert "She walks onto the road at the far end of the bridge." in kopru[0] and "bugle" not in kopru[0] and "The bugle sounds." in kopru[1]
+    saat = c("A man in his fifties, lean, wearing a gray wool vest. A clock repair shop with a bench in the middle. Key object: the watch, a gold pocket watch with an engraved swallow on its lid.",
+             "He bends over the watch. A single gear glints, one tooth missing.", "He winds the crown three turns and lets go. He closes the lid over the swallow. He smiles, one tooth missing.")
+    assert "A single gear glints, a small gap in its toothed edge." in saat[0] and "He smiles, one tooth missing." in saat[1]
+    assert "He winds the small winding knob on the side of the watch three turns" in saat[1] and "over the engraved swallow on the watch" in saat[1]
+    tas = c("A man in his late twenties, strong build, wearing a white linen kilt. A stone quarry beside a river with a flat boat on the right.", "He chalks a smaller statue inside the broken half of the stone.", "He scratches his head. The crust sings as it cools.")
+    assert "He draws the white chalk outline of a smaller statue on the broken half of the stone." in tas[0] and "He scratches his head. The crust crackles as it cools." in tas[1]
+    for x in (halic, kopru, saat, tas):
+        assert cizilir(" ||| ".join(x)) == " ||| ".join(x)
+
+
 def test_yavru_hayvan_turuyle_anilir_annesi_insan_sanilmaz():
     """267. tur: nehir deltası (su aygırı yavrusu), çiftlik, Benin dökümcüsü, ciltçi, çarşının damı."""
     def c(dunya, *s):
