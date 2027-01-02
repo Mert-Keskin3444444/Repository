@@ -2054,6 +2054,26 @@ def yerinde_anlam(metin: str) -> str:
                 if re.search(r"\b(?:picks|snatches|grabs|takes|holds)\b[^.]*\b(?:in|between)\s+its\s+(?:teeth|jaws?|beak)\b", tumu):
                     x = re.sub(r",\s+and\s+it\s+tugs\s+back(?=\.)", f", and {hayvanim[0]} pulls back", x)
                     x = re.sub(r",\s+and\s+(?:the|its)\s+jaws?\s+loosens?(?=\.)", ", and its jaws open", x)
+            # 261. tur: "He hurls it, and the wind throws it back" (fırtınada can simidi), "She follows it" (çölde tilki), "He raises the oar again" (Venedik'te gondol), "uncovers a row of white keys" (Varşova'da piyano)
+            if s and ad and n == next((j for j, z in enumerate(c) if _olay_mi(z, ortak)), None) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", x, re.I):
+                once_olay = [z for z in sahneler[s - 1] if _olay_mi(z, ortak) and not re.search(r"\bshot\b", z)]
+                if re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(z for w in sahneler[:s] for z in w if _olay_mi(z, ortak)), re.I) and re.search(r"\b(?:lifebuoy|ball|stone|rope|net|spear|hook|disc|hat|paper\s+plane|anchor|boomerang|ring)$", ad, re.I):
+                    y = re.sub(r"^(He|She|The\s+[a-z]+)\s+((?:\w+ly\s+)?(?:hurls|throws|flings|tosses|casts|swings|heaves))\s+it\b", rf"\1 \2 the {ad}", x)
+                    y = re.sub(r"^(He|She|The\s+[a-z]+)\s+((?:hurls|throws|flings|tosses|casts))\s+(?=(?:once|one)\s+(?:more|last)\b|again\b)", rf"\1 \2 the {ad} ", y)
+                    x, gelen = y, gelen or y != x
+                if hayvanim and once_olay and re.match(rf"(?i:{re.escape(hayvanim[0])})\b", once_olay[-1]) and (m := re.match(r"(He|She|They|The\s+[a-z]+)\s+(follows?|chases?|watch(?:es)?|trails?|approach(?:es)?)\s+it\b", x)):
+                    x, hayvanli = f"{m[1]} {m[2]} {hayvanim[0]}{x[m.end():]}", True
+            if re.search(r"\b(?:gondola|boat|rowboat|canoe|raft|dinghy|punt|skiff|kayak)$", ad, re.I) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", tumu, re.I) and any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", z, re.I) for w in sahneler[:s] for z in w if _olay_mi(z, ortak)):
+                y = re.sub(r"\b((?:raises|lifts|dips|pulls|plants|lowers|grabs|picks\s+up)\s+(?:the|his|her)\s+(?:oars?|paddles?|pole))(\s+again)?(?=\s+on\b|[.,]|\s+and\b)", rf"\1\2 in the {ad}", x, count=1)
+                x, gelen = y, gelen or y != x
+            if re.search(r"\bpiano$", ad, re.I) and not re.search(r"\bpiano\b", " ".join(z for z in c[:n + 1] if _olay_mi(z, ortak)), re.I):
+                y = re.sub(r"\b(a\s+row\s+of|the|a\s+few|some|two|three)\s+((?:white|black|ivory|yellowed|dusty|broken)\s+)?keys\b", rf"\1 \2keys of the {ad}", x, count=1)
+                x, gelen = y, gelen or y != x
+            if re.search(r"\b(?:lifebuoy|life\s+ring|anchor|harpoon)$", ad, re.I):
+                x = re.sub(r"\b(the|The)\s+line\b(?!\s+of\b|['’-])", r"\1 rope", x)
+            if s and (m := re.search(r"\blowers\s+the\s+([a-z]+)\s+on\s+(his|her|the|a)\s+((?:long\s+|leather\s+)?(?:belt|rope|cord|string|strap)),\s+and\s+it\s+comes\s+(?:up|back)\s+(dripping|full|heavy)(?=\.)", x)) and (
+                    k := re.search(r"\b(well|hole|cistern|shaft|pit)\b", " ".join(z for z in sahneler[s - 1] if _olay_mi(z, ortak)))):
+                x = f"{x[:m.start()]}pulls the dripping {m[1]} up out of the {k[1]} on the end of {m[2]} {m[3]}{x[m.end():]}"
             # "bites off a piece, and holds it out to him" (Arizona, 229. tur): uzatılan köpek yazılıyordu
             x = re.sub(r"\b((?:bites|breaks|cuts|tears|snips)\s+off\s+a\s+piece),?\s+and\s+(holds|hands|gives|throws|passes)\s+it\b", r"\1 and \2 the piece", x)
             if calgi:          # "The last string but one gives up", "It buzzes like a wasp", "The note goes down into the valley", "One note." (gitar, boru, piyano, 229. tur): çalınan, filmin çalgısıdır
@@ -4623,8 +4643,13 @@ def aracin_icinde(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_IKI_ANLAMLI_AD = (("kid", r"\b(?:goat|ibex)\b", "baby goat"), ("blade", r"\b(?:running\s+blade|prosthe\w+)\b", "running blade"))
+
+
 def oglagi(metin: str) -> str:
-    """"Third character: the kid, a white baby goat ... The kid bleats from a ledge" (uçurum köyü, 259. tur): "kid" çocuk da demek, yanında çocuk varken yarda bir çocuk daha çiziliyordu. Oğlak "the baby goat" diye anılır."""
-    if not re.search(r"\b(?:Second|Third)\s+character:\s+the\s+kid,\s+an?\s+[^.]*?\b(?:goat|ibex)\b", metin):
-        return metin
-    return re.sub(r"\b(the|The)\s+kid\b", r"\1 baby goat", metin)
+    """"Third character: the kid, a white baby goat ... The kid bleats from a ledge" (uçurum köyü, 259. tur): "kid" çocuk da demek, yanında çocuk varken yarda bir çocuk daha çiziliyordu. Oğlak "the baby goat" diye anılır.
+    "Key object: the blade, a curved black carbon running blade on his right leg" (koşucu, 261. tur): "the blade" bıçak sanılır."""
+    for ad, tarif, yeni in _IKI_ANLAMLI_AD:
+        if any(re.search(tarif, m[1]) for m in re.finditer(rf"\b(?:(?:Second|Third)\s+character|Key\s+object):\s+the\s+{ad},\s+(an?\s+[^.]*)", metin)):
+            metin = re.sub(rf"\b(the|The|his|her)\s+{ad}\b(?!['’-]?\s+of\b)", rf"\1 {yeni}", metin)
+    return metin

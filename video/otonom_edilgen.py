@@ -676,6 +676,17 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\b(fly\s+up)\s+up\b", r"\1"),
     (r"\b((?:both|all|the\s+(?:two|three))\s+of\s+them|they|They)\s+freeze(?=\.|,|\s+(?:in\s+place|where|at\s+once|mid))", r"\1 stand still"),
     (r"^The\s+(grass|brush|reeds|bushes)\s+closes?,\s+and\s+nothing\s+moves(?=\.)", r"The tall \1 is still"),
+    # "He explodes forward" (koşucu, 261. tur): patlama; "flies out of it": havada uçan koşucu; "stand black against a red glow" (Pompeii); "Water answers from below" (çöl kalesi)
+    (r"\b(He|She|he|she)\s+explodes\s+(forward|ahead|out\s+of\s+the\s+blocks|off\s+the\s+line|into\s+a\s+(?:run|sprint))(?=[.,;]|\s+and\b)", lambda m: f"{m[1]} sprints {m[2] if not m[2].startswith('into') else 'forward'}"),
+    (r"\b(leans\s+into\s+the\s+(?:bend|curve|turn|corner)\s+and)\s+flies\s+out\s+of\s+it\b", r"\1 races out of it"),
+    (r"\b(stand|stands|standing)\s+black\s+against\b", r"\1 dark against"),
+    (r"^Water\s+(?:answers|replies|whispers)\s+(?:from\s+)?(?:far\s+)?(?:below|down\s+there|underneath)(?=\.)", "Dark water glints far below in the hole"),
+    (r"\b(They|they)\s+push\s+down\s+the\s+((?:[a-z]+\s+)?(?:street|lane|road|alley|path|corridor))\b", r"\1 hurry down the \2"),
+    (r"\bpulling\s+until\s+the\s+(buckle|strap|belt)\s+bites\b", r"pulling the \1 tight"),
+    (r"\buntil\s+an?\s+((?:orange|yellow|red)\s+life\s+(?:jacket|vest))\s+breaks\s+the\s+surface\b", r"until a person in an \1 comes up out of the water"),
+    (r"\ban\s+(yellow|red)\s+(life\s+(?:jacket|vest)\s+comes)\b", r"a \1 \2"),
+    (r",?\s+instead\s+of\s+(?:an?|the|his|her)\s+(?:[a-z]+\s+)?[a-z]+(?=[.,;]|\s+and\b)", ""),          # "lifts out a bundle of letters instead of a violin" (Venedik): keman da çiziliyordu
+    (r",\s+and\s+(?:nobody|no\s+one)\s+(?:moves|stops|touches|disturbs|notices|answers|claps|speaks|minds|objects|wakes)\b(?!\s+(?:but|except))[^.,;]*(?=\.)", ""),
     (r",\s+and\s+(?:nobody|no\s+one)\s+(?:comes|walks|steps|is)\s+(?:in|there|inside)(?=\.)", ""),          # "looks up at the door as the bell rings, and nobody comes in" (berber, 259. tur)
     (r"^On\s+the\s+(front|back|cover|label)\s+(he|she)\s+has\s+written\b[^.]*(?=\.)", lambda m: f"{m[2].capitalize()} has written a few words on the {m[1]}"),
     (r",\s+as\s+(?:he|she)\s+has\s+done\s+(?:every|since|for|all)\s+[^,.]*(?=[,.])", ""),

@@ -4351,3 +4351,27 @@ def test_kizaktaki_fok_madencinin_yuzu_ve_sut_izi():
     pasta = "A woman in her mid-thirties, curly black hair, wearing a coral sweater. The small kitchen has a humming fridge on the left and a round table in the middle. Key object: the cake, a lopsided chocolate cake with white icing."
     a, b = film(pasta, "She squeezes the icing bag. The tip clogs, and she bangs it against the counter.", "She carries the cake to the table. Pigeons explode from the roof outside the window.")
     assert "The tip of the icing bag clogs" in a and "Pigeons fly up from the roof" in b
+
+
+def test_atilan_can_simidi_kosu_protezi_ve_kuyudan_cekilen_matara():
+    def film(dunya, *sahneler):
+        return [x.split(dunya)[-1] for x in cizilir(" ||| ".join(f"{dunya} {x}" for x in sahneler)).split(" ||| ")]
+    kosu = "A man in his late thirties, athletic, shaved head, wearing a grey hooded sweatshirt and orange running shoes. The empty stadium has rows of blue seats on the left and a red running track in the middle. Key object: the blade, a curved black carbon running blade on his right leg."
+    metin = cizilir(f"{kosu} He tightens the strap of the blade below his knee, pulling until the buckle bites. ||| {kosu} He explodes forward, the blade flexing and snapping under him. ||| {kosu} He leans into the bend and flies out of it, his mouth wide open.")
+    assert "strap of the running blade below his knee, pulling the buckle tight." in metin and "He sprints forward, the running blade flexing" in metin and "leans into the bend and races out of it" in metin and "the running running" not in metin
+    iskele = ("A man in his late twenties, lanky, shaggy brown hair, wearing an orange rescue jacket and yellow rubber boots. The stormy pier has a red lifeboat on its cradle on the left and slick wooden planks in the middle. Key object: the lifebuoy, a white lifebuoy with two red stripes.")
+    a, b, c = film(iskele, "He tears the lifebuoy off its hook and wraps the line around his wrist.", "He hurls it, and the wind throws it back at his feet. He coils the line again, and waits.", "He throws once more, leaning out over the edge. The line goes taut. He hauls, hand over hand, until an orange life jacket breaks the surface.")
+    assert "wraps the rope around his wrist" in a and "He hurls the lifebuoy, and the wind throws it back at his feet. He coils the rope again" in b
+    assert "He throws the lifebuoy once more" in c and "The rope goes taut." in c and "until a person in an orange life jacket comes up out of the water." in c
+    kale = ("A woman in her early forties, sinewy, grey-streaked dark braid, wearing a faded denim shirt and a wide leather belt. The abandoned desert fort has crumbling clay towers on the left and a sand-drifted courtyard in the middle. Second character: the pilot, a lean man of thirty-five, blond "
+            "stubble, wearing a torn flight suit. Third character: the fox, a small desert fox with huge ears. Key object: the canteen, a dented metal canteen.")
+    a, b, c = film(kale, "The pilot shakes the canteen upside down. The fox trots across the courtyard, stops, and looks back at them over its shoulder.", "She follows it, kicking sand away from a stone ring. She drops a pebble into the hole and counts on her fingers. Water answers from below.", "She lowers the canteen on her belt, and it comes up dripping. The pilot drinks and passes it back.")
+    assert "She follows the fox, kicking sand" in b and "Dark water glints far below in the hole." in b and "She pulls the dripping canteen up out of the hole on the end of her belt." in c
+    venedik = ("A man in his early sixties, barrel-chested, white ponytail, wearing a navy striped sweater and deck shoes. The Venetian side canal has peeling pink walls on the left and a small stone bridge in the middle. Second character: the violinist, a pale woman of twenty-four, short black hair, "
+               "wearing a long white dress. Third character: the cat, a one-eyed orange cat. Key object: the gondola, a long black gondola with a silver prow.")
+    a, b = film(venedik, "The violinist runs down the mossy steps and jumps into the gondola.", "He raises the oar again on the far side, grinning. She opens the case and lifts out a bundle of letters instead of a violin. The cat sits on them, and no one moves it.")
+    assert "He raises the oar again in the gondola on the far side" in b and "lifts out a bundle of letters." in b and "The cat sits on them." in b
+    varsova = ("A girl of twelve, slight, two blonde braids, wearing a grey wool coat and lace-up boots. A bombed street in Warsaw in 1945 has a wall of broken brick on the left and a path cleared through rubble in the middle. Second character: the grandfather, a stooped man of seventy, grey mustache, "
+               "wearing a patched black coat. Key object: the piano, an upright piano with a cracked side.")
+    a, b = film(varsova, "The girl climbs over the bricks and uncovers a row of white keys. The grandfather drops his shovel.", "They push down the black street, the grandfather holding the lamp high. At the gate the two of them stand black against a red glow.")
+    assert "uncovers a row of white keys of the piano." in a and "They hurry down the black street" in b and "stand dark against a red glow" in b
