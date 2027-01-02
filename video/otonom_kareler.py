@@ -740,7 +740,7 @@ def tek_kollu(metin: str) -> str:
 
 _KISI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!\bseem)(?<!\bseems)(?<!\bdressed)(?<!\bdisguised)(?<!\bshaped)(?<!\bsomething)(?<!\bcarved)(?<!\bpainted)(?<!\bbuilt)(?<!\bsounds)(?<!\bsound),?\s+(?:just\s+|almost\s+)?like\s+"
                         r"(?:(?:(?:an?|two|three)\s+)?(?:(?:small|little|happy|excited|naughty|old|young|proud|tired|sleepy|lost|frightened|scared|real|five-year-old|drunken|drunk|newborn|sleeping|waiting|crying|laughing|dancing|hungry|curious|wounded|shy|stubborn|sulking|patient|angry|grumpy|polite|bored|blind|serious|jealous|guilty)\s+){0,2}(?:"
-                        r"policeman|policewoman|guard|sentry|bodyguard|judge|waiter|waitress|butler|servant|doctor|surgeon|nurse|teacher|priest|monk|nun|knight|warrior|samurai|ninja|thief|burglar|detective|conductor|bride|groom|magician|wizard|boxer|"
+                        r"policeman|policewoman|guard|sentry|bodyguard|judge|waiter|waitress|butler|servant|doctor|surgeon|nurse|teacher|buyer|seller|customer|merchant|banker|scientist|farmer|passenger|champion|hero|student|pupil|painter|sculptor|fisherman|referee|lawyer|clerk|diplomat|tightrope\s+walker|priest|monk|nun|knight|warrior|samurai|ninja|thief|burglar|detective|conductor|bride|groom|magician|wizard|boxer|"
                         r"wrestler|gymnast|acrobat|athlete|swimmer|sailor|pirate|hunter|tourist|guest|stranger|sleepwalker|beggar|sultan|emperor|tailor|nobleman|boy|girl|child|kid|baby|toddler|schoolboy|schoolgirl|teenager|man|woman|king|queen|prince|princess|soldier|dancer|ballerina|ghost|clown|statue|general|captain|gentleman|lady|hero|father|mother|grandmother|grandfather|scarecrow|puppet|marionette|"
                         r"children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats|Indians|cowboys|campers|spies|pirates|sailors|strangers|lovers|conspirators|old\s+friends)(?:\s+(?:in|on|at|around|under|by)\s+(?:an?|the)\s+(?:[a-z]+\s+)?[a-z]+(?=\s*[,.;!?])|\s+(?:button|carry|hold|walk|danc|wait|look|listen|read|open|sleep|pray|greet|say|tell|teach|feed|comfort|count|climb|play|cross|hid|search|wash|dress|tuck|sign|conduct|plant|rock|bath)\w*ing\b"
                         r"(?:(?!\s+(?:and|while|as|but|then|until|before|when)\b)[^,.;!?])*)?)\b(?=\s*[,.;!?]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
@@ -887,7 +887,7 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
                     r"(?:form|turn)(?:s|ing)\s+(?:[\w-]+\s+){0,3}(?:clouds?|plumes?|mist|fog|steam|vapou?r)\b|visible\b)[^,.;!?]*", re.I)
 
 
-_SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|(?:it|he|she|they|this|that|the\s+[\w-]+|nothing|time|someone|somebody|something)\s+(?:had|has|have)\s+[^.,;!?|]+|"
+_SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|(?:it|he|she|they|this|that|the\s+[\w-]+|nothing|time|someone|somebody|something)\s+(?:had|has|have)\s+[^.,;!?|]+|(?:it|he|she|they)\s+(?:were|was)\s+(?:still|already|back|somewhere|alone)\b[^.,;!?|]*|"
                     r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+|(?:someone|somebody|anyone|a\s+(?:child|baby|man|woman))\s+(?:were|was|is)\s+[^.,;!?|]+|(?:against|to|toward|on(?!\s+a\s+sled\b)|under|beside|behind|from|in|by)\s+(?:an?|another|some|someone|somebody|the|his|her)\b[^.,;!?|]*)(?=[.,;!?])", re.I)
 _NASIL_ACAR = re.compile(r",?\s+(?:just\s+|exactly\s+)?the\s+way\s+(?:you|one|we|people|others|children|mothers|fathers|(?:an?|other)\s+[\w-]+)\s+[^.,;!?|]+(?=[.,;!?])|"
                          r",?\s+when\s+you\s+(?:close|shut|open)\s+your\s+eyes\b|"          # "It has the color of the sun when you close your eyes" (Benin'de dökümcü, 222. tur)
@@ -1253,21 +1253,32 @@ _ZAMIR = (r"(?:He|She|They|His|Her|Its|Their|It(?! is\b[^.]*\b(?:day|night|noon|
           r"evening|winter|summer|autumn|spring|storm\w*|rain\w*|snow\w*|fog\w*|light|sky|clouds?|weather)\b))\b")
 YUZ_TARIFI = re.compile(r"\b(?:eyes?|eyed|face|hair|beard|wears?|wearing|dressed)\b", re.I)
 
-# Kare tarifinin sınır aşılınca da kalan kamera cümlesi ("85mm lens at eye level, focus on the eyes")
-KAMERA = re.compile(r"\b(?:camera|close-?up|\d+ ?mm|shot|dolly|push-in|focus)\b", re.I)
-ISIK = re.compile(r"\b(?:light\w*|lit|glow\w*|sun\w*|moon\w*|lamps?|shadows?)\b", re.I)
-
-# Modelin metin sınırı 512 token, 13'ü sohbet kalıbı; bu metinlerde bir token en az 4,46 harf ölçüldü:
-# 2220 harf sığar. Uzunluk metnin çizilecek hâlinde ölçülür (postlu, yas_sayisi, tabela_resmi).
-PROMPT_HARF = 2220
-
-
 # "He sprints straight toward the camera", "She lifts her old camera": çekim tarifi değil, eylemdir
 _KAMERAYA = re.compile(r"\b(?:towards?|to|at|into|past|from|behind|under|over|near|beside|facing)\s+(?:the\s+)?camera\b"
                        r"|\b(?:his|her|their)\s+(?:\w+\s+){0,2}camera\b"
                        # "She films it, then she lowers the camera and hugs him" (fırtına avcısının kızı, 1 Ocak): eldeki makine çekim sözü değildir, cümle olay sayılmıyordu
                        r"|\b(?:lowers?|raises?|lifts?|holds?|grabs?|drops?|picks?\s+up|puts?\s+down|takes?(?:\s+out)?|hands?|gives?|fix(?:es)?|repairs?|cleans?|loads?|opens?|carr(?:y|ies)|winds?|steals?|sets?\s+up|hides?)\s+"
-                       r"(?:(?:him|her)\s+)?(?:up\s+|down\s+)?(?:the|an?)\s+(?:[\w-]+\s+){0,2}camera\b", re.I)
+                       r"(?:(?:him|her)\s+)?(?:up\s+|down\s+)?(?:the|an?)\s+(?:[\w-]+\s+){0,2}camera\b"
+                       # "The camera hangs out of the window of the wreck by its strap" (İzlanda, 225. tur): asılı duran, makinenin kendisidir
+                       r"|\bthe\s+camera(?=\s+(?:hangs|clicks|flashes|snaps|slips|whirs|jams|bounces|lies\s+(?:on|in|under|beside)|is\s+(?:old|broken|open|empty|wet|heavy|gone|missing|his|hers|full)|strap|bag|case|lens|shutter)\b)"
+                       r"|\b(?:old|silver|film|vintage|antique|broken|wooden|box|instant|leather|dusty)\s+camera\b(?!\s+(?:move|push|pan|tilt|motion|angle|movement|drift|shake|look|style|footage)\w*\b)", re.I)
+
+
+class _CekimSozu:
+    """Çekim tarifi mi? Elindeki fotoğraf makinesi çekim sözü değildir: "She lifts the camera" diyen cümle adlandırma kurallarının çoğunda olay sayılmıyordu."""
+    kalip = re.compile(r"\b(?:camera|close-?up|\d+ ?mm|shot|dolly|push-in|focus)\b", re.I)
+
+    def search(self, metin: str) -> re.Match | None:
+        return self.kalip.search(_KAMERAYA.sub(" ", metin) if "amera" in metin else metin)
+
+
+# Kare tarifinin sınır aşılınca da kalan kamera cümlesi ("85mm lens at eye level, focus on the eyes")
+KAMERA = _CekimSozu()
+ISIK = re.compile(r"\b(?:light\w*|lit|glow\w*|sun\w*|moon\w*|lamps?|shadows?)\b", re.I)
+
+# Modelin metin sınırı 512 token, 13'ü sohbet kalıbı; bu metinlerde bir token en az 4,46 harf ölçüldü:
+# 2220 harf sığar. Uzunluk metnin çizilecek hâlinde ölçülür (postlu, yas_sayisi, tabela_resmi).
+PROMPT_HARF = 2220
 
 
 def _cumleler(metin: str) -> list[str]:

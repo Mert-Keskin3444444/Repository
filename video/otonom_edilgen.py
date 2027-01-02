@@ -39,6 +39,9 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence)|Here|There|(?:Then\s+)?[Ss]omething\s+(?:knocks|taps|answers|whispers|calls|shouts|growls)(?:\s+back)?|(?:Everything|All|The\s+(?:room|world|screen))\s+(?:goes|turns|is)\s+(?:completely\s+|suddenly\s+|pitch\s+)?(?:black|dark))[.!]|"
                      r"The\s+(?:king|queen|sultan|emperor|empress|pharaoh|tsar|boss|gods?)\s+(?:does\s+not|doesn['’]t|never|hates\s+to)\s+(?:like|likes|waits?|forgives?|forgets?|sleeps?)\b[^.!?,;]*[.!]|"          # "The king does not like to wait" (Benin, 222. tur): saraydaki kral kareye giriyordu
                      r"Not\s+a\s+(?:single\s+)?[a-z]+[.!]|"          # "Not a single hole."
+                     r"The\s+(?:wind|clock|silence)\s+keeps\s+score\.|Neither\s+of\s+(?:them|the\s+two)\s+(?:is\s+going\s+to|will|wants\s+to|means\s+to)\s+[^.]*\.|It\s+answers\.|It\s+does\s+not\s+take\s+(?:him|her|them)\s+seriously\.|"          # 225. tur
+                     r"The\s+(?:last\s+|first\s+)?note\s+(?:hangs|floats|stays|lingers|trembles)\s+in\s+the\s+[a-z]+\.|The\s+dent\s+has\s+the\s+shape\s+of\s+[^.]*\.|The\s+(?:[a-z]+\s+){1,5}gets\s+it\s+back,\s+plus\s+[^.]*\.|"
+                     r"(?:One|Two|Three|Four|A\s+few)\s+(?:moves|beats|seconds|minutes|heartbeats)\.|"
                      r"(?:It|He|She)\s+gets\s+there\s+first\.|That\s+leaves\s+no\s+[a-z]+\s+for\s+[^.]*\.|(?:One|A)\s+[a-z]+\s+(?:too\s+many|more|less),?\s+and\s+[^.]*\bwould\b[^.]*\.|"
                      r"No\s+[a-z]+\s+has\s+(?:come|passed|stopped|been|arrived)\s+[^.]*\b(?:years|months|weeks)\.|Left\s+over\s+right,\s+under(?:,\s+pull)?\.|(?:Then\s+)?(?:he|she)\s+counts\s+again\s+and\s+[^.]*\.|"          # 224. tur
                      r"(?:Down|Up|Out|Over|Far)\s+(?:there|below|away|in\s+the\s+dark),?\s+(?:somebody|someone)\s+[^.!?]*[.!]|"          # "Down there somebody lifts an arm" (fener, 223. tur): uzaktaki kişi denetçiye kişi saydırmıyordu
@@ -491,6 +494,22 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 225. tur (İzlanda, su parkı, yay, balkabağı, el gölgesi, dalgıç, İskenderiye, Grönland)
+    (r"\s+with\s+the\s+(?:face|interest|patience|dignity|calm|air|look|seriousness|care|pride|expression)\s+of\s+an?\s+[a-z]+(?:\s+[a-z]+)?(?=[.,;])", ""),          # "considers the offer with the face of a banker"
+    (r"\bbehaves\s+like\s+[a-z]+:\s+it\s+", ""),
+    (r"\s+and\s+has\s+it\s+in\s+(?:his|her)\s+mouth(?=\.)", ""),
+    (r",?\s+and\s+has\s+an\s+idea(?=\.)", ""),
+    (r"\b([Tt]he\s+(?:light|sky|lamp|torch))\s+goes\s+[a-z]+,\s+then\s+[a-z]+,\s+then\s+(out|dark|black)\b", r"\1 goes \2"),
+    (r"\b([Hh]is|[Hh]er)\s+hands\s+go\s+on\s+talking\b", r"\1 hands are still raised"),
+    (r"\bthe\s+sea\s+(runs|pours|streams|drips|flows)\s+(?:out\s+)?(?:of|from)\b", r"sea water \1 out of"),          # "the sea runs out of it": başlıktan deniz değil deniz suyu akar
+    (r"^(An?\s+(?:[a-z]+\s+)?[a-z]+)\s+is\s+the\s+last\s+to\s+(?:leave|go|come\s+out)\.", r"\1 drops out."),
+    (r"\s+until\s+it\s+shows\s+(?:a|the)\s+(sky|sea|sun|moon)(?=[.,;])", r" until the \1 shines in it"),
+    (r"^The\s+(roof|sail|curtain|barn|house|wall|deck|hull|tent|ceiling)\s+has\s+caught\.", r"The \1 is on fire."),
+    (r"\bthe\s+contents\s+of\s+an?\s+(?=(?:flower\s+)?(?:vase|bucket|jug|pitcher)\b)", "the water from a "),
+    (r",\s+not\s+to\s+[a-z]+\s+but\s+to\s+(?=[a-z])", " to "),
+    (r",\s+where\s+(?:it|he|she|they)\s+(?:has|have)\s+been\s+(?:the\s+whole\s+time|all\s+along|all\s+the\s+time)(?:,\s+[a-z]+\s+[a-z]+)?(?=\.)", ""),
+    (r"\b(column|tower|tree|wall|mast|pillar|chimney)\s+lies\s+down\b", r"\1 topples over"),
+    (r"\bwith\s+the\s+(?:one\s+)?eye\s+(he|she)\s+has(?:\s+left)?\b", lambda m: f"with {'his' if m[1] == 'he' else 'her'} one eye"),
     # 224. tur (Venedik'te maske, çölde istasyon, makarna, kuşak, maket tren, orkide, Mainz, Tibet)
     (r"\b(sits|stands|rides|perches)\s+(there|on\s+top|up\s+there),\s+(?:the\s+)?(?:captain|king|queen|ruler|master|lord|emperor)\s+of\s+[^.,;]+", r"\1 \2"),
     (r"\b(his|her)\s+(glasses|hat|cap|slippers?|shoes?|wig|scarf)\s+leaves?\s+(?:him|her)\b", lambda m: f"{m[1]} {m[2]} {'slip' if m[2].endswith('s') else 'slips'} off"),

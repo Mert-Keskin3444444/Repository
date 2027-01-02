@@ -2881,8 +2881,8 @@ def test_kayip_harf_bulununca_cizilir():
     usta = "Second character: the printer, a broad man of fifty with a long forked beard, wearing a leather apron."
     son = cizilir(f"{kiz} {usta} {harf} A letter is missing. The printer has emptied three drawers and both his pockets. He looks at the ceiling, where no letter has ever been. ||| {kiz} She finds it in her clog. She holds it up between two fingers. ||| {kiz} {usta} The printer leans on the bar with his whole weight. They bend over the paper, two heads, and there it is, in the middle of a word.").split(" ||| ")
     assert "missing" not in son[0] and harf not in son[0] and "has ever been" not in son[0], son[0]
-    assert "finds the letter in her clog" in son[1] and harf in son[1], son[1]
-    assert "there is the letter" in son[2] and "their heads close together" in son[2] and harf in son[2], son[2]
+    assert "finds the lead letter in her clog" in son[1] and harf in son[1], son[1]
+    assert "there is the lead letter" in son[2] and "their heads close together" in son[2] and harf in son[2], son[2]
 
 
 def test_maket_kasabadaki_kiz_figurdur_tekerlek_lokomotifindir():
@@ -2923,6 +2923,66 @@ def test_tomurcuk_orkidenindir_biri_gibi_benzetmesi_silinir():
     assert benzetmesiz("It opens all at once, like someone who has been holding a secret.") == "It opens all at once."
     assert benzetmesiz("He carries it over both arms like a sleeping child and lays it down.") == "He carries it over both arms and lays it down."
     assert benzetmesiz("She looks like someone who has not slept.") == "She looks like someone who has not slept."
+
+
+def test_el_golgesi_hayvan_degil_golgedir():
+    """Battaniye çadırı (225. tur): elle yapılan tavşan ve kartal gölgedir, odaya gerçek kurt ve kartal giriyordu."""
+    oglan, fener = "A boy of eight, thin, pale skin, red hair, wearing striped pyjamas and a paper crown. A bedroom at night has a bunk bed on the left, a tent made of blankets in the middle.", "Key object: the torch, a silver torch with a cracked glass."
+    son = cizilir(f"{oglan} {fener} The torch flickers, and the wolf on the blanket wall loses an ear. He shakes it. The wolf gets it back, plus a second tail. ||| {oglan} He makes a rabbit with two hands, then an eagle that is mostly thumbs. The eagle flies over the bunk bed. ||| {oglan} {fener} The light goes yellow, then brown, then out. He lies on his back, and his hands go on talking in the dark.").split(" ||| ")
+    assert "the shadow of the wolf on the blanket wall trembles" in son[0] and "second tail" not in son[0], son[0]
+    assert "makes the shadow of a rabbit on the wall with both hands, then the shadow of an eagle." in son[1] and "The shadow of the eagle flies" in son[1], son[1]
+    assert "The light goes out." in son[2] and "talking" not in son[2], son[2]
+
+
+def test_satranc_krali_kisi_sayilmaz():
+    """Grönland'da uzun ev (225. tur): "The king has fallen into the porridge" bir satranç taşıdır, kral sanılınca bütün kişi ve el soruları düşüyordu."""
+    from otonom_denetci import sahne_sorulari
+    kadin, tas = "A woman of thirty-five, strong, pale skin, two long red braids, wearing a green wool dress with bronze brooches. A longhouse in Greenland in 1000 has a fire pit in the middle, a loom on the left.", "Key object: the chess piece, a small walrus ivory king with a crown."
+    skald = "Second character: the skald, an old man with one eye and a white beard, wearing a bearskin."
+    son = cizilir(f"{kadin} {skald} The king has fallen into the porridge. The skald goes on with his story. ||| {kadin} {skald} She fishes it out with the ladle and sets it back on the board. Two moves. The skald looks at his side of the board with the eye he has. ||| {kadin} {skald} {tas} He tips his own king over with one finger and laughs.").split(" ||| ")
+    tarif = "Key object: the chess king, a small walrus ivory chess king with a crown."
+    assert "The chess king has fallen into the porridge" in son[0] and tarif in son[0], son[0]
+    assert "back on the chess board" in son[1] and "Two moves" not in son[1] and "with his one eye" in son[1] and "the small out" not in son[1], son[1]
+    assert "his own chess king over" in son[2] and tarif in son[2], son[2]
+    assert any(t == "kisi" for t, *_ in sahne_sorulari(kadin, "The chess king has fallen into the porridge. The skald goes on with his story.", skald, tarif)), "kişi sorusu düştü"
+
+
+def test_filmi_acan_it_ana_esyadir():
+    """Bostandaki balkabağı (225. tur): film "Overnight it has grown past the fence" diye açılıyor, balkabağı ilk iki sahnede hiç çizilmiyordu; "It is raining" hava kalır."""
+    nine, kabak = "A woman of eighty-four, tiny, white braid, wearing a black dress and a blue checked apron. A hilltop kitchen garden has bean poles on the left, a stone well in the middle.", "Key object: the pumpkin, a huge orange pumpkin with a grey stem."
+    son = cizilir(f"{nine} Overnight it has grown past the fence. She walks around it with her hands on her back. It answers. ||| {nine} She rolls up her sleeves and tries to lift it. It does not take her seriously. ||| {nine} {kabak} The pumpkin rides down the path in a wheelbarrow.").split(" ||| ")
+    assert "Overnight the pumpkin has grown" in son[0] and kabak in son[0] and "answers" not in son[0], son[0]
+    assert "lift the pumpkin" in son[1] and "seriously" not in son[1], son[1]
+    son = cizilir(f"{nine} It is raining over the garden. She closes the gate. ||| {nine} She opens her umbrella. ||| {nine} {kabak} The pumpkin rides down the path.").split(" ||| ")
+    assert "pumpkin" not in son[0], son[0]
+
+
+def test_dalgic_basligi_tek_kisidir():
+    """İskelede dalgıç (225. tur): "both of them look at the water" kadın ile başlığıdır, yanına ikinci biri çiziliyordu; başlıktan deniz değil deniz suyu akar."""
+    kadin, baslik = "A woman of forty-four, sturdy, short silver hair, wearing a navy diving suit rolled down to the waist and a white t-shirt. A wooden jetty has coils of rope on the left, a rusty ladder in the middle.", "Key object: the helmet, a dented copper diving helmet with a round window."
+    son = cizilir(f"{kadin} {baslik} She lifts the helmet off and the sea runs out of it, over her shoulders. A shrimp is the last to leave. ||| {kadin} {baslik} She turns it round in her lap. The dent has the shape of a hull. ||| {kadin} {baslik} She rubs the window with her sleeve until it shows a sky. Then she carries the helmet to the end of the jetty, sits down beside it, and both of them look at the water.").split(" ||| ")
+    assert "sea water runs out of it" in son[0] and "A shrimp drops out." in son[0], son[0]
+    assert "shape of a hull" not in son[1], son[1]
+    assert "the window of the helmet" in son[2] and "both of them" not in son[2] and "and looks at the water" in son[2], son[2]
+
+
+def test_eldeki_fotograf_makinesi_cekim_sozu_degildir():
+    """Uçak enkazındaki fotoğraf makinesi (225. tur): "The camera hangs by its strap" çekim tarifi sanılıyor, adlandırma kuralları o sahneyi olaysız sayıyordu."""
+    from otonom_kareler import KAMERA
+    for x in ("The camera hangs out of the window by its strap.", "She lifts the camera and takes a photograph.", "An old silver film camera lies on the sand.", "He looks straight into the camera."):
+        assert not KAMERA.search(x), x
+    for x in ("The camera pushes in slowly.", "Medium shot, static camera.", "Slow camera push-in on his face.", "Handheld camera, close-up.", "The camera rests on her face.", "Old camera movement, 35mm."):
+        assert KAMERA.search(x), x
+
+
+def test_iskenderiye_sepetinden_eksik_tomar():
+    """İskenderiye limanı (225. tur): "One is missing. The girl pulls it out of her sleeve" bir papirüs tomarıdır; sütun yatmaz devrilir, çatı "yakalanmaz" yanar."""
+    genc, sepet = "A young man of twenty-two, lean, black hair tied with a leather band, wearing a short brown tunic, bronze greaves, and sandals. The harbour of Alexandria in 47 BC has burning ships on the left, white columns on the right.", "Key object: the scroll basket, a tall wicker basket full of papyrus scrolls."
+    kiz = "Second character: the girl, a girl of six with cropped hair, wearing a soot-stained yellow dress."
+    son = cizilir(f"{genc} {kiz} {sepet} The roof has caught. He comes out of the smoke with the basket on his back. ||| {genc} {kiz} {sepet} The girl throws the contents of a flower vase over him. He puts the basket down and kneels, not to pray but to count. ||| {genc} {kiz} {sepet} One is missing. The girl pulls it out of her sleeve, where it has been the whole time, quite warm. Behind them a column lies down in the harbour.").split(" ||| ")
+    assert "The roof is on fire." in son[0], son[0]
+    assert "the water from a flower vase" in son[1] and "pray" not in son[1], son[1]
+    assert "pulls a papyrus scroll out of her sleeve." in son[2] and "missing" not in son[2] and "a column topples over" in son[2], son[2]
 
 
 def test_yufkanin_son_hali_cizilir_pirinc_parsin_kulagi():

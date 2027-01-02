@@ -2365,7 +2365,7 @@ _PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"towers?|walls?|moat|gate|
             (r"roots|stem|leaf|leaves|branches|buds?|petals?", r"sapling|seedling|plant|tree|rose|flower|bush|vine|orchid|lily|tulip|camellia|magnolia|peony|lotus|poppy|cactus"),
             (r"wheels?|smokestack|funnel|cab", r"locomotive"), (r"wick|flame", r"candle|lamp|lantern|torch"),
             (r"(?:(?:red|broken|cracked)\s+)?wax\s+seal|seal|wax", r"map|letter|scroll|envelope|parchment"), (r"(?:fresh\s+|wet\s+|red\s+)?paint|rim|boss|(?:leather\s+)?straps?", r"shield"), (r"cord|chain|clasp", r"amulet|necklace|pendant|medallion|locket|"
-                                                            r"talisman|medal"), (r"corners?", r"tarp|blanket|sheet|sail|carpet|rug|quilt|banner|flag|tapestry|tablecloth|kilim"), (r"eyepiece", r"telescope|microscope|spyglass"), (r"(?:red\s+)?(?:engine|locomotive)|wagons?|"
+                                                            r"talisman|medal"), (r"corners?", r"tarp|blanket|sheet|sail|carpet|rug|quilt|banner|flag|tapestry|tablecloth|kilim"), (r"eyepiece", r"telescope|microscope|spyglass"), (r"visor|faceplate", r"helmet"), (r"(?:red\s+)?(?:engine|locomotive)|wagons?|"
                                                             r"carriages?", r"train"), (r"rim|spokes?|hub", r"wheel"), (r"neck|lip", r"vase|jug|pitcher|amphora"), (r"frame", r"photograph|picture|painting|portrait|mirror"),
             (r"brim|crown", r"hat|cap|bonnet|fedora|sombrero"), (r"lens|shutter|viewfinder", r"camera"), (r"tail|fins?|scales|gills", r"fish|mackerel|salmon|tuna|sardine|trout|carp|cod|sea\s*bass|anchovy"),          # "pokes through the hole in the crown" (sihirbazın şapkası, 2 Ocak)
             (r"cockpit|nose\s+cone|propeller|wings?|landing\s+gear", r"rocket|airplane|aeroplane|plane|aircraft|spaceship|spacecraft|biplane"))
@@ -3046,6 +3046,18 @@ def satranc(metin: str) -> str:
     """"The old man moves his queen" (uydurma film, 1 Ocak): satranç tahtası olmayan sahnede vezir taçlı bir kadın çizilebilir; taş ve tahta adıyla yazılır."""
     if not re.search(r"\bchess\b", metin, re.I):
         return metin
+    # "Key object: the chess piece, a small walrus ivory king with a crown ... The king has fallen into the porridge" (Grönland, 225. tur): kral, kişi sanılıp bütün kişi sorularını düşürüyordu
+    if (m := re.search(r"Key object:\s+the\s+chess\s+(?:piece|figure),\s+an?\s+(?:[a-z]+,?\s+){0,4}?(king|queen|knight|bishop|rook|pawn)\b[^.|]*\.", metin, re.I)) and not re.search(
+            rf"\b{m[1]}\b", " ".join(x for x in _TARIF_CUMLESI.findall(metin) if m[0].rstrip(".") not in x), re.I):
+        tarif = re.sub(rf"(?i)(Key object:\s+the\s+chess)\s+(?:piece|figure)\b(.*?\b)({m[1]})\b", r"\1 \3\2chess \3", m[0], count=1)
+        metin = tarif.join(re.sub(rf"\b((?:the|his|her)\s+(?:own\s+)?){m[1]}\b(?!['’])", rf"\1chess {m[1].lower()}", x, flags=re.I) for x in metin.split(m[0]))
+        metin = re.sub(r"\b((?:on|onto|off|from|of|over|across)\s+the\s+)board\b", r"\1chess board", metin)
+        from otonom_kim import _filmi, _olay_mi
+        sahneler, _, ortak = _filmi(metin)
+        for c in sahneler:
+            if tarif not in c and any(_olay_mi(x, ortak) and re.search(rf"\bchess\s+{m[1]}\b", x, re.I) for x in c):
+                c.insert(next(i for i, x in enumerate(c) if _olay_mi(x, ortak)), tarif)
+        metin = " ||| ".join(" ".join(c) for c in sahneler)
     # "a worn wooden chess set missing one knight" (parktaki satranççı, 2 Ocak): takımın eksik taşı kişi değildir
     if re.search(r"\b(?:king|queen|knight|bishop)\b", re.sub(r"\bmissing\s+(?:one|an?|the|its|his|her)\s+(?:[a-z]+\s+)?(?:king|queen|knight|bishop|rook|pawn)\b", "", " ".join(_TARIF_CUMLESI.findall(metin)), flags=re.I), re.I):
         return metin            # kralın kendisi oynuyorsa "the king" kişidir
