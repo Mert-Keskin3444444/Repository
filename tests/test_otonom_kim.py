@@ -4451,3 +4451,21 @@ def test_tersane_ustasi_boru_sesi_ve_kemanin_koprusu():
     assert "small wooden bridge" not in " ".join(kopru)
     for x in (usta, nine, buz, keman):
         assert cizilir(" ||| ".join(x)) == " ||| ".join(x)
+
+
+def test_piyano_cekici_bandana_ve_icerideki_cocuk():
+    """266. tur: piyano ustası, kanyon demiryolu, Sahra kervanı, katedral şantiyesi."""
+    def c(dunya, *s):
+        return cizilir(" ||| ".join(f"{dunya} {x}" for x in s)).split(" ||| ")
+    piyano = c("A man in his late forties, broad, wearing a charcoal sweater and a canvas apron. A cluttered piano workshop with a workbench in the middle. Key object: the hammer, a small wooden piano hammer with a worn felt head.",
+               "He lifts the tiny hammer out with a pair of tweezers, and presses his thumb into the softened head.", "He slots the hammer back between its neighbors, and smiles.")
+    assert "He lifts the tiny piano hammer out" in piyano[0] and "into the softened felt head of the piano hammer" in piyano[0]
+    assert "He slots the piano hammer back between the other hammers" in piyano[1]
+    col = c("A woman in her thirties, tall, wearing a white linen robe. A camel camp at the edge of the desert with a low tent in the middle.", "She walks ahead through the sand. The sun is a pale coin.",
+            "She taps the wooden peg home. A child coughs inside. Pebbles tumble into the void. The city lights blur behind her.")
+    assert "The sun is pale and round in the sky." in col[0] and "She taps the wooden peg into place." in col[1] and "child" not in col[1]
+    assert "Pebbles tumble into the depths far below." in col[1] and "The city lights glow behind her." in col[1]
+    evi = c("A boy of ten, small, wearing a red coat. A snowy village street with a lamp on the left.", "He drives the sheep home. He runs home.", "A child laughs beside him.")
+    assert "He drives the sheep home." in evi[0] and "A child laughs beside him." in evi[1]
+    for x in (piyano, col):
+        assert cizilir(" ||| ".join(x)) == " ||| ".join(x)

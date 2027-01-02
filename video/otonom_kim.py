@@ -4670,7 +4670,7 @@ def aracin_icinde(metin: str) -> str:
 
 _IKI_ANLAMLI_AD = (("kid", r"\b(?:goat|ibex)\b", "baby goat"), ("blade", r"\b(?:running\s+blade|prosthe\w+)\b", "running blade"),
                     ("plane", r"\b(?:hand|block|jack|smoothing|carpenter['’]s|woodworking)\s+plane\b", "hand plane"),
-                    ("shell", r"\b(?:artillery|cannon|mortar)\s+shell\b", "artillery shell"))
+                    ("shell", r"\b(?:artillery|cannon|mortar)\s+shell\b", "artillery shell"), ("hammer", r"\bpiano\s+hammer\b", "piano hammer"))
 
 
 def oglagi(metin: str) -> str:
@@ -4678,10 +4678,15 @@ def oglagi(metin: str) -> str:
     "Key object: the blade, a curved black carbon running blade on his right leg" (koşucu, 261. tur): "the blade" bıçak sanılır."""
     for ad, tarif, yeni in _IKI_ANLAMLI_AD:
         if any(re.search(tarif, m[1]) for m in re.finditer(rf"\b(?:(?:Second|Third)\s+character|Key\s+object):\s+the\s+{ad},\s+(an?\s+[^.]*)", metin)):
-            metin = re.sub(rf"\b(the|The|his|her)\s+((?:old|worn|wooden|heavy|little|small|brass)\s+)?{ad}\b(?!['’-]?\s+of\b)", rf"\1 \2{yeni}", metin)
+            metin = re.sub(rf"\b(the|The|his|her)\s+((?:old|worn|wooden|heavy|little|small|tiny|brass)\s+)?{ad}\b(?!['’-]?\s+of\b)", rf"\1 \2{yeni}", metin)
     # "the clock hand, a slender black iron clock hand ... holding the slender black hand between his thumb and forefinger" (saat tamiri, 264. tur): avucunda siyah bir insan eli tutuyordu
     if re.search(r"\bKey\s+object:\s+the\s+(?:clock|watch|minute|hour)\s+hand,", metin):
         metin = re.sub(r"\b(the|The|its)\s+((?:(?:slender|black|thin|long|short|iron|brass|steel|gold|golden|ornate|tiny|curved|rusty)\s+)+)hand\b(?!\s+of\b)", r"\1 \2clock hand", metin)
+    # "a small wooden piano hammer with a worn felt head ... presses his thumb into the softened head" (piyano ustası, 266. tur): insan başı çiziliyor, çekicin kendisi de sahneye girmiyordu
+    if m := re.search(r"\bKey\s+object:\s+the\s+(?:[\w-]+\s+)?(hammer|mallet|axe|hatchet|drumstick|brush|broom|pin|nail|arrow|spear|cane|cello|guitar|violin),\s+an?\s+[^.]*?\bwith\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}?(felt|leather|iron|steel|brass|stone|wooden|metal|bone|silver|carved|rubber)\s+head\b", metin):
+        adi = re.search(r"\bKey\s+object:\s+the\s+([^,]+),", metin)[1]
+        adi = "piano hammer" if "piano hammer" in metin and adi == "hammer" else adi
+        metin = re.sub(r"\b(the|The)\s+((?:softened|worn|hardened|flattened|cracked|loose|heavy|new|smooth|polished|dented|shaped|trimmed|repaired)\s+)(?:(?:felt|leather|iron|steel|brass|stone|wooden|metal)\s+)?head\b(?!\s+of\b|['’-])", rf"\1 \2{m[2]} head of the {adi}", metin)
     # "She slides the bridge under the slack strings" (kemancı, 265. tur): keman atölyesinde küçük bir köprü çizilmesin, teli taşıyan tahta parçasıdır
     if calgi := re.search(r"\bKey\s+object:\s+the\s+(?:[\w-]+\s+)?(violin|viola|cello|fiddle|guitar|lute|oud|mandolin|banjo|ukulele|double\s+bass),", metin):
         sahneler, _, ortak = _filmi(metin)

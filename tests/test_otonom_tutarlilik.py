@@ -4792,3 +4792,17 @@ def test_besige_konan_bebek_ve_denize_inen_gemi():
     dunya = "A man in a red caftan. An Ottoman shipyard in 1555, the ribs of a half-built galley on the left, stacks of oak planks in the middle."
     assert "an empty wooden slipway on the left" in k.biten_yapi(dunya, "The admiral smiles as the finished galley slides into the harbor behind them.")
     assert k.biten_yapi(dunya, "He strokes the curved rib of the galley.") == dunya
+
+
+def test_kucaktaki_hayvan_ilk_karede_daha_kucaktadir_ve_bandana_tek_kalir():
+    """266. tur: "the cat draped over her arm ... The cat leaps down": karede iki kedi; katırın gözüne bağlanan bandana adamın başında da duruyordu."""
+    kedi, pelikan = "the cat, a fat orange tabby cat with one torn ear", "the pelican, a large white pelican with an orange pouch"
+    assert k.kucaktan_inen("The grandmother pushes the gate with the cat draped over her arm. The cat leaps down and rolls in the grass. Medium shot.", "the grandmother, a short woman", kedi) == (
+        "The grandmother pushes the gate with the cat draped over her arm. Medium shot.")
+    assert k.kucaktan_inen("She sits with the pelican pinned gently under one arm. It steals a fish and flaps away. They laugh.", pelikan) == "She sits with the pelican pinned gently under one arm. They laugh."
+    for ayni in ("The cat sits on the wall. The cat leaps down.", "She holds the cat. The cat purrs.", "She holds the lamp. The cat leaps down."):
+        assert k.kucaktan_inen(ayni, kedi) == ayni
+    from otonom_ayni import giysi_hafizasi
+    bas = "A man in his fifties, tall, wearing grey trousers, a faded red bandana and brown boots. A canyon railway with a red cliff on the right. Second character: the mule, a dark brown mule with a white nose."
+    film = giysi_hafizasi(" ||| ".join(f"{bas} {x} Medium wide shot. Real film frame." for x in ("He covers the mule's eyes with his bandana.", "He sinks onto the steps beside the mule.", "He strokes the mule."))).split(" ||| ")
+    assert "The man is without the bandana." in film[1] and "The man is without the bandana." in film[2]
