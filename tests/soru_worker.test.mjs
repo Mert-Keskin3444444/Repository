@@ -613,7 +613,7 @@ test("84. paket: buluş ve ilk olan şey kendi gerçek tarihini anlatır, hikây
 });
 
 test("85. paket: ilk yerli otomobil, ilk Türk filmi, zımba ve mikrofon kendi tarihini anlatır", () => {
-  for (const [konu, soz] of [["ilk türk otomobili", /Eskişehir/], ["devrim arabası", /benzini/], ["ilk türk filmi", /Uzkınay/], ["zımbanın icadı", /McGill/], ["mikrofonu kim buldu", /Hughes/], ["ilk mektup pulu", /1840/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+  for (const [konu, soz] of [["ilk türk otomobili", /Eskişehir/], ["devrim arabası", /benzini/], ["ilk türk filmi", /Uzkınay/], ["zımbanın icadı", /McGill/], ["mikrofonu kim buldu", /Hughes/], ["ilk mektup pulu", /1840/], ["elektrik hiç bulunmasaydı", /^Elektrik birden gitse/]]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
   for (const konu of ["devrim", "ilk arabam", "mikrofondan korkan çocuk", "zımbayla oynayan kedi", "ilk filmi çeken kız"]) assert.equal(soruBilgisi(konu), null, konu);
 });
 
