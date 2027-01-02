@@ -1194,16 +1194,17 @@ const konuSec = (env, metin) =>
     .then((x) => String(x.d?.choices?.[0]?.message?.content || "").trim()).then((c) => (c ? konuOku(c) : null)).catch(() => null);
 
 /**
- * Kodun tanımadığı kısa sözün niyeti: düz söz, "" hiçbiri değilse, null yanıt yoksa. Bütün yönergeyi, araçları ve kaydı okuyan sohbet çağrısından önce
+ * Kodun tanımadığı kısa sözün niyeti: düz söz, "" hiçbiri değilse. Listede olmayan bir şey yazan ya da kodun yakın anlam bulduğu (yakin) söze "hiçbiri" diyen modelin
+ * yerine öteki modele de sorulur. Bütün yönergeyi, araçları ve kaydı okuyan sohbet çağrısından önce
  * sorulur: istek dörtte biri kadardır, günlük hak dolarken de sığar; işi yine kod yapar, küçük model iş ya da sayı uyduramaz.
  */
-async function niyetSec(env, metin) {
+async function niyetSec(env, metin, yakin) {
   for (const model of [MODELLER[0][0], MODELLER[1][0]]) {
     const r = await groqSor(env, { model, reasoning_effort: "low", messages: niyetIstemi(metin), temperature: 0, max_completion_tokens: 400 }, KONU_MS).catch(() => null);
-    const cevap = String(r?.d?.choices?.[0]?.message?.content || "").trim();
-    if (cevap) return niyetOku(cevap);
+    const cevap = String(r?.d?.choices?.[0]?.message?.content || "").trim(), soz = niyetOku(cevap);
+    if (soz || (/^0/.test(cevap) && !yakin)) return soz;
   }
-  return null;
+  return "";
 }
 
 async function bak(o, v, d) {
@@ -1512,14 +1513,14 @@ export async function asistanYanitla(o, yazi) {
   const podKapat = niyet?.kesin === "podu kapat"; // her zamanki yoldan gider: yapay zekâ yoksa botun kendi kapatma yolu düğme beklemeden kapatır
   const duzSoz = taninmadi && ((!env.YANITLANAN && esi(ogrendi, oz)) || (!niyet?.yedek && !podKapat && niyet?.kesin)), basitce = (soz) => asistanYanitla({ ...o, env: { ...env, NIYET: { metin, basla, d, selami } } }, soz);
   if (duzSoz && (await basitce(duzSoz))) return true;
-  if (niyet?.sor && !niyet.yedek && niyet.adaylar.length && /\s/.test(oz)) { // "aç", "sil" tek başına: neyi olduğunu sohbet sorar
+  if (niyet?.sor && !niyet.yedek && niyet.adaylar.length && (/\s/.test(oz) || !niyet.emir)) { // "aç", "sil" tek başına: neyi olduğunu sohbet sorar
     await sohbeteYaz(await anlamSor(o, niyet.adaylar, oz, `${selami ? `${selami} ` : ""}Hangisini yapayım?`));
     return true;
   }
   // Önceki söze bağlı olmayan kısa sözün anlamı listeden seçtirilir. Hikâye, sohbet ve dünyayı soran söz (0) her zamanki yoldan gider.
   const sondan = onceki.findLast((m) => m.role === "user")?.content, sozSayisi = oz.split(/\s+/).length; // sayı geçen sözde saat ya da adet düz söze çevrilirken düşerdi
-  if (niyet && !niyet.kesin && !env.YANITLANAN && yalin && !kisaYanit(metin, gecmis) && sozSayisi > 1 && sozSayisi <= 9 && !/\d/.test(oz) && !canliDevam(metin, sondan) && !anlatilanVideo(oz) && !tur_.cok && !tur_.kosul && !canliSoru(metin) && !disSoru(metin, disFiyat(metin)) && !duzeltiyor(metin) && !duzeltildi(ogrendi, oz) && !dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, oz)) { // dersi olan sözü dersi gören model okur
-    const secilen = await niyetSec(env, oz).then((x) => (x && yanitOlur(oz, x) ? x : ""));
+  if (niyet && !niyet.kesin && !env.YANITLANAN && yalin && !kisaYanit(metin, gecmis) && (sozSayisi > 1 || (niyet.adaylar.length && !niyet.emir)) && sozSayisi <= 9 && !/\d/.test(oz) && !canliDevam(metin, sondan) && !anlatilanVideo(oz) && !tur_.cok && !tur_.kosul && !canliSoru(metin) && !disSoru(metin, disFiyat(metin)) && !duzeltiyor(metin) && !duzeltildi(ogrendi, oz) && !dersMetni({ dersler: ogrendi.dersler.filter((x) => !x.kendi || !celisir(x)) }, oz)) { // dersi olan sözü dersi gören model okur
+    const secilen = await niyetSec(env, oz, niyet.adaylar.length > 0).then((x) => (x && yanitOlur(oz, x) ? x : ""));
     const sorulan = sorulacak(secilen, niyet.adaylar);
     if (sorulan.length) {
       await sohbeteYaz(await anlamSor(o, sorulan, oz, `${selami ? `${selami} ` : ""}${sorulan.length > 1 ? "Hangisini yapayım?" : "Bunu mu istiyorsun?"}`));
@@ -1811,8 +1812,8 @@ export async function asistanYanitla(o, yazi) {
     const tek = onaylar.length === 1;
     const tuslar = onaylar.map((t) => [tek || t.url ? t : { ...t, callback_data: `+${t.callback_data.replace(/^\+/, "")}` }]);
     if (tuslar.length) tuslar.push([{ text: "Vazgeç", callback_data: "/asistan_vazgec" }]);
-    // Yapay zekâ da anlamadıysa yanıtı orada bitmez, en yakın anlamlar altına düğme olur.
-    else if (neden && neden !== "hata" && !ekranlar.length && !uzunlar.length && !hemen && niyet?.adaylar.length) secenekli = await anlamSor(o, niyet.adaylar, oz, `${yanit}\n\nŞunlardan biri mi?`);
+    // Yapay zekâ da anlamadıysa ya da kısa söze soruyla karşılık verdiyse yanıtı orada bitmez, en yakın anlamlar altına düğme olur.
+    else if ((neden ? neden !== "hata" : !yapilan.length && !disVeri && !tur_.duygu && sozSayisi <= 5 && /\?\s*$/.test(yanit)) && !ekranlar.length && !uzunlar.length && !hemen && niyet?.adaylar.length) secenekli = await anlamSor(o, niyet.adaylar, oz, `${yanit}\n\nŞunlardan biri mi?`);
     if (!secenekli) await gonder(o, onaylar.length ? `${yanit}\n\n${dilegi.emoji === false ? "" : "👇 "}Dokunmadan yapmam:` : yanit, tuslar);
   }
   for (const e of ekranlar) {
@@ -1821,7 +1822,8 @@ export async function asistanYanitla(o, yazi) {
     if (!a.SENARYO_YAZAN.test(e) || !(await a.yazaraVer(env, e, { message: { text: e, from: kisi, chat: kisi } }))) await a.runCommand(e, env, o.chatId, null);
   }
   if (geriler.length) await yaz(o, GERI_KAYDI, { ts: Date.now(), satir: geriler.at(-1).satir, isler: geriler.map((x) => x.geri).reverse() }).catch(() => {});
-  const not = [secenekli || yanit, onaylar.length ? ONAY_BEKLER : "", ekranlar.length ? `(ekran açıldı: ${ekranlar.join(", ")})` : ""].filter(Boolean).join("\n");
+  const not = [(neden && secenekli) || yanit, // kendi sorduğu soru hafızaya düz yazılır: sıradaki kısa söz onun yanıtıdır
+    onaylar.length ? ONAY_BEKLER : "", ekranlar.length ? `(ekran açıldı: ${ekranlar.join(", ")})` : ""].filter(Boolean).join("\n");
   await sohbeteYaz(not);
   if (!env.YETKI) await ogren(o, { metin: env.NIYET?.metin || metin, neden, isler: yapilan, tek: yalin && !kisaIs && !env.NIYET, onceki: oncekiSoz() }).catch(() => {});
   if (hemen && !(await a.yazaraVer(env, `asistan:${hemen.v.kimlik || yeniKimlik()}:${hemen.v.surum || 0}`, { asistan: hemen.v }))) await uzunIs(o, hemen.v, OMUR_MS - (Date.now() - basla));

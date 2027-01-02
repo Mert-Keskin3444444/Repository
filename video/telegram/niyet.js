@@ -12,38 +12,42 @@ import { birKez } from "./tembel.js";
 
 // Birlikte tek anlam taşıyan sözler önce birleştirilir.
 const BIRLIK = birKez(() => [
-  [/(^| )bu gun(?=k| |$)/g, "$1bugun"], [/(^| )alt yazi/g, "$1altyazi"], [/(^| )hafta sonu/g, "$1haftasonu"], [/(^| )hafta ici/g, "$1haftaici"], [/(^| )su an(?:da|ki)?(?= |$)/g, "$1"],
+  [/(^| )bu gun(?=k| |$)/g, "$1bugun"], [/(^| )kac para(?= kal)/g, "$1para nekadar"], [/(^| )(muzik|altyazi)s[iu]z(?: (?:ol|yap|cek)[a-z]*)?(?= |$)/g, "$1$2 olmasin"], [/(^| )alt yazi/g, "$1altyazi"], [/(^| )hafta sonu/g, "$1haftasonu"], [/(^| )hafta ici/g, "$1haftaici"], [/(^| )su an(?:da|ki)?(?= |$)/g, "$1"],
   [/(^| )(?:ne zamana?|saat kacta|kacta|hangi saatte|ne vakit|hangi gun|saat kac gibi)(?= |$)/g, "$1nezaman"], [/(^| )(?:ne kadar|kac para|kac tane|kac kisi|kac adet|kac dolar|kaca)(?= |$)/g, "$1nekadar"],
+  [/(^| )(?:her gun|hergun|her) (?:ogle|oglen|ogleyin|oglenleri)(?= |$)/g, "$1hergun 12 da"], [/(^| )(?:ne|hangi) (?:tur|tarz|cesit)(?:den)?(?= )/g, "$1hangi"], [/(^| )(?:bir |bi )?ceki ?duzen ver/g, "$1duzelt"],
+  [/ (?:iki|uc|2|3) (?:tane|kere|kez) (?:cik|gorun|ciz)(?:il)?(?:mis|ti|du|uyo|iyo)[a-z]*/g, " video kotu"],
   [/(^| )(?:her gun|hergun|her sabah|her aksam|gunluk olarak)(?= |$)/g, (s, b) => `${b}hergun${/sabah/.test(s) ? " sabah" : /aksam/.test(s) ? " aksam" : ""}`],
   [/(^| )(?:bundan sonra(?:ki(?:ler)?)?|bundan boyle|artik|hep|her zaman|her video(?:da|nun|yu)?)(?= |$)/g, "$1hep"], [/(^| )(?:bir daha|bi daha|bidaha|tekrar|yeniden|bastan|gene|yine)(?= |$)/g, "$1tekrar"],
   [/(^| )(?:ne ?o?ldu|noldu|n ?oldu|ne olmus|nolmus|ne oluyo?r?|noluyo?r?|ne alemde|ne durumda)(?= |$)/g, "$1neoldu"], [/(^| )(?:ne olur|nolur|ne olcak|ne olacak|nolcak)(?= |$)/g, "$1neolur"],
+  [/(^| )(video[a-z]*) (?:ad|ism)i(?=n[iy]?| |$)/g, "$1$2 basligi"], [/(^| )(?:carpici|vurucu|(?:ilgi|dikkat) cekici)(?= |$)/g, "$1guzel"], [/(^| )(kimse|insanlar|nekadar)((?: video[a-z]*)?) bak(?=[mti])/g, "$1$2$3 izle"],
+  [/^(?:bot[a-z]* (?:nesi|neyi)|(?:sen[a-z]* )?neyin) var(?= |$)/, "kendi hata var mi"], [/(^| )(?:yavasla|bozul|sapit|aptallas|agirlas|don)(?:din|dun|tin|missin|mussun)(?= |$)/g, "$1kendi hata var mi"], [/(^| )(?:bir|bi) tane daha(?= |$)/g, "$1baska video"],
   [/(^| )(iptal|tamir|devam|test|hareket) (?:et|ed)(?=[a-z]* |[a-z]*$)/g, "$1$2"], [/(^| )(?:yayindan|youtube ?d[ae]n|kanaldan) (?:kaldir|cek|al)/g, "$1gizle"], [/(^| )(?:gizli(?:ye)?|ozel) (?:yap|al|olsun)(?:sana|alim)?(?= |$)/g, "$1gizle"],
   [/(^| )(?:herkese ac|yayina (?:al|ver|koy)|yayimla)/g, "$1yayinla"], [/(^| )(?:deneme|test) video(?:su|lari|larimiz)?/g, "$1deneme"], [/(^| )(?:video|klip) bas(?:ina|i)(?= |$)/g, "$1videobasi"],
   [/(^| )(?:gerek yok|lazim degil|bos ver)(?= |$)/g, "$1gerekyok"], [/(^| )(yazi|altyazi) tip/g, "$1font"], [/(^| )cevap ver/g, "$1cevap"],
-  [/([a-z]{2,}r) (m[iu]s[iu]n)(?:iz)?(?= |$)/g, "$1$2"], [/(^| )goz at/g, "$1goster"], [/(^| )(?:en|cok) (son|ilk|iyi|kotu|az)/g, "$1$2"], [/(^| )az once(?:ki)?/g, "$1son"], [/(^| )(?:one|basa) (?:al|cek|gecir|koy)/g, "$1onceal"],
+  [/([a-z]{2,}r) (m[iu]s[iu]n)(?:iz)?(?= |$)/g, "$1$2"], [/(^| )goz at/g, "$1goster"], [/(^| )cep tel/g, "$1tel"], [/ ne var ne yok(?= |$)/g, " ne var"], [/(^| )(sil|kaldir|cikar) at(?= |$)/g, "$1$2"], [/(^| )(?:en|cok) (son|ilk|iyi|kotu|az)/g, "$1$2"], [/(^| )az once(?:ki)?/g, "$1son"], [/(^| )(?:one|basa) (?:al|cek|gecir|koy)/g, "$1onceal"],
   [/(^| )(?:ana ekran|ana menu|ana sayfa)/g, "$1menu"], [/(^| )yapay zeka/g, "$1yapayzeka"], [/(^| )geri al/g, "$1gerial"], [/(^| )(?:bir|bi) sey(?:ler)?/g, "$1"],
   [/(^| )yazi tip/g, "$1font"], [/(^| )ilgi cek/g, "$1begen"], [/(^| )az izlen(?=i)/g, "$1izlenm"], [/(^| )ic ice (?:gir|gec)/g, "$1karis"], [/(^| )sessize? al(?:sana|ir misin)?(?= |$)/g, "$1sessiz"], [/(^| )(?:iki|2|uc|3|kac) (?:kere|kez|defa)(?= |$)/g, "$1tekrar"], [/(^| )isini? bit/g, "$1bit"], [/(^| )(?:ise yara|is gor)/g, "$1calis"], [/(^| )(?:arka plan|fon)(?: muzi)/g, "$1muzi"], [/(^| )full ?hd/g, "$1 1080p"], [/(^| )(?:ust uste|art arda)/g, "$1tekrar"],
 ]);
 
 // Anlam taşımayan sözler.
-const DOLGU = "birden|birdenbire|aniden|abi|abim|abicim|aga|kanka|kanki|kardes|kardesim|hocam|reis|patron|usta|kral|dostum|kocum|canim|bot|botum|ya|yaa|yaaa|yav|yahu|be|la|lan|ulan|of|off|oha|hey|he|ha|hadi|haydi|hele|lutfen|acaba|peki|simdi|hemen|artik|bana|sana|bize|ben|sen|biz|siz|sende|birisi|benim|senin|bizim|bir|bi|bide|de|da|ki|ise|iste|yani|tane|falan|filan|diye|gibi|kadar|icin|ile|ve|ama|ya|baksana|bak|bakalim|bakayim|bakim|cok|biraz|daha|en|e|a|i|o|gerek|lazim|olarak|su|hic|hala|sadece|yalniz|tam|anda|an|orda|orada|burda|burada|bura|surda|toplam|toplamda|daki|deki|dan|den|ta|te|ya|ye|et|etsene|ettim|mesela|valla|vallahi|walla|resmen|bence|galiba|sanki|herhalde|zaten|kendim|arasinda|arada|arkadaki|arkada|ondeki|onde|surekli|kere|kez|defa|dimi|bari|bilgisayara|bilgisayarima|telefona|telefonuma";
+const DOLGU = "bekletme|bekletmeden|beklemeden|birden|birdenbire|aniden|abi|abim|abicim|aga|kanka|kanki|kardes|kardesim|hocam|reis|patron|usta|kral|dostum|kocum|canim|bot|botum|ya|yaa|yaaa|yav|yahu|be|la|lan|ulan|of|off|oha|hey|he|ha|hadi|haydi|hele|lutfen|acaba|peki|simdi|hemen|artik|bana|sana|bize|ben|sen|biz|siz|sende|birisi|benim|senin|bizim|bir|bi|bide|de|da|ki|ise|iste|yani|tane|falan|filan|diye|gibi|kadar|icin|ile|ve|ama|ya|baksana|bak|bakalim|bakayim|bakim|cok|biraz|daha|en|e|a|i|o|gerek|lazim|olarak|su|hic|hala|sadece|yalniz|tam|anda|an|orda|orada|burda|burada|bura|surda|toplam|toplamda|daki|deki|dan|den|ta|te|ya|ye|et|etsene|ettim|mesela|valla|vallahi|walla|resmen|bence|galiba|sanki|herhalde|zaten|kendim|arasinda|arada|arkadaki|arkada|ondeki|onde|surekli|kere|kez|defa|dimi|bari|bilgisayara|bilgisayarima|telefona|telefonuma";
 // [kavram, sözler]: adın çekimli hâlleri kendiliğinden tanınır ("videolarımızın").
 const ISIM = birKez(() => [
-  ["VIDEO", "video|klip"], ["POD", "pod|vds|makine|sunucu|server|kart|runpod"], ["PARA", "para|bakiye|cuzdan|kasa|butce|hesap"], ["DOLAR", "dolar"], ["KUYRUK", "kuyruk|kuyrug|sira|siradaki|bekleyen"],
+  ["VIDEO", "video|klip"], ["POD", "pod|vds|makine|sunucu|server|kart|runpod"], ["PARA", "para|cep|ceb|bakiye|cuzdan|kasa|butce|hesap"], ["DOLAR", "dolar"], ["KUYRUK", "kuyruk|kuyrug|sira|siradaki|bekleyen"],
   ["SES", "ses|seslendirme|ton"], ["MUZIK", "muzik|muzig|sarki"], ["ALTYAZI", "altyazi|yazi"], ["FONT", "font|reng|renk|stil|boyut"], ["ANLATAN", "anlatici|anlatan|spiker|okuyan|konusan"],
   ["BASLIK", "baslik|baslig"], ["KAPAK", "kapak|kapag|kucuk resim|thumbnail"], ["ACIKLAMA", "aciklama"], ["ETIKET", "etiket|hashtag|tag"], ["SENARYO", "senaryo|hikaye|oyku|masal"], ["KONU", "konu|fikir|fikr(?!a)|oneri"], ["SAHNE", "sahne"],
-  ["SURE", "sure"], ["DAKIKA", "saniye|dakika|dakka"], ["KALITE", "kalite|cozunurluk|cozunurlug|hd"], ["FPS", "fps"], ["KARE", "kare"], ["YORUM", "yorum"], ["ABONE", "abone|takipci"], ["IZLENME", "izlenme|goruntulenme|tiklanma|izleyici"],
+  ["SURE", "sure"], ["DAKIKA", "saniye|dakika|dakka"], ["KALITE", "net|netlik|netlig|kalite|cozunurluk|cozunurlug|hd"], ["FPS", "fps"], ["KARE", "kare"], ["YORUM", "yorum"], ["ABONE", "abone|takipci"], ["IZLENME", "izlenme|goruntulenme|tiklanma|izleyici"],
   ["KANAL", "kanal"], ["YOUTUBE", "youtube"], ["TIKTOK", "tiktok"], ["INSTAGRAM", "instagram"], ["OTOPILOT", "otopilot|otomatik|otomatig"], ["OKUNUS", "okunus|telaffuz|turkce"], ["SIFRE", "sifre"], ["RAPOR", "rapor|ozet"], ["KARNE", "karne"], ["TAKVIM", "takvim|plan|program"], ["AYAR", "ayar(?!la$)"],
-  ["BILDIRIM", "bildirim|mesaj|haber|telefon"], ["HATA", "hata|sorun|ariza|bozukluk|problem|kusur|eksik|eksig"], ["KENDI", "kendi|kod|yazilim"], ["MENU", "menu|panel"], ["DISK", "disk|depo|depolama"], ["YEDEK", "yedek|yedeg"],
+  ["BILDIRIM", "bildirim|mesaj|haber|telefon"], ["HATA", "hata|sorun|ariza|bozukluk|problem|kusur|eksik|eksig"], ["KENDI", "kendi|kod|yazilim"], ["MENU", "menu|panel"], ["KONUM", "asagi|yukari|ortaya|kenara|kose"], ["YENILIK", "yenilik|yenilig"], ["DISK", "disk|depo|depolama"], ["YEDEK", "yedek|yedeg"],
   ["OZELLIK", "ozellik|ozellig"], ["ISTATISTIK", "istatistik|istatistig|rakam"], ["GECMIS", "gecmis|eski"], ["MASRAF", "masraf|maliyet|harcama|gider|ucret"], ["KAZANC", "kazanc|gelir"], ["URETIM", "uretim|cizim"],
-  ["GORUNTU", "goruntu"], ["KISI", "kisi|insan|kahraman|karakter"], ["DENEME", "deneme"], ["ONAY", "onay"], ["TREND", "trend|gundem|populer"], ["KOMUT", "komut"], ["DIKEY", "dikey|shorts?"], ["YATAY", "yatay"], ["KADIN", "kadin|bayan"], ["ERKEK", "erkek|kalin|adam"],
+  ["GORUNTU", "goruntu|kamera"], ["KISI", "kisi|insan|kahraman|karakter"], ["DENEME", "deneme"], ["ONAY", "onay"], ["TREND", "trend|gundem|populer"], ["KOMUT", "komut"], ["DIKEY", "dikey|shorts?"], ["YATAY", "yatay"], ["KADIN", "kadin|bayan|kiz"], ["ERKEK", "erkek|kalin|adam"],
   ["YAYIN", "yayin(?!la$)"], ["SAAT", "saat"], ["GUN", "gun"], ["RESIM", "resim|resm|gorsel|foto|fotograf"], ["UZUV", "yuz|goz|el|kol|bacak|bacag|parmak|parmag|agiz|agz|sac|kiyafet|elbise|dudak|dudag|kafa|ayak|ayag"], ["HAREKET", "hareket"], ["IS", "is"], ["CEVAP", "cevap|yanit"], ["DIZI", "dizi|seri"], ["BOLUM", "bolum"], ["DEVAM", "devam"], ["HAFTA", "hafta"], ["AY", "ay"], ["SON", "son|sonuncu|demin|deminki"], ["ILK", "ilk|birinci|bastaki"], ["DUN", "dun|dunku"], ["BUGUN", "bugun|bugunku"], ["YARIN", "yarin|yarinki"], ["SONRAKI", "sonraki|obur|oteki|diger|sonra"],
   ["VAKIT", "sabah|sabahki|ogle|oglen|oglenki|aksam|aksamki|gece|geceki|ikindi"], ["HEPSI", "hepsi|hepsini|hepsinin|tum|butun|tamami|herkes|komple|topluca"], ["BU", "bu|buna|bunu|bunun|bunlar|onu|onun|ona|sunu"], ["ORTALAMA", "ortalama|ortalamasi"],
 ]);
 // Yalnız yazıldığı gibi.
 const TAM = birKez(() => [
   ["ACIK", "acik"], ["KAPALI", "kapali"], ["BOSA", "bos|bosa|bosuna|bosta"], ["HAZIR", "hazir"], ["KISIK", "kisik|alcak|dusuk"], ["YUKSEK", "yuksek|baskin|fazla|gurultulu"], ["UZUN", "uzun|uzunca"], ["KISA", "kisa|kisacik"], ["BUYUK", "buyuk"], ["KUCUK", "kucuk|ufak|minik"],
-  ["KOTU", "kotu|berbat|sacma|rezil|rezalet|cirkin|igrenc|sikici|bozuk|tuhaf|garip|donuk|cansiz|yapay|soluk|bulanik|karanlik|kesik|kopuk"], ["RENKLI", "sari|kirmizi|mavi|yesil|beyaz|siyah|turuncu|pembe|mor"], ["YANLIS", "yanlis|hatali"], ["SESSIZ", "sessiz"], ["SAKA", "saka"], ["ROBOT", "robot"], ["GUZEL", "guzel|iyi|super|harika|hos"], ["DEGIL", "degil"], ["BASKA", "baska|farkli|degisik|yeni"], ["AYNI", "ayni|aynisi|aynisini|aynisindan"], ["ONCE", "once|oncesi|onceden"], ["YARIM", "yarim|yarida"], ["SORMADAN", "sormadan|onaysiz"],
+  ["KOTU", "kotu|berbat|yamuk|carpik|egri|sacma|rezil|rezalet|cirkin|igrenc|sikici|bozuk|tuhaf|garip|donuk|cansiz|yapay|soluk|bulanik|karanlik|kesik|kopuk"], ["RENKLI", "sari|kirmizi|mavi|yesil|beyaz|siyah|turuncu|pembe|mor"], ["YANLIS", "yanlis|hatali"], ["SESSIZ", "sessiz"], ["SAKA", "saka"], ["ROBOT", "robot"], ["GUZEL", "guzel|iyi|super|harika|hos"], ["DEGIL", "degil"], ["BASKA", "baska|farkli|degisik|yeni"], ["AYNI", "ayni|aynisi|aynisini|aynisindan"], ["ONCE", "once|oncesi|onceden"], ["YARIM", "yarim|yarida"], ["GEC", "gec|gecikmeli"], ["ATLA", "atla"], ["DOLU", "dolu|doldu"], ["SUS", "sus"], ["SORMADAN", "sormadan|onaysiz"],
   ["NE", "ne|neydi|nedir|neymis"], ["MI", "mi|mu|miyiz|muyuz|midir|mudur|misin|musun|miyim|mudu|midi"], ["NEDEN", "neden|niye|nicin"], ["NASIL", "nasil|nasildi"], ["NEKADAR", "nekadar|kac|kacti"], ["NEZAMAN", "nezaman"], ["NEREDE", "nerede|nerde|nereye"], ["HANGI", "hangi|hangisi|hangileri"], ["KIM", "kim|kimler"],
   ["NEOLDU", "neoldu"], ["NEOLUR", "neolur"], ["HEP", "hep"], ["TEKRAR", "tekrar"], ["HERGUN", "hergun"], ["GUNDE", "gunde|gunluk"], ["HAFTASONU", "haftasonu"], ["VAR", "var|varmi|varsa"], ["YOK", "yok"], ["GIZLE", "gizle|gizlesene"], ["ONCEAL", "onceal"], ["DENEMEVIDEO", "deneme|test"], ["VIDEOBASI", "videobasi"], ["BASARISIZ", "basarisiz"],
   ["GERIAL", "gerial"], ["SAYI", "iki|uc|dort|bes|on|alti|sekiz|dokuz|(?:iki|uc|dort|bes|alti|yedi|sekiz|dokuz)(?:[dt]e|da)"], ["YARDIM", "yardim"], ["NELER", "neler"], ["BELLI", "belli"], ["GERI", "geri"], ["YETER", "yeter|yetmez|yetmiyo|yetiyo"], ["HIZLI", "hizli|cabuk"], ["YAVAS", "yavas|agir"], ["OVGU", "aferin|bravo|helal|harikasin|supersin|kralsin|adamsin|mukemmel|muhtesem|efsane"], ["KIZGIN", "berbatsin|rezilsin|kotusun|sacmaliyosun|sacmaliyorsun|salak|aptal|salaksin|aptalsin|beceriksiz|beceriksizsin|anlamiyosun|anlamiyorsun|anlamiyon|gerizekali|sinirlendim|biktim"],
@@ -51,10 +55,10 @@ const TAM = birKez(() => [
 ]);
 // [kavram, kökler]: çekiminden ne dendiği okunur: .e yap (emir), .n yapma, .o yaptı/yapıyor, .h yapar, .g yapacak, .x yapmadı, .m yapmadan, .k yapınca.
 const FIIL = birKez(() => [
-  ["YUKLE", "yukle|yukli(?=y)"], ["YAYINLA", "yayinla|paylas"], ["AT", "at"], ["KOY", "koy|ekle"], ["GONDER", "gonder|yolla"], ["SIL", "sil|kaldir|iptal|vazgec"], ["KAPAT", "kapat|kapa"], ["AC", "ac"], ["IZLE", "izle|izl(?=i)|seyret|tikla"], ["KARIS", "karis"], ["KUR", "kur|ayarla"], ["CAL", "cal(?!is)"], ["YAZ", "yaz(?!i)"], ["GUNCELLE", "guncelle"], ["BASTIM", "bas(?=ti(?:m|n|$))"], ["ANLA", "anla(?!t)"], ["BOZUL", "bozul|don(?=d)"], ["BIT", "bitir|bit|tamamla"], ["KAL", "kal(?!dir)"], ["BEKLE", "bekle|bekl"],
+  ["YUKLE", "yukle|yukli(?=y)"], ["YAYINLA", "yayinla|paylas"], ["AT", "at"], ["KOY", "koy|ekle"], ["KONUS", "konus(?!ma)"], ["YURU", "yuru|kos"], ["GONDER", "gonder|yolla"], ["SIL", "sil|kaldir|iptal|vazgec"], ["KAPAT", "kapat|kapa"], ["AC", "ac"], ["IZLE", "izle|izl(?=i)|seyret|tikla"], ["KARIS", "karis"], ["KAY", "kay"], ["BOSALT", "bosalt|temizle"], ["KUR", "kur|ayarla"], ["CAL", "cal(?!is)"], ["YAZ", "yaz(?!i)"], ["GUNCELLE", "guncelle"], ["BASTIM", "bas(?=ti(?:m|n|$))"], ["ANLA", "anla(?!t)"], ["BOZUL", "bozul|don(?=d)"], ["BIT", "bitir|bit|tamamla"], ["KAL", "kal(?!dir)"], ["BEKLE", "bekle|bekl"],
   ["TAKIL", "takil"], ["GEL", "gel"], ["GIT", "git|gid"], ["DEGISTIR", "degistir|yenile"], ["DEGIS", "degis|donus(?=[tmu])"], ["ONAYLA", "onayla"], ["DUZELT", "duzelt|duzel|onar|tamir|coz|hallet|iyilestir"], ["ART", "art|cogal"], ["AZALT", "azalt|dusur|kis|kucult|kisalt"], ["ARTIR", "artir|arttir|yukselt|buyut|uzat"], ["BUYU", "buyu"], 
-  ["YAP", "yap|uret|cek|hazirla|olustur"], ["CIK", "cik"], ["GOSTER", "goster|getir|listele"], ["SOYLE", "soyle|anlat|ver"], ["BAGLA", "bagla"], ["BASLAT", "baslat|basla|basli(?=[cy])|calistir"], ["DURDUR", "durdur|dur|kes"], ["SOR", "sor"], ["BEGEN", "begen"], ["ISTE", "iste|isti"], ["CALIS", "calis"], ["HARCA", "harca"],
-  ["KAZAN", "kazan"], ["GOR", "gorun|gor"], ["BUL", "bul"], ["ONER", "oner"], ["OKU", "oku|okun"], ["DUY", "duyul|duy"], ["UY", "uyus|uy"], ["TUT", "tut"], ["AL", "al"], ["INDIR", "indir"], ["DENE", "dene"], ["SUR", "sur"], ["CIKAR", "cikar"], ["KOPTU", "kop|dus"], ["OL", "ol"], ["KAPLA", "bastir|bagir|bogu"], ["UNUT", "unut"], ["DEVAM", "devam"], ["TITRE", "titre|titri"],
+  ["YAP", "yap|uret|cek|hazirla|olustur|patlat"], ["CIK", "cik"], ["GOSTER", "goster|getir|listele"], ["SOYLE", "soyle|anlat|ver"], ["BAGLA", "bagla"], ["BASLAT", "baslat|basla|basli(?=[cy])|calistir"], ["DURDUR", "durdur|dur|kes"], ["SOR", "sor"], ["BEGEN", "begen"], ["ISTE", "iste|isti"], ["CALIS", "calis"], ["HARCA", "harca"],
+  ["KAZAN", "kazan"], ["GOR", "gorun|gor"], ["BUL", "bul"], ["ONER", "oner"], ["OKU", "oku|okun"], ["DUY", "duyul|duy"], ["UY", "uyus|uy"], ["TUT", "tut"], ["AL", "al"], ["INDIR", "indir"], ["DENE", "dene"], ["SUR", "sur"], ["CIKAR", "cikar"], ["KOPTU", "kop|dus"], ["OL", "ol"], ["KAPLA", "bastir|bagir|bogu"], ["UNUT", "unut"], ["DEVAM", "devam"], ["TITRE", "titre|titri|sallan"],
 ]);
 
 const EK = "(?:l[ae]r)?(?:(?:(?<=[aeiou])m|[iu]m)(?:[iu]z)?|(?:(?<=[aeiou])n|[iu]n)[iu]z|s?[iu])?(?:n?[iu]n|[yn]?[iu]|[yn]?[ae]|n?[dt][ae]n?|n?[dt][ae]ki(?:l[ae]r)?|y?l[ae])?";
@@ -81,13 +85,14 @@ function kavrami(s) {
   if (d.dolgu.test(s)) return "";
   const ayri = s.length > 5 && s.match(/^(.{3,}?)(m[iu](?:y[iu][mz])?)$/), on = ayri && kavram(ayri[1]); // "kapalımı", "çıktımı"
   if (on && !on.includes(" ")) return `${on} MI`;
-  const t = d.tam.find(([, k]) => k.test(s)) || d.isim.find(([, k]) => k.test(s));
+  const t = s !== "buyu" && (d.tam.find(([, k]) => k.test(s)) || d.isim.find(([, k]) => k.test(s)));
   if (t) return t[0];
   for (const [ad, k] of d.fiil) {
     const [kok] = s.match(k) || [];
     if (!kok) continue;
     const c = CEKIM().find(([, y]) => y.test(s.slice(kok.length)));
     if (c) return `${ad}.${c[0]}`;
+    if (/^m[ae]?d?$/.test(s.slice(kok.length))) return `${ad}.x`; // "beğenm"
   }
   return null;
 }
@@ -98,19 +103,35 @@ function kavram(s) {
   }
   return bilinen.get(s);
 }
-/** Yazının kavramları: { l: bilinenler, acikta: kavramı olmayan söz sayısı, x: sade yazı }. */
+// "müz", "otopil", "alty", "kapk": yarım kalan ya da bir harfi eksik söz tek kavrama uyuyorsa odur. Böyle bulunan iş sorulmadan yapılmaz (niyetBul).
+const BUTUN = birKez(() => [...ISIM(), ...TAM(), ...FIIL().map(([ad, k]) => [`${ad}.e`, k])].flatMap(([ad, k]) => k.split("|").filter((w) => /^[a-z]{4,}$/.test(w)).map((w) => [w, ad])));
+const biriEksik = (w, s) => { let i = 0; while (i < s.length && w[i] === s[i]) i++; return i > 0 && w.slice(i + 1) === s.slice(i); };
+// Kendisi de Türkçe söz olan ("fıkra", "takım", "kedi") yarım söz sayılmaz. Liste 33 bin sözle tarandı, çakışanlar bunlar.
+const GERCEK = birKez(() => new Set("aci ada aksata alaka anlati ari ariz arizi arti arzani asama ayarli aza azat bac baca baga bagi bagli bakaya balat balig balik basar basari basik basin basinda baskan baski baskisi basli basta bay beceri bek bel beli beliye berat bey beyzi bildiri biri birincil bitim bog bol bolme bostan boy boyuna bugu bun bunalim buut cali can cikra cir ciz cizi cizme cuz dar dara degiske degiskin dem dik dis diz dizin dizis dok doku dol dolayi dolum dolus dolusu don dusku duskun duyu duz duze eksi erek erk erke erkenden erkete esik eskin etik far fark faz fikra fon gaip gar garp gecis gecisim gerili gerilim gerilla geris geriz giz gon goreli goru grip guluk gunce gundes gur guru gurultu guz hal halet han hani hara harani harc hare has hat hay hazine hela hellim hiz hizla inan indi indinde insa kaci kadi kadir kah kalitim kan kana kanata kanli kap kapli karalik karaman kari karina karine karni karsi karsin kas kati kaza kazanim kedi keside keske keski keskin kiler kir kirmiz kisas kiska kiski kiya kompetan komutan konus kot kus kusu maiyet maki mal mali maliye masa mavis mesai mesale mesane mini mink mis misina mus mut mutsuz nail nas nasi neresi ney olu onayli oncel oneris orta ote oze ozel palas paraka pay pop run saba sah sak sakal saki sal sala salata salkim salkima sama samani samata san sarim saris sark sarkis sek sena ser serin seris sever sey sif siirimsi sikica sinirli sir siya siyasi sol soru soy soylu sunus taki takim takiye takla takviye tek tela tem temiz tikanma tire titr top toplu tren tuh turunc ure uzgu uzgun uzunc varide varma yaninda yanis yanli yarda yarma yat yavsi yay yazili yazilma yazin yen yenilgi yeti yetme yol yollu yorgun yorma yuklu yukselim".split(" ")));
+const EKI = birKez(() => new RegExp(`^${EK}$`));
+export function yarimi(s) {
+  if (!/^[a-z]{3,}$/.test(s) || GERCEK().has(s)) return "";
+  const ad = (l) => ((x) => (x.size === 1 ? [...x][0] : ""))(new Set(l.map(([, k]) => k)));
+  const on = BUTUN().filter(([w]) => w.length > s.length && w.startsWith(s)), enKisa = Math.min(...on.map(([w]) => w.length));
+  if (on.length) return ad(on) || (enKisa === s.length + 1 ? ad(on.filter(([w]) => w.length === enKisa)) : ""); // "kucu": "küçük" bir, "küçült" iki harf uzakta
+  const govdeler = [...s].map((_, n) => s.slice(0, s.length - n)).filter((x) => x.length > 3 && !GERCEK().has(x) && EKI().test(s.slice(x.length))); // "videyu" → "vide" + "yu"
+  return ad(BUTUN().filter(([w]) => govdeler.some((x) => w.length === x.length + 1 && biriEksik(w, x)))) || ad(BUTUN().filter(([w, k]) => !k.endsWith(".e") && s.startsWith(w) && /^(?:l[ae]?|[nmsyd]|nd[ae]?)$/.test(s.slice(w.length)))); // "etiketl"
+}
+/** Yazının kavramları: { l: bilinenler, acikta: kavramı olmayan söz sayısı, tahmin: yarım sözden çıkarılan sayısı, x: sade yazı }. */
 export function kavramlar(metin) {
   // Yalnız tanınmayan söz açılır: "izlenmiyoruz" bilinen "izlenme"ye benzetilip anlamı ters dönmesin.
-  const acik = sade(metin).replace(/(^| )sn(?= vi?de?[iy]?o)/, "$1son").split(" ").map((s) => (kavram(s) === null ? sade(yaziyiAc(s) || s) : s)).join(" ");
+  const acik = sade(metin).replace(/(^| )sn(?= vi?de?[iy]?o)/, "$1son").replace(/(^| )dei(?=[slt])/g, "$1degi").split(" ").map((s) => (kavram(s) === null ? sade(yaziyiAc(s) || s) : s)).join(" ");
   const x = BIRLIK().reduce((t, [k, y]) => t.replace(k, y), acik).replace(/\s+/g, " ").trim();
   const l = [];
-  let acikta = 0;
-  for (const s of x.split(" ")) {
-    const k = kavram(s);
+  const sozler = x.split(" ");
+  let acikta = 0, tahmin = Number(/(?:^| )(?:muzik|altyazi)s[iu]z/.test(acik));
+  for (const s of sozler) {
+    let k = kavram(s);
+    if (k === null && sozler.length <= 5 && (k = yarimi(s) || null)) tahmin++;
     if (k === null) acikta++;
     else if (k) l.push(...k.split(" "));
   }
-  return { l: [...new Set(l)], acikta, x };
+  return { l: [...new Set(l)], acikta, tahmin, x };
 }
 
 // "akşam 6" 18, "gece 11" 23, "gece 3" 3, "gece 12" 0: gece altıya dek sabaha karşıdır.
@@ -122,6 +143,50 @@ const saatli = (x) => x.match(/(?:^| )(\d{1,2})(?= |$)/g)?.at(-1)?.trim() || Str
  * "A|B" ikisinden biri. "YUKLE.x" yalnız o çekim, "YUKLE" her çekim. Düz söz işlev de olabilir: yazıdaki sayıyı taşır.
  */
 const NIYET = birKez(() => [
+  ["🔤 Altyazının stili ve boyu", "altyazı büyük olsun", "ALTYAZI KONUM", "AL.e KOY.e OL.e YAP.e CIK.e GEL.e GUZEL VIDEO HEP", { hepsi: true }],
+  ["✏️ Son videonun başlığını değiştir", "son videonun başlığını değiştir", "BASLIK GUZEL YAP.e|OL.e|KOY.e", "VIDEO SON"],
+  ["👁 Son video tuttu mu", "son video kaç izlendi", "SON TUT.o|BEGEN.o MI", "AT.o YUKLE.o YAYINLA.o VIDEO"],
+  ["📋 Sırada hangi videolar var", "sırada ne var", "NEKADAR BEKLE.o", "VIDEO"],
+  ["📅 Bugün kaç video çıktı", "bugün kaç video yüklendi", "BUGUN IS TAMAM|BIT.o|HAZIR MI", "VIDEO"],
+  ["👁 Dünkü video kaç izlendi", "dünkü video kaç izlendi", "DUN NASIL", "GIT.o OL.o TUT.o VIDEO", { uy: (x) => /dunk|video/.test(x) }],
+  ["👁 Son video tuttu mu", "son video kaç izlendi", "SON|VIDEO NASIL GIT.o|TUT.o", "SON VIDEO AT.o YUKLE.o YAYINLA.o"],
+  ["📅 Bugün ne yaptım", "bugün ne yaptın", "BUGUN NE YAP.o", "IS"],
+  ["🗞 Raporu kapat", "raporu kapat", "RAPOR AT.n|GONDER.n|GEL.n|ISTE.x", "HEP GUNDE", { hepsi: true, sor: true }],
+  ["📊 Dün nasıl geçti", "dün nasıl geçti", "DUN NASIL", "GIT.o GEC.o", { uy: (x) => !/dunk|video/.test(x) }],
+  ["🗓 Yayın takvimi", "takvimi göster", "YARIN|VAKIT SIL.e|DURDUR.e", "VIDEO YAYIN"],
+  ["🕗 Yayın saatini değiştir", "takvimi göster", "SAAT DEGISTIR.e", ""],
+  ["📋 Kuyruğu aç", "kuyruğu göster", "KUYRUK ATLA", "VIDEO IS"],
+  ["📺 Dizi ekranı", "dizi", "DEVAM YAP.e|YAZ.e", "", { uy: (x) => /devami/.test(x), sor: true, ust: true }],
+  // Tek başına söylenen ad
+  ["❤️ Son video kaç beğeni aldı", "son video kaç beğeni aldı", "BEGEN.e|BEGEN.o NEKADAR", "VIDEO SON AL.o GEL.o", { uy: (x) => !/toplam/.test(x) }],
+  ["✈️ Günde kaç video yapıyorum", "otopilot açık mı", "GUNDE NEKADAR VIDEO", "YAP.o AT.o YAYINLA.o YUKLE.o CIK.o", { uy: (x) => /iyo|video$/.test(x) }],
+  ["📊 Bu hafta nasıl geçti", "bu hafta nasıl geçti", "HAFTA NASIL", "GEC.o VIDEO", { uy: (x) => !/gecen|haftaya/.test(x) }],
+  ["📊 Geçen hafta nasıl geçti", "geçen hafta nasıl geçti", "HAFTA NASIL", "GEC.o VIDEO VAKIT GECMIS", { uy: (x) => /gecen/.test(x) }],
+  ["⏰ Sıradaki video ne zaman", "sonraki video ne zaman", "VAKIT NEZAMAN", "VIDEO CIK AT YAYINLA YUKLE GEL"],
+  ["📋 Sırada hangi videolar var", "sırada ne var", "KUYRUK", "SONRAKI", { uy: (x) => !/siradan| (?:sen|ben|biz|siz)de/.test(x) }],
+  ["📋 Sırada hangi videolar var", "sırada ne var", "VAKIT", "VIDEO", { uy: (x) => /ki(?= video|$)/.test(x) }],
+  ["🎬 Son video ne durumda", "son video ne durumda", "YUKLE.o|YAYINLA.o", "VIDEO SON"],
+  ["💰 Bakiyem ne kadar", "bakiyem ne kadar", "PARA", "", { uy: (x) => !/lazim|gerek/.test(x) }],
+  ["📺 Kaliteyi seç", "videoların kalitesi düşük", "KALITE", "VIDEO YAP.e OL.e", { hepsi: true }],
+  ["🖥 Pod açık mı", "pod açık mı", "POD", "", { uy: (x) => !/ ne|l[ae]r/.test(x) }],
+  ["🖥 Podlar", "podları göster", "POD", "", { uy: (x) => /^(?:pod|makine|sunucu)l[ae]r$/.test(x) }],
+  ["💰 Bakiyem ne kadar", "bakiyem ne kadar", "PARA KAL", "NEKADAR NE MI"],
+  ["📅 Bugün kaç video çıktı", "bugün kaç video yüklendi", "BUGUN NEKADAR", "VIDEO"],
+  ["⏰ Sıradaki video ne zaman", "sonraki video ne zaman", "NEZAMAN CIK|AT|YAYINLA|YUKLE|GEL", "VIDEO BASKA"],
+  ["🗑 Kuyruğu boşalt", "kuyruğu boşalt", "KUYRUK BOSALT.e|SIL.e", "HEPSI", { uy: (x) => !/(?:^| )(?:sunu|bunu|onu|birini|son|ilk)(?= |$)|siradaki(?:ni)? |siradan|kuyruktan|kuyruktaki /.test(x) }],
+  ["🆕 Yenilikler", "yenilikler", "YENILIK", "NE NELER VAR"],
+  ["🤫 Az mesaj at", "beni rahatsız etme", "SUS", "", { sor: true }],
+  ["🔁 Son videoyu yeniden üret", "aynısını yap", "AYNI", "VIDEO SON", { sor: true }],
+  ["↩️ Son ayarı geri al", "geri al", "YANLIS OL.o|YAP.o", "", { sor: true }],
+  ["🛠 Videodaki kusuru seç", "beğenmedim", "YANLIS|KOTU|HATA OL.o|YAP.o|BU", "VIDEO SON BU", { sor: true }],
+  ["⏱ Videonun süresini seç", "videolar çok kısa", "KISA|UZUN|SURE OL.e|AYAR", "VIDEO HEP", { hepsi: true }],
+  ["💡 Konu öner", "bana konu öner", "KONU", "", { uy: (x) => /^(?:fikir|konu|oneri)$/.test(x) }],
+  ["🪄 Yeni video yap", "yeni video yap", "BASKA VIDEO", "KOY.e YAP.e OL.e", { sor: true }],
+  ["📲 TikTok ya da Instagram'a gönder", "instagrama da at", "TIKTOK|INSTAGRAM", "VIDEO", { sor: true }],
+  ["🔑 TikTok'u bağla", "tiktok bağla", "TIKTOK", "", { sor: true }],
+  ["🔑 Instagram'ı bağla", "instagram bağla", "INSTAGRAM", "", { sor: true }],
+  ["🔧 Ne düzelttin", "kaç hata düzelttin", "DUZELT.o", "HATA", { ust: true, uy: (x) => /^(?:hata |sorun )?duzeldi$/.test(x) }],
+  ["👄 Ağız sese uymuyor", "ağız sesle uyuşmuyor", "SES GEC|KAY.o", "VIDEO SON GEL.o KAL.o"],
   // Durum
   ["🎬 Son video ne durumda", "son video ne durumda", "VIDEO NEOLDU|NASIL|NEREDE", "SON BUGUN MI VAR KAL.o OL.o CIK.o AT.o"],
   ["🔎 Son videoda kusur var mı", "son videoda kusur var mı", "VIDEO HATA MI|HANGI", "SON VAR"],
@@ -155,7 +220,7 @@ const NIYET = birKez(() => [
   ["⏳ Video nerede kaldı", "video nerede kaldı", "VIDEO TAKIL.o", "SON", { sor: true, uy: (x) => /takiliyo/.test(x) }],
   ["🛠 Oynarken takılıyor", "beğenmedim", "VIDEO TAKIL.o", "SON", { sor: true, uy: (x) => /takiliyo/.test(x) }],
   // İzlenme
-  ["👁 Son video kaç izlendi", "son video kaç izlendi", "IZLE.o|IZLENME", "SON VIDEO NEKADAR MI KISI", { uy: (x) => !/izledi[nm]|seyretti[nm]|izler/.test(x) }],
+  ["👁 Son video kaç izlendi", "son video kaç izlendi", "IZLE.o|IZLENME", "SON VIDEO NEKADAR MI KISI VAR", { uy: (x) => !/toplam|izledi[nm]|izliyor[us]|seyretti[nm]|izler/.test(x) }],
   ["👁 Son video tuttu mu", "son video kaç izlendi", "VIDEO TUT.o|BEGEN.o MI", "SON"],
   ["👁 Dünkü video kaç izlendi", "dünkü video kaç izlendi", "DUN IZLE.o|IZLENME", "VIDEO NEKADAR AT.o YUKLE.o YAYINLA.o MI KISI CIK.o"],
   ["🏆 En çok izlenen video", "en çok izlenen hangisi", "NE|HANGI IZLE.o", "VIDEO KONU", { uy: (x) => /en cok/.test(x) }],
@@ -168,7 +233,7 @@ const NIYET = birKez(() => [
   ["📊 İstatistikler", "istatistikleri aç", "ISTATISTIK", "GOSTER.e AC.e SOYLE.e VIDEO KANAL SON HAFTA AY"],
   ["💬 Yorumlar", "yorumları göster", "YORUM", "CEVAP GOSTER.e AC.e VAR MI GEL.o YAP.o BASKA VIDEO SON KIM YOK NEKADAR YAZ.o YAZ.e NE OKU.e"],
   // Pod ve para
-  ["🖥 Pod açık mı", "pod açık mı", "POD CALIS.o|ACIK|KAPALI|BOSA|NEOLDU|KAPAT.o|AC.o", "MI HEP CALIS.o KAL.o"],
+  ["🖥 Pod açık mı", "pod açık mı", "POD CALIS.o|ACIK|KAPALI|BOSA|NEOLDU|KAPAT.o|AC.o", "MI HEP CALIS.o KAL.o", { ust: true }],
   ["💰 Bakiyem ne kadar", "bakiyem ne kadar", "PARA NEKADAR|VAR|KAL.o|BIT.o|NEOLDU", "POD MI NEKADAR KAL.o DOLAR VAR NE YOK"],
   ["🖥 Pod açık mı", "pod açık mı", "PARA GIT.o|HARCA.o MI", "", { ust: true }],
   ["💳 Bakiye yükle (bakiye ekranında)", "bakiyem ne kadar", "PARA YUKLE|AT|KOY", "NASIL NEREDE DOLAR"],
@@ -210,12 +275,13 @@ const NIYET = birKez(() => [
   ["🔊 Seste sorun var", "son videoda ses çok kısık", "OKU.o|ANLATAN HIZLI|YAVAS", "ANLATAN SES VIDEO SON"],
   ["🗣 Okunuşu düzelt", "okunuşu düzelt", "OKU.x|OKU.o|OKUNUS YANLIS|KOTU|OKUNUS|DUZELT.e|DEGISTIR.e", "ANLATAN SES KOTU YANLIS OKUNUS"],
   ["🔊 Ses kısık geliyor", "son videoda ses çok kısık", "SES KISIK|DUY.x|GEL.x|YOK|KOTU", "VIDEO SON BU GEL.o OL.o"],
+  ["🎙 Anlatıcının sesini seç", "anlatıcının sesini değiştir", "ROBOT OKU.n|OKU.o|SES|ANLATAN|KONUS.o", "VIDEO SES ANLATAN OL.o", { hepsi: true }],
   ["🎙 Anlatıcının sesini seç", "anlatıcının sesini değiştir", "SES|ANLATAN DEGISTIR.e|BASKA|KOTU|BEGEN.x", "ANLATAN DENE YAP.e OL.e OL.o VIDEO HEP SES SIL.e", { hepsi: true }],
   ["🎙 Anlatıcının sesini seç", "anlatıcının sesini değiştir", "BASKA OKU.e", "KISI SES VIDEO HEP", { hepsi: true }],
   ["🎙 Anlatıcının sesini seç", "anlatıcının sesini değiştir", "SES|ANLATAN ROBOT", "ANLATAN SES VIDEO OL.o GEL.o", { hepsi: true }],
   ["👩 Hep kadın okusun", "anlatıcı hep kadın olsun", "KADIN SES|ANLATAN|OKU.e", "OL.e YAP.e HEP ISTE.o VIDEO SES", { hepsi: true }],
   ["👨 Hep erkek okusun", "anlatıcı hep erkek olsun", "ERKEK SES|ANLATAN|OKU.e", "OL.e YAP.e HEP ISTE.o VIDEO SES", { hepsi: true }],
-  ["🔤 Altyazının stili ve boyu", "altyazı büyük olsun", "ALTYAZI KUCUK|BUYUK|FONT|OKU.x|GOR.x|DEGISTIR.e|ARTIR.e|KOTU|BASKA|BEGEN.x|GOR.o", "VIDEO OL.e OL.o GOR.o KUCUK YAP.e SON HEP FONT RENKLI", { hepsi: true }],
+  ["🔤 Altyazının stili ve boyu", "altyazı büyük olsun", "ALTYAZI KUCUK|BUYUK|BUYU.e|FONT|OKU.x|GOR.x|DEGISTIR.e|ARTIR.e|KOTU|BASKA|BEGEN.x|GOR.o", "VIDEO OL.e OL.o GOR.o KUCUK YAP.e SON HEP FONT RENKLI", { hepsi: true }],
   ["🚫 Altyazıyı kapat", "altyazıyı kapat", "ALTYAZI KAPAT.e|SIL.e|KOY.n|OL.n|ISTE.x|GEL.n|CIK.n", "VIDEO HEP", { hepsi: true }],
   ["🔤 Altyazıyı aç", "altyazıyı aç", "ALTYAZI AC.e|KOY.e|OL.e", "VIDEO HEP", { hepsi: true }],
   ["⏱ Videonun süresini seç", "videolar çok kısa", "VIDEO|SURE UZUN|KISA|ARTIR.e|AZALT.e", "VIDEO SURE OL.e OL.o YAP.e HEP", { hepsi: true }],
@@ -261,7 +327,7 @@ const NIYET = birKez(() => [
   ["📺 Dizi ekranı", "dizi", "DEVAM SENARYO|VIDEO|BOLUM YAP.e|GEL.e|OL.e|YAZ.e|KOY.e", "SON VIDEO SENARYO BOLUM", { sor: true }],
   ["▶️ Üretimi başlat", "üretimi başlat", "YARIM BIT.e|DEVAM|YAP.e|BASLAT.e", "KAL.o VIDEO IS SON URETIM", { sor: true }],
   ["📤 Yüklemeyi yeniden dene", "niye yüklenmedi", "YARIM BIT.e|DEVAM|YAP.e|BASLAT.e", "KAL.o VIDEO IS SON URETIM", { sor: true }],
-  ["📺 Dizi ekranı", "dizi", "BOLUM|DIZI|DEVAM YAP.e|DEVAM|BASLAT.e|KOY.e", "AYNI VIDEO SENARYO YAP.e SONRAKI SAYI SON DIZI BOLUM", { sor: true, yedek: true }],
+  ["📺 Dizi ekranı", "dizi", "BOLUM|DIZI YAP.e|DEVAM|BASLAT.e|KOY.e", "AYNI VIDEO SENARYO YAP.e SONRAKI SAYI SON DIZI BOLUM", { sor: true, yedek: true }],
   ["📋 Senaryoyu aç, değiştir", "kuyruğu göster", "SENARYO|SAHNE DEGISTIR.e|GOSTER.e|DUZELT.e", "SON ILK SAYI BASKA VIDEO", { sor: true, yedek: true }],
   ["📋 Senaryoyu aç, değiştir", "kuyruğu göster", "SON BIT.e|DEGISTIR.e|DUZELT.e", "VIDEO SENARYO", { sor: true, yedek: true }],
   // Başlık, kapak, açıklama
@@ -271,12 +337,13 @@ const NIYET = birKez(() => [
   ["🏷 Açıklama ve etiketler", "etiketleri değiştir", "ETIKET|ACIKLAMA DEGISTIR.e|KOY.e|YAP.e|GOSTER.e|DUZELT.e|YOK|SOYLE.e", "VIDEO SON ETIKET ACIKLAMA BU"],
   // Kusur ve onarım
   ["👤 Yüzü ya da kıyafeti değişiyor", "kişinin yüzü değişiyor", "UZUV|KISI|ERKEK|KADIN DEGIS.o", "UZUV KISI KADIN ERKEK BASKA SAHNE SON VIDEO"],
-  ["✋ El, kol ya da yüz bozuk", "eli bozuk çıkmış", "UZUV KOTU|DEGIL", "KISI KADIN ERKEK SAHNE SON VIDEO CIK.o OL.o GUZEL GOR.o"],
+  ["✋ El, kol ya da yüz bozuk", "eli bozuk çıkmış", "UZUV KOTU|DEGIL|KAY.o", "KISI KADIN ERKEK SAHNE SON VIDEO CIK.o OL.o GUZEL GOR.o"],
   ["👄 Ağız sese uymuyor", "ağız sesle uyuşmuyor", "UZUV|KISI SES UY.x", "VIDEO SON KADIN ERKEK"],
   ["🛠 Videodaki kusuru seç", "beğenmedim", "VIDEO|SENARYO|SON|SAHNE|GORUNTU|HAREKET HATA|KOTU|BEGEN.x|TITRE.o|YAVAS", "VIDEO SENARYO SON SAHNE GORUNTU HAREKET ILK VAR HATA KOTU OL.o BIT.o BU GUZEL DEGIL CIK.o"],
   ["🛠 Videodaki kusuru seç", "beğenmedim", "FONT KOTU", "VIDEO SON"],
   ["🛠 Videodaki kusuru seç", "beğenmedim", "HAREKET|GORUNTU|KISI|VIDEO ROBOT", "VIDEO SON GOR.o OL.o", { uy: (x) => /robot gibi/.test(x) }],
   ["🛠 Videodaki kusuru seç", "beğenmedim", "VIDEO|GORUNTU|SAHNE RENKLI", "CIK.o OL.o SON"],
+  ["🛠 Videodaki kusuru seç", "beğenmedim", "KISI|KADIN|ERKEK YURU.o KOTU|ROBOT|TITRE.o", "VIDEO SON SAHNE OL.o"],
   ["🛠 Videodaki kusuru seç", "beğenmedim", "KISI KOTU|TITRE.o", "VIDEO SON SAHNE GOR.o OL.o"],
   ["🔧 Ne düzelttin", "kaç hata düzelttin", "DUZELT.o", "HATA KENDI MI NE NELER NEKADAR", { ust: true, uy: (x) => /[td]in(?:iz)?(?= |$)| m[iu](?= |$)|(?:^| )ne/.test(x) && !/iyo|ebil/.test(x) }],
   ["📒 Yapamadığın işler", "yapamadıkların ne", "DUZELT.x", "HATA KENDI NEDEN MI VIDEO", { ust: true }],
@@ -290,7 +357,7 @@ const NIYET = birKez(() => [
   ["🆕 Yenilikler", "yenilikler", "NE|NELER DEGIS.o", "KENDI"],
   ["🆕 Yenilikler", "yenilikler", "NE|OZELLIK|NELER BASKA GEL.o|OL.o|VAR|DEGIS.o", "NE OZELLIK"],
   ["🔧 Kendindeki hatayı düzelt", "kendini tamir et", "HATA|KENDI DUZELT.e", "VAR HATA KENDI KOTU"],
-  ["🩺 Kodunda hata var mı", "kodunda hata var mı", "HATA KENDI", "VAR MI"],
+  ["🩺 Kodunda hata var mı", "kodunda hata var mı", "HATA KENDI|NEKADAR", "VAR MI"],
   // Bağlantı ve ekranlar
   ["🔑 YouTube'u bağla", "youtube bağla", "YOUTUBE|KANAL BAGLA.e|KOPTU.o|GIT.o|KOY.e", "TEKRAR"],
   ["🔑 TikTok'u bağla", "tiktok bağla", "TIKTOK BAGLA.e|KOY.e|AC.e", "TEKRAR"],
@@ -323,7 +390,8 @@ const NIYET = birKez(() => [
   ["😮‍💨 Moralim bozuk", "moralim bozuk", "DERT", "BUGUN BOZUL.o", { yedek: true }],
   ["💡 Yeni özellik", "yeni özellik ekle bana", "OZELLIK KOY.e|ISTE.o|YAP.e", "BASKA"],
 ]);
-const kur = birKez(() => NIYET().map(([ad, soz, gerek, olur, ek = {}], no) => ({ no, ad, soz, sayili: typeof soz === "function" && / ?SAYI /.test(gerek), gerek: gerek.split(" ").map((g) => g.split("|")), olur: olur.split(" ").filter(Boolean), ...ek })));
+const degisen = (l) => (l.includes("DEGISTIR.e") ? [...l, "DEGIS.e"] : l); // "başlık değişsin" de "başlığı değiştir" demektir
+const kur = birKez(() => NIYET().map(([ad, soz, gerek, olur, ek = {}], no) => ({ no, ad, soz, sayili: typeof soz === "function" && / ?SAYI /.test(gerek), gerek: gerek.split(" ").map((g) => degisen(g.split("|"))), olur: degisen(olur.split(" ").filter(Boolean)), ...ek })));
 const uyar = (ister, l) => l.find((k) => k === ister || k.startsWith(`${ister}.`));
 // Her cümlede geçebilen kavram niyeti ayırt etmez.
 const HAFIF = { YARIN: 1.2, VIDEO: 0.4, SON: 0.3, BU: 0.1, MI: 0.2, NE: 0.1, HEP: 0.2, OL: 0.2, YAP: 0.5, SAYI: 0.3, VAR: 0.3, BUGUN: 0.5, GUZEL: 0.4, BASKA: 0.4, GOSTER: 0.3, AC: 0.6 };
@@ -339,7 +407,7 @@ const ADSIZ = new Set("BU NE SON ILK SONRAKI HEPSI BUGUN YARIN DUN VAKIT SAAT SA
  * sözlerinden ve tek bir düz söz çıkıyor. yalin: öncesinde konuşulan bir video ya da sorulan bir şey yok; varsa "bunu sil", "oldu mu" ona bağlıdır.
  */
 export function niyetBul(metin, yalin = true) {
-  const bos = { kesin: "", adaylar: [] }, { l: hepsi_, acikta, x } = kavramlar(metin), l = hepsi_.length > 1 ? hepsi_.filter((k) => k !== "BU") : hepsi_, sozSayisi = x.split(" ").length;
+  const bos = { kesin: "", adaylar: [] }, { l: hepsi_, acikta, tahmin, x } = kavramlar(metin), l = hepsi_.length > 1 ? hepsi_.filter((k) => k !== "BU") : hepsi_, sozSayisi = x.split(" ").length;
   if (!l.length || sozSayisi > SOZ_EN_COK) return bos;
   const agir = l.reduce((t, k) => t + agirlik(k), 0) + acikta, bulunan = [];
   for (const n of kur()) {
@@ -348,15 +416,18 @@ export function niyetBul(metin, yalin = true) {
     if (!tutan.length) continue;
     const soru = !tutan.some((k) => /\.[enm]$/.test(k)) && !n.sohbet; // "ne": soruda fazladandır, emirde ("ne yükleyeyim") başka şey sorar
     const aciklanan = l.filter((k) => (k === "NE" && soru) || tutan.includes(k) || n.gerek.some((g) => g.some((i) => uyar(i, [k]))) || n.olur.some((i) => uyar(i, [k])));
-    const hepsi = tutan.length === n.gerek.length, tam = hepsi && !acikta && aciklanan.length === l.length && !(n.hepsi && hepsi_.includes("BU")); // "bunda yazı olmasın" bütün videoların ayarı değildir
+    const hepsi = tutan.length === n.gerek.length;
+    if (!hepsi && tutan.every((k) => k.includes(".")) && aciklanan.length === tutan.length && l.length > tutan.length) continue; // "son işi iptal et": yalnız eylemi tutan "raporu kapat" yakın sayılmaz
+    const tam = hepsi && !acikta && aciklanan.length === l.length && !(n.hepsi && hepsi_.includes("BU")); // "bunda yazı olmasın" bütün videoların ayarı değildir
     const puan = (2 * aciklanan.reduce((t, k) => t + agirlik(k), 0)) / (agir + Math.max(n.gerek.length, tutan.reduce((t, k) => t + agirlik(k), 0))) * (hepsi ? 1 : 0.55);
     if (tam || (!n.yalniz && ((puan >= 0.2 && tutan.some((k) => BELIRGIN.has(k.split(".")[0]))) || (puan >= 0.45 && tutan.some((k) => agirlik(k) >= 0.5))))) bulunan.push({ ...n, tam, puan, guc: Math.round(10 * tutan.reduce((t, k) => t + agirlik(k), 0)), yazi: typeof n.soz === "function" ? n.soz(x) : n.soz, dugme: typeof n.ad === "function" ? n.ad(x) : n.ad });
   }
   const tamlar = bulunan.filter((n) => n.tam), enCok = Math.max(0, ...tamlar.map((n) => n.guc)), secilen = tamlar.filter((n) => n.guc === enCok), tek = new Set(secilen.map((n) => n.yazi));
   const sirali = bulunan.sort((a, b) => Number(b.tam) - Number(a.tam) || b.guc * Number(b.tam) - a.guc * Number(a.tam) || b.puan - a.puan || a.no - b.no).filter((n, i, t) => !n.sohbet && n.yazi !== "moralim bozuk" && t.findIndex((y) => y.yazi === n.yazi) === i);
   const sorulan = secilen.filter((n) => n.sor), liste = tek.size > 1 && sorulan.length ? sirali.filter((n) => tek.has(n.yazi)) : sirali; // söz iki işi de tam karşılıyorsa üçüncü bir iş önerilmez
+  const sorulsun = secilen.some((n) => n.sor || (tahmin && DEGISTIREN.has(n.yazi)));
   const bagli = !yalin && (hepsi_.includes("BU") || l.every((k) => ADSIZ.has(k) || FIIL().some(([ad]) => k.startsWith(`${ad}.`))));
-  return { ust: secilen.some((n) => n.ust), sor: secilen.some((n) => n.sor) && !bagli && sozSayisi <= KESIN_EN_COK, yedek: secilen.some((n) => n.yedek), kesin: !bagli && tek.size === 1 && !secilen.some((n) => n.sor) && sozSayisi <= KESIN_EN_COK ? [...tek][0] : "", adaylar: liste.slice(0, 3).map((n) => ({ ad: n.dugme, soz: n.yazi, ...(!n.sor && { ogren: true }) })) };
+  return { emir: l.every((k) => k.endsWith(".e")), ust: secilen.some((n) => n.ust), sor: sorulsun && !bagli && sozSayisi <= KESIN_EN_COK, yedek: secilen.some((n) => n.yedek), kesin: !bagli && tek.size === 1 && !sorulsun && sozSayisi <= KESIN_EN_COK ? [...tek][0] : "", adaylar: liste.slice(0, 3).map((n) => ({ ad: n.dugme, soz: n.yazi, ...(!n.sor && { ogren: true }) })) };
 }
 const SONUC = {
   "müziği kıs": () => ({ isler: [{ is: "ayar", id: "muzik", deger: "kisik" }] }),
@@ -432,11 +503,15 @@ const DEGISTIREN = new Set(["müziği kapat", "müziği kıs", "müziği aç", "
 /** Modelin seçtiği anlam bir şeyi değiştirecekse ya da kodun yakın bulduklarının hiçbiri değilse sorulacak seçenekler (önce seçilen, sonra ötekiler), yoksa []. */
 export const sorulacak = (soz, adaylar) => (soz && (DEGISTIREN.has(soz) || (adaylar.length && !adaylar.some((x) => x.soz === soz))) ? [{ ad: kur().find((n) => n.soz === soz).ad, soz, ogren: true }, ...adaylar.filter((x) => x.soz !== soz)].slice(0, 3) : []);
 const SORAN = /(?:^| )(?:ne|nerede|niye|kaç|hangi\p{L}*|m[ıiuü])(?= |$)|^karne$/u, NEDEN = /(?<!\p{L})(?:neden|ni[yç]e|ni[cç]in|nas[ıi]l)(?!\p{L})/iu, VIDEO_ISTE = /video\p{L}* (?:\p{L}+ )?(?:yap|haz[ıi]rla|[cç]ek|[uü]ret|olu[sş]tur)(?:s[ae]na|[ıiuü]ver|ar m[ıi]s[ıi]n)?$/iu;
+// "Başlığa emoji koyma": yasaklanan şey için o şeyi yapan ekran açılmaz.
+// "Yarına bi şey hazırla": iş isteyene soru yanıtı verilmez.
+const ister = (metin) => kavramlar(sade(metin).split(" ").at(-1)).l.some((k) => /^(?:YAP|YAYINLA|YUKLE|KOY|SIL|KAPAT|BASLAT|DURDUR|DEGISTIR)\.e$/.test(k));
+const yasak = (metin) => ((son) => /[a-z]{2}m[ae]$/.test(son) && kavramlar(son).l.some((k) => k.endsWith(".n")))(sade(metin).split(" ").at(-1));
 /**
  * Seçilen anlamın türü söze uymuyorsa yanlıştır: neden ya da nasıl diye sorana emir ve şikâyet ("podu niye hep kapatıyosun" → "podu kapat"),
  * video isteyene soru ("yarına video hazırla" → "yarın hangi video çıkacak"). "Instagramı nasıl bağlarım" sorusunun yanıtı bağlama ekranıdır.
  */
-export const yanitOlur = (metin, soz) => (SORAN.test(soz) ? !VIDEO_ISTE.test(metin.trim()) : !NEDEN.test(metin) || / bağla$/.test(soz));
+export const yanitOlur = (metin, soz) => (yasak(metin) ? /kapat$|gizle$|bana sor$|etme$/.test(soz) : SORAN.test(soz) ? !VIDEO_ISTE.test(metin.trim()) && !ister(metin) : !NEDEN.test(metin) || / bağla$/.test(soz));
 /** Test için: bütün düz sözler ve düğme adları. */
 export const niyetler = () => kur().map((n) => ({ ad: typeof n.ad === "function" ? n.ad("saat 8 de") : n.ad, soz: typeof n.soz === "function" ? n.soz("saat 8 de") : n.soz, gerek: n.gerek, olur: n.olur }));
 export const kavramAdlari = () => new Set([...ISIM(), ...TAM(), ...FIIL()].map(([ad]) => ad));

@@ -31,7 +31,7 @@ function kur({ kv = {}, yanit = [], secim = null } = {}) {
     if (url.includes("runpod.io")) return runpodTaklit(url, init, runpod, { pods: [] });
     if (url.includes("groq.com")) {
       ai.push(govde);
-      if (govde.messages[0].content.startsWith("Topics a Turkish owner")) return secilen.push(govde), secim === null ? j({ error: { message: "rate limit" } }) : j({ choices: [{ message: { content: secim } }] });
+      if (govde.messages[0].content.startsWith("Topics a Turkish owner")) return secilen.push(govde), secim === null ? j({ error: { message: "rate limit" } }) : j({ choices: [{ message: { content: Array.isArray(secim) ? secim[secilen.length - 1] : secim } }] });
       const y = govde.messages[0].content.startsWith("Sen Mert'in Telegram botundaki") ? yanit.shift() : null;
       return y ? j({ choices: [{ message: { content: y } }] }) : j({ error: { message: "rate limit" } });
     }
@@ -139,6 +139,36 @@ test("yapay zekâ da anlamadıysa yanıtın altına en yakın anlamlar düğme o
   const c = kur({ yanit: ["Müzik olayını anlattım işte."] });
   await c.yaz("şu müzik olayını bi hallet");
   assert.ok(!c.dugmeler().some((t) => t.callback_data?.startsWith("/asistan_de ")));
+  // Kısa söze soruyla karşılık verdiyse de seçenekler soruyla birlikte gelir.
+  const e = kur({ yanit: ["Müzikte neyi değiştireyim?"] });
+  await e.yaz("şu müzik olayını bi hallet");
+  assert.match(e.son(), /değiştireyim\?[\s\S]*biri mi/);
+  assert.ok(e.dugmeler().some((t) => t.callback_data?.startsWith("/asistan_de ")));
+});
+
+test("ilk model listede olmayan bir şey yazarsa ya da yakın anlam varken 'hiçbiri' derse ikinci modele sorulur; uzak sözde sorulmaz", async () => {
+  const b = kur({ secim: ["cebimizde mangır", "bakiyem ne kadar"] });
+  await b.yaz("cebimizde mangır kaldı mıydı");
+  assert.match(b.tg.map((m) => m.text).join("\n"), /\$|[Bb]akiye/);
+  assert.equal(new Set(b.secilen.map((x) => x.model)).size, 2);
+  const c = kur({ secim: ["0", "0"], yanit: ["Peki."] });
+  await c.yaz("şunların topunu birden uçuruver");
+  assert.equal(c.secilen.length, 1);
+  const e = kur({ secim: ["0", "0"], yanit: ["Peki."] });
+  await e.yaz("şu müzik olayını bi hallet");
+  assert.equal(e.secilen.length, 2);
+  assert.ok(!e.dugmeler().some((t) => t.callback_data?.startsWith("/asistan_de ")));
+});
+
+test("yarım yazılan tek söz de anlaşılır, silen ya da yayınlayan tahmin sorulur", async () => {
+  const b = kur();
+  await b.yaz("bakiy");
+  assert.match(b.tg.map((m) => m.text).join("\n"), /\$|[Bb]akiye/);
+  await b.yaz("müziksiz");
+  assert.equal(b.ai.length, 0);
+  assert.ok(!b.store.has("wiz_muzik"));
+  await b.bas("Müziği kapat");
+  assert.equal(b.store.get("wiz_muzik").replace(/"/g, ""), "yok");
 });
 
 test("yapay zekâ yokken bilinen sorunun yanıtı bilgi defterinden gelir, hikâye kaybolmaz, uzak söz uydurulmaz", async () => {
