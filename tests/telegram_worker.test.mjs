@@ -1061,6 +1061,21 @@ test("seri kahramanı Pıt her videoda aynı tarifle üretilir; kahraman tarifi 
   assert.match(eksik.son().text, /sabit kahraman tarifi yok/);
 });
 
+test("Son Fener tarzında konunun kendi kahramanı varsa kareler Pıt'ı değil onu tarif eder (340. deneme)", async () => {
+  const ADAM = "A man in his late 40s, sturdy build, olive skin, deep brown eyes, short salt-and-pepper hair, wearing a long charcoal wool coat, dark navy trousers and soft beige felt shoes";
+  const uret = async (fikir) => {
+    const b = kur({ kv: { "wiz:k1": JSON.stringify({ tarz: "fener", fikir }) }, groq: () => ({ ...paket(3), karakter: ADAM }) });
+    await b.dokun("/uret_sec k1");
+    return { is: b.kuyruk()[0], soru: b.kayit.groq.map((g) => g.messages.map((m) => m.content).join("\n")).join("\n") };
+  };
+  const { is, soru } = await uret("sessizliği satan adam");
+  assert.equal(is.tarz, "fener");
+  assert.ok(is.sahne_promptlari.every((x) => x.startsWith("A man in his late 40s") && /warm lantern glow/.test(x) && !/round robot/.test(x)), is.sahne_promptlari[0]);
+  assert.doesNotMatch(soru, /Kahraman sabit|kahraman her zaman Pıt|Son Fener/);
+  // Konu kimseyi söylemiyorsa kahraman yine Pıt'tır; dostluk bir kişi değildir.
+  for (const x of ["kayıp yıldız", "dostluk", "robotla çocuk"]) assert.ok((await uret(x)).is.sahne_promptlari.every((y) => y.startsWith("A knee-high round robot")), x);
+});
+
 test("kapatılıp yeniden açılan üretim podu eski sayaç yüzünden hemen durdurulmaz", async () => {
   const p = { ...acikPod, desiredStatus: "EXITED" };
   const b = kur({ pods: [p], kv: { "pod_ilk:canli9": String(Date.now() - 60 * 60000) } });

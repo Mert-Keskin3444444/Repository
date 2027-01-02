@@ -662,6 +662,9 @@ test("tamirci sahnesi yağmurlu sokağa taşınmaz, yatakta uyuyan dede saatçin
   assert.ok(a.kusurlar.some((k) => /ucuncu alanında yazılmamış/.test(k)), a.kusurlar.join(" | "));
   // Odasının eşyasını anmayan son sahne eskisi gibi ana mekâna döner.
   assert.match(yaz([KOSAR, TEZGAH, "She lifts the ticking watch high and laughs, shoulders loose"]).sahneler[2].prompt, /cobblestone street/);
+  // "The baby sleeps soundly beside her" (340. deneme): bebeğin başındaki anne, final diye gecelikle meydana taşınmaz.
+  const EVDE = ["", "Inside the dim hallway of a stone house", "Inside the dim hallway of a stone house"];
+  for (const x of ["The baby sleeps soundly beside her as she lifts the watch", "She sets the ticking watch on the table and laughs, shoulders loose"]) assert.match(yaz([KOSAR, "She carries the vintage watch from the bright doorway into the dark hallway", x], { yerler: EVDE }).sahneler[2].prompt, /Inside the dim hallway of a stone house/, x);
   // Yazar aynı kişiyi genel adla ("the old man") anlatmışsa dede o olabilir; saatçinin adı geçen sahnede ve dedeli saatte de kişi değişmez.
   assert.match(yaz(undefined, { ikinci: { ...SAATCI, ad: "the old man" } }).sahneler[2].prompt, /Second character: the old man/);
   for (const x of ["She hugs the watchmaker tightly, her grandfather's cap in her hand", "The old man lifts the watch to the lamp and smiles, his hands steady", "The watchmaker winds the tall grandfather clock on the wall, sleeves rolled"]) {
