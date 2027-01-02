@@ -401,7 +401,8 @@ def _adsiz_esya(sahneler: list[list[str]], ortak: set[str], tarif: str, ad: str)
     aski = m[1] if (m := re.search(r"\bon\s+(?:an?|its)\s+(?:[\w-]+\s+){0,3}?(cord|chain|ribbon|string|strap|leash)\b", tarif, re.I)) and not re.search(rf"\b{m[1]}", dunya, re.I) else ""
     bagi = m[1] if (m := re.search(r"\b(?:tied|bound|wrapped|fastened|held\s+shut)\s+(?:up\s+)?with\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}?(string|ribbon|rope|twine|cord|strap)\b", tarif, re.I)) and not re.search(rf"\b{m[1]}", dunya, re.I) else ""
     kisa = m[1] if (m := re.fullmatch(r"[a-z]{3,}(watch|pot|book|boat|brush|chair|ball|box|bag|case|stick|bell|cart|drum|board|coat|knife|stone|basket|lamp|plane|sword|guitar)", bas)) and not re.search(rf"\b{m[1]}", dunya, re.I) else ""
-    desen = m[1].lower() if (m := re.search(r"\b(?:painted|decorated|embroidered|printed|engraved|carved|stitched|inlaid)\s+with\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}?([a-z]+)\b(?=\s*[,.]|\s+(?:in|on|and)\b)", tarif, re.I)) and not re.search(
+    desen = m[1].lower() if (m := re.search(r"\b(?:(?:painted|decorated|embroidered|printed|engraved|carved|stitched|inlaid)\s+with\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}?|with\s+an?\s+(?:carved|engraved|painted|embroidered|etched|stitched)\s+)"
+                                                r"([a-z]+)\b(?=\s*[,.]|\s+(?:in|on|and)\b)", tarif, re.I)) and not re.search(
         rf"\b{m[1]}", dunya, re.I) else ""
     for no, c in enumerate(sahneler):
         adli, degisti = any(re.search(rf"\b{re.escape(bas)}\b", c[n], re.I) for n in olaylar[no]), False
@@ -426,6 +427,16 @@ def _adsiz_esya(sahneler: list[list[str]], ortak: set[str], tarif: str, ad: str)
             elif no and not adli and tarif not in c and re.search(kalip := r"\b(the\s+(?:[a-z]+\s+)?bundle)\b(?!\s+(?:of|with)\b|['’-])", x, re.I) and not re.search(r"\bbundle", dunya, re.I) and re.search(
                     rf"\b(?:wraps|winds|ties|folds|rolls|bundles)\b[^.]*\b{re.escape(bas)}\b", " ".join(sahneler[no - 1][k] for k in olaylar[no - 1]), re.I):
                 x = re.sub(kalip, rf"\1 with the {ad}", x, count=1, flags=re.I)          # "winds the string around the letter" … "holds the bundle over the candle" (keman teli ustası, 2 Ocak)
+            elif no and not adli and tarif not in c and re.fullmatch(r"dough|loaf|bread", bas) and re.search(kalip := r"\b((?:scores|cuts|slashes|carves)\s+(?:an?|the|one|two|three)\s+(?:[a-z]+\s+)?(?:cross|line|slash|leaf|pattern|star|cuts?|lines|slashes))\b(?!\s+(?:on|in|into|across)\b)", x, re.I):
+                x = re.sub(kalip, rf"\1 into the {ad}", x, count=1, flags=re.I)          # "He scores a cross with a razor blade" (fırıncı, 2 Ocak): neyi çizdiği yazmıyordu
+            elif no and not adli and tarif not in c and re.search(r"\b(?:paper|letter|page|newspaper|drawing|note|map|photograph|envelope)\b", tarif, re.I) and (m := re.search(
+                    rf"\b(?:folds|turns|makes)\b[^.]*\b(?:{re.escape(bas)}|it)\b[^.]*\b(?:into|to)\s+an?\s+(?:(?:paper|little|small|tiny|neat|sharp)\s+)*(plane|airplane|aeroplane|boat|ship|crane|bird|hat|star|dart|flower|butterfly)\b",
+                    " ".join(sahneler[no - 1][k] for k in olaylar[no - 1]), re.I)) and not re.search(rf"\b{m[1]}", dunya, re.I):
+                x = re.sub(r"\b(lets|throws|launches|sends|tosses|releases|holds|drops|sets|places|puts|floats|lifts|raises)\s+(?:it|the\s+(?:paper|plane|boat|crane|bird|hat|star|dart|flower|butterfly|ship))\b(?!['’-])", rf"\1 the paper {m[1]}", x, count=1, flags=re.I)
+            elif no and not adli and tarif not in c and (m := re.search(r"\b(the)\s+([a-z]+(?:ed|en|ken))\s+one\b", x, re.I)) and re.search(rf"\b{m[2]}\b", tarif, re.I):
+                x = f"{x[:m.start()]}{m[1]} {m[2]} {bas}{x[m.end():]}"          # "She picks out the carved one" (mumcu, 2 Ocak): oyma güllü mumun tarifi sahnede yoktu
+            elif re.search(r"\b(?:paper|letter|page|newspaper|drawing|note|map|photograph|envelope)\b", tarif, re.I) and re.search(kalip := rf"\b((?:folds|turns|makes)\b[^.]*\b(?:{re.escape(bas)}|it)\b[^.]*\b(?:into|to)\s+an?\s+(?:(?:little|small|tiny|neat|sharp)\s+)*)(plane|airplane|aeroplane|boat|ship|crane|bird)\b", x, re.I):
+                x = re.sub(kalip, r"\1paper \2", x, count=1, flags=re.I)          # "turns it into a plane": gerçek uçak değil
             elif calgi and re.search(kalip := r"\bagainst\s+the\s+belly\b(?!\s+of\b)", x, re.I):          # "one ear against the belly": kemanın göğsü, adamın karnı değil
                 x = re.sub(kalip, f"against the front of the {ad}", x, count=1, flags=re.I)
             elif no and not adli and tarif not in c and re.search(rf"\b(?:{_AGACTAN})\b", tarif, re.I) and not re.search(r"\b(?:wheat|rice|corn|barley|mill|barn|granary|field|plough|plow|oats|rye|harvest)", dunya, re.I) and re.search(

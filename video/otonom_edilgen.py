@@ -406,20 +406,36 @@ def ikisi_kadrajda(metin: str) -> str:
     sahneler, yanlar, ortak = _filmi(metin)
     # "the last drops fall into the merchant's brass cup ... all three of them whole in the frame" (Kudüs'teki sucu, 2 Ocak): tüccarın tarifi yoktu, susuz çocuğun karşısında kimse çizilmiyordu
     if len(yanlar) == 2 and not cogul(sahneler[0][0]):
-        for c in sahneler:
+        for no, c in enumerate(sahneler):
             olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
             eksik = [a for a, t in yanlar.items() if not any(t.rstrip(".") in x for x in c)]
-            if olay and len(eksik) == 1 and re.search(rf"\b{re.escape(eksik[0])}\b", " ".join(c[n] for n in olay), re.I) and any(re.search(r"\ball\s+three\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c):
-                c.insert(olay[0], f"Third character: {yanlar[eksik[0]].rstrip('.')}.")
+            # "Her hammer falls twice ... all three of them whole in the frame" (demirci kız, 2 Ocak): şövalye ile yamağı önceki sahnede tanıtılmıştı
+            tanidik = all(re.search(rf"\b{re.escape(a)}\b", " ".join(c[n] for n in olay), re.I) or any(yanlar[a].rstrip(".") in x for o in sahneler[:no] for x in o) for a in eksik)
+            if olay and eksik and tanidik and any(re.search(r"\ball\s+three\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c):
+                c[olay[0]:olay[0]] = [f"{sira} character: {yanlar[a].rstrip('.')}." for sira, a in zip(("Second", "Third")[2 - len(eksik):], eksik)]
         return " ||| ".join(" ".join(c) for c in sahneler)
     if len(yanlar) != 1 or cogul(sahneler[0][0]):
         return metin
     tarif = next(iter(yanlar.values())).rstrip(".")
     for no, c in enumerate(sahneler):
         olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
-        if olay and any(tarif in x for o in sahneler[:no] for x in o) and not any(tarif in x for x in c) and any(re.search(r"\bboth\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c) and any(re.search(r"(?:^|,\s+|\band\s+)they\b", c[n], re.I) for n in olay):
+        if olay and any(tarif in x for o in sahneler[:no] for x in o) and not any(tarif in x for x in c) and (any(re.search(r"\ball\s+three\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c) or any(
+                re.search(r"\bboth\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c) and any(re.search(r"(?:^|,\s+|\band\s+)they\b", c[n], re.I) for n in olay)):
             c.insert(olay[0], f"Second character: {tarif}.")
     return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+_ALTINDAKI = re.compile(r"\b(Underneath|Beneath|Under|Behind)((?:\s+(?:it|the\s+(?:mask|helmet|visor|hood|veil|hat|scarf|beard|wig|costume)))?)\s+(?:is|sits|hides|waits|there\s+is)\s+(?:only\s+|just\s+|nothing\s+but\s+)?"
+                        r"an?\s+((?:[\w-]+,?\s+){0,3}?)(?:man|woman|boy|girl|person|human|face)\b(?=\s*[.,])", re.I)
+
+
+def altindaki_yuz(metin: str) -> str:
+    """"He lifts off the mask ... Underneath is only a tired man" (veba hekimi, 2 Ocak): maskenin altından çıkan yorgun yüz kendisinindir; kareye ikinci bir adam giriyor, kişi soruları susuyordu."""
+    def yaz(m: re.Match) -> str:
+        once = re.split(r"\|\|\|", metin[:m.start()])[-1]
+        kim = re.findall(r"(?:^|[.!?]\s+)(He|She)\b(?=[^.]*\b(?:mask|helmet|visor|hood|veil|hat|scarf|beard|wig|costume|straps?)\b)", once)
+        return f"{m[1]}{m[2]} is only {'his' if kim[-1] == 'He' else 'her'} own {m[3]}face" if kim else m[0]
+    return _ALTINDAKI.sub(yaz, metin)
 
 
 def resmin_icinde(metin: str) -> str:

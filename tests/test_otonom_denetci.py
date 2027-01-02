@@ -2828,3 +2828,13 @@ def test_agzina_goturdugu_el_baskasinin_degildir(olay, yabanci):
     from otonom_denetci import _baskasi
 
     assert bool(_baskasi("A tugboat cook of forty-six, wearing an apron.", olay, "the cabin boy, a boy of sixteen, wearing a yellow raincoat.")) == yabanci
+
+
+def test_golge_ve_kalip_eli_kisi_degildir():
+    """"A guard's shadow slides across the wall" (hücredeki dövmeci), "slips the glove onto a wooden hand" (eldivenci, 2 Ocak): kişi ve el soruları sessizce düşüyordu."""
+    from otonom_denetci import _baskasi
+
+    bas = "A glove maker of fifty-eight, wearing a charcoal wool dress."
+    for olay in ("A guard's shadow slides across the wall.", "She slips the glove onto a wooden hand.", "She sets the ring on a porcelain hand."):
+        assert not _baskasi(bas, olay, "")
+    assert _baskasi(bas, "A guard slides across the wall.", "")

@@ -734,6 +734,16 @@ def test_genel_adiyla_anilan_kahraman_sahnededir(bas, ikinci, olay, yalniz):
     assert not k.yalniz_ikinci(kim[bas], f"{olay} Waist-up medium shot, focus on both faces.", ikinci)
 
 
+def test_cinsi_yazmayan_ikinci_kisi_zamiriyle_taninir():
+    """"In a dark chapel, the monk shelters the flame with his palm. He is smiling" (mumcu kadın, 2 Ocak): yakın planda keşişin yanına dükkândaki kadın da çiziliyordu."""
+    from otonom_kareler import yalniz_ikinci
+
+    kesis, olay = "the monk, a tall gaunt monk of sixty with a tonsure, wearing a rough brown habit.", "In a dark chapel, the monk shelters the flame with his palm. He is smiling. Close-up, side view."
+    assert yalniz_ikinci("A candle maker of forty-five, rosy, wearing a blue apron over a cream dress.", olay, kesis)
+    assert not yalniz_ikinci("A candle maker of forty-five with a grey beard, wearing a blue apron.", olay, kesis)
+    assert not yalniz_ikinci("A candle maker of forty-five, rosy, wearing a blue apron over a cream dress.", olay.replace("He is smiling", "She is smiling"), kesis)
+
+
 def test_yalniz_ikinci_kisinin_sahnesi_kendi_portresinden_cizilir(tmp_path, monkeypatch):
     """Kahramanın tarifi ve görseli verilince yakın plana iki yüz sığdırılır. Aynı yerdeki sonraki sahne de bu kareye bakmaz: kahraman onda yok."""
     from PIL import Image

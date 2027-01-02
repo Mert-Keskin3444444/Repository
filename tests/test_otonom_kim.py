@@ -1523,6 +1523,10 @@ def test_tek_erkek_varken_omzu_bellidir():
     ("the umbrella, a broken red umbrella with two bent ribs.", "He holds the umbrella over the puddle.", "He turns it upside down.", "He turns the umbrella upside down"),
     ("the umbrella, a broken red umbrella with two bent ribs.", "The umbrella floats on the puddle.", "The little red boat spins slowly.", "The floating umbrella spins slowly"),
     ("the letter, a yellowed letter with a broken wax seal.", "He winds the string around the letter.", "He holds the bundle over the candle.", "the bundle with the letter"),
+    ("the dough, a round sourdough loaf with a dusting of flour.", "He folds the dough.", "He scores a cross with a razor blade.", "scores a cross into the dough"),
+    ("the swallow, a small paper drawing of a swallow.", "He folds the swallow along its tail and turns it into a plane.", "He lets it go.", "He lets the paper plane go"),
+    ("the candle, a thick white candle with a carved rose.", "She lifts the candle.", "She picks out the carved one.", "picks out the carved candle"),
+    ("the candle, a thick white candle with a carved rose.", "She lifts the candle.", "The rose melts last.", "The rose on the candle melts last"),
     ("the sword, a broad steel sword broken in two.", "He holds the sword.", "She drops the two halves onto the anvil.", "the two halves of the sword"),
 ])
 def test_ana_esyanin_soylenmeyen_parcasi(esya, ilk, olay, beklenen):
