@@ -14,14 +14,15 @@ import { gunlukSonuc, sonucEkrani } from "./sosyal_sonuc.js";
 import { dolguAyarla, dolguEkrani, dolguIlerlet } from "./sosyal_dolgu.js";
 import { yaziIste, yaziYaniti } from "./sosyal_video.js";
 import { anaKanalYaz, hesapAdi, PLATFORMLAR, SURUMLER } from "./sosyal_platform.js";
-import { engeli, hesapOku, hesapYaz, isOku, kanalOturumu, kartAc, paylas, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
+import { engeli, hesapOku, hesapYaz, isHepsi, kanalOturumu, kartAc, paylas, sosyalIlerlet, vazgec, yenidenDene } from "./sosyal_yayin.js";
 import { iletilenKanal, kanalBilgisi, kanalIste, kanalSecildi, kanalVazgec } from "./sosyal_telegram.js";
-import { takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
+import { gunluSaat, takvimSaatleri, TAKVIM_SAATLERI } from "./takvim.js";
 
 const ISTEM = "🔑 Buffer anahtarını yapıştır";
 const YOKLAMA_SAATI = 10; // İstanbul: haberleri gece gelmesin
 const ISTEM_SN = 86400; // üyelik, e-posta onayı ve hesap bağlama araya girer
 const GUNLER = [[1, "Pzt"], [2, "Sal"], [3, "Çar"], [4, "Per"], [5, "Cum"], [6, "Cmt"], [0, "Paz"]];
+const HESAP_SAATLERI = Object.freeze([...new Set([...TAKVIM_SAATLERI, 23])]); // günde altı deneme videosu çıkar, altısına da yer olsun
 const KANALLAR = "https://publish.buffer.com/settings/channels";
 const ANAHTAR_SAYFASI = "https://publish.buffer.com/settings/api";
 const git = (text, url) => ({ text, url });
@@ -165,12 +166,14 @@ async function hesapEkrani(o, id, not = "") {
   if (id === "ana") return anaKanalEkrani(o);
   const h = (await hesapOku(o)).hesaplar.find((x) => x.id === id);
   if (!h) return anaEkran(o, "Bu hesap artık bağlı değil.");
-  const [isler, kanal] = await Promise.all([isOku(o), h.gizli ? kanalOturumu(o, h).then((token) => kanalOku(o, token)).catch(() => null) : null]);
+  const [isler, kanal] = await Promise.all([isHepsi(o), h.gizli ? kanalOturumu(o, h).then((token) => kanalOku(o, token)).catch(() => null) : null]);
   const yuklenen = isler.filter((i) => i.h === id && i.durum === "yayinda");
   const adres = profili(h);
   const engel = engeli(h);
   const eskiler = await dolguEkrani(o, h, isler);
   const { gunler = [], saatler = [] } = h.plan || {};
+  const sirada = h.plan ? isler.filter((i) => i.h === id && i.durum === "planli" && i.ts > Date.now()) : [];
+  const girmeyen = h.plan ? isler.filter((i) => i.h === id && i.dolu && i.son > Date.now() - 7 * 86400000).length : 0;
   const gunDugmesi = ([g, ad]) => dugme(`${gunler.includes(g) ? "✅" : ""}${ad}`, `/sosyal gun ${id} ${g}`);
   await ciz(
     o,
@@ -185,6 +188,8 @@ async function hesapEkrani(o, id, not = "") {
       h.kisisel ? "\nInstagram uygulamasında Ayarlar → Hesap türü ve araçlar → Profesyonel hesaba geç (ücretsiz). Sonra Buffer'da hesabı yeniden bağla ve Yenile'ye bas." : null,
       engel ? null : "",
       engel ? null : h.plan ? "Videolar sırayla bu gün ve saatlere konur, her saate bir video." : "Video YouTube'da yayınlanınca, en geç 15 dakika içinde buraya da yüklenir.",
+      !engel && sirada.length ? `🗓 Sırada ${sirada.length} video var, sonuncusu: ${gunluSaat(Math.max(...sirada.map((i) => i.ts)))}` : null,
+      !engel && girmeyen ? `⚠️ Seçtiğin saatler yetmiyor: sıra dolduğu için son 7 günde ${girmeyen} video bu hesaba gitmedi. Saat ekle ya da YouTube ile Birlikte'ye dokun.` : null,
       !engel && h.platform === "telegram" ? "Başlığı, açıklaması ve YouTube düğmesiyle gider. YouTube'da herkese açılmamış video gitmez." : null,
       ...(!engel && h.dil ? await dilSatirlari(o, h.dil) : []),
       eskiler.satir,
@@ -197,7 +202,7 @@ async function hesapEkrani(o, id, not = "") {
         ? []
         : [
             [dugme(`${h.plan ? "" : "✅ "}YouTube ile Birlikte`, `/sosyal plan ${id} 0`), dugme(`${h.plan ? "✅ " : ""}Gün ve Saat Seç`, `/sosyal plan ${id} 1`)],
-            ...(h.plan ? [GUNLER.slice(0, 4).map(gunDugmesi), GUNLER.slice(4).map(gunDugmesi), TAKVIM_SAATLERI.map((s) => dugme(`${saatler.includes(s) ? "✅" : ""}${saatAdi(s)}`, `/sosyal saat ${id} ${s}`))] : []),
+            ...(h.plan ? [GUNLER.slice(0, 4).map(gunDugmesi), GUNLER.slice(4).map(gunDugmesi), HESAP_SAATLERI.map((s) => dugme(`${saatler.includes(s) ? "✅" : ""}${saatAdi(s)}`, `/sosyal saat ${id} ${s}`))] : []),
             ...[["tr", "en"], ["es", "de"]].map((cift) => cift.map((d) => dugme(`${(h.dil || "tr") === d ? "✅ " : ""}🗣 ${SURUMLER[d]?.ad || "Türkçe"}`, `/sosyal dil ${id} ${d}`))),
           ]),
       eskiler.tus,
@@ -207,7 +212,7 @@ async function hesapEkrani(o, id, not = "") {
 }
 
 async function videolarEkrani(o) {
-  const [liste, isler] = await Promise.all([paylasListe(o.env), isOku(o)]);
+  const [liste, isler] = await Promise.all([paylasListe(o.env), isHepsi(o)]);
   const metalar = (await Promise.all(liste.slice(0, 8).map(async (k) => ({ id: k.id, meta: await paylasMeta(o.env, k.id) })))).filter((x) => x.meta);
   const ozet = (v) => {
     const say = (...d) => isler.filter((i) => i.v === v && d.includes(i.durum)).length;
@@ -427,10 +432,11 @@ export async function sosyalKomutu(cmd, parts, o) {
     await hesapEkrani(o, id, await dolguAyarla(o, id, deger === "1"));
     await sosyalIlerlet(o);
   } else if (is === "plan") {
-    const saatler = await takvimSaatleri(o);
+    // Takvimde videolar zaten takvimin saatlerinde çıkar. Öteki modlarda bütün saatler açık gelir: tek saatle başlayan hesabın sırası her gün uzardı.
+    const saatler = (await o.a.yayinModu(o.env)) === "takvim" ? await takvimSaatleri(o) : HESAP_SAATLERI;
     await hesapDegistir(o, id, (h) => void (h.plan = deger === "1" ? h.plan || { gunler: GUNLER.map(([g]) => g).sort(), saatler } : null));
   } else if (is === "gun" && /^[0-6]$/.test(deger)) await hesapDegistir(o, id, (h) => h.plan && (h.plan.gunler = cevir(h.plan.gunler, Number(deger))));
-  else if (is === "saat" && TAKVIM_SAATLERI.includes(Number(deger))) await hesapDegistir(o, id, (h) => h.plan && (h.plan.saatler = cevir(h.plan.saatler, Number(deger))));
+  else if (is === "saat" && HESAP_SAATLERI.includes(Number(deger))) await hesapDegistir(o, id, (h) => h.plan && (h.plan.saatler = cevir(h.plan.saatler, Number(deger))));
   else if (is === "kaldir") {
     const kayit = await hesapOku(o, true);
     const kalkan = kayit.hesaplar.filter((h) => h.b === id || h.id === id);

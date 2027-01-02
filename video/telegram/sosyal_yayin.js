@@ -5,7 +5,8 @@
  * Her adımın sonucu hemen yazılır: bot arada kesilirse kaldığı yerden sürer, aynı video aynı hesaba iki kez yüklenmez.
  * Kayıtlar (kv.js ORTAK): sosyal_hesap { baglantilar: [{ id, sahip, gizli }], hesaplar: [{ id, b, org, kanal, platform, ad, acik, plan }] }
  * (doğrudan bağlı YouTube kanalında b ve org yerine kendi izni durur: gizli; Telegram kanalında ikisi de yoktur, sosyal_telegram.js),
- * sosyal_is [{ id, v: videonun kimliği (paylas.js), h: hesap, durum, ts, medya, gonderi, link, hata, son: kapandığı an }].
+ * sosyal_is [{ id, v: videonun kimliği (paylas.js), h: hesap, durum, ts, medya, gonderi, link, hata, son: kapandığı an, dolu: hesabın sırası
+ * doluydu, video girmedi }]; kapanan eski işler yazı olarak durur (isPaketle).
  * kimlikler { kanal: hesap no }: kaldırılıp yeniden bağlanan hesap eski numarasını alır, gitmiş videolar ona yeniden gitmez.
  * Bağlantı tek olumsuz yanıtla kopmuş sayılmaz: b.ret ve h.yok art arda kaç yoklamanın olumsuz olduğudur (sosyal.js yenile).
  */
@@ -14,8 +15,8 @@ import { YuklemeHatasi, gonderiAra, gonderiKur, gonderiOku, videoHazirMi, videoy
 import { hataYaz } from "./kaset.js";
 import { kapidaMi } from "./kalite_kapisi.js";
 import { ciz, dugme, e, gun, hataYazisi, izlemeAdresi, kisa } from "./panel.js";
-import { hazirYazi, paylasAdresi, paylasMeta, yapayMi } from "./paylas.js";
-import { hesapAdi, PLATFORMLAR, SURUMLER } from "./sosyal_platform.js";
+import { hazirYazi, paylasAdresi, paylasListe, paylasMeta, yapayMi } from "./paylas.js";
+import { hesapAdi, isPaketiAc, isPaketle, PLATFORMLAR, SURUMLER } from "./sosyal_platform.js";
 import { kanalaKoy } from "./sosyal_telegram.js";
 import { yaziHazirla } from "./sosyal_yazi.js";
 import { kanaldaBitir, kanaldaSor, kanalaYukle, kanalJetonu } from "./sosyal_youtube.js";
@@ -29,6 +30,8 @@ const ANAHTAR_DENEME = 3;
 const SUSKUN_MS = 2 * 3600000;
 const TUR_ISI = 6; // Cloudflare bir çalışmada 50 dış isteğe izin verir, bir iş en çok altı ister; kalanı 15 dakika sonraki tur alır
 const SAKLANAN_IS = 60;
+const SIRA_ALANI = 120 * 1024 * 1024; // kopyaların 200 MiB'ının (paylas.js) kalanı, beklemeden gidecek yeni videolarındır
+const KOTA_HABERI_SN = 3600;
 const ANI_MS = 31 * 86400000; // videonun kopyası 30 gün durur: o sürede hangi hesaba gittiği unutulursa ikinci kez yüklenirdi
 const KOPYA_YOK = "videonun kopyası artık botta yok (30 gün saklanır)";
 const SUREN = ["bekler", "planli", "gonderildi"];
@@ -47,14 +50,18 @@ export const hesapOku = async (o, yazmak = false) => {
   return { ...kayit, kimlikler: { ...Object.fromEntries(kayit.hesaplar.map((h) => [h.kanal, h.id])), ...kayit.kimlikler } };
 };
 export const hesapYaz = (o, v) => o.env.CHAT_MEMORY.put("sosyal_hesap", JSON.stringify(v));
+/** Süren ve yeni kapanan işler; eskiler aralarında yazı olarak durur, hiçbir koşula uymazlar. */
 export const isOku = (o) => oku(o, "sosyal_is", []);
+/** Eskiler de açılmış olarak; v: yalnız o videonunkiler açılır. */
+export const isHepsi = async (o, v = "") => (await isOku(o)).map((i) => (typeof i === "string" && i.includes(v && `|${v}.`) ? isPaketiAc(i) : i));
 export const olcumOku = (o) => oku(o, "sosyal_olcum", { ts: 0, isler: {} });
-/** Kapanan işlerin son 60'ı bütünüyle, eskileri yalnız "bu video bu hesaba gitti" bilgisiyle saklanır. */
+/** Kapanan işlerin son 60'ı bütünüyle, eskileri yalnız nereye gittiği ve gönderisiyle saklanır: 30 günlük sonuçlar gönderiden okunur. */
 export const isYaz = (o, isler) => {
   const simdi = Date.now();
-  for (const i of isler) i.son = SUREN.includes(i.durum) ? undefined : i.son || simdi;
-  const tam = new Set([...isler.filter((i) => i.son).slice(-SAKLANAN_IS), ...isler.filter((i) => !i.son || i.durum === "hata")]);
-  const kalan = isler.filter((i) => tam.has(i) || i.son > simdi - ANI_MS).map((i) => (tam.has(i) ? i : { id: i.id, v: i.v, h: i.h, durum: i.durum, ts: i.ts, bitti: i.bitti, son: i.son }));
+  const acik = isler.filter((i) => typeof i !== "string");
+  for (const i of acik) i.son = SUREN.includes(i.durum) ? undefined : i.son || simdi;
+  const tam = new Set([...acik.filter((i) => i.son).slice(-SAKLANAN_IS), ...acik.filter((i) => !i.son || i.durum === "hata")]);
+  const kalan = isler.filter((i) => tam.has(i) || (i.son ?? parseInt(i, 10)) > simdi - ANI_MS).map((i) => (tam.has(i) || typeof i === "string" ? i : isPaketle(i)));
   return o.env.CHAT_MEMORY.put("sosyal_is", JSON.stringify(kalan));
 };
 /** Yazmadan hemen önce yeniden okur: yükleme sürerken Mert'in ya da zamanlayıcının değiştirdiği öteki işler korunur. */
@@ -82,6 +89,20 @@ export function vakti(hesap, isler, simdi = Date.now()) {
   if (!hesap.plan) return simdi;
   const dolu = isler.filter((i) => i.h === hesap.id && ["planli", "gonderildi"].includes(i.durum));
   return bosSaatler(hesap.plan.saatler, dolu, 200, simdi).find((ts) => hesap.plan.gunler.includes(new Date(`${gun(ts)}T00:00:00Z`).getUTCDay())) ?? simdi;
+}
+
+/** Süren bir şeyi giderek seyrek sordurur: her istek Buffer'ın aylık hakkından düşer. İki saat dolunca bir kez daha sorulur ve karar verilir. */
+const seyrek = (basi, simdi = Date.now()) => ({ sonra: Math.max(simdi + DAKIKA, Math.min(simdi + (simdi - basi), basi + SUSKUN_MS + DAKIKA)) });
+
+/**
+ * Seçilen saatleri günlük video sayısına yetmeyen hesabın sırası her gün uzar; kopyaları alanı doldurunca hiçbir hesap yeni video alamazdı.
+ * Alanın çoğu bekleyenlerle doluysa sırasında zaten video olan böyle bir hesaba yenisi girmez, kartında ve hesap ekranında yazar.
+ */
+async function siraDolu(o, v, hesaplar) {
+  if (!hesaplar.some((h) => h.plan)) return () => false;
+  const bekleyen = await bekleyenVideolar(o);
+  const alan = (await paylasListe(o.env)).reduce((t, k) => t + (k.id !== v && bekleyen.has(k.id) ? k.boyut : 0), 0);
+  return (h, isler) => alan > SIRA_ALANI && Boolean(h.plan) && isler.some((i) => i.h === h.id && i.durum === "planli");
 }
 
 // ───────── Yazı ─────────
@@ -114,7 +135,9 @@ const dirilt = (i) => Object.assign(i, { yolda: 0, durum: i.suskun ? "gonderildi
 
 /** Videoya seçilen hesaplar için iş açar; biten ya da duran işi yeniden başlatır, süreni bırakır. enErken: o andan önce gitmez. */
 async function isAc(o, v, hesaplar, durum, hemen = false, enErken = 0) {
-  const isler = await isOku(o);
+  if (!hesaplar.length) return;
+  const dolu = durum === "planli" && !hemen ? await siraDolu(o, v, hesaplar) : () => false;
+  const isler = await isHepsi(o, v);
   for (const h of hesaplar) {
     const eski = isler.find((i) => i.v === v && i.h === h.id);
     if (eski && (["gonderildi", "yayinda"].includes(eski.durum) || (eski.durum === "planli" && !hemen) || eski.yolda || (eski.kilit || 0) > Date.now() - KILIT_MS)) continue;
@@ -123,8 +146,12 @@ async function isAc(o, v, hesaplar, durum, hemen = false, enErken = 0) {
       continue;
     }
     if (eski) isler.splice(isler.indexOf(eski), 1);
+    if (dolu(h, isler)) {
+      isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum: "iptal", ts: 0, deneme: 0, dolu: true });
+      continue;
+    }
     // Kopyası Buffer'a ulaşmış iş yeniden denenirken video ikinci kez yüklenmez.
-    isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum, ts: durum === "planli" ? (hemen ? Date.now() : vakti(h, isler, Math.max(Date.now(), enErken))) : 0, deneme: 0, ...(hemen && { elle: true }), ...(eski ? { medya: eski.medya, hazir: eski.hazir, org: eski.org, sha: eski.sha, kuruluyor: eski.kuruluyor, yazi: eski.yazi, oturum: eski.oturum } : {}) });
+    isler.push({ id: `${v}.${h.id}`, v, h: h.id, durum, ts: durum === "planli" ? (hemen ? Date.now() : vakti(h, isler, Math.max(Date.now(), enErken))) : 0, deneme: 0, ...(hemen && { elle: true }), ...(eski ? { medya: eski.medya, hazir: eski.hazir, org: eski.org, sha: eski.sha, verildi: eski.verildi, kuruluyor: eski.kuruluyor, yazi: eski.yazi, oturum: eski.oturum } : {}) });
   }
   await isYaz(o, isler);
 }
@@ -169,10 +196,12 @@ async function bekleyenleriSal(o) {
     const meta = await paylasMeta(o.env, v);
     const durum = meta ? gecmis.find((k) => k.videoId && k.videoId === meta.youtube)?.durum : "silindi";
     if (durum !== "yayinda" && durum !== "silindi") continue;
+    const dolu = await siraDolu(o, v, hesaplar);
     const isler = await isOku(o);
     for (const i of isler.filter((x) => x.v === v && x.durum === "bekler")) {
       const h = hesaplar.find((x) => x.id === i.h);
-      Object.assign(i, durum === "yayinda" && h ? { ts: vakti(h, isler), durum: "planli" } : { durum: "iptal" });
+      const girmez = Boolean(durum === "yayinda" && h && dolu(h, isler));
+      Object.assign(i, durum === "yayinda" && h && !girmez ? { ts: vakti(h, isler), durum: "planli" } : { durum: "iptal", dolu: girmez || undefined });
     }
     await isYaz(o, isler);
     if (meta) await kartGonder(o, v);
@@ -187,13 +216,17 @@ async function yukle(o, is, hesap, anahtar) {
     // Aynı Buffer hesabındaki öteki işin yüklediği dosya ortaktır: video platform başına yeniden indirilmez.
     const ortak = (await isOku(o)).find((i) => i.v === is.v && i.org === hesap.org && i.sha === meta.sha256 && i.medya && i.hazir);
     const { id, hazir } = ortak ? { id: ortak.medya, hazir: true } : await videoyuVer(anahtar, hesap.org, await paylasAdresi(o.env, is.v), `${is.v}.mp4`);
-    const medya = { medya: id, hazir, org: hesap.org, sha: meta.sha256 };
+    const medya = { medya: id, hazir, org: hesap.org, sha: meta.sha256, verildi: Date.now() };
     Object.assign(is, medya);
     await guncelle(o, is.id, medya);
+    if (!hazir) return seyrek(is.verildi); // yükleme 20 saniye bekledi: hemen sormak bir istek harcar, yanıt aynı olurdu
   }
   if (!is.hazir) {
     try {
-      if (!(await videoHazirMi(anahtar, hesap.org, is.medya))) return { sonra: Date.now() + DAKIKA };
+      if (!(await videoHazirMi(anahtar, hesap.org, is.medya))) {
+        if (Date.now() - (is.verildi || 0) <= SUSKUN_MS) return seyrek(is.verildi);
+        throw new YuklemeHatasi("Buffer videoyu iki saatte işleyemedi");
+      }
     } catch (h) {
       if (h instanceof YuklemeHatasi && !h.anahtar && !h.bekle) await guncelle(o, is.id, { medya: null }); // okunamayan dosya yeniden yüklenir
       throw h;
@@ -219,7 +252,7 @@ async function sor(is, anahtar) {
   if (g.status === "error") throw new YuklemeHatasi(g.error?.message || "platform videoyu kabul etmedi", { red: true });
   // Gönderi hâlâ Buffer'da: yeniden kurulursa video iki kez çıkardı, "Yeniden Dene" yalnız durumunu sorar.
   if (Date.now() - is.ts > SUSKUN_MS) return { durum: "hata", suskun: true, hata: "Buffer iki saattir yayınlamadı, hesabın sırası Buffer'da durdurulmuş olabilir" };
-  return {};
+  return seyrek(is.ts);
 }
 
 /** YouTube kanalının geçerli jetonu: ana kanalınki botun kendi izninden, ek kanalınki kayıtlı izninden. */
@@ -256,13 +289,13 @@ async function kanalAdimi(o, is, hesap) {
   if (v.red) throw new YuklemeHatasi(`YouTube videoyu geri çevirdi (${v.red})`, { red: true });
   if (!v.islendi && Date.now() - is.ts < SUSKUN_MS) return {}; // kapak işlenen videoya takılır
   if (v.gizlilik !== "public") return Date.now() - is.ts < SUSKUN_MS ? {} : { durum: "hata", suskun: true, hata: "video kanalda gizli kaldı, YouTube Studio'dan bak" };
-  return { durum: "yayinda", link: await kanaldaBitir(o.env, token, is.gonderi, is.v, meta || {}), bitti: Date.now() };
+  return { durum: "yayinda", ...(await kanaldaBitir(o.env, token, is.gonderi, is.v, meta || {})), bitti: Date.now() };
 }
 
 /** Telegram kanalı ya da grubu. Telegram gideni sordurmaz: yanıtı kaybolan gönderi kendiliğinden yinelenmez (yolda), Mert bakıp karar verir. */
 async function telegramAdimi(o, is, hesap) {
   if (is.ts > Date.now() + DAKIKA) return { sonra: is.ts }; // Buffer gibi ileri saate bırakılamaz
-  const [meta, isler, { hesaplar }] = await Promise.all([paylasMeta(o.env, is.v), isOku(o), hesapOku(o)]);
+  const [meta, isler, { hesaplar }] = await Promise.all([paylasMeta(o.env, is.v), isHepsi(o, is.v), hesapOku(o)]);
   if (!meta) throw new YuklemeHatasi(KOPYA_YOK, { kalici: true });
   const k = await ytKaydi(o, meta);
   // İngilizce sürümün ve Mert'in kendi videosunun adresi, yüklendiği kanaldadır.
@@ -300,6 +333,8 @@ async function adim(o, is) {
     return is.durum === "planli" ? await yukle(o, is, hesap, anahtar) : await sor(is, anahtar);
   } catch (h) {
     await hataYaz(o.env, h); // yalnız kod hatası deftere girer, hesabın ve ağın sorunu Mert'in kartında görünür
+    // Dolan istek hakkı videonun kusuru değildir, deneme sayılmaz: hak aylıksa yenilenmesi günler sürer, sıradaki videolar düşerdi.
+    if (h.kota) return { hata: hataYazisi(h), sonra: Date.now() + Math.max(h.bekle * 1000, 2 * DAKIKA), kota: h.bekle };
     const kuruldu = is.durum === "gonderildi" && !h.red; // durumu okunamadı ama gönderi duruyor: yeniden kurulursa video iki kez çıkar
     if (kuruldu && h.yok) return { durum: "iptal" };
     const deneme = is.deneme + 1;
@@ -316,18 +351,32 @@ export async function sosyalIlerlet(o) {
   const simdi = Date.now();
   const hazir = (i) => (i.sonra || 0) <= simdi && (i.kilit || 0) < simdi - KILIT_MS && ((i.durum === "planli" && i.ts <= simdi + ONCE_MS) || (i.durum === "gonderildi" && i.ts <= simdi - DAKIKA));
   const adaylar = (await isOku(o)).filter(hazir).sort((a, b) => a.ts - b.ts).slice(0, TUR_ISI);
+  let dolan = 0;
   for (const aday of adaylar) {
     const is = (await isOku(o)).find((i) => i.id === aday.id);
     if (!is || !hazir(is)) continue;
     await guncelle(o, is.id, { kilit: Date.now() });
-    const sonuc = await adim(o, { ...is });
+    const { kota = 0, ...sonuc } = await adim(o, { ...is });
+    dolan = Math.max(dolan, kota);
     const eski = is.durum;
     const yeni = await guncelle(o, is.id, { ...sonuc, kilit: 0 });
     if (!yeni) continue;
     if (yeni.durum === "hata") await hataBildir(o, yeni);
     if (yeni.durum !== eski) await kartGonder(o, is.v);
   }
+  if (dolan >= KOTA_HABERI_SN) await kotaBildir(o, dolan);
   return adaylar.length;
+}
+
+/** Buffer'ın günlük ya da aylık istek hakkı doldu: yüklemeler saatlerce ya da günlerce bekler. Hak yenilenene kadar bir kez haber verilir. */
+async function kotaBildir(o, sn) {
+  if (await o.env.CHAT_MEMORY.get("sosyal_kota")) return;
+  await o.env.CHAT_MEMORY.put("sosyal_kota", "1", { expirationTtl: Math.ceil(sn) });
+  await ciz(
+    { ...o, messageId: null },
+    ["⏳ <b>BUFFER'IN İSTEK HAKKI DOLDU</b>", `Buffer'dan giden videolar (TikTok, Instagram) bekliyor, hak yenilenince kendiliğinden gider: <b>${gunluSaat(Date.now() + sn * 1000)}</b>`, "Hiçbir video düşmedi, yapman gereken bir şey yok."],
+    [[dugme("📲 Sosyal Medya", "+/sosyal")]]
+  );
 }
 
 // ───────── Kart ─────────
@@ -335,14 +384,14 @@ const DURUM_YAZISI = {
   bekler: (i, olcum, meta) => (meta?.youtube ? "🔔 YouTube'da yayınlanınca gider" : "🔔 Şimdi Paylaş dersen gider"),
   planli: (i) => (i.ts > Date.now() ? `🗓 ${gunluSaat(i.ts)}` : i.hata ? `⏳ yeniden denenecek (${e(kisa(i.hata, 80))})` : "⏳ yükleniyor"),
   gonderildi: (i) => (i.ts > Date.now() ? `🗓 ${gunluSaat(i.ts)}` : "⏳ yayınlanıyor"),
-  yayinda: (i, olcum) => `✅ yayında${olcum ? ` • 👁 ${Math.round(olcum.izlenme).toLocaleString("tr-TR")}` : ""}`,
+  yayinda: (i, olcum) => `✅ yayında${olcum ? ` • 👁 ${Math.round(olcum.izlenme).toLocaleString("tr-TR")}` : ""}${i.eksik ? ` • ${i.eksik} eklenemedi` : ""}`,
   hata: (i) => `⚠️ ${e(kisa(i.hata || "yüklenemedi", 160))}`,
-  iptal: () => "⚪ paylaşılmadı",
+  iptal: (i) => (i.dolu ? "⚪ hesabın sırası dolu, bu video girmedi" : "⚪ paylaşılmadı"),
 };
 
 /** Bir videonun bütün hesaplardaki durumu ve yapılabilecekler. */
 async function videoKarti(o, v, not) {
-  const [meta, isler, { hesaplar }, olcum] = await Promise.all([paylasMeta(o.env, v), isOku(o), hesapOku(o), olcumOku(o)]);
+  const [meta, isler, { hesaplar }, olcum] = await Promise.all([paylasMeta(o.env, v), isHepsi(o, v), hesapOku(o), olcumOku(o)]);
   const satirlar = hesaplari(hesaplar, meta).map((h) => ({ h, i: isler.find((x) => x.v === v && x.h === h.id) })).filter(({ h, i }) => i || (!engeli(h) && diliUyar(h, meta)));
   const var_ = (...d) => satirlar.some(({ i }) => i && d.includes(i.durum));
   const alabilir = meta?.baslik ? satirlar.filter(({ h, i }) => !engeli(h) && diliUyar(h, meta) && (!i || ["bekler", "iptal"].includes(i.durum) || (i.durum === "planli" && i.ts > Date.now()))) : [];

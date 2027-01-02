@@ -8,7 +8,7 @@
 import { ciz, dugme, e, gun } from "./panel.js";
 import { paylasListe, paylasMeta, SAKLA_SN } from "./paylas.js";
 import { hesapAdi } from "./sosyal_platform.js";
-import { acikMi, diliUyar, hesapOku, hesapYaz, isOku, isYaz, vakti } from "./sosyal_yayin.js";
+import { acikMi, diliUyar, hesapOku, hesapYaz, isHepsi, isYaz, vakti } from "./sosyal_yayin.js";
 import { bosSaatler, gunluSaat, takvimSaatleri } from "./takvim.js";
 
 const SAATLER = [12, 15, 21, 18, 9]; // yeni videonun çıktığı takvim saatine denk gelmeyen ilki
@@ -26,13 +26,13 @@ export async function eskiVideolar(o, h, isler, ts = Date.now()) {
 /** Sıradaki eski video için iş açar. Döner: açıldıysa ya da bugünün sırası doluysa true, video kalmadıysa false. */
 async function siradakiniAc(o, h, hemen = false) {
   const dolu = (isler) => isler.some((i) => i.h === h.id && (["planli", "gonderildi"].includes(i.durum) || i.dolgu >= gun(Date.now()) || (i.durum === "hata" && i.anahtar)));
-  const isler = await isOku(o);
+  const isler = await isHepsi(o);
   if (dolu(isler)) return true;
   const saatler = await takvimSaatleri(o);
   const ts = h.plan ? vakti(h, isler) : hemen ? Date.now() : bosSaatler([SAATLER.find((s) => !saatler.includes(s)) ?? SAATLER[0]], [], 1)[0];
   const [v] = await eskiVideolar(o, h, isler, ts);
   if (!v) return false;
-  const guncel = await isOku(o); // videolar okunurken yeni video sıraya girmiş olabilir
+  const guncel = await isHepsi(o); // videolar okunurken yeni video sıraya girmiş olabilir
   if (!dolu(guncel) && !guncel.some((i) => i.v === v && i.h === h.id)) await isYaz(o, [...guncel, { id: `${v}.${h.id}`, v, h: h.id, durum: "planli", ts, deneme: 0, dolgu: gun(ts) }]);
   return true;
 }
@@ -51,10 +51,10 @@ export async function dolguAyarla(o, id, ac) {
   if (!ac) {
     // Platforma ulaşmış olabilecek iş durur: kaydı silinirse aynı video ikinci kez seçilirdi.
     const gitmedi = (i) => i.h === id && i.dolgu && i.durum === "planli" && !i.kuruluyor && !i.oturum && !i.kilit;
-    await isYaz(o, (await isOku(o)).filter((i) => !gitmedi(i)));
+    await isYaz(o, (await isHepsi(o)).filter((i) => !gitmedi(i)));
     return "⏹ Eski videolar durduruldu. Yeni biten videolar gitmeyi sürdürür.";
   }
-  if (acikMi(h) && (await eskiVideolar(o, h, await isOku(o))).length) {
+  if (acikMi(h) && (await eskiVideolar(o, h, await isHepsi(o))).length) {
     await siradakiniAc(o, h, true);
     return "⏪ Başladı, eski videolar günde bir tane yüklenecek.";
   }

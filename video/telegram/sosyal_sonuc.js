@@ -10,7 +10,7 @@ import { ANA, baglanti, ciz, dugme, e, kisa } from "./panel.js";
 import { paylasMeta } from "./paylas.js";
 import { paylasilanlar, sayi, toplam } from "./sosyal_karne.js";
 import { hesapAdi, PLATFORMLAR } from "./sosyal_platform.js";
-import { hesapOku, isOku, kanalOturumu, olcumOku } from "./sosyal_yayin.js";
+import { hesapOku, isHepsi, kanalOturumu, olcumOku } from "./sosyal_yayin.js";
 import { kanalOlcumleri } from "./sosyal_youtube.js";
 
 const TAZE_MS = 3600000;
@@ -21,7 +21,7 @@ const cevir = (m) => ({ izlenme: m.views ?? m.impressions ?? m.reach ?? 0, begen
 
 /** Kaynağından okunan ölçümler. Okunamayan hesabın eski sayıları kalır. */
 async function olc(o) {
-  const [{ baglantilar, hesaplar }, isler, eski] = await Promise.all([hesapOku(o), isOku(o), olcumOku(o)]);
+  const [{ baglantilar, hesaplar }, isler, eski] = await Promise.all([hesapOku(o), isHepsi(o), olcumOku(o)]);
   const yayinda = isler.filter((i) => i.durum === "yayinda" && i.gonderi);
   const yeni = { ...eski.isler };
   await Promise.all(
@@ -48,7 +48,7 @@ const olcumYaz = async (o, kayit) => (await o.env.CHAT_MEMORY.put("sosyal_olcum"
  */
 export async function gunlukSonuc(o) {
   const kayit = await olc(o);
-  const [{ hesaplar }, isler, kapali] = await Promise.all([hesapOku(o), isOku(o), o.a.kvGet(o.env, "karne_kapali")]);
+  const [{ hesaplar }, isler, kapali] = await Promise.all([hesapOku(o), isHepsi(o), o.a.kvGet(o.env, "karne_kapali")]);
   const haber = {}, liste = [];
   for (const h of hesaplar) {
     const videolar = isler.filter((i) => i.h === h.id && kayit.isler[i.id]).map((i) => ({ id: i.id, v: i.v, link: i.link, ts: i.bitti, ...kayit.isler[i.id] }));
@@ -79,7 +79,7 @@ export async function gunlukSonuc(o) {
 export async function sonucEkrani(o) {
   let olcum = await olcumOku(o);
   if (Date.now() - olcum.ts > TAZE_MS) olcum = await olcumYaz(o, await olc(o));
-  const [{ hesaplar }, isler] = await Promise.all([hesapOku(o), isOku(o)]);
+  const [{ hesaplar }, isler] = await Promise.all([hesapOku(o), isHepsi(o)]);
   const son = paylasilanlar(isler, PENCERE_MS);
   const olculen = son.filter((i) => olcum.isler[i.id]).sort((a, b) => olcum.isler[b.id].izlenme - olcum.isler[a.id].izlenme);
   const enIyi = await Promise.all(olculen.filter((i) => olcum.isler[i.id].izlenme > 0).slice(0, 3).map(async (i) => ({ i, h: hesaplar.find((x) => x.id === i.h), meta: await paylasMeta(o.env, i.v) })));

@@ -80,19 +80,22 @@ export async function kanalaYukle(env, token, id, meta, govde, oturum, kaydet) {
   return (await r.json()).id;
 }
 
-/** Yayına çıkan videonun kapağı ve ilk yorumu. İkisi de videonun önüne geçmez: takılamazsa video yayında kalır. */
+/** Yayına çıkan videonun kapağı ve ilk yorumu. İkisi de videonun önüne geçmez: takılamazsa video yayında kalır, eksik alanında adı yazar. */
 export async function kanaldaBitir(env, token, video, id, meta) {
+  const eksik = [];
   const jpg = await kapakResmi(env, id);
-  if (jpg) await fetch(`${YUKLEME}thumbnails/set?videoId=${video}`, { method: "POST", signal: AbortSignal.timeout(20000), headers: { Authorization: `Bearer ${token}`, "Content-Type": "image/jpeg" }, body: jpg }).catch(() => null);
+  const kapak = jpg && (await fetch(`${YUKLEME}thumbnails/set?videoId=${video}`, { method: "POST", signal: AbortSignal.timeout(20000), headers: { Authorization: `Bearer ${token}`, "Content-Type": "image/jpeg" }, body: jpg }).catch(() => null));
+  if (jpg && !kapak?.ok) eksik.push("kapak");
   if (meta.ilk_yorum) {
-    await fetch(`${API}commentThreads?part=snippet`, {
+    const yorum = await fetch(`${API}commentThreads?part=snippet`, {
       method: "POST",
       signal: AbortSignal.timeout(9000),
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ snippet: { videoId: video, topLevelComment: { snippet: { textOriginal: meta.ilk_yorum } } } }),
     }).catch(() => null);
+    if (!yorum?.ok) eksik.push("ilk yorum");
   }
-  return izlemeAdresi(video, meta.dikey && meta.sure <= 180 ? "short" : "video");
+  return { link: izlemeAdresi(video, meta.dikey && meta.sure <= 180 ? "short" : "video"), eksik: eksik.join(" ve ") };
 }
 
 /** Videonun kanaldaki durumu: null silinmiş, yoksa { gizlilik, islendi, red }. */
@@ -103,9 +106,15 @@ export async function kanaldaSor(token, video) {
   return v ? { gizlilik: v.status?.privacyStatus, islendi: v.processingDetails?.processingStatus !== "processing", red: v.status?.rejectionReason || v.status?.failureReason || "" } : null;
 }
 
-/** Kanaldaki videoların ölçümleri: { video: { views, reactions, comments } } (buffer.js gonderiOlcumleri ile aynı adlar). */
+/** Kanaldaki videoların ölçümleri: { video: { views, reactions, comments } } (buffer.js gonderiOlcumleri ile aynı adlar). YouTube bir istekte 50 video verir. */
 export async function kanalOlcumleri(token, videolar) {
-  const r = await fetch(`${API}videos?part=statistics&id=${videolar.slice(-50).join(",")}`, { signal: AbortSignal.timeout(9000), headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) throw await hatasi(r);
-  return Object.fromEntries(((await r.json()).items || []).map((v) => [v.id, { views: Number(v.statistics?.viewCount || 0), reactions: Number(v.statistics?.likeCount || 0), comments: Number(v.statistics?.commentCount || 0) }]));
+  const ellilik = Array.from({ length: Math.ceil(videolar.length / 50) }, (_, n) => videolar.slice(n * 50, (n + 1) * 50));
+  const gelen = await Promise.all(
+    ellilik.map(async (elli) => {
+      const r = await fetch(`${API}videos?part=statistics&id=${elli.join(",")}`, { signal: AbortSignal.timeout(9000), headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw await hatasi(r);
+      return (await r.json()).items || [];
+    })
+  );
+  return Object.fromEntries(gelen.flat().map((v) => [v.id, { views: Number(v.statistics?.viewCount || 0), reactions: Number(v.statistics?.likeCount || 0), comments: Number(v.statistics?.commentCount || 0) }]));
 }
