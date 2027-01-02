@@ -2998,3 +2998,16 @@ def test_hayvan_heykeli_insan_sanilmaz():
     assert d._biblosuz("The boy holds the cat. The cat statue gleams.", kedi) == "The boy holds the figurine. The figurine gleams."
     assert d.k._yapma(kedi) and not d.k.canli_hayvan(kedi) and not d.k._yapma("A jade green parrot with a red beak.") and not d.k._yapma("A stone marten with a white throat.")
     assert not any(t == "kisi" for t, s, _ in d.sahne_sorulari(bas, "The boy stands beside the statue of a king. Medium wide shot.", ""))          # insan heykeli karıştırır
+
+
+def test_ana_gorselde_paltonun_dugme_duzeni_sorulur():
+    """15:00 videosu (2 Ocak): metin tek sıra derken ana görsel çift sıra düğmeli çizildi, palto sahneden sahneye değişti."""
+    bas = "A 28-year-old man, short dark hair, wearing a single-breasted brick red wool coat with a high collar, dark denim trousers. A narrow stone street."
+    soru = ("cikan", d.DUGME, False)
+    assert soru in d.ana_sorulari(bas)
+    onarim = d.onarim_metni(bas, soru)
+    assert "man's single-breasted brick red wool coat" not in onarim and "brick red wool coat: the coat is single-breasted" in onarim and "same face" in onarim
+    assert "man's long grey overcoat: the coat is single-breasted" in d.onarim_metni("An old man, wearing a long single-breasted grey overcoat, black boots. A pier.", soru)
+    assert soru in d.ana_sorulari("An old man, wearing a long single-breasted grey overcoat, black boots. A pier.")
+    # Düğmesi yazılmayan giyside ve yalnız ikinci kişinin paltosunda kahramana sorulmaz
+    assert not any(x[1] == d.DUGME for x in d.ana_sorulari("A man, wearing a yellow raincoat. A harbor.") + d.ana_sorulari("A man, wearing a grey shirt. Second character: the father, a man in a single-breasted navy coat. A harbor."))

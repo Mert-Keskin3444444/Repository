@@ -1451,6 +1451,16 @@ def _cikan_sorusu(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str 
             for x in k.cikardigi(kisi, oteki, ozel) if re.fullmatch(rf"{k._BASLIK_ADI}|(?:over|rain)?coat|jacket|parka", x, re.I)]
 
 
+# Metin "single-breasted" derken gerçek fotoğraf modeli ana görselde paltoyu çift sıra düğmeli çizdi; ilk sahne metne uyup tek sıra, öteki ikisi görsele uyup
+# çift sıra çıktı (edlce93w, 2 Ocak 15:00). Çift sıra düğmeli beş kareye "evet" 0,82-0,97, tek sıra
+# düğmeli sekiz kareye 0,11-0,47, koyu bir paltoya 0,59; "Is the coat double-breasted?" tek sıraya 0,68'e kadar "evet" dedi
+DUGME = "Does the coat have two parallel rows of buttons down the front?"
+
+
+def _dugme_sorusu(bas: str) -> list[tuple[str, str | int, bool]]:
+    return [("cikan", DUGME, False)] if re.search(r"\bsingle-breasted\b[^.;,]*\b(?:over|great|top)?coat\b", _tarifi(bas), re.I) else []
+
+
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
@@ -1464,7 +1474,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
         s.append(("tur", TUR.format(("an " if tur[0] in "aeio" or re.match(r"u(?!ni)", tur) else "a ") + tur), True))
-    return s + _uzuv_sorusu(bas) + _bacak_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
+    return s + _uzuv_sorusu(bas) + _bacak_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _dugme_sorusu(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
 
 
 _KAP = r"(?:pouch|bag|satchel|backpack|rucksack|sack|purse|wallet|box|case|tin|chest|crate|basket|bottle|jar|vial|flask|phial|tube|envelope|package|packet|parcel|bundle|casket|canister|pendant|locket)"
@@ -2075,6 +2085,10 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
                     "Remove the third arm that hangs down at the side of the body.")
     elif tur == "tek" and (x := re.search(rf"\b({_SAC})s on the ", ne)):
         ne_olsun = f"The {ad} has exactly one {x[1]}. Remove the extra {x[1]}."
+    elif ne == DUGME:
+        palto = re.search(r"\bsingle-breasted\b[^.;,]*?\b((?:over|great|top)?coat)\b", _tarifi(bas), re.I)
+        ne_olsun = (f"Change the buttons of the {ad}'s {k.giysi_sozu(_tarifi(bas).replace('single-breasted ', ''), palto[1]) if palto else 'coat'}: "
+                    "the coat is single-breasted, closed by one single vertical row of buttons down the middle of the chest. Remove the second row of buttons.")
     elif tur == "ters" and re.search(r"\b(?:gloves|mittens)\?$", ne) and (biz := _gorunum(_tarifi(bas)).get("ust")) and (onun := _gorunum(ikinci).get("ust")):
         # "Remove the white gloves from the restorer" iki kişinin de eldivenini çıkardı; herkes giysisiyle anılınca yalnız kadınınki çıktı
         kim, esya = re.match(r"Is the (\w+) wearing (.+)\?", ne).groups()
