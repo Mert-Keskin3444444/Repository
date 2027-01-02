@@ -789,6 +789,25 @@ test("kahramanı hayvan olan filmin ekibi kareye girer; renk, giysi ve mahmuzla 
   bak("A surgeon of fifty, a man with silver hair, wearing a white coat", [hasta, hemsire], { "The dancers do not see him. Wide shot, all three of them whole in the frame.": "23", "Three dancers bow to him. Wide shot, all three of them whole in the frame.": "", "The nurse laughs.": "3" });
 });
 
+test("ana eşya ve yan hayvan hiç adıyla anılmasa da bir kareye girer: boru, yazma kitap, tahta at, panda (denetimin 229. turu)", () => {
+  const ADAM = "An old man in his 70s, grey beard, wearing a brown apron", bak = (ad, tarif, sahneler) => { const e = anaNesne({ ad, tarif }, ADAM, "", Object.keys(sahneler)); for (const [x, v] of Object.entries(sahneler)) assert.equal(e.geciyor(x), v, x); };
+  bak("the alphorn", "a three-metre curved wooden instrument with a wide bell", { "The horn is longer than the hut.": true, "He climbs the path.": false });
+  bak("the manuscript", "a thick hand-written volume with a cracked leather cover", { "Four paw prints cross the Gospel of Matthew.": true, "He bends over the page.": true, "He pours the milk.": false });
+  bak("the wooden horse", "a knee-high carved toy with red wheels", { "He opens the belly with a small knife.": true, "He sweeps the floor.": false });
+  bak("the daisy petals", "tiny white petals with yellow centers", { "A single small daisy petal rests on the cloth.": true, "He kneads the dough.": false });
+  // Hiçbir eş ad da yoksa: elle tutulduğu sahne, yoksa son sahne; yitip gittiyse, kahraman hayvansa ya da ışıksa hiçbiri. "Ana nesne yok" kusuru yine sorulur.
+  const filmi = (sahneler, ek = {}) => paketDogrula(paket(undefined, { ikinci: null, ucuncu: null, kurgu: {}, karakter: ADAM, dunya: "A small wooden workshop with a long bench, warm lamp light. The bench lies on the left, the door stands on the right", nesne: { ad: "the astrolabe", tarif: "a round brass plate with engraved rings and a thin pointer" }, sahneler: sahneler.map((prompt, i) => ({ olay: `Yaşlı adam işini sürdürür ${i}.`, seslendirme: "Bir şey oldu.", yer: "", prompt })), ...ek }), 3, TARZLAR.sinematik, "yaşlı adam").sahneler.map((x) => (/Key object:/.test(x.prompt) ? 1 : 0)).join("");
+  const S = ["He walks to the bench, shoulders low. Medium shot.", "He puts it down between the two cups. Medium shot.", "He smiles at the door, shoulders loose. Medium shot."], T = [S[0], "He wipes his forehead with a cloth. Medium shot.", S[2]];
+  assert.equal(filmi(S), "010"); assert.equal(filmi(T), "001");
+  assert.equal(filmi([S[0], T[1], "He looks at his palms, empty-handed, and laughs. Medium shot."]), "000");
+  assert.equal(filmi(T, { karakter: "A large grey seal with dark spots and long whiskers" }), "000");
+  assert.equal(filmi(T, { nesne: { ad: "the golden light", tarif: "a warm golden light with soft drifting edges" } }), "000");
+  const COCUK = "A boy of eight with curly black hair, wearing a red sweater and blue jeans", panda = { ad: "the panda", tarif: "a small round panda with black ears, black eye patches and white fur" };
+  const yan = (x) => yanKisiler({ ikinci: panda }, COCUK, ["He opens his bag at the bench.", x]).ikinci.geciyor(x);
+  for (const x of ["The lunch has grown two black ears.", "It eats the last dumpling.", "Something follows them down the stairs."]) assert.ok(yan(x), x);
+  for (const x of ["He waits for the bus.", "It lies on the bench."]) assert.ok(!yan(x), x);
+});
+
 test("ana eşya hiçbir sahnede adıyla anılmıyorsa eş adı tanınır; kişide ya da mekânda geçen ad ve başka eşya sayılmaz (denetimin isteği, 2 Ocak)", () => {
   const ADAM = "An old man in his 70s, grey beard, wearing a brown apron", bak = (ad, tarif, sahneler, dunya = "") => { const e = anaNesne({ ad, tarif }, ADAM, "", Object.keys(sahneler), [], dunya); for (const [x, v] of Object.entries(sahneler)) assert.equal(e.geciyor(x), v, x); };
   bak("the medallion", "a round bronze medallion with a worn eagle", { "He lifts the small disc to the light.": true, "He polishes the disc with a cloth.": true, "He opens the door.": false });
