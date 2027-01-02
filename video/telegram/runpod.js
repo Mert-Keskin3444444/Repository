@@ -58,7 +58,7 @@ const podBicimi = (p) => ({
   memoryInGb: p.gpu?.memory,
   containerDiskInGb: p.disk,
   volumeInGb: p.mounts?.persistent?.size,
-  machine: { gpuDisplayName: String(p.gpu?.id || "").replace(/^NVIDIA (?:GeForce )?/, "") },
+  machine: { gpuDisplayName: String(p.gpu?.id || (p.cpu ? "CPU" : "")).replace(/^NVIDIA (?:GeForce )?/, "") },
   runtime: p.runtime && { uptimeInSeconds: p.runtime.uptime, gpus: (p.runtime.gpus || []).map((g) => ({ gpuUtilPercent: g.util, memoryUtilPercent: g.memoryUtil })) },
 });
 
@@ -82,6 +82,10 @@ export async function runpodHesap(env, ayrinti = false) {
 }
 
 export const podListesi = (env) => runpodHesap(env);
+
+// Hesapta Mert'in başka projelerinin podları da durabilir (2 Ocak: yeni projesi 7/24 açık). Bot onları saymaz, alarm vermez, kapatmaz; açıklar diye üretimi de durdurmaz.
+const BIZIM_POD = /^(?:mert|reymantis|deneme|kalite|test)/i;
+export const baskaProje = (p) => !BIZIM_POD.test(String(p?.name || ""));
 
 /** bosYok: şu an boş makine yok, pod kesin açılmadı. belirsiz: açılmış olabilir, ikinci istek gönderilmez. */
 export async function yeniPodOlustur(env, ad = "mert-engine-h100-auto") {

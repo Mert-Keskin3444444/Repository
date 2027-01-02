@@ -33,7 +33,7 @@ import { cizmedenTuslari } from "./cizmeden.js";
 import { SURUMLER } from "./sosyal_platform.js";
 import { GROQ, modelDurumu } from "./model.js";
 import { bostaSn, sureAdi } from "./kapanma.js";
-import { KART_SAAT } from "./runpod.js";
+import { baskaProje, KART_SAAT } from "./runpod.js";
 import { yetkiliTuslar } from "./yetki.js";
 import { kendiRaporu, RAPOR_GUN, raporSatirlari } from "./kendi_rapor.js";
 
@@ -276,8 +276,9 @@ export function onHesap(gecmis, is) {
 export async function hesap(o) {
   const h = await o.a.runpodHesap(o.env, true).catch(() => null);
   if (!h) return null;
-  // acik: ücret yazan podlar. uretim: bunların kuyruğu üretenleri (deneme podu üretmez).
-  return { ...h, acik: h.pods.filter((p) => p.desiredStatus === "RUNNING"), uretim: await o.a.uretimPodlari(o.env, h.pods) };
+  // acik: botun sorumlu olduğu, ücret yazan podlar (başka projeninki sayılmaz). uretim: bunların kuyruğu üretenleri (deneme podu üretmez).
+  const uretim = await o.a.uretimPodlari(o.env, h.pods);
+  return { ...h, acik: h.pods.filter((p) => p.desiredStatus === "RUNNING" && (uretim.includes(p) || !baskaProje(p))), uretim };
 }
 
 export async function yt(token, yol, init = {}) {
@@ -377,7 +378,8 @@ async function anaEkran(o) {
 export async function podEkrani(o, baslik = "") {
   const h = await hesap(o);
   if (!h) return ciz(o, [baslik && e(baslik), "🖥 <b>RunPod yanıt vermiyor</b>", "Pod durumu okunamadı, birazdan yenile."], [[dugme("🔄 Yenile", "/podlar"), ANA]]);
-  const s = [baslik ? `${e(baslik)}\n` : null, `🖥 <b>PODLAR</b>  •  ${h.acik.length}/${h.pods.length} açık  •  ${para(h.bakiye)}`];
+  const bizim = h.pods.filter((p) => h.acik.includes(p) || !baskaProje(p));
+  const s = [baslik ? `${e(baslik)}\n` : null, `🖥 <b>PODLAR</b>  •  ${h.acik.length}/${bizim.length} açık  •  ${para(h.bakiye)}`];
   for (const p of h.pods) {
     const r = p.runtime;
     const g = r?.gpus?.[0];
@@ -386,14 +388,15 @@ export async function podEkrani(o, baslik = "") {
       "",
       `${acik ? "🟢" : "⚪"} <b>${e(p.name)}</b> <code>${e(p.id)}</code>`,
       `${e(p.machine?.gpuDisplayName || "GPU")} • ${para(p.costPerHr)}/sa${acik ? (r ? ` • ${sureYaz(Number(r.uptimeInSeconds || 0) / 3600)} açık` : " • açılıyor") : ""}`,
+      bizim.includes(p) ? null : "Başka projenin podu: bot onu kapatmaz, saymaz. RunPod sitesinden yönetilir.",
       g ? `GPU ${cubuk(Number(g.gpuUtilPercent || 0) / 100, 8)} %${g.gpuUtilPercent || 0} • VRAM %${g.memoryUtilPercent || 0}` : null
     );
   }
-  if (!h.pods.length) s.push("", "Kayıtlı pod yok. Üretim başlatınca kendiliğinden açılır, iş bitince kapanır.");
+  if (!bizim.length) s.push("", "Kayıtlı üretim podu yok. Üretim başlatınca kendiliğinden açılır, iş bitince kapanır.");
   await ciz(o, s, [
-    ...h.pods.map((p) => (p.desiredStatus === "RUNNING" ? [dugme(`🛑 Kapat: ${kisa(p.name, 28)}`, `/kapat ${p.id}`, "danger")] : [dugme(`🟢 Aç: ${kisa(p.name, 28)}`, `/ac ${p.id}`)])),
+    ...bizim.map((p) => (p.desiredStatus === "RUNNING" ? [dugme(`🛑 Kapat: ${kisa(p.name, 28)}`, `/kapat ${p.id}`, "danger")] : [dugme(`🟢 Aç: ${kisa(p.name, 28)}`, `/ac ${p.id}`)])),
     [dugme("🎥 Video Motoru", "/video_durum"), dugme("🔗 Pod Videoları", "/link")],
-    [dugme("➕ Yeni Pod", "/yeni_pod"), h.pods.length ? dugme("🗑 Pod Sil", "/sil_liste") : dugme("💸 GPU Fiyatları", "/gpulist")],
+    [dugme("➕ Yeni Pod", "/yeni_pod"), bizim.length ? dugme("🗑 Pod Sil", "/sil_liste") : dugme("💸 GPU Fiyatları", "/gpulist")],
     h.acik.length > 1 ? [dugme("🛑 Hepsini Kapat", "/hepsinikapat", "danger")] : null,
     [dugme("🔄 Yenile", "/podlar"), ANA],
   ]);
