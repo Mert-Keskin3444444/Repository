@@ -1725,3 +1725,99 @@ def test_cocuga_uzatan_mimardir():
     usta = "Third character: the stonemason, a muscular man of forty with a shaved head, wearing a leather apron and loose trousers."
     son = cizilir(f"{bas} {mimar} The old architect lifts a hand. He bends over the plan. ||| {bas} {mimar} {usta} He holds the compass out to the boy. The stonemason nods. ||| {bas} {mimar} He runs to the gate. The architect smiles.").split(" ||| ")
     assert "The architect holds the compass out to the boy" in son[1] and "The architect runs" not in son[2], son
+
+
+_VIKING = ("A boy of nine, sunburned nose, sandy hair, wearing a brown linen tunic, a rope belt, and bare feet. The deck of a Viking longship, a striped sail, and rows of round shields.",
+           "Second character: the helmsman, a huge man of fifty with a braided grey beard, wearing a wolfskin cloak and leather trousers.", "Second character: the raven, a large glossy black raven.",
+           "Key object: the horn, a curved drinking horn with a silver rim.")
+
+
+def test_boynuzu_uzatilan_dumencidir():
+    """"holds it up to him. He drinks it empty and wipes his beard" (183-185. tur, 2 Ocak): içen dümencidir, sahnede adı geçmeyince çizilmiyor, sakal çocuğa kalıyordu."""
+    bas, dumenci, kuzgun, boynuz = _VIKING
+    ilk = f"{bas} {dumenci} {boynuz} The horn slides across the deck, and the boy dives after it. The helmsman catches him by the belt."
+    son = cizilir(f"{ilk} ||| {bas} {kuzgun} {boynuz} The boy fills the horn with rain and holds it up to him. He drinks it empty and wipes his beard. The raven flies ahead.").split(" ||| ")[1]
+    assert "holds it up to the helmsman. The helmsman drinks it empty" in son and "character: the helmsman, a huge man" in son, son
+    # bir önceki sahnede yoksa kimin olduğu belli değildir; kız uzatınca "him" zaten çocuktan başkası olabilir
+    son = cizilir(f"{bas} {boynuz} The boy polishes the horn with his sleeve. ||| {bas} {kuzgun} {boynuz} The boy fills the horn with rain and holds it up to him. The raven flies ahead. ||| {bas} {dumenci} The helmsman sleeps.").split(" ||| ")[1]
+    assert "the helmsman" not in son, son
+
+
+def test_mizragini_indiren_askerdir():
+    """"He eats out of the spoon, closes his eyes, and lowers his pike" (kulübede saklanan prens, 2 Ocak): mızrak yalnız askerin tarifinde var."""
+    bas = "A prince of nineteen, soft face, light brown curls, wearing a torn white silk shirt, dark green trousers, and brown shoes. A peasant's cottage in 1640, a low hearth, and hanging onions."
+    koylu = "Second character: the peasant, a wiry woman of sixty with no front teeth, wearing a grey headcloth and a mended skirt."
+    asker = "Third character: the soldier, a young man with a dented helmet and a long wooden pike."
+    ilk = f"{bas} {koylu} {asker} The peasant throws her shawl over the prince's curls. The soldier sniffs the pot, not the face."
+    son = cizilir(f"{ilk} ||| {bas} {koylu} {asker} He eats out of the spoon, closes his eyes, and lowers his pike. The peasant pushes him out.").split(" ||| ")[1]
+    assert "The soldier eats out of the spoon" in son, son
+    for olay in ("He eats out of the spoon, closes his eyes, and lowers his head.", "He eats out of the spoon and wipes his curls."):
+        son = cizilir(f"{ilk} ||| {bas} {koylu} {asker} {olay} The peasant pushes the soldier out.").split(" ||| ")[1]
+        assert olay in son, son
+
+
+_PARCALI_ESYA = [          # 183-185. tur (2 Ocak): film, sahne, çizilmesi gereken söz
+    ("the oar, a long ash oar with a split blade", "He lays the oar across his knees.", "He winds wet cord around the blade, turn after turn.", "around the blade of the oar"),
+    ("the drum, a battered regimental drum with a torn skin", "He drags the drum out from under a sheet.", "He lays his palm on the torn skin.", "the torn skin of the drum"),
+    ("the bell, a green bronze bell as big as a barrel", "He kneels beside the bell.", "He pushes a beam under the rim. The bronze groans and rises.", "under the rim of the bell. The bell groans"),
+    ("the quilt, a half-finished patchwork quilt made of old shirts", "He spreads the quilt over his knees.", "The blue square finds its place in the middle.", "The blue square of the quilt finds"),
+    ("the blade, a long curved steel blade without a handle", "He pulls the blade out of the fire.", "He plunges the steel into the trough.", "plunges the blade into"),
+    ("the baby shoe, a tiny white knitted baby shoe with a blue ribbon", "He threads the ribbon through the baby shoe.", "The bow comes apart. He starts over, slower.", "The bow of the baby shoe comes apart"),
+    ("the lantern, a heavy brass hand lantern with red glass", "He takes the lantern from the hook.", "He stands at the railing and swings the red light from side to side.", "swings the lantern from side"),
+]
+
+
+@pytest.mark.parametrize("tarif, ilk, olay, beklenen", _PARCALI_ESYA)
+def test_parcasi_anilan_esya_karededir(tarif, ilk, olay, beklenen):
+    bas = "A man in his fifties, calloused hands, thick grey hair, wearing a green flannel shirt, worn jeans, and brown boots. A small shed by a lake, curved wooden ribs, and a narrow bench."
+    son = cizilir(f"{bas} Key object: {tarif}. {ilk} ||| {bas} {olay} ||| {bas} He sits down and smiles at the lake.").split(" ||| ")[1]
+    assert beklenen in son and "Key object:" in son, son
+
+
+def test_notu_tasiyan_corap_piyano_degildir():
+    """"He pulls out a child's sock, grey with dust. Inside it lies a folded note" (piyano onarımcısı, 2 Ocak): not çorabın içindedir. Çorabın sahibi çocuk karede değildir, kişi sorusu düşmez."""
+    bas = "A man in his sixties, thin white hair, round glasses, wearing a beige dust coat, a checked shirt, dark trousers, and brown shoes. A piano repair shop, hanging felt strips, and a workbench of tiny hammers."
+    piyano = "Key object: the piano, a black upright piano with its front panel removed."
+    olay = "He pulls out a child's sock, grey with dust. Inside it lies a folded note."
+    son = cizilir(f"{bas} {piyano} He reaches into the piano up to his elbow and feels around. ||| {bas} {olay}").split(" ||| ")[1]
+    assert "Inside the piano" not in son, son
+    from otonom_denetci import _baskasi
+    assert not _baskasi(bas, olay, "")
+
+
+def test_ogretmen_sinifin_sahibidir():
+    """"The teacher looks at him over her glasses" (1905'te köy okulu, 2 Ocak): okuldaki yaşlı kadın kahramandır, başka öğretmen sanılınca kişi sorusu düşüyordu."""
+    bas = "A woman of seventy, upright, white hair pinned up, sharp blue eyes, wearing a high-necked black dress, a lace collar, and black shoes. A provincial schoolroom in 1905, wooden benches, and an iron stove."
+    cocuk = "Second character: the chimney sweep, a skinny boy of eleven black with soot, wearing a torn jacket and a cap."
+    son = cizilir(f"{bas} {cocuk} The sweep climbs out of the pipe and freezes. The teacher looks at him over her glasses. ||| {bas} {cocuk} She bends down and guides his fingers.").split(" ||| ")[0]
+    assert "The woman looks at him" in son, son
+
+
+def test_kosedeki_iki_uzun_kulak_katirindir():
+    """"Around the corner, two long ears" (Fes sokaklarında katır, 2 Ocak): kulağın sahibi yazmayınca köşeden insan kulağı çıkıyordu."""
+    bas = "A man in his forties, blond stubble, wearing a brown leather jacket, khaki trousers, and desert boots. A stone alley in the old city of Fez, mosaic fountains, and stacks of dyed hides."
+    katir = "Second character: the mule, a grey mule loaded with yellow hides."
+    son = cizilir(f"{bas} {katir} The mule pushes through the alley. The man runs after it. ||| {bas} The man stops and listens. Around the corner, two long ears. ||| {bas} {katir} The mule drinks at the fountain.").split(" ||| ")
+    assert "Around the corner, the mule's two long ears" in son[1] and "character: the mule, a grey mule" in son[1], son[1]
+    son = cizilir(f"{bas} {katir} The mule pushes through the alley. The man runs after it. ||| {bas} The man puts on a mask with two long ears. ||| {bas} {katir} The mule drinks.").split(" ||| ")[1]
+    assert "the mule" not in son, son
+
+
+def test_sekerden_kusun_kanadi_ve_bakmadigi_konuklar():
+    """"One wing cools too fast and cracks", "the crooked wing faces him, not the guests" (şekerci, 2 Ocak): kanat canlı kuşun değil şekerinkidir; anılan konuklar çizilmez."""
+    bas = "A man in his thirties, thick black eyebrows, wearing a white chef's jacket, a striped apron, grey trousers, and black clogs. A dessert kitchen, copper pans, and a marble counter dusted with sugar."
+    kus = "Key object: the sugar bird, a small golden spun-sugar bird with open wings."
+    son = cizilir(f"{bas} He blows into a glowing lump of sugar. ||| {bas} One wing cools too fast and cracks. He warms the break over the flame. ||| {bas} {kus} He sets the bird on the cake. He turns the plate so that the crooked wing faces him, not the guests.").split(" ||| ")
+    assert "One wing of the sugar bird cools" in son[1] and kus in son[1], son[1]
+    assert "guests" not in son[2] and "the crooked wing faces him." in son[2], son[2]
+
+
+def test_uc_parmakla_mizika_calar():
+    """"She plays with three fingers" (peronda yaşlı asker, 2 Ocak): ne çaldığı yazmayınca elleri boş çiziliyordu. "One piece is missing" haritanın parçasıdır."""
+    bas = "An old woman of seventy, cropped grey hair, wearing a long brown army coat, a wool scarf, and patched brown boots. A railway platform in 1919, a wooden waiting hut, and a water pump."
+    mizika = "Key object: the harmonica, a dented tin harmonica."
+    son = cizilir(f"{bas} {mizika} She sits down on her bundle and takes out the harmonica. ||| {bas} She plays with three fingers. ||| {bas} She puts her hand on her heart.").split(" ||| ")[1]
+    assert "She plays the harmonica with three fingers" in son, son
+    harita = "Key object: the map, a torn sea map with a burned corner."
+    son = cizilir(f"{bas} {harita} She spreads the map on her knees. ||| {bas} One piece is missing, no bigger than a fingernail. ||| {bas} She sets the piece in place.").split(" ||| ")
+    assert "One piece of the map is missing" in son[1] and "sets the piece of the map in place" in son[2], son

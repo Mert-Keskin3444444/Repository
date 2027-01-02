@@ -2610,7 +2610,8 @@ def _tarifteki_beden(metin: str) -> str:
 # "A paper crane", "a plush dog", "a porcelain cat": metin "a real living dog photographed in nature, covered in fur" istiyordu (29 Aralık)
 _METAL_RENGI = r"(?!-|\s+(?:blue|gr[ae]y|red|brown|gold|golden|green|black|white|orange|turkey|gobbler|pheasant)\b)"           # "an iron grey horse", "a big bronze turkey" gerçek hayvandır
 _YAPMA = re.compile(r"\b(?:(?:paper|origami|cardboard|papier[- ]m[aâ]ch[eé]|wooden|carved|whittled|ceramic|glass(?!\s+frog)|crystal|plush|stuffed|knitted|crocheted|woollen|felt|cloth|rag|patchwork|"
-                    r"clay|terracotta|tin|lego|plastic|rubber|balloon|teddy|rocking|gummy|gingerbread|sock|toy(?!\s+(?:poodle|terrier|spaniel|fox|schnauzer|breed)))\b(?!-)|"
+                    r"clay|terracotta|tin|lego|plastic|rubber|balloon|teddy|rocking|gummy|gingerbread|sock|(?:spun[- ])?sugar(?!\s+glider)|marzipan|caramel|candy|dough|butter|chocolate(?!\s+(?:lab|labrador|retriever|poodle|dachshund|point|brown|colou?red))|"
+                    r"(?:ice|sand|snow)(?=\s+(?:swan|eagle|dragon|horse|bird|dolphin|lion|turtle|unicorn)\b)|toy(?!\s+(?:poodle|terrier|spaniel|fox|schnauzer|breed)))\b(?!-)|"
                     rf"(?:porcelain|bronze|brass|copper|iron|steel|metal|marble)\b{_METAL_RENGI})", re.I)
 
 
@@ -2622,7 +2623,7 @@ def _yapma(kahraman: str) -> bool:
     ne = re.match(r"the\s[^,]+,\s+(an?\s[^,.]*)", kahraman, re.I)
     # "the swan, a life-sized swan carved from clear ice" (buz heykelcisi, 1 Ocak): canlı kuğu sanılıyordu
     if (m := re.search(r"^[^,.]*?\b(?:carved|sculpted|chisell?ed|folded|mou?lded|woven|sewn|made)\s+(?:entirely\s+|completely\s+)?(?:from|out\s+of|of)\s+(?:[a-z]+\s+){0,2}?(?:ice|snow|stone|wood|marble|paper|clay|straw|"
-                       r"glass|metal|wire|cloth|soap|wax|sugar|chocolate|bronze|sand)\b", ne[1] if ne else kahraman, re.I)) and not re.search(r"\b(?:with|wearing|and|on|in)\b", m[0], re.I):
+                       r"glass|metal|wire|cloth|soap|wax|sugar|chocolate|bronze|sand|napkins?|towels?|leaf|leaves|foil|banknotes?|marzipan|dough|butter)\b", ne[1] if ne else kahraman, re.I)) and not re.search(r"\b(?:with|wearing|and|on|in)\b", m[0], re.I):
         return bool((_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", m[0].lower())))
     return any(_YAPMA_INSAN.search(obek) or _YAPMA.search(obek) and (_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", obek.lower())) and not _hayvanci(obek)
                for obek in (_ad_obegi(kahraman), *([_ad_obegi(ne[1])] if ne else [])))

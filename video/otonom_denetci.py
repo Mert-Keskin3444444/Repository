@@ -550,7 +550,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A nomad camp on the Anatolian plateau" (halı dokuyan kız, 2 Ocak): obanın adıdır, filmin bütün kişi ve el soruları düşüyordu
     bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop)\b)", "old ", x, flags=re.I) for x in (bas, ozel))
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
-    ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|sketch|signature|letter|name|shoes?|coat|dress|mittens?|"
+    ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|sketch|signature|letter|name|shoes?|socks?|slippers?|boots?|backpack|schoolbag|blanket|marbles?|handprints?|footprints?|tooth|coat|dress|mittens?|"
                   r"bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
     # "the boy answers for every one of them in a different voice" (köy okulu, 2 Ocak): kendi sesidir
     ozel = re.sub(r"\bin\s+(?:an?|his|her|its|the\s+same)\s+(?:[\w-]+,?\s+){0,3}voice\b", "aloud", ozel, flags=re.I)
