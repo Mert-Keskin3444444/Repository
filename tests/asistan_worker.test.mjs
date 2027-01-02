@@ -7,7 +7,7 @@ import { asistanZamanlayici, istenenSahneler, kimliksiz, kodlu, soylenenSira, ya
 import { VIDEO_AYAR } from "../video/telegram/ayar.js";
 import { BILGI } from "../video/telegram/bilgi_defteri.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
-import { degistiren, runpodTaklit } from "./runpod_taklit.mjs";
+import { degistiren, podAcan, runpodTaklit } from "./runpod_taklit.mjs";
 import { izleyiciSorusu } from "../video/telegram/izleyici.js";
 import { ORNEK_SOZLER } from "../video/telegram/soz_defteri.js";
 
@@ -200,6 +200,24 @@ test("video üretilirken sorulan \"bitti mi la\" yapay zekâya gitmeden kayıtta
   const bos = kur({ yanitlar: ["Neyi soruyorsun?"] });
   await bos.yaz("bitti mi la");
   assert.ok(bos.kayit.ai.length > 0);
+});
+
+test("ayar ve emir sözü yapay zekâya gitmeden yapılır, para harcatan iş düğmesini bekler", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1")] } });
+  await b.yaz("müzik olmasın artık");
+  assert.match(b.metinler(), /Müzik: 🔇 Müziksiz/);
+  await b.yaz("otopilotu akşam 9 a al");
+  assert.match(b.metinler(), /21:00[\s\S]*Dokunmadan yapmam/);
+  await b.yaz("kuyruğu boşalt");
+  assert.match(b.metinler(), /1 işin tamamı silinecek/);
+  assert.equal(b.kuyruk().length, 1, "düğmeye basılmadan silinmez");
+  assert.equal(b.kayit.ai.length, 0);
+  for (const soz of ["hadi başla", "motoru çalıştır", "kuyruğu üret", "otopilotu aç"]) { // pod açacak iş yalnız düğme çıkarır, açan Mert'in dokunuşudur
+    const p = kur({ kv: { uret_kuyruk: [is("a1")] } });
+    await p.yaz(soz);
+    assert.match(p.metinler(), /Dokunmadan yapmam/, soz);
+    assert.equal(p.kayit.runpod.filter(podAcan).length, 0, soz);
+  }
 });
 
 test("üretilen iş değiştirilemez", async () => {
