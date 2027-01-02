@@ -26,6 +26,20 @@ function vazgecti(x, [son = ""]) {
   return vaz && l.some((s) => RISKLI_YAPMA.test(s)) ? "Tamam, dokunmuyorum." : "";
 }
 
+// "İptal et", "dur", "videoyu durdur": ne olduğu söylenmez, o an süren iş kayıttan bulunur. "Vazgeçtim" süren üretimi durdurmaz, yalnız yazılanı ve az önce ekleneni anlatır.
+const IPTAL_EK = "hadi|tamam|ya+|sen|hemen|simdi|lutfen|abi|kanka|yok|hayir|artik|neyse|bunu|onu|sunu|bu|o";
+const IPTAL = new RegExp(`^(?:(?:${IPTAL_EK}) )*(?:(?:(?:videoyu|videoyu yapmayi|uretmeyi|yapmayi|yazmayi|senaryoyu|isi|islemi) )?(?:iptal(?: et(?:sene|elim)?)?|durdur(?:sana|alim)?)|dur(?:sana)?|videoyu (?:birak|kes|yapma|uretme)|(vazgec(?:tim|tik)?))(?: (?:${IPTAL_EK}|dur|iptal(?: et)?))*$`);
+function iptal(d, x, son) {
+  const m = IPTAL.exec(x), yazilan = m && d.taslaklar?.findLast((t) => t.yaziliyor);
+  if (!m) return null;
+  if (yazilan) return { isler: [{ is: "kuyruk_sil", id: yazilan.v.kimlik }] };
+  const eklenen = /kuyru|yeni video/iu.test(son[0] || "") && d.kuyruk.findLast((k) => !(d.u && String(d.u.id) === String(k.id)));
+  if (eklenen) return { isler: [{ is: "kuyruk_sil", id: String(eklenen.id) }] };
+  if (d.u && !m[1]) return { isler: [{ is: "pod_kapat", id: d.h?.uretim?.[0]?.id || "" }] };
+  if (m[1] && !son.length) return null; // neden vazgeçtiği belli değil
+  return { yanit: son.length ? "Tamam, vazgeçtik." : "Şu an süren bir iş yok, durduracak bir şey bulamadım." };
+}
+
 // ───────── Hangi video ─────────
 const SON_VIDEO = /\b(?:en )?son(?:uncu)? (?:cikan |biten |yuklenen |yukledigi\w+ |attigi\w+ |yaptigi\w+ |uretilen )?video(?!lar)/;
 // "Son videodan önceki", "son video hariç", "son video kalsın": son video söyleniyor ama iş onun değil. "Son videonun altındaki yazı" yine onundur.
@@ -48,8 +62,9 @@ function konusulan(d, l) {
   }
   return null;
 }
+export const konusulanVideo = (d, gecmis, simdi = Date.now()) => konusulan(d, notlar(gecmis, SAAT, simdi));
 /** Az önce bir video konuşuldu, yazıldı ya da bot bir şey sordu mu: "müzik olmasın" o zaman onu anlatıyor olabilir. */
-export const sozBaglami = (d, gecmis, simdi = Date.now()) => Boolean(konusulan(d, notlar(gecmis, SAAT, simdi))) || notlar(gecmis, ON_DK, simdi).slice(0, 2).some((n) => /\?|kuyru|yeni video|senaryo|yaz[ıi]l[ıi]yor/iu.test(n));
+export const sozBaglami = (d, gecmis, simdi = Date.now()) => Boolean(konusulanVideo(d, gecmis, simdi)) || notlar(gecmis, ON_DK, simdi).slice(0, 2).some((n) => /\?|kuyru|yeni video|senaryo|yaz[ıi]l[ıi]yor/iu.test(n));
 const sonBiten = (d) => d.gecmis.find((k) => !["hata", "silindi"].includes(k.durum)), yuklu = (k) => Boolean(k.videoId) && k.durum !== "silindi"; // "silindi": YouTube'dan elle silinmiş
 /** İşin videosu: söz "son video" diyorsa o; videoyu hiç tarif etmiyorsa az önce konuşulan, yoksa aynı durumdakilerin en yenisi. */
 export function hangiVideo(d, v, metin, gecmis = [], simdi = Date.now()) {
@@ -102,6 +117,8 @@ export function isSozu(d, metin, gecmis = [], simdi = Date.now()) {
   if (!x || x.length > 160) return null;
   const vaz = vazgecti(x, son);
   if (vaz) return { yanit: vaz };
+  const kesilen = iptal(d, x, son);
+  if (kesilen) return kesilen;
   const once = konusulan(d, notlar(gecmis, SAAT, simdi)); // "bu video", "sesi kıs": ancak az önce biten bir video konuşulduysa bellidir, yoksa kuyruktakini de anlatabilir
   // Az önce kuyruğa video eklendiyse "son videoyu sil" onu anlatıyor olabilir: YouTube demediyse söz her zamanki yoldan gider.
   const yeniEklendi = son.slice(0, 2).some((n) => /kuyru|yeni video|yaz[ıi]l[ıi]yor/iu.test(n)) && !/youtube|yayindaki|yuklenen/.test(x);

@@ -35,8 +35,9 @@ import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
 import { ayarSozu } from "./ayar_sozu.js";
 import { dilekle, dilekNotu, dilekSozu } from "./dilek.js";
 import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, ONAY_BEKLER, raporIstegi, sozBaglami } from "./is_sozu.js";
+import { selamsiz } from "./selam_sozu.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
-import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu } from "./gun_sorusu.js";
+import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu, tamSoru } from "./gun_sorusu.js";
 import { hatirlatmaKomutu, hatirlatmaParcasi } from "./hatirlat_sozu.js";
 import { hesapCevabi } from "./hesap_sozu.js";
 import { kodDevami, kodIstek, kodTuru, kodYazisi, tehlikeliyiSoyle } from "./kod_sozu.js";
@@ -800,7 +801,14 @@ const ISLER = {
   otopilot: {
     ne: "HER GÜN ya da ARALIKSIZ kendiliğinden üretir (deger: Mert'in saat, gün, adet ve para sözü aynen, ör. \"günde 5 video, en çok 3 dolar\"); bir kerelik üretim seri_uretim'dir",
     hazirla: async (o, v, d) => {
-      const x = metindenAyar(v.deger);
+      const x = metindenAyar(v.deger), acik = v.acikken && (await oku(o, "otopilot", null));
+      if (v.acikken && !acik?.acik) return { hata: "Otopilot kapalı. Günlerini /otopilot ekranından seçebilirsin." }; // "pazar günü üretme" kapalı otopilotu açtırmasın
+      if (v.haric) { // yalnız hafta içi çalışan otopilota "cuma üretme" denince hafta sonu açılmasın
+        const simdiki = acik.gunler || "1234567";
+        x.gunler = simdiki.replace(new RegExp(`[${v.haric}]`, "g"), "");
+        if (x.gunler === simdiki) return { hata: "Otopilot o gün zaten üretmiyor." };
+        if (!x.gunler) return { hata: "Otopilot yalnız o gün üretiyor. Durdurmak için \"otopilotu kapat\" yaz." };
+      }
       return { metin: `✈️ Otopilot: ${await ayarMetni(o, x, d.gecmis)}`, komut: `/otopilot ac ${komutKodu(x)}`.trim(), onay: "✈️ Otopilotu Aç" };
     },
   },
@@ -1361,13 +1369,14 @@ export async function asistanYanitla(o, yazi) {
     const guncel = await oku(o, anahtar, [...gecmis, soz]);
     await yaz(o, anahtar, [...guncel, { role: "model", parts: [{ text: not }], yanit: basla }].slice(-10)).catch(() => {});
   };
-  const hatirlat = env.YETKI ? "" : hatirlatmaKomutu(metin, gecmis.findLast((m) => m.role === "user")?.parts?.[0]?.text), kestirme = hatirlat || (await kisaYol(o, metin, gecmis));
+  const [selami, oz] = env.YETKI ? ["", metin] : selamsiz(metin); // "günaydın yüklendi mi": kodun okuduğu söz selamsız hâlidir, yapay zekâ bütününü görür
+  const hatirlat = env.YETKI ? "" : hatirlatmaKomutu(oz, gecmis.findLast((m) => m.role === "user")?.parts?.[0]?.text), kestirme = hatirlat || (await kisaYol(o, oz, gecmis));
   if (kestirme) {
     await a.runCommand(kestirme, env, o.chatId, null);
     await sohbeteYaz(hatirlat.includes(" kur ") ? `(hatırlatma yazıldı: ${kestirme.slice(17)})` : `(ekran açıldı: ${kestirme})`);
     return true;
   }
-  const hesabi = dilekle(hesapCevabi(metin) || tarihCevabi(metin) || "", dilegi);
+  const hesabi = dilekle(hesapCevabi(oz) || tarihCevabi(oz) || "", dilegi);
   if (hesabi) {
     await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: hesabi });
     await sohbeteYaz(hesabi);
@@ -1407,11 +1416,11 @@ export async function asistanYanitla(o, yazi) {
   // Aynı söze ikinci kez takılmasın: benzer sözün dersi, eski mesajlardan önce gelir. Son iki mesaj ve yazının kendisi dersten önemlidir.
   const acikMetin = yaziyiAc(metin) || metin; // model çözemezse ekran "kyrk" değil "kuyruk" diye aranır
   // Üçü de yalnız bu mesaj için eklenir, önemlisi önce: önündeki video, kendi sözünden öğrenilen ders, söz defterindeki benzerler.
-  const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), gunluk = env.YETKI || izleyen ? "" : gunSorusu(metin) || (d.u && !env.YANITLANAN ? ciplakSoru(metin) : "");
+  const izleyen = env.YETKI || VIDEO_EMRI.test(metin) ? null : izleyiciSorusu(metin), tam = tamSoru(oz, Boolean(env.YANITLANAN) || sozBaglami(d, gecmis)), gunluk = env.YETKI || izleyen ? "" : gunSorusu(tam) || (d.u && !env.YANITLANAN ? ciplakSoru(oz) : "");
   const tur_ = turleri(metin); let bildigi = env.YETKI || izleyen || gunluk || (VIDEO_EMRI.test(metin) && !tur_.cok) ? [] : bilgileri(metin, ogrendi.bilgiler).filter((x) => x.puan >= KESIN || !disFiyat(metin));
   const acEmri = /(?<![a-zA-ZÀ-ɏ])(?:aç(?![ıi][klş])|göster|getir|gör[eü])/iu.test(metin), ekranAcar = (deger) => acEmri || benzerSozler(metin).some((x) => x.puan > 0.6 && typeof x.karsilik !== "string" && x.karsilik.some((y) => !deger || (y.is === "ekran" && y.deger === deger)));
   const hesapV = { bakiye: d.h?.bakiye || 0, ...((tur_.hesap || tur_.durum || gunluk) && (await hesapVerisi(o, d))) }, kayitta = [...(tur_.durum && !env.YETKI ? durumlar(metin, hesapV) : []), ...(izleyen ? await izleyiciler(o, izleyen) : [])];
-  if (gunluk && !["onay", "baglanti", "yorumlar", "yeniBaslik"].includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, metin, hesapV)));
+  if (gunluk && !["onay", "baglanti", "yorumlar", "yeniBaslik"].includes(gunluk)) kayitta.splice(0, Infinity, ...(await gunCevabi(o, gunluk, tam, hesapV)));
   const cikan = [...kayitta, ...(tur_.hesap && !gunluk && !env.YETKI ? hesaplar(metin, hesapV) : [])];
   // "Pod kapandı mı" söz defterinde pod ekranına da benziyor; sorduğunun yanıtı tek cümledir, ekran ancak "aç, göster" derse açılır.
   const yalnizSoru = !(tur_.durum === "pod" || izleyen ? acEmri : ekranAcar()) && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t] && !(t === "kanal" && izleyen && !izleyen.fikir));
@@ -1420,7 +1429,7 @@ export async function asistanYanitla(o, yazi) {
   // Benzerlikle bulunamayan ya da zayıf bulunan konuyu küçük model seçer. Yanıt gelmezse eldeki kalır.
   const konusuz = env.YETKI || d.kuyruk.some((k) => !k.yayin_ani) ? 0 : konusuzVideolar(metin, yayinOku); // kuyrukta saati yazılmamış video varsa söz onlar için olabilir
   const sonYanit = gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text, kodu = env.YETKI || gunluk || izleyen ? "" : kodTuru(metin) || (kodDevami(metin, sonYanit) ? "devam" : "");
-  const kisaIs = env.YETKI || env.YANITLANAN ? null : isSozu(d, metin, gecmis) || (await duzelme(d, metin, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, metin, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(metin, async () => (await panelAyari(o)).rapor)) || ayarSozu(d, metin, gecmis, ogrendi.dersler);
+  const kisaIs = env.YETKI || env.YANITLANAN ? null : isSozu(d, oz, gecmis) || (await duzelme(d, oz, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, oz, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(oz, async () => (await panelAyari(o)).rapor)) || ayarSozu(d, oz, gecmis, ogrendi.dersler);
   const secilir = !env.YETKI && !kisaIs && !kodu && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
   // Dünyayı soran mesajda ("iPhone kaç para", "maç kaç kaç") aramayı kod yapar: küçük model aramadan fiyat uyduruyordu.
   // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).
@@ -1665,6 +1674,7 @@ export async function asistanYanitla(o, yazi) {
     await yaz(o, "asistan_bekleyen", sira);
     satirlar.push(...uzunlar.map((u) => u.metin), `⏱ ${hemen ? "İlkini şimdi yazıyorum, kalanlar" : "Bunlar"} yaklaşık ${Math.ceil(sira.length / ZAMANLAYICIDA) * 15} dakika içinde sırayla yazılacak; her biri bitince haber veririm.`);
   }
+  if (selami && (hazirYanit || kisaIs) && satirlar[0]) satirlar[0] = `${selami} ${satirlar[0]}`;
   const yanit = dilekle(satirlar.filter(Boolean).join("\n"), dilegi);
   if (yanit) {
     // Tek onay kendi mesajının yerine geçer; birden çoksa "+" ile ötekilerin düğmeleri ekranda kalır.

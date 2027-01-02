@@ -1,7 +1,7 @@
 // Yanıtı kayıtta duran günlük sorular: yapay zekâya sorulmaz, cümleyi kod kurar. Bu sözlere benzeyen iş emri, hikâye ve başka soru buraya düşmez.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu } from "../video/telegram/gun_sorusu.js";
+import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu, tamSoru } from "../video/telegram/gun_sorusu.js";
 import { kurUnut } from "../video/telegram/kur.js";
 
 const SORULAR = {
@@ -13,7 +13,7 @@ const SORULAR = {
   izlenen: ["son video kaç izlendi", "en son video ne kadar izlendi", "son yüklenen video kaç kez izlendi", "son video kaç beğeni aldı"],
   son: ["son video yüklendi mi", "son video yayınlandımı", "son video ne oldu", "en son ne üretildi"],
   bitti: ["video bitti mi la", "üretim bitti mi", "video hazır mı", "video bittimi"],
-  link: ["son videonun linkini at", "son videonun linki ne", "son videonun youtube linkini yollasana"],
+  link: ["son videonun linkini at", "bana videoyu at", "son videoyu göster", "son videoyu izleyeyim", "son videonun linki ne", "son videonun youtube linkini yollasana"],
   onay: ["onay bekleyen var mı", "kaç video onay bekliyor", "onayımı bekleyen video var mı"],
   kusur: ["son videoda ne kusur vardı", "son videoda hata var mı", "son videodaki kusurlar neler"],
   otopilot: ["otopilot açık mı", "otopilot çalışıyo mu hala", "otopilotum ne durumda", "otopilot durdu mu"],
@@ -291,4 +291,15 @@ test("lira sorusu günün kuruyla yanıtlanır; kur okunamazsa sayı uydurulmaz"
     globalThis.fetch = ag;
     kurUnut();
   }
+});
+
+test("yarım soru tam hâline çevrilir; az önce bir şey konuşulduysa, başka bir şey soruluyorsa ya da hikâyeyse olduğu gibi kalır", () => {
+  const YARIM = {
+    "son video yüklendi mi": ["yüklendi mi", "yükledin mi kanka", "video yayınlandı mı", "attın mı"], "son video kaç izlendi": ["kaç izlendi", "kaç kişi izledi ya"], "bugün kaç izlenme geldi": ["bugün kaç izlendi"],
+    "ne durumdayız": ["noldu ya", "ne oldu", "video gelmedi", "hani video", "niye haber vermedin"], "son video ne durumda": ["niye yüklemedin", "videoyu neden atmadın"],
+  }, HER_YERDE = { "bakiye ne zaman biter": ["bakiye bitiyo mu", "para yeter mi"], "pod en son ne zaman açıldı": ["niye kapandı", "pod neden kapandı"], "her şey yolunda mı": ["bot bozuldu galiba", "bozuldun mu", "çalışmıyosun"], "sıradaki video ne": ["kuyrukta neler var", "kaç video sırada", "sırada bekleyen var mı"] };
+  for (const [tam, l] of Object.entries(YARIM)) for (const s of l) assert.deepEqual([tamSoru(s), tamSoru(s, true)], [tam, s], s);
+  for (const [tam, l] of Object.entries(HER_YERDE)) for (const s of l) assert.deepEqual([tamSoru(s), tamSoru(s, true)], [tam, tam], s);
+  for (const tam of [...Object.keys(YARIM), ...Object.keys(HER_YERDE)]) assert.ok(gunSorusu(tam), tam);
+  for (const s of ["bozuk", "çöktü", "para kaldı mı", "gemi yüklendi mi", "adam ne oldu dedi", "kedi bozuldu", "robot bozuldu", "araba çalışmıyor", "ses yok", "kapandı", "kapı niye kapandı", "ışık neden kapandı", "kaç kişi geldi", "dünkü video kaç izlendi", "instagrama yüklendi mi", "niye bozuk yaptın"]) assert.equal(tamSoru(s), s, s);
 });

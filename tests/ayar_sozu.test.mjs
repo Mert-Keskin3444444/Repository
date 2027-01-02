@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ayarSozu } from "../video/telegram/ayar_sozu.js";
+import { ONAY_BEKLER } from "../video/telegram/is_sozu.js";
 import { DEFTER } from "../video/telegram/soz_defteri.js";
 
 const SIMDI = Date.parse("2027-01-06T10:00:00Z");
@@ -71,6 +72,72 @@ test("söz defterindeki işler aynen defterdeki gibi yapılır, Mert'in öğrett
 });
 
 test("tek başına 'önce bana sor' kendiliğinden yayını durdurmaz: ekranı açar, az önce bir şey konuşulduysa ona aittir", () => {
-  const soru = [{ role: "model", parts: [{ text: "Yatay mı olsun, dikey mi?" }], yanit: SIMDI - 60000 }];
+  const soru = [{ role: "model", parts: [{ text: "Yatay mı olsun, dikey mi?" }], ts: SIMDI - 60000 }];
   for (const s of ["önce bana sor", "onay iste", "onayımı al", "önce bana göster"]) { assert.equal(soyle(s), "/yayin_mod", s); assert.equal(soyle(s, soru), "", s); }
+});
+
+test("dizinin yeni bölümü ve ayarları sıfırlama", () => {
+  const dizi = { diziler: [{ id: "z1", ad: "Ada", bolumler: [] }] };
+  for (const s of ["ikinci bölümü yap", "yeni bölüm çek", "dizinin devamını yap", "3 bölümü yapsana"]) { assert.equal(soyle(s, [], dizi), "dizi_bolum", s); assert.equal(soyle(s), "", s); } // dizi yoksa ne istediğini yapay zekâ sorar
+  for (const s of ["ayarları sıfırla", "bütün ayarları varsayılana döndür"]) assert.equal(soyle(s), "/video_ayar", s);
+});
+
+test("onay, yardım ve 'beğenmedim' sözleri: bekleyen video, açılacak ekran ve kusur seçimi", () => {
+  const not = (text) => [{ role: "model", ts: SIMDI - 60000, parts: [{ text }] }], bekleyen = (...l) => ({ gecmis: l.map((videoId, i) => ({ id: `o${i}`, videoId, durum: "onay", baslik: `Film${i}` })) });
+  for (const s of ["onayla", "tamam onayla", "onaylıyorum", "yayınla hadi", "herkese aç"]) {
+    assert.equal(soyle(s), "Onay bekleyen video yok.", s);
+    assert.equal(soyle(s, [], bekleyen("AAAAAAAAAAA")), "yayinla AAAAAAAAAAA", s); // yayın yine düğme bekler
+    assert.equal(soyle(s, [], bekleyen("AAAAAAAAAAA", "BBBBBBBBBBB")), "/onaylar", s); // hangisi olduğu tahmin edilmez
+    for (const soru of ["Kuyruğu boşaltayım mı?", `Son videoyu gizlerim. ${ONAY_BEKLER}`]) assert.equal(soyle(s, not(soru), bekleyen("AAAAAAAAAAA")), "", `${s} | ${soru}`);
+  }
+  assert.equal(soyle("onayla", not('"Film1" videosu hazır'), bekleyen("AAAAAAAAAAA", "BBBBBBBBBBB")), "yayinla BBBBBBBBBBB");
+  const EKRAN = { "/yardim": ["yardım et", "neler yapabilirsin", "ne yapabiliyosun"], "/rehber": ["ne yapcam", "nerden başlayayım"], "/start": ["ana menü", "geri dön", "menüye dön"], "/videolar": ["kanalı göster", "kanalımı aç"] };
+  for (const [e, l] of Object.entries(EKRAN)) for (const s of l) assert.equal(soyle(s), e, s);
+  for (const s of ["beğenmedim", "bu olmamış", "çok kötü", "video berbat", "hiç güzel değil"]) {
+    assert.deepEqual(ayarSozu(d, s, [], [], SIMDI), { yanit: "Neresi olmamış? Aşağıdan seç ya da nesi kötü yaz, düzeltirim.", ekran: "/kusur son" }, s);
+    assert.equal(soyle(s, not("Senaryo hazır, başlatayım mı?")), "", s); // az önceki senaryoyu anlatıyor
+    assert.equal(soyle(s, [], { gecmis: [] }), "", s);
+  }
+  for (const s of ["onayla dedi adam", "kadın onayladı", "yardım eden çocuk", "itfaiyeci yardım et diye bağırır", "asker geri dön dedi", "kötü adam", "çok kötü bir fırtına", "müziği beğenmedim", "hava çok kötü", "ne yapabilirim", "gemi kanalı açar", "kanalın adı ne", "yayınla butonu nerede"]) assert.equal(soyle(s), "", s);
+});
+
+test("görülen kusur 'hata var' demeden de anlaşılır: türü ve sahnesiyle deftere gider, hikâye cümlesi ve konu kusur sanılmaz", () => {
+  const not = (text) => [{ role: "model", ts: SIMDI - 60000, parts: [{ text }] }], KUSUR = {
+    "/kusur son el": ["kolu bozuk çıkmış", "el bozuk", "kolu üç tane çıkmış", "parmakları tuhaf", "altı parmağı var", "köpek iki başlı çıkmış", "eli ceketin içine giriyo"],
+    "/kusur son yuz": ["yüzü kaymış", "yüz bozulmuş sahnede", "gözleri kayık"], "/kusur son gorunum": ["yüzü değişiyo", "kıyafeti değişmiş", "kadın başka biri oluyo"],
+    "/kusur son donuk": ["adam kıpırdamıyo"], "/kusur son karanlik": ["görüntü çok karanlık"], "/kusur son soz_uyusmuyor": ["sahneler uymuyo"],
+    "/kusur son ses": ["sesi kötü", "ses kopuk kopuk", "altyazı yanlış yazmış", "anlatıcı robot gibi"], "/cizmeden v1 muzik": ["müzik sesi bastırıyo", "sahnedeki müzik çok yüksek"],
+    "/kusur son el 2": ["2. sahnede kolu iki tane"], "/kusur son -": ["ışık patlamış", "adamın kafası yamuk"], // türü belli değilse düğmeyle sorulur
+  };
+  for (const [e, l] of Object.entries(KUSUR)) for (const s of l) {
+    assert.equal(soyle(s), e, s);
+    assert.equal(soyle(s, not("Neresi olmamış? Aşağıdan seç ya da nesi kötü yaz, düzeltirim.")), e, s);
+    assert.equal(soyle(s, not("Yeni video senaryosu hazır.")), "", s);
+    assert.equal(soyle(s, [], { gecmis: [] }), "", s);
+  }
+  assert.equal(soyle("kolu bozuk çıkmış", not('"Kedi" videosu yüklendi.')), "/kusur v2 el"); // az önce konuşulan video
+  for (const s of ["düğme çalışmıyo", "kuyrukta süre yanlış yazıyo", "takvim açılmıyo", "saat yanlış yazıyo", "panel bozuk"]) assert.equal(soyle(s), `/kusur ekran ${s}`);
+  for (const s of ["adamın kolu yok", "bir gözü yok", "kedinin kuyruğu yok", "iki kolu olan robot", "yüzü değişen adam", "kötü adam", "bozuk saat", "bozuk ekran", "çok karanlık", "kolu bozuk mu", "neden eli bozuk", "elleri bozuk olan oyuncak bebek", "elma bozuk", "iki basamak var", "gece karanlık", "çocuk kaymış", "sesi kötü olan şarkıcı", "sahne değişiyor", "yazı bozuk çıkıyo", "takvimde video yok", "kadın saati bozuk bulur", "kolunu düzelt", "sesi değiştir"]) assert.equal(soyle(s), "", s);
+  const basla = Date.now();
+  for (const s of ["at el kol bas ".repeat(6) + "zz", "bu son video ".repeat(6) + "zz", "çok ".repeat(20) + "zz"]) assert.equal(soyle(s), "", s);
+  assert.ok(Date.now() - basla < 200, "uzun söz aramayı kilitlemez");
+});
+
+test("otopilotun günleri ve kapak yazısı sözden bulunur, tek günlük istek ve konu cümlesi buraya düşmez", () => {
+  const GUNLER = {
+    "pazartesi, salı, çarşamba, perşembe, cuma, cumartesi": ["pazar günü üretme", "pazar günleri üretme", "otopilot pazar çalışmasın"], "pazartesi, salı, çarşamba, perşembe, cuma": ["hafta sonu video yapma", "sadece hafta içi üret", "pazar ve cumartesi üretme", "otopilot hafta içi çalışsın"],
+    "cumartesi, pazar": ["hafta içi üretme"], "pazar": ["sadece pazar günleri üret"], "her gün": ["her gün üret", "otopilot her gün çalışsın"],
+  };
+  const HARIC = { "pazar günü üretme": "7", "pazar günleri üretme": "7", "otopilot pazar çalışmasın": "7", "hafta sonu video yapma": "67", "pazar ve cumartesi üretme": "67", "hafta içi üretme": "12345" }; // yalnız bu günler düşer, ötekiler nasılsa öyle kalır
+  for (const [g, l] of Object.entries(GUNLER)) for (const s of l) {
+    const [{ haric = "", ...is }] = ayarSozu(d, s, [], [], SIMDI).isler;
+    assert.deepEqual(is, { is: "otopilot", deger: g, acikken: true }, s);
+    assert.equal(haric, HARIC[s] || "", s);
+  }
+  for (const s of ["yarın video üretme", "bugün üretme artık", "pazar günü video yap", "pazar günü kediler videosu yap", "hafta sonu ne var", "cuma günü yayınla", "adam pazar günü çalışmasın", "pazar pazarı videosu yap"]) assert.equal(soyle(s), "", s);
+  for (const s of ["kapağı değiştir", "kapak yazısını değiştir", "son videonun kapağını değiştirsene"]) assert.equal(soyle(s), "/cizmeden v1 kapak", s);
+  assert.equal(soyle("kapağı değiştir", [{ role: "model", ts: SIMDI - 60000, parts: [{ text: '"Kedi" videosu yüklendi.' }] }]), "/cizmeden v2 kapak");
+  assert.equal(soyle("kapağı değiştir", [], { gecmis: [] }), "Kapağı değişecek biten video yok.");
+  assert.equal(soyle("kapak kötü"), "/cizmeden v1 kapak");
+  for (const s of ["sandığın kapağı kötü kokuyor", "kapağı açar", "kapıyı değiştir"]) assert.equal(soyle(s), "", s);
 });
