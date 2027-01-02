@@ -2111,7 +2111,11 @@ def eksik_yan(metin: str) -> str:
             if oburu:
                 c[yer] = olay = f"{olay[:oburu.start(1)]}the {_ad(yanlar[insan[0]])}{olay[oburu.end(1):]}"
             # "The two men sit in the corridor. They look at each other" (taksici ve polis, 1 Ocak): bakışan ikisi sahnededir, arkadaki kadın eklenmez
-            uyan = [a for a in eksik if a in insan and not (n and var[i] and var[i][0] in insan and re.match(r"they\b", olay, re.I)) and (oburu or omuza(a, olay, i) or onun_giysisi(a, olay, i) or onunla(bas, yanlar[a], anlatan(a)) or
+            # "The donkey sits down in the middle of the road. He lands beside it. They look at each other, nose to nose" (Nasreddin Hoca, 2 Ocak): bakışan eşeğidir, berber önceki sahnede kaldı
+            hayvanla = bool(n and len(var[i]) == 1 and hayvan(yanlar[var[i][0]]) and re.match(r"they\b[^.]*\b(?:each\s+other|one\s+another)\b", olay, re.I) and re.search(
+                rf"\bthe\s+(?:[\w-]+\s+){{0,2}}?{re.escape(_ad(yanlar[var[i][0]]))}\b", " ".join(c[ilk:yer]), re.I) and any(
+                re.match(rf"(?:{kendi}|the\s+(?:[\w-]+\s+)?{re.escape(_ad(bas))})\b[^.]*\b(?:it|the\s+(?:[\w-]+\s+)?{re.escape(_ad(yanlar[var[i][0]]))})\b", x, re.I) for x in c[ilk:yer]) and not re.search(r"\bthree\b", " ".join(c[yer:]), re.I))
+            uyan = [a for a in eksik if a in insan and not hayvanla and not (n and var[i] and var[i][0] in insan and re.match(r"they\b", olay, re.I)) and (oburu or omuza(a, olay, i) or onun_giysisi(a, olay, i) or onunla(bas, yanlar[a], anlatan(a)) or
                                                         onunla(bas, yanlar[a], parca(a)) or otekini(a, olay, i) or kollarindan(a, olay, i) or annesiyle(a, olay, i) or ozne_oteki(a, olay, i) or
                                                         ona_bakan(a, olay, i) or ozelligi(a, olay) or kahramana_yapar(a, olay, i) or musteri(a, olay, i))]
             # "They both stare at the hole" (Hititli kâtip ve oğlu, 2 Ocak): iki kişidir; önceki sahnede yalnız babası vardı, kraliçe daha gelmedi
@@ -4358,6 +4362,15 @@ def ilk_gorunen(metin: str) -> str:
                     o[1] or adindan_cinsi(sahneler[0][0]) != o[2].lower() and sum(_insan(t) == 1 and adindan_cinsi(t) == o[2].lower() for t in hepsi.values()) == 1):
                 c[k] = f"{x[:o.start()]}{'The' if not o.start() else 'the'} {_ad(hepsi[orada[0]])}{x[o.end():]}"
                 break
+            # "Between two bins a kid sits with his knees pulled up ... both of them in the frame" (polis atı ve kaçan çocuk, 2 Ocak): filmin tek çocuğudur, tarifi o sahnede yazıyor
+            o = None if m or x in ortak or _YAN_TARIFI.match(x) or re.search(r"\b(?:another|draws?|drawings?|paints?|photographs?|pictures?|portraits?|statues?|like|as)\b", x, re.I) else re.search(
+                r"\ban?\s+(?:(?:small|little|tiny|young|thin|skinny|lone|wet|dirty|frightened|scared)\s+)?(kid|child|boy|girl|lad)\b(?!['’]|\s+(?:with|in|from|who|on|carr\w+|rid\w+)\b)", x)
+            cocuk = [a for a in hepsi if _insan(hepsi[a]) == 1 and adindan_cinsi(hepsi[a]) in ("boy", "girl") and not bebek(hepsi[a])] if o else []
+            if len(cocuk) == 1 and cocuk[0] in var[i] and not any(cocuk[0] in v for v in var[:i]) and adindan_cinsi(sahneler[0][0]) not in ("boy", "girl") and adindan_cinsi(hepsi[cocuk[0]]) in {
+                    "kid": ("boy", "girl"), "child": ("boy", "girl"), "lad": ("boy",)}.get(o[1].lower(), (o[1].lower(),)) and not re.search(rf"\b(?:another|second|other|two)\s+(?:[\w-]+\s+)?(?:{o[1]}|child|children|kids)\b", metin, re.I) and not re.search(
+                    rf"\bthe\s+(?:[\w-]+\s+)?{re.escape(_ad(hepsi[cocuk[0]]))}\b", " ".join(y for y in c if not _YAN_TARIFI.match(y) and y not in ortak), re.I):
+                c[k] = f"{x[:o.start()]}{'The' if not o.start() else 'the'} {_ad(hepsi[cocuk[0]])}{x[o.end():]}"
+                break
             if i + 1 == len(sahneler):
                 continue
             yeni = [a for a in var[i + 1] if not any(a in v for v in var[:i + 1]) and _insan(hepsi[a]) == 1 and not bebek(hepsi[a]) and adindan_cinsi(hepsi[a]) == m[1].lower()] if m and len(var[i]) < 2 else []
@@ -4690,11 +4703,11 @@ def cizilir(metin: str) -> str:
     eski çağın vinci ve iskelesi, caminin kubbesi, "parents" ve "children" diye anılan iki kişi, üçünün birlikte olduğu sahnede anılmayan yan kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu,
     adı geçmeden binilen ya da onarılan eşya, hareketi aynen yapan, orada olmayan birini anan kişi,
     kayıkta geçen filmin dünyası, bezin üstündeki tüy, tahtanın altında kalan bez, "takes them off" ile çıkarılan çizme, "pedals" diye anılan bisiklet, ağacın altında bekleyen, adı yerine görünüşüyle anılan kişi, yapanı yazılmayan iş, sahibi yazılmayan el."""
-    from otonom_edilgen import adi_konan, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, esya_canlanan, etkene, evladin_buyugu, gelen_hayvan, gerceklesmeyen, hayvan_da_kadrajda, kabiyla_anilan, kardesler, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan
+    from otonom_edilgen import adi_konan, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, esya_canlanan, etkene, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan
     from otonom_kim import adsiz_kalan, calgisini_yaz, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
 
     ham = metin
-    for kural in (olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
+    for kural in (hayvan_ebeveyni, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
                   lakabiyla, unvaniyla, isiyle_anilan_hayvan, sifatiyla, cocuk_takmasi, parcasiyla_anilan, kahramanin_takma_adi, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, yasi_cinsi_tutan, once_gelen, adsiz_kalan, sahnede_kalan, cogulun_esi, kafesteki,
                   cogul_gelen, esyayi_es_adiyla, esya_iziyle,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,
