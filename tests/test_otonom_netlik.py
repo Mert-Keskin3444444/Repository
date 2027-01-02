@@ -3147,3 +3147,35 @@ def test_kalkan_ucak_adiyla_yazilir():
     assert "The yellow biplane flies low above the grass, the two of them seated in its open cockpit." in son[1]
     kagit = "A clerk of thirty, brown hair, wearing a white shirt and black shoes. An office. Key object: the paper plane, a small folded white paper plane. The ground falls away. ||| A clerk of thirty. He waits."
     assert k_netlik.kalkan_ucak(kagit) == kagit
+
+
+def test_esyanin_parcasi_esyanin_adini_almaz():
+    """"The page sits on the floor with the pastry crown on his head" (şölendeki uşak, 2 Ocak): hamurdan taç "pie crown" oluyordu."""
+    bas = "A page boy of nine, straight black hair, wearing a green doublet and buckled shoes. A banquet hall."
+    turta = "Key object: the pie, an enormous golden pie with a pastry crown."
+    son = cizilir(f"{bas} {turta} He carries the pie. ||| {bas} He sits on the floor with the pastry crown on his head. ||| {bas} He waits.").split(" ||| ")
+    assert "pie crown" not in son[1] and "pastry crown" in son[1]
+
+
+def test_marti_kisa_adiyla_da_taninir():
+    """"The gull takes its half" (deniz feneri boyacısı, 2 Ocak): martının tarifi sahnede yoktu."""
+    bas = "A lighthouse painter of thirty, sun-bleached hair, wearing white overalls and canvas shoes. A white lighthouse on a cliff."
+    marti = "Second character: the seagull, a large white seagull with a red spot on its beak."
+    son = cizilir(f"{bas} {marti} The seagull lands on the bucket. ||| {bas} He tears the crust in two. The gull takes its half.").split(" ||| ")
+    assert "a large white seagull" in son[1] and "The seagull takes" in son[1]
+
+
+def test_silinen_cam_fenerin_camidir():
+    """"He wipes the soot off the red glass" (demiryolu kulübesi, 2 Ocak): fener ilk karede yoktu; penceresi olan evde silinen cam pencerenindir."""
+    bas = "A man in his forties, short dark hair, wearing a patched brown wool coat and worn black boots."
+    fener = "Key object: the lantern, a red railway signal lantern with a wire handle."
+    for dunya, var in (("A snowbound railway hut, iron rails, and a coal stove.", True), ("A snowbound railway hut with one small window.", False)):
+        son = cizilir(f"{bas} {dunya} He wipes the soot off the red glass with his sleeve. ||| {bas} {dunya} {fener} The wick catches. ||| {bas} {dunya} He waits.").split(" ||| ")
+        assert ("the red glass of the lantern" in son[0] and "Key object:" in son[0]) is var, son[0]
+
+
+def test_avuclanan_kasik_degildir():
+    """"She pours in a spoon of white flakes. ||| She warms it between her palms" (kar küresi ustası, 2 Ocak): ısıtılan kaşık sanılıyordu."""
+    bas = "A snow globe maker of sixty-eight, silver braids, wearing a red knitted vest and felt slippers. A candlelit workshop."
+    son = cizilir(f"{bas} She holds the glass. ||| {bas} She pours in the water and a spoon of white flakes. ||| {bas} She warms it between her palms.").split(" ||| ")
+    assert "spoon" not in son[2]

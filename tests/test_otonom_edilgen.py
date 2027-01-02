@@ -1465,3 +1465,27 @@ def test_ucu_birden_kadrajdaysa_ucuncunun_tarifi_de_yazilir():
             f"{bas} Second character: {tuccar} Third character: {torun} The merchant drinks. Medium wide shot, side view, all three of them whole in the frame. ||| {bas} Second character: {torun} The grandson sleeps. Wide shot, side view.")
     son = ikisi_kadrajda(film).split(" ||| ")
     assert f"Third character: {tuccar}" in son[0] and son[1:] == film.split(" ||| ")[1:]
+
+
+def test_maskenin_altindaki_kendi_yuzudur():
+    """"Underneath is only a tired man" (veba hekimi, 2 Ocak): kareye ikinci bir adam giriyor, kişi soruları susuyordu."""
+    from otonom_edilgen import altindaki_yuz
+
+    assert altindaki_yuz("He lifts off the mask. Underneath is only a tired man. The cat sniffs.") == "He lifts off the mask. Underneath is only his own tired face. The cat sniffs."
+    assert altindaki_yuz("She lifts the veil. Under the veil is an old woman.") == "She lifts the veil. Under the veil is only her own old face."
+    for ayni in ("He lifts the trapdoor. Underneath is a frightened boy.", "He lifts off the mask. ||| Underneath is a tired man."):
+        assert altindaki_yuz(ayni) == ayni
+
+
+def test_kadraj_ucunu_isteyince_onceki_sahnede_tanitilanlar_eklenir():
+    """"Her hammer falls twice ... all three of them whole in the frame" (demirci kız, 2 Ocak): şövalye ile yamağının tarifi o sahnede yoktu."""
+    from otonom_edilgen import ikisi_kadrajda
+
+    bas = "A blacksmith's daughter of twenty-two, brown braid, wearing a leather apron. A smoky forge."
+    sovalye, yamak = "the knight, an arrogant knight of thirty, wearing plate armour.", "the squire, a skinny squire of fourteen, wearing a yellow tunic."
+    k = "Medium wide shot, side view, all three of them whole in the frame."
+    film = f"{bas} Second character: {sovalye} Third character: {yamak} The knight snaps his fingers. {k} ||| {bas} Her hammer falls twice. {k} ||| {bas} Her hammer rests. Wide shot, side view, the whole woman in the frame."
+    son = ikisi_kadrajda(film).split(" ||| ")
+    assert f"Second character: {sovalye} Third character: {yamak} Her hammer falls twice." in son[1] and "character:" not in son[2]
+    tek = f"{bas} Second character: {sovalye} The knight snaps his fingers. {k} ||| {bas} Her hammer falls twice. {k}"
+    assert f"Second character: {sovalye} Her hammer falls twice." in ikisi_kadrajda(tek)

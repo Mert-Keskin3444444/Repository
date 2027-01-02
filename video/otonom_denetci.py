@@ -550,7 +550,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A nomad camp on the Anatolian plateau" (halı dokuyan kız, 2 Ocak): obanın adıdır, filmin bütün kişi ve el soruları düşüyordu
     bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop)\b)", "old ", x, flags=re.I) for x in (bas, ozel))
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
-    ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|sketch|signature|letter|name|shoes?|coat|dress|mittens?|"
+    ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|sketch|signature|letter|name|shoes?|socks?|slippers?|boots?|backpack|schoolbag|blanket|marbles?|handprints?|footprints?|tooth|coat|dress|mittens?|"
                   r"bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
     # "the boy answers for every one of them in a different voice" (köy okulu, 2 Ocak): kendi sesidir
     ozel = re.sub(r"\bin\s+(?:an?|his|her|its|the\s+same)\s+(?:[\w-]+,?\s+){0,3}voice\b", "aloud", ozel, flags=re.I)
@@ -568,6 +568,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A voice calls for help from behind the boxes" (itfaiyeci ve papağan, 2 Ocak)
     ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+){0,2}?voices?\s+(?:\w+ly\s+)?(?:calls?|cries|shouts?|screams?|sings?|whispers?|answers?|laughs?|says?|speaks?|begs?|asks?|hums?|groans?|sobs?)\b[^.;]*?\s(?:from|behind|inside|beyond|outside|somewhere|below|above)\b",
                   "sound comes from", ozel, flags=re.I)
+    # "From the other side, a voice begins to sing" (1914 siperi, 2 Ocak): şarkı söyleyen karede değildir, kişi ve el soruları düşüyordu
+    ozel = re.sub(r"(^|(?<=[.!?]\s))(From|Behind|Beyond|Outside|Somewhere|Far\s+away|In\s+the\s+(?:dark|distance|fog|next\s+room))\b([^.,;!?]*),\s+(?:an?|another)\s+(?:[\w-]+\s+){0,2}?voices?\s+[^.;!?]*", "A distant sound", ozel, flags=re.I)
     # "Children's voices ring up from the street" (terzi nine, 1 Ocak): yalnız duyulur, karede değildir
     ozel = re.sub(r"\b(?:the\s+|some\s+|distant\s+)*(?:children|kids|women|men|people|neighbou?rs|strangers|soldiers|sailors|workers|guests)['’]s?\s+(?:(?:distant|muffled|happy|loud|far-off)\s+)?"
                   r"(?:voices?|laughter|shouts?|cries|singing|songs?|footsteps|screams?|cheers|chatter|applause)\b", "sounds", ozel, flags=re.I)
@@ -588,13 +590,17 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
                   r"lamps?|colou?rs|snow|sparks|embers|neon)\b)", r"\1 shine with ", ozel, flags=re.I)
     # "lines it up with the others on the fence" (pekmez kaynatan nine, 2 Ocak): ötekiler kavanozdur
     ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|drops?|arranges?|piles?|tucks?|pins?|slides?|stores?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,3}?[\w-]+)\s+(?:up\s+|down\s+|back\s+|in\s+)?"
-                  r"(?:with|among|beside|next\s+to|on\s+top\s+of|between|to|behind|under|above))\s+the\s+others?\b", r"\1 it", ozel, flags=re.I)
+                  r"(?:with|among|beside|next\s+to|on\s+top\s+of|between|to|behind|under|above)|\b(?:puts?|places?|sets?|hangs?|lays?|keeps?)\s+(?:it|them)\b[^.;]{0,30}?(?:apart|away)\s+from)\s+the\s+others?\b", r"\1 it", ozel, flags=re.I)
     # "She puts it on the windowsill beside eleven others" (kâğıt turna katlayan hemşire, 2 Ocak): ötekiler turnadır
     ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|pins?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+(?:(?:on|onto|in|into|at)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+,?\s+)?"
                   r"(?:with|among|beside|next\s+to|between|behind|under|above))\s+(?:the|all\s+the|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:a\s+|two\s+|three\s+)?(?:dozen|hundred|thousand)s?(?:\s+of)?|many|\d+)\s+others\b", r"\1 it", ozel, flags=re.I)
     # "The tiny brass ballerina on the music box turns" (2 Ocak): kutunun figürüdür
     ozel = re.sub(r"\bthe\s+(?:[a-z-]+\s+){0,4}?(?:ballerina|dancer|angel|sailor|soldier|knight|horseman|rider|king|queen|prince|princess|sultan|shepherd|saint|mermaid|bride|groom|skater|fisherman|clown|acrobat|goddess|couple|lady|girl|boy|man|woman)\s+on\s+the\s+"
                   r"(?=(?:[\w-]+\s+){0,2}?(?:box|lid|vase|clock|watch|plate|coin|medal|jar|cup|teapot|ring|locket|brooch|carpet|rug|kilim|tapestry|tile|stamp|cover|card|poster|shield|hilt|globe|pendant|bowl|cake|bell|button)\b)", "part of the ", ozel, flags=re.I)
+    # "She slips the glove onto a wooden hand" (eldivenci, 2 Ocak): kalıptır, kişinin eli değil
+    ozel = re.sub(r"\ban?\s+(?:[\w-]+\s+)?(?:wooden|plaster|porcelain|ceramic|marble|plastic|bronze|brass|wax|mannequin['’]s)\s+(?:arm|hand|leg|foot|head|finger)\b", "a display form", ozel, flags=re.I)
+    # "A guard's shadow slides across the wall" (hücredeki dövmeci, 2 Ocak): duvarda yalnız gölge var
+    ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+)?[\w-]+['’]s\s+(?:[\w-]+\s+)?shadow\b", "a shadow", ozel, flags=re.I)
     # "He holds a tiny arm against the shoulder" (kukla ustası, 2 Ocak): kuklanın koludur
     if re.search(r"\b(?:puppets?|puppeteer|dolls?|marionettes?|mannequins?|toys?|toymaker|sculptor|statues?|figurines?|prosthe\w+)\b", bas, re.I):
         ozel = re.sub(r"\ba\s+(?:(?:tiny|small|little|wooden|new|missing|broken|painted|porcelain|plastic|clay|tin|carved|loose)\s+)+(?:arm|hand|leg|foot|head|face|finger)\b", "a small part", ozel, flags=re.I)
@@ -659,7 +665,11 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "Male, mid-30s ..." diye yazılan ya da mesleğiyle anılan adam sahnede "the man" olur; başka biri sanılınca altı sahnede kişi ve el hiç sorulmadı.
     # Çocuk kahramanın sahnesindeki "the man" başkasıdır.
     ilk = (k._cumleler(bas) or [""])[0]
-    if (c := _cinsi(bas)) or (kadin or erkek or re.match(r"(?:fe)?male\b", ilk, re.I)) and not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
+    # "A boy soldier of fourteen ... The boy climbs the ladder" (1914 siperi, 2 Ocak): asker çocuk "the boy" diye anılınca başkası, yanındaki "the old man" ise kendisi sanılıyordu
+    cocuk = re.match(r"An?\s+(?:[\w-]+\s+){0,3}?(boy|girl)\s+(?!of\b|with\b|in\b|and\b|who\b)[a-z]+\b", ilk, re.I)
+    if cocuk:
+        adlar.add(cocuk[1].lower())
+    elif (c := _cinsi(bas)) or (kadin or erkek or re.match(r"(?:fe)?male\b", ilk, re.I)) and not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
         adlar.add(c or ("woman" if kadin and not erkek or re.match("female", ilk, re.I) else "" if kadin and erkek else "man"))
     elif not re.search(r"\b(?:child|kid|teen\w*|toddler|baby|years?[- ]old)\b", ilk, re.I):
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))

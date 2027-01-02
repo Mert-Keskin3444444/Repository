@@ -382,6 +382,8 @@ _CATLAK = r"(?:cracks?|cracking|fractures?|fissures?|splits?)\b"
 _AG = r"(?:spider(?:['’]?s)?[- ]?|cob)web"
 AG = (
     (re.compile(rf"\b{_AG}s?\s+of\s+(?=(?:[\w-]+\s+){{0,2}}{_CATLAK})", re.I), "branching network of "),
+    # "A hairline runs down the side" (çan dökümcüsü, 2 Ocak): saç çizgisi değil çatlak
+    (re.compile(r"\b(an?|the)\s+hairline(?=\s+(?:\w+ly\s+)?(?:runs|spreads|snakes|appears|splits|crosses|creeps|opens|races|zigzags)\b)", re.I), r"\1 thin crack"),
     (re.compile(rf"\b{_AG}(?:bed|bing|[- ]?(?:like|shaped|style|patterned|pattern))?\s+(?=(?:(?:fine|thin|deep|hairline|jagged)\s+)*{_CATLAK})", re.I), "branching "),
     (re.compile(rf"(\b{_CATLAK}[^.;]{{0,60}}?),?\s+like\s+(?:an?\s+|the\s+)?(?:[\w-]+\s+)?{_AG}s?\b", re.I), r"\1"),
     (re.compile(rf"\b{_AG}(?:bed|s)?\s+(?=(?:with|by|in)\s+(?:[\w-]+\s+){{0,2}}{_CATLAK})", re.I), "covered "),
@@ -736,7 +738,8 @@ def tek_kollu(metin: str) -> str:
 
 _KISI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!\bseem)(?<!\bseems)(?<!\bdressed)(?<!\bdisguised)(?<!\bshaped)(?<!\bsomething)(?<!\bcarved)(?<!\bpainted)(?<!\bbuilt)(?<!\bsounds)(?<!\bsound),?\s+(?:just\s+|almost\s+)?like\s+"
                         r"(?:(?:(?:an?|two|three)\s+)?(?:(?:small|little|happy|excited|naughty|old|young|proud|tired|sleepy|lost|frightened|scared|real|five-year-old|drunken|drunk|newborn)\s+){0,2}(?:"
-                        r"boy|girl|child|kid|baby|toddler|schoolboy|schoolgirl|teenager|man|woman|king|queen|prince|princess|soldier|dancer|ballerina|ghost|clown|statue|general|captain|gentleman|lady|hero|father|mother|grandmother|grandfather|scarecrow|puppet|marionette|"
+                        r"policeman|policewoman|guard|sentry|bodyguard|judge|waiter|waitress|butler|servant|doctor|surgeon|nurse|teacher|priest|monk|nun|knight|warrior|samurai|ninja|thief|burglar|detective|conductor|bride|groom|magician|wizard|boxer|"
+                        r"wrestler|gymnast|acrobat|athlete|swimmer|sailor|pirate|hunter|tourist|guest|stranger|sleepwalker|beggar|sultan|emperor|tailor|nobleman|boy|girl|child|kid|baby|toddler|schoolboy|schoolgirl|teenager|man|woman|king|queen|prince|princess|soldier|dancer|ballerina|ghost|clown|statue|general|captain|gentleman|lady|hero|father|mother|grandmother|grandfather|scarecrow|puppet|marionette|"
                         r"children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats|Indians|cowboys|campers|spies|pirates|sailors|strangers|lovers|conspirators|old\s+friends)(?:\s+(?:in|on|at|around|under|by)\s+(?:an?|the)\s+(?:[a-z]+\s+)?[a-z]+(?=\s*[,.;!?])|\s+(?:button|carry|hold|walk|danc|wait|look|listen|read|open|sleep|pray|greet|say|tell|teach|feed|comfort|count|climb|play|cross|hid|search|wash|dress|tuck|sign|conduct|plant|rock|bath)\w*ing\b"
                         r"(?:(?!\s+(?:and|while|as|but|then|until|before|when)\b)[^,.;!?])*)?)\b(?=\s*[,.;!?]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
 
@@ -1341,7 +1344,7 @@ _HAYVAN_ESI = [x.split() for x in ("dog pup puppy hound terrier mutt pooch retri
                                    "goose gander gosling", "duck drake duckling", "aardvark anteater", "puppy dog pup", "kitten cat kitty", 
                                    "foal colt filly horse", "whale calf", "elephant calf pachyderm", "dolphin calf", "seal pup", "deer fawn doe buck stag", "wolf cub pup", "bear cub",
                                    "fox cub pup kit", "lion cub", "tiger cub", "sheep lamb ewe ram", "cow calf bull", "bird chick nestling", "eagle raptor", "pigeon dove", "falcon hawk raptor",
-                                   "parrot macaw cockatoo", "giraffe calf", "hippo calf", "rhino calf", "camel calf", "swan cygnet", "owl owlet", "turtle tortoise hatchling")]
+                                   "parrot macaw cockatoo", "seagull gull", "gull seagull", "giraffe calf", "hippo calf", "rhino calf", "camel calf", "swan cygnet", "owl owlet", "turtle tortoise hatchling")]
 _ISI_OLAN = (r"acrobat|performer|dancer|clown|magician|violinist|pianist|captain|boatman|ship(?:wright|builder)|boatbuilder|craftsman|stonemason|mason|locksmith|goldsmith|silversmith|watchmaker|clockmaker|cobbler|"
              r"shoemaker|woodcarver|carver|sculptor|glassblower|cooper|saddler|gardener|cook|"
              r"fisherman|sailor|farmer|baker|blacksmith|smith|carpenter|tailor|potter|hunter|miner|musician|painter|weaver|beekeeper|shepherd|seamstress|healer|master|maker|builder|artisan|veteran|soldier|nurse|teacher|miller")
@@ -2608,7 +2611,8 @@ def _tarifteki_beden(metin: str) -> str:
 # "A paper crane", "a plush dog", "a porcelain cat": metin "a real living dog photographed in nature, covered in fur" istiyordu (29 Aralık)
 _METAL_RENGI = r"(?!-|\s+(?:blue|gr[ae]y|red|brown|gold|golden|green|black|white|orange|turkey|gobbler|pheasant)\b)"           # "an iron grey horse", "a big bronze turkey" gerçek hayvandır
 _YAPMA = re.compile(r"\b(?:(?:paper|origami|cardboard|papier[- ]m[aâ]ch[eé]|wooden|carved|whittled|ceramic|glass(?!\s+frog)|crystal|plush|stuffed|knitted|crocheted|woollen|felt|cloth|rag|patchwork|"
-                    r"clay|terracotta|tin|lego|plastic|rubber|balloon|teddy|rocking|gummy|gingerbread|sock|toy(?!\s+(?:poodle|terrier|spaniel|fox|schnauzer|breed)))\b(?!-)|"
+                    r"clay|terracotta|tin|lego|plastic|rubber|balloon|teddy|rocking|gummy|gingerbread|sock|(?:spun[- ])?sugar(?!\s+glider)|marzipan|caramel|candy|dough|butter|chocolate(?!\s+(?:lab|labrador|retriever|poodle|dachshund|point|brown|colou?red))|"
+                    r"(?:ice|sand|snow)(?=\s+(?:swan|eagle|dragon|horse|bird|dolphin|lion|turtle|unicorn)\b)|toy(?!\s+(?:poodle|terrier|spaniel|fox|schnauzer|breed)))\b(?!-)|"
                     rf"(?:porcelain|bronze|brass|copper|iron|steel|metal|marble)\b{_METAL_RENGI})", re.I)
 
 
@@ -2620,7 +2624,7 @@ def _yapma(kahraman: str) -> bool:
     ne = re.match(r"the\s[^,]+,\s+(an?\s[^,.]*)", kahraman, re.I)
     # "the swan, a life-sized swan carved from clear ice" (buz heykelcisi, 1 Ocak): canlı kuğu sanılıyordu
     if (m := re.search(r"^[^,.]*?\b(?:carved|sculpted|chisell?ed|folded|mou?lded|woven|sewn|made)\s+(?:entirely\s+|completely\s+)?(?:from|out\s+of|of)\s+(?:[a-z]+\s+){0,2}?(?:ice|snow|stone|wood|marble|paper|clay|straw|"
-                       r"glass|metal|wire|cloth|soap|wax|sugar|chocolate|bronze|sand)\b", ne[1] if ne else kahraman, re.I)) and not re.search(r"\b(?:with|wearing|and|on|in)\b", m[0], re.I):
+                       r"glass|metal|wire|cloth|soap|wax|sugar|chocolate|bronze|sand|napkins?|towels?|leaf|leaves|foil|banknotes?|marzipan|dough|butter)\b", ne[1] if ne else kahraman, re.I)) and not re.search(r"\b(?:with|wearing|and|on|in)\b", m[0], re.I):
         return bool((_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", m[0].lower())))
     return any(_YAPMA_INSAN.search(obek) or _YAPMA.search(obek) and (_HAYVAN_ADI | YAVRU | _YARATIKLAR) & set(re.findall(r"[a-z]+", obek.lower())) and not _hayvanci(obek)
                for obek in (_ad_obegi(kahraman), *([_ad_obegi(ne[1])] if ne else [])))
@@ -3704,10 +3708,11 @@ def ikincinin_isi(bas: str, ozel: str, ikinci: str) -> bool:
                                                         r"\b(?:man|boy|brother|father|grandfather|husband|son|king|prince|he|his)\b"))
     # "The rival kneels in the snow and he lowers the sword": bağlaçtan sonraki yeni özne kahramandır. Düello finalinde samuray kareden düşüyor, sahne başka bir yer sayılıyordu
     from otonom_denetci import _cinsi
-    cins = _cinsi(bas)
+    cins = _cinsi(bas) or ("woman" if re.search(r"\bwearing\b[^.]*\b(?:dress|blouse|skirt|gown|sari)\b", bas, re.I) else "man" if re.search(r"\b(?:\w*beard(?:ed)?|stubble|goatee|mo?ustache)\b", bas, re.I) else "")
     if re.search(rf"[\w,]\s+(?:and|but)\s+(?:{'he' if cins in ('man', 'boy') else 'she' if cins in ('woman', 'girl') else 'he|she|it'})\s+(?!(?:is|was)\b)\w+", olay[0], re.I):
         return False
-    baskasinin = r"\b(?:he|him|his)\b" if kadin else r"\b(?:she|her|hers)\b" if erkek else r"\b(?:he|him|his|she|her|hers)\b"
+    # "In a dark chapel, the monk shelters the flame with his palm. He is smiling" (mumcu kadın ve keşiş, 2 Ocak): tarifinde cinsi yazmayan keşişe "he" denir, kahraman kadındır
+    baskasinin = r"\b(?:he|him|his)\b" if kadin or not erkek and cins in ("man", "boy") else r"\b(?:she|her|hers)\b" if erkek or cins in ("woman", "girl") else r"\b(?:he|him|his|she|her|hers)\b"
     birlikte = (r"\b(?:them|they|their|both|together|each other|one another|two|embrac\w*|hug\w*)\b|\b(?:in|into) (?:his|her) arms\b|"
                 r"\b(?:on|onto) (?:his|her) (?:lap|back|shoulders?)\b|\b(?:his|her|its) (?:rescuer|savio(?:u)?r|friend|companion|partner|owner|master)\b|"
                 # "clings to his back", "whispers in his ear", "licks its face": dokunulan kahramandır

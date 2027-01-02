@@ -32,6 +32,7 @@ import { araOku, sessizAdi } from "./sessiz.js";
 import { gorselSozu } from "./ekran_yardim.js";
 import { defterim, defterMetni, isDurumu, onarimSozu } from "./onarim.js";
 import { bilemedi, dersMetni, dersOku, ogren } from "./ogren.js";
+import { ayarSozu } from "./ayar_sozu.js";
 import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, ONAY_BEKLER, raporIstegi } from "./is_sozu.js";
 import { izleyiciler, izleyiciSorusu } from "./izleyici.js";
 import { basligiYenilenecek, ciplakSoru, ekranSorusu, gunCevabi, gunSorusu } from "./gun_sorusu.js";
@@ -569,7 +570,7 @@ async function isDuzelt(o, id, alanlar) {
 }
 
 const AYARLAR = {
-  yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "takvim", "manuel"] },
+  yayin_modu: { ad: "Yayın modu", komut: "/yayin_mod", degerler: ["auto", "takvim", "manuel"], adlar: { manuel: { ad: "biten video senin onayını bekler" } } },
   kalite_kapisi: { ad: "Kalite Kapısı (kusurlu video sormadan yayınlanmaz)", komut: "/yayin_mod kapi", degerler: ["ac", "kapat"] },
   gunluk_rapor: { ad: "Günlük rapor saati", komut: "/rapor_ayar", degerler: ["9", "12", "18", "21", "kapat"] },
   hatirlatma: { ad: "Üretim hatırlatması", komut: "/hatirlat", degerler: ["9", "12", "18", "21", "kapat"] },
@@ -583,7 +584,7 @@ const AYARLAR = {
   bakiye_uyarisi: { ad: "Bakiye uyarısı ($)", komut: "/uyari", degerler: ["1", "2", "5", "10", "kapat"] },
   // Yeni videoların ayarları panelle aynı tablodan gelir; panelde gizli olan burada da görünmez.
   sonu_basta: { ad: "Yeni videolarda sonu başta gösteren açılış", komut: "/video_ayar acilis", degerler: ["ac", "kapat"] },
-  ...Object.fromEntries(acikAyarlar().filter(([k]) => k !== "acilis").map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler) }])),
+  ...Object.fromEntries(acikAyarlar().filter(([k]) => k !== "acilis").map(([k, t]) => [{ res: "kalite", yayin: "bicim", anlatici: "ses", tts: "ses_motoru" }[k] || k, { ad: `Yeni videolar • ${t.ad}`, komut: t.ekran || `/video_ayar ${k}`, degerler: Object.keys(t.degerler), adlar: t.degerler }])),
 };
 const AC_KAPAT = Object.keys(AYARLAR).filter((k) => AYARLAR[k].degerler.join() === "ac,kapat");
 // Küçük model kapatılacak ayara "manuel", açılacağa "otomatik" yazabiliyor.
@@ -964,7 +965,7 @@ const ISLER = {
       if (v.id === "yayin_modu" && v.deger === "auto") return { metin: "🚀 Bundan sonra biten her video sormadan herkese açılacak", komut: "/yayin_mod auto", onay: "🚀 Otomatik Yayını Aç" };
       if (v.id === "yayin_modu" && v.deger === "takvim") return { metin: "🗓 Bundan sonra biten her video takvimdeki ilk boş saatte sormadan herkese açılacak", komut: "/takvim ac", onay: "🗓 Yayın Takvimini Aç" };
       const kalan = v.id === "yayin_modu" && kalanPlanNotu(v.deger, d.plan);
-      return { metin: `⚙️ ${a.ad}: ${{ ac: "açıldı", kapat: "kapatıldı" }[deger] || deger}${kalan ? `. ${kalan} Boşaltmak için: /takvim` : ""}`, komut: `${a.komut} ${deger}` };
+      return { metin: `⚙️ ${a.ad}: ${a.adlar?.[deger]?.ad || { ac: "açıldı", kapat: "kapatıldı" }[deger] || deger}${kalan ? `. ${kalan} Boşaltmak için: /takvim` : ""}`, komut: `${a.komut} ${deger}` };
     },
   },
   ekran: {
@@ -1276,7 +1277,7 @@ async function kisaYol(o, metin, gecmis) {
   // "Bağlantısı koptu mu" durumu sorar: bağlama ekranı, bağlı hesabı yeniden bağlatıyordu.
   if (platform === "youtube" && (/bağl(?:[ıi]|and[ıi]|anm[ıi]ş)\s?m[ıi]/.test(x) || sorulan === "baglanti")) return "/youtube_bagla durum";
   // "Instagram'a gitti mi" videoyu sorar: araya yalnız hesap, bağlantı, oturum ya da anahtar girebilir.
-  if (platform && /(?:tiktok|instagram|buffer|groq|runpod|github)(?: [iıu]n)?(?: (?:bağlant[ıi]|hesa[bp]|oturum|anahtar)[a-zA-ZÀ-ɏ]*)?(?: h[aâ]l[aâ])? (?:kop(?:tu|muş|uk)|gitti|kapand[ıi]|duruyor?)\s?m[ıiu](?![a-zA-ZÀ-ɏ])/u.test(x)) return /groq|runpod|github/.test(platform) ? "/sistem" : "/sosyal";
+  if (platform && /(?:tiktok|instagram|buffer|groq|runpod|github)(?: [iıu]n)?(?: (?:bağlant[ıi]|hesa[bp]|oturum|anahtar)[a-zA-ZÀ-ɏ]*)?(?: h[aâ]l[aâ])? (?:kop(?:tu|muş|uk)|gitti|kapand[ıi]|duruyor?|bağl[ıi]|bağland[ıi]|bağlanm[ıi]ş)\s?m[ıiu](?![a-zA-ZÀ-ɏ])/u.test(x)) return /groq|runpod|github/.test(platform) ? "/sistem" : "/sosyal";
   if (platform && /bağla(?!nan|nd|nm|ma[mdz]|nt[ıi] (?:koy|ekle|at|yaz))|anahtar(?! kelime)|oturum(?:u)? aç/.test(x)) return BAGLANTI[platform];
   const oldu = OLDU_MU.test(x);
   if (!oldu && !BAGLA_SOZU.test(x)) return "";
@@ -1315,7 +1316,7 @@ const YAPTIM = /(?:ekle|sil|yayınla|başlat|durdur|aç|kapat|değiştir|ayarla|
 async function hesapVerisi(o, d) {
   const ort = ortalama(d.gecmis), isler = d.kuyruk.map((k) => ortalama(d.gecmis, k)).filter(Boolean), kira = await oku(o, "disk_kira").catch(() => null);
   return { bakiye: d.h?.bakiye || 0, dk: ort?.dk, usd: ort?.usd, kuyruk: { adet: isler.length, dk: isler.reduce((t, k) => t + k.dk, 0), usd: isler.reduce((t, k) => t + k.usd, 0) }, uretiyor: Boolean(d.u), kira: kira?.usd || 0,
-    acik: d.h && d.h.acik.map((p) => Number(p.costPerHr) || 0), acikSn: Math.max(0, ...(d.h?.acik || []).map((p) => Number(p.runtime?.uptimeInSeconds) || 0)), yazilan: kisa(d.taslaklar.find((t) => t.yaziliyor)?.v.konu, 60), sirada: d.kuyruk.map((k) => kisa(k.baslik || k.konu, 60)), taslak: d.taslaklar.map((t) => kisa(t.v.konu || "konusunu ben seçiyorum", 60)), planli: d.kuyruk.filter((k) => k.yayin_ani > Date.now()).map((k) => ({ ts: k.yayin_ani, ad: kisa(k.baslik || k.konu, 60) })), uretilen: d.u && { ad: kisa(d.u.baslik, 60), yuzde: yuzde(d.u.asama) } };
+    acik: d.h && d.h.acik.map((p) => Number(p.costPerHr) || 0), acikSn: Math.max(0, ...(d.h?.acik || []).map((p) => Number(p.runtime?.uptimeInSeconds) || 0)), yazilan: kisa(d.taslaklar.find((t) => t.yaziliyor)?.v.konu, 60), sirada: d.kuyruk.map((k) => kisa(k.baslik || k.konu, 60)), taslak: d.taslaklar.map((t) => kisa(t.v.konu || "konusunu ben seçiyorum", 60)), planli: d.kuyruk.filter((k) => k.yayin_ani > Date.now()).map((k) => ({ ts: k.yayin_ani, ad: kisa(k.baslik || k.konu, 60) })), uretilen: d.u && { ad: kisa(d.u.baslik, 60), yuzde: yuzde(d.u.asama), asama: d.u.asama || "" }, siradaSn: d.kuyruk.map((k) => k.sure || 15) };
 }
 // "Neden 1 dakikalık video yapamıyoruz" bilgi sorusudur; "1 dakikalık video yap" emirdir: emre bilgi eklenmez, küçük model işi soru sanıyor.
 const VIDEO_EMRI = /(?<![a-zA-ZÀ-ɏ])(?:yap|[çc]ek|haz[ıi]rla|olu[şs]tur|[üu]ret|ekle|ba[şs]lat|de[ğg]i[şs]tir|yazd[ıi]r|yaz|devam et|kur)(?:al[ıi]m|elim|sana|sene|[ıi]ver|iver|ar m[ıi]s[ıi]n|er misin|[ıi]r m[ıi]s[ıi]n|ir misin)?(?![a-zA-ZÀ-ɏ])/iu;
@@ -1412,7 +1413,7 @@ export async function asistanYanitla(o, yazi) {
   // Benzerlikle bulunamayan ya da zayıf bulunan konuyu küçük model seçer. Yanıt gelmezse eldeki kalır.
   const konusuz = env.YETKI || d.kuyruk.some((k) => !k.yayin_ani) ? 0 : konusuzVideolar(metin, yayinOku); // kuyrukta saati yazılmamış video varsa söz onlar için olabilir
   const sonYanit = gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text, kodu = env.YETKI || gunluk || izleyen ? "" : kodTuru(metin) || (kodDevami(metin, sonYanit) ? "devam" : "");
-  const kisaIs = env.YETKI || env.YANITLANAN ? null : isSozu(d, metin, gecmis) || (await duzelme(d, metin, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, metin, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(metin, async () => (await panelAyari(o)).rapor));
+  const kisaIs = env.YETKI || env.YANITLANAN ? null : isSozu(d, metin, gecmis) || (await duzelme(d, metin, gecmis, async () => (await defterim(env).catch(() => [])).map((k) => ({ ad: k.ad, hal: isDurumu(k) })))) || (await altyaziNedeni(d, metin, (ad) => oku(o, ad), gecmis)) || (await raporIstegi(metin, async () => (await panelAyari(o)).rapor)) || ayarSozu(d, metin, gecmis, ogrendi.dersler);
   const secilir = !env.YETKI && !kisaIs && !kodu && !env.YANITLANAN && !izleyen && !gunluk && !cikan.length && !tur_.duygu && !tur_.yukleme && yalnizSoru && !VIDEO_EMRI.test(metin) && !(bildigi[0]?.puan >= KESIN) && !disFiyat(metin) && konuSorulur(metin);
   // Dünyayı soran mesajda ("iPhone kaç para", "maç kaç kaç") aramayı kod yapar: küçük model aramadan fiyat uyduruyordu.
   // Hava ve deprem haberden değil ölçümden yanıtlanır (canli_bilgi.js).

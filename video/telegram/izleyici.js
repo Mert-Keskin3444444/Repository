@@ -13,7 +13,8 @@ const EK = String.raw`(?:den|dan|de|da|ler[a-zA-ZÀ-ɏ]*)?`, ULKELER = "t[uü]rk
 const YER = new RegExp(String.raw`(?<![a-zA-ZÀ-ɏ])(?:hangi\s+(?:[uü]lke|memleket|[sş]ehir|yer)${EK}|ner(?:e)?den|nerelerden|nereli(?:ler)?|(?:[uü]lke|[sş]ehir)[a-zA-ZÀ-ɏ]*\s+(?:g[oö]re|da[gğ][ıi]l[ıi]m[a-zA-ZÀ-ɏ]*|s[ıi]rala[a-zA-ZÀ-ɏ]*)|yurt\s*d[ıi][sş][ıi][a-zA-ZÀ-ɏ]*|yabanc[ıi](?:lar[a-zA-ZÀ-ɏ]*|\s*m[ıi])|(?:${ULKELER})[a-zA-ZÀ-ɏ]*\s*(?:m[ıi]|izleyen\s+(?:var|[cç]ok)))(?![a-zA-ZÀ-ɏ])`, "u");
 const YAS = /(?<![a-zA-ZÀ-ɏ])(?:(?:ka[cç]|hangi|ne)\s+ya[sş][a-zA-ZÀ-ɏ]*|ya[sş](?:[ıi]|lar[ıi])?\s+(?:ka[cç]|ne)(?![a-zA-ZÀ-ɏ])|izleyen[a-zA-ZÀ-ɏ]*\s+ya[sş][a-zA-ZÀ-ɏ]*|ya[sş]\s*(?:gru[bp]|aral[ıi][gğk]|ortalama|da[gğ][ıi]l[ıi]m)[a-zA-ZÀ-ɏ]*|(?:[cç]ocuk|gen[cç]|ya[sş]l[ıi])[a-zA-ZÀ-ɏ]*\s*m[ıiuü](?![a-zA-ZÀ-ɏ]))/u;
 const CINS = /(?<![a-zA-ZÀ-ɏ])(?:kad[ıi]n|bayan|bay|k[ıi]z|erkek)(?:lar|ler)?\s*m[ıi](?![a-zA-ZÀ-ɏ])/u;
-const KIM = new RegExp(String.raw`^(?:(?:peki|ya|bu|bizi|videolar[a-zA-ZÀ-ɏ]*|kanal[a-zA-ZÀ-ɏ]*)\s+)*kim(?:ler)?\s+(?:bizi\s+)?(?!izl(?:ice|iye|eye))(?:izl|seyr|bak)[a-zA-ZÀ-ɏ]*|(?<![a-zA-ZÀ-ɏ])(?:izleyen|izleyici|kitle|abone)[a-zA-ZÀ-ɏ]*\s+(?:kitle[a-zA-ZÀ-ɏ]*\s+)?kim(?:ler)?(?![a-zA-ZÀ-ɏ])`, "u");
+const SAAT = /(?<![a-zA-ZÀ-ɏ])(?:(?:hangi|ne) saat(?:te|ler|lerde|leri)?|ka[cç]ta|ne zaman(?:lar)? (?:aktif|online|[cç]evrimi[cç]i))(?![a-zA-ZÀ-ɏ])/u;
+const KIM = new RegExp(String.raw`^(?:(?:peki|ya|bu|bizi|en [cç]ok|genelde|daha [cç]ok|videolar[a-zA-ZÀ-ɏ]*|kanal[a-zA-ZÀ-ɏ]*)\s+)*kim(?:ler)?\s+(?:bizi\s+)?(?!izl(?:ice|iye|eye))(?:izl|seyr|bak)[a-zA-ZÀ-ɏ]*|(?<![a-zA-ZÀ-ɏ])(?:izleyen|izleyici|kitle|abone)[a-zA-ZÀ-ɏ]*\s+(?:kitle[a-zA-ZÀ-ɏ]*\s+)?kim(?:ler)?(?![a-zA-ZÀ-ɏ])`, "u");
 const DEGIL = /(?<![a-zA-ZÀ-ɏ])(?:yorum|yazm[ıi][sş]|demi[sş]|diye|dedi|diyor|sahne|hik[aâ]ye|senaryo|televizyon|belli|ge[cç]sin|olsun|oynas[ıi]n)[a-zA-ZÀ-ɏ]*/u; // "izleyenler ne yazmış" yorumlardır, öteki sahne tarifidir
 
 /** Hangi dökümü soruyor: { yer, sehir, yas, cins, fikir: yanında öneri de istiyor } ya da null. */
@@ -23,7 +24,8 @@ export function izleyiciSorusu(metin) {
   if (KIM.test(x)) return { yer: true, yas: true, cins: true };
   if (!IZLIYOR.test(x)) return null;
   const s = { yer: YER.test(x), sehir: /[sş]ehir/u.test(x), yas: YAS.test(x), cins: CINS.test(x) };
-  return s.yer || s.yas || s.cins ? { ...s, fikir: /(?<![a-zA-ZÀ-ɏ])(?:yaps|[cç]eks|[oö]ner|sence)[a-zA-ZÀ-ɏ]*/u.test(x) } : null;
+  if (!s.yer && !s.yas && !s.cins) return SAAT.test(x) && !/video/.test(x) && x.split(/\s+/).length < 9 ? { saat: true } : null;
+  return { ...s, fikir: /(?<![a-zA-ZÀ-ɏ])(?:yaps|[cç]eks|[oö]ner|sence)[a-zA-ZÀ-ɏ]*/u.test(x) };
 }
 
 /** Raporun satırları; okunamadıysa null. */
@@ -65,6 +67,8 @@ export function kisiCumlesi(satirlar, { yas, cins }) {
 
 /** Sorunun yanıtı olan cümleler. o: asistanın ortamı (a.ytAccessToken, a.kvGet). */
 export async function izleyiciler(o, s, simdi = Date.now()) {
+  // Raporda saat yok, yalnız gün ve ay var: developers.google.com/youtube/analytics/dimensions. Studio'daki yeri: support.google.com/youtube/answer/9314416
+  if (s.saat) return ["YouTube izlenme saatini bana vermiyor, yalnız günlük sayıyı okuyabiliyorum.", "Sen görebilirsin: YouTube Studio'da Analizler'i aç, üstten Kitle'yi seç. Orada izleyenlerin son 28 günde YouTube'a ne zaman girdiği yazar.", "Hangi saatte atılan videonun tuttuğunu ben ölçüyorum: /karne"];
   const token = await o.a.ytAccessToken(o.env).catch(() => "");
   if (!token) return ["YouTube oturumu açılmadı, kimlerin izlediğini okuyamadım."];
   const [ulke, kisi] = await Promise.all([
