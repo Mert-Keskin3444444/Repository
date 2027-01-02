@@ -40,7 +40,7 @@ test("otopilot, yayın modu, sessiz saat, kuyruk ve son video sözden bulunur", 
 
 test("tek videonun isteği, sahne cümlesi, soru ve belirsiz söz her zamanki yoldan gider", () => {
   for (const x of ["müzik olmasın", "sesi kadın yap", "anlatıcı kadın olsun", "altyazıyı kaldır", "altyazısız olsun", "kadın çocuğa baksın", "kedi müzik açsın", "adam otopilotu kapatıp uçağı indirsin", "20 saniyelik kedi videosu yap", "videolar 7 saniye olsun", "videolar 60 saniye olsun",
-    "altyazı açık mı", "otopilot açık mı", "otopilotu kapattın mı", "müziği değiştir", "gece ormanda yürüyen adam sessiz olsun", "otopilotu 3 e al", "birinci videonun altyazısını kapat", "son videoyu yayınlama", "kuyruğu göster", "iki kişi konuşsun", "onaysız iş yapan müdür", "üretimi durdur", "otopilotu kapatınca ne olur", "adamın parası bitince söylesin", "para bulan kedi yaz", "çocuk ışığı kapatır", "podu aç", "pod açılsın", "tiktok videosu yap", "instagram'a at", "instagrama da yükle", "tiktoka yüklendi mi", "4k ne demek"])
+    "altyazı açık mı", "otopilot açık mı", "otopilotu kapattın mı", "müziği değiştir", "gece ormanda yürüyen adam sessiz olsun", "otopilotu 3 e al", "birinci videonun altyazısını kapat", "son videoyu yayınlama", "iki kişi konuşsun", "onaysız iş yapan müdür", "üretimi durdur", "otopilotu kapatınca ne olur", "adamın parası bitince söylesin", "para bulan kedi yaz", "çocuk ışığı kapatır", "podu aç", "pod açılsın", "tiktok videosu yap", "tiktoka yüklendi mi", "4k ne demek"])
     assert.equal(soyle(x), "", x);
   assert.equal(soyle("müziği kapat?"), "");
 });
@@ -61,12 +61,12 @@ test("söz defterindeki işler aynen defterdeki gibi yapılır, Mert'in öğrett
     if (!Array.isArray(k) || k.length !== 1) continue;
     for (const x of sozler.split(" | ")) {
       const r = ayarSozu({ ...d, u: { id: "u" }, h: { uretim: [{ id: "p1" }] } }, x, [], [], SIMDI), v = r?.isler?.[0];
-      if (!v || ["yayinla", "gizle", "kuyruk_sil"].includes(v.is)) continue;
+      if (!v || ["yayinla", "gizle", "kuyruk_sil", "kuyruk_tasi"].includes(v.is)) continue; // hangi video olduğu kayıttan bulunanlar
       assert.deepEqual([v.is, v.id || "", String(v.deger ?? "")], [k[0].is, k[0].id || "", String(k[0].deger ?? "")], x);
       n++;
     }
   }
-  assert.ok(n > 80, String(n));
+  assert.ok(n > 240, String(n));
   assert.equal(soyle("müziği kapat", [], {}, [{ soz: "müziği kapat", dogru: "x" }]), "");
   assert.equal(soyle("müziği kapat", [], {}, [{ soz: "müziği kapat", kendi: true }]), "ayar muzik yok");
 });
@@ -123,6 +123,16 @@ test("görülen kusur 'hata var' demeden de anlaşılır: türü ve sahnesiyle d
   assert.ok(Date.now() - basla < 200, "uzun söz aramayı kilitlemez");
 });
 
+test("videonun başlığı, açıklaması, senaryosu, gizlenmesi ve paylaşımı sözden bulunur; neyi gösterdiği belli olmayan söz buraya düşmez", () => {
+  const V = { kuyruk: [], u: null, gecmis: [{ id: "g1", videoId: "AAAAAAAAAAA", durum: "yayinda", baslik: "Ada", ts: SIMDI - 1e6 }, { id: "g2", videoId: "BBBBBBBBBBB", durum: "yayinda", baslik: "Köprü", ts: SIMDI - 9e6 }] };
+  const not = (text) => [{ role: "model", parts: [{ text }], ts: SIMDI - 1000, yanit: SIMDI - 1000 }], koprude = not('Son videon "Köprü" yayında.'), ne = (s, g = []) => ((r) => (r ? r.ekran || (r.sil ? `sil ${r.sil.id}` : r.isler.map((y) => `${y.is} ${y.id}`).join()) : null))(ayarSozu(V, s, g, [], SIMDI));
+  for (const [s, k] of [["başlığı değiştir", "/basliklar yaz AAAAAAAAAAA"], ["son videonun başlığı kötü", "/basliklar yaz AAAAAAAAAAA"], ["etiketleri göster", "/yt AAAAAAAAAAA"], ["açıklamayı düzelt", "/yt AAAAAAAAAAA"], ["videonun senaryosu ne", "/kayit g1"], ["videoyu düzenle", "/cizmeden g1"], ["videoyu gizle", "gizle AAAAAAAAAAA"],
+    ["videoyu tiktok a da at", "/sosyal videolar"], ["son videoyu instagrama yükle", "/sosyal videolar"], ["son 3 videoyu göster", "/gecmis"], ["dünkü videoyu aç", "/gecmis"], ["yeni kanal ekle", "/sosyal bagla youtube"], ["kanalı değiştir", "/youtube_bagla"], ["niye bildirim gelmiyo", "/bildirimler"]]) assert.equal(ne(s), k, s);
+  for (const [s, k] of [["başlığını değiştir", "/basliklar yaz BBBBBBBBBBB"], ["bunu gizle", "gizle BBBBBBBBBBB"], ["onu sil", "sil g2"], ["bunun senaryosu ne", "/kayit g2"]]) assert.equal(ne(s, koprude), k, s);
+  for (const s of ["bunu gizle", "onu sil", "videoyu sil", "senaryosu ne", "başlığı Karlı Yol yap", "çocuk kapıyı gizle", "adam videoyu sildi", "gizlenen kedi", "haberi düzelt"]) assert.equal(ne(s), null, s);
+  for (const g of ['Kuyruğa eklendi: "Köprü"', '"Köprü" için senaryo hazır, ne değişsin?']) for (const s of ["başlığını değiştir", "bunu sil", "videoyu gizle"]) assert.equal(ne(s, not(g)), null, `${g} ${s}`);
+});
+
 test("otopilotun günleri ve kapak yazısı sözden bulunur, tek günlük istek ve konu cümlesi buraya düşmez", () => {
   const GUNLER = {
     "pazartesi, salı, çarşamba, perşembe, cuma, cumartesi": ["pazar günü üretme", "pazar günleri üretme", "otopilot pazar çalışmasın"], "pazartesi, salı, çarşamba, perşembe, cuma": ["hafta sonu video yapma", "sadece hafta içi üret", "pazar ve cumartesi üretme", "otopilot hafta içi çalışsın"],
@@ -140,4 +150,44 @@ test("otopilotun günleri ve kapak yazısı sözden bulunur, tek günlük istek 
   assert.equal(soyle("kapağı değiştir", [], { gecmis: [] }), "Kapağı değişecek biten video yok.");
   assert.equal(soyle("kapak kötü"), "/cizmeden v1 kapak");
   for (const s of ["sandığın kapağı kötü kokuyor", "kapağı açar", "kapıyı değiştir"]) assert.equal(soyle(s), "", s);
+});
+
+test("defterdeki ekran sözü açma sözüyle, ekiyle ve soru işaretiyle de tanınır; videoya bakan söz konuşulan video varken modele kalır", () => {
+  const bot = (text) => [{ role: "model", ts: SIMDI - 60000, parts: [{ text }] }], EKRAN = { takvim: ["takvim", "takvime bak", "Takvimi aç bakayım", "takvim göster?"], podlar: ["podları göster", "podlara bakalım"], trend: ["ne tutuyo bu ara", "hangi konu patlar?"], onaylar: ["neyi onaylıcam"], sistem: ["bot nasıl"], ozel_gunler: ["bayram ne zaman"], yorumlar: ["kim ne demiş", "yorumları aç"] };
+  for (const [deger, l] of Object.entries(EKRAN)) for (const x of l) assert.equal(soyle(x), `ekran ${deger}`, x);
+  for (const x of ["karnı", "kar", "takvimi sil", "podları sil", "takvim yaprağı düşsün", "yorumla", "fikir ver", "bana bak", "youtube bağlı", "site kuran adam", "ayarları kapat"]) assert.ok(!soyle(x).startsWith("ekran ") && !soyle(x).startsWith("bagla"), x);
+  assert.equal(soyle("takvim", bot('Son videon "Ada" yayında.')), "ekran takvim");
+  assert.equal(soyle("kim ne demiş", bot('"Kedi" videosu hazır')), "", "o videonun yorumunu soruyor olabilir");
+  assert.equal(soyle("takvim", bot("Hangi ekranı açayım?")), "", "botun sorusunun yanıtı");
+  assert.deepEqual(["yeni dizi başlat", "logomu koy videolara", "instagram bağla"].map((x) => soyle(x)), ["/dizi", "/imza", "bagla instagram"]);
+});
+
+test("konusu söylenmeyen tek video, günlük adet, özellik isteği ve yavaşlık şikâyeti", () => {
+  for (const x of ["bi video yap", "bana güzel bi video hazırla", "hadi video yapalım", "konusu sende yap bi tane", "video yap kafana göre"]) assert.equal(soyle(x), "video_ekle", x);
+  for (const x of ["video yapma", "kedi videosu yap", "videoyu çek", "bi video yap?", "video yapan kedi", "yeni video yapalım mı", "müzikli video yap"]) assert.notEqual(soyle(x), "video_ekle", x);
+  assert.equal(soyle("bi video yap", [{ role: "model", ts: SIMDI - 60000, parts: [{ text: "Yeni video yazılıyor" }] }]), "");
+  for (const [x, n] of [["her gün 3 video at", 3], ["günde 1 video yeter", 1], ["günde iki video üret", 2]]) assert.equal(soyle(x), `otopilot günde ${n} video`, x);
+  for (const x of ["günde kaç video atalım", "her gün 3 saat uyuyan adam", "haftada 5 video yap", "günde 3 video izleyen çocuk"]) assert.equal(soyle(x), "", x);
+  for (const x of ["bana bi özellik ekle", "sana yeni özellik lazım", "sana bir şey öğretcem"]) assert.match(soyle(x), /^Ne yapmamı istediğini/, x);
+  for (const x of ["çok yavaşsın", "niye geç cevap veriyosun", "cevap vermiyosun"]) assert.match(soyle(x), /^Hazır bildiğim sözlere/, x);
+  for (const x of ["yavaş yavaş yürüsün", "adam geç cevap versin", "robota özellik ekleyen çocuk"]) assert.equal(soyle(x), "", x);
+});
+
+test("kısaltılmış ve harfi eksik emir açılmış hâliyle tanınır; Mert açılmış hâlini kendi öğrettiyse onun dediği geçerli", () => {
+  for (const [yazi, dogru] of [["altyzı kapat artk", "altyazı kapat artık"], ["otplot kapat", "otopilot kapat"], ["tkvm gstr", "takvim göster"], ["kyrktaki ikinciyi sil", "kuyruktaki ikinciyi sil"]]) {
+    assert.ok(ayarSozu(d, dogru, [], [], SIMDI), dogru);
+    assert.deepEqual(ayarSozu(d, yazi, [], [], SIMDI), ayarSozu(d, dogru, [], [], SIMDI), yazi);
+  }
+  for (const soz of ["instagram'a at", "instagrama da yükle", "ttye koy"]) assert.equal(soyle(soz), "/sosyal videolar", soz);
+  for (const soz of ["youtube'a at", "ytye yükle"]) assert.deepEqual(ayarSozu(d, soz, [], [], SIMDI), ayarSozu(d, "onayla", [], [], SIMDI), soz);
+  assert.equal(ayarSozu(d, "tkvm gstr", [], [{ soz: "takvim göster", anlam: "maç takvimi" }], SIMDI), null);
+});
+
+test("kuyruktaki sıra sözden okunur; sayı, iki ayrı sıra, sahne ve başka liste kuyruk sanılmaz", () => {
+  const ek = { kuyruk: ["a1", "a2", "a3"].map((id) => ({ id, baslik: id })) }, bot = (text) => [{ role: "model", ts: SIMDI - 60000, parts: [{ text }] }], l = [["ikinciyi sil", "kuyruk_sil a2"], ["sonuncuyu kaldır", "kuyruk_sil a3"], ["kuyruktaki ilk videoyu sil", "kuyruk_sil a1"], ["3. yü sil", "kuyruk_sil a3"], ["sonuncu ilk çıksın", "kuyruk_tasi a3 bas"], ["2 yi başa al", "kuyruk_tasi a2 bas"], ["beşinciyi sil", "Kuyrukta 3 video var."]];
+  for (const [x, is] of l) assert.equal(soyle(x, [], ek), is, x);
+  for (const x of ["kuyruktaki 3 işi sil", "ikinciyi ya da üçüncüyü öne al", "ikinci sahneyi sil", "ilk videoyu sil", "ikinci bölümü sil", "birinci olan koşucu"]) assert.equal(soyle(x, [], ek), "", x);
+  assert.equal(soyle("ikinciyi sil", bot("(ekran açıldı: /kuyruk)"), ek), "kuyruk_sil a2");
+  for (const not of ["(ekran açıldı: /gecmis)", "1. Kedi\n2. Köpek"]) assert.equal(soyle("ikinciyi sil", bot(not), ek), "", not);
+  assert.equal(soyle("ikinciyi sil", [], { kuyruk: [] }), "Kuyruk boş.");
 });

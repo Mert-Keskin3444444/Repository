@@ -8,6 +8,7 @@ import { TEMA_SAHNE, TUR_SAHNE } from "./konu_tohumu.js";
 import { konusmali, konusurMu } from "./konusma.js";
 import { kimyasalli, kisitliKonu } from "./mantik.js";
 import { tarzAdaylari } from "./tarz.js";
+import { sade as sadeSoz } from "./soru_kalibi.js";
 import { hassasMi } from "./trend.js";
 
 const H = "[a-zA-ZÀ-ɏ]", soz = (x) => new RegExp(`(?<!${H})(?:${x})(?!${H})`, "u"), kucuk = (x) => String(x).toLocaleLowerCase("tr").replace(/\s+/g, " ").trim();
@@ -53,6 +54,22 @@ export function konuIstegi(metin, eski = null) {
 }
 /** Bir saat içinde gösterilen liste: { ts, istek, konular }; yoksa null. */
 export const onerilenler = async (o) => { const k = await o.env.CHAT_MEMORY.get(KAYIT, "json").catch(() => null); return k?.konular?.length && Date.now() - k.ts < OMUR_MS ? k : null; };
+// "2", "2 yi", "ikiyi", "2 numaralı olan", "ikinci konuyu", "sonuncusu". "İki video yap" sayıdır, seçim değildir.
+const SIRA = [["ilk|birinci", 1, "bir"], ["ikinci", 2, "iki"], ["ucuncu", 3, "uc"], ["dorduncu", 4, "dort"], ["besinci", 5, "bes"]], HAL = "(?: ?(?:yi|yu|i|u|ini|ni|nu|si|su|sini|sunu|den|dan|sinden|sundan))?", OLAN = "(?: (?:olan(?:i|ini)?|konu(?:yu|su)?|fikir|fikri|video(?:yu|su)?))?";
+const SIRALAR = [...SIRA.map(([ad, n, soz_]) => `(?:${ad}|${n} ?(?:nci|inci|uncu)|(?:${n}|${soz_}) ?(?:nolu|numara(?:li)?))${HAL}${OLAN}|${n}${HAL}|${soz_} ?(?:yi|u|i)`), `son(?:uncu(?:su|yu|sunu)?|unu)?(?: konu(?:yu|su)?)?`];
+const ISTE = "yap(?:alim|sana|ar misin)?|yaz(?:alim|sana)?|cek(?:elim|sene)?|uret(?:elim|sene)?|olsun|olur|guzel(?:mis)?|iyi(?:ymis)?|super(?:mis)?|hosuma gitti|begendim|sectim|sec(?:elim|tim)?|ekle(?:yelim|sene)?|basla(?:yalim|t)?", LAF = "tamam|hadi|o zaman|bence|ya|abi|kanka|peki|bana|su|o|bu|hemen|cok|en", SEN = "(?:sen )?(?:(?:en iyi(?:si|sini|yi)|birini|hangisini istersen|istedigini|kafana goreni)? ?(?:sen )?(?:sec|karar ver|bil)(?:sene)?)|fark ?etmez(?: sen sec)?|hangisi (?:olursa olsun|iyiyse)(?: (?:onu )?(?:yap|o olsun))?|sana birakiyorum|kafana gore(?: (?:yap|sec))?|en iyisi(?:ni yap| hangisiyse o| olsun)";
+let SECIM;
+/** Listeden seçilen konular: "2", "ikincisi güzel", "sonuncuyu yap 20 saniye", "sen seç", "hepsini yap" → { isler } ya da { yanit }. Yapay zekâ hakkı bitince de listeden konu seçilebilsin. */
+export function konuSecimi(metin, liste) {
+  const ham = sadeSoz(metin), [, sn] = ham.match(/ (\d{2,3}) ?(?:saniye(?:lik)?|sn)(?: olsun)?$/) || [], x = ham.replace(/ \d{2,3} ?(?:saniye(?:lik)?|sn)(?: olsun)?$/, "");
+  if (!liste || !x || x.length > 50) return null;
+  const n = liste.konular.length, is = (i) => ({ is: "video_ekle", konu: liste.konular[i], ...(liste.tarzlar?.[i] && { tarz: liste.tarzlar[i] }), ...(sn && { sure: Number(sn) }) });
+  const sarili = (k) => new RegExp(`^(?:(?:${LAF}) )*(?:${k})(?: (?:${LAF}|${ISTE}))*$`);
+  SECIM ||= { sira: SIRALAR.map(sarili), sen: sarili(SEN), hepsi: sarili("(?:hepsi|ucu|besi|tumu)(?:ni|nu|nude|nide)? (?:de )?(?:yap|cek|uret|ekle|yaz)(?:alim|elim|sana|sene)?") };
+  const sira = SECIM.sira.findIndex((r) => r.test(x));
+  if (sira >= 0 || /^\d{1,2}$/.test(x)) return sira < 0 || (sira < 5 && sira >= n) ? { yanit: `Listede ${n} konu var, 1 ile ${n} arasında bir numara yaz.` } : { isler: [is(sira === 5 ? n - 1 : sira)] };
+  return SECIM.sen.test(x) ? { isler: [is(0)] } : SECIM.hepsi.test(x) ? { isler: liste.konular.map((_, i) => is(i)) } : null;
+}
 /** "İkinciyi yap" dendiğinde model konuyu tam görsün: sohbet geçmişinde uzun liste kesik durur. */
 export const oneriNotu = (k) => (k ? `\n\nAZ ÖNCE ÖNERDİĞİN KONULAR:\n${k.konular.map((x, i) => `${i + 1}) ${x}`).join("\n")}\nMert sırasını söyleyip yapmanı isterse video_ekle çağır, konu alanına o cümleyi aynen yaz.` : "");
 
@@ -150,7 +167,7 @@ export async function konuOner(o, istek) {
   if (!l.length) return ciz("Şu an iyi bir konu çıkaramadım, sıradan bir şey yazmak istemedim. Birazdan yeniden iste ya da Rastgele'ye dokun.", [[{ text: "🎲 Rastgele", callback_data: "/uret_rastgele" }]]);
   const k = Date.now().toString(36);
   await env.CHAT_MEMORY.put(`wiz:${k}`, JSON.stringify(l), { expirationTtl: 86400 });
-  await env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ ts: Date.now(), istek: istek.istek, konular: l.map((x) => x.fikir) }), { expirationTtl: 2 * OMUR_MS / 1000 });
+  await env.CHAT_MEMORY.put(KAYIT, JSON.stringify({ ts: Date.now(), istek: istek.istek, konular: l.map((x) => x.fikir), tarzlar: l.map((x) => x.tarz || "") }), { expirationTtl: 2 * OMUR_MS / 1000 });
   return ciz(`${BASLIK}\n\n${l.map((x, i) => `${i + 1}) ${x.fikir}`).join("\n\n")}\n\nNumaraya dokun ya da "ikinciyi yap" yaz. Beğenmediysen nasıl olsun yaz, yenisini bulurum.`,
     [l.map((_, i) => ({ text: `${i + 1}`, callback_data: `/uret_sec ${k}.${i}` })), [{ text: "🔄 Başka Konular", callback_data: "/konu_oner" }]]);
 }

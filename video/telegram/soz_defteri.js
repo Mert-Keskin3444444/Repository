@@ -13,8 +13,8 @@ const KISALTMA = Object.fromEntries(
     pod: "vds pot podd server gpu", youtube: "yt ytb ytu youtub yutub yutup utub utup", instagram: "ig insta inst instgrm", tiktok: "tt tiktk tktk", telegram: "tg telgram tlgrm",
     video: "vid vdo vido vidyo vidio wideo", videolar: "vidler vidlar vdlr", bakiye: "bky bkye", kasada: "kasda", kaldı: "kldı kldi kaldi", saniye: "sn sny", dakika: "dk dkka dkk", saat: "sa", tamam: "tm tmm tmam tmmdr ok oki okey okay", selam: "slm sa slmm slam", "ne haber": "nbr naber nbeer nabr napıyon napıyosun nasılsın",
     kanka: "knk knka kank kanki", teşekkürler: "eyw eyv eyvallah tşk tşkler tsk tskler saol sağol sagol", bir: "bi", "bir de": "bide", "bir daha": "bidaha bidha bdaha", "bir şey": "bşy bişi bişey bisey bisi", "her şey": "hrşy herşey hersey", bakayım: "bkm bakim bakıyım", göster: "gstr gster goster",
-    kapat: "kpt kpat", aç: "ac", söyle: "syl sölye söle", hesap: "hsb hsp", mesaj: "msj msg", lazım: "lzm lazm", nerede: "nrde nerde", nasıl: "nsl nasl", niye: "nie niy", neden: "ndn", kaç: "kc kaq", kadar: "kdr kdar", şimdi: "şmd şimdik", yarın: "yrn", akşam: "akş aksm", bugün: "bgn", değil: "dgl diil deil",
-    bölüm: "blm", sonra: "snr", görüntü: "grntü grnt", istatistik: "ist istat", rapor: "rpr", trend: "trnd", abone: "abn", izlenme: "izl", yorum: "yrm", otopilot: "oto otp opt otoplt", paylaş: "pylş", lütfen: "pls plz ltf lütfn", var: "vr", yok: "yk", için: "icn", istiyorum: "istiyom istiom istiyrm", istemiyorum: "istemiyom istemiom istemiyrm", "her gün": "hergün hergun", artık: "artk artik", yapıyorum: "yapıyom", bana: "bna", "ne zaman": "nezman nzmn nezaman",
+    kapat: "kpt kpat", aç: "ac", söyle: "syl sölye söle", hesap: "hsb hsp", mesaj: "msj msg", lazım: "lzm lazm", nerede: "nrde nerde", nasıl: "nsl nasl", niye: "nie niy", neden: "ndn", kaç: "kc kaq kç", kadar: "kdr kdar", şimdi: "şmd şimdik", yarın: "yrn", akşam: "akş aksm", bugün: "bgn", değil: "dgl diil deil",
+    bölüm: "blm", sonra: "snr", görüntü: "grntü grnt", istatistik: "ist istat", rapor: "rpr", trend: "trnd", abone: "abn", izlenme: "izl", yorum: "yrm", otopilot: "oto otp opt otoplt", paylaş: "pylş", lütfen: "pls plz ltf lütfn", sil: "sl", var: "vr", yok: "yk", için: "icn", istiyorum: "istiyom istiom istiyrm", istemiyorum: "istemiyom istemiom istemiyrm", "her gün": "hergün hergun", artık: "artk artik", yapıyorum: "yapıyom", bana: "bna", "ne zaman": "nezman nzmn nezaman",
   }).flatMap(([tam, kisalar]) => kisalar.split(" ").map((k) => [k, tam.replaceAll("_", " ")]))
 );
 // Hattın sözleri: ünlüsü düşmüş ("kyrk") ya da yanlış yazılmış ("istatislik") söz bunlardan birine çok benziyorsa odur. Sık geçen önce.
@@ -55,6 +55,24 @@ function uzaklik(a, b, enCok) {
   }
   return su[b.length];
 }
+// Ünlüsü düşmüş söz okunamaz: "yklendi", "podlr", "olmasn", "gzle". Böyle bir yazı yoksa söz doğru yazılmış sayılır, dokunulmaz.
+const SONDA_OLUR = /(?:[lnr][bcdgkpst]|[lnr]c|rs|rf|rm|st|ft|ht|vk|sk|rz|ns|lf|lm|ks|ps|nt)$/;
+const BASTA_OLUR = /^(?:[bcfgkp]l|[bdfgkpt]r|s[fklmnptv])[aeiou]/, KISA_GERCEK = new Set(["atm", "srt"]); // "gri", "stil", "klima"
+const okunmaz = (s) => !KISA_GERCEK.has(s) && ((/^[^aeiou]{2}/.test(s) && !BASTA_OLUR.test(s)) || /[^aeiou]{3}/.test(s) || (/[^aeiou]{2}$/.test(s) && !SONDA_OLUR.test(s)));
+// Defterin sözleri ve günlük soruların en sık sözleri: eksik ünlüsü bunlardan bulunur.
+const SIK = "onayla onayı iptal vazgeç yüklendi yüklenmedi yüklenemedi yayınlandı izlendi izlenmiş izledi üretildi bitti biter bitecek kaldı geldi gelmedi gitti nasılsın günaydın nerede zaman neden niye hangi bugün dünkü benim senin bizim olsun olmasın olmamış yapma üretme yükleme açık kapalı videoyu videonun videolar videoda bakiyem param harcadık çalışıyor çalışmıyor bozuk kötü güzel gizle gizli yayınla sil kaldır çıkar durdur ikinciyi birinciyi sonuncuyu başlığını açıklamayı senaryoyu müziği sesini altyazıyı kuyruğu takvimi istatistiğe podlar pazar günü hafta sonu cumartesi otopilotu kapağı";
+let UNLUSUZ = null;
+/** Yazılan harfler sırayla sözde duruyor ve yalnız ünlü eksik mi: "yklendi" → "yüklendi". Birden çok karşılığı varsa hiçbiri. */
+function unlusunuBul(sade) {
+  if (sade.length < 3 || !okunmaz(sade)) return "";
+  if (!UNLUSUZ) {
+    UNLUSUZ = new Map();
+    for (const soz of new Set([...SIK.split(" "), ...DEFTER.flatMap(([l]) => l.split(/[\s|]+/))])) { const s = sadele(soz), k = s.replace(/[aeiou]/g, ""); if (s.length > 3) UNLUSUZ.set(k, [...(UNLUSUZ.get(k) || []), [soz, s]]); }
+  }
+  const sigar = (tam) => { let i = 0; for (const h of tam) if (h === sade[i]) i++; return i === sade.length; };
+  const l = (UNLUSUZ.get(sade.replace(/[aeiou]/g, "")) || []).filter(([, s]) => s !== sade && s[0] === sade[0] && sigar(s)), en = Math.min(...l.map(([, s]) => s.length)), kisa = l.filter(([, s]) => s.length === en);
+  return kisa.length === 1 ? kisa[0][0] : "";
+}
 /** Tek sözün açılmış hâli; bilinmiyorsa kendisi. Aynı söz bir mesajda birkaç kez sorulur, bir kez hesaplanır. */
 const acilanlar = new Map();
 function sozAc(soz) {
@@ -67,6 +85,8 @@ function sozAc(soz) {
 function sozuAc(soz) {
   const kucuk = soz.toLocaleLowerCase("tr"), [govde, ek = ""] = kucuk.split(/['’]/), sade = sadele(govde);
   if (Object.hasOwn(KISALTMA, govde)) return KISALTMA[govde];
+  const kisaEkli = govde.match(/^(yt|ig|tt|tg)(d[ae]n?|d[ae]ki|y?[aeiu]|n?in)$/); // "ytda", "ige", "ytye"
+  if (kisaEkli) return `${KISALTMA[kisaEkli[1]]}'${kisaEkli[2].replace(/^y/, "").replace(/e/g, "a").replace(/[iu]/g, (h) => (kisaEkli[2].endsWith("ki") ? h : /g$/.test(kisaEkli[1]) ? "ı" : "u"))}`;
   const cogul = govde.match(/^(.{3,})(l[ae]r.*)$/); // "yrmlar", "vidlerim"
   if (cogul && Object.hasOwn(KISALTMA, cogul[1])) return KISALTMA[cogul[1]] + cogul[2];
   const ekli = govde.match(/^(.{4,}?)([dt][ae]n?|[dt][ae]ki|n?[ıiuü]n|y?[aeıiuü])$/); // "yutupta", "tiktka"
@@ -76,8 +96,10 @@ function sozuAc(soz) {
   if (bastan.some(([, , g]) => g && sade.startsWith(g))) return soz; // kuyruğu, başlığı: yumuşayan k yazım hatası değildir
   const tam = bastan.find(([, s]) => sade.startsWith(s));
   if (tam) return tam[0] + govde.slice(tam[0].length); // yalnız Türkçe harfi eksikti
-  if (!/[aeiou]/.test(sade)) return sade.length < 3 ? soz : BILINEN_SADE.find(([, , k]) => k === sade)?.[0] || BILINEN_SADE.find(([, , k]) => k.length > 3 && sade.length > 3 && (k.startsWith(sade) || sade.startsWith(k)))?.[0] || soz;
+  if (!/[aeiou]/.test(sade)) return sade.length < 3 ? soz : BILINEN_SADE.find(([, , k]) => k === sade)?.[0] || BILINEN_SADE.find(([, , k]) => k.length > 3 && sade.length > 3 && (k.startsWith(sade) || sade.startsWith(k)))?.[0] || unlusunuBul(sade) || soz;
   for (let n = 4; n <= sade.length; n++) if (GERCEK.has(sade.slice(0, n))) return soz;
+  const eksik = unlusunuBul(sade); // "videolr" bilinen söze benzetilmeden önce kendi tam hâli aranır
+  if (eksik) return eksik;
   // Yazım hatası: sözün, bilinen söz boyundaki başı ona bir iki harf uzaksa. Kısa sözlerde gerçek başka bir söz olabilir, dokunulmaz.
   let en = null;
   if (sade.length >= 5) for (const [b, s] of bastan) {
@@ -93,7 +115,7 @@ function sozuAc(soz) {
 const EN_COK_SOZ = 12; // uzun yazı hikâyedir: içindeki sözler hattın sözlerine benzetilmez
 /** Yazının kısaltmaları ve yazım hataları açılmış hâli. Değişen yoksa "". */
 export function yaziyiAc(metin) {
-  const sozler = String(metin).trim().split(/\s+/);
+  const sozler = String(metin).trim().replace(/(^|\s)sn(?=\s+v[iı]?de?o)/iu, "$1son").split(/\s+/); // "sn videoyu": saniye değil son
   if (sozler.length > EN_COK_SOZ) return "";
   const acik = sozler.map((s) => { if (/^[\p{L}\d]+$/u.test(s)) return sozAc(s); const [, on, ic, son] = s.match(/^([^\p{L}\d]*)(.*?)([^\p{L}\d]*)$/su); return ic ? on + sozAc(ic) + son : s; });
   const once = sozler.map((s) => sadele(s)).join(" "), sonra = acik.map((s) => sadele(s)).join(" ");
@@ -138,7 +160,7 @@ export const DEFTER = [
   ["karne | hangi videom iyi gitmiş | en çok hangisi tuttu | videolarımın notu | hangisi tuttu hangisi batmış | en iyi videom hangisi", [ekran("karne")]],
   ["ne zaman para kazanırım | bu kanal ne zaman kazandırır | kazanca ne kadar kaldı | kaç abone lazım para için | reklam geliri ne zaman açılır | para kazanma şartı ne", [ekran("para_kazanma")]],
   ["fikirler | defterde ne var | yazdığım fikirleri göster | aklıma gelenleri aç | not ettiklerim nerde | kaydettiğim konular", [ekran("fikirler")]],
-  ["yardım | ne yapcam bilmiyorum | nasıl kullanılıyo bu | nereden başlıcam | bana anlat nasıl çalışıyo | kullanmayı öğret", [ekran("rehber")]],
+  ["ne yapcam bilmiyorum | nasıl kullanılıyo bu | nereden başlıcam | bana anlat nasıl çalışıyo | kullanmayı öğret", [ekran("rehber")]],
   ["nerede kalmıştık | en son ne yapıyoduk | yarım kalan ne vardı", [ekran("nerede_kaldik")]],
   ["yeni ne eklendi | bota ne geldi | yenilikler | son güncelleme ne | en son ne değişti sende | kendini güncelledin mi", [ekran("yenilikler")]],
   ["bot nasıl | sistem sağlam mı | bir sorun var mı sistemde | anahtarlar çalışıyo mu | bozuk bir şey var mı sende | her yer çalışıyo mu", [ekran("sistem")]],
@@ -156,7 +178,7 @@ export const DEFTER = [
   ["instagram bağla | instagram bağlıcam | instagram ekle | instagram da paylaşsın | reels e de atsın | instaya da gitsin videolar", [is("bagla", { deger: "instagram" })]],
   ["tiktok bağla | tiktok bağlıcam | tiktok a da gitsin | tiktok hesabım da olsun | tiktok ekle | tiktokta da çıksın", [is("bagla", { deger: "tiktok" })]],
   // Yeni video
-  ["video yap | bir video çıkar | hadi yeni video | bana video yap | patlat bir tane | hadi bir tane yapalım | yap bir şeyler | kafana göre bir video at", [is("video_ekle")]],
+  ["video yap | bir video çıkar | hadi yeni video | bana video yap | patlat bir tane | hadi bir tane yapalım | yap bir şeyler | kafana göre bir video at | yeni video yap | bana bir video hazırla | hadi video yapalım | konusunu sen bul yap bir tane | konuyu sen seç video yap | rastgele bir video yap | konusu sende yap bir tane", [is("video_ekle")]],
   ["çölde kaybolan robot | yağmurda bekleyen köpek | karlı dağda yalnız asker | denizin altında şehir | terk edilmiş köyde kedi | mars ta kaybolan astronot | ormanda yaşlı balıkçı", [is("video_ekle", { konu: "yazdığı görüntü" })]],
   ["bana bir tane korku yap | komik bir şey olsun | duygusal video istiyorum | çocuklara masal | gerilim bir şey yap | güldüren video olsun | aşk hikayesi yap", [is("video_ekle", { konu: "yazdığı tür" })]],
   ["30 saniyelik olsun kedi videosu | uzun bir uzay videosu yap", [is("video_ekle", { konu: "konu", sure: 30 })]],
@@ -166,7 +188,7 @@ export const DEFTER = [
   ["iki tane video yap | 2 video üret", [is("seri_uretim", { deger: "2" })]],
   ["beş video çıkar konuyu sen seç | 5 video üret", [is("seri_uretim", { deger: "5" })]],
   ["seriyi durdur | tamam yeter daha üretme | şu bitince dur | üretmeyi kes artık | sıradakine geçme", [is("seri_durdur")]],
-  ["başlat | hadi başla | üretime başla | çalıştır | yürü | kuyruğu üret | hadi çeksin | hepsini sırayla çek | kuyruktakileri üret | kalanları üret | sıradakini üret | bas gitsin üretsin | al başla | motoru çalıştır", [is("uretimi_baslat")]],
+  ["başlat | hadi başla | üretime başla | çalıştır | yürü | kuyruğu üret | hadi çeksin | hepsini sırayla çek | kuyruktakileri üret | kalanları üret | sıradakini üret | bas gitsin üretsin | al başla | motoru çalıştır | üretimi başlat | videoyu başlat | şimdi üret | kaldığın yerden üret | üretime geç", [is("uretimi_baslat")]],
   ["yeni dizi başlat | aynı adamla devam eden bir hikaye olsun | bölüm bölüm gitsin | dizi yapalım | seri hikaye başlasın", [is("dizi_baslat", { konu: "dizinin konusu" })]],
   ["dizinin devamını yaz | sıradaki bölümü çek | ikinci bölüm gelsin | devamı gelsin dizinin", [is("dizi_bolum")]],
   ["sonunu izleyen seçsin | a mı b mi diye sorsun | yorumlara göre devam etsin", [is("etkilesimli_video", { konu: "konu" })]],

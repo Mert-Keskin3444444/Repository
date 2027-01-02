@@ -192,14 +192,18 @@ test("geri alınabilir işler tek mesajda sırayla yapılır, olmayan iş uyduru
   assert.equal(b.json("chat:42").length, 2, "yanıt da hafızaya yazılır");
 });
 
-test("video üretilirken sorulan \"bitti mi la\" yapay zekâya gitmeden kayıttan yanıtlanır, üretim yokken sohbette kalır", async () => {
+test("video üretilirken sorulan \"bitti mi la\" yapay zekâya gitmeden kayıttan yanıtlanır, üretim yokken son video söylenir, bot bir şey sorduysa söz ona aittir", async () => {
   const b = kur({ pods: [pod], kv: { uret_kuyruk: [is("a1")], uretim_durum: { id: "a1", baslik: "Kayıp Kedi", asama: "1/2", ts: Date.now() } } });
   await b.yaz("bitti mi la");
   assert.match(b.metinler(), /"Kayıp Kedi" üretiliyor, %\d+ bitti/);
   assert.equal(b.kayit.ai.length, 0);
   const bos = kur({ yanitlar: ["Neyi soruyorsun?"] });
   await bos.yaz("bitti mi la");
-  assert.ok(bos.kayit.ai.length > 0);
+  assert.equal(bos.kayit.ai.length, 0);
+  assert.match(bos.metinler(), /Şu an üretilen video yok/);
+  await bos.yaz("müzik olsun mu sence");
+  await bos.yaz("bitti mi la");
+  assert.ok(bos.kayit.ai.length > 1, "bot az önce bir şey sordu");
 });
 
 test("ayar ve emir sözü yapay zekâya gitmeden yapılır, para harcatan iş düğmesini bekler", async () => {
@@ -1749,4 +1753,17 @@ test("aboneliğin fiyatında video hesabı ve pod ücreti yazılmaz", async () =
   const b = kur({ yanitlar: ["Buffer ücretsiz, üç hesap bağlanır."] });
   await b.yaz("buffer ücretli mi kaç para");
   assert.doesNotMatch(JSON.stringify(b.kayit.ai[0].messages.slice(1)), /Hesap yapıldı/);
+});
+
+test("defterdeki ekran modele sorulmadan açılır; sayısı kayıtta olan soru ekran değil sayı getirir, kuyruktan silmek düğmesini bekler", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1"), { ...is("a2"), baslik: "Liman" }] } });
+  await b.yaz("ne tutuyo bu ara");
+  assert.match(b.metinler(), /gündem/iu);
+  await b.yaz("kaç para gitti");
+  assert.match(b.metinler(), /Bu ay/);
+  assert.doesNotMatch(b.metinler(), /İSTATİSTİK/);
+  await b.yaz("kyrktaki ikinciyi sil");
+  assert.match(b.metinler(), /Kuyruktan silinecek[^]*Liman/);
+  assert.equal(b.json("uret_kuyruk").length, 2, "dokunmadan silinmez");
+  assert.equal(b.kayit.ai.length, 0);
 });
