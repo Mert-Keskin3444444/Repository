@@ -10,7 +10,7 @@ test("dilek Mert'in söylediği gibi okunur", () => {
   assert.deepEqual(oku("bana koçum deme"), ["demez", "koçum"]);
   for (const s of ["bana patron de", "bundan sonra bana patron diye seslen", "bana sadece patron de"]) assert.deepEqual(oku(s), ["hitap", "patron"], s);
   for (const s of ["emoji kullanma", "mesajlarda emoji koyma", "bana emojisiz yaz", "emoji istemiyorum artık"]) assert.deepEqual(oku(s), ["emoji", false], s);
-  for (const s of ["kısa yaz", "hep kısa yaz", "cevapları kısa tut", "bu kadar uzun yazma", "cevabı uzatma", "cevaplar kısa olsun"]) assert.deepEqual(oku(s), ["boy", "kisa"], s);
+  for (const s of ["kısa yaz", "hep kısa yaz", "cevapları kısa tut", "bu kadar uzun yazma", "cevabı uzatma", "cevaplar kısa olsun", "kısa yaz bana", "mesajların çok uzun", "çok uzun yazıyosun"]) assert.deepEqual(oku(s), ["boy", "kisa"], s);
   assert.deepEqual(oku("artık detaylı anlat"), ["boy", "uzun"]);
   assert.deepEqual(oku("normal yaz"), ["boy", ""]);
   for (const s of ["dileklerimi göster", "neleri sevmediğimi biliyo musun"]) assert.equal(oku(s)?.[0], "liste", s);
@@ -19,6 +19,8 @@ test("dilek Mert'in söylediği gibi okunur", () => {
 test("videoyu, tek bir yanıtı ya da hikâyeyi anlatan söz dilek değildir", () => {
   for (const s of ["bana yalan deme", "bana öyle deme", "detaylı anlat", "uzun yaz", "videoya emoji koyma", "altyazıda emoji olmasın", "kısa olsun", "videolar kısa olsun", "kısa video yap", "başlığı kısa yaz", "senaryoyu kısa yaz",
     "kral de", "uzatma", "normal olsun", "çocuk dedesine bana abi deme dedi", "emoji nedir"]) assert.equal(dilekOku(s), null, s);
+  for (const [s, deger] of [["daha samimi konuş", "samimi"], ["resmi konuşma", "samimi"], ["robot gibi konuşma", "samimi"], ["ciddi konuş", "ciddi"]]) assert.deepEqual(oku(s), ["ton", deger], s);
+  for (const s of ["samimi bir video yap", "robot videosu yap", "videolar çok uzun", "altyazı çok uzun", "ciddi adam konuşuyor"]) assert.equal(dilekOku(s), null, s);
   assert.equal(dilekOku("kısa yaz").kalici, false); // az önce bir video konuşulduysa başlığını anlatıyor olabilir
 });
 
@@ -43,6 +45,7 @@ test("yanıtta hitap ve emoji düzelir, tırnak içi ve hikâyedeki kişi deği�
 test("yapay zekâya verilen not kısadır, dilek yoksa boştur", () => {
   assert.equal(dilekNotu({}), "");
   assert.match(dilekNotu({ demez: ["abi"], emoji: false, boy: "kisa" }), /ona "abi" deme; emoji kullanma; en çok 2 kısa cümle yaz\.$/);
+  assert.match(dilekNotu({ ton: "samimi" }), /günlük konuş\.$/);
   assert.deepEqual(dilekSatirlari({ demez: ["Mert Bey"] }), [{ ad: 'Sana "Mert Bey" demem', no: "demez:Mert_Bey" }]);
 });
 
