@@ -1074,6 +1074,11 @@ test("sahnede işiyle anılan kahramanın işi bulunur; yanındakinin işi, tari
   assert.equal(kahramaninIsi("ak saçlı kılıç ustası", "A man in his 60s", ["The master's hand rests."]), "master");
   assert.equal(kahramaninIsi("yorgun gezgin, kardeşi ve köpeği", "A man in his 30s", ["The traveler pauses, breathing hard."]), "traveler");
   assert.equal(kahramaninIsi("müze bekçisi ve heykel sandığı adam", "A man in his 40s", ["The guard freezes."]), "guard");
+  assert.equal(kahramaninIsi("müze bekçisi ve heykel sandığı adam", "A man in his 40s the statue man", ["The museum guard carefully sweeps the brush."]), "guard");
+  // 366 ve 170. deneme: rehber ve ikinci sırada yazılan antrenör; boksörün tarifi yan kişidedir.
+  assert.equal(kahramaninIsi("atletin rehberi", "A man in his late 30s the blind athlete a man in his 20s", ["The guide trips on the track edge."]), "guide");
+  assert.equal(kahramaninIsi("Genç boksör ve yaşlı antrenörü", "A man in his late 50s the young boxer a young man in red shorts", ["The trainer ducks sharply to the left."]), "trainer");
+  assert.equal(kahramaninIsi("Genç boksör ve annesi", "A man in his 20s the mother a woman in a shawl", ["The trainer ducks sharply to the left."]), "");
   // Çırak ikinci kişidir; kahraman adsız bir adamsa işi yoktur.
   assert.equal(kahramaninIsi("yaşlı adam ve genç çırak", cirak, ["The apprentice lunges."]), "");
   assert.equal(kahramaninIsi("genç çırak ve ustası", cirak, ["The apprentice lunges."]), "");

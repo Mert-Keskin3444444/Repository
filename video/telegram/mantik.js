@@ -761,14 +761,22 @@ export function karesizIsSahibi(olay, kahraman, kare) {
 // Kahraman "ak saçlı usta" iken tarifi "A man in his 50s", sahneleri bir "He", bir "The master" diyordu (352. deneme): yanında çırak da varken resim modeli üçüncü bir adam çizebilir.
 // Kendi adı geçen 17 film var (çoban, gezgin, marangoz, bekçi). İş tarife yazılınca ikisi aynı kişi olur; sahnelere dokunulmaz.
 const KAHRAMAN_ISLERI = [...IS_SAHIPLERI, ["usta", "master", "craftsman|artisan"], ["çırak|çırağ", "apprentice"], ["gezgin|yolcu", "traveler", "traveller|wanderer"], ["müzisyen", "musician"], ["piyanist", "pianist", "musician"], ["ressam", "painter", "artist"], ["heykeltıraş", "sculptor", "artist"],
-  ["saatçi", "watchmaker", "clockmaker"], ["bahçıvan", "gardener"], ["dağcı", "climber", "mountaineer"], ["dalgıç", "diver"], ["madenci", "miner"], ["savaşçı", "warrior", "fighter"], ["şövalye", "knight"], ["dansçı", "dancer"], ["öğrenci", "student", "pupil"], ["oduncu", "woodcutter", "lumberjack"], ["pastacı", "pastry chef", "baker"]];
+  ["saatçi", "watchmaker", "clockmaker"], ["bahçıvan", "gardener"], ["dağcı", "climber", "mountaineer"], ["dalgıç", "diver"], ["madenci", "miner"], ["savaşçı", "warrior", "fighter"], ["şövalye", "knight"], ["dansçı", "dancer"], ["öğrenci", "student", "pupil"], ["oduncu", "woodcutter", "lumberjack"], ["pastacı", "pastry chef", "baker"],
+  // "Görmeyen atletin rehberi" filminde tarif "A man in his late 30s", sahneler "The guide trips" diyordu (366. deneme); antrenör (170) da öyleydi.
+  ["rehber", "guide"], ["antrenör", "trainer", "coach"], ["boksör", "boxer", "fighter"], ["atlet|koşucu", "athlete", "runner"], ["kaleci", "goalkeeper", "goalie"], ["futbolcu", "footballer", "striker|player"], ["sürücü", "driver"], ["yüzücü", "swimmer"], ["bisikletçi|bisikletli", "cyclist", "rider"], ["halterci", "weightlifter", "lifter"],
+  ["gazeteci|muhabir", "journalist", "reporter"], ["fotoğrafçı", "photographer"], ["bilim (?:insan|adam|kadın)ı", "scientist", "researcher"], ["mühendis", "engineer"], ["dedektif", "detective", "investigator"], ["kütüphaneci", "librarian"], ["çöpçü|temizlikçi", "cleaner", "sweeper|janitor"], ["makinist", "driver", "engineer"], ["kurye", "courier", "rider"],
+  ["tamirci", "mechanic", "repairman"], ["çömlekçi", "potter"], ["kunduracı|ayakkabıcı", "shoemaker", "cobbler"], ["büyücü", "wizard", "sorcerer|magician"], ["sihirbaz", "magician"], ["cadı", "witch"], ["kral", "king"], ["kraliçe", "queen"], ["prens", "prince"], ["prenses", "princess"], ["korsan", "pirate"], ["keşiş", "monk"], ["gelin", "bride"], ["damat", "groom"],
+  ["kameraman", "cameraman", "videographer"], ["şarkıcı", "singer"], ["oyuncu", "actor", "actress"], ["palyaço", "clown"], ["cambaz", "acrobat"], ["astronot", "astronaut"], ["arkeolog", "archaeologist"], ["samuray", "samurai"], ["kovboy", "cowboy"], ["mahkum|mahkûm|tutuklu", "prisoner", "inmate"], ["simyacı", "alchemist"], ["saraç|derici", "leatherworker", "saddler"]];
 /** Kahramanın sahnelerde geçen ama tarifinde olmayan işi ("the shepherd"); yanındakinin adı ya da tarifi aynı işi söylüyorsa "". */
 export function kahramaninIsi(kahraman, bilinen, sahneler) {
-  const kim = kucuk(kahraman).split(/,|(?<!\p{L})(?:ve|ile|yanındaki)(?!\p{L})/u)[0], metin = sahneler.join(" ");
-  for (const [tr, ad, es] of KAHRAMAN_ISLERI) {
-    if (!new RegExp(`(?<!\\p{L})(?:${tr})(?:s[ıiuü])?(?:\\s+(?:kız|oğlan|çocuk|kadın|adam|genç))?\\s*$`, "u").test(kim)) continue;
-    const adlar = `${ad}${es ? `|${es}` : ""}`;
-    return new RegExp(`\\b(?:${adlar})\\b`, "i").test(bilinen) ? "" : metin.match(new RegExp(`\\bthe\\s+(?:(?:old|elderly|aging|young|lone|weary|tired|white-haired)\\s+)?(${adlar})\\b(?=['’]s\\b|\\s+(?:\\w+ly\\s+)?[a-z]+s\\b|\\s*[,.;]|\\s+(?:and|with|from|in|on|as|while)\\b)`, "i"))?.[1].toLowerCase() || "";
+  const metin = sahneler.join(" ");
+  for (const kim of kucuk(kahraman).split(/,|(?<!\p{L})(?:ve|ile|yanındaki)(?!\p{L})/u).map((x) => x.trim()).filter(Boolean)) {
+    const is = KAHRAMAN_ISLERI.find(([tr]) => new RegExp(`(?<!\\p{L})(?:${tr})(?:s?[ıiuü])?(?:\\s+(?:kız|oğlan|çocuk|kadın|adam|genç))?\\s*$`, "u").test(kim));
+    if (!is) return "";
+    const adlar = `${is[1]}${is[2] ? `|${is[2]}` : ""}`;
+    // "Genç boksör ve yaşlı antrenörü" (170. deneme): boksörün tarifi yan kişide yazılıysa kahraman sıradaki kişidir.
+    if (new RegExp(`\\b(?:${adlar})\\b`, "i").test(bilinen)) continue;
+    return metin.match(new RegExp(`\\bthe\\s+(?:(?!(?:and|or|of|to|with|in|on|at|for|his|her|other|another|second|new|rival)\\b)[a-z-]+\\s+){0,2}?(${adlar})\\b(?=['’]s\\b|\\s+(?:\\w+ly\\s+)?[a-z]+s\\b|\\s*[,.;]|\\s+(?:and|with|from|in|on|as|while)\\b)`, "i"))?.[1].toLowerCase() || "";
   }
   return "";
 }
