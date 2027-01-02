@@ -256,6 +256,107 @@ def yasca_buyuk(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_HAYVAN_EBEVEYNI = r"mother|father|mom|mum|mama|dad|papa|grandmother|grandfather|grandma|grandpa|matriarch|patriarch"
+
+
+def hayvan_ebeveyni(metin: str) -> str:
+    """"An elephant mother with wrinkled grey skin" (bataktaki yavru, 2 Ocak): son sözcük "mother" olunca fil insan sayılıyor, üç filli karede "tam bir kişi var mı" diye soruluyordu. Tür sona yazılır: "A mother elephant".
+    Yaşı yazılan ("a dog dad of thirty") insandır."""
+    if not re.search(rf"\b(?:{_HAYVAN_EBEVEYNI})\b", metin, re.I):
+        return metin
+    from otonom_denetci import _TUM_HAYVAN
+
+    def yaz(m: re.Match) -> str:
+        if m[3].lower() not in _TUM_HAYVAN or m[2] and {*m[2].lower().split()} & {"of", "and", "the", "a", "an", "with", "in", "on", "to", "his", "her", "its"}:
+            return m[0]
+        ilk = m[1] if m[2] or m[1].lower() == "the" else m[1][0]
+        return f"{ilk} {m[2]}{m[4]} {m[3]}"
+
+    return re.sub(rf"\b(an?|the)\s+((?:[a-z-]+\s+){{0,3}}?)([a-z]+)\s+({_HAYVAN_EBEVEYNI})\b(?!-|[^.]*\b(?:of|aged|in\s+(?:his|her))\s+(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|[2-8]\d)\b)", yaz, metin, flags=re.I)
+
+
+_GITTI = re.compile(r"^(?:But\s+|Then\s+|Now\s+)?(?P<kim>she|he|the\s+[a-z][\w' -]*?)\s+(?:is\s+(?:already\s+|long\s+)?gone|has\s+(?:already\s+)?(?:left|gone|vanished|disappeared)|is\s+no\s+longer\s+there)"
+                    r"(?:\s*[.!;]+$|(?:,\s*(?:but|and|only)?|\s+(?:but|and)|;)\s+(?P<kalan>(?:the|an?|his|her|only)\s[^.]+[.!]?)$)", re.I)
+
+
+def giden_kisi(metin: str) -> str:
+    """"She is gone, but the case is still on the seat" (otobüs şoförü ve uyuyan öğrenci, 2 Ocak): inen kızın tarifi sahnede kalıyor, boş koltukta yeniden çiziliyordu."""
+    from otonom_denetci import _insan
+    from otonom_kareler import _DISIL, _ERIL, _ad
+
+    if not re.search(r"\b(?:gone|left|vanished|disappeared|no\s+longer\s+there)\b", metin, re.I):
+        return metin
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    bas = sahneler[0][0]
+    for c in sahneler if len(sahneler) > 1 else ():
+        for n, x in enumerate(c):
+            if not _olay_mi(x, ortak) or not (m := _GITTI.match(x)):
+                continue
+            kim, kiz = m["kim"].lower(), m["kim"].lower() == "she"
+            zamir = kim in ("she", "he")
+            burada = [a for a, t in yanlar.items() if any(re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(a)},", y, re.I) for y in c) and (
+                _insan(t) == 1 and bool((_DISIL if kiz else _ERIL).search(t)) and not (_ERIL if kiz else _DISIL).search(t) if zamir else kim.split()[-1] == _ad(t) or kim == a)]
+            # Zamir kahramanı da gösterebiliyorsa ya da giden az sonra dönüyorsa dokunulmaz
+            if len(burada) != 1 or zamir and not (_ERIL if kiz else _DISIL).search(bas) or re.search(
+                    rf"\b{re.escape(_ad(yanlar[burada[0]]))}\b" + (rf"|\b{kim}\b" if zamir else ""), " ".join(y for y in c[n + 1:] if _olay_mi(y, ortak)), re.I):
+                continue
+            kalan = m["kalan"] or ""
+            if not kalan and not any(_olay_mi(y, ortak) for y in (*c[:n], *c[n + 1:])):
+                continue          # sahnenin tek olayı buysa sahne boş kalmasın
+            c[n] = kalan[:1].upper() + kalan[1:]
+            c[:] = [re.sub(r"^Third(?=\s+character:)", "Second", y) for y in c if y and not re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(burada[0])},", y, re.I)]
+            break
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def yalniz_ikisi_kadrajda(metin: str) -> str:
+    """"The car climbs. They hold hands ... both sisters in the frame" (lunaparktaki ikiz nineler, 2 Ocak): gişedeki oğlan hız treninde çiziliyordu. Kahraman iki kişiyse ve kadraj yalnız onları sayıyorsa
+    olayda anılmayan yan kişi o sahnede değildir."""
+    from otonom_kareler import KAMERA, _ad, cogul
+
+    ikili = re.compile(r"\bboth\s+(?:the\s+)?(?:(?:old|young|little|twin)\s+)?(?:sisters|brothers|twins|friends|boys|girls|men|women|children|siblings|dancers|robots|dogs|cats)\s+(?:\w+\s+)?(?:whole\s+)?in\s+the\s+(?:frame|shot)\b", re.I)
+    if not ikili.search(metin):
+        return metin
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    if cogul(sahneler[0][0]) != 2 or not yanlar:
+        return metin
+    for c in sahneler:
+        kadraj = [x for x in c if KAMERA.search(x) and ikili.search(x) and x not in ortak]
+        olay = " ".join(x for x in c if _olay_mi(x, ortak) and not KAMERA.search(x))
+        for a, t in yanlar.items() if kadraj else ():
+            if not re.search(rf"\b{re.escape(_ad(t))}\b|\b(?:he|she|him|his|her|someone|somebody|man|woman|boy|girl|it|its)\b", olay, re.I):
+                c[:] = [x for x in c if not re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(a)},", x, re.I)]
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def hasta_oyuncak(metin: str) -> str:
+    """"She pulls down her mask and holds up the patient" (oyuncak ayıyı ameliyat eden cerrah, 2 Ocak): hasta filmin oyuncağıdır, kareye yatan bir insan çizdiriyordu."""
+    if not re.search(r"\bthe\s+(?:(?:little|small|tiny|poor|furry|fluffy|brave)\s+)?patient\b", metin, re.I):
+        return metin
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    esyalar = {m[1].lower(): x for c in sahneler for x in c if (m := re.match(r"Key object:\s+the\s+([^,]+),", x, re.I))}
+    tarifler = " ".join([sahneler[0][0], *yanlar.values()])
+    if len(esyalar) != 1 or re.search(r"\bpatient\b", tarifler, re.I):
+        return metin
+    ad, tarif = next(iter(esyalar.items()))
+    if not re.search(r"\b(?:teddy|toy|doll|plush|stuffed|puppet|ragdoll|rocking)\b", tarif, re.I):
+        return metin
+    for c in sahneler:
+        for n, x in enumerate(c):
+            if _olay_mi(x, ortak) and (y := re.sub(r"\b(the)\s+(?:(?:little|small|tiny|poor|furry|fluffy|brave)\s+)?patient\b(?!\s+(?:who|with|in)\b)", rf"\1 {ad}", x, flags=re.I)) != x:
+                c[n] = y
+                if tarif not in c:
+                    c.insert(next(j for j, z in enumerate(c) if _olay_mi(z, ortak)), tarif)
+                break
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 def sozsuz(metin: str) -> str:
     """"Nothing is said": çizilecek bir şey söylemeyen cümle çıkar."""
     from otonom_kareler import KAMERA

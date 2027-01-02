@@ -526,6 +526,8 @@ _YERIN_SAHIBI = re.compile(rf"\b(?P<y>{_YER_ADLARI})\s+of\s+(?:an?|the)\s+(?:(?!
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    # "Wide shot, the whole man in the frame" (otobüs şoförü, 2 Ocak): kadraj cümlesi kahramanı anlatır, yabancı sanılınca kişi ve el soruları düşüyordu
+    ozel = re.sub(r"(\bshot\b[^.]*?),?\s+the\s+(?:(?:whole|entire|full)\s+)?(?:[\w-]+\s+){1,3}?(?:in|inside)\s+the\s+(?:frame|shot|view)\b", r"\1", ozel, flags=re.I)
     # "A magnifying lamp on a steel arm stands on the left" (porselen onarımcısı, 2 Ocak): lambanın koludur
     ozel, bas = (re.sub(r"\b(on|from|at\s+the\s+end\s+of)\s+an?\s+(?:[\w-]+\s+)?(?:steel|metal|iron|brass|chrome|swing|swivel|folding|jointed|hinged|mechanical|robotic|wooden|crane)\s+arm\b", r"\1 a stand", y, flags=re.I) for y in (ozel, bas))
     # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez
@@ -1314,6 +1316,15 @@ def _hayvan(tarif: str) -> bool:
     return k._hayvan(tarif) or k._ad(tarif) in _DIGER_HAYVANLAR and not re.search(r"\b(?:humanoid|anthropomorphic|half[- ]human)\b", tarif, re.I)
 
 
+_YAPI_TASIT = set("lighthouse windmill watermill tower castle house cottage cabin hut barn tree oak willow pine bridge train locomotive tram streetcar tractor truck car bus taxi van bicycle motorcycle scooter ship "
+                  "boat sailboat rowboat ferry submarine airplane plane biplane helicopter well fountain piano bell".split())
+
+
+def _cansiz_kahraman(bas: str) -> bool:
+    """Kahraman yüzü ve kolu yazılmamış bir yapı, taşıt ya da eşya mı."""
+    return k._esya_mi(bas) or k._ad(bas) in _YAPI_TASIT and not re.search(r"\b(?:eyes?|eyed|legs?|feet|humanoid|anthropomorphic|living|talking|faces?|mouth|smil\w*|arms?|hands?|wear(?:s|ing))\b", (k._cumleler(bas) or [""])[0], re.I)
+
+
 def _kimse_sorusu(bas: str, ozel: str = "", ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     """Kahramanı eşya ya da hayvan olan karede, metin kimseyi anmıyorsa, insan var mı."""
     kimsesiz = not ikinci and (k._esya_mi(bas) or _hayvan(bas) and not _insan(bas)) and not _baskasi(bas, ozel)
@@ -1693,7 +1704,10 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     elif belli and sayi + ek <= 3 and (_yalniz_yer(bas, ozel, ikinci) or _ELDEKI_RESIM.search(ozel) and not _baskasi(bas, _ELDEKI_RESIM.sub("the card", ozel), ikinci, yer=False)):
         s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, sade), _pati_var(bas, sade), patili) if x[0] != "kisi"]
     # Kahraman hayvanken avcı hiç sayılmıyordu: ikinci bir avcı ya da avcısız kare geçiyordu. Yakın planda kişi kadrajın dışında kalabilir
-    if ek == 1 and not sayi and k.canli_hayvan(bas) and k._kadraj_no(ozel, bas) not in (2, k.YAKIN_YUZ) and (_isi_var(ozel, ikinci) or _yaninda_biri(ozel, ikinci)) and not _baskasi(bas, ozel, ikinci):
+    # "An old lighthouse ... She climbs the spiral stairs" (bekçinin dulu, 2 Ocak): kahraman yapı ya da taşıtsa "she" yanındaki tek insandır, kaç kişi olduğu hiç sorulmuyordu
+    cansiz = ek == 1 and not sayi and _cansiz_kahraman(bas)
+    if ek == 1 and not sayi and (cansiz or k.canli_hayvan(bas)) and k._kadraj_no(ozel, bas) not in (2, k.YAKIN_YUZ) and (_isi_var(ozel, ikinci) or _yaninda_biri(ozel, ikinci) or cansiz and any(
+            re.match(r"(?:he|she)\b", x, re.I) for x in k.olaylar(ozel))) and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(1, True, False)) + _bassiz_sorusu(ozel) + _herkesin_cinsi(ozel, ikinci)
     if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
         s.append(("goz", IKI_GOZ.format(k._ad(bas)), False))
