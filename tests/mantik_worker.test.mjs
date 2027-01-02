@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { ikisiKalir, bedeninIzi, hayvanBedeni, kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1082,4 +1082,21 @@ test("sahnede işiyle anılan kahramanın işi bulunur; yanındakinin işi, tari
   assert.equal(kahramaninIsi("genç fırıncı", "A man in his 20s", ["He kneads the dough."]), "");
   // "The captain chair" eşyadır.
   assert.equal(kahramaninIsi("yaşlı kaptan", "A man in his 60s", ["He sits in the captain chair."]), "");
+});
+
+test("iki kişilik filmin çekimi üç kişi saymaz; gerçekten üç kişi varsa söz kalır (356. deneme)", () => {
+  const SON = "The boy kneels on the ground. Waist-up medium shot of all three of them, the boy embracing the dog on the path, 50mm lens.";
+  const kur = (prompt, ek = {}) => ikisiKalir({ karakter: "A 10-year-old boy with messy chestnut hair", ikinci: null, ucuncu: { ad: "the dog", tarif: "an old grey dog with matted fur" }, sahneler: [{ prompt }], ...ek }).sahneler[0].prompt;
+  assert.match(kur(SON), /shot of both of them, the boy embracing/);
+  for (const [prompt, ek] of [[SON, { ikinci: { ad: "the mother", tarif: "a woman in a blue coat" } }], [SON, { ucuncu: { ad: "the puppies", tarif: "two brown puppies with floppy ears" } }], [SON, { karakter: "Two brothers in matching red sweaters" }], [SON, { ucuncu: null }], ["An old man waits beside the boy and the dog, all three of them whole in the frame.", {}]]) assert.equal(kur(prompt, ek), prompt);
+});
+
+test("bedenin izi ya da uzvu eşya kartı olmaz; bütün bedeniyle iş yapan hayvanın yüz çekimi açılır (357. deneme)", () => {
+  const nesne = (ad, tarif) => bedeninIzi({ nesne: { ad, tarif } }).nesne;
+  assert.equal(nesne("the red spot", "a bright red, smooth skin patch located on the throat of the father stork"), null);
+  assert.equal(nesne("the white tail", "a long, soft fluffy tail of pale fur with a black tip, thick as a forearm, chest to ankle"), null);
+  for (const [ad, tarif] of [["the bandaged paw", "a small white cotton bandage wrapped around a golden furry paw"], ["the height marks", "small, shallow notches carved into the wooden doorframe"], ["the wooden hand", "a carved oak hand, wrist-thick, with a worn palm"], ["the red mark", "a round ink mark on the neck of the old map"], ["the plane wing", "a dented aircraft wing with a torn skin of aluminium"], ["the old collar", "a faded leather strap around the neck of the dog"]]) assert.ok(nesne(ad, tarif), ad);
+  const CIRPAR = "The baby stork flaps its wings frantically against the wind, jumping repeatedly in place. It looks upward. Close-up of the face, handheld shot, shallow depth of field.";
+  assert.match(hayvanBedeni(CIRPAR), /Medium wide shot, its whole body in the frame, handheld shot/);
+  for (const x of ["The old dog lowers its head onto its paws. Close-up of the face, 50mm lens.", "Rain runs down the window beside the cat. Close-up of the face.", "The fox runs along the ridge. Wide shot, 35mm lens."]) assert.equal(hayvanBedeni(x), x);
 });

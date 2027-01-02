@@ -226,3 +226,9 @@ test("Türkçe harfsiz yazılan konu: ek, kökü ele verir; iki okunuşlu söz y
   ]) assert.equal(duzgunYaz(ham), duz, ham);
   for (const x of ["Afganistan'da bir okul", "biyoloji dersi", "nostalji radyosu", "karasinek", "soylu bir at", "golem", "istenmeyen misafir", "deniz kuruyup gidiyor", "karides"]) assert.equal(duzgunYaz(x), x);
 });
+
+test("hâlâ çocuk olan kahraman 'çocukken' değil 'küçükken' yapmıştır (356. deneme, 77. paket)", () => {
+  const S = (seslendirme) => soruIsareti({ sahneler: [{ seslendirme }] }).sahneler[0].seslendirme;
+  assert.equal(S("Köpeğin kulağındaki o leke, çocuğun çocukken çizdiğiydi."), "Köpeğin kulağındaki o leke, çocuğun küçükken çizdiğiydi.");
+  for (const x of ["Adam çocukken bu ağaca tırmanırdı.", "Dede, oyuncağı çocukken yapmıştı.", "Çocuk koştu. Babası çocukken burada düşmüştü."]) assert.equal(S(x), x);
+});

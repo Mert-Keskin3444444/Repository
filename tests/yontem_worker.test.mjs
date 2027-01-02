@@ -1823,3 +1823,19 @@ test("annesini arayan yavru, yavrusunu arayan anne: her hayvan kendi gövdesiyle
   for (const [konu, iz] of [["genç aslan annesini arıyor", /ön ayaklarının arasına girer/], ["bebek fil annesini arıyor", /hortumunu yavrunun sırtına dolar/], ["kızıl tilki yavrusunu arıyor", /ön ayaklarının arasına girer/], ["köpeğin kaybolan yavrusunu bulması", /ön ayaklarının arasına girer/]]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of ["uçamayan uçurtma", "uçurtması havalanmayan çocuk"]) assert.match(yontemBilgisi(konu), /kuyruğun ucuna iki renkli bez/, konu);
 });
+
+// Yedi yüz yeni konu denendi: kimi satırsız kalıyor, kimi yalnız bir sözü benzeyen satırı alıyordu.
+test("tam cümleyle yazılan konular kendi satırını bulur (77. paket)", () => {
+  for (const [konu, iz] of [
+    ["tembel kedi fareyle anlaşma yapıyor", /^Kedi yumuşak bir minderde/], ["gölgesiyle satranç oynayan adam", /^Tahta alçak bir masadadır/], ["kukla sahibini arıyor", /^Kukla dizi boyundadır/], ["uykusuz kalan şehir", /^Gece yarısıdır ama/], ["sesleri toplayan çocuk", /^Kişi kapağı açık cam/],
+    ["kafede çalışan kız", /^Beline önlük bağlıdır/], ["baba oğlunun ödevini düzeltiyor", /^Mutfak masasında tek lamba/], ["dalgaların getirdiği ayakkabı", /^Islak kumda tek bir ayakkabı/], ["karda kaybolan çocuk", /^Her yer aynı beyazdır/], ["kedi yangından yavrularını tek tek çıkarıyor", /^Anne hayvan dumanın içinden/],
+    ["fabrikanın kapandığı gün", /^Uzun salonda hat durur/], ["nişanlısını savaşa uğurlayan kız", /^İstasyonda tren buhar/], ["astronot dünyaya el sallıyor", /^Astronot istasyonun yuvarlak/], ["denizin ortasında küreksiz kalan kardeşler", /^Kayık düz ve uçsuz/], ["yıllar sonra okuluna dönen öğretmen", /^Koridor eskisinden/],
+    ["kör satranç ustası", /^Kör oyuncunun gözleri/], ["filler su içer", /^Fil suya ayak bileklerine/], ["konuşan balık balıkçıdan özgürlüğünü istiyor", /^Balık balıkçının iki avucunun/], ["Doğum gününde köpek hediye edilen çocuk", /^Kapağı delikli büyük/],
+    // Uçurtma telden kurtulurken çocuk tele ve direğe dokunmaz.
+    ["çocuk uçurtmasını elektrik telinden kurtarmaya çalışıyor", /Çocuk tele ve direğe dokunmaz/],
+  ]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const [konu, yok] of [
+    ["astronot dünyaya el sallıyor", /paraşütle/], ["mahallenin çocukları yıkılan parkı yeniden kuruyor", /^İnsanlar yaşlı ağacın/], ["düğme sahibini arıyor", /burnunu yere yakın/], ["yaz kampından kaçan iki arkadaş", /tel örgünün/], ["Kukla ustası", /kopmuş ipleri/], ["denizi ilk kez gören çocuk", /^Gelen kumun/],
+    ["Anne oğlunu askere uğurlar", /^İstasyonda tren/], ["Kurt, karda kaybolan çocuğu köye götürür", /yarım ekmek/], ["midye inciyi nasıl yapar", /^Dalgıç/], ["Karınca yuvasını sudan kurtaran çocuk", /^Ölçek karıncanınkidir/], ["çocuk parkında unutulan oyuncak ayı", /kaydırak/], ["konuşan balık balıkçıdan özgürlüğünü istiyor", /dört ayağı/],
+  ]) assert.doesNotMatch(yontemBilgisi(konu), yok, konu);
+});

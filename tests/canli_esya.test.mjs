@@ -46,3 +46,15 @@ test("beli olmayan kahraman bel planına alınmaz: ay bütün olarak, yanındaki
   // Kahraman yine de insan yazıldıysa, konu insanın konusuysa ya da eşyanın beli ve kolu varsa çekim yerinde kalır.
   for (const [metin, konu, karakter] of [[bel, "uykusu kaçan ay", "An old man looking at the moon"], [bel, "yaşlı balıkçı", "An old fisherman"], [bel, "uyuyamayan robot", "A small robot with two arms"], ["A waist-up medium shot captures the moon.", "uykusu kaçan ay", ay]]) assert.equal(canliKadraj(metin, konu, karakter, ["little boy"]), metin, konu);
 });
+
+test("eşya kahraman tam cümleyle yazılınca da tanınır; kitabın hikâyesi, gemilerin gezisi ve ateş böceği öyle sayılmaz (77. paket)", () => {
+  for (const [konu, ad] of [["minik bulut yağmur yağdırmayı öğreniyor", "bulut"], ["yalnız fener gemileri selamlıyor", "lamba"], ["kardan adam yazı görmek istiyor", "kardan adam"], ["yağmur damlası denize ulaşmak istiyor", "damla"], ["unutulan çorap eşini arıyor", "ayakkabı"], ["saat zamanı durdurmaya karar veriyor", "saat"], ["küçük çay kaşığı denizi merak ediyor", "tencere"],
+    ["yüzemeyen kağıt gemi", "kâğıt gemi"], ["yalnız kaktüs sarılacak birini arıyor", "kaktüs"], ["sokak lambası geceleri hikaye anlatıyor", "lamba"], ["kitap okunmayı bekliyor", "kitap"], ["korkuluk kargalarla arkadaş oluyor", "korkuluk"], ["taş yuvarlanıp dünyayı geziyor", "taş"], ["piyano sesini kaybediyor", "çalgı"], ["robot çiçek sulamayı öğreniyor", "robot"]]) assert.equal(canliEsya(konu)?.ad, ad, konu);
+  for (const konu of ["kitap eski bir hikaye anlatıyor", "masal anlatan radyo", "gemi dünyayı dolaşıyor", "uçak dünyayı geziyor", "ateş böceği ışığını kaybediyor", "çocuk ağaca selam veriyor", "kız düğmesini arıyor", "küçük vapur fırtınaya yakalanıyor", "eski tramvay son seferine çıkıyor", "tren kaçıyor", "küçük yıldız gökten düşüyor"]) assert.equal(canliEsya(konu), null, konu);
+  // "Kalem" sözünün içindeki "kale" ikinci kahraman sanılmaz.
+  assert.equal(canliEsya("kurşun kalem silgiyle arkadaş oluyor").oteki, null);
+  assert.equal(canliEsya("güneşe küsen ay").oteki?.ad, "güneş");
+  // Kolu olan kahraman işini kendi koluyla yapar.
+  assert.match(canliKural("robot çiçek sulamayı öğreniyor"), /kendi kolu ve eliyle yapar/);
+  assert.match(canliKural("minik bulut yağmur yağdırmayı öğreniyor"), /elle yapılan iş yazılmaz/);
+});
