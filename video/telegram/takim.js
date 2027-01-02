@@ -49,7 +49,9 @@ export const DENEME_KONUSU = {
 /** Takımla başlatılmış otomatik üretimin ayarı; takım yoksa ya da silindiyse verilen ayarın kendisi. */
 export async function takimliAyar(env, kvGet, ayar) {
   const id = await kvGet(env, "otofabrika_takim");
-  const tarz = id?.startsWith(DENEME_TAKIMI) && id.slice(DENEME_TAKIMI.length);
+  // "deneme:macera,tarih": aynı podda arka arkaya çizilen filmler ayrı tarzdadır. Kalan, film podun eline verilince düşer: iki kaldıysa ilk, bir kaldıysa son tarz.
+  const tarzlar = id?.startsWith(DENEME_TAKIMI) ? id.slice(DENEME_TAKIMI.length).split(",").map((x) => x.trim()).filter(Boolean) : [];
+  const tarz = tarzlar.length > 1 ? tarzlar[Math.max(0, tarzlar.length - Math.max(1, Number(await kvGet(env, "otofabrika_kalan", "0")) || 0))] : tarzlar[0];
   if (tarz) return { ...ayar, sure: 15, sahne: 3, takim: "Deneme", takimTarz: tarz, deneme: DENEME_KONUSU[tarz] };
   const t = id && (await oku(env, kvGet)).find((x) => x.id === id);
   if (!t) return ayar;
