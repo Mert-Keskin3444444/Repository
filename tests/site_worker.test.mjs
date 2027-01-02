@@ -239,7 +239,7 @@ test("/site komutu Telegram içinde açan düğmeyi ve çalışan giriş bağlan
 
 test("sayfa dosyaları webhook adresini kapatmaz ve sayfada anahtar yoktur", async () => {
   const kok = new URL("../video/telegram/public/", import.meta.url);
-  assert.deepEqual(readdirSync(kok), ["site"]);
+  assert.deepEqual(readdirSync(kok).filter((x) => x !== "veri"), ["site"]); // veri: yayın sırasında oluşan, kapıdan geçmeyen konu listeleri (veri.js)
   const sayfa = readFileSync(new URL("site/index.html", kok), "utf8");
   for (const [, yol] of sayfa.matchAll(/(?:src|href)="([^"#]+)"/g)) assert.ok(existsSync(new URL(`site/${yol}`, kok)), yol);
   for (const [, yol] of readFileSync(new URL("site/kisi/index.html", kok), "utf8").matchAll(/(?:src|href)="\/([^"#]+)"/g)) assert.ok(existsSync(new URL(yol, kok)), yol);

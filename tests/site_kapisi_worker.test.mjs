@@ -85,7 +85,7 @@ test("dışarıdan açılan öteki adresler de bir şey söylemez", async () => 
   const b = kur();
   assert.equal((await b.ac("/")).headers.get("location"), "https://w/site/");
   assert.equal((await b.ac("/site")).headers.get("location"), "/site/");
-  for (const yol of ["/panel", "/index.html", "/_headers", "/wrangler.toml"]) { const r = await b.ac(yol); assert.deepEqual([r.status, await r.text()], [404, ""], yol); }
+  for (const yol of ["/panel", "/index.html", "/_headers", "/wrangler.toml", "/veri/listeler.json", "/site/../veri/listeler.json"]) { const r = await b.ac(yol); assert.deepEqual([r.status, await r.text()], [404, ""], yol); }
   assert.deepEqual(await (await b.ac("/saglik")).json(), { ok: true, nobet: "" });
   assert.deepEqual(b.verilen, []);
   // Dosyalar Worker'dan önce verilirse kapının hiçbir anlamı kalmaz.
