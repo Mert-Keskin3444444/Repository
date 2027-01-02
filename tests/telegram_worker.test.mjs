@@ -1181,6 +1181,21 @@ test("serbest yazılan konuda tarz konuya göre seçilir; kullanıcının seçti
   assert.equal((await uret("/uret Pıt yıldızı arar", "korku")).is.tarz, "fener");
 });
 
+test("ilk iki söz üst üste soru olmaz, anlatıcı birden kendi oğlundan söz etmez; soru konusu, tırnak ve ben diyen anlatıcı kalır (2 Ocak 18:00 videosu)", async () => {
+  const uyar = async (sozler, konu = "kapı") => {
+    const p = paket(3);
+    sozler.forEach((x, i) => { if (x) p.sahneler[i].seslendirme = x; });
+    const b = kur({ groq: () => p });
+    await b.dokun(`/uret ${konu}`);
+    return b.son().text;
+  };
+  const SORULAR = ["Küçük baykuş karanlık odadaki kapıyı tek başına açabilecek mi?", "Peki, kırık aynanın arkasındaki ses kime ait olabilir?"];
+  assert.match(await uyar(SORULAR), /ilk iki sözün ikisi de soru/);
+  assert.doesNotMatch(await uyar([null, SORULAR[1]]), /ilk iki sözün ikisi de soru/);
+  assert.match(await uyar([null, "Kırık ayna yerden kalktı, oğlumun gülüşü bütün odayı doldurdu!"]), /kendi yakınından söz ediyor/);
+  assert.doesNotMatch(await uyar([null, "Küçük baykuş bu gece annem dönecek diye sessizce fısıldadı."]), /kendi yakınından/);
+});
+
 test("gerçek videodaki senaryo kusurları (kopuk söz, tekdüze anlatım, insan kollu hayvan) yeniden yazdırılır ve editöre bildirilir", async () => {
   const oku = (degistir) => { const p = paket(3); degistir(p); return p; };
   const cumle = (metin) => oku((p) => { p.sahneler[1].seslendirme = metin; });
@@ -4133,6 +4148,8 @@ test("son okuma yalnız kusurlu sözü değiştirir; yeni kusur getiren ya da sa
   const son = async (yeni) => (await oku(() => yanit({ [sozler.length - 1]: { kusur: "cevapsiz", yer: "x", yeni } }), ["A", "B"].map((iyi) => ({ no: sozler.length, iyi })))).sahneler.at(-1).seslendirme;
   assert.equal(await son("Robot kapıyı açtı, aslında kardeşi için onu saklamıştı!"), sozler.at(-1));
   assert.equal(await son("Robot kapıyı açtı ve kardeşine sımsıkı sarıldı!"), "Robot kapıyı açtı ve kardeşine sımsıkı sarıldı!");
+  // 2 Ocak 18:00 videosu: son okuma "gömleğindeki çocuk figürü rüzgarda dalgalanıyor!" yazdı, figür filmin hiçbir yerinde yoktu; son söz soru da olamaz.
+  for (const yeni of ["Robot kapıyı açtı, göğsündeki çocuk figürü rüzgârda dalgalandı!", "Robot açılan kapıdan kardeşine ulaşabildi mi?"]) assert.equal(await son(yeni), sozler.at(-1), yeni);
 });
 
 test("düzeltme turları susunca her videoya uyan başlığın yerine yazarın sağlam önerisi geçer, öneri yoksa uyarı kalır (2 Ocak 15:00 videosu)", async () => {

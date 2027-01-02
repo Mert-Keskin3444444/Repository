@@ -4216,7 +4216,7 @@ test("giysinin renk ölçüsü tarife geçmez, eşya kalır; yaması ana eşya o
   assert.deepEqual(tarifsizEsya(kendisi, "uçurtma"), kendisi);
 });
 
-test("yeniden yazılan söz filmde olmayan kişi, hayvan ya da resim getiremez (2 Ocak 18:00)", async () => {
+test("yeniden yazılan söz filmde olmayan hayvan, figür ya da resim getiremez (2 Ocak 18:00)", async () => {
   const { sozeGiren } = await import("../video/telegram/anlasilir.js");
   const FILM = ["Ressam yırtılan uçurtmayı gömleğinden kestiği kumaşla yamalar.", "Ressam uçurtmayı gökyüzüne bırakır.", "Tamir edilen uçurtma gökyüzüne yükseldi, oğlumun gülüşüyle sonsuz!"];
   assert.equal(sozeGiren("Uçurtma yükselirken gömleğindeki çocuk figürü rüzgarda dalgalanıyor!", FILM), "figürü");

@@ -956,7 +956,7 @@ const IKI_SORU = "ilk iki sözün ikisi de soru (ilk söz olanı ve tehlikeyi s�
 // "Tamir edilen uçurtma gökyüzüne yükseldi, oğlumun gülüşüyle sonsuz!" (2 Ocak 18:00): kahramandan "o" diye söz eden anlatıcının birden kendi oğlu çıkıyor.
 const BENIM_YAKINIM = K.u`(?<!\p{L})(?:oğlum|kızım|annem|babam|dedem|ninem|babaannem|anneannem|kardeşim|torunum|eşim|karım|kocam|ablam|ağabeyim|abim)\p{L}*`, BEN_DIYEN = K.u`(?<!\p{L})(?:ben|beni|bana|benim|bende|benden|biz|bizi|bize|bizim)(?!\p{L})|\p{L}(?:[dt][ıiuü]m|yorum|[ae]ca[kğ][ıi]m|m[ıiuü]şt[ıiuü]m|[dt][ıiuü]k|yoruz)(?!\p{L})`;
 const YAKINIM_KARISIR = "anlatıcı birden kendi yakınından söz ediyor (\"oğlumun gülüşü\" değil \"oğlunun gülüşü\")";
-const yakinimKarisir = (kucuk, konu) => (BENIM_YAKINIM.test(konu.toLocaleLowerCase("tr")) || kucuk.some((x) => BEN_DIYEN.test(x)) ? 0 : kucuk.filter((x) => BENIM_YAKINIM.test(x.replace(/["“”][^"“”]*["“”]/g, " "))).length);
+const yakinimKarisir = (kucuk, konu) => (BENIM_YAKINIM.test(konu.toLocaleLowerCase("tr")) || kucuk.some((x) => BEN_DIYEN.test(x)) ? 0 : kucuk.filter((x) => !/(?<!\p{L})(?:diye|dedi|diyor|dermiş)(?!\p{L})/u.test(x) && BENIM_YAKINIM.test(x.replace(/["“”][^"“”]*["“”]/g, " "))).length);
 const BOS_SORU = 'cevabı olmayan soru ("el mi, umut mu?"; iki ucu da görülebilen, biri iyi biri kötü iki sonuç olsun)';
 const BUYDU = K.iu`(?<!\p{L})(?:(bu|şu|o|doğru)(ydu|dur)|(b?öyle)(ydi|dir))(?=["”’]?\?["”’]?$)`;
 // "Şimdi çoban bu öfkeyle nasıl başa çıkacak!": ses, soru işareti olmayan soruyu haber gibi okur. İç cümle ("nasıl kurtulduğunu kimse bilmiyordu")
@@ -5814,7 +5814,7 @@ async function sonOkuma(env, konu, paket, butce, iz, kurgu, gecmis = [], emir = 
           if ((/^ama/.test(ad) && (i !== 1 || !amacSoyler(y))) || (/^(?:cevap|g[öo]r)/.test(ad) && i < n - 1)) return;
           if ((!i || i === n - 1) && benzeyen(y, gecmis.map((g) => (i ? g.son : g.ilk)), konu)) return;
           if (/^cevap/.test(ad) && sebebeDonen(s[i], y, s.slice(0, i))) return;
-          // Son sözün yenisi soru olamaz; hiçbir söz filmde olmayan kişi, hayvan ya da resim getiremez ("gömleğindeki çocuk figürü", 2 Ocak 18:00).
+          // Son sözün yenisi soru olamaz; hiçbir söz filmde olmayan hayvan, figür ya da resim getiremez ("gömleğindeki çocuk figürü", 2 Ocak 18:00).
           if ((i === n - 1 && /\?["”’]?$/.test(y)) || (olaylar.length && sozeGiren(y, [konu, kurgu?.final, kurgu?.ipucu, kurgu?.kahraman, ...olaylar, ...s]))) return;
           const yeni = kusur(s.map((e, j) => (j === i ? y : e)));
           if (artan(simdiki, yeni) || (!i && sorulupGorunmeyen(y, paket.sahneler.map((e) => e.eylem)))) return;

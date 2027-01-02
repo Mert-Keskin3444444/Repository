@@ -4871,8 +4871,8 @@ export const bosGerekce = (kurgu, sahneler) => {
   return ayni(kok) && nesne.length && nesne.some(ayni) ? String(s.at(-1).seslendirme) : "";
 };
 // Son okuma "oğlumun gülüşüyle sonsuz!" yerine "Uçurtma yükselirken gömleğindeki çocuk figürü rüzgarda dalgalanıyor!" yazdı (2 Ocak 18:00): figür ne konuda, ne olayda, ne eski sözlerde vardı.
-const SOZE_GIREN = [["figür\\p{L}*|siluet\\p{L}*"], ["resm\\p{L}*|resim\\p{L}*|portre\\p{L}*|fotoğraf\\p{L}*"], ["heykel\\p{L}*"], ["hayalet\\p{L}*"], ["çocu[kğ]\\p{L}*|bebe[kğ]\\p{L}*|oğl[uaı]\\p{L}*|oğul\\p{L}*|kız(?:ı|ın|a|lar)?\\p{L}{0,3}(?!\\p{L})|evlat\\p{L}*|evlad\\p{L}*|torun\\p{L}*|kardeş\\p{L}*"], ["adam\\p{L}*|baba\\p{L}*|dede\\p{L}*"], ["kadın\\p{L}*|anne\\p{L}*|nine\\p{L}*"]];
-/** Yeniden yazılan sözün getirdiği, filmin bilinen hiçbir yerinde geçmeyen kişi, hayvan ya da resim; yoksa "". */
+const SOZE_GIREN = [["figür\\p{L}*|siluet\\p{L}*"], ["resm\\p{L}*|resim\\p{L}*|portre\\p{L}*|fotoğraf\\p{L}*"], ["heykel\\p{L}*"], ["hayalet\\p{L}*"]];
+/** Yeniden yazılan sözün getirdiği, filmin bilinen hiçbir yerinde geçmeyen hayvan, figür ya da resim; yoksa "". */
 export const sozeGiren = (yeni, bilinen) => {
   const kucuk = (x) => String(x || "").slice(0, 400).toLocaleLowerCase("tr"), y = kucuk(yeni), b = (bilinen || []).map(kucuk).join(" | "), sade = (x) => x.replace(/ğ/g, "k").replace(/kurd/g, "kurt");
   const canli = [...y.matchAll(SOZDEKI_HAYVAN)].find((m) => !sade(b).includes(sade(m[1])))?.[0];
