@@ -103,7 +103,7 @@ _AKAN = re.compile(r"\b(?:handheld|tracking|follow(?:ing)?|steadicam|dolly|crane
 _KADRAJ = re.compile(r"(?:\d+ ?mm\b(?: \w+)? lens|(?:low |high )?eye[- ]level|(?:low|high)[- ]angle|over[- ]the[- ]shoulder|(?:at )?(?:chest|waist|knee|ground)[- ](?:height|level)"
                      r"|(?:\w+ )?focus\b.*|(?:\w+ )?depth of field|(?:in )?sharp\b.*)$", re.I)
 # Çekim cümlesi: ölçeği ya da türü yazılı bir çekim, ya da öznesi kameranın kendisi. "A shot rings out", "He raises the old camera" eylemdir.
-_CEKIM = re.compile(r"(?!(?:he|she|it|they|his|her|its|their)\b)(?:.*\b(?:extreme|tight|body|length|waist-up|chest-up|knee-up|medium|wide|long|close|macro|insert|profile|two|"
+_CEKIM = re.compile(r"(?!(?:he|she|it|they|his|her|its|their)\b)(?:.*\b(?:extreme|tight|full|body|length|waist-up|chest-up|knee-up|medium|wide|long|close|macro|insert|profile|two|"
                     r"angle|shoulder|establishing|tracking|handheld|follow(?:ing)?|steadicam|dolly|crane|static|locked-off|tripod|push-in)[ -]+(?:[\w-]+ )?shot\b|.*\bclose-up\b"
                     r"|(?:(?:the|an?|static|fixed|locked(?:-off)?|handheld|slow|steady|smooth|gentle|moving|tracking)\s+)*(?:camera|steadicam)\b)", re.I)
 # Tarzın kendi cümlesindeki kamera hareketi ("gentle handheld movement", duygusal tarz) kilitli sahnede tripoda ters düşer. "Handheld game" ve
@@ -202,7 +202,7 @@ def kamerayi_kilitle(metin: str) -> str:
 _IZLER = re.compile(r"\b(?:tracking|follow(?:s|ing)?|keeps pace|moves alongside|tracks)\b", re.I)
 # "Medium wide shot, eye-level, gentle push-in, the whole face and both hands in the frame": bot yerinde iş yapan kişiye bunu yazar. Model hafif
 # yaklaşmayı bilmiyor: 1,2 saniyede boydan bele indi, başın üstü kesildi, ufukta beyaz bir direk belirdi (1 Ocak, clbi6f7x, ilk sahne)
-_YAKLASIR = re.compile(r"\b(?:push|dolly|zoom)(?:es|ing|s)?[- ]in\b(?=.*\bwhole\b.*\bin the frame\b)", re.I)
+_YAKLASIR = re.compile(r"\b(?:push|dolly|zoom)(?:es|ing|s)?[- ]in\b(?=.*\bwhole\b.*\bin the (?:frame|sky)\b)", re.I)
 # Yalnız ellerin göründüğü yakın çekim: "Close-up of his hands and the tiny basket as he secures it". Kilitlenmeyen kamera aşağı kayıp sepeti kadrajdan
 # çıkardı, altından ikinci bir sepet çıktı (2 Ocak, e0r6w7s4, 5-10. saniye)
 _ELLER = re.compile(r"\bclose-up(?: shot)? of ((?:his|her|their|both|two|the [\w-]+['’]s) (?:(?!(?:and|on|in|with)\b)[\w-]+ ){0,3}?(?:hands?|fingers?|fingertips?|thumbs?|palms?|fists?)\b"
@@ -279,6 +279,48 @@ def isini_izler(sahneler: list[str], metinler: list[str]) -> list[str]:
             m = m.replace(f" {h.SAKIN_TEMPO}", f" Then {kim} stay{s_} right where {kim} {'is' if s_ else 'are'} and keep{s_} watching it. {h.SAKIN_TEMPO}", 1)
         sonuc.append(m)
     return sonuc
+
+
+# Klip boyunca yol alan: {fiil: süren hâli}. "runs his hand", "climbs onto the roof" yol almak değildir
+_YOL_ALIR = {"walks": "walking", "climbs": "climbing", "runs": "running", "sprints": "sprinting", "jogs": "jogging", "strides": "striding", "marches": "marching", "trudges": "trudging",
+             "strolls": "strolling", "trots": "trotting", "wades": "wading", "hikes": "hiking", "gallops": "", "rides": "", "pedals": "", "cycles": ""}
+_YOLCU = re.compile(rf"(?:^|, |\band )(?P<kim>he|she|they|(?:the|an?) (?:(?!(?:with|in|on|at|of|and|as|while|toward)\b)[\w'’-]+ ){{0,3}}?(?!(?:water|milk|sweat|blood|rain|tears?|stairs|road|path|drops?)\b)[\w'’-]+)"
+                    rf"(?: (?:slowly|quickly|steadily|carefully|calmly|briskly|wearily|then|now))? (?P<fiil>{'|'.join(f'{f[:-2]}(?:es)?' if f.endswith('ches') else f[:-1] + 's?' for f in _YOL_ALIR)})\b"
+                    r"(?! (?:(?:his|her|their|an?|one) (?:\w+ )?(?:hands?|fingers?|thumb|palm)|onto|into|over|out|aboard|through the (?:door|gate)|(?:up |down )?to (?:him|her|them)|toward (?:him|her|them))\b)", re.I)
+_KOSARAK = re.compile(rf"^(?P<kim>he|she|they|(?:the|an?) (?:[\w'’-]+ ){{0,2}}?[\w'’-]+) [^.]*?, (?P<suren>{'|'.join(filter(None, _YOL_ALIR.values()))}) "
+                      r"(?:toward|along|up|down|across|through|past|beside|alongside|ahead|forward)\b(?! (?:him|her|them)\b)", re.I)        # "He lifts the repaired kite, running toward the open sky"
+# Varınca, tutunca, oturunca yol biter: öyle sahnede "sonuna kadar yürür" yazılmaz. Ağaca, sapa, merdiven direğine tırmanan da ileri gitmez
+_VARIR = re.compile(r"\b(?:reach|arriv|stop|halt|paus|enter|sit|kneel|open(?!\b)|opens?\b (?:the|a|his|her)|clos(?:es|ing)|grab|catch|throw|hug|embrac|jump|leap|land(?:s|ing)\b|knock|pick|plac(?:es|ing)|put|lay|lower|bend|crouch|push|"
+                    r"shov|pull|fall|stumbl|collaps|turn|leav(?:es|ing)|exit|squeez|ladder|stem|trunk|tree|mast|(?:final|last) (?:\w+ )?steps?|toward (?:him|her|them|each other))\w*", re.I)
+_RUZGAR = re.compile(r"\b(?:the|a) (?:\w+ )?(?:wind|breeze|gust)\b[^,.;]*", re.I)
+_YAKLASMA = re.compile(r"\b(?:(?:slow|gentle|steady|smooth|subtle|slight)(?:ly)? )*(?:push|dolly|zoom)(?:es|ing|s)?[- ]in\b", re.I)
+
+
+def yuruyen(metin: str) -> str:
+    """Cosmos metni: kameranın izlediği kişi klip boyunca yol alır, arkadaki yer de geride kalır. Model metne harfiyen uyar: "arkadaki her şey olduğu yerde
+    kalır" ve "hareket bir iki saniyede biter" yazınca yokuşu çıkan adam iki adımda durdu, sağ alttan uydurma siyah bir ayaklık girdi. Aynı kare ve tohumla bu
+    anlam çizilince beş saniye boyunca yürüdü, ayaklık çıkmadı (2 Ocak, edlce93w, ilk sahne). Yol alana yaklaşan kamera onu izler: uçurtmayla koşan adamın yüzü
+    beş saniyede üç kat büyüdü, uçurtma kadrajdan çıktı (ek0jwjvo, son sahne)."""
+    import otonom_hareket as h
+
+    tempo = next((t for t in (h.SAKIN_TEMPO, h.TEMPO.removesuffix(h.KAMERA_TEMPO)) if t in metin), "")
+    c = h._cumleler(metin.split(tempo)[0]) if tempo else []
+    cekim = next((x for x in c if h._KAMERA.search(x)), "")
+    olay = [x for x in c if not h._KAMERA.search(x)]
+    yolda, m = next(((x, m) for x in olay if (m := _YOLCU.search(x) or _KOSARAK.search(x))), ("", None))
+    if not m or not (_IZLER.search(cekim) or _YAKLASMA.search(cekim)):
+        return metin
+    if not _IZLER.search(cekim):
+        metin = metin.replace(cekim, _YAKLASMA.sub("tracking shot", cekim, count=1), 1)
+    if MEKAN not in metin or _VARIR.search(_RUZGAR.sub("", " ".join(x for x in olay if x == yolda or re.search(r"\b(?:he|she|they)\b", x, re.I)))):        # "dust falls between the steps": düşen o değil
+        return metin
+    kim, fiil = m["kim"], m.groupdict().get("fiil") or ""
+    cok = kim.lower() == "they"
+    suren = m.groupdict().get("suren") or next(v for f, v in _YOL_ALIR.items() if f.startswith(fiil.lower()))
+    o = kim[0].lower() + kim[1:]
+    surer = f"{o[0].upper()}{o[1:]} keep{'' if cok else 's'} {suren.lower()} without a pause until the very end, one steady step after another. " if suren else ""
+    return (metin.replace(tempo, surer + h.SAKIN_TEMPO, 1)
+            .replace(MEKAN, f" The place never changes from start to end, and its background passes by steadily as {o} move{'' if cok else 's'} forward through it.", 1))
 
 
 def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
@@ -510,7 +552,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
     if motor:                                   # aynı sekiz klipte (2 Ocak, e0r6w7s4) kamera cümlesi başta olunca kamera durdu, kişi kadrajda kaldı
-        metin = [motor.kamera_basta(_KULAK.sub("head lifts", m)) for m in isini_izler(promptlar, metin)]
+        metin = [motor.kamera_basta(_KULAK.sub("head lifts", yuruyen(m))) for m in isini_izler(promptlar, metin)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()]), *([motor.SURUM] if motor else [])]).encode()).hexdigest()[:8]
