@@ -72,6 +72,7 @@ test("başı kadrajdan çıkan klip nottan okunur, düzelen yazılmaz", () => {
     "parça 1/3 üretim sırasında yeniden çizildi (kahramanın başı kadrajdan çıkıyor), düzeldi"]);
   assert.deepEqual([k, teknik], [{ kadraj: [2] }, []]);
   assert.deepEqual(nottanKusur(["DİKKAT: parça 3/3 kusurlu kaldı (elindeki eşya başka bir şeye dönüşüyor, kişi işini bırakıp kameraya bakıyor), ikinci çizim de düzeltmedi"]).k, { esya: [3], bakis: [3] });
+  assert.deepEqual(nottanKusur(["DİKKAT: parça 1/3 kusurlu kaldı (kadraja film çekim aleti giriyor), ikinci çizim de düzeltmedi"]).k, { alet: [1] });
 });
 
 test("üretim notlarından kesin kusurlar okunur, düzelen ve teknik olanlar ayrılır", () => {
