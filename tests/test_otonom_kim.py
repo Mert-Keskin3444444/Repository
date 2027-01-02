@@ -3853,3 +3853,38 @@ def test_uyuyan_cocuk_kadar_agir_peynir():
     assert benzetmesiz("The cheese comes up dripping, as heavy as a sleeping child.") == "The cheese comes up dripping, very heavy."
     assert benzetmesiz("The blanket is as soft as a kitten, and she smiles.") == "The blanket is very soft, and she smiles."
     assert benzetmesiz("She holds it as warm as toast.") == "She holds it as warm as toast."
+
+
+def test_izi_tarifinde_yazan_adiyla_anilir():
+    """"the one with the torn ear looks", "first the one with the ears, then the one with the nose ring" (Sicilya ve selde keçi, 241-242. tur): "the one" kim olduğunu söylemez."""
+    bas = ("A man of twenty-six, athletic, brown skin, short curly black hair, wearing a grey hooded jacket. A flooded village street has half-sunk tin houses on the left. Second character: the grandmother, a tiny woman of eighty with a silver nose ring, wearing a white sari. "
+           "Third character: the goat, a small brown goat with white ears.")
+    s = cizilir(_tur227(bas, "He wades through the street.", "At the school he lifts them out, first the one with the ears, then the one with the nose ring, and the boat drifts away."))
+    assert "first the goat, then the grandmother, and the boat drifts away." in s, s
+    # izi iki kişide de yazan ya da hiçbirinde yazmayan olduğu gibi kalır
+    s = cizilir(_tur227(bas, "He wades through the street.", "He waves at the one with the lantern and at the one in the grey jacket."))
+    assert "the one with the lantern" in s and "the one in the grey jacket" in s, s
+
+
+def test_firinda_zeytinlikte_ve_atolyede_ne_goruluyor():
+    """242. tur (Anadolu'da fırıncı, Girit'te zeytin, Gana'da davul, neon, Leiden 1637): benzetmenin ve "it"in yerine görünen iş yazılır."""
+    bas = "A man of fifty-five, short, grey moustache, wearing a white baker's jacket. A village bakery in Anatolia has a stone oven on the left. Key object: the peel, a long wooden baker's peel with a burnt edge."
+    s = cizilir(_tur227(bas, "At four in the morning there is only him and the dough, and the dough is the one that rises first.", "Three cuts with the blade, no more.", "He pulls them out on the peel, twelve at once, and for a while they go on talking among themselves, in that small crackling language of theirs."))
+    assert "He stands alone over the dough." in s and "He cuts three lines into each loaf with a small razor blade." in s and "blade of the peel" not in s, s
+    assert "He pulls the round loaves out of the oven on the peel, twelve at once." in s and "talking" not in s, s
+    bas = "A man of sixty-eight, wiry, sunburnt, wearing a khaki shirt. An olive grove in Crete has silver trees on the left. Key object: the rake, a small orange hand rake with long teeth."
+    s = cizilir(_tur227(bas, "His grandfather planted this one, and his grandfather's hands are still in it: here a cut, there a cut, never one too many.", "He combs it like a child before school. It rains on the nets, green, black, green."))
+    assert "He lays one hand on the trunk of the old tree." in s and "grandfather" not in s and "He combs the branches of the olive tree" in s and "Green and black olives drop onto the nets." in s, s
+    bas = "A woman of forty-four, dark brown skin, cropped hair, wearing a yellow dress. A drum maker's yard in Ghana has carved logs on the left. Key object: the drum, a tall carved wooden drum with a loose skin."
+    s = cizilir(_tur227(bas, "Her knee against the wood, her whole weight in the knot. Something creaks, and it is not the drum.", "One finger, lightly, in the middle."))
+    assert "She presses her knee against the wood and pulls the knot tight." in s and "creaks" not in s and "She taps the middle of the drum with one finger." in s, s
+    bas = "A man of seventy, gaunt, long white hair, wearing a black velvet coat. A tulip garden in Leiden in 1637 has brick paths on the left. Key object: the bulb, a brown tulip bulb with a thin papery skin."
+    s = cizilir(_tur227(bas, "For this he was offered a house on the canal, with the furniture. He has put it on the window sill.", "He sits on the bed."))
+    assert "He puts the bulb on the window sill." in s and "house on the canal" not in s, s
+
+
+def test_okula_giden_cocuk_gibi_ve_insanlar_gibi():
+    from otonom_kareler import benzetmesiz
+    assert benzetmesiz("He combs the tree like a child before school.") == "He combs the tree."
+    assert benzetmesiz("They open by themselves, like people, as soon as it gets warm.") == "They open by themselves, as soon as it gets warm."
+    assert benzetmesiz("She looks like people she knows.") == "She looks like people she knows."

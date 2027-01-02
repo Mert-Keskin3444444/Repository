@@ -1487,6 +1487,20 @@ def yerinde_anlam(metin: str) -> str:
                         y = re.sub(r"^The\s+first\s+piece\s+is\s+no\s+bigger\s+than\s+an?\s+[a-z]+(?=\.)", f"{o_} hits the wall with the {ad}, and a small piece breaks off", y)
                     if re.search(r"\b(?:iron|chisel|mallet)$", ad):
                         y = re.sub(r"\b(drives|hammers|pushes)\s+the\s+(rope|oakum|hemp)\s+into\s+the\s+(seams?|gaps?|cracks?)\b(?!\s+with\b)", rf"\1 the \2 into the \3 with the {ad}", y)
+                    # 242. tur: "Three cuts with the blade", "pulls them out on the peel" (fırıncı), "combs it" (zeytin), "has put it on the window sill" (lale soğanı), "One finger, lightly, in the middle" (davul)
+                    y = re.sub(r"^(He|She)\s+has\s+put\s+it\s+(?=(?:on|in|under|beside)\s+the\b)", rf"\1 puts the {ad} ", y)
+                    if son_ == "peel":
+                        y = re.sub(r"^(?:Two|Three|Four)\s+cuts\s+with\s+the\s+blade\b[^.]*(?=\.)", f"{o_} cuts three lines into each loaf with a small razor blade", y)
+                    if re.search(r"\bolive\s+(?:grove|trees?|orchard)\b", metin):
+                        y = re.sub(r"^(He|She)\s+combs\s+it\b[^.]*(?=\.)", rf"\1 combs the branches of the olive tree{f' with the {ad}' if son_ == 'rake' else ''}", y)
+                        y = re.sub(r"^(He|She)\s+rolls\s+it\s+between\s+(two|his|her)\s+fingers\b", r"\1 rolls one olive between \2 fingers", y)
+                        y = re.sub(r"\bspits\s+the\s+future\s+of\s+the\s+[a-z]+\s+(?=over|into|onto)", "spits the olive stone ", y)
+                    if son_ == "drum":
+                        y = re.sub(r"^One\s+finger,\s+(?:lightly|softly|gently),\s+in\s+the\s+middle(?=\.)", f"{o_} taps the middle of the {ad} with one finger", y)
+                    if son_ == "tube" and "neon" in metin:
+                        y = re.sub(r"^Then\s+the\s+gas,\s+then\s+the\s+current\b[^.]*(?=\.)", f"The {ad} glows bright red in front of {'her' if kadin_k else 'him'}", y)
+                    if son_ == "bulb" and "tulip" in tarif:
+                        y = re.sub(r"^What\s+(?:he|she)\s+has\s+taken\b[^.]*\bbelieves\s+to\s+be\s+an?\s+[a-z]+(?=\.)", f"He holds the {ad} in his hand", y)
                     # 241. tur: "has already hidden it behind his back" (çini), "opens it where it falls open" (kitap), "She says nothing, and taps" (çekiç), "Over, under, around the thumb, pull" (ağ)
                     y = re.sub(r"\bhas\s+(?:already\s+)?hidden\s+it\s+behind\s+(his|her)\s+back\b", rf"holds the {ad} hidden behind \1 back", y)
                     if re.fullmatch(r"tile|stone|brick|mosaic", son_):
@@ -1647,6 +1661,10 @@ def yerinde_anlam(metin: str) -> str:
                     y = re.sub(r"^What\s+comes\s+out\s+is\s+[^.]*(?=\.)", f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} climbs out of the {ad}", y)
                     hayvanli = hayvanli or y.startswith(f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} climbs out")
                 y = re.sub(r"^(He|She)\s+holds\s+it\s+up\s+(?=(?:to|against)\s+the\s+(?:sky|sun|light|lamp|window)\b[^.]*\b(?:crack|glass|blue|glow|light)\w*\b)", rf"\1 holds the {ad} up ", y)          # 241. tur: çatlağı ışıkta görünen çini
+                if son_ == "peel":
+                    y = re.sub(r"\b(pulls|lifts|slides)\s+them\s+out\s+(?=(?:on|with)\s+the\b)", r"\1 the round loaves out of the oven ", y)
+                if re.search(r"\bolive\s+(?:grove|trees?|orchard)\b", metin):
+                    y = re.sub(r"^It\s+rains\s+on\s+the\s+nets\b[^.]*(?=\.)", "Green and black olives drop onto the nets", y)
                 if re.search(r"\bheadlamp\b", metin):
                     y = re.sub(r"^(He|She)\s+turns\s+the\s+lamp\s+off\b", lambda m: f"{m[1]} puts one hand on the headlamp on {'his' if m[1] == 'He' else 'her'} forehead", y)
                 if re.fullmatch(r"castle|cake|tower", son_):
@@ -3100,6 +3118,36 @@ def bulunan_sey(metin: str) -> str:
             c[k] = re.sub(r"\bit\b", f"the {ad}", c[k], count=1)
         if tarif not in c:
             c.insert(o[0], tarif)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+_OLAN_KIM = re.compile(r"\bthe\s+one\s+(?:with|in|wearing)\s+(?:the\s+|an?\s+|his\s+|her\s+|its\s+)?((?:(?!(?:and|who|that|while|as|is|has)\b)[\w-]+\s*){1,3})", re.I)
+
+
+def olan_kim(metin: str) -> str:
+    """"the one with the torn ear looks", "first the one with the ears, then the one with the nose ring" (Sicilya'da eşek, selde keçi ve nine, 241-242. tur): izi tek bir yan tarifte yazan, adıyla anılır."""
+    sahneler, yanlar, ortak = _filmi(metin)
+    if not yanlar:
+        return metin
+    bas = sahneler[0][0]
+
+    def adi(m: re.Match) -> str:
+        sozler = m[1].split()
+        for uzun in range(len(sozler), 0, -1):
+            son = re.escape(re.sub(r"s$", "", sozler[uzun - 1].lower()))
+            var = [a for a, t in yanlar.items() if re.search(rf"(?<![\w-]){son}(?:s|ed)?\b", t.partition(",")[2], re.I)]
+            if len(son) > 2 and len(var) == 1 and not re.search(rf"(?<![\w-]){son}s?\b", bas, re.I):
+                bulunan.append(var[0])
+                return (var[0][0].upper() + var[0][1:] if m[0][0] == "T" else var[0]) + m[0][m.start(1) - m.start() + sum(x.end() for x in [list(re.finditer(r"[\w-]+", m[1]))[uzun - 1]]):]
+        return m[0]
+    for c in sahneler:
+        bulunan: list[str] = []
+        for n, x in enumerate(c):
+            if _olay_mi(x, ortak):
+                c[n] = _OLAN_KIM.sub(adi, x)
+        for a in dict.fromkeys(bulunan):
+            from otonom_edilgen import _tarifi_gelsin
+            _tarifi_gelsin(c, a, yanlar[a], ortak)
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 

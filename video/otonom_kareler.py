@@ -773,6 +773,8 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
         metin = kalip.sub(yerine, metin)
     # "covered in dust, laughing like children" (kurtarılan mağaracı, 2 Ocak): benzetmedeki çocuklar kareye çiziliyor, kişi sorusu da düşüyordu
     # "He throws his head back and laughs like a little boy": altmışlık kel hademe saçlı, bıyıksız, çocuk boyunda çizildi; "like a sword", "like a cat" ise kareyi bozmadı (6 prova çizimi, 2 Ocak)
+    # "He combs it like a child before school", "They will open by themselves, like people, as soon as ..." (zeytinlik, fırın, 242. tur)
+    metin = re.sub(r",?\s+like\s+(?:(?:an?\s+)?(?:child|children|boy|girl|schoolboy|schoolgirl)\s+(?:before|after|on\s+the\s+way\s+to)\s+(?:school|bed|a\s+party|church)|people(?=\s*[,.;!?]))", "", metin)
     metin = _KISININ_ESYASI.sub("", _KISI_GIBI.sub("", _BIRI_GIBI.sub("", metin)))
     # "She waves at it as if at a child leaving for school" (çay toplayan kadın, 2 Ocak): benzetmedeki çocuk kareye giriyor, kişi ve el soruları düşüyordu
     metin = re.sub(r",?\s+as\s+(?:if|though)\s+(?:at|to|for|with|from)\s+(?:an?|the|his|her)\s+[^.,;!?|]+(?=[.,;!?])", "", metin)

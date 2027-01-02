@@ -48,6 +48,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
                      r"All\s+of\s+them\s+have\s+come\s+home\s+but\s+one\.|This\s+time\s+(?:he|she)\s+is\s+right\.|Somebody\s+is\s+at\s+home:[^.]*\.|Too\s+(?:thick|thin|long|short),\s+here,[^.]*\.|[A-Z][a-z]+\s+(?:days|weeks|years)\s+(?:he|she)\s+has\s+not\s+been\s+allowed\b[^.]*\.|It\s+is\s+(?:darker|colder|quieter)\s+than\s+that\.|"
+                     r"For\s+this\s+(?:he|she)\s+was\s+offered\b[^.]*\.|Something\s+creaks,\s+and\s+it\s+is\s+not\s+[^.]*\.|"          # 242. tur
                      r"[A-Z][^.,]*,\s+says\s+the\s+one\s+in\s+[^.]*\.|(?:Somebody|Someone)\s+has\s+(?:read|played|loved|worn|used|opened)\s+(?:this|it)\b[^.]*\.|Nobody\s+has\s+told\s+(?:it|him|her|them)\s+that\b[^.]*\.|(?:His|Her)\s+hands\s+have\s+been\s+(?:having|doing)\s+this\b[^.]*\.|"          # 241. tur
                      r"Pale,\s+as\s+long\s+as\s+a\s+[a-z]+,\s+it\s+has\s+never\b[^.]*\.|(?:Two|Three|Four|Five)\s+lines,[^.]*\.|The\s+machine\s+hums\s+(?:him|her)\b[^.]*\.|[A-Z]\s+is\s+for\s+the\s+[a-z]+,[^.]*\.|It\s+has\s+taken\s+[a-z]+\s+(?:nights|days|weeks),\s+and\s+it\s+will\s+live\b[^.]*\.|It\s+has\s+chosen\s+an?\s+[A-Z][a-z]+,[^.]*\.|"          # 240. tur
                      r"The\s+[a-z]+\s+has\s+read\s+the\s+situation\b[^.]*\.|The\s+last\s+(?:bus|train|boat|tram)\s+is\s+an?\s+[a-z]+\s+late\b[^.]*\.|(?:He|She)\s+has\s+told\s+the\s+worm\b[^.]*\.|No\s+[a-z]+\s+for\s+(?:two|three|four|five|six|seven)\s+(?:days|weeks|months)\.|"
@@ -523,6 +524,14 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 242. tur (selde keçi, bataklıkta tay, Anadolu'da fırıncı, neon, zeytinlik, davul, Echizen 1640, Leiden 1637)
+    (r"(,\s+(?:talking|speaking|whispering|singing)(?:\s+nonsense)?)\s+in\s+the\s+voice\s+one\s+[^.]*(?=\.)", r"\1"),
+    (r"^(?:At\s+[a-z]+\s+in\s+the\s+(?:morning|evening),?\s+)?there\s+is\s+only\s+(him|her)\s+and\s+(the\s+[a-z]+)\b[^.]*(?=\.)", lambda m: f"{'He' if m[1] == 'him' else 'She'} stands alone over {m[2]}"),
+    (r",?\s+and\s+for\s+a\s+while\s+they\s+go\s+on\s+talking\s+among\s+themselves\b[^.]*(?=\.)", ""),
+    (r",?\s+and\s+in\s+the\s+corner\s+[^.,]*\bsomebody\s+seems\s+to\s+have\s+[^.]*(?=\.)", ""),
+    (r"^(His|Her)\s+(?:grandfather|grandmother|father|mother)\s+planted\s+this\s+one\b[^.]*(?=\.)", lambda m: f"{'He' if m[1] == 'His' else 'She'} lays one hand on the trunk of the old tree"),
+    (r"\bup\s+to\s+(?:the|his|her)\s+elbows\s+in\s+winter\b", "up to the elbows in cold water"),
+    (r"^(His|Her)\s+knee\s+against\s+(the\s+[a-z]+),\s+(?:his|her)\s+whole\s+weight\s+in\s+the\s+knot(?=\.)", lambda m: f"{'He' if m[1] == 'His' else 'She'} presses {m[1].lower()} knee against {m[2]} and pulls the knot tight"),
     # 241. tur (İzlanda'da kuzu, Sicilya'da çan, mine kadran, balık ağı, ciltçi, peynir, Lyme Regis 1811, Semerkant 1428)
     (r"^((?:The|His|Her)\s+[a-z]+)\s+says\s+(?!nothing\b|so\b|little\b|much\b|it\b|goodbye\b|hello\b|yes\b|no\b|grace\b)[a-z]+(?=\.)", r"\1 speaks"),          # "Her brother says crocodile": timsah çizilmez
     (r",?\s+and\s+finds\s+out\s+what\s+[^.]*?\s+thinks\s+of\s+[^.]*(?=\.)", ""),
