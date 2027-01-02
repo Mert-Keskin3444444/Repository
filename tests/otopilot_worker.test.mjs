@@ -617,7 +617,7 @@ test("denemeler: boş kart bulunamayan saatin videosu sıradaki saatin podunda �
     const git = async (s) => { for (const t = Date.parse(`2026-12-30T${s}:00+03:00`); Date.now() < t; ) { ilerlet(15 * DK); await b.zaman(); } };
     // Pod açılır, işlerini alır, kapanır.
     const ciz = async () => {
-      verilen.push([b.json("otopilot_gun").seans, b.store.get("otofabrika_kalan")]);
+      verilen.push([b.json("otopilot_gun").seans, b.store.get("otofabrika_kalan"), b.store.get("otofabrika_takim")]);
       b.pods = [POD];
       await b.zaman();
       b.store.set("otofabrika_kalan", "0");
@@ -632,16 +632,17 @@ test("denemeler: boş kart bulunamayan saatin videosu sıradaki saatin podunda �
       assert.equal(b.acilan() - once, 1, s);
       await ciz();
     }
-    assert.deepEqual(verilen, [["15:00", "2"], ["18:00", "2"], ["21:00", "1"], ["23:00", "1"]]);
+    // Aynı poddaki filmler ayrı tarzda: önce kaçan saatinki, sonra saatin kendisininki.
+    assert.deepEqual(verilen, [["15:00", "2", "deneme:macera,tarih"], ["18:00", "2", "deneme:tarih,duygu"], ["21:00", "1", "deneme:macera"], ["23:00", "1", "deneme:tarih"]]);
     assert.deepEqual([b.json("otopilot_deneme").acilis, b.json("otopilot_gun").verilen], [4, 6]);
     assert.ok(b.haberler().some((m) => /Günün 1-2\. deneme videoları başladı.*Boş A40 bulunamayan saatin videosu da bu podda/.test(m)));
     // Dört saat kartsız geçti: 21:00 ikisini, günün son saati kalan dördünü çizer.
-    for (const [s, once, beklenen] of [["21:05", { seans: "18:00", hak: 4, pay: 2 }, "2"], ["23:05", { seans: "21:00", hak: 5, pay: 2, bitti: true }, "4"]]) {
+    for (const [s, once, beklenen, tarzlar] of [["21:05", { seans: "18:00", hak: 4, pay: 2 }, "2", "duygu,macera"], ["23:05", { seans: "21:00", hak: 5, pay: 2, bitti: true }, "4", "tarih,duygu,macera,tarih"]]) {
       b.store.set("otopilot_deneme", JSON.stringify({ bas: 1, gun: "2026-12-30", acilis: 0 }));
       b.store.set("otopilot_gun", JSON.stringify({ gun: "2026-12-30", verilen: 2, deneme: 4, ...(!once.bitti && { acilamadi: true, neden: "boş A40 yok" }), ...once }));
       mock.timers.setTime(Date.parse(`2026-12-30T${s}:00+03:00`));
       await b.zaman();
-      assert.equal(b.store.get("otofabrika_kalan"), beklenen, s);
+      assert.deepEqual([b.store.get("otofabrika_kalan"), b.store.get("otofabrika_takim")], [beklenen, `deneme:${tarzlar}`], s);
       b.store.set("otofabrika_kalan", "0");
     }
     // Gün dönünce dünün kaçanı istenmez.
