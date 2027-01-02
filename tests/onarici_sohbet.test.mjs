@@ -16,7 +16,7 @@ test("kusuru iki çağrıyla kaydeden bot sözü anlamış sayılır, kaydetmeye
 test("sohbet ölçümü: soru kafesin dışında yanıtlanır, bot işi yapar; uzun ve teknik söz kusur sayılır", async () => {
   const dosyalar = dosyalariOku(new URL("../video/telegram", import.meta.url).pathname);
   const yanit = [{ metin: "", cagri: [{ id: "1", type: "function", function: { name: "yap", arguments: JSON.stringify({ islemler: [{ is: "ekran", deger: "kuyruk" }] }) } }] }];
-  const [s] = await sohbetEt(dosyalar, ["sırada ne varmış bi baksana kanka"], async (m, araclar) => anlamMi(m) ? HICBIRI : (assert.ok(m[0].content.length > 1000 && araclar.length), yanit.shift() || { hata: "bitti" }));
+  const [s] = await sohbetEt(dosyalar, ["listede bekleyenlere göz atasım geldi"], async (m, araclar) => anlamMi(m) ? HICBIRI : (assert.ok(m[0].content.length > 1000 && araclar.length), yanit.shift() || { hata: "bitti" }));
   assert.deepEqual([s.kusur, s.isler.length], ["", 1]);
   assert.match(s.yanit, /Başlık a1/);
   assert.equal(konusmaKusuru("Bakiyende 10 dolar var."), "");

@@ -119,8 +119,18 @@ const ikinciIs = (x) => {
 const bagla = (x) => x.replace(/,/g, "\u0001").replace(/ ve /gi, " \u0002 "), coz = (x) => x.replace(/\u0001/g, ",").replace(/\u0002/g, "ve"); // "9 da ve 21 de" iki iş değildir, oradan bölünmez
 export const hatirlatmaParcasi = (metin) => [COK_SAAT, GUN_LISTE].reduce((x, r) => x.replace(new RegExp(r.source, "giu"), bagla), /[a-zçğıöşü]/u.test(metin) ? String(metin) : kucuk(String(metin))).split(new RegExp(`${DEVAM.source}|[,.;\\n](?!\\d)`, "giu")).map((x) => ikinciIs(coz(x))).find((x) => EMIR.test(kucuk(x))) || "";
 
+/** "Yarın 8 de beni uyandır" → "Yarın 8 de alarm kur". Yalnız Mert'in kendisi için: "adam köpeği uyandırır" hikâyedir. */
+const UYANDIR = /(?<=^| )uyand[ıi]r(?:sana|sene|[ıi]r m[ıi]s[ıi]n)?(?= |$)/u;
+function alarmla(metin) {
+  const x = ciftBosluk(metin);
+  if (x.length > 80 || !/(?:^| )(?:beni|bizi)(?= |$)/u.test(x) || !UYANDIR.test(x)) return metin;
+  const soz = ciftBosluk(x.replace(/(?:^| )(?:beni|bizi)(?= |$)/u, " ").replace(UYANDIR, "alarm kur"));
+  return /sabah|ak[sş]am|[oö][gğ]le|gece|ikindi|dakika|dk|saat sonra/iu.test(soz) ? soz : soz.replace(/(?:saat )?(?<!\d)(?:[4-9]|1[01])(?!\d)/iu, "sabah $&"); // uyanmak sabah işidir: "7 de uyandır" akşam 7 olmasın
+}
+
 /** { ekran: true } | { sik: true }: saatte bir gibi çok sık | { ts, metin, her, diger }: ts yoksa vakit, metin yoksa neyin hatırlatılacağı yazılmamıştır. Söz hatırlatma istemiyorsa null. */
 export function hatirlatma(metin, simdi = Date.now()) {
+  metin = alarmla(metin);
   let yazi = ciftBosluk(metin);
   if (!/[a-zçğıöşü]/u.test(yazi)) yazi = kucuk(yazi);
   const x = kucuk(yazi);
@@ -139,6 +149,7 @@ export function hatirlatma(metin, simdi = Date.now()) {
 const kacSoz = (x) => ciftBosluk(x).split(" ").length;
 /** Sözü Hatırlatıcı'nın komutuna çevirir; hatırlatma istemiyorsa "". "10 dakika sonra hatırlat" bir önceki sözü hatırlatır. */
 export function hatirlatmaKomutu(metin, onceki = "", simdi = Date.now()) {
+  metin = alarmla(metin);
   const h = hatirlatma(metin, simdi);
   if (!h) return ""; // her mesaj buradan geçer: aşağıdaki kalıplar yalnız hatırlatma istenince kurulur (ilk mesajda 12 ms işlemci yiyorlardı)
   const parca = hatirlatmaParcasi(metin), iki = (n) => String(n).padStart(2, "0");

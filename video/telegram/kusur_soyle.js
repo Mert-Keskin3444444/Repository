@@ -8,10 +8,13 @@ import { kusurBildir, KUSURLAR } from "./inceleme.js";
 import { ANA, ciz, dugme, e, gecmisOku, kisa } from "./panel.js";
 import { ekraniBildir, sade } from "./yanlis.js";
 
+// "Kedi köpeğe dönmüş" donuk görüntü değil, başka bir canlıya dönüşmedir (donmuş ile dönmüş sade yazıda aynıdır).
+const CANLI = "(?:adam|kadin|cocu[kg]|kiz|oglan|kisi|bebe[kg]|dede|nine|kedi|kope[kg]|at|kus|aslan|kaplan|kurt|ayi|tavsan|tilki|maymun|ese[kg]|ine[kg]|koyun|kuzu|keci|bali[kg]|fil|deve|horoz|tavu[kg]|orde[kg]|ejderha|robot|canavar)";
+const DONUSUR = `\\b${CANLI}\\w*(?: \\w+){0,3} donus(?:mus|uyo|tu)|\\b${CANLI}\\w*(?: \\w+){0,2} ${CANLI}y?[ae] don(?:mus|uyo|du)`;
 const DEGISIR = "(?: \\w+){0,2} (?:degis|farkli|baska)";
 // Sıra önemli: "yüzü değişiyor" yüz bozukluğu değil başka birine dönmesidir, "kameraya dönüyor" donukluk değildir.
 const SOZLER = [
-  ["gorunum", new RegExp(`baska (?:biri|adam|kadin|cocuk|insan)|ayni (?:kisi|adam|kadin|cocuk|insan) degil|\\b(?:kiyafet|giysi|elbise|sac|yuz|yas|ceket|sapka|gorunus|tip)\\w*${DEGISIR}`)],
+  ["gorunum", new RegExp(`baska (?:biri|adam|kadin|cocuk|insan)|ayni (?:kisi|adam|kadin|cocuk|insan) degil|\\b(?:kiyafet|giysi|elbise|sac|yuz|yas|ceket|sapka|gorunus|tip)\\w*${DEGISIR}|${DONUSUR}`)],
   ["fazla_kisi", /fazla(?:dan|lik)?(?: bir)? (?:kisi|adam|insan|kadin|cocuk)|(?:iki|uc|2|3) (?:tane )?(?:adam|kadin|cocuk|kisi|kahraman|insan)|ikiz|kopyasi|kalabalik/],
   ["el", /\b(?:el(?:i|in|ini|inin|ler|leri|lerin|lerini|lerinin)?|kol(?:u|un|unu|unun|lar|lari|larin|larini|larinin)?|(?:bacak|parmak|ayak)(?:lar\w*)?|(?:bacag|parmag|ayag)i\w*|uzuv\w*|uzv\w*)\b/],
   ["donen", /(?:kamera\w*|sirt\w*|arka\w*)(?: \w+){0,2} don/],
@@ -24,7 +27,7 @@ const SOZLER = [
   ["ten", /plastik|oyuncak gibi|balmumu|manken/],
   ["ayni_kadraj", /hep ayni|ayni (?:sahne|goruntu)|birbirinin aynisi/],
   ["soz_uyusmuyor", /uymuyo|uyusmuyo|alakasiz|alakasi yok|anlatilan/],
-  ["esya", /\besya|\bnesne/],
+  ["esya", new RegExp(`\\besya|\\bnesne|^(?!.*\\b${CANLI}).*\\bdonus(?:mus|uyo|tu)`)],
 ];
 const SESLI = /\bses(?:i|in|ini|ler|leri)?\b|\bmuzi[kg]|\balt ?yazi|\bkapa[kg]|\btelaffuz|\bokunus/;
 const SIRA = ["ilk", "birinci", "ikinci", "ucuncu", "dorduncu", "besinci", "altinci"];

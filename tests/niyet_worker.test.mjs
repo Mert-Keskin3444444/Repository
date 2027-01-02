@@ -268,3 +268,17 @@ test("kodun yakın bulmadığı anlamı iki model ayrı ayrı söylemezse yapıl
   await v.yaz("tavşanlı olsun");
   assert.match(v.son(), /Tavşanlı/);
 });
+
+test("yazım hatası düzelince kodun tanıdığı söz yapay zekâsız yapılır; harfi tahmin edilen iş önce sorulur, basınca yapılır", async () => {
+  const b = kur();
+  await b.yaz("müziği kpaat");
+  assert.equal(b.store.get("wiz_muzik").replace(/"/g, ""), "yok");
+  await b.yaz("bakiyye ne kadar");
+  assert.match(b.son(), /\$|[Bb]akiye/);
+  await b.yaz("altyazıyı kapst");
+  assert.match(b.son(), /Hangisini/);
+  assert.ok(!b.store.has("wiz_altyazi"), "sorulmadan ayar değişmez");
+  await b.bas("Altyazıyı kapat");
+  assert.equal(b.store.get("wiz_altyazi").replace(/"/g, ""), "yok");
+  assert.equal(b.ai.length, 0);
+});

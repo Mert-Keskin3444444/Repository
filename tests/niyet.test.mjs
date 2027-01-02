@@ -1,7 +1,9 @@
 // Mert'in sözünden ne istediği yapay zekâsız bulunur: kısaltma, harfi eksik yazı, sırası karışık cümle. Belli olmayan söz iş sayılmaz, sorulur.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anlatilanVideo, kavramAdlari, kavramlar, niyetBul, niyetOku, niyetler, yalnizSorar, yanitOlur, yarimi } from "../video/telegram/niyet.js";
+import { yaziyiAc } from "../video/telegram/soz_defteri.js";
+import { kusurOku } from "../video/telegram/kusur_soyle.js";
+import { duzgunYaz, anlatilanVideo, kavramAdlari, kavramlar, niyetBul, niyetOku, niyetler, yalnizAnlatir, yalnizSorar, yanitOlur, yarimi } from "../video/telegram/niyet.js";
 
 test("bambaşka söylenen istek botun bildiği düz söze çevrilir", () => {
   const SOZLER = {
@@ -148,4 +150,34 @@ test("yarım, gidip gelen ve içine giren şey kusurdur; kaçıncı gün yetişe
   for (const [soz, ilk] of [["ses arada gidip geliyo", "ses kesiliyor"], ["bugünlük yeter kapat", "bugün yayınlama"], ["yarın tatil yapalım", "yarın yayınlama"], ["kuyruğa bi tane daha ekle", "yeni video yap"]]) { const n = niyetBul(soz); assert.ok(n.sor && !n.kesin, soz); assert.equal(n.adaylar[0].soz, ilk, soz); }
   assert.equal(niyetBul("kaç saniye oluyo bunlar").adaylar[0].soz, "videolar kaç saniye"); // "bunlar" az önceki söze bakar, kesin sayılmaz
   for (const soz of ["çocuk elini suyun içine soktu", "kedi masanın arkasına geçti"]) assert.equal(niyetBul(soz).adaylar.length, 0, soz);
+});
+
+test("yanlış basılan, yapışık yazılan ve yarım kalan söz düzeltilir; olumsuz söz tersine dönmez, gerçek söze dokunulmaz", () => {
+  for (const [soz, duz] of [["müziği kpaat", "müziği kapat"], ["viedo ne oldu", "video ne oldu"], ["bakiyye ne", "bakiye ne"], ["videoyusil", "videoyu sil"], ["altyazıkapat", "altyazı kapat"], ["videolar 30 saniye oslun", "videolar 30 saniye olsun"]]) assert.deepEqual(duzgunYaz(soz), { yazi: duz, zayif: false }, soz);
+  assert.deepEqual(duzgunYaz("otopilotu kapst"), { yazi: "otopilotu kapat", zayif: true }); // yandaki tuşa basılmış: harf tahmindir, iş sorulur
+  for (const soz of ["müziği kapat", "kartal", "karga ile kartal", "Osman dedesiyle balığa çıkıyor", "çocuk ormanda kayboluyor", "onay almadan yayınlama", "kaliteli bi video yap"]) assert.equal(duzgunYaz(soz), null, soz);
+  assert.equal(duzgunYaz("bitedi mi hala").yazi, "bitmedi mi hala"); // "bitti mi" değil
+  for (const [soz, acik] of [["yayılama", "yayınlama"], ["başllatma", "başlatma"], ["göndrmiyo", "göndermiyo"], ["yynlm", "yayınlama"], ["yynl", "yayınla"], ["altyazz", "altyazı"]]) assert.equal(yaziyiAc(soz), acik, soz);
+  assert.equal(niyetBul("müziği kpaat").kesin, "müziği kapat");
+  assert.ok(niyetBul("altyazıyı kapst").sor || !niyetBul("altyazıyı kapst").kesin); // tahmin edilen harfle ayar değişmez
+});
+
+test("olanı anlatan söz iş istemez; dönüşen kişi donuk görüntü, yakınılan şey ayar sanılmaz", () => {
+  for (const x of ["kedi köpeğe dönmüş", "kapak yanlış olmuş", "son video biraz yavaştı", "sahne karanlık görünüyo"]) assert.ok(yalnizAnlatir(x), x);
+  for (const x of ["müziği kıs", "videolar kısa olsun artık", "altyazı istemiyorum", "çocuk neden ağlıyor", "ortadakini öne al hadi", "şimdi", "sil şimdi"]) assert.ok(!yalnizAnlatir(x), x);
+  assert.deepEqual(kusurOku("son videoda kedi köpeğe dönmüş").kodlar, ["gorunum"]);
+  assert.deepEqual(kusurOku("videoda bardak çiçeğe dönüşüyo").kodlar, ["esya"]);
+  assert.deepEqual(kusurOku("videoda adam donmuş").kodlar, ["donuk"]);
+  const bul = (x) => niyetBul(x).kesin;
+  assert.equal(bul("bir dakikalık yapsak"), "süre sınırı");
+  assert.equal(bul("on saniye çok kısa"), "videolar çok kısa");
+  assert.equal(bul("bizim kanal ne alemde"), "karne");
+  assert.equal(bul("en kötüsü hangisi peki"), "en az izlenen hangisi");
+  assert.equal(bul("akşama kadar kaç tane çıkar"), "bugün kaç video daha çıkacak");
+  assert.equal(bul("gece yarısına kur"), "gece yarısı yayınla");
+  assert.equal(bul("pod boşa mı yanıyo"), "pod açık mı");
+  const sorulur = (x, ad) => { const n = niyetBul(x); assert.ok(!n.kesin && n.sor && n.adaylar[0]?.ad.includes(ad), `${x}: ${JSON.stringify(n)}`); };
+  sorulur("adam duvarın içinden geçti", "kusuru seç");
+  sorulur("kedi köpeğe dönmüş", "dönüşüyor");
+  sorulur("dikey değil yatay yap", "yatay");
 });
