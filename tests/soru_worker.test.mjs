@@ -442,3 +442,11 @@ test("ağrıyı soran, yalnız o ağrıyı bilen satırdan cevap alır; göğüs
   for (const [soru, soz] of [["kalp neden solda", /ortadadır/], ["ayak neden uyuşur", /uzun süre oturulan/], ["dondurma neden başımızı ağrıtır", /damağa/], ["neden ağaçkakan başı ağrımaz", /kafatasının/], ["baş ağrısı neden olur", /zarlar/], ["ayrılınca kalp neden ağrır", /Ayrılınca/], ["ayda hava var mı", /^Yoktur/], ["ayda bir ses duyulur mu", /^Duyulmaz/]]) assert.match(soruBilgisi(soru)?.cevap ?? "", soz, soru);
   for (const soru of ["mide ağrısı neden olur", "kan kusmak neden olur", "ayda bir hava değişimi olur mu", "ayda kaç gün hava açık olur", "ayda iki kez yürüyüş yapmak yeter mi"]) assert.ok(!soruBilgisi(soru)?.cevap, `${soru}: ${soruBilgisi(soru)?.cevap}`);
 });
+
+test("organ, diş, tırnak, bayram ve ilkler soruları cevabını bulur; köpeğin dişi, yapay zekâ ve ayrılan sevgililer karışmaz (69. paket)", () => {
+  for (const [soru, soz] of [["saç ayda kaç santim uzar", /bir santim/], ["tırnak ayda ne kadar uzar", /üç milimetre/], ["neden rüyaları unuturuz", /yarı kapalı/], ["karaciğer ne işe yarar", /yeniden büyüyebilen/], ["böbrek ne işe yarar", /süzgeçtir/], ["dalak ne işe yarar", /kan hücrelerini/], ["göller neden tuzsuz", /Çıkışı olmayan/], ["yol neden siyah", /zift/], ["gökkuşağı neden yay şeklinde", /aynı açıyla/],
+    ["kaç dişimiz var", /otuz iki/], ["insanda kaç litre kan var", /beş litre/], ["zeka nedir", /^Zekâ; öğrenme/], ["yapay zeka nedir", /^Yapay zekâ/], ["stonehenge nedir", /taş halkadır/], ["çin seddi kaç km", /yirmi bir bin/], ["mehter nedir", /çalgı takımıdır/], ["orta çağ nedir", /476/], ["kurtuluş savaşı ne zaman", /19 Mayıs 1919/], ["olimpiyatlar nasıl başladı", /MÖ 776/], ["nevruz nedir", /21 Mart/], ["sevgililer günü nedir", /14 Şubat/]]) {
+    const b = soruBilgisi(soru); assert.match(b?.cevap ?? "", soz, soru); assert.ok(b.cevap.length <= 240 && b.goster.length <= 260, soru);
+  }
+  for (const soru of ["köpeklerin kaç dişi var", "sevgililer neden ayrılır", "babamın evrimi"]) assert.ok(!soruBilgisi(soru)?.cevap, soru);
+});
