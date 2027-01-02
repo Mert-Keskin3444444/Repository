@@ -1146,10 +1146,12 @@ test("bağlama kısa sözle başlar, \"oldu mu\" kalan adımı söyler; yapay ze
   assert.equal(basi.kayit.ai.length, 3);
   assert.match(durumu(basi.kayit.ai[0]), /YouTube kanalı: BAĞLI DEĞİL/);
   assert.match(durumu(basi.kayit.ai[2]), /Yarım kalan adım: YouTube bağlama/);
-  for (const yazi of ["yedek aldın mı", "youtube anahtar kelime ne olsun", "youtube a bağlantı koy", "adam kaç para kazanmış"]) {
-    const c = kur({ yanitlar: ["a"] });
+  // Sonuncusunda bilgi defteri biraz benzer bir bilgi bulur; model "0" deyince o bilgi yazılmaz, söz her zamanki yoldan yanıtlanır.
+  for (const [yazi, ...yanitlar] of [["yedek aldın mı", "a"], ["youtube anahtar kelime ne olsun", "a"], ["youtube a bağlantı koy", "a"], ["adam kaç para kazanmış", "0", "a"]]) {
+    const c = kur({ yanitlar: [...yanitlar] });
     await c.yaz(yazi);
-    assert.equal(c.kayit.ai.length, 1, yazi);
+    assert.equal(c.kayit.ai.length, yanitlar.length, yazi);
+    assert.doesNotMatch(c.metinler(), /Yapay zekâ videosu yasak değil/);
   }
 });
 
@@ -1455,7 +1457,7 @@ test("bilgi sorusu iş sanılmaz: yalnız soru sorulunca araç verilmez, model y
     assert.equal(b.kayit.senaryo.length, 0);
   }
   // Benzerlikle bulunmayan söyleyişin konusunu küçük model seçer; yanıtlayan model "0" derse ya da konu yoksa söz her zamanki araçlı yoldan gider.
-  const reels = "reels e nasıl atıcaz", tiktok = BILGI.findIndex(([x]) => x.startsWith("tiktok nasıl")) + 1;
+  const reels = "öbür uygulamalara nasıl gidiyo bunlar", tiktok = BILGI.findIndex(([x]) => x.startsWith("tiktok nasıl")) + 1;
   const sec = kur({ konu: tiktok, yanitlar: ["TikTok ve Instagram, Buffer adlı ücretsiz hizmet üzerinden gider."] });
   await sec.yaz(reels);
   assert.equal(sec.kayit.konu.length, 1);
@@ -1468,6 +1470,13 @@ test("bilgi sorusu iş sanılmaz: yalnız soru sorulunca araç verilmez, model y
     assert.match(b.metinler(), /Genel yanıt/, String(konu));
     assert.ok(b.kayit.ai.at(-1).tools, String(konu));
     assert.equal(b.kayit.ai.length, yanitlar.length);
+  }
+  // Konuyu yalnız sözler buldu, konu seçen model "hiçbiri" dediyse yanıtlayan model "0" yazıp bilgiyi geri çevirebilir.
+  for (const [yanitlar, beklenen] of [[["0", "Genel yanıt."], /Genel yanıt/], [["TikTok ve Instagram, Buffer adlı ücretsiz hizmet üzerinden gider."], /Buffer adlı ücretsiz hizmet/]]) {
+    const b = kur({ konu: 0, yanitlar });
+    await b.yaz("reels e nasıl atıcaz");
+    assert.match(b.kayit.ai[0].messages.at(-1).content, /Buffer adlı[^]*yalnız 0 yaz/);
+    assert.match(b.metinler(), beklenen);
   }
   // Emir, tek video, kesin bilinen soru ve kayıttan yanıtlanan söz için konu sorulmaz.
   for (const soz of ["altyazıyı kapatabilir misin", "bu videonun müziği niye böyle", "pod kapanınca videolar gider mi", "bugün kaç video çıktı", "tamam"]) {

@@ -4,6 +4,7 @@
 import { kopyada } from "./is.mjs";
 import { birMesaj } from "./sohbet.mjs";
 import { BILGI, bilgiAdi, bilgileri, konuIstemi, konuOku, konuSorulur } from "../../video/telegram/bilgi_defteri.js";
+import { ekranBul } from "../../video/telegram/asistan.js";
 import { celisir } from "../../video/telegram/soz_defteri.js";
 
 /** [iş, değer, Mert ne istiyor]. Yalnız para harcamayan, silmeyen, yayınlamayan işler: ogren.js ALISTIRMA_ISI ile aynı. */
@@ -38,6 +39,7 @@ export const GOREVLER = [
   ["fikir_yaz", "", "aklına gelen bir video fikrini şimdi yapmadan, sonraya not ettirmek (fikri de söyler)"],
   ["bota_ozellik", "", "botun kendisine yeni bir özellik eklenmesini istemek (hangi özellik olduğunu da söyler)"],
 ];
+const ilkSatir = (s) => s.yanit.split("\n")[0].trim(); // ekranın başlığı
 const TUR = 3; // bir alıştırmada sorulan söz
 
 const isleri = (cagrilar) => cagrilar.flatMap((c) => {
@@ -86,7 +88,12 @@ export async function alistirma({ dosyalar, sira, sor, yaz = () => {} }) {
         sonuc.yarim = true;
         return void yaz(`Alıştırma yarıda kaldı: ${s.hata.slice(0, 120)}`);
       }
-      if (!s.soruldu && !s.cagrilar.length) continue; // söz yapay zekâya gitmeden ekranı açtı
+      if (!s.soruldu && !s.cagrilar.length) { // yapay zekâsız anladı: doğru ekransa o da sayılır, yoksa bot öğrendikçe notu düşüyordu
+        const baslik = ilkSatir(s), dogru = g[0] === "ekran" && Boolean(baslik) && baslik === ilkSatir(await dene(ekranBul(g[1])));
+        if (dogru) sonuc.n++, sonuc.dogru++;
+        yaz(dogru ? `✓ "${soz}" → ${g[2]} (yapay zekâsız)` : `– "${soz}" yapay zekâsız yanıtlandı: ${baslik.slice(0, 80)}; istenen: ${g[2]}, sayılmadı`);
+        continue;
+      }
       if (anladiMi(s, g)) {
         sonuc.n++, sonuc.dogru++;
         yaz(`✓ "${soz}" → ${g[2]}`);
