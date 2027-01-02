@@ -605,7 +605,7 @@ test("sahne sığmayınca filmin cevabını söyleyen gölge ve son hâl, doku c
   const yaz = (cumleler, ses) => olc({ ...paket(EK), sahneler: paket().sahneler.map((x, i) => (i === 2 ? { ...x, seslendirme: ses, prompt: `${cumleler.join(". ")}. Waist-up medium tracking shot, 35mm lens.` } : x)) }, "macera", "İki savaşçı tapınaktaki sandığı açar").sahneler[2].prompt;
   const AYNA = ["He flings the lid of the sealed chest wide open, eyes brightening with sudden realization, shoulders dropping in relief", "The second warrior stands beside him, one hand on the cracked slab, watching the light", "The bright daylight hits the bronze mirror, casting the giant shadow onto the pillars", TOZ, BEZ, ISILTI];
   const golgeli = yaz(AYNA, "Meğer o korkunç gölge, sandığın içindeki aynadan geliyordu!");
-  assert.ok(golgeli.length <= 1600 && golgeli.includes("casting the giant shadow onto the pillars") && !golgeli.includes(BEZ), golgeli);
+  assert.ok(golgeli.length <= 1600 && golgeli.includes("casting the giant shadow onto the pillars") && golgeli.includes("a dark green wool cloak over a brown leather breastplate") && !golgeli.includes(TOZ), golgeli);
   assert.ok(!yaz(AYNA, "Meğer aradıkları şey, sandığın içindeki eski bir aynaydı!").includes("casting the giant shadow"));
   const SON_HAL = "The old slab now rests across the gap, stopping the pale sand from leaking";
   const sonHal = yaz([AYNA[0], AYNA[1], TOZ, BEZ, ISILTI, SON_HAL], "Taş artık zemindeki o büyük yarayı kapatıyor.");

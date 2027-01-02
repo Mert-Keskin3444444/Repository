@@ -735,3 +735,22 @@ test("fok, sırtlan, öküz, yılan balığı, mamut gibi hayvanlar da hayvan sa
   assert.ok(hayvanMi("A tall white crane with a black neck and grey wings"));
   for (const x of ["A red wax seal with a crest", "A yellow construction crane with a steel hook", "A fly fisherman with a grey beard", "A crane operator in a yellow helmet", "A cricket player in white", "A swift, agile boy with black hair", "A mammoth ship with three masts", "A puma trainer in a red coat", "A mammoth hunter in furs", "A woman with a mole on her cheek"]) assert.ok(!hayvanMi(x), x);
 });
+
+test("üçü birden diyen çekim iki yan kişiyi de getirir; tutulan dizgin hayvanı, hırsız martıyı gösterir; uzun tarifte süs gider, giysi kalır (denetimin 129-131. turu)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); return y; };
+  const SEF = "A station master named Hikmet, about sixty, grey moustache, wearing a navy uniform and a red cap";
+  const cocuk = { ad: "boy", tarif: "a thin boy of about nine, freckles, brown hair, wearing a green sweater and grey shorts" }, nine = { ad: "old woman", tarif: "a small woman of about seventy-five, white bun, wearing a grey coat, a small hat with a feather and white gloves" };
+  bak(SEF, [cocuk, nine], { "He waters the daisies.": "", "The boy counts the trains.": "2", "The glass door opens. A small hat with a feather, two white gloves, a suitcase. Medium wide shot, all three of them whole in the frame.": "23", "The three of them sit on the bench.": "23" });
+  // Söz her sahnede aynıysa kalıptır; eşya da üç tane olabilir, kalabalıkta üç kişi başkasıdır.
+  bak(SEF, [cocuk, nine], { "He waters the daisies. Wide shot, all three of them whole in the frame.": "", "The boy counts the trains. Wide shot, all three of them whole in the frame.": "2" });
+  bak(SEF, [cocuk, nine], { "Three candles burn. All three of them fall.": "", "The boy lights three of them.": "2", "The soldiers wait, all three of them whole in the frame.": "" });
+  const coban = "A yak herder named Tenzin, about fifty, weathered face, wearing a maroon wool coat and a fur hat", yak = { ad: "yak", tarif: "a huge black yak with long shaggy hair, curved horns and a red woven blanket on its back" };
+  bak(coban, [yak], { "Snow whips across the pass, one hand gripping the yak's blanket.": "2", "He rests his cheek against the yak's blanket.": "2", "He tightens the yak's saddle.": "2", "He hangs the yak's blanket on the wall.": "", "He folds the yak's blanket.": "", "He sleeps on the yak's blanket on the floor.": "", "He finds the yak's bridle in the grass.": "", "He holds the yak's collar.": "" });
+  const kopek = "A scruffy ginger dog with one torn ear and a white chest", marti = { ad: "gull", tarif: "a fat white gull with grey wings, a yellow beak and pink legs" };
+  bak(kopek, [marti], { "The dog guards the simit.": "", "A scream from above, and half a simit is gone. He barks; the thief laughs from the railing.": "2", "He sleeps.": "" });
+  bak(kopek, [marti], { "The gull watches.": "2", "The thief runs out of the shop.": "" }); // martı adıyla anılıyorsa hırsız başka biri olabilir
+  const giyimi = (tarif) => yanKisiler({ ikinci: { ad: "sultan", tarif } }, "A miniature painter named Nigar, about thirty, long black hair, wearing a cream tunic", []).ikinci.cumle;
+  assert.equal(giyimi("a tall man of about forty, trimmed black beard, stern dark eyes, wearing a green silk kaftan with gold embroidery, a large white turban and yellow leather boots"), "Second character: the sultan, a tall man of about forty, trimmed black beard, wearing a green silk kaftan, a large white turban and yellow leather boots");
+  assert.match(giyimi("a lean man of about thirty-five, short blond hair, sharp blue eyes, wearing a dark green field jacket with brass buttons, grey wool trousers, black boots and a brown leather belt"), /jacket.*trousers, black boots and a brown leather belt$/);
+  assert.match(giyimi("a boy of about ten, curly black hair, stern dark eyes, wearing a red hoodie, blue jeans and white sneakers"), /stern dark eyes/); // sığan tarife dokunulmaz
+});

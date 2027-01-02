@@ -3405,7 +3405,7 @@ test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara y�
   p.nesne = { ad: "the blue rowboat", tarif: "a man-long wooden rowboat with peeling cobalt-blue planks, a patched gray canvas stretched over its front half like a low tent, held tight by a sailor" };
   for (const x of p.sahneler) x.prompt = x.prompt.replace(/\.?$/, ". The blue rowboat rocks nearby.");
   const b = kur({ groq: () => p });
-  await b.dokun("/uret kapı");
+  await b.dokun("/uret eşik");
   for (const x of b.kuyruk()[0].sahne_promptlari) {
     assert.ok(x.includes(DUZEN) && !x.includes("Low waves"), x);
     assert.ok(x.includes("planks, a patched gray canvas stretched over its front half like a low tent.") && !x.includes("sailor"), x);
@@ -3417,7 +3417,7 @@ test("dünyanın düzeni ve ana nesnenin örtüsü prompttan düşmez; yazara y�
   const uzun = paket(3);
   uzun.karakter = "A lean fisherman in his early forties with a short salt-and-pepper beard and deep-set brown eyes under heavy brows. A thin pale scar runs on the left side of his forehead down to the edge of his thick and slightly crooked brow. A small worn leather pouch full of old hooks and lines sits on the right hip. He is wearing a faded navy wool coat with brass buttons, dark trousers and heavy brown boots";
   const u = kur({ groq: () => uzun });
-  await u.dokun("/uret kapı");
+  await u.dokun("/uret eşik");
   assert.match(u.kuyruk()[0].karakter, /navy wool coat/);
   // Groq'un dakikalık hakkı 8000 token (istek + 4200 yanıt), Türkçe metin 2,9 harf/token.
   assert.ok(b.kayit.groq[1].messages.map((x) => x.content).join("").length / 2.9 + 4200 < 8000, String(b.kayit.groq[1].messages.map((x) => x.content).join("").length));
