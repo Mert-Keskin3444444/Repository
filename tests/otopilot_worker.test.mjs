@@ -2,6 +2,7 @@
 import "./ozelliksiz.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mock, test } from "node:test";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { podAcan, runpodTaklit } from "./runpod_taklit.mjs";
@@ -418,8 +419,9 @@ test("otopilot üretimi bağlı takımla başlatır; bağlı değilse takım kay
     assert.deepEqual([c.store.get("otofabrika_mode"), c.store.has("otofabrika_takim")], ["on", false]);
   }));
 
-// ───────── Ekibin deneme videoları (Mert, 30 Aralık: "Günde vds 3 kere kullanabilirsiniz", zamanlı) ─────────
+// ───────── Ekibin deneme videoları (Mert, 30 Aralık: "Günde vds 3 kere kullanabilirsiniz", zamanlı; 2 Ocak: "günde video yayınlamayı 6 ya çıkar") ─────────
 const DENEME = { env: { DENEME_SAATLERI: "09:00,15:00,21:00" }, bakiye: 50 };
+const CANLI = { ...DENEME, env: { DENEME_SAATLERI: readFileSync(new URL("../video/telegram/wrangler.toml", import.meta.url), "utf8").match(/^DENEME_SAATLERI = "(.*)"$/m)[1] } };
 /** Zamanlayıcının her turunda açılan podların saati (İstanbul). Pod bir tur açık kalır, sonra işini bitirip kapanır. */
 const izle = async (b, ilerlet, saat) => {
   const acilanlar = [];
@@ -434,6 +436,28 @@ const izle = async (b, ilerlet, saat) => {
   return acilanlar;
 };
 
+test("denemeler: canlıdaki altı saatin altısında da birer video açılır, ayarsız tarz olmaz, gece yarısını geçince yenisi açılmaz", () =>
+  saatle(async (ilerlet) => {
+    const b = kur({ ...CANLI, kv: { otopilot_deneme: { bas: 1 } } }), tarzlar = [], put = b.env.CHAT_MEMORY.put;
+    b.env.CHAT_MEMORY.put = (k, v, ...x) => (k === "otofabrika_takim" && v && tarzlar.push(v), put.call(b.env.CHAT_MEMORY, k, v, ...x));
+    ilerlet(15 * DK);
+    const gunun = (g) => ["09", "12", "15", "18", "21", "23"].map((s) => `${g} ${s}:05`);
+    assert.deepEqual(await izle(b, ilerlet, 47), [...gunun("30"), ...gunun("31")]);
+    assert.equal(b.json("otopilot_deneme").acilis, 6);
+    assert.deepEqual(tarzlar.slice(0, 6), ["duygu", "macera", "tarih", "duygu", "macera", "tarih"].map((t) => `deneme:${t}`));
+  }));
+
+test("denemeler: bir videosu uzayan günde de altısı para sınırına takılmaz, uzayan pod sınırı geçince yenisi açılmaz", () =>
+  saatle(async () => {
+    // 31 Aralık'ın en pahalı denemesi 3,31 dolardı; öbürleri 1-2 dolar.
+    for (const [harcanan, beklenen] of [[3.31 + 4 * 2.05, 1], [20, 0]]) {
+      const b = kur({ ...CANLI, bakiye: 180, kv: { otopilot_deneme: { bas: 1, gun: "2026-12-30", acilis: 5 }, pod_harcama: { gunler: { "2026-12-30": harcanan } } } });
+      mock.timers.setTime(Date.parse("2026-12-30T23:05:00+03:00"));
+      await b.zaman();
+      assert.equal(b.acilan(), beklenen, String(harcanan));
+    }
+  }));
+
 test("denemeler: önce haber, sonra yalnız üç saatte birer video; gün dönünce yeniden", () =>
   saatle(async (ilerlet) => {
     const b = kur(DENEME);
@@ -447,7 +471,7 @@ test("denemeler: önce haber, sonra yalnız üç saatte birer video; gün dönü
     assert.deepEqual(b.haberler().slice(1, 4).map((m) => m.match(/Günün (\d)\. deneme videosu başladı/)?.[1]), ["1", "2", "3"]);
   }));
 
-test("denemeler: gece yarısını geçen video ertesi günün parasına yazılsa da üç deneme açılır", () =>
+test("denemeler: gece yarısını geçen video ertesi günün parasına yazılsa da günün denemeleri açılır", () =>
   saatle(async (ilerlet) => {
     // İlk H100 videosunun ölçüsü: 28 dakika açık pod, 26,4 dakika üretim. Günlük 8 dolarla 21:00 denemesi açılmıyordu.
     const video = (ts) => ({ ...biten(`v${ts}`, 0), ts, dk: 26.4, usd: 1.93 });
@@ -478,7 +502,7 @@ test("denemeler: Durdur kalıcıdır, kayıt silinse ya da yedekten dönülse de
     const b = kur({ ...DENEME, kv: { otopilot: { acik: false, saatler: ["12:00"], kota: 7 } } });
     await b.zaman();
     await b.dokun("/otopilot");
-    assert.match(metin(b.son()), /🟢 açık[\s\S]*pod günde en çok 3 kez açılır[\s\S]*09:00, 15:00, 21:00/);
+    assert.match(metin(b.son()), /🟢 açık[\s\S]*pod günde en çok 6 kez açılır[\s\S]*09:00, 15:00, 21:00/);
     await b.dokun("/otopilot kapat");
     assert.deepEqual([b.json("otopilot").kota, b.json("otopilot").saatler, b.json("otopilot").acik], [7, ["12:00"], false]); // Mert'in kendi ayarı durur
     assert.deepEqual(await izle(b, ilerlet, 30), []);
@@ -533,15 +557,15 @@ test("denemeler: boş H100 yokken hak yanmaz, saatinin sonuna kadar yarım saatt
     assert.deepEqual([c.store.get("otofabrika_mode"), c.store.has("otofabrika_takim")], ["off", false]);
   }));
 
-test("denemeler: açılmış olabilecek pod da sayılır, dördüncü kez açılmaz; dünün sayısı bugünü tutmaz", () =>
+test("denemeler: açılmış olabilecek pod da sayılır, günün hakkı geçilmez; dünün sayısı bugünü tutmaz", () =>
   saatle(async (ilerlet) => {
     const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1 } }, runpod: { hata: { ac: [502, "bad gateway"] } } });
     ilerlet(15 * DK);
     for (let i = 0; i < 50; i++) { await b.zaman(); ilerlet(15 * DK); }
-    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [3, 3]);
+    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [6, 6]);
     assert.deepEqual([b.store.get("otofabrika_mode"), b.store.get("otofabrika_takim") || ""], ["off", ""], "hakkı dolan deneme Mert'in poduna kalmaz");
     for (const [gun, beklenen] of [["2026-12-30", 0], ["2026-12-29", 1]]) {
-      const c = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1, gun, acilis: 3 } } });
+      const c = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1, gun, acilis: 6 } } });
       mock.timers.setTime(SABAH + 15 * DK);
       await c.zaman();
       assert.equal(c.acilan(), beklenen, gun);
@@ -595,11 +619,11 @@ test("denemeler: tek seferlik saat yalnız o gün çalışır, kaçan saat sonra
     assert.deepEqual([c.acilan(), c.store.get("otofabrika_kalan")], [1, "1"]);
   }));
 
-test("denemeler: Mert'in kendi başlattığı videolar üç hakka girmez, hak bitse de açılır", () =>
+test("denemeler: Mert'in kendi başlattığı videolar günün hakkına girmez, hak bitse de açılır", () =>
   saatle(async () => {
-    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1, gun: "2026-12-30", acilis: 3 }, otofabrika_takim: "deneme:duygu", uret_kuyruk: [is("a")] } });
+    const b = kur({ ...DENEME, kv: { otopilot_deneme: { bas: 1, gun: "2026-12-30", acilis: 6 }, otofabrika_takim: "deneme:duygu", uret_kuyruk: [is("a")] } });
     await b.dokun("/uret_baslat");
-    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [1, 3]);
+    assert.deepEqual([b.acilan(), b.json("otopilot_deneme").acilis], [1, 6]);
   }));
 
 test("denemeler: açık pod, az bakiye ya da kapalı YouTube varken pod açılmaz", () =>
@@ -609,7 +633,7 @@ test("denemeler: açık pod, az bakiye ya da kapalı YouTube varken pod açılma
     for (const [ad, x] of Object.entries({
       "açık pod": { pods: [POD] },
       bakiye: { bakiye: 4 },
-      "para kotası": { kv: { ...kv, pod_harcama: { gunler: { "2026-12-30": 12 } } } },
+      "para kotası": { kv: { ...kv, pod_harcama: { gunler: { "2026-12-30": 20 } } } },
       youtube: { kv: { ...kv, nobetci: { ts: SABAH + 9 * GUN, youtube: "kapali" } } },
     })) {
       const b = kur({ ...DENEME, kv, ...x });

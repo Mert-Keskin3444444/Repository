@@ -11,9 +11,9 @@ run_worker_first = true
 [vars]
 # Kurucu bota bir kez kendi key'iyle girer (keyler.js). Satır silinirse kurucuya key sorulmaz; başkaları yine key'siz giremez.
 KURUCU_KEYI = "iste"
-# Ekibin deneme videoları: bot bu saatlerde (İstanbul) birer video üretir, pod günde en çok üç kez açılır (otopilot.js). Tarihli saat bir
+# Ekibin deneme videoları: bot bu saatlerde (İstanbul) birer video üretir, pod günde en çok altı kez açılır (otopilot.js). Tarihli saat bir
 # kereliktir. Satır silinirse deneme olmaz.
-DENEME_SAATLERI = "09:00,15:00,21:00,2026-12-30 23:00"
+DENEME_SAATLERI = "09:00,12:00,15:00,18:00,21:00,23:00"
 
 [triggers]
 crons = ["*/15 * * * *"]
