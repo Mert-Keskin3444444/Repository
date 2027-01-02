@@ -4430,3 +4430,24 @@ def test_saatin_ibresi_insan_eli_degildir_ve_instead_asil_isi_silmez():
     assert "with trembling fingers, and she presses a warm flatbread into the pickpocket's hands." in b
     koy = "A girl of nine, small build, tan skin, black hair in a single braid, wearing a deep blue cotton dress and brown leather slippers. A mountain village in Anatolia in 1919 has mud-brick houses on the left and a stone fountain in the middle. Key object: the shell, a heavy brass artillery shell."
     assert "with the brass artillery shell cradled" in film(koy, "She staggers along the road with the brass shell cradled against her chest.", "She sits down.")[0]
+
+
+def test_tersane_ustasi_boru_sesi_ve_kemanin_koprusu():
+    """265. tur: Osmanlı tersanesi, Anadolu'da boru çalan nine, buzdaki koç ve kemancı."""
+    def c(dunya, *s):
+        return cizilir(" ||| ".join(f"{dunya} {x}" for x in s)).split(" ||| ")
+    usta = c("A man in his late fifties, lean, wearing a long dark red caftan, a white turban, and soft yellow leather boots. An Ottoman shipyard in 1555, stacks of oak planks in the middle. Second character: the apprentice, a boy of thirteen with a shaved head, "
+             "wearing a brown vest.", "The master shipwright runs his palm along a curved oak rib, as the apprentice holds a lamp close to the wood. Mallets knock somewhere behind them.", "The apprentice packs hemp into the seam. The master nods.")
+    assert "The man runs his palm along" in usta[0] and "shipwright" not in usta[0] and "Mallets" not in usta[0] and "The man nods" in usta[1]
+    nine = c("A woman in her late seventies, thin, wearing a long ochre wool dress and a brown shawl. A mountain village terrace with a stone watchtower on the left.", "She lifts the horn to her lips and blows. The blast rolls down the valley.", "She sits down. Crows burst from the battlements.")
+    assert "blast" not in nine[0] and "Crows fly up from the battlements" in nine[1]
+    buz = c("A man in his mid-forties, stocky, wearing a mustard yellow parka. A frozen river valley with a cluster of snow-covered pines on the right.", "He crawls across the cracking ice on his stomach, reaching for the ram whose hind legs have broken through. "
+            "They collapse in a tangle of limbs.", "He tumbles down the bank in a heap of arms and legs. Droplets scatter across the lens of the lantern.")
+    assert "hind legs have sunk through it" in buz[0] and "They collapse side by side." in buz[0] and "He tumbles down the bank." in buz[1] and "the glass of the lantern" in buz[1]
+    keman = c("A woman in her late sixties, slender, wearing a sage green cardigan. A small violin repair shop with a scarred workbench in the middle. Key object: the violin, an old amber-colored violin with a worn chin rest.",
+              "She slides the bridge under the slack strings, until the thin maple bridge stands straight.", "She tucks the violin under her chin.")
+    assert "slides the violin's small wooden bridge under the slack strings, until the bridge stands straight" in keman[0]
+    kopru = c("A woman in her late sixties, slender, wearing a sage green cardigan. A river with a stone bridge on the left. Key object: the violin, an old amber-colored violin.", "She plays the violin on the bridge.", "She bows. The bridge is empty.")
+    assert "small wooden bridge" not in " ".join(kopru)
+    for x in (usta, nine, buz, keman):
+        assert cizilir(" ||| ".join(x)) == " ||| ".join(x)

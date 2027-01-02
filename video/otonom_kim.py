@@ -4682,4 +4682,13 @@ def oglagi(metin: str) -> str:
     # "the clock hand, a slender black iron clock hand ... holding the slender black hand between his thumb and forefinger" (saat tamiri, 264. tur): avucunda siyah bir insan eli tutuyordu
     if re.search(r"\bKey\s+object:\s+the\s+(?:clock|watch|minute|hour)\s+hand,", metin):
         metin = re.sub(r"\b(the|The|its)\s+((?:(?:slender|black|thin|long|short|iron|brass|steel|gold|golden|ornate|tiny|curved|rusty)\s+)+)hand\b(?!\s+of\b)", r"\1 \2clock hand", metin)
+    # "She slides the bridge under the slack strings" (kemancı, 265. tur): keman atölyesinde küçük bir köprü çizilmesin, teli taşıyan tahta parçasıdır
+    if calgi := re.search(r"\bKey\s+object:\s+the\s+(?:[\w-]+\s+)?(violin|viola|cello|fiddle|guitar|lute|oud|mandolin|banjo|ukulele|double\s+bass),", metin):
+        sahneler, _, ortak = _filmi(metin)
+        if not any(re.search(r"\bbridge\b", x, re.I) for x in ortak):
+            kopru, adi = r"\b(the|The)\s+(?:(?:thin|tiny|small|little|carved|new|old|maple|wooden)\s+)*bridge\b(?!\s+(?:of|over|across)\b|['’-])", rf"\1 {calgi[1]}'s small wooden bridge"
+            for c in sahneler:
+                if f"{calgi[1]}'s small wooden bridge" not in " ".join(c) and (j := next((j for j, x in enumerate(c) if x not in ortak and re.search(kopru, x)), None)) is not None:
+                    c[j] = re.sub(r"(?<=small wooden bridge)(.*?)" + kopru, r"\1\2 bridge", re.sub(kopru, adi, c[j], count=1))
+            metin = " ||| ".join(map(" ".join, sahneler))
     return metin

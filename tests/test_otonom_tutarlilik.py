@@ -4769,7 +4769,7 @@ def test_konan_esya_ilk_karede_daha_eldedir():
     adam, baker, baykus = "A man in his sixties, grey beard, wearing a green wool sweater and brown trousers.", "the baker, a woman of fifty, short grey hair, wearing a white apron", "the owl, a small brown owl with round eyes"
     for once, sonra in [
         ("He gently places the fledgling into the woven basket, its tiny claws gripping the white cloth. Medium shot, eye-level.", "He holds the fledgling in both hands just above the woven basket, lowering it. Medium shot, eye-level."),
-        ("He lays the sleeping baby into the cradle, his face soft with relief. Medium shot.", "He holds the sleeping baby in both arms just above the cradle, lowering the baby, his face soft with relief. Medium shot."),
+        ("He lays the sleeping baby into the cradle, his face soft with relief. Medium shot.", "He leans over the cradle in front of him, the sleeping baby in both his arms, just above the white blanket inside the cradle, his face soft with relief. Medium shot."),
         ("The baker puts the last loaf on the table. He watches her.", "The baker holds the last loaf in both hands just above the table, lowering it. He watches her."),
         ("He sets the ring on the saucer and looks at the door.", "He holds the ring between two fingers just above the saucer, lowering it, and looks at the door."),
     ]:
@@ -4781,3 +4781,14 @@ def test_konan_esya_ilk_karede_daha_eldedir():
     assert "holds the fledgling in both hands just above" in k.sahne_promptu(adam, "He places the fledgling into the basket. Medium shot, eye-level.", "")
     from otonom_denetci import sahne_sorulari
     assert any(x[0] == "eylem" and "just above the basket, lowering it" in x[1] for x in sahne_sorulari(adam, "He places the fledgling into the basket. Medium shot, eye-level."))
+
+
+def test_besige_konan_bebek_ve_denize_inen_gemi():
+    """265. tur: "just above the wooden cradle" beşiği çizdirmiyordu; biten gemi denize inerken dünya cümlesi yarım gemiyi de çizdiriyordu."""
+    kadin = "A woman of forty, black hair in a low ponytail, wearing a plum corduroy shirt."
+    assert k.birakma_ani("She lays the swaddled baby into the wooden cradle.", kadin) == (
+        "She leans over the wooden cradle in front of her, the swaddled baby in both her arms, just above the white blanket inside the cradle.")
+    assert k.birakma_ani("She sets the clay bird on the windowsill.", kadin) == "She holds the clay bird in both hands just above the windowsill, lowering it."
+    dunya = "A man in a red caftan. An Ottoman shipyard in 1555, the ribs of a half-built galley on the left, stacks of oak planks in the middle."
+    assert "an empty wooden slipway on the left" in k.biten_yapi(dunya, "The admiral smiles as the finished galley slides into the harbor behind them.")
+    assert k.biten_yapi(dunya, "He strokes the curved rib of the galley.") == dunya

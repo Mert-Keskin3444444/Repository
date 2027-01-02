@@ -34,6 +34,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:(?:The\s+)?(?:Days|Weeks|Months|Years|Hours|Seasons|Winters)\s+(?:pass|go|fly|slip)(?:\s+by)?(?:\s+(?:in|with|like|to)\b[^.!?|]*)?|[\w-]+\s+(?:hundred\s+|thousand\s+)?(?:days|weeks|months|years|hours|minutes)\s+(?:later|pass|go\s+by))[.!]|"
                      r"[^.!?|]*\b(?:did\s+not|didn['’]t)\s+(?:survive|make\s+it|come\s+back|return|wake\s+up)\b[^.!?]*[.!]|"          # "The mare did not survive the night": kareye ikinci bir at çiziyordu
                      r"(?:Inside|Somewhere)\s+[^.!?|]*?\bsomething\s+(?:[a-z]+\s+)?(?:clinks|rattles|knocks|scratches|ticks|creaks|clicks|thumps)[.!]|"          # "Inside the belly something metallic clinks" (Truva atı, 263. tur)
+                     r"(?:Mallets|Hammers|Bells|Drums|Axes|Chisels|Voices|Footsteps|Engines|Horns|Cartwheels)\s+(?:knock|ring|clang|echo|tap|pound|thud|beat|murmur|sound|hum|blare|rattle|chime)\s+(?:out\s+)?(?:somewhere|in\s+the\s+distance|far\s+(?:off|away))\b[^.!?|]*[.!]|"          # "Mallets knock somewhere behind them" (tersane, 265. tur)
+                     r"(?:The|Its|Her|His)\s+(?:(?:long|deep|low|great)\s+)?blast\s+(?:rolls|echoes|rings|carries|booms|travels|sweeps|fades|dies)\b[^.!?|]*[.!]|"          # "The blast rolls down the valley" (boruyu çalan nine, 265. tur): patlama çiziliyor, duyulan borunun sesidir
                      r"(?:The\s+)?(?:Seagulls|Gulls|Dogs|A\s+dog|Crows|(?:Church\s+)?[Bb]ells)\s+(?:cry|barks?|call|caw|ring|toll)\s+(?:out\s+)?somewhere\b[^.!?|]*[.!]|"          # "Seagulls cry somewhere beyond the open door" (kayıkhane, 262. tur)
                      r"Sparks\s+[^.!?]*\b(?:from|off)\s+(?:the|his|her)\s+(?:whetstone|sharpening\s+stone|(?:hand\s+|wood\s+)?plane|sandpaper|chisel|wood|planks?)[.!]|"          # elde bilenen keski kıvılcım saçmaz; oğlan ejderha başına kıvılcım saçan demir tutuyordu (Viking tersanesi, 2 Ocak provası)
                      r"(?:What\s+comes\s+out|It|That|The\s+(?:[\w-]+\s+)?(?:sound|noise|note|voice|melody|song|tune|music))\s+(?:sounds?|smells?|tastes?)\s+like\s+[^.!?]+[.!]|"          # "What comes out sounds like a cat in a washing machine"
@@ -679,7 +681,13 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\bsees\s+the\s+fly(?=\.)", "sees a fly on the wet paint"),
     (r",?\s+and\s+the\s+[a-z]+\s+looks?\s+at\s+(?:nobody|no\s+one)(?=\.)", ""),
     # "Pigeons explode from the rafters" (buharlı makine, 260. tur): patlama çiziliyordu; "both of them freeze" (Masai köyü): buz kesmiş insan
-    (r"\b((?:[Pp]igeons|[Dd]oves|[Bb]irds|sparrows|crows|gulls|seagulls|ducks|geese|starlings|swallows|bats)\s+)explode\s+(?=(?:from|off|out\s+of|into|up)\b)", r"\1fly up "),
+    (r"\b((?:[Pp]igeons|[Dd]oves|[Bb]irds|[Ss]parrows|[Cc]rows|[Rr]avens|[Gg]ulls|[Ss]eagulls|[Dd]ucks|[Gg]eese|[Ss]tarlings|[Ss]wallows|[Bb]ats)\s+)(?:explode|burst)\s+(?=(?:from|off|out\s+of|into|up)\b)", r"\1fly up "),
+    # "They collapse in a tangle of limbs" (buzdaki koç, 265. tur): yığın hâlinde fazladan kol bacak çiziliyor; tek kişide söz düşer
+    (r"^((?:They|(?:Both|All|The\s+two|The\s+three)(?:\s+of\s+them)?|(?:The\s+)?[\w-]+\s+and\s+(?:the\s+|his\s+|her\s+)?[\w-]+)\b[^.]*?)\s+(?:in|into)\s+an?\s+(?:[a-z]+\s+)?(?:tangle|heap|knot|jumble|pile|mess)\s+of\s+(?:[a-z]+\s+)?(?:limbs|arms\s+and\s+legs|legs\s+and\s+arms|arms|legs|elbows)(?:\s+and\s+[a-z]+)?\b", r"\1 side by side"),
+    (r",?\s+(?:in|into)\s+an?\s+(?:[a-z]+\s+)?(?:tangle|heap|knot|jumble|pile|mess)\s+of\s+(?:[a-z]+\s+)?(?:limbs|arms\s+and\s+legs|legs\s+and\s+arms|elbows)(?:\s+and\s+[a-z]+)?\b", ""),
+    # "the ram whose hind legs have broken through" (buz, 265. tur): kırık bacak çiziliyordu, buza batan bacaktır
+    (r"(\b(?:ice|ground|crust|snow)\b[^.]*?\b(?:legs?|hoof|hooves|feet|foot|paws?|boots?)\s+(?:has|have))\s+broken\s+through(?!\s+(?:the|it)\b)", r"\1 sunk through it"),
+    (r"\bthe\s+lens\s+of\s+(the|his|her)\s+((?:[a-z]+\s+)?(?:lantern|lamp))\b", r"the glass of \1 \2"),
     (r"\b(fly\s+up)\s+up\b", r"\1"),
     (r"\b((?:both|all|the\s+(?:two|three))\s+of\s+them|they|They)\s+freeze(?=\.|,|\s+(?:in\s+place|where|at\s+once|mid))", r"\1 stand still"),
     (r"^The\s+(grass|brush|reeds|bushes)\s+closes?,\s+and\s+nothing\s+moves(?=\.)", r"The tall \1 is still"),

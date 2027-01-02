@@ -5494,6 +5494,8 @@ def onarilmis(tarif: str, ozel: str) -> str:
     return f"{ad}, {geri}, now mended, whole and complete."
 
 
+_SUYA_INEN = re.compile(r"\b(?:the|his|her|their)\s+(?:now\s+)?(?:(?:finished|completed|new|great|proud|painted)\s+)+(?:(?!(?:and|or|with|of|in|on)\b)[\w-]+\s+){0,2}?(galley|ship|boat|longship|vessel|canoe|raft|dhow|junk|schooner|sailboat|rowboat|caravel|galleon)\s+"
+                        r"(?:\w+ly\s+)?(?:slides?|glides?|floats?|sails?|rolls?|slips?|plunges?|rides?|drifts?|launches|splashes)\b", re.I)
 _BITMIS = re.compile(r"\b(?:the|his|her|their|its)\s+(?:now\s+)?(finished|completed|restored|repaired|rebuilt|mended)\s+(?:(?!(?:and|or|with|of|in|on)\b)[\w-]+\s+){0,2}?([a-z]{3,})\b(?=\s*[.,;!]|\s+(?:and|with|in|"
                      r"on|at|as|while|before|behind|under|over|above|beside|"
                      r"against|from|to|toward|towards|stands?|rises?|glows?|shines?|gleams?|towers?|catch(?:es)?)\b)", re.I)
@@ -5501,6 +5503,10 @@ _BITMIS = re.compile(r"\b(?:the|his|her|their|its)\s+(?:now\s+)?(finished|comple
 
 def biten_yapi(bas: str, ozel: str) -> str:
     """"They stand under the finished arch" finalinde dünya cümlesi hâlâ "the unfinished pointed arch rises on the right" diyordu (yapı ustası ve çırağı, 1 Ocak provası): biten yapı o sahnede bitmiş yazılır."""
+    # "the ribs of a half-built galley on the left ... as the finished galley slides into the harbor behind them" (Osmanlı tersanesi, 265. tur): denize inen geminin yeri boş kızaktır, yoksa iki gemi çizilir
+    if m := _SUYA_INEN.search(ozel):
+        bas = re.sub(rf"\b(?:the\s+(?:(?:bare|curved|wooden|towering|tall|great|massive|oak)\s+)*(?:ribs|frame|hull|skeleton|timbers|keel)\s+of\s+)?(?:an?|the|his|her|their)\s+(?:unfinished|half-finished|half-built|half-completed|incomplete)\s+(?:(?!(?:and|or|with|of|in|on)\b)[\w-]+\s+){{0,2}}?{m[1]}\b",
+                     lambda y: "An empty wooden slipway" if y[0][0].isupper() else "an empty wooden slipway", bas, flags=re.I)
     for m in _BITMIS.finditer(ozel):
         bas = re.sub(rf"\b(an?|the)\s+(?:unfinished|half-finished|half-built|half-completed|incomplete|broken|collapsed|ruined|crumbling|cracked)\s+((?:(?!(?:and|or|with|of|in|on)\b)[\w-]+,?\s+){{0,2}}?{m[2]})\b",
                      lambda y: f"{y[1][0]}{'' if y[1].lower() != 'the' else 'he'} {m[1].lower()} {y[2]}", bas, flags=re.I)
@@ -5551,7 +5557,7 @@ _BAKAR_DURUR = re.compile(r"\b(?:smiles?|looks?|watch(?:es)?|stares?|gazes?|list
 
 def birakma_ani(ozel: str, bas: str, *yanlar: str) -> str:
     """İnsanın bir yere koyduğu eşya ilk karede daha elindedir. Aynı sahnede aynı kişi başka iş de görüyorsa ya da konan eşya sonra anılıyorsa cümle olduğu gibi kalır."""
-    from otonom_denetci import _insan
+    from otonom_denetci import _insan, adindan_cinsi
 
     isler = olaylar(ozel)
     for n, x in enumerate(isler):
@@ -5569,6 +5575,10 @@ def birakma_ani(ozel: str, bas: str, *yanlar: str) -> str:
         nasil = "in both arms" if bebek_mi else "between two fingers" if _PARMAK_UCUNDA.match(ad) else "in both hands"
         # "places the fledgling into the basket, its tiny claws gripping the white cloth" (e0r6w7s): sepetteki hâli ilk karede daha yok
         son = "." if re.match(r",\s+its\b", m["son"]) else m["son"] if m["son"][0] in ".," else "," + m["son"]
+        # "just above the wooden cradle" (2 Ocak provası): bebek tek çizildi ama beşik hiç çizilmedi; "leans over the cradle in front of her" ile beşik de, içine inen bebek de tamdı
+        if bebek_mi and re.search(r"\b(?:cradle|crib|bassinet|cot|basket)$", m["yer"], re.I) and (onun := {"woman": "her", "girl": "her", "man": "his", "boy": "his"}.get(adindan_cinsi(kisi))):
+            o, kabi = "him" if onun == "his" else "her", m["yer"].split()[-1].lower()
+            return ozel.replace(x, f"{m['kim']} leans over {m['yer']} in front of {o}, {m['esya']} in both {onun} arms, just above the white blanket inside the {kabi}{son}", 1)
         return ozel.replace(x, f"{m['kim']} holds {m['esya']} {nasil} just above {m['yer']}, lowering {'the baby' if bebek_mi else 'it'}{son}", 1)
     return ozel
 

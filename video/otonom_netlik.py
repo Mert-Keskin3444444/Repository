@@ -4364,8 +4364,11 @@ def kahramanin_takma_adi(metin: str) -> str:
         # "A Renaissance painter's model ... The master lays his hand on the apprentice's head" (ressam, modeli ve çırağı, 1 Ocak): usta, yanındaki ressamdır
         ustalar = [re.sub(r"^(?:the|an?)\s+", "", a, flags=re.I) for a in yanlar if re.search(r"(?:painter|sculptor|potter|carver|maker|smith|baker|tailor|weaver|carpenter|mason|cook|chef|builder|cutter|printer|jeweler|artist)$", a)]
         usta = ad if not ustalar else ustalar[0] if len(ustalar) == 1 and re.search(rf"\b{ustalar[0].split()[-1]}['’]s\b", bas.split("wearing")[0]) else ""
+        # "The master shipwright runs his palm along the rib" (Osmanlı tersanesi, 265. tur): yalnız "master" değişince "The man shipwright" kalıyordu
+        zanaat = [y for y in ("shipwright", "carpenter", "builder", "mason", "smith", "blacksmith", "goldsmith", "potter", "weaver", "carver", "painter", "baker", "cook", "chef", "tailor", "sculptor", "craftsman", "craftswoman", "artisan", "calligrapher",
+                              "founder", "glassblower", "luthier", "swordsmith", "bookbinder", "cobbler", "saddler", "jeweler") if y not in " ".join(yanlar.values()).lower()]
         for c in sahneler if usta else []:
-            c[:] = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(r"\b(the)\s+(?:old\s+|great\s+)?master\b(?!\s*(?:key|plan|copy|[a-z]+er)\b|['’]s\s+(?:house|shop|workshop)\b)", rf"\1 {usta}", x, flags=re.I) for x in c]
+            c[:] = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(rf"\b(the)\s+(?:old\s+|great\s+)?master(?:\s+(?:{'|'.join(zanaat)}))?\b(?!\s*(?:key|plan|copy|[a-z]+(?:er|wright|smith|mason|sman|swoman|tailor|artisan|chef|cook|luthier|sculptor))\b|['’]s\s+(?:house|shop|workshop)\b)", rf"\1 {usta}", x, flags=re.I) for x in c]
     # "The woman in orange throws herself flat" (turuncu ceketli dağ kurtarıcısı, 1 Ocak): üstündeki renk yalnız onda olan kahramandır
     if _insan(bas) == 1 and (cins := adindan_cinsi(bas)) in ("man", "woman") and "wearing" in bas:
         for c in sahneler:
