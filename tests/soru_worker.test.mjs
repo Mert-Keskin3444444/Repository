@@ -588,3 +588,25 @@ test("balina ve yunusun uykusu, deniz kaplumbağasının soluğu, kelebeğin toz
     ["kaplumbağa neden yavaş", /ağır zırhı/], ["kelebek neden renkli", /ışığı kırıp/]]) assert.match(soruBilgisi(konu)?.cevap || "", cevap, konu);
   for (const konu of ["yunus emre nasıl uyudu", "yunus uyuyan kardeşini uyandırıyor"]) assert.ok(!/yarısını uyutur/.test(soruBilgisi(konu)?.cevap || ""), konu);
 });
+
+test("84. paket: buluş ve ilk olan şey kendi gerçek tarihini anlatır, hikâye konusu hikâye kalır", () => {
+  for (const [konu, soz] of [
+    ["ilk cep telefonu", /1973/], ["cep telefonunu kim icat etti", /1973/], ["aya ilk ayak basan adam", /Armstrong/], ["uzaya ilk kim gitti", /Gagarin/], ["uzaya giden ilk insan", /Gagarin/], ["uzaydaki ilk köpek", /Laika/], ["ilk video oyunu", /Higinbotham/],
+    ["ilk e-posta", /Tomlinson/], ["ilk araba yolculuğu", /Bertha/], ["müziğin doğuşu", /flüt/], ["haritanın tarihi", /Babil/], ["asansörün icadı", /Otis/], ["ekmeğin tarihi", /Ürdün/], ["ipeğin keşfi", /koza/], ["iğnenin icadı", /kemik/], ["firavunun laneti", /sivrisinek/],
+    ["tutankamon'un mezarı", /Carter/], ["mağaradaki ilk resim", /Endonezya/], ["ilk film", /1888/], ["sinemanın doğuşu", /Lumière/], ["rubik küpünün icadı", /1974/], ["ehliyetin icadı", /Karl Benz/], ["simidin tarihi", /1593/], ["ilk kahvehane", /Tahtakale/],
+    // Cevabı soru biçiminde yazılı olan konu o soruya çevrilir.
+    ["çikolatanın tarihi", /Maya/], ["dondurmanın icadı", /Dondurma/], ["futbolun tarihi", /Topa ayakla/], ["aşının bulunması", /Jenner/], ["barutun icadı", /800/], ["saatin icadı", /Huygens/], ["kahve tarihi", /Yemen/], ["satranç tarihi", /Hindistan/], ["topuklu ayakkabının tarihi", /İranlı askerler/],
+  ]) {
+    const s = soruBilgisi(konu);
+    assert.match(s?.cevap || "", soz, konu);
+    assert.ok(s.bulus && s.goster, konu);
+  }
+  // İki adlı şeyde cevap önündeki ada değil şeyin kendisine bakar: "çay poşeti" çayı, "yazı makinesi" yazıyı anlatıyordu.
+  for (const [konu, soz] of [
+    ["çay poşetinin icadı", /Sullivan/], ["tekerlekli sandalyenin icadı", /Farffler/], ["braille alfabesinin icadı", /altı nokta/], ["yazı makinesini kim icat etti", /Turri/], ["kağıt paranın icadı", /Marco Polo/], ["kahve makinesinin icadı", /Melitta/], ["patates cipsini kim buldu", /Crum/],
+    ["çamaşır makinesinin icadı", /çamaşır/], ["diş fırçasının icadı", /domuz/], ["sıfır rakamını kim buldu", /Brahmagupta/], ["kot pantolonu kim icat etti", /Strauss/], ["telefonu ilk kim icat etti", /Bell/],
+  ]) assert.match(soruBilgisi(konu)?.cevap || "", soz, konu);
+  for (const konu of ["tren istasyonunun tarihi", "çay bahçesinin tarihi", "uçak biletinin tarihi", "türk alfabesini kim buldu", "ilk aşk", "ilk kar", "ilk kahve", "ilk dondurma", "ilk robotum", "ilk bisikletim", "ilk öğretmenim", "ilk uçak yolculuğum", "ilk kitap fuarı",
+    "annemin tarihi", "köyün tarihi", "hazinenin keşfi", "bir köpeğin keşfi", "doğum tarihi", "aşk tarihi", "mumyanın uyanışı", "güneşin doğuşu", "çocuğun doğuşu", "ilk okul günü", "ilk cep telefonunu alan çocuk", "robotun ilk gözyaşı", "aya bakan kız"]) assert.equal(soruBilgisi(konu), null, konu);
+  assert.equal(soruBilgisi("ampulü ilk kim buldu").kim, true);
+});

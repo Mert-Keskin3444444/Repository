@@ -4260,3 +4260,46 @@ test("tutunulan ya da üstünde durulan korkuluk, merdiven, iskele dünyada da y
   assert.equal(y("Interior of a massive clock tower with gears.", "He climbs the swaying iron spiral staircase."), " An iron spiral staircase rises along the back wall.");
   for (const [d, m, ek] of [["A sunny village lane. The stone stairs stand on the left.", "She climbs the stairs."], ["A cozy neighborhood with tiled houses.", "He climbs the wooden ladder.", { yer: "Inside a barn" }], ["A cozy neighborhood with tiled houses.", "He climbs the hill and looks at the ladder."], ["A cozy neighborhood with tiled houses.", "He leans on the table."]]) assert.equal(y(d, m, ek), "");
 });
+
+test("84. paket: kervanın önünde yürüyen kahramanın arkasında kervan vardır, yük devenin sırtındadır", async () => {
+  const { kervanBasi } = await import("../video/telegram/anlasilir.js");
+  const p = (olay, prompt, ek = {}) => ({ karakter: "A man in his late 40s, sturdy build, in a cream cotton tunic.", dunya: "The desert.", nesne: { ad: "the gold dust bags", tarif: "coarse tan pouches" }, sahneler: [{ olay, prompt }], ...ek });
+  const yaz = (...a) => kervanBasi(p(...a)).sahneler[0].prompt;
+  const YURUR = "He walks through the dunes, both of his arms wrapped around the gold dust bags. Soft light. A three-quarter front tracking shot, eye-level.";
+  const x = yaz("Kral dev kervanın önünde, develerin sırtındaki altın tozu keselerini kontrol ederek yürür.", YURUR);
+  assert.match(x, /one hand resting on the gold dust bags tied to the camel beside him\. Soft light\. Behind him a long line of loaded camels walks in single file\. A three-quarter/);
+  assert.doesNotMatch(x, /arms wrapped/);
+  assert.match(yaz("Tüccar kervanıyla birlikte çölü geçer.".replace("geçer", "geçiyor"), YURUR), /arms wrapped around the gold dust bags/); // yük devede denmiyorsa kucağında kalır
+  const BOS = "He rests in the shade of the wall. A medium shot, eye-level.";
+  for (const olay of ["Yolcu kervansarayın önünde bekler.", "Kral şehir kapısında altın dağıtır.", ""]) assert.equal(yaz(olay, BOS), BOS, olay);
+  assert.equal(yaz("Kral kervanın önünde yürür.", "He leads the camels across the sand. A wide shot."), "He leads the camels across the sand. A wide shot.");
+  assert.match(kervanBasi(p("Kız kervanın önünde yürür.", "She walks ahead. A wide shot.", { karakter: "A girl of about ten in a red dress." })).sahneler[0].prompt, /Behind her a long line/);
+  const hayvan = p("Köpek kervanın önünde koşar.", "It runs ahead. A wide shot.", { karakter: "A small brown dog with floppy ears." });
+  assert.equal(kervanBasi(hayvan), hayvan);
+});
+
+test("84. paket: yağmurda verilen şemsiye açıktır, ıslak palto renk değiştirmez, son karede okunan ad açıklanır", async () => {
+  const { acikSemsiye, rengiKalir, yersizIslak, aciklanmayan } = await import("../video/telegram/anlasilir.js");
+  const YAGMUR = "Urban street corner. Heavy rain falls from a twilight sky.", semsiye = (prompt, olay = "", dunya = YAGMUR, tarif = "a large black umbrella") => acikSemsiye({ dunya, nesne: { ad: "the umbrella", tarif }, sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.equal(semsiye("She walks toward the stranger, handing him the umbrella with both hands."), "She walks toward the stranger, handing him the open umbrella with both hands.");
+  assert.equal(semsiye("He stands under the large black umbrella, looking up."), "He stands under the open large black umbrella, looking up.");
+  assert.equal(semsiye("He carries an umbrella through the crowd."), "He carries an open umbrella through the crowd.");
+  for (const [m, ...ek] of [["She holds the closed umbrella."], ["He opens the umbrella with a click, then holds the umbrella up."], ["She holds the umbrella handle tightly."], ["He holds the umbrella.", "Adam kırık şemsiyeyi tutar."], ["He holds the umbrella.", "", "A sunny street."], ["He holds the umbrella.", "", YAGMUR, "a folded red umbrella"], ["He holds a paper umbrella."]]) assert.equal(semsiye(m, ...ek), m, m);
+  const iki = acikSemsiye({ dunya: YAGMUR, sahneler: [{ olay: "", prompt: "The wind turns the umbrella inside out." }, { olay: "", prompt: "He holds the umbrella over her." }] }).sahneler[1].prompt;
+  assert.equal(iki, "He holds the umbrella over her.");
+
+  const renk = (prompt) => rengiKalir({ dunya: YAGMUR, sahneler: [{ prompt }] }).sahneler[0].prompt;
+  assert.equal(renk("She is completely drenched, her cobalt blue coat now a deep navy."), "She is completely drenched, her cobalt blue coat heavy with water.");
+  for (const m of ["He spills paint, his white shirt now red.", "Drenched, she clutches her navy coat.", "Rain falls on her coat, now heavy."]) assert.equal(renk(m), m);
+
+  const islak = (olay, prompt) => yersizIslak({ dunya: YAGMUR, sahneler: [{ olay, prompt }] }).sahneler[0].prompt;
+  assert.match(islak("Genç kız, yağmurun başladığı an şemsiyesini yabancının eline bırakır.", "Soaked, she walks toward the stranger, handing him the umbrella."), /^She walks/);
+  for (const [o, m] of [["Kız yağmurda koşar.", "Soaked, she runs down the street."], ["Sırılsıklam kız şemsiyesini verir.", "Soaked, she hands him the umbrella."]]) assert.equal(islak(o, m), m);
+
+  const film = (olay, ...soz) => aciklanmayan({ sahneler: [...soz.slice(0, -1).map((s) => ({ olay: "Kız yürür.", seslendirme: s })), { olay, seslendirme: soz.at(-1) }] });
+  const SON = "Kız yürürken yabancı şemsiyenin sapındaki eski ismi fark ederek şaşkınlıkla bakakalır.";
+  assert.equal(film(SON, "Kız, şemsiyesini tanımadığı birine bıraktı!", "Şemsiyeyi, yağmurda kalan yabancıyı korumak için bıraktı."), SON);
+  assert.equal(film(SON, "Kız, şemsiyesini tanımadığı birine bıraktı!", "Saptaki ad, yıllar önce kaybettiği kız kardeşinindi."), "");
+  assert.equal(film("Dede kavanozun altındaki notu okur ve gülümser.", "Dede her gün bir kavanoz bal bırakırdı!", "Notta yalnız iki söz vardı: afiyet olsun."), "");
+  for (const olay of ["Kız denizi görür ve güler.", "Adam adımını atar, kapıyı bulur.", "Çocuk kayıp köpeğini bulur."]) assert.equal(film(olay, "Kız yola çıktı!", "Sonunda vardı."), "", olay);
+});

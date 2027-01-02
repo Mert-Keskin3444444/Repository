@@ -1747,3 +1747,19 @@ test("başlığa emoji konmaz; konuya emojiyi yazan kişi isterse kalır, harf v
   assert.equal(b("Çölde 3 gün, 2 kova ve 1 göçebe"), "Çölde 3 gün, 2 kova ve 1 göçebe");
   assert.match(b("Çölde su arayan göçebe 🐪", "Göçebe çölde su arar, başlığa 🐪 koy"), /🐪$/u);
 });
+
+test("84. paket: pazarda biten hikâyenin finali pazarda kalır, tezgâhlar çölün ortasına kurulmaz", () => {
+  const COL = "The desert expanse with rolling sand dunes. The dunes stand on the right, the horizon lies on the left. Pale blue daytime sky, clear air with fine sand drifting low on the ground";
+  const SOZ = ["Kral çölde altın dağıttı, sonra kimse onu istemedi!", "Şehir kapısında herkese avuç avuç altın verdi.", "Altın bollaşınca ekmeğin fiyatı göğe çıktı."];
+  const yaz = (son, tezgah = "amidst the stalls, looking at the chaos", tezgahlar = " The market stalls stand on the right.") => olc({ ...paket({ karakter: "A man in his late 40s, sturdy build, short beard, in a long cream cotton tunic and a saffron scarf", dunya: COL }), sahneler: [
+    { yer: "", ara: "", seslendirme: SOZ[0], prompt: "He walks steadily through the dunes, eyes fixed on the distant path. Waist-up medium tracking shot, 35mm lens." },
+    { yer: "Inside the city gate made of sun-dried mud bricks", ara: "", seslendirme: SOZ[1], prompt: "He holds out a small cloth pouch toward the crowd. Close-up of his face, 85mm lens." },
+    { yer: son, ara: "", seslendirme: SOZ[2], prompt: `He stops ${tezgah}, his shoulders slumped.${tezgahlar} Waist-up medium tracking shot, 35mm lens.` },
+  ] }, "tarih", "altınlarıyla çölü geçen kral").sahneler.map((x) => x.prompt);
+  const a = yaz("Elsewhere, in the bustling marketplace");
+  assert.match(a[2], /Elsewhere, in the bustling marketplace/);
+  assert.match(a[1], /city gate/);
+  assert.doesNotMatch(a[2], /rolling sand dunes/);
+  // Tezgâhı karede durmayan yerde eski kural geçerlidir: final filmin ana yerine döner.
+  assert.doesNotMatch(yaz("Elsewhere, in the old courtyard", "beside the wall", "")[2], /marketplace/);
+});

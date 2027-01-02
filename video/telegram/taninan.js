@@ -8,6 +8,7 @@
  */
 import { GERCEK_OLAYLAR, gercekOlay } from "./gercek.js";
 import { K, birKez, tembel, kalipYaz } from "./tembel.js";
+import { soruFilmi } from "./soru.js";
 const soz = (x) => kalipYaz(`(?<!\\p{L})(?:${x})`, "u");
 const kucuk = (x) => String(x || "").toLocaleLowerCase("tr").replace(/[’`]/g, "'").replace(/â/g, "a").replace(/î/g, "i").replace(/\s+/g, " ").trim();
 
@@ -704,8 +705,24 @@ const yilSatiri = (k) => {
   if (y >= 1930) return CAGLAR.find(([r, , not]) => not === DONEM && r.test(`${Math.floor(y / 10) * 10}'larda`));
   return [YAZILAN_YIL, YIL_GORUNUMU.find(([son]) => y < son)[1](y), DONEM];
 };
+// "Asansörün icadı" 1854'te, "tutankamon'un mezarı" 1922'de geçer ama konu yıl taşımaz: film bugünkü giysi ve eşyayla çizilirdi. Yıl, bulunuşu anlatan cevabın kendisinden okunur; sonraki yıllara da uzanan cevapta en geç yıl alınır.
+const SAYILI_YIL = K.gu`(?<![\p{L}\d])1\d{3}(?!\d)`, ESKIDEN = K.u`(?<!\p{L})(?:bin(?:\s+\p{L}+){0,3}\s+(?:yıl|yüzyıl)\p{L}*|MÖ|taş\s+devri|buz\s+çağı\p{L}*)(?!\p{L})`;
+let bulusSon = ["", null];
+const bulusCagi = (konu) => {
+  const k = String(konu || "");
+  if (bulusSon[0] === k) return bulusSon[1];
+  const s = soruFilmi(k), metin = s?.bulus && s.goster ? `${s.goster}. ${s.cevap}` : "", enGec = (x) => { const y = (x.match(SAYILI_YIL) || []).map(Number); return y.length ? Math.max(...y) : null; };
+  const yil = !metin ? null : enGec(s.goster) ?? (/(?<!\p{L})sonra(?!\p{L})/u.test(s.goster) ? enGec(s.cevap) : ESKIDEN.test(s.cevap) && enGec(s.cevap) === null ? 0 : enGec(s.cevap));
+  bulusSon = [k, yil === null || icatsiz(yil, metin) ? null : { gorunum: metin, hikaye: "", adli: false, bulus: true, yil }];
+  return bulusSon[1];
+};
 /** Konuda adı geçen bilinen kişi, masal ya da çağ: { gorunum, hikaye }; yoksa null. */
 export const cagi = (konu) => {
+  const b = bulusCagi(konu), c = bilinenCag(konu);
+  const y = c && gorunumYili(c.gorunum);
+  return b && (!c || y === null || (b.yil > 1000 && Math.abs(y - b.yil) > 150)) ? b : c;
+};
+const bilinenCag = (konu) => {
   const k = taninanOlay(konu)?.cag || kucuk(konu), bilinen = Boolean(taninanOlay(konu)), kilik = !bilinen && BUGUNKU.test(k);
   // Yazılan yıl kesindir: "1970'lerde sinema makinisti" kılık ya da gösteri değildir. "1970'lerden kalma radyo" bugündedir.
   const satir = CAGLAR.find(([r, gorunum]) => { const m = k.match(r); return m && (bilinen || !(ADI_KONAN.test(k.slice(m.index + m[0].length)) && KISI_TARIFI.test(gorunum)) && !BENZEYEN.test(k.slice(m.index + m[0].length)) && !YADIGAR.test(k.slice(m.index + m[0].length - 2)) && !(HAYVANIN_ADI.test(k.slice(0, m.index)) && HAYVANA_KONAN.test(k.slice(m.index)))); }) || yilSatiri(k), yazili = satir?.[2] === DONEM && !KALMA.test(k), ad = (kilik && !yazili) || (satir?.[2] === DONEM && KALMA.test(k)) ? null : satir, bugun = !bilinen && !yazili && BUGUNDEN.test(k);
@@ -743,6 +760,10 @@ export const cagYili = (konu) => {
 };
 const hamYil = (konu) => {
   const g = gercekOlay(konu), c = g ? null : cagi(konu), x = kucuk(g ? g.donem : c && (c.adli || !BUGUNDEN.test(kucuk(konu))) ? c.gorunum : ""); // kovboy, şövalye, korsan da yılını söyler
+  return c?.bulus ? c.yil : gorunumYili(x);
+};
+const gorunumYili = (gorunum) => {
+  const x = kucuk(gorunum);
   if (!x) return null;
   const yil = x.match(/(?<!mö )(?<!\d)(1\d{3}|20\d{2}|\d{3}(?= dolayı))(?!\d)/)?.[1], yy = x.match(/(?<!\d)(1\d)\. yüzyıl/)?.[1];
   return yil ? Number(yil) : /79 yılı/.test(x) ? 79 : yy ? yy * 100 - 50 : ESKI_CAG.find(([r]) => r.test(x))?.[1] ?? null;
@@ -814,7 +835,7 @@ const SARIK_KAFTAN = 'Bu çağda düğme, cep, bağcık ve kol saati yoktur: erk
 const ESKI_GIYSI = 'Bu çağda düğme, cep, bağcık ve kol saati yoktur: gömlek "a loose gray wool tunic pulled over the head", ayakkabı "soft flat brown leather slippers" diye, kişinin kendi rengiyle yazılır.';
 const eskiGiysili = (konu) => { const y = cagYili(konu), x = y !== null && y < 1700 ? kucuk(cagi(konu)?.gorunum) : ""; return Boolean(x) && !UZAK_ULKE.test(x); };
 /** Görüntü yönetmenine: ünlü ad görüntü modeline gitmez, yerine görünüşü yazılır. */
-export const cagGorunumu = (konu) => (cagi(konu) ? `Konunun bilinen görünüşü, karakter, dünya ve bütün sahneler buna uyar: ${cagi(konu).gorunum}.${cagi(konu).adli ? " Bilinen kişinin adını hiçbir alanda yazma, görünüşünü anlat." : ""}${eskiGiysili(konu) ? ` ${SARIKLI_CAG.test(kucuk(cagi(konu).gorunum)) ? SARIK_KAFTAN : ESKI_GIYSI}` : ""}\n` : "");
+export const cagGorunumu = (konu) => (cagi(konu)?.bulus ? (eskiGiysili(konu) ? `${SARIKLI_CAG.test(kucuk(cagi(konu).gorunum)) ? SARIK_KAFTAN : ESKI_GIYSI}\n` : "") : cagi(konu) ? `Konunun bilinen görünüşü, karakter, dünya ve bütün sahneler buna uyar: ${cagi(konu).gorunum}.${cagi(konu).adli ? " Bilinen kişinin adını hiçbir alanda yazma, görünüşünü anlat." : ""}${eskiGiysili(konu) ? ` ${SARIKLI_CAG.test(kucuk(cagi(konu).gorunum)) ? SARIK_KAFTAN : ESKI_GIYSI}` : ""}\n` : "");
 // Kutsal kişi hiçbir karede çizilmez; Atatürk en çok bir sahnede, uzakta ve arkadan görünür: model yüzünü tutturamaz, yanlış yüz saygısızlık olur. Adın iyeliği ("Nuh'un gemisi", "Atatürk'ün treni") kişinin kendisi değildir.
 const KUTSAL = tembel(() => new RegExp(`(?<!\\p{L})(?:${KUTSAL_CIFT}|hazreti(?!\\p{L}| mevlana)|hz(?!\\p{L}|\\.? ?mevlana)|peygamber(?! ?(?:deve|çiçe))|nuh(?='?un? (?:gemi|tufan)))`, "u")), KUTSAL_ADI = K.u`(?:hazreti|hz\.?)\s*(\p{L}{2,})`, ATATURK = K.u`(?<!\p{L})(?:atatürk|mustafa kemal)`;
 /** Yüzü çizilmeyecek kişi: { iz: adının kendisi, encok: görünebileceği olay sayısı }; yoksa null. */
@@ -1045,6 +1066,6 @@ const YASANMIS_SOZU = "Bu olay GERÇEKTEN YAŞANDI.";
 /** Rivayet, efsane ve fıkra "gerçekten yaşandı" diye anlatılmaz. */
 export const rivayetce = (metin, olay) => (olay?.rivayet ? metin.replace(YASANMIS_SOZU, `Bu, ${olay.rivayet}.`).replace("bu olay gerçekten yaşandı", `bu, ${olay.rivayet}`).replace("Bu hikâye gerçek bir olaydan esinlendi, görüntüler", `Kaynak: ${olay.rivayet}. Görüntüler`) : metin);
 
-export const TANINAN_IZI = () => [String(ADIN_YANI), SOYADI_SOZ().map((y) => y.map(String).join()).join(), String(ADI_KONAN), KISI_TARIFI, String(oburUnlu), String(ikinciUnlu), ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), String(yilSatiri), YAZILAN_YIL, ONCE_YIL, ONCE_GORUNUMU, YIL_GORUNUMU.join(), TUNIK, BAGCIKLI, KESIS, CUPPE, YUNAN_ROMA, OMUZSUZ, UZAK_ULKE, CEKET, String(eskiGiysi), ESKI_GIYSI, SARIK_KAFTAN, SARIKLI_CAG, BASI_ORTULU, YETISKIN_ERKEK, String(sarikTak), String(eskiGiysili), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
+export const TANINAN_IZI = () => [SAYILI_YIL, ESKIDEN, String(bulusCagi), String(bilinenCag), String(gorunumYili), String(ADIN_YANI), SOYADI_SOZ().map((y) => y.map(String).join()).join(), String(ADI_KONAN), KISI_TARIFI, String(oburUnlu), String(ikinciUnlu), ADIYLA.map((x) => [x[0]?.ad, x[1], x[2]].join()).join(), SORULAN.join(), String(SORAN_SOZ), String(olayKonusu), ICATLAR.join(), String(icatsiz), String(cagDisiSoz), String(hamYil), String(cagYili), ESKI_CAG.join(), CAG_DISI.join(), MODERN, ARABA_KOLU, String(imle), String(imsiz), String(cagaCevir), String(yilSatiri), YAZILAN_YIL, ONCE_YIL, ONCE_GORUNUMU, YIL_GORUNUMU.join(), TUNIK, BAGCIKLI, KESIS, CUPPE, YUNAN_ROMA, OMUZSUZ, UZAK_ULKE, CEKET, String(eskiGiysi), ESKI_GIYSI, SARIK_KAFTAN, SARIKLI_CAG, BASI_ORTULU, YETISKIN_ERKEK, String(sarikTak), String(eskiGiysili), ILK_ARABA, KOSEDE_TEKER, SURER, CEKIM, String(ilkAraba), String(cagaUygun), JSON.stringify(DIREKSIYON), String(cagaUygunHikaye), JSON.stringify(TANINANLAR.map((x) => [x.ad, x.olgular, String(x.kalip), String(x.serbest)])), CAGLAR.map(String).join(), String(KALMA), VARLIKLAR.map(String).join(), String(taninanOlay), String(SANILAN), String(BUGUNKU), String(BUGUNDEN), String(BENZEYEN), String(YADIGAR), String(HAYVANIN_ADI), String(HAYVANA_KONAN), String(KUTSAL), String(KUTSAL_ADI), String(ATATURK), String(gizliKisi), String(ONUN_ISI), String(SOZ_YAKISTIRAN), String(gizliGorunen), String(tanikli), YERLER.join(), String(yerGorunumu), OZGUN.join(), String(ekle), String(ozgunAd), String(cagSatiri), String(cagGorunumu), String(rivayetce)].join();
 /** Yazımı düzelten sözlük için (yazim.js). */
 export const OZGUN_ADLAR = () => OZGUN.map(([ad, r]) => `${ad} ${r.source.replace(/\\p\{L\}[*+]?|\\[a-z][*+]?|\(\?[:=!<]+/g, " ").replace(/\[[^\]]*\]\??/g, " ")}`).join(" ");

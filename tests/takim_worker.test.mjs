@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { acikAyarlar, VIDEO_AYAR } from "../video/telegram/ayar.js";
-import { ISTEM, takimliAyar, uretimTakimi } from "../video/telegram/takim.js";
+import { DENEME_KONUSU, ISTEM, takimliAyar, uretimTakimi } from "../video/telegram/takim.js";
 
 const { default: worker } = await import("../video/telegram/cloudflare_worker.js");
 const BASLIK = { "X-Telegram-Bot-Api-Secret-Token": createHmac("sha256", "T").update("mert-engine-webhook-v1").digest("hex") };
@@ -139,4 +139,19 @@ test("otopilota bağlanır ve çözülür; bağlı değilken ayar aynen kalır, 
   assert.equal(await takimliAyar(b.env, b.kvGet, ayar), ayar); // silinen takım
   await b.dokun("/otopilot takim yok");
   assert.equal(b.json("otopilot").takim, "");
+});
+
+test("84. paket: aynı podda arka arkaya çizilen iki deneme filmi ayrı tarzdadır, tek tarz eskisi gibidir", async () => {
+  const ayar = { sure: 20, sahne: 4, res: "1080p60", anlatici: "oto" };
+  const tarz = async (id, kalan) => { const b = kur({ otofabrika_takim: id, ...(kalan === undefined ? {} : { otofabrika_kalan: String(kalan) }) }), t = await takimliAyar(b.env, b.kvGet, ayar); return [t.takimTarz, t.deneme, t.sure]; };
+  const MACERA = DENEME_KONUSU.macera, TARIH = DENEME_KONUSU.tarih;
+  assert.deepEqual(await tarz("deneme:macera,tarih", 2), ["macera", MACERA, 15]);
+  assert.deepEqual(await tarz("deneme:macera,tarih", 1), ["tarih", TARIH, 15]);
+  assert.deepEqual(await tarz("deneme:macera,tarih", 0), ["tarih", TARIH, 15]);
+  assert.deepEqual(await tarz("deneme:macera,tarih"), ["tarih", TARIH, 15]);
+  assert.deepEqual(await tarz("deneme:macera, tarih", 5), ["macera", MACERA, 15]);
+  for (const kalan of [0, 1, 2]) assert.deepEqual(await tarz("deneme:duygu", kalan), ["duygu", DENEME_KONUSU.duygu, 15]);
+  assert.deepEqual(await tarz("deneme:macera,", 2), ["macera", MACERA, 15]);
+  const b = kur({ otofabrika_takim: "deneme:" });
+  assert.equal(await takimliAyar(b.env, b.kvGet, ayar), ayar);
 });
