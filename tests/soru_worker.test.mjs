@@ -479,3 +479,9 @@ test("beden, araç, ev ve tarih üstüne yirmi beş merak sorusu cevabını bulu
   assert.match(soruBilgisi("bebek anne karnında nasıl büyür").cevap, /^Bebek tek bir hücreden/);
   for (const soru of ["uzay gemisinde neden ses yok", "kral neden tacını attı", "çocuk neden taş attı", "internet neden kesildi"]) assert.ok(!soruBilgisi(soru)?.cevap, `${soru}: ${soruBilgisi(soru)?.cevap}`);
 });
+
+test("yapay zekâ, yiyeceklerin kökeni ve beden üstüne yirmi dört merak sorusu cevabını bulur; yakınma ve tek olay karışmaz (71. paket)", () => {
+  for (const [soru, soz] of [["yapay zeka insanlığı ele geçirir mi", /kendi isteği yoktur/], ["robotlar duygulanır mı", /öğrenilmiş bir karşılıktır/], ["ay neden düşmez", /hiç yetişemez/], ["güneş kaç derece", /on beş milyon/], ["ışık hızına ulaşmak mümkün mü", /sonsuz enerji/], ["manyetik alan nedir", /görünmez etki/], ["neden saçımız uzar", /küçük bir kökten/], ["sivrisinek neden bazı insanları ısırır", /karbondioksiti/],
+    ["yirmilik diş neden çıkar", /diş hekimine/], ["renk körlüğü nedir", /on iki kişide bir/], ["patates nereden geldi", /And Dağları/], ["çikolata nasıl bulundu", /Aztekler/], ["dondurmayı kim icat etti", /tek bir mucidi yoktur/], ["döneri kim buldu", /Mucidi kesin değildir/], ["lokum nasıl ortaya çıktı", /Hacı Bekir/], ["türk kahvesi neden ünlü", /telvesiyle/], ["simit neden yuvarlak", /ortasında hamur kalmadığından/], ["yılan avını nasıl yutar", /alt çenesi/], ["hamam böceği neden ölmez", /susuzluktan ölür/], ["telefon nasıl şarj olur", /lityum/]]) assert.match(soruBilgisi(soru)?.cevap || "", soz, soru);
+  for (const konu of ["telefonum şarj olmuyor", "telefon neden şarj olmuyor", "robotlar dünyayı ele geçiriyor", "robot aşık oldu", "robot ağlıyor", "yılan çocuğu yuttu", "saçım neden uzamıyor", "ay neden düşmüş"]) assert.ok(!soruBilgisi(konu)?.cevap, konu);
+});
