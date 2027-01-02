@@ -131,17 +131,40 @@ def test_kartta_yalniz_o_asamanin_yarimi_durur(model):
     assert dolu() == bastaki
 
 
-def test_cizen_yarim_kat_kat_gecince_de_ayni_klip_cizilir(model):
-    """Ucuz kartta sınama (sina) üretimle aynı hesabı yapar; kartta hiçbir an birden çok kat durmaz."""
+@pytest.mark.parametrize("sigan, akan", [(0, [0, 1, 2]), (1, [0, 1]), (2, [0, 1]), (3, [])])
+def test_cizen_yarim_karta_sigmazsa_katmanlari_akar_klip_aynidir(model, sigan, akan):
+    """A40'ta çizen yarımın sığan kadarı kartta kalır, kalanı her adımda arkadan gelir; görüntü bire bir aynıdır, kart hiçbir an taşmaz."""
     import torch
-    klipler = _klipler()[:1]
+    klipler = _klipler()
     hat = cosmos.Hat(model, "cpu", torch.bfloat16)
-    (asil,) = _yap(hat, klipler)
+    asil = _yap(hat, klipler)
+    assert hat.yarim.akan == []                             # yer bolken hepsi kartta: H100'deki yol
     y, en_cok, yukle = hat.yarim, [0], hat.yarim._yukle
-    y.akar = True
-    y._yukle = lambda adlar: (yukle(adlar), en_cok.append(len({a.split(".")[1] for a, p in y.ag.named_parameters() if a.startswith("layers.") and p.device.type != "meta"})))
-    (akan,) = hat.ciz([(0, klipler[0]["tohum"], None)])
-    assert torch.equal(akan.get("latents"), asil.get("latents")) and max(en_cok) == 1 and len(en_cok) == 1 + 3 * 4     # üç kat, dört adım
+    boy = sum(cosmos._agirlik(y.yerler[a], a).nbytes for a in y._katman(0, False))
+    y._bos = lambda: cosmos.CIZIM_PAYI + boy * sigan + 1
+    y._yukle = lambda adlar, akis=None: (yukle(adlar, akis), en_cok.append(len({a.split(".")[1] for a, p in y.ag.named_parameters() if a.startswith("layers.") and p.device.type != "meta"})))
+    cizim = hat.ciz([(n, k["tohum"], None) for n, k in enumerate(klipler)])
+    assert all(torch.equal(x.get("latents"), z.get("latents")) for x, z in zip(cizim, asil))
+    assert y.akan == akan and max(en_cok) <= max(3 - len(akan) + 2 * bool(akan), 1) and len(en_cok) == 2 + bool(akan) + len(akan) * 4 * 2     # dört adım, iki klip, bir fazla okuma
+    assert all(p.device.type == "meta" for a, p in y.ag.named_parameters() if a.startswith("layers."))
+
+
+def test_akan_katman_okunamazsa_cizim_durur_kart_bosalir(model):
+    """Ağ diski çizimin ortasında koparsa yarım ağırlıkla çizilmez; kart boşalır, Kandinsky aynı karta sığar."""
+    import torch
+    hat = cosmos.Hat(model, "cpu", torch.bfloat16)
+    hat.hazirla(_klipler()[:1])
+    y, yukle = hat.yarim, hat.yarim._yukle
+    sayac = []
+
+    def kopan(adlar, akis=None):
+        sayac.append(1)
+        if len(sayac) == 6:
+            raise OSError("disk koptu")
+        yukle(adlar, akis)
+    y._bos, y._yukle = lambda: 0, kopan
+    with pytest.raises(OSError, match="disk koptu"):
+        hat.ciz([(0, 7, None)])
     assert all(p.device.type == "meta" for a, p in y.ag.named_parameters() if a.startswith("layers."))
 
 
@@ -213,6 +236,7 @@ def kurulum(tmp_path, monkeypatch):
     monkeypatch.setattr(cosmos, "EV", str(tmp_path / "hf"))
     monkeypatch.setattr(cosmos.kandinsky, "python", lambda: sys.executable)
     monkeypatch.setattr(cosmos.kandinsky, "bol_yer", lambda: True)
+    monkeypatch.setattr(cosmos.kandinsky, "kart_yeter", lambda: True)
     monkeypatch.delenv("MERT_COSMOS", raising=False)
     (tmp_path / "hf").mkdir()
     return types.SimpleNamespace(yer=tmp_path / "deney", hf=tmp_path / "hf", isaret=tmp_path / "hf" / ".cosmos_hazir")
@@ -234,7 +258,9 @@ def test_kurulum_bir_kez_kosar(kurulum, monkeypatch):
     monkeypatch.setenv("MERT_COSMOS", "0")
     assert not cosmos.hazir()
     monkeypatch.delenv("MERT_COSMOS")
-    monkeypatch.setattr(cosmos.kandinsky, "bol_yer", lambda: False)     # küçük kartta Kandinsky çizer
+    monkeypatch.setattr(cosmos.kandinsky, "bol_yer", lambda: False)     # A40: Cosmos yine çizer
+    assert cosmos.hazir()
+    monkeypatch.setattr(cosmos.kandinsky, "kart_yeter", lambda: False)
     assert not cosmos.hazir()
 
 
@@ -580,7 +606,8 @@ def test_yarim_kalan_is_kaldigi_yerden_surer(uretim):
     assert [os.path.isfile(i["yol"]) for i in uretim.isler] == [True, False, False, False]
     uretim.hat.coz = asil
     uretim.olay.clear()
-    assert "1 tur" in uretim.ciz() and [o for o in uretim.olay if isinstance(o, list)] == [[(0, 1, True), (1, 2, False), (2, 3, False)]]
+    uretim.hat.yarim._bos = lambda: 0                       # A40: katmanlar akar, kaçının aktığı videonun notuna yazılır
+    assert "1 tur, 3 katman akıyor (" in uretim.ciz() and [o for o in uretim.olay if isinstance(o, list)] == [[(0, 1, True), (1, 2, False), (2, 3, False)]]
     uretim.olay.clear()
     assert uretim.ciz() == "bütün parçalar hazırdı" and not uretim.olay
 
@@ -604,6 +631,9 @@ def test_kart_dolu_kalirsa_cizim_baslamaz(monkeypatch):
     bos[:] = [20e9]
     with pytest.raises(RuntimeError, match="20 GB boş, 70 GB gerekli"):
         cosmos._karti_bekle(70, 0.05)
+    bos[:] = [20e9, 42e9]
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (bos.pop(0) if len(bos) > 1 else bos[0], 48.3e9))       # A40: 70 GB hiç boşalmaz
+    cosmos._karti_bekle(70, 0.05)
 
 
 def test_program_acilirken_okur_is_gelmezse_cizmez(monkeypatch, tmp_path):
