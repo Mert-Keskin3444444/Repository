@@ -1185,3 +1185,211 @@ def test_sonradan_gelen_coban_kurdun_yaninda_degildir():
     coban = "the shepherd, an old man of about seventy with a white moustache, wearing a brown felt cloak, a grey fur cap and brown leather boots."
     son = _iki_sahne(kurt, [coban], "The wolf digs, and a wet pink nose comes out. They stare at each other. Both of them whole in the frame.", "An old man steps out with a lantern. The shepherd waits.")
     assert "shepherd" not in son[0] and "shepherd" in son[1]
+
+
+def test_hayvan_annesi_insan_sayilmaz():
+    from otonom_denetci import sahne_sorulari
+    from otonom_edilgen import hayvan_ebeveyni
+
+    assert hayvan_ebeveyni("An elephant mother with wrinkled grey skin") == "A mother elephant with wrinkled grey skin"
+    assert hayvan_ebeveyni("A big old bear mother licks the cub.") == "A big old mother bear licks the cub."
+    assert hayvan_ebeveyni("The wolf father's tail") == "The father wolf's tail"
+    for ayni in ("A dog dad of thirty-four, wearing jeans", "the boy and his mother", "a cow herder's mother", "the cat mother-in-law", "the dog and father", "An old mother", "A mother elephant with long tusks"):
+        assert hayvan_ebeveyni(ayni) == ayni
+    bas = "A mother elephant with wrinkled grey skin, long cracked tusks and a torn left ear."
+    assert not any(tur == "kisi" for tur, *_ in sahne_sorulari(bas, "She pushes her forehead against its back.", "the calf, a tiny elephant calf with fuzzy brown hair on its head"))
+
+
+def test_yirmilik_kayakci_the_boy_eseginden_inen_the_rider():
+    from otonom_netlik import cizilir
+
+    kopek = "An avalanche rescue dog, a large golden retriever with a red harness. A steep snowy slope below rocky peaks."
+    rehber = "Second character: the mountain guide, a woman of forty-five with a sunburnt face and grey braids, wearing a blue ski suit and white ski boots."
+    kayakci = "Second character: the buried skier, a young man of twenty with snow in his black beard, wearing a green ski jacket and black ski trousers."
+    film = f"{kopek} {rehber} The woman shovels with both arms. ||| {kopek} {kayakci} The boy opens his eyes. He grips the red harness."
+    assert "The buried skier opens his eyes." in cizilir(film).split(" ||| ")[1]
+
+    hoca = "Nasreddin Hodja, a cheerful plump man of sixty with a round white beard, wearing a red robe and pointed brown shoes. A dusty Anatolian village road."
+    esek = "the donkey, a small grey donkey with long ears and a striped saddle blanket."
+    berber = "the barber, a lean man of forty with a black moustache, wearing a white apron over a blue shirt, grey trousers and brown sandals."
+    film = (f"{hoca} Second character: {esek} He rides through the village facing the tail. ||| {hoca} Second character: {berber} Third character: {esek} The barber points at the donkey's head. ||| "
+            f"{hoca} Second character: {esek} The donkey sits down in the middle of the road. The rider slides off slowly and lands beside it. They look at each other, nose to nose.")
+    son = cizilir(film).split(" ||| ")[2]
+    assert "He slides off slowly" in son and "the barber" not in son
+
+
+def test_hayvan_kahramanin_filminde_ucu_birden():
+    from otonom_netlik import cizilir
+
+    fil = "An elephant mother with wrinkled grey skin and long cracked tusks. A dry savanna waterhole at dusk."
+    yavru = "the calf, a tiny elephant calf with fuzzy brown hair on its head."
+    korucu = "the ranger, a man of thirty-six with dark skin and a shaved head, wearing a khaki shirt, khaki shorts and brown boots."
+    film = (f"{fil} Second character: {yavru} The calf is stuck in the mud. She pushes it. Medium wide shot, both of them whole in the frame. ||| "
+            f"{fil} Second character: {korucu} The ranger crawls closer on his stomach. She spreads her ears. Wide shot, all three of them whole in the frame.")
+    assert "Third character: the calf" in cizilir(film).split(" ||| ")[1]
+
+
+def test_giden_kisi_sahnede_kalmaz_kadraj_yabanci_degildir():
+    from otonom_denetci import _baskasi, sahne_sorulari
+    from otonom_edilgen import giden_kisi
+
+    sofor = "A bus driver of fifty-four, heavyset, grey moustache, wearing a light blue uniform shirt, navy trousers and black shoes. An old city bus on a rainy night."
+    kiz = "Second character: the student, a thin girl of nineteen with long red hair, wearing a mustard coat and brown ankle boots."
+    film = f"{sofor} {kiz} He taps the pole with his ring. ||| {sofor} {kiz} She is gone, but the case is still on the seat. He grabs it."
+    ilk, son = giden_kisi(film).split(" ||| ")
+    assert kiz in ilk and kiz not in son and "The case is still on the seat. He grabs it." in son
+    donen = f"{sofor} {kiz} He taps the pole with his ring. ||| {sofor} {kiz} She is gone. The student waves from the street."
+    assert giden_kisi(donen) == donen
+    assert giden_kisi(film.replace("She is gone, but the", "The")) == film.replace("She is gone, but the", "The")
+    assert not _baskasi(sofor, "He runs into the rain. Wide shot, side view, the whole man in the frame.")
+    assert _baskasi(sofor, "He runs into the rain. A woman opens the door.")
+    assert any(tur == "kisi" for tur, *_ in sahne_sorulari(sofor, "He runs into the rain. Wide shot, side view, the whole man in the frame."))
+
+
+def test_ikizlerin_kadrajinda_ucuncu_yok_oyuncak_hasta_kendi_adiyla():
+    from otonom_denetci import sahne_sorulari
+    from otonom_edilgen import hasta_oyuncak, yalniz_ikisi_kadrajda
+
+    nineler = "Two elderly sisters, both about seventy-five, short and plump with curly white hair, wearing matching pink cardigans, grey skirts and white sneakers. An amusement park at sunset."
+    gise = "Second character: the ticket seller, a bored teenager of seventeen with green hair, wearing a red striped vest and black sneakers."
+    film = f"{nineler} {gise} The car climbs. They hold hands. Wide shot, both sisters in the frame. ||| {nineler} {gise} The ticket seller yawns. They march back. Wide shot, all three of them in the frame."
+    ilk, son = yalniz_ikisi_kadrajda(film).split(" ||| ")
+    assert gise not in ilk and gise in son
+
+    cerrah = "A surgeon of forty-six, a calm woman with tired eyes, wearing green scrubs and white clogs. A bright operating room."
+    ayi = "Key object: the teddy bear, a worn brown teddy bear with one button eye."
+    film = f"{cerrah} {ayi} On the table lies a teddy bear. ||| {cerrah} She pulls down her mask and holds up the patient."
+    assert hasta_oyuncak(film).split(" ||| ")[1] == f"{cerrah} {ayi} She pulls down her mask and holds up the teddy bear."
+    insan = film.replace("the teddy bear, a worn brown teddy bear with one button eye", "the scalpel, a thin steel scalpel with a long handle")
+    assert hasta_oyuncak(insan) == insan
+
+    fener = "An old lighthouse of white stone with a red top. A stormy rocky coast, huge waves."
+    dul = "the keeper's widow, a woman of eighty with a bent back and a grey bun, wearing a black shawl, a long dark dress and laced boots."
+    assert any(tur == "kisi" for tur, *_ in sahne_sorulari(fener, "She climbs the spiral stairs on her hands and knees. Wide shot, side view.", dul))
+    assert not any(tur == "kisi" for tur, *_ in sahne_sorulari(fener, "The beam goes out. Wide shot, side view."))
+
+
+def test_a_kid_filmin_tek_cocugudur():
+    """Polis atı ve kaçan çocuk (2 Ocak): "a kid sits" yabancı sanılıyor, tarifi yazılan çocuk ikinci kez çiziliyordu."""
+    at = "A police horse named Storm, a black stallion with a white star on his forehead and a silver bridle. A wet city square at night."
+    cocuk = "Second character: the runaway boy, a boy of nine with a dirty face, wearing a grey hoodie, torn jeans and one sneaker."
+    son = cizilir(f"{at} Hooves slip on the tracks. ||| {at} {cocuk} Between two bins a kid sits with his knees pulled up. Wide shot, both of them in the frame.").split(" ||| ")[1]
+    assert "Between two bins the boy sits with his knees pulled up." in son
+    iki = cizilir(f"{at} Hooves slip on the tracks. ||| {at} {cocuk} The boy waves to a kid at the window. ||| {at} He trots away.").split(" ||| ")[1]
+    assert "a kid at the window" in iki
+    # "He plays cards with the boy": yirmi altısındaki kemancı kendisiyle oynamaz
+    kemanci = "A subway violinist of twenty-six, a pale man with round glasses, wearing a grey coat, black jeans and worn brown shoes. A tiled subway passage."
+    assert "He plays cards with the boy." in cizilir(f"{kemanci} The passage is empty. ||| {kemanci} He plays cards with the boy.")
+
+
+def test_ikiz_kahramanin_filminde_hayvan_yalniz_geldiginde_cizilir():
+    """Arıcının ikizleri ve ayı (2 Ocak): yalnız pati izi olan sahnede ayı çiziliyor, kaçtığı sahnede çizilmiyordu; "A beekeeper's twins" tek kişi sayılıyor, kişi sorusu susuyordu."""
+    from otonom_denetci import sahne_sorulari
+    from otonom_kareler import cogul
+
+    ikiz = "A beekeeper's twins of nine, a boy and a girl with freckles, both wearing white bee suits and green rubber boots. A mountain meadow."
+    ayi = "Second character: the bear, a big brown bear with honey on its nose."
+    son = cizilir(f"{ikiz} Huge paw prints lead into the trees. The girl points, and her brother swallows. Wide shot, both of them whole in the frame. ||| "
+                  f"{ikiz} {ayi} The bear looks up. Wide shot, side view, all three of them whole in the frame. ||| "
+                  f"{ikiz} It sneezes and trots off. The two fall into the grass laughing. Wide shot, side view, all three of them whole in the frame.").split(" ||| ")
+    assert "the bear," not in son[0] and ayi in son[1] and ayi in son[2]
+    assert [cogul(x) for x in ("A boatman's twin sons, two boys of eleven", "Twins of nine, a boy and a girl", "A keeper's two little sons of eight", "A baker's wife of thirty", "A king's twin brother of thirty")] == [2, 2, 2, 0, 0]
+    assert any("exactly two people" in str(x[1]) for x in sahne_sorulari(ikiz, "The girl points, and her brother swallows. Wide shot, both of them whole in the frame."))
+
+
+def _kisi_sorulu(bas, olay, **ek):
+    from otonom_denetci import sahne_sorulari
+
+    return any("exactly one person" in str(x[1]) for x in sahne_sorulari(bas, olay, **ek))
+
+
+def test_el_presi_kagit_turna_ve_kuklanin_kolu_yabanci_degildir():
+    """Düğme ustası, kâğıt turna katlayan hemşire ve kukla ustası (2 Ocak, 156. tur): bu sözler tek kişilik filmin kişi ve el sorularını bütün sahnelerde susturuyordu."""
+    dugmeci = "A button maker of fifty-seven, a slender woman with a silver bob, wearing a mustard cardigan and a grey wool skirt. A tiny workshop, a hand press. A heavy hand press stands on the right."
+    hemsire = "A nurse of thirty-eight, a tired woman with a loose brown bun, wearing light green scrubs. A dim hospital break room, a small table."
+    kuklaci = "A puppet maker of sixty-three, a man with grey curls, wearing a green velvet jacket. A puppet theater backstage."
+    assert _kisi_sorulu(dugmeci, "She holds a button against the light. Medium shot, side view.")
+    assert _kisi_sorulu(hemsire, "She puts it on the windowsill beside eleven others. Medium shot, side view.")
+    assert _kisi_sorulu(kuklaci, "He holds a tiny arm against the shoulder and squints. Medium shot, side view.")
+    assert not _kisi_sorulu(dugmeci.replace("a hand press", "shelves").replace("A heavy hand press stands on the right.", ""), "A hand presses the button against the light. Medium shot, side view.")
+    assert not _kisi_sorulu(hemsire, "She sits down beside two others. Medium shot, side view.")
+
+
+def test_kukla_denizci_ve_kutudaki_balerin_gercek_insan_degildir():
+    """Kukla ustası ve müzik kutusunu onaran saatçi (2 Ocak): "The little sailor lifts its hand" gerçek bir denizci, "The ballerina turns" gerçek bir balerin çizdiriyordu."""
+    from otonom_edilgen import esyadaki_figur
+
+    usta = "A puppet maker of sixty-three, a man with grey curls, wearing a green velvet jacket. A theater backstage."
+    kukla = "Key object: the puppet, a small wooden sailor puppet with one missing arm."
+    son = cizilir(f"{usta} {kukla} He files the arm of the puppet. ||| {usta} The little sailor lifts its new hand and touches his nose.").split(" ||| ")[1]
+    assert "The puppet lifts its new hand" in son and kukla in son
+    saatci = "A man in his early fifties, a trimmed beard, wearing a charcoal wool vest and black leather shoes. A cramped clock repair shop."
+    kutu = "Key object: the music box, a small walnut music box with a tiny brass ballerina on the lid."
+    son = cizilir(f"{saatci} {kutu} He bends over the music box. ||| {saatci} The ballerina turns, her shadow circling slowly on the wall. He leans back.").split(" ||| ")[1]
+    assert "The tiny brass ballerina on the music box turns, its shadow circling slowly" in son and kutu in son
+    assert _kisi_sorulu(saatci, "The tiny brass ballerina on the music box turns, its shadow circling slowly on the wall. He leans back. Medium wide shot, side view.", nesne=kutu[12:])
+    # Filmde gerçek bir balerin varsa söz onundur
+    gercek = f"{saatci} {kutu} He bends over the music box. ||| {saatci} Second character: the ballerina, a woman of twenty in a white tutu. The ballerina turns on her toes."
+    assert esyadaki_figur(gercek) == gercek
+
+
+def test_catlagi_altinla_dolan_vazo_ve_fincandaki_fidan_karededir():
+    """Çömlekçi ve çatıdaki fidan (2 Ocak, 157. tur): vazo yalnız "the crack", fidan yalnız "the teacup" diye anılınca sahnede yoktu; dikilen "thin line" düğmenin kendisiydi."""
+    comlekci = "A woman in her late thirties, chestnut hair in a low knot, wearing a moss green apron and brown boots. A quiet pottery studio."
+    vazo = "Key object: the cracked vase, a small terracotta vase with a thin jagged crack running from the rim to the base."
+    son = cizilir(f"{comlekci} {vazo} She cradles the cracked vase. ||| {comlekci} She dips a brush into liquid gold and draws it along the crack in one slow stroke.").split(" ||| ")[1]
+    assert vazo in son and "along the crack in the vase in one slow stroke" in son
+    genc = "A man in his late twenties, slim, black hair, wearing a grey hoodie and red sneakers. A rooftop garden."
+    fidan = "Key object: the seedling, a fragile green seedling in a cracked white teacup."
+    assert fidan in cizilir(f"{genc} {fidan} He hunches over the seedling. ||| {genc} He sets the teacup on the shelf.").split(" ||| ")[1]
+    terzi = "A button maker of fifty-seven, a slender woman, wearing a mustard cardigan. A tiny workshop."
+    dugme = "Key object: the button, a large mother-of-pearl button with a hairline crack."
+    son = cizilir(f"{terzi} {dugme} She tilts the button toward the lamp. ||| {terzi} A drop of clear glue falls on the line. She counts. ||| {terzi} She sews it onto a small child's coat.").split(" ||| ")[2]
+    assert "She sews the button onto a small child's coat." in son and dugme in son
+
+
+def test_kapiya_toslayan_keci_arkada_seyretmez_emekli_kendisidir():
+    sokak = "A man in his thirties, a crooked nose, short curly black hair, wearing a brown leather jacket, dark trousers and heavy black boots. A narrow stone alley. An iron gate stands on the right."
+    yanlar = "Second character: the sister, a slim woman of about twenty-eight, wearing a dark red raincoat and white sneakers. Third character: the goat, a stubborn white goat with one broken horn."
+    itis = "He shoves the iron gate with his shoulder while his sister pulls at the rusted bars."
+    film = cizilir(f"{sokak} {yanlar} {itis} The goat lowers its head and rams the lower hinge. ||| {sokak} {yanlar} The gate crashes inward.").split(" ||| ")[0]
+    assert "stands right behind" not in film and "rams the lower hinge" in film
+    vatman = "A retired tram driver of seventy-five, a tall man with a silver mustache, wearing a navy uniform. A tram depot."
+    assert "The driver polishes the bell" in cizilir(f"{vatman} The pensioner polishes the bell with his sleeve. ||| {vatman} He smiles.")
+
+
+def test_kitaptan_cikan_parmak_adamin_degildir():
+    """"A thin inky finger curls out from between the pages" (gece kütüphanesi, 2 Ocak): "His thin inky finger" oluyordu."""
+    from otonom_netlik import cizilir
+
+    bas = "A man in his thirties, tall, sandy hair, wearing a tweed jacket, grey trousers and brown brogues. A night library."
+    son = cizilir(f"{bas} He opens the lock. ||| {bas} He slams the cover shut. A thin inky finger curls out from between the pages.")
+    assert "A thin inky finger curls out" in son
+
+
+@pytest.mark.parametrize("olay", [
+    "The pages riffle as if someone were breathing on them.",
+    "A child's cough echoes from beneath the bridge. He turns his head.",
+])
+def test_benzetmedeki_ve_yalniz_duyulan_kisi_yabanci_sayilmaz(olay):
+    """Gece kütüphanesi ve Floransa'daki yaşlı kadın (160. tur, 2 Ocak): kişi ve el soruları düşüyordu."""
+    assert _kisi_sorulu("A man in his thirties, tall, sandy hair, wearing a tweed jacket.", f"{olay} Medium wide shot, side view.")
+
+
+def test_lambaya_dayali_fotograf_el_sorularini_dusurmez():
+    from otonom_denetci import sahne_sorulari
+
+    turler = {x[0] for x in sahne_sorulari("A man in his sixties, thick silver eyebrows, wearing a denim shirt and a canvas apron.",
+                                           "He draws the bow. A photograph of a young violinist leans against the lamp. Medium shot, eye-level, static.")}
+    assert "el" in turler and "kisi" not in turler
+
+
+def test_kilit_kapinindir():
+    """"She wrenches the bronze key in the ancient lock. ||| The doorway grinds open" (çöldeki tapınak, 2 Ocak): yerel çizimde anahtar iki kişinin arasında havada döndü."""
+    from otonom_netlik import cizilir
+
+    bas = "A young woman of twenty-six, red braid, wearing a sand jacket, olive trousers and brown boots. A half-buried temple in the desert, sandstone columns."
+    esya = "Key object: the bronze key, a heavy bronze key shaped like a falcon."
+    son = cizilir(f"{bas} {esya} She wrenches the bronze key in the ancient lock. ||| {bas} The doorway grinds open.")
+    assert "in the ancient lock of the heavy closed door" in son
+    assert "closed" not in cizilir(f"{bas} {esya} She turns the bronze key in the lock. ||| {bas} The lid of the chest creaks open by the door.")

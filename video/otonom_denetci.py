@@ -292,7 +292,8 @@ _YERDEKI_ESYA = re.compile(
 # "The blue rowboat, a man-high wooden boat", "a hand-sized map", "a hand-carved box": ölçü ve yapılış sözü kimseyi göstermez. Senaryo büyük eşyaya hep "arm-long",
 # "man-high" yazar; o filmlerde kişi ve el sayısı hiç sorulmuyordu, yüze doğru kesme de kapanıyordu.
 _OLCU = r"(?!-(?!in-law|next-door)\w)"
-_EL_ALETI = r"(?!\s+(?:drills?|saws?|planes?|carts?|trucks?|towels?|mirrors?|bells?|lamps?|torch(?:es)?|pumps?|brush(?:es)?|cranks?|grenades?|cream|soap|fans?|rails?|recorders?|rests?)\b)"
+_EL_ALETI = (r"(?!\s+(?:drills?|saws?|planes?|carts?|trucks?|towels?|mirrors?|bells?|lamps?|torch(?:es)?|pumps?|brush(?:es)?|cranks?|grenades?|cream|soap|fans?|rails?|recorders?|rests?|"
+             r"press|mills?|looms?|wheels?|lens(?:es)?|tools?|file|clamp|vi[cs]e|iron|blender|mixer|grinder|winch|roller|sprayer|stamp|drum|axe|trowel|chisel|rake|hoe|organ|baskets?|prints?|puppets?)\b)")          # "a hand press" (düğme ustası, 2 Ocak): tekil, "a hand presses the button" başkasının elidir
 _BASKA_KISI = re.compile(rf"\b{_KISI_ADI}\b{_OLCU}{_ESYASI}|\ba (?:\w+ )?(?:hand|arm|voice)\b{_OLCU}{_EL_ALETI}|\b(?:his|her|own|face)\b[^.,]*\breflect(?!ed (?:light|glow|sunlight)\b)\w*", re.I)
 # Sahnedeki "the neighbor's door", "his father's letter", "the driver's seat" o kişiyi göstermez. "The man's coat", "the baker's shop" gösterebilir, bu yüzden yalnız
 # sahibi yanında olmadan duran eşyalar sayılır.
@@ -445,7 +446,9 @@ _ISSIZ = re.compile(r"\b(?:quiet|empty|closed|shuttered|abandoned|deserted|ruine
 
 # "Busy harbor", "busy city street": arkada uzak insanlar çizilir, kişi sayısı sorulamaz. Sahnede kimse anılmıyorsa el ve ayak yine sayılır: on bir doğru karenin hepsi
 # 1,00 aldı, üç ayaklı gazeteci çocuk 0,00 (29 Aralık). Alkışlayan kalabalıkta sayım yanılır, orada sorulmaz.
-_ELDEKI_RESIM = re.compile(r"\b(?:the|an?|his|her|one|this|that)\s+(?:(?:small|old|creased|faded|torn|yellowed|crumpled|folded|black-and-white|little|framed|worn)\s+){0,2}(?:photograph|photo|picture|snapshot|polaroid)\b(?!\s+(?:frame|album|studio|hangs|on\s+the\s+wall)\b)", re.I)
+_ELDEKI_RESIM = re.compile(r"\b(?:the|an?|his|her|one|this|that)\s+(?:(?:small|old|creased|faded|torn|yellowed|crumpled|folded|black-and-white|little|framed|worn)\s+){0,2}(?:photograph|photo|picture|snapshot|polaroid)\b(?!\s+(?:frame|album|studio|hangs|on\s+the\s+wall)\b)"
+                           # "A photograph of a young violinist leans against the lamp" (kemancı usta, 2 Ocak): masadaki küçük resimdir
+                           r"(?:\s+of\s+(?:an?|the|his|her|two)\s+(?:[\w-]+\s+){0,3}?[\w-]+(?=\s+(?:leans|stands|lies|rests|sits|waits|is\s+propped)\b))?", re.I)
 
 
 def _yalniz_yer(bas: str, ozel: str, ikinci: str = "") -> bool:
@@ -526,6 +529,11 @@ _YERIN_SAHIBI = re.compile(rf"\b(?P<y>{_YER_ADLARI})\s+of\s+(?:an?|the)\s+(?:(?!
 def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     """Kahraman ve ikinci kişi dışında biri ya da insana benzeyen bir şey (heykel, resim, ayna) görünebilir mi. yer=False: "busy harbor" sayılmaz."""
     ozel = re.sub(rf"\bsome(?:one|thing) {k.DISARIDA}\b", "it", ozel)        # otonom_kareler.bakilan_ikinci: kadrajda değil
+    # "Wide shot, the whole man in the frame" (otobüs şoförü, 2 Ocak): kadraj cümlesi kahramanı anlatır, yabancı sanılınca kişi ve el soruları düşüyordu
+    ozel = re.sub(r"(\bshot\b[^.]*?),?\s+the\s+(?:(?:whole|entire|full)\s+)?(?:[\w-]+\s+){1,3}?(?:in|inside)\s+the\s+(?:frame|shot|view)\b", r"\1", ozel, flags=re.I)
+    # "The girl points, and her brother swallows" (arıcının ikizleri, 2 Ocak): kahraman bir oğlanla bir kızsa kardeşi öbürüdür
+    if k.cogul(bas) == 2 and re.search(r"\ba\s+(?:[\w-]+\s+){0,2}?(?:boy\s+and\s+a\s+(?:[\w-]+\s+){0,2}?girl|girl\s+and\s+a\s+(?:[\w-]+\s+){0,2}?boy)\b", (k._cumleler(bas) or [""])[0], re.I):
+        ozel = re.sub(r"\b(?:her|the)\s+(?:twin\s+)?brother\b", "the boy", re.sub(r"\b(?:his|the)\s+(?:twin\s+)?sister\b", "the girl", ozel, flags=re.I), flags=re.I)
     # "A magnifying lamp on a steel arm stands on the left" (porselen onarımcısı, 2 Ocak): lambanın koludur
     ozel, bas = (re.sub(r"\b(on|from|at\s+the\s+end\s+of)\s+an?\s+(?:[\w-]+\s+)?(?:steel|metal|iron|brass|chrome|swing|swivel|folding|jointed|hinged|mechanical|robotic|wooden|crane)\s+arm\b", r"\1 a stand", y, flags=re.I) for y in (ozel, bas))
     # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez
@@ -574,6 +582,20 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "lines it up with the others on the fence" (pekmez kaynatan nine, 2 Ocak): ötekiler kavanozdur
     ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|drops?|arranges?|piles?|tucks?|pins?|slides?|stores?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,3}?[\w-]+)\s+(?:up\s+|down\s+|back\s+|in\s+)?"
                   r"(?:with|among|beside|next\s+to|on\s+top\s+of|between|to|behind|under|above))\s+the\s+others?\b", r"\1 it", ozel, flags=re.I)
+    # "She puts it on the windowsill beside eleven others" (kâğıt turna katlayan hemşire, 2 Ocak): ötekiler turnadır
+    ozel = re.sub(r"\b((?:puts?|places?|sets?|lines?|hangs?|lays?|stacks?|adds?|pins?)\s+(?:it|them|one|(?:the|an?|his|her|one)\s+(?:[\w-]+\s+){0,2}?[\w-]+)\s+(?:(?:on|onto|in|into|at)\s+(?:the|an?|his|her)\s+(?:[\w-]+\s+){0,2}?[\w-]+,?\s+)?"
+                  r"(?:with|among|beside|next\s+to|between|behind|under|above))\s+(?:the|all\s+the|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:a\s+|two\s+|three\s+)?(?:dozen|hundred|thousand)s?(?:\s+of)?|many|\d+)\s+others\b", r"\1 it", ozel, flags=re.I)
+    # "The tiny brass ballerina on the music box turns" (2 Ocak): kutunun figürüdür
+    ozel = re.sub(r"\bthe\s+(?:[a-z-]+\s+){0,4}?(?:ballerina|dancer|angel|sailor|soldier|knight|horseman|rider|king|queen|prince|princess|sultan|shepherd|saint|mermaid|bride|groom|skater|fisherman|clown|acrobat|goddess|couple|lady|girl|boy|man|woman)\s+on\s+the\s+"
+                  r"(?=(?:[\w-]+\s+){0,2}?(?:box|lid|vase|clock|watch|plate|coin|medal|jar|cup|teapot|ring|locket|brooch|carpet|rug|kilim|tapestry|tile|stamp|cover|card|poster|shield|hilt|globe|pendant|bowl|cake|bell|button)\b)", "part of the ", ozel, flags=re.I)
+    # "He holds a tiny arm against the shoulder" (kukla ustası, 2 Ocak): kuklanın koludur
+    if re.search(r"\b(?:puppets?|puppeteer|dolls?|marionettes?|mannequins?|toys?|toymaker|sculptor|statues?|figurines?|prosthe\w+)\b", bas, re.I):
+        ozel = re.sub(r"\ba\s+(?:(?:tiny|small|little|wooden|new|missing|broken|painted|porcelain|plastic|clay|tin|carved|loose)\s+)+(?:arm|hand|leg|foot|head|face|finger)\b", "a small part", ozel, flags=re.I)
+    # "The pages riffle as if someone were breathing on them" (gece kütüphanesi, 2 Ocak): benzetmedeki kişi karede değildir
+    ozel = re.sub(r",?\s+as\s+(?:if|though)\s+(?:someone|somebody|an?\s+(?:[\w-]+\s+)?(?:hand|finger|person|child|man|woman|giant|ghost))\b[^.;]*", "", ozel, flags=re.I)
+    # "A child's cough echoes from beneath the bridge" (Floransa'daki yaşlı kadın, 2 Ocak): yalnız duyulur
+    ozel = re.sub(r"\b(?:an?|the|some(?:one|body)['’]s)\s+(?:(?:[\w-]+\s+)?[\w-]+['’]s\s+)?(?:[\w-]+\s+)?(?:cough|cry|scream|shout|laugh|sob|whistle|song|lullaby|whisper|moan|yell|sneeze|call)\s+(?:echoes|rings|drifts|floats|rises|comes|carries|rolls|bounces)\b",
+                  "sound echoes", ozel, flags=re.I)
     # "The others on the beam hum back" (keman tamircisi, 2 Ocak): kirişte asılı duran kemanlardır
     ozel = re.sub(r"\b(the)\s+others\s+(?=(?:hanging\s+|standing\s+|lined\s+up\s+)?(?:on|from|in)\s+(?:the|a|its|his|her|their)\s+(?:[a-z]+\s+)?(?:beam|shel(?:f|ves)|rack|hooks?|nails?|wall|cabinet|drawer|box|tray|case|jar|vase|counter|workbench|rail|"
                   r"string|basket|crate|window\s+sill|windowsill|sill)\b)", r"\1 rest ", ozel, flags=re.I)
@@ -1314,6 +1336,15 @@ def _hayvan(tarif: str) -> bool:
     return k._hayvan(tarif) or k._ad(tarif) in _DIGER_HAYVANLAR and not re.search(r"\b(?:humanoid|anthropomorphic|half[- ]human)\b", tarif, re.I)
 
 
+_YAPI_TASIT = set("lighthouse windmill watermill tower castle house cottage cabin hut barn tree oak willow pine bridge train locomotive tram streetcar tractor truck car bus taxi van bicycle motorcycle scooter ship "
+                  "boat sailboat rowboat ferry submarine airplane plane biplane helicopter well fountain piano bell".split())
+
+
+def _cansiz_kahraman(bas: str) -> bool:
+    """Kahraman yüzü ve kolu yazılmamış bir yapı, taşıt ya da eşya mı."""
+    return k._esya_mi(bas) or k._ad(bas) in _YAPI_TASIT and not re.search(r"\b(?:eyes?|eyed|legs?|feet|humanoid|anthropomorphic|living|talking|faces?|mouth|smil\w*|arms?|hands?|wear(?:s|ing))\b", (k._cumleler(bas) or [""])[0], re.I)
+
+
 def _kimse_sorusu(bas: str, ozel: str = "", ikinci: str = "") -> list[tuple[str, str | int, bool]]:
     """Kahramanı eşya ya da hayvan olan karede, metin kimseyi anmıyorsa, insan var mı."""
     kimsesiz = not ikinci and (k._esya_mi(bas) or _hayvan(bas) and not _insan(bas)) and not _baskasi(bas, ozel)
@@ -1693,7 +1724,10 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     elif belli and sayi + ek <= 3 and (_yalniz_yer(bas, ozel, ikinci) or _ELDEKI_RESIM.search(ozel) and not _baskasi(bas, _ELDEKI_RESIM.sub("the card", ozel), ikinci, yer=False)):
         s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, sade), _pati_var(bas, sade), patili) if x[0] != "kisi"]
     # Kahraman hayvanken avcı hiç sayılmıyordu: ikinci bir avcı ya da avcısız kare geçiyordu. Yakın planda kişi kadrajın dışında kalabilir
-    if ek == 1 and not sayi and k.canli_hayvan(bas) and k._kadraj_no(ozel, bas) not in (2, k.YAKIN_YUZ) and (_isi_var(ozel, ikinci) or _yaninda_biri(ozel, ikinci)) and not _baskasi(bas, ozel, ikinci):
+    # "An old lighthouse ... She climbs the spiral stairs" (bekçinin dulu, 2 Ocak): kahraman yapı ya da taşıtsa "she" yanındaki tek insandır, kaç kişi olduğu hiç sorulmuyordu
+    cansiz = ek == 1 and not sayi and _cansiz_kahraman(bas)
+    if ek == 1 and not sayi and (cansiz or k.canli_hayvan(bas)) and k._kadraj_no(ozel, bas) not in (2, k.YAKIN_YUZ) and (_isi_var(ozel, ikinci) or _yaninda_biri(ozel, ikinci) or cansiz and any(
+            re.match(r"(?:he|she)\b", x, re.I) for x in k.olaylar(ozel))) and not _baskasi(bas, ozel, ikinci):
         s += _saticisiz(bas, ozel, _kisi_sorulari(1, True, False)) + _bassiz_sorusu(ozel) + _herkesin_cinsi(ozel, ikinci)
     if _tek_gozlu(bas) and not uzakta and k._kadraj_no(ozel, bas) not in (0, len(k.KADRAJLAR) - 1):       # arkadan ve çok uzaktan göz görünmez
         s.append(("goz", IKI_GOZ.format(k._ad(bas)), False))

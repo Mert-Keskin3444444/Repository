@@ -6,7 +6,7 @@ import { dersYazisi, eskiNedenler } from "./ders.mjs";
 import { aciklama, DENEME_HAKKI, ekranlariCek, hataOnar, kopyada, okunacaklar, oynat, yanYana } from "./is.mjs";
 import { BICIM, DAGITICI, islevParcasi, YARDIMCILAR, YASAKLAR } from "./istem.mjs";
 import { tersAdaylar, yanlisAdaylar } from "./hazir_yama.mjs";
-import { eksikIs, eriyenListe, fark, fazlaIs, kapidanGecir, sinirla, tehlikeliDugme, yamaOku } from "./kapi.mjs";
+import { dosyaBasina, eksikIs, eriyenListe, fark, fazlaIs, kapidanGecir, sinirla, tehlikeliDugme, yamaOku } from "./kapi.mjs";
 import { botunYazilari, islevler } from "./kaynak.mjs";
 import { ornekKaset } from "./ornek.mjs";
 
@@ -14,12 +14,13 @@ const KAYNAK_HARF = 10000; // istem.mjs'teki dakikalık sınır; burada kayıtla
 
 // ───────── Maske ─────────
 const maskeYaz = (s) => s.replace(/\p{Lu}/gu, "X").replace(/\p{L}/gu, (h) => (h === "X" ? h : "x")).replace(/\d{5,}/g, (r) => "0".repeat(r.length));
+const koddakiler = dosyaBasina((_, kod) => new Set([...kod.matchAll(/"([^"\\\n]{1,60})"|'([^'\\\n]{1,60})'|`([^`\\$\n]{1,60})`|\b([a-z]\w*)(?=:)/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4])));
 /** Kaydın kopyası: kişisel yazılar aynı boyda maskelenir. Kodda geçen değerler ("yayinda"), kimlikler, sayılar ve tarihler kalır: hata çoğu kez oradadır. */
 export function maskele(kaset, dosyalar) {
-  const bilinen = new Set(botunYazilari(dosyalar).flatMap((kod) => [...kod.matchAll(/"([^"\\\n]{1,60})"|'([^'\\\n]{1,60})'|`([^`\\$\n]{1,60})`|\b([a-z]\w*)(?=:)/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4])));
+  const bilinen = botunYazilari(dosyalar).map((x) => koddakiler(...x));
   const degisen = new Map();
   const yazi = (s) => {
-    if (bilinen.has(s) || /^[\d\s.,:;TZ+/%$-]*$/.test(s) || (/^[\w.:#/+-]{1,40}$/.test(s) && /\d/.test(s))) return s;
+    if (bilinen.some((x) => x.has(s)) || /^[\d\s.,:;TZ+/%$-]*$/.test(s) || (/^[\w.:#/+-]{1,40}$/.test(s) && /\d/.test(s))) return s;
     const m = /^https?:\/\//.test(s) ? "https://ornek.com/x" : maskeYaz(s);
     if (m !== s) degisen.set(s, m);
     return m;

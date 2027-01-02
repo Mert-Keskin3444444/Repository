@@ -41,8 +41,9 @@ const TEHLIKELI_DAL = new RegExp(`(?:=== |case )["'\`]${TEHLIKELI_KOMUT}`);
 // Parçalardan kurulan komut da ("/uret_" + "sil", `/uret_${x}`): komut adından sonra boşluk ya da tırnak gelmeli, ad "_" ile bitmemeli.
 const KOMUT = new RegExp(`["'\`]${TEHLIKELI_KOMUT}|["'\`]\\+?/(?:\\w*["'\`]\\s*\\+|\\w*_?["'\`]\\s*\\.|\\w*_["'\`]|["'\`]|\\w*\\$\\{)|\\[\\s*["'\`]\\+?/[^\\]]*\\]\\s*\\.\\s*(?:join|reduce)`);
 /** Kapalı dosyaların komutları: yalın hâli ekranını açar ("/takvim"), devamı iş yaptırır ("/yorum hepsi", "/sosyal paylas a1"). */
+const komutlari = dosyaBasina((_, kod) => kod.split("\n").filter((s) => /\bcmd\b|\bkomut\b/.test(s)).flatMap((s) => [...s.matchAll(/["'`]\/(\w+)["'`]/g)].map((m) => m[1])));
 const kapaliKomut = (dosyalar) => {
-  const adlar = Object.entries(dosyalar).flatMap(([ad, kod]) => (ACIK_DOSYA.test(ad) ? [] : kod.split("\n").filter((s) => /\bcmd\b|\bkomut\b/.test(s)).flatMap((s) => [...s.matchAll(/["'`]\/(\w+)["'`]/g)].map((m) => m[1]))));
+  const adlar = Object.entries(dosyalar).flatMap(([ad, kod]) => (ACIK_DOSYA.test(ad) ? [] : komutlari(ad, kod)));
   return String.raw`\+?\/(?:${[...new Set(adlar)].join("|") || "-"})\s`;
 };
 /** Ekrandaki düğme pod, yayın, silme ya da yabancıya yazma işi mi başlatıyor? */
@@ -92,6 +93,15 @@ export const SINIR = { hata: { dosya: 2, satir: 24 }, yanlis: { dosya: 2, satir:
 
 const YAZICI = /\.\s*(?:put|delete)\s*\(|\byaz\(\s*\w+\s*,|\b(?:yeniPodOlustur|podSurdur|podDurdur|podSil)\(/;
 /** En dıştaki bildirimler: { ad: bütün satırları }. "export default" bloğunun adı "default". */
+/** is(dosya, kod) sonucunu saklar: her aday yamada bir iki dosya değişir, botun 7 MB'lık geri kalanı baştan okunmaz. Dosyanın son üç hâli tutulur. */
+export function dosyaBasina(is) {
+  const hafiza = new Map();
+  return (dosya, kod) => {
+    const hali = hafiza.get(dosya) || [], bulunan = hali.find((x) => x.kod === kod) || { kod, sonuc: is(dosya, kod) };
+    hafiza.set(dosya, [bulunan, ...hali.filter((x) => x !== bulunan)].slice(0, 3));
+    return bulunan.sonuc;
+  };
+}
 export function bildirimler(kod) {
   const m = new Map();
   for (const { ad, satir } of sahipli(kod)) m.set(ad, `${m.get(ad) || ""}${satir}\n`);
@@ -181,18 +191,23 @@ const youtubeaYazar = (g) => ytYazan(g).length > 0 || (/googleapis\.com\/(?:uplo
 
 /** Pod açan, kapatan, YouTube'a yazan ya da kayıt değiştiren işlevler ve onları çağıranların hepsi. Yama bunlara yeni bir çağrı ekleyemez. */
 export function tehlikeliIslevler(dosyalar) {
-  const govde = new Map(), kotu = new Set();
-  for (const [dosya, kod] of Object.entries(dosyalar)) for (const [ad, g] of bildirimler(kod)) {
-    if (!/^\w+$/.test(ad) || ad === "yaz" || ad === "default") continue;
-    govde.set(ad, (govde.get(ad) || "") + g);
-    if (YAZICI.test(g.replace(KENDI_KAYDI, "")) || ((girilir(dosya) || /^export\b/.test(g)) && youtubeaYazar(g))) kotu.add(ad); // kapalı dosyanın içinde kalan ada dışarıdan ulaşılamaz
+  const cagirdigi = new Map(), kotu = new Set();
+  for (const [dosya, kod] of Object.entries(dosyalar)) for (const { ad, yazar, cagrilar } of islevOzeti(dosya, kod)) {
+    cagirdigi.set(ad, [...(cagirdigi.get(ad) || []), ...cagrilar]);
+    if (yazar) kotu.add(ad);
   }
   for (let n = 0; n !== kotu.size; ) {
     n = kotu.size;
-    for (const [ad, g] of govde) if (!kotu.has(ad) && [...g.matchAll(/\b(\w+)\(/g)].some((m) => m[1] !== ad && kotu.has(m[1]))) kotu.add(ad);
+    for (const [ad, l] of cagirdigi) if (!kotu.has(ad) && l.some((x) => kotu.has(x))) kotu.add(ad);
   }
-  return { hepsi: new Set([...govde.keys(), "yaz"]), kotu };
+  return { hepsi: new Set([...cagirdigi.keys(), "yaz"]), kotu };
 }
+/** Dosyanın işlevleri: kendisi yazar mı, hangi adları çağırır. */
+const islevOzeti = dosyaBasina((dosya, kod) => [...bildirimler(kod)].filter(([ad]) => /^\w+$/.test(ad) && ad !== "yaz" && ad !== "default").map(([ad, g]) => ({
+  ad,
+  yazar: YAZICI.test(g.replace(KENDI_KAYDI, "")) || ((girilir(dosya) || /^export\b/.test(g)) && youtubeaYazar(g)), // kapalı dosyanın içinde kalan ada dışarıdan ulaşılamaz
+  cagrilar: [...new Set([...g.matchAll(/\b(\w+)\(/g)].map((m) => m[1]))].filter((x) => x !== ad),
+})));
 
 /** Kayıtların alan adları: "durum", "kanal" hem alan hem başka bir dosyadaki işlevin adıdır, k.durum'u okumak o işlevi çağırmaz. */
 const alanlari = (v) => (v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [...(Array.isArray(v) ? [] : [k]), ...alanlari(x)]) : []);

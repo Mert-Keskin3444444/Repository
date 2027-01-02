@@ -3,7 +3,7 @@
 // Her turda başka bir dilim denenir; birkaç günde hepsi döner. Yapay zekâ harcamaz.
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { dosyalariOku, kopyada, oynat, yanYana } from "./is.mjs";
+import { artArda, dosyalariOku, kopyada, oynat, yanYana } from "./is.mjs";
 import { ornekDis, ornekKaset, ornekKayit } from "./ornek.mjs";
 
 const DILIM = Number(process.env.TARAMA_BOYU || 320);
@@ -61,7 +61,7 @@ const kasetKur = (dokun, ek) => ({ ...(dokun === SAATLI ? ornekKaset({}, { ...ek
 async function ekranlar(klasor) {
   const gorulen = new Set(["/panel", "/ayarlar", "/istatistik", "/yardim", "/gecmis", "/kuyruk", "/videolar", "/onaylar", "/rapor", "/sistem", "/onarim"]);
   for (let yeni = [...gorulen]; yeni.length && gorulen.size <= 90; ) {
-    const acilan = await yanYana(yeni, (dokun) => oynat(klasor, ornekKaset({ dokun })));
+    const acilan = await artArda(klasor, yeni.map((dokun) => ornekKaset({ dokun })));
     yeni = [...new Set(acilan.flatMap((s) => s.mesajlar).flatMap((m) => m.tuslar).map((t) => t.komut))].filter((k) => k.startsWith("/") && !ATLA.test(k) && !gorulen.has(k));
     for (const k of yeni) gorulen.add(k);
   }

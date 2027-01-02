@@ -581,7 +581,8 @@ def test_kitabin_sirti_kukla_kral_ve_catlagi_dolduran_altin():
     assert kitap in son[0] and "the old spine of the diary" in son[0] and "the pages of the diary" in son[1]
     bas = "A puppet maker of sixty-one, a woman with silver curls, wearing a black dress, a brown apron and wooden clogs. A basement workshop in Prague."
     kral = "Key object: the puppet, a wooden king puppet with a missing arm."
-    assert "The king puppet stares at the ceiling." in cizilir(f"{bas} The king stares at the ceiling. She waits. ||| {bas} {kral} She holds the puppet.").split(" ||| ")[0]
+    ilk = cizilir(f"{bas} The king stares at the ceiling. She waits. ||| {bas} {kral} She holds the puppet.").split(" ||| ")[0]
+    assert kral in ilk and "The puppet stares at the ceiling." in ilk and "The king stares" not in ilk  # yanında tarifiyle: gerçek bir kral çizilmez
     bas = "A tea master of seventy-eight, a tiny woman with a white bun, wearing a pale grey kimono and white socks. A wooden tea house in Kyoto."
     kase, para = "Key object: the bowl, a black tea bowl with a crack filled with gold.", "Key object: the coin, an old gold coin with a hole."
     assert "paints the gold into the crack" in cizilir(f"{bas} {kase} She holds the bowl. ||| {bas} She paints the gold into the crack.").split(" ||| ")[1]
@@ -1440,3 +1441,68 @@ def test_iki_yirticidan_hangisi_oldugu_yazilmaz():
     """Tilki ile baykuşun ikisi de yırtıcıdır: "the predator" değişmez."""
     son = _botta(ORMAN_BEKCISI_KEREM, [TUZAKTAKI_TILKI, PUHU_KUSU], "The fox paces inside the box. The owl watches him.", "The fox waits. The predator moves closer. The owl hoots.")
     assert "The predator moves closer." in son[1]
+
+
+def _esyayla(esya: str, *olaylar: str, bas: str = "A woman in her late fifties, silver hair, wearing a mustard cardigan and black slippers. A small attic workshop.", yanlar: str = "") -> list[str]:
+    """Ana eşyanın tarifi yalnız adının geçtiği sahnede, bütün film kurallarından geçmiş."""
+    adi = esya.split(",")[0].split()[-1]
+    return cizilir(" ||| ".join(f"{bas} {yanlar}{f'Key object: {esya} ' if adi in x else ''}{x}" for x in olaylar)).split(" ||| ")
+
+
+@pytest.mark.parametrize("esya, ilk, olay, beklenen", [
+    ("the teddy bear, a worn brown teddy bear with one missing glass eye.", "She draws the teddy bear closer.", "Her thumb presses the new amber eye into place.", "the new amber eye of the teddy bear into place"),
+    ("the white pigeon, a small white pigeon with a splinted wing.", "The white pigeon blinks up at her.", "The bird teeters on her fingertips.", "The white pigeon teeters"),
+    ("the tarp, a wide blue plastic tarp.", "She unrolls the tarp.", "The blue plastic sags under the weight.", "The blue plastic tarp sags"),
+    ("the tarp, a wide blue plastic tarp.", "She unrolls the tarp.", "She lets her corner slide away.", "her corner of the tarp"),
+    ("the iron box, a rusted iron box wrapped in chain.", "The iron box rises into the light.", "Inside lies a nest of dry straw and a single white egg.", "Inside the iron box lies a nest"),
+    ("the violin, an old amber violin with a split along its belly.", "She turns the violin over.", "She taps the seam with one knuckle.", "the seam of the violin"),
+    ("the stopwatch, a scratched steel stopwatch on a yellow cord.", "She holds up the stopwatch.", "She clicks the watch and smiles.", "clicks the stopwatch"),
+    ("the folding fan, a white folding fan painted with a crane.", "She opens the folding fan.", "She hides her smile behind the painted crane.", "the painted crane on the folding fan"),
+    ("the cheese wheel, a large yellow cheese wheel with a red rind.", "She taps the cheese wheel.", "She slides a thin slice across the counter.", "a thin slice of the cheese wheel"),
+    ("the gingerbread house, a large gingerbread house with white icing.", "The gingerbread house slides across the ice. One wall cracks.", "She pipes a thick white line along the crack.", "the crack in the gingerbread house"),
+])
+def test_adi_gecmeyen_ana_esya_sahneye_gelir(esya, ilk, olay, beklenen):
+    """Oyuncak ayının gözü, güvercin, yunusu taşıyan branda, kuyudan çıkan kutu, kemanın dikişi, çatlayan zencefilli ev (159-160. tur, 2 Ocak): ana eşya o sahnede çizilmiyordu."""
+    son = _esyayla(esya, ilk, olay)
+    assert beklenen in son[1] and f"Key object: {esya}" in son[1]
+
+
+@pytest.mark.parametrize("esya, olay, beklenen", [
+    ("the silver lamp, a dented silver oil lamp with a long spout.", "Something silver glints beneath the sand.", "The silver lamp glints half buried beneath the sand"),
+    ("the wicker basket, a lidded wicker basket with a red checked cloth.", "The lid flips open, and steam rises.", "The lid of the wicker basket flips open"),
+])
+def test_ilk_sahnede_adi_gecmeyen_ana_esya(esya, olay, beklenen):
+    """Kervansaraydaki gümüş lamba ve tramvay yolundaki sepet (161. tur, 2 Ocak): film eşyanın adı geçmeden başlıyordu."""
+    son = _esyayla(esya, olay, f"She picks up {esya.split(',')[0]}.")
+    assert beklenen in son[0] and f"Key object: {esya}" in son[0]
+
+
+def test_boyundaki_anahtar_ilk_sahnede_de_cizilir():
+    son = _esyayla("the brass key, a long brass key on a leather cord.", "She yanks the cord from his neck.", "She lifts the brass key to the lamp.")
+    assert "yanks the brass key on its cord from" in son[0] and "Key object: the brass key" in son[0]
+
+
+@pytest.mark.parametrize("esya, ilk, olay", [
+    ("the suit, a dark green velvet suit.", "She lifts the suit to the light.", "The scissors whisper through the velvet."),          # kesilen kumaştır
+    ("the white pigeon, a small white pigeon with a splinted wing.", "The white pigeon blinks up at her.", "Another bird lands on the sill. The bird pecks at the crumbs."),
+    ("the teddy bear, a worn brown teddy bear with one missing glass eye.", "She draws the teddy bear closer.", "She rubs her eye and yawns."),
+])
+def test_baska_seyi_anlatan_soz_ana_esya_sanilmaz(esya, ilk, olay):
+    assert olay in _esyayla(esya, ilk, olay)[1]
+
+
+CIRAK = "A boy of eleven, slender, auburn hair, wearing a patched grey wool tunic, brown leggings, and brown leather shoes. A stone courtyard of a medieval cathedral."
+UZUN_PISKOPOS = "the bishop, a tall thin man in his fifties with a stern face, wearing a purple robe and brown shoes."
+TASCI_USTA = "the master mason, a stout man of about sixty, bald, thick grey beard, wearing a leather apron over a dark blue tunic and black boots."
+
+
+def test_eli_kimin_omzunda():
+    """Usta iki kez çiziliyordu (katedraldeki çırak, 2 Ocak): aynı cinsten kişiler arasında "his shoulder" kimin omzu olduğunu söylemez."""
+    yan = f"Second character: {UZUN_PISKOPOS} Third character: {TASCI_USTA} "
+    son = cizilir(f"{CIRAK} {yan}They wait. ||| {CIRAK} {yan}The bishop hands the mallet back to the boy. The mason rests a heavy palm on his shoulder. ||| {CIRAK} {yan}The bishop kneels. The mason puts a hand on his back.").split(" ||| ")
+    assert "palm on the boy's shoulder" in son[1] and "hand on the bishop's back" in son[2]
+
+
+def test_tek_erkek_varken_omzu_bellidir():
+    son = cizilir(f"{CIRAK} Second character: the widow, a thin woman of fifty with grey hair, wearing a black dress and black shoes. {{}} ||| {CIRAK} She waits.".format("The widow rests a hand on his shoulder."))
+    assert "hand on his shoulder" in son
