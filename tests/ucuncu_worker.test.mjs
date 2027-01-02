@@ -869,3 +869,38 @@ test("eşyayı parçası, kısa adı, tarifindeki adı ya da işi de anar; başk
     ["old telephone", "a vintage black rotary telephone with a coiled cord", ["She stares at the phone."], ["The man outside holds a phone to his ear."]], ["gloves", "a pair of thick red wool gloves", ["She wears them and waves.", "She pulls them on."], ["She wears a coat."]],
   ]) { const e = anaNesne({ ad, tarif }, ADAM, "", [...evet, ...hayir], []); for (const x of evet) assert.ok(e.geciyor(x), `${ad}: ${x}`); for (const x of hayir) assert.ok(!e.geciyor(x), `${ad}: ${x}`); }
 });
+
+test("iki kardeşin yanındaki canavar, kurdun bulduğu kuzu ve torun adı anılmadan da tanınır; başka canlı, tren ışığı ve resim sayılmaz (denetimin 150 ve 151. turu)", () => {
+  const bak = (karakter, yanlar, sahneler) => {
+    const y = yanKisiler({ ikinci: yanlar[0], ucuncu: yanlar[1] }, karakter, Object.keys(sahneler));
+    for (const [x, beklenen] of Object.entries(sahneler)) assert.equal([y.ikinci?.geciyor(x) && "2", y.ucuncu?.geciyor(x) && "3"].filter(Boolean).join(), beklenen, x);
+  };
+  const KARDESLER = "Two brothers of about eight, identical twins with messy blond hair and freckles, wearing yellow striped pajamas and bare feet";
+  bak(KARDESLER, [{ ad: "the monster", tarif: "a chubby purple furry monster with three round yellow eyes and tiny horns" }], {
+    "The closet door creaks. Three yellow dots shine between the slats. Medium wide shot, side view.": "2", "They pull the door open. Medium wide shot, side view, both brothers whole in the frame.": "",
+    "The purple thing sits among the coats, sucking its thumb. The boys look at each other. Medium wide shot, static, all three of them whole in the frame.": "2",
+  });
+  bak(KARDESLER, [{ ad: "the dog", tarif: "a small brown dog with a white chest" }], {
+    "They share the bread. Wide shot, all three of them whole in the frame.": "2", "A cat watches from the wall. Wide shot, all three of them whole in the frame.": "", "Three children wave from the bridge, all three of them whole in the frame.": "", "Three yellow lights blink on the crane.": "",
+  });
+  const KURT = "A wolf with thick grey fur, yellow eyes and a scar across its muzzle", kuzu = { ad: "the lamb", tarif: "a tiny white lamb with a wet pink nose and a red thread around its neck" };
+  bak(KURT, [kuzu, { ad: "the shepherd", tarif: "an old man of about seventy with a white moustache, wearing a brown felt cloak and leather boots" }], {
+    "Something bleats under the snow. The wolf digs. They stare at each other. Medium wide shot, both of them whole in the frame.": "2", "It closes its jaws around the red thread and lifts. The little body swings above the drifts.": "2",
+    "An old man steps out with a lantern. On the threshold lies the lost one, steaming.": "2,3", "Something barks far away.": "", "A painting of the lost one hangs on the wall.": "",
+  });
+  bak(KURT, [kuzu], { "They rest by the stream. Wide shot, both of them whole in the frame.": "2", "A crow lands on the branch, both of them whole in the frame.": "", "The small stone rolls down the hill.": "" });
+  bak("A grandmother of seventy-six, tiny, wrinkled skin, silver braid, wearing a purple knitted vest over a flowered dress", [{ ad: "the granddaughter", tarif: "a woman of twenty-four with short blue-dyed hair, wearing a black hoodie, ripped jeans and grey socks" }], {
+    "The sheet of dough becomes so thin that the blue hair shines through it.": "2", "The old hands guide the young ones. Close medium shot, both faces and all four hands in the frame.": "2", "She kneads the dough alone.": "",
+  });
+  bak("A man of forty with short black hair, wearing a grey coat", [{ ad: "the monster", tarif: "a big green monster with two yellow eyes" }], { "Two yellow eyes open in the dark.": "2", "The green thing in his hand is a bottle.": "" });
+});
+
+test("kemanın deliği ve teli, haritadaki mürekkep, vazonun çatlağı, yere düşen top ve camın ardındaki yeşillik ana eşyadır (denetimin 150 ve 151. turu)", () => {
+  for (const [ad, tarif, karakter, dunya, evet, hayir] of [
+    ["the violin", "an unvarnished spruce violin with a dark fingerboard", "A violin maker of forty-seven, slender, wearing a green linen apron over a grey shirt", "A workshop in Cremona, unvarnished violins hanging on a wire", ["She reaches through the sound hole and sets the post upright. She plucks the first string."], ["She sweeps the floor."]],
+    ["the vase", "a white porcelain vase with a blue dragon", "A ceramic restorer of thirty-three, wearing a white lab coat", "A museum workshop, drawers full of shards", ["He draws a thin shining line along the crack."], ["He looks at the crack in the wall.", "Light falls through a crack in the door."]],
+    ["the map", "a large parchment map painted with ships and coastlines", "An Ottoman mapmaker of fifty-eight, wearing a white turban", "A palace study, low table, inkpots", ["The cat walks across the wet ink and leaves four paw prints.", "He bends over the stains and tilts his head.", "The old man rolls up the parchment."], ["He looks at the stains on his sleeve.", "He drinks his tea."]],
+    ["the ball", "an orange basketball with worn black seams", "A basketball player of nineteen, very tall, dark skin, short black hair, wearing an orange jersey and black shorts", "A small indoor court", ["It drops outside. He sits under the basket."], ["He sits on the bench."]],
+    ["the plant", "a tiny tomato plant with a single red fruit in a glass pot", "A small cleaning robot with a round white body, one green camera eye and two thin rubber arms", "A deserted space station, a greenhouse behind glass", ["Behind the glass something green is moving.", "One of its arms holds a drop of water above the smallest leaf."], ["It rolls past sleeping screens."]],
+  ]) { const e = anaNesne({ ad, tarif }, karakter, "", [...evet, ...hayir], [], dunya); for (const x of evet) assert.ok(e.geciyor(x), `${ad}: ${x}`); for (const x of hayir) assert.ok(!e.geciyor(x), `${ad}: ${x}`); }
+});

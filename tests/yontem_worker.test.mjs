@@ -1581,3 +1581,13 @@ test("günlük hayat, düş ve tarih konuları: yeni satırlar tanınır, yanlı
   assert.doesNotMatch(konununYontemi("hayat kurtaran köpek"), /tek bir çocuk/);
   for (const konu of ["hayat kurtaran kadın", "nişan alan avcı", "yalnız ağaç", "kötü anne", "karda kulübe"]) assert.equal(konununYontemi(konu), "", konu);
 });
+
+test("tek sözcüklü soyut konu (umut, sabır, adalet) ve \"... hakkında bir film\" kendi görüntüsünü bulur; aynı sözü taşıyan ad ve başka konu karışmaz (70. paket)", () => {
+  const umut = konununYontemi("umut"), sabir = konununYontemi("sabır"), adalet = konununYontemi("adalet"), ozlem = konununYontemi("özlem"), baris = konununYontemi("barış");
+  for (const [ad, x] of Object.entries({ umut, sabir, adalet, ozlem, baris })) assert.ok(x, ad);
+  assert.equal(new Set([umut, sabir, adalet, ozlem, baris]).size, 5);
+  for (const konu of ["umut hakkında bir film", "umut üzerine kısa bir hikaye", "umut ile ilgili video"]) assert.equal(konununYontemi(konu), umut, konu);
+  for (const konu of ["yalnızlık", "korku", "öfke", "aile", "savaş", "zaman", "hayat", "ölüm", "özgürlük", "başarı"]) assert.ok(konununYontemi(konu), konu);
+  for (const konu of ["umutsuz ev kadını", "umut adında bir çocuk", "zafer abi", "güven abi", "barış ve ayşe"]) assert.equal(konununYontemi(konu), "", konu);
+  assert.notEqual(konununYontemi("meraklı kedi"), konununYontemi("merak"));
+});
