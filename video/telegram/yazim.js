@@ -110,7 +110,7 @@ export const konusmaDili = (metin) =>
     .replace(/(?<=\p{L}[ıiuü])(?<!per[iı]|embri)yo(?=(?:lar|lardı|du|sun|sunuz|sa|muş)?(?!\p{L}))/gu, "yor")
     .replace(/(?<=\p{L}[ıiuü])yom(?!\p{L})/gu, "yorum")
     // "Ele gecirio", "sehre gidio", "kosuo": "y" de düşmüştür; "radio", "studio" yabancı sözcüktür, büyük harfli söz özel ad olabilir.
-    .replace(/(?<!\p{L})(?!(?:m|rad|stud|aud|scenar|rat|port?fol|tok|pinok|patric|embr|tr|r|mar|anton|claud|silv|fab|jul|serg|giorg|emil|luc|pistach|fol)io|duo|quo)(\p{Ll}{1,24}[ıiuü])o(?=(?:lar|lardı|du|sun|sunuz|sa|muş)?(?!\p{L}))/gu, "$1yor")
+    .replace(/(?<!\p{L})(?!(?:m|b|pat|kard|card|ag|bar+|pol|arpeg+|orator|impresar|adag|ontar|oh|rad|stud|aud|scenar|rat|port?fol|tok|pinok|patric|embr|tr|r|mar|anton|claud|silv|fab|jul|serg|giorg|emil|luc|pistach|fol)io|duo|quo)(\p{Ll}{1,24}[ıiuü])o(?=(?:lar|lardı|du|sun|sunuz|sa|muş)?(?!\p{L}))/gu, "$1yor")
     // "Naparsin", "napcaz", "noldu": "ne yaparsın", "ne yapacağız", "ne oldu".
     .replace(/(?<!\p{L})([Nn])(?=ap(?:a(?!lm)|[ıi]|[ct]|m))/gu, "$1e y")
     .replace(/(?<!\p{L})([Nn])(?=ol(?:ur|du|ca|uyo|mu[sş]))/gu, "$1e ")
@@ -118,13 +118,17 @@ export const konusmaDili = (metin) =>
     .replace(/(?<=\p{L}{2})(?<!(?<!\p{L})(?:g[öo]|yu))m[ıiuü](?:y[ıiuüae]?)?(?=c([ae])(?:k|[gğ]|m|z|n(?!\p{L})))/gu, (_, e) => `m${e}y${e}`)
     // "Dicem", "yiycek", "bekliycem": diyeceğim, yiyecek, bekleyeceğim.
     .replace(/(?<!\p{L})([dy])iy?(?=ce(?:k|[gğ]|m|z))/giu, "$1iye")
+    // "Kalcam kırıldı": kalçadır, "burda kalcam" kalacağım.
+    .replace(/(?<!\p{L})(k|K)alca(?=(?:m|n|s[ıi]|m[ıi]|n[ıi]|y[ıi]|s[ıi]n[ıi]|da|dan)?\s+(?:\p{L}+\s+)?(?:k[ıi]r(?!m[ıi]z)|a[gğ]r[ıi]|[çc][ıi]k(?!m)|ameliyat|incin|protez|kemi[gğk]|s[ıi]zl))/gu, "$1alça")
     // "Olcak", "gelcek", "yapcan": ünlüsü düşen gelecek zaman. "Alcak" alçaktır, "olcek" ölçektir: onlar listede yok.
     .replace(/(?<!\p{L})(?:(yap|bak|kal|bul|ol|ka[çc]|yaz|[çc][ıi]k|yat|tut|sat|ko[şs])(?=ca)|(gel|gi[dt]|ver|d[öo]n|g[öo]r|öl|sev|d[üu][şs])(?=ce))(?=c[ae](?:k|[gğ]|m|z|n(?!\p{L})))/giu, (w, a) => (a ? `${w}a` : `${w.replace(/t$/, "d")}e`))
     .replace(/(?<=(?<!\p{L})(?:yap|bak|kal|bul|ka[çc]|yaz|yat|gel|gid|ver|g[öo]r)|\p{L}{2}m[ae]y)[ıiuüae]c([ae])n(?!\p{L})/giu, (_, e) => `${e}c${e}ks${e === "a" ? "ı" : "i"}n`)
+    // "Söle bana" söylemektir, "şöle bir" şöyledir; harfsiz "sole" ardından gelen kişiye göre okunur.
+    .replace(/(?<!\p{L})(?:söle(?=\s+(?!bir?\s))|sole(?=\s+(?:bana|ona|bize|onlara|onu|[sş]unu|bunu|hadi|art[ıi]k|i[sş]te)(?!\p{L})))/gu, "söyle")
     .replace(/(?<!\p{L})[sş][öo]le(?=\s+(?!mio))/gu, "şöyle")
     .replace(/(?<!\p{L})(H|h)i[cç]bi[sş]ey/gu, "$1içbir şey")
     .replace(/(?<!\p{L})(B|b)idaha(?!\p{L})/gu, "$1ir daha")
-    .replace(/(?<!\p{L})([Nn]er|[Bb]ur|[ŞşSs]ur(?=da\s+bir?\s))(?=d[ae](?:n|ki)?(?!\p{L}))/gu, (w) => `${w.replace(/^s/, "ş").replace(/^S/, "Ş")}${/^n/i.test(w) ? "e" : "a"}`)
+    .replace(/(?<!\p{L})([Nn]er|[Bb]ur|[Şş]ur(?=da\s+bir?\s)|[Ss]ur(?<!(?:kale|sava[sş]|ku[sş]at|ordu|hisar).*)(?=da\s+bir?\s(?!.*(?<!\p{L})(?:asker|n[öo]bet[çc]i|kale|gedi[kğg]|deli[kğg]|kap[ıi]|sava[sş]|ku[sş]at|ok[çc]u|muhaf[ıi]z|[sş][öo]valye|manc[ıi]n[ıi]k|bur[çc]|komutan|d[üu][sş]man|bayra[kğg]))))(?=d[ae](?:n|ki)?(?!\p{L}))/gu, (w) => `${w.replace(/^s/, "ş").replace(/^S/, "Ş")}${/^n/i.test(w) ? "e" : "a"}`)
     .replace(/(?<!\p{L})(B|b)i(?=\s+\p{Ll}{2,})/gu, "$1ir")
     .replace(/(?<!\p{L})(B|b)ir?[sş]ey/gu, "$1ir şey")
     .replace(/(?<!\p{L})(H|h)er[sş]ey/gu, "$1er şey")

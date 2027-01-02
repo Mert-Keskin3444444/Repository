@@ -189,3 +189,9 @@ test("yutulan ses geri gelir: gecirio, naparsin, gitmicem, olcak, diyceksin, gem
     ["sole duygusal bisey", "şöyle duygusal bir şey"], ["bi gozu kor korsan", "bir gözü kör korsan"], ["volkan patliyo koy kaciyo", "volkan patlıyor köy kaçıyor"], ["arkadasını bulan kız", "arkadaşını bulan kız"]]) assert.equal(duzgunYaz(k), y);
   for (const k of ["mario", "radio", "sole mio", "napolyon", "masaya koy", "kor ateş", "yiyecek", "heyecan", "mercan", "ocak", "kucak", "Özcan", "içecek", "diyecek"]) assert.equal(duzgunYaz(k), k);
 });
+
+test("kale suru \"şurada\" olmaz, \"söle bana\" söyledir, \"patio\" ve \"bio\" yabancı sözdür, kırılan kalçadır (68. paketin incelemesi)", () => {
+  for (const [k, y] of [["surda bir adam oturuyor", "şurada bir adam oturuyor"], ["şurda bir kapı var", "şurada bir kapı var"], ["söle bana", "söyle bana"], ["sole bana ne olcak", "söyle bana ne olacak"], ["söle bir film olsun", "şöyle bir film olsun"], ["şöle bir adam olsun", "şöyle bir adam olsun"],
+    ["kalcam kırıldı", "kalçam kırıldı"], ["kalcam cok agriyor", "kalçam çok ağrıyor"], ["nenemin kalcası kırıldı", "nenemin kalçası kırıldı"], ["burda kalcam", "burada kalacağım"], ["evde kalcam çıkmıcam", "evde kalacağım çıkmayacağım"]]) assert.equal(duzgunYaz(k), y);
+  for (const k of ["Surda bir nöbetçi uyuyakalır", "Surda bir gedik açan asker", "Kalenin surda bir bayrağı", "patio kapısı", "bio enerji", "kardio yapan dede", "o sole mio"]) assert.equal(duzgunYaz(k), k);
+});
