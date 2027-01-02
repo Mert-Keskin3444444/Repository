@@ -1107,7 +1107,7 @@ KOLI = "Key object: the parcel, a square brown parcel with an old Earth stamp."
     (SONDAJCI, [FOK, SONDAJ_ESI], "The colleague holds the seal.", "The driller lies down next to the seal. The young scientist shrugs.", "The colleague shrugs.", SONDAJ_ESI),
     (KUAFOR, [GELIN, KUAFOR_NINE], "The bride sits. The grandmother sleeps.", "The bride-to-be screams. Gran hums a song.", "The bride screams. The grandmother hums a song.", KUAFOR_NINE),
     (KUAFOR, [GELIN, KUAFOR_NINE], "The bride sits. The grandmother sleeps.", "The tiny matriarch winks. The hair artist leans on the wall.", "The grandmother winks. The hairdresser leans on the wall.", KUAFOR_NINE),
-    (AKORTCU, [TEMIZLIKCI], "The cleaner stops her mop.", "The cleaning lady sits down and plays one chord.", "The cleaner sits down and plays one chord.", TEMIZLIKCI),
+    (AKORTCU, [TEMIZLIKCI], "The cleaner stops her mop.", "The cleaning lady sits down and plays one chord.", "The cleaner sits down and plays one chord on the piano.", TEMIZLIKCI),
     (GUCLU_KADIN, [FIL_YAVRUSU, PALYACO], "The clown counts. The elephant calf waits.", "The little runaway gets stuck. The joker waves. The giantess laughs.", "The strongwoman laughs.", PALYACO),
     (GUCLU_KADIN, [FIL_YAVRUSU, PALYACO], "The clown counts. The elephant calf waits.", "The trunk sets the bow down. The clown claps.", "The elephant calf's trunk sets the bow down.", FIL_YAVRUSU),
     (MUZE_BEKCISI, [BEKCI_TORUNU, HIRSIZ], "The thief stands still. The granddaughter waits.", "The small detective tickles the burglar. The night watchman writes.", "The granddaughter tickles the thief. The guard writes.", HIRSIZ),
@@ -1899,3 +1899,83 @@ def test_meslegi_yazan_cocuk_kahraman_baskasi_sayilmaz(bas):
     assert not _baskasi(tarif, f"The {cins} climbs the ladder.")
     assert _baskasi(tarif, "The old man climbs the ladder.")
     assert not _baskasi(tarif, "From the other side, a voice begins to sing.")
+
+
+@pytest.mark.parametrize("esya, olay, yeni", [
+    ("the rocking horse, a painted wooden rocking horse", "He sands the horse and blows off the dust.", "He sands the rocking horse"),
+    ("the tin soldier, a small red tin soldier", "He sets the soldier on the shelf.", "He sets the tin soldier on the shelf"),
+    ("the tuning fork, a steel tuning fork", "He strikes the fork on his knee.", "He strikes the tuning fork on his knee")])
+def test_oyuncagin_adi_olayda_da_tam_yazilir(esya, olay, yeni):
+    """"He sets the soldier on the shelf" (2 Ocak): kısa adı gerçek asker, at, çatal çizdiriyor; "the soldier" başka bir insan sanılıp kişi soruları da düşüyordu."""
+    bas = "A man in his sixties, wavy white hair, wearing a grey wool sweater, black trousers, and brown shoes. A wide workshop, wooden shelves, and a stone floor."
+    son = cizilir(f"{bas} Key object: {esya}. {olay} ||| {bas} He smiles.").split(" ||| ")[0]
+    assert yeni in son, son
+    # filmde gerçeği de varsa söz değişmez
+    gercek = cizilir(f"{bas} Key object: {esya}. {olay} Outside, a real {esya.split(',')[0].split()[-1]} waits. ||| {bas} He smiles.").split(" ||| ")[0]
+    assert yeni not in gercek, gercek
+
+
+def test_kirpi_kadinin_degil_mozaigin_yuzunde_yurur():
+    """"The hedgehog runs straight across the face and stops on the nose" (Zeugma, 2 Ocak): yüz yerdeki mozaiğindir."""
+    bas = "A woman in her thirties, sun-bleached braid, wearing a navy tank top, khaki trousers, and brown boots. A sunken Roman mosaic floor in Zeugma, scaffolding, and a canvas roof."
+    kirpi = "Second character: the hedgehog, a tiny brown hedgehog with a white belly."
+    son = cizilir(f"{bas} The woman wipes the dust from the stones, and an eye looks up at her. ||| {bas} {kirpi} The hedgehog runs straight across the face and stops on the nose. ||| {bas} {kirpi} She lays her hat on its side.").split(" ||| ")
+    assert "a mosaic eye looks up at her" in son[0], son[0]
+    assert "across the mosaic face and stops on the mosaic nose" in son[1], son[1]
+
+
+def test_bezi_indiren_hirsizdir_calinan_piyanodur():
+    """"He kneels, pulls down the cloth, and drinks" (Kyoto, 1868): ağzında bez olan hırsızdır, torun değil. "His fingers wander over the strings" (kör akortçu, 2 Ocak): teller piyanonundur."""
+    bas = "An old widow of sixty-eight, straight back, white hair cut at the shoulders, wearing a black silk kimono and white socks. A wooden house in Kyoto in 1868, sliding paper doors, and a small garden."
+    hirsiz = "Second character: the burglar, a skinny man of twenty-five with a cloth over his mouth, wearing a dark blue jacket and straw sandals."
+    torun = "Third character: the grandson, a boy of seven with a topknot, wearing a grey kimono."
+    son = cizilir(f"{bas} The widow pours a cup of tea. ||| {bas} {hirsiz} {torun} The burglar slides the door open. The grandson stands behind him. ||| {bas} {hirsiz} {torun} He kneels, pulls down the cloth, and drinks.").split(" ||| ")[2]
+    assert "The burglar kneels, pulls down the cloth" in son, son
+    bas = "A man in his sixties, blind, closed eyelids, wavy white hair, wearing a grey wool sweater, black trousers, and black shoes. A piano workshop, open grand pianos, and racks of felt hammers."
+    son = cizilir(f"{bas} He listens. ||| {bas} His fingers wander over the strings and stop at one. ||| {bas} He sits down and plays a single chord.").split(" ||| ")
+    assert "over the strings of the piano" in son[1] and "a single chord on the piano" in son[2], son
+
+
+_HOI_AN = ("A woman of twenty-eight, light brown skin, curly black hair, wearing a yellow rain jacket, denim shorts, and brown sandals. A narrow canal lane in old Hoi An, silk lanterns, and wooden boats.",
+           "Second character: the lantern maker, a thin old man of eighty with long fingernails, wearing a brown silk shirt and loose trousers.", "Third character: the duck, a white duck with a crooked beak.",
+           "Key object: the lantern, a round red silk lantern.")
+
+
+def test_suda_yuzen_kirmizi_top_fenerdir_tislayan_ordek_degildir():
+    """"The duck pushes the red ball farther away", "The old man lights it anyway. It hisses and glows" (Hoi An, 2 Ocak): suya top çiziliyor, "The duck hisses and glows" yazılıyordu."""
+    bas, usta, ordek, fener = _HOI_AN
+    son = cizilir(f"{bas} {ordek} {fener} The lantern falls from its hook. The duck jumps into the water after it. ||| {bas} {usta} {ordek} {fener} She stretches her arm. The duck pushes the red ball farther away with its beak. ||| "
+                  f"{bas} {usta} {ordek} {fener} She pulls it out, and water runs from the silk. The lantern maker lights it anyway. It hisses and glows.").split(" ||| ")
+    assert "pushes the lantern farther away" in son[1], son[1]
+    assert "She pulls the lantern out" in son[2] and "lights the lantern anyway. It hisses and glows." in son[2], son[2]
+
+
+def test_yukselen_cati_kus_evinindir_asilan_parmak_degildir():
+    """"He hits his thumb with the hammer. He looks at the roof. ||| He hangs it on the hook" (2 Ocak): kuş evi karede yoktu, kancaya parmak asılıyordu."""
+    bas = "A man in his sixties, thick grey moustache, wearing a faded checked shirt, suspenders, and brown corduroy trousers. A shed behind a farmhouse, hanging garlic, and a wooden workbench."
+    ev = "Key object: the birdhouse, a small wooden birdhouse with a round hole."
+    son = cizilir(f"{bas} {ev} He files the round hole and tries it with his thumb. ||| {bas} He hits his thumb with the hammer and puts it in his mouth. He looks at the roof. It sits crooked. ||| "
+                  f"{bas} {ev} He hangs it on the hook and steps back. A sparrow lands on the roof, looks in, and goes inside.").split(" ||| ")
+    assert ev in son[1] and "the roof of the birdhouse" in son[1], son[1]
+    assert "He hangs the birdhouse on the hook" in son[2], son[2]
+
+
+def test_yine_calan_adamin_akordeonu_ipi_cekilen_can_karede_durur():
+    """"The man plays again, up to his knees in water" (yalakta akordeon, 2 Ocak), "She runs out onto the gallery and pulls the rope" (fenercinin karısı, 2 Ocak)."""
+    bas = "A man in his thirties, long brown hair in a bun, wearing an orange down jacket, black trousers, and red boots. A stone village square in the mountains, a wooden water trough, and a church wall."
+    calgi, koc = "Key object: the accordion, an old red accordion with pearl keys.", "Second character: the ram, a big white ram with curled horns."
+    son = cizilir(f"{bas} {koc} {calgi} The man sits on the trough and opens the accordion. ||| {bas} {koc} The ram stops in front of him and chews. The man plays again, up to his knees in water.").split(" ||| ")
+    assert calgi in son[1] and "The man plays the accordion again" in son[1], son[1]
+    bas = "An old lighthouse keeper's wife of seventy-five, silver braid, wearing a thick black shawl, a grey dress, and wool stockings. A lighthouse gallery in 1872, an iron railing, and a great glass lens."
+    can = "Key object: the bell, a green bronze bell with a rope."
+    son = cizilir(f"{bas} The light stands still. She runs out onto the gallery and pulls the rope with both hands. ||| {bas} {can} She lays her hand on the bell, and it falls silent.").split(" ||| ")
+    assert can in son[0] and "pulls the rope of the bell" in son[0], son[0]
+
+
+def test_agzindaki_mektup_degil_kursun_harftir():
+    """"Key object: the letter, a small lead letter block ... She crawls out with the letter between her teeth" (1555'te matbaa, 2 Ocak)."""
+    bas = "A girl of eight, messy red braids, wearing a brown wool dress, a linen apron, and wooden shoes. A printing house in Antwerp in 1555, a big wooden press, and sheets hung on strings."
+    son = cizilir(f"{bas} Key object: the letter, a small lead letter block. She crawls out with the letter between her teeth. ||| {bas} She climbs onto the stool.").split(" ||| ")[0]
+    assert "with the lead letter block between her teeth" in son, son
+    son = cizilir(f"{bas} Key object: the letter, a folded yellow letter with a red seal. She crawls out with the letter between her teeth. ||| {bas} She climbs onto the stool.").split(" ||| ")[0]
+    assert "with the letter between her teeth" in son, son
