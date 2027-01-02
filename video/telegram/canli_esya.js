@@ -1,7 +1,7 @@
 // Kahramanı eşya ya da gök cismi olan masal konuları: "uykusu kaçan ay", "yağmak istemeyen bulut", "denizden korkan tekne", "eşini arayan ayakkabı".
 // 349. denemede "uykusu kaçan ay" filmi bir saat tamircisini anlattı, ay hiç görünmedi: kısa konuya "kahramanın yaşı ve mesleği" isteniyor, yazar ayın yerine insan koyuyordu.
 // Denenen 130 benzer konunun altmışının satırı yoktu, otuzu insan satırı alıyordu ("denize aşık olan dağ" göz göze gelen iki kişiyi, "denizden korkan tekne" ayak parmaklarını).
-import { birKez } from "./tembel.js";
+import { birKez, K } from "./tembel.js";
 
 // [adı, yalın hâlinin kalıbı, İngilizcesi, görünüşü ve hareketi]. Sıra önemlidir: "sokak lambası" "lamba"dan, "ayakkabı" "ay"dan önce tam söz olarak eşleşir.
 const AILELER = birKez(() => [
@@ -130,10 +130,23 @@ export const canliTarif = (konu) => {
   const e = canliEsya(konu);
   return e ? `Kahraman ${e.ad} (the ${e.en}) kendisidir: "karakter" "A [boyu] [rengi] ${e.en} ..." diye başlar; gerçek biçimi, yüzeyi ve o yüzeyden oluşan yüzü yazılır, insan yüzü, saç, deri ve giysi yazılmaz. Her prompt'un öznesi odur, "It" denir.${e.oteki ? ` "ikinci" ${e.oteki.ad} (the ${e.oteki.en}) kendisidir, aynı biçimde yazılır.` : ""}\n` : "";
 };
+// "uykusu kaçan ay" (353. deneme): ayın beli yoktur, "Waist-up medium shot" ona gövde ve kol çizdirir. Çekim bütün eşyayı, yanında biri varsa onu da gösterir.
+const BEL_CEKIMI = K.gi`\b(?:an?\s+)?waist-up\s+(?:medium\s+)?shot\b(?:,\s*(?:both\s+faces|(?:his|her|its|the)\s+(?:whole\s+)?face(?:\s+and\s+both\s+hands)?)\s+in\s+the\s+frame)?(?=[,.])`;
+const BEL_GOSTEREN = K.gi`\b(?:an?\s+)?waist-up\s+(?:medium\s+)?shot\b(?=\s+(?:showing|of|with)\b)`; // "Waist-up medium shot showing the kite and the little boy's hands" (355. deneme)
+const KOLLU = K.i`robot|snowman|scarecrow|doll|toy|teddy|statue|puppet|figurine|soldier|mannequin|shadow`; // beli ve kolu olanın bel planı yerinde kalır
+/** Son sahne metni: yanlar sahnede görünen yan kişilerin İngilizce adlarıdır. */
+export const canliKadraj = (prompt, konu, karakter, yanlar = []) => {
+  const e = canliEsya(konu);
+  const bas = String(karakter || "").split(/[,.]/)[0]; // kahraman yine de insan yazıldıysa bel planı onundur
+  if (!e || KOLLU.test(e.en) || !new RegExp(`\\b${e.en}\\b`, "i").test(bas) || /\b(?:man|woman|boy|girl|child|person|astronaut|sailor|driver)\b/i.test(bas)) return prompt;
+  // Adı yapay zekâ yazar: "**cat**", "dog (Rex" kalıbı bozmasın (denetim, #1165).
+  const yan = yanlar.map((x) => String(x || "").replace(/[^\p{L}\d' -]/gu, "").trim()).find((x) => x && new RegExp(`\\b${x}\\b`, "i").test(prompt));
+  return prompt.replace(BEL_GOSTEREN, "Medium wide shot").replace(BEL_CEKIMI, yan ? `Medium wide shot, the whole ${e.en} and the ${yan} in the frame` : `Medium shot, the whole ${e.en} in the frame`);
+};
 /** Konunun kahramanı olan eşya en az iki olayda adıyla geçmiyorsa adı; değilse "". */
 export const gorunmeyenEsya = (konu, sahneler) => {
   const e = canliEsya(konu), olaylar = (sahneler || []).map((x) => String(x?.olay || "").toLocaleLowerCase("tr"));
   if (!e || !/[çğışöü]/.test(olaylar.join(" "))) return "";
   return olaylar.filter((x) => e.k.test(x)).length < Math.min(2, olaylar.length) ? e.soz : "";
 };
-export const CANLI_ESYA_IZI = () => [JSON.stringify(AILELER()), JSON.stringify(SATIRLI()), YALNIZ().source, TASIT, INSAN_ADI().source, String(KALIPLAR), YAPAR, KENDI_ISI, HUYLU, SIFAT, ISIM_SONU, ISTEYEN, OLAGAN().source, KISI().source, KENDI_YUZU().source, IKI_GOZ().source, OTEKIYLE().source, tamlayan, yumusakAd, duz, canliEsya, canliSatir, canliKural, canliGorunum, canliTarif, gorunmeyenEsya].map(String).join("\n");
+export const CANLI_ESYA_IZI = () => [JSON.stringify(AILELER()), JSON.stringify(SATIRLI()), YALNIZ().source, TASIT, INSAN_ADI().source, String(KALIPLAR), YAPAR, KENDI_ISI, HUYLU, SIFAT, ISIM_SONU, ISTEYEN, OLAGAN().source, KISI().source, KENDI_YUZU().source, IKI_GOZ().source, OTEKIYLE().source, tamlayan, yumusakAd, duz, canliEsya, canliSatir, canliKural, canliGorunum, canliTarif, BEL_CEKIMI, BEL_GOSTEREN, KOLLU, canliKadraj, gorunmeyenEsya].map(String).join("\n");

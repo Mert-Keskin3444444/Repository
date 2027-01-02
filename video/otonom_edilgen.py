@@ -36,6 +36,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:What\s+comes\s+out|It|That|The\s+(?:[\w-]+\s+)?(?:sound|noise|note|voice|melody|song|tune|music))\s+(?:sounds?|smells?|tastes?)\s+like\s+[^.!?]+[.!]|"          # "What comes out sounds like a cat in a washing machine"
                      r"(?:He|She|It|They|Nobody|(?:The|His|Her)\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:has|have|hasn['’]t|haven['’]t)\s+(?:not\s+|never\s+)?(?:eaten|slept|spoken|drunk|heard|seen|left|been|trusted|smiled|laughed|cried|played|visited|called|sung|danced|rested)\b"
                      r"(?=[^.!?]*\b(?:for|since|in)\s+(?:(?:about|almost|nearly|over|the\s+last)\s+)?(?:[\w-]+\s+){0,3}?(?:days?|nights?|weeks?|months?|years?|hours|decades|war|childhood|winter|summer)\b|[^.!?]*\bthat\b)[^.!?]*[.!]|"          # "The king has not eaten for nine days"
+                     r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence)|Here|There|(?:Then\s+)?[Ss]omething\s+(?:knocks|taps|answers|whispers|calls|shouts|growls)(?:\s+back)?|(?:Everything|All|The\s+(?:room|world|screen))\s+(?:goes|turns|is)\s+(?:completely\s+|suddenly\s+|pitch\s+)?(?:black|dark))[.!]|"
                      r"No\s+(?:[a-z-]+\s+){0,2}[a-z]+[.!]|"          # "No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan kareye çiziliyordu
                      r"(?:Nobody|No\s+one)\s+(?:has|had)\s+(?:\w+ed|seen|heard|come|been|done|gone|known|spoken|sat|stood|worn|won|found|made|taken)\b[^.!?]*[.!]|"
                      r"(?:Nothing|No\s+words?|Not\s+a\s+(?:single\s+)?word|Nothing\s+else)\s+(?:is|are|needs?\s+to\s+be)\s+(?:said|spoken|exchanged|uttered)(?:\s+between\s+them)?[.!]|"
@@ -47,6 +48,13 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      # "Across the river somebody answers on a pot" (radyolu kız, 2 Ocak): yalnız duyulur; model ırmağın karşısına birini koyar, denetçi kişi sayamaz
                      r"(?:(?:Across|Beyond|Behind|Outside|Below|Above|From\s+(?:behind|across|beyond))\s+(?:(?:the|his|her|their)\s+[\w-]+(?:\s+[\w-]+)?|him|her|them|it)|Somewhere(?:\s+[\w-]+){0,4}?|Far\s+away|In\s+the\s+distance|Outside|Upstairs|Downstairs|Next\s+door),?\s+"
                      r"(?:somebody|someone|a\s+(?:man|woman|child|neighbou?r|voice))\s+(?:\w+ly\s+)?(?:(?:answers|calls|shouts|laughs|sings|whistles|cries|screams|coughs|claps|plays|hums|knocks|applauds)\b|(?:is|keeps)\s+(?:answering|calling|shouting|laughing|singing|whistling|crying|screaming|coughing|clapping|humming|knocking)\b)[^.!?]*[.!]", re.I)
+
+
+def hayaletsiz(metin: str) -> str:
+    """"one ghost light burning on a stand" (boş operada sahne lambası, 217. tur): adı hayalet olan gerçek şey karede hayalet çizdiriyor, "ghost" kişi sayısı sorusunu da düşürüyordu. "A shell bursts outside": kabuk değil top mermisidir."""
+    metin = re.sub(r"\bghost\s+(light)(s?)\b", r"bare bulb\2", metin, flags=re.I)
+    metin = re.sub(r"\b(an?|the|this)\s+ghost\s+(town|village|city|station)\b", lambda m: f"{ {'a': 'an', 'A': 'An'}.get(m[1], m[1])} abandoned {m[2]}", metin, flags=re.I)
+    return re.sub(r"\b(an?|the|another)\s+(shells?)(?=\s+(?:\w+ly\s+)?(?:bursts?|explodes?|screams?|howls?)\b(?!\s+open\b))", lambda m: f"{ {'a': 'an', 'A': 'An'}.get(m[1], m[1])} artillery {m[2]}", metin, flags=re.I)
 
 
 def kahramanin_cinsi(sahneler: list[list[str]], yanlar: dict[str, str], ortak: set[str]) -> str:
@@ -477,12 +485,34 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 220. tur: "swings the axe, and the ice only laughs" buza ağız, "something like snow stays behind" (kâğıt kalıbı) kar, "A long scar." (yaş kâğıtta) yüze yara, "turns purple" mor deri çiziyordu
+    (r",\s+(?:and|but)\s+the\s+(?:ice|stone|rock|wall|mountain|sea|wind|lock|door|log|wood|metal|rope|river|knot|machine|engine)\s+(?:only\s+|just\s+)?(?:laughs|smiles|grins|mocks\s+(?:him|her|them))(?=[.;])", ""),
+    (r"\bsomething\s+(?:like|white\s+as)\s+snow\b", "a thin white layer"),
+    (r"^A\s+((?:long|deep|ugly|thin|jagged)\s+)(?:scar|wound|gash)\.", r"It leaves a \1tear."),
+    (r"\b(turns|goes|flushes)\s+(?:purple|crimson|scarlet|beet\s+red|beetroot)(?=\s*[.,;]|\s+(?:with|and|in\s+the\s+face)\b)(?:\s+in\s+the\s+face)?", r"frowns, red in the face"),
+    # "turns down the flame until only her eyes can be seen" (sisli ormandaki korucu, 219. tur): yalnız iki göz görünen kare simsiyah çıkıyor, yüz tutmuyordu
+    (r",?\s+(?:until|so\s+(?:low\s+)?that)\s+only\s+(his|her)\s+eyes\s+(?:can\s+be\s+seen|are\s+(?:visible|left)|show|shine|glow|gleam)\b", r", the light dim on \1 face"),
+    # "finds the old coat of his grandfather on its hanger" (çatı katındaki çocuk, 219. tur): dede karede yoktur, paltosu vardır
+    (r"\b([Tt])he\s+((?:(?:old|worn|torn|faded|dusty|heavy|small|little|big)\s+){0,2}(?:coat|overcoat|jacket|hat|cap|shirt|dress|scarf|apron|sweater|uniform|boots|shoes|gloves|glasses|watch|pocket\s+watch|ring|medal|violin|accordion|chair|tools|toolbox))\s+of\s+(his|her)\s+"
+     r"((?:late\s+|dead\s+)?(?:grand(?:father|mother|pa|ma)|father|mother|husband|wife|brother|sister|uncle|aunt|son|daughter))\b(?!['’])", lambda m: f"{m[3].capitalize() if m[1] == 'T' else m[3]} {m[4]}'s {m[2]}"),
     # "A streetlight slides across her face and is gone" (gece otobüsü, 212. tur): direk otobüsün içine çiziliyordu; kayan ışıktır
     (r"\b(?:A|The)\s+(streetlight|street\s+lamp|headlight|lighthouse)\s+(slides|sweeps|passes|glides|flashes|flickers|moves)\s+(across|over)\s+((?:his|her|their|the)\s+(?:[\w-]+\s+)?[\w-]+)(?:\s+and\s+(?:is|are)\s+gone)?(?=[,.;])", r"The light of a \1 outside \2 \3 \4"),
     # "The child marches through first with her claws raised" (kaplan davulu, 212. tur): çocuğa pençe çiziliyordu
     (r"\b([Tt]he\s+(?:little\s+|small\s+)?(?:child|girl|boy|kid|man|woman|toddler)\b[^.;]*?\bwith\s+(?:his|her))\s+claws\s+(?:raised|up|out)\b", r"\1 hands raised like claws"),
     # "The sailor begins to laugh, then she does too" (eczacı, 213. tur): kadının ne yaptığı karede görünmüyordu
     (r"\b((?:begins|starts)\s+to\s+(laugh|smile|cry|sing|dance|clap|run)\b[^.;]*?,\s+(?:and\s+)?then\s+(?:she|he|the\s+[a-z]+))\s+does,?\s+too\b", r"\1 \2s too"),
+    # "the miller's clogs climb the ladder" (yel değirmeni, 216. tur): merdivenden sahipsiz iki takunya çıkmasın
+    (r"\b([Tt]he\s+(?:old\s+|young\s+|little\s+)?[a-z]+)['’]s\s+(?:heavy\s+|wooden\s+)?(?:clogs|boots|shoes|slippers|footsteps|steps)\s+(climb|descend|march|cross|come|go|run|walk|approach|stomp)(?=\s+(?:up|down|across|along|through|toward|towards|into|out|over|closer|past|the|from)\b)",
+     lambda m: f"{m[1]} {m[2]}{'es' if re.search(r'(?:ch|ss|go)$', m[2]) else 's'}"),
+    (r"\bThe\s+neck\s+(snaps|cracks|breaks)(?=[^.]*\b(?:glass|vase|bottle)\b)", r"The thin glass neck \1"),          # "The neck snaps, and the glass bursts on the table" (cam ustası, 216. tur)
+    # "In the window the pink light goes out, and the morning finds her asleep" (dövmeci, 218. tur): kare iki ayrı vakti birden çizemez
+    (r",\s+(?:and\s+)?(?:the\s+)?(?:morning|dawn|sunrise|daylight|first\s+light)\s+finds\s+(?:him|her|them)\s+(?:still\s+)?(?:asleep|sleeping)\b[^.;]*", ""),
+    # "holds the other out to nobody, and waltzes" (radyo tamircisi, 218. tur): karşısına bir eş çiziliyordu
+    (r"\b(holds|stretches|reaches|extends|offers|talks|speaks|sings|whispers|bows)((?:\s+(?:the|his|her|one|an?)\s+(?:[a-z]+\s+){0,2}?[a-z]+)?(?:\s+out)?)\s+to\s+(?:nobody|no\s+one)\b(?!\s+(?:in|but|else)\b)", r"\1\2 into the empty air"),
+    # "a cold tongue of water licks over her boots" (ters şemsiyedeki kız, 218. tur)
+    (r"\b([Aa])\s+(?:(cold|warm|dark|thin|brown)\s+)?tongue\s+of\s+(water|foam|surf)\s+(?:licks|laps)\b", lambda m: f"{m[1]} {m[2] + ' ' if m[2] else ''}splash of {m[3]} washes"),
+    # "He touches a wire with the tip of the iron" (radyo tamircisi, 218. tur): ütü değil havyadır
+    (r"\b([Tt]he|[Hh]is|[Hh]er|[Aa]n|[Aa])\s+(?:hot\s+)?iron\b(?=[^.]*\b(?:smoke|solder|wires?|circuit|tin)\b)(?<=\btip\sof\sthe\siron)", lambda m: f"{m[1]} soldering iron"),
     (r"\bthe\s+face\s+of\s+(the|a|an)\s+((?:[a-z]+\s+){0,2}wave)\b", r"the steep front of \1 \2"),          # "leaps to her feet on the face of the wave" (sörfçü kız, 215. tur)
     (r"\b([Tt])he\s+(rails|wires|cables|tracks)\s+(?:(?:begin|start)\s+to\s+)?(?:sing|hum)\b", r"\1he \2 tremble"),
     # "A child's mitten waves from the last carriage" (istasyon, 215. tur): eldiven havada tek başına çizilmesin
@@ -741,6 +771,13 @@ def yalniz_zamirli(metin: str) -> str:
             for n in olay if not re.search(r"\b(?:little|small|tiny)\b", sahneler[0][0].split(",")[0], re.I) else ():
                 if re.search(r"\bthe\s+(?:girl|boy|child|kid)\b", c[n], re.I):
                     c[n] = re.sub(r"\b(the)\s+little\s+one\b(?!['’-]|\s+of\b)", rf"\1 {yalin}", c[n], flags=re.I)
+        # "the old one pulls in its head" (Efes'te kaplumbağa, 218. tur): başını içeri çeken, tarifinde yaşlı yazan tek hayvandır
+        for n in olay if re.search(r"\bold\b", yanlar[ad], re.I) else ():
+            c[n] = re.sub(r"\b([Tt]he)\s+old\s+one\b(?=\s+(?:\w+ly\s+)?[a-z]+s\b[^.;]*\bits\b)", rf"\1 {yalin}", c[n])
+        # "It stands on the bank, shaking, icicles in its mane" (buzdan çekilen at, 218. tur): ana eşya davulken "it" ona bağlanıyordu
+        if olay and (m := re.match(r"It\s+(?=(?:\w+ly\s+)?(?:stands|lies|sits|trembles|shivers|limps|walks|runs|sleeps|rests|waits|lifts|lowers|shakes|blinks|stares)\b[^.]*\bits\s+(?:[a-z]+\s+)?(?:mane|fur|paws?|hooves|whiskers|tail|beak|snout|muzzle|trunk|feathers|nostrils)\b)", c[olay[0]])) and any(
+                x.startswith(("Second", "Third")) and f"character: {ad}," in x for x in c) and not re.search(r"Key object:[^.|]*\b(?:kite|plane|puppet|toy|robot|dragon|statue|figurine|mask|horse|bird|fish)\b", " ".join(c), re.I):
+            c[olay[0]] = f"The {yalin} {c[olay[0]][m.end():]}"
         # "His companion raises the big claw" (ıssız adadaki adam ve yengeç, 2 Ocak): iki kişilik filmde arkadaşı yanındaki hayvandır
         if len(yanlar) == 1:
             for n in olay:
@@ -781,6 +818,11 @@ def yalniz_zamirli(metin: str) -> str:
             balik = re.search(r"\b(fish|carrots?|apples?|bread|figs?|nuts?|bananas?|berries|cookies?)\b", " ".join([*(x for x in (sahneler[i - 1] if i else []) if _olay_mi(x, ortak)), *c[:n]]), re.I)
             c[n] = re.sub(r"\bfeeds\s+it\b(\s+with\s+the\s+last\s+one\b)?", lambda m: f"feeds the {yalin}" + (f" with the last {balik[1].lower()}" if m[1] and balik else m[1] or ""), c[n], count=1, flags=re.I)
             continue
+        # "Then something nudges his mitten. The pup lies on the lowest step, its whiskers dripping" (Bergen'de fok, 217. tur): dokunan, hemen ardından görünen hayvandır
+        for n, sonra in zip(olay, olay[1:]):
+            if (m := re.match(r"(?:(?:Then|Suddenly|At\s+last),?\s+)?something(?=\s+(?:\w+ly\s+)?(?:nudges|bumps|brushes|touches|tickles|tugs|licks|pulls|prods|pokes|butts|nibbles)\b)", c[n], re.I)) and re.match(
+                    rf"The\s+(?:[a-z]+\s+)?(?:{re.escape(yalin.split()[-1])}|pup|cub|kitten|puppy|chick|calf|foal)\b(?!['’])", c[sonra], re.I) and any(x.startswith(("Second", "Third")) and f"character: {ad}," in x for x in c):
+                c[n] = f"The {yalin}{c[n][m.end():]}"
         # başka bir hayvan anılıyorsa "it" odur
         if any(y in _TUM_HAYVAN for n in olay for y in re.findall(r"[a-z]+", c[n].lower())):
             continue

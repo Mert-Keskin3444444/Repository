@@ -147,6 +147,18 @@ test("siteden verilen komut botla aynı işi yapar ve sohbete mesaj düşmez", a
   assert.deepEqual(b.tg.filter((m) => m.metod !== "getWebhookInfo"), []);
 });
 
+test("başka projenin açık podu sitede üretim podu sayılmaz ve siteden kapanmaz", async () => {
+  const pods = [{ id: "x9", name: "baska_bir_proje", desiredStatus: "RUNNING", costPerHr: 0.06 }, { id: "p1", name: "mert-engine", desiredStatus: "RUNNING", costPerHr: 4.39 }];
+  const b = kur({ pods }), o = await b.gir();
+  const { pod } = await b.istek("durum", null, o);
+  assert.deepEqual(pod.liste.map((p) => [p.id, p.acik, p.baska]), [["x9", true, true], ["p1", true, false]]);
+  const r = await b.istek("komut", { komut: "/kapat x9 evet" }, o); // yenilenmemiş bir sekmedeki düğme
+  assert.deepEqual([r.ok, r.mesaj], [false, "Bu pod başka bir projenin, siteden kapatılmaz."]);
+  assert.ok(!b.runpod.some(degistiren));
+  assert.ok((await b.istek("komut", { komut: "/kapat p1 evet" }, o)).ok);
+  assert.ok(b.runpod.some((g) => g.islem === "durdur"));
+});
+
 test("aynı anda iki kez başlatmak tek pod açar", async () => {
   const b = kur();
   const o = await b.gir();

@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "video"))
 import otonom_kareler as k  # noqa: E402
 from otonom_ayni import giysi_hafizasi  # noqa: E402
 from otonom_denetci import sahne_sorulari  # noqa: E402
-from otonom_kim import _yasi_kac, kadraji_say, onarimi_biten, once_gelen, tam_adi, tarifiyle_anilan  # noqa: E402
+from otonom_kim import _yasi_kac, govdesi_kimin, kadraji_say, omzu_kimin, onarimi_biten, once_gelen, tam_adi, tarifiyle_anilan  # noqa: E402
 from otonom_netlik import cizilir  # noqa: E402
 
 DUL = "A sea captain's widow of sixty, silver braid, wearing a long black dress and black boots. A harbor tavern in Lisbon."
@@ -2511,3 +2511,237 @@ def test_sorfcunun_tahtasi_guverte_ve_burun_degildir():
     tahta = "Key object: the surfboard, a white surfboard with a taped crack down the middle."
     s = cizilir(f"{bas} She rubs wax over the deck in tight circles. Medium shot. ||| {bas} {tahta} She stands on the face of the wave. The nose digs in. The surfboard shoots up. Medium wide shot.").split(" ||| ")
     assert "over the deck of the surfboard" in s[0] and "on the steep front of the wave" in s[1] and "The nose of the surfboard digs in" in s[1], s
+
+
+def test_gozunu_acan_yag_topagi_penguendir():
+    """216. tur: ilk karede gözlü bir yağ topağı çiziliyordu; ne olduğu son sahnede yazıyordu."""
+    bas = "A woman in her twenties, short, straight black bob, wearing an orange rescue jacket, black trousers, and grey gloves. A winter beach, plastic crates on the left, grey foam crawling up the sand."
+    metin = cizilir(f"{bas} She kneels beside a lump of black oil. The lump opens one red eye. Medium shot. ||| {bas} The bird stabs at her cheek with its beak. Medium shot. ||| {bas} The penguin looks back once. Medium shot.")
+    s = metin.split(" ||| ")
+    assert "beside a penguin covered in black oil. The penguin opens one red eye." in s[0] and "The penguin stabs at her cheek" in s[1] and cizilir(metin) == metin, metin
+    ham = f"{bas} She kneels beside a lump of black oil. The lump rolls away. Medium shot. ||| {bas} The penguin looks back once. Medium shot."
+    assert "a lump of black oil" in cizilir(ham)
+
+
+@pytest.mark.parametrize("esya, olaylar, olan", [
+    ("the trumpet, a dented brass trumpet", ["He puts the trumpet to his lips.", "A walnut drops into the bell, and only a wheeze comes out."], "into the bell of the trumpet"),
+    ("the trumpet, a dented brass trumpet", ["He puts the trumpet to his lips.", "He blows with all his strength."], "He blows into the trumpet with all his strength."),
+    ("the medallion, a round silver medallion on a black cord", ["He lifts the medallion.", "He climbs out of the river with the cord between his teeth."], "the cord of the medallion between his teeth"),
+    ("the salt slab, a grey slab of salt", ["He knocks on the salt slab.", "He holds the salt upright against the storm."], "holds the salt slab upright"),
+    ("the saw, a long steel saw", ["He draws a saw and begins to cut. He lays his hand flat in front of the teeth.", "He sits down."], "in front of the teeth of the saw")])
+def test_trompetin_agzi_madalyonun_ipi_testerenin_disi(esya, olaylar, olan):
+    bas = "A man in his thirties, broad, dark skin, shaved head, full black beard, wearing a heather grey hoodie and black jeans. A covered lane, hanging trays on the right, grey stone slabs underfoot."
+    metin = cizilir(f"{bas} Key object: {esya}. {olaylar[0]} Medium shot. ||| {bas} {olaylar[1]} Medium shot.")
+    assert olan in metin and cizilir(metin) == metin, metin
+
+
+def test_tutulan_arka_bacak_kecinindir():
+    keci = "Second character: the goat, a small brown goat with one broken horn."
+    metin = cizilir(f"{DURAK} {keci} The goat springs onto the stall. Pots crash to the pebbles. She grabs a hind leg. Medium wide shot. ||| {DURAK} She sits down. Medium shot.")
+    assert "grabs the goat's hind leg" in metin and cizilir(metin) == metin, metin
+
+
+LIZBON = "A man in his twenties, slim, black skin, short dreadlocks, wearing a red football shirt, white shorts, and worn sneakers. A steep lane has blue tiled walls on the left, polished limestone steps going down."
+LIZBON_YAN = "Second character: the grandmother, a round woman of eighty with a black headscarf, wearing a black dress. Third character: the cat, a fat ginger tom with a torn ear."
+FUTBOL_TOPU = "Key object: the football, a worn leather football with a red star."
+
+
+def test_tencere_ninenindir_tekmelenen_toptur():
+    """217. tur: "her soup pot" kimin belli değildi, "She sets it on the top step and kicks" yanındaki kediyi tekmeletiyordu."""
+    metin = cizilir(f"{LIZBON} {LIZBON_YAN} {FUTBOL_TOPU} The cat springs, and the ball shoots off his head and lands in her soup pot. The grandmother pulls it out, dripping. Medium shot. ||| "
+                    f"{LIZBON} {LIZBON_YAN} {FUTBOL_TOPU} She sets it on the top step, hitches up her dress, and kicks. It flies over the roofs. Medium wide shot.")
+    assert "lands in the grandmother's soup pot" in metin and "She sets the football on the top step" in metin and cizilir(metin) == metin, metin
+
+
+FOKLU = "A woman in her fifties, lean, grey crew cut, wearing a yellow oilskin, black waders, and a blue wool hat. A harbor quay has red wooden houses on the left, wet stone blocks underfoot."
+FOK_YAN = "Second character: the boy, a boy of ten with round glasses, wearing a navy duffel coat and grey mittens. Third character: the seal, a grey seal pup with huge black eyes. Key object: the whistle, a small tin whistle on a string."
+
+
+def test_uflenen_duduk_ve_eldivene_dokunan_fok():
+    metin = cizilir(f"{FOKLU} {FOK_YAN} The boy blows the whistle. Medium shot. ||| {FOKLU} {FOK_YAN} She seizes him by the hood and blows three shrill blasts. The seal dives under the hull. Medium shot. ||| "
+                    f"{FOKLU} {FOK_YAN} Silence. Then something nudges his mitten. The pup lies on the lowest step. Medium wide shot.")
+    s = metin.split(" ||| ")
+    assert "blows three shrill blasts on the whistle." in s[1] and "The seal nudges the boy's mitten." in s[2] and "Silence" not in metin and cizilir(metin) == metin, metin
+
+
+def test_alkislayan_yer_gostericidir_hayalet_isik_ampuldur():
+    bas = "A woman in her seventies, tall, silver cropped hair, wearing a gold silk blouse and a long black skirt. An empty opera house has red velvet seats on the left, one ghost light burning on a stand in the middle of the stage."
+    metin = cizilir(f"{bas} She steps into the circle of light. Medium shot. ||| {bas} Someone claps in the last row, slowly. An old usher steps into the aisle, a broom under his arm. Medium shot.")
+    assert "one bare bulb burning" in metin and "An old usher claps in the last row, slowly. The old usher steps into the aisle" in metin and cizilir(metin) == metin, metin
+    assert "Someone claps" in cizilir(f"{bas} She steps into the light. Medium shot. ||| {bas} Someone claps in the last row. She lifts her chin. Medium shot.")
+
+
+HASTANE = "A woman of twenty-five, sturdy, freckled, auburn hair in a bun, wearing a white nurse's apron over a grey wool dress and a white cap. A field hospital tent in 1916 has a row of iron cots on the left, a muddy plank floor."
+HASTANE_YAN = "Second character: the doctor, a gaunt man with a grey goatee, wearing a white coat. Third character: the soldier, a boyish man of nineteen with bandaged eyes, wearing striped pajamas."
+
+
+def test_arada_kalan_zamir_son_anilan_erkektir():
+    """217. tur: doktorla asker aynı sahnedeyken, araya hemşirenin işi girince "He holds out his hand" ikisinden biri olabiliyordu."""
+    metin = cizilir(f"{HASTANE} {HASTANE_YAN} A shell bursts outside. Medium shot. ||| {HASTANE} {HASTANE_YAN} The doctor unwinds the last strip of gauze. The soldier blinks and squints. She winds the crank again. He holds out his hand. Medium shot.")
+    assert "An artillery shell bursts outside" in metin and "The soldier holds out his hand" in metin and cizilir(metin) == metin, metin
+
+
+def test_bilegi_tutulan_isi_surdurendir():
+    bas = "A boy of eleven, wiry, black hair tied in a topknot, wearing a patched blue cotton jacket, short trousers, and straw sandals. A yard has wooden vats on the left, a maple tree behind the wall."
+    yan = "Second character: the master, a bent old man with a wispy white beard, wearing a brown kimono. Third character: the monk, a tall young man with a shaved head, wearing an orange robe."
+    metin = cizilir(f"{bas} {yan} The boy lifts the frame. He reaches to pluck the leaf out. The master catches his wrist. Medium shot. ||| {bas} {yan} The monk bows. Medium shot.")
+    assert "The master catches the boy's wrist" in metin and cizilir(metin) == metin, metin
+    ham = f"{bas} {yan} The leaf falls. The master catches his wrist. Medium shot. ||| {bas} {yan} The monk bows. Medium shot."
+    assert omzu_kimin(ham) == ham
+
+
+EFES = "A woman in her forties, stocky, curly black hair under a red bandana, wearing a denim shirt, khaki trousers, and hiking boots. A stone quarry has a wall of cut marble on the left, white dust over broken blocks."
+EFES_YAN = "Second character: the grandson, a boy of nine with a gap in his teeth, wearing a yellow T-shirt and blue shorts. Third character: the tortoise, a large old tortoise with a chipped shell."
+
+
+def test_ayaginin_arasi_torununundur_yaslisi_kaplumbaga():
+    """218. tur: ayak ikinci cümlede anılınca sahibi yazılmıyordu; "the old one" kareye yaşlı bir adam sokabilirdi."""
+    metin = cizilir(f"{EFES} {EFES_YAN} The ground gives a low groan. A crack runs between his feet, and the block tilts. She catches him by the ankles. Medium shot. ||| "
+                    f"{EFES} {EFES_YAN} She wipes the sand from the marble, and the old one pulls in its head. Medium shot.")
+    assert "A crack runs between the grandson's feet" in metin and "the tortoise pulls in its head" in metin and cizilir(metin) == metin, metin
+
+
+def test_kendi_omzunu_koyan_ustanin_omzudur():
+    """Sözün öznesi olan kişinin kendi omzuna başkasının adı yazılmaz."""
+    bas = "A girl of ten, two braids, wearing a grey dress and brown boots. A shipyard has a half-built hull on the left, wood shavings on the floor."
+    yan = "Second character: the grandfather, an old man of seventy with a white beard, wearing a leather vest and a blue shirt."
+    metin = f"{bas} {yan} The old shipwright throws his shoulder under the beam. Medium shot. ||| {bas} {yan} She laughs. Medium shot."
+    assert govdesi_kimin(metin) == metin
+
+
+TEK_ADAM = "A man in his thirties, muscular, tan skin, black topknot, wearing a white linen shirt and dark suspenders. A glass greenhouse in winter has rows of pots on the left, a cast-iron stove on the right."
+
+
+@pytest.mark.parametrize("esya, ilk, son, olan", [
+    ("the orchid, a single black orchid in a cracked clay pot", "He throws himself over the orchid. He drags off his shirt and wraps it around the stem.", "He sits against the stove, the bundle in his lap.", "the wrapped orchid in his lap"),
+    ("the umbrella, a transparent umbrella with a curved white handle", "He sets the umbrella on the water. He steps in with one boot.", "It bumps against the wall and tips him into the mud.", "The umbrella bumps against the wall"),
+    ("the umbrella, a transparent umbrella with a curved white handle", "He turns the umbrella upside down and steps in.", "The rim dips, and a cold tongue of water licks over his boots.", "The rim of the umbrella dips, and a cold splash of water washes over his boots."),
+    ("the drum, a flat hide drum with a painted red hand", "He taps the drum with two fingers.", "He picks up the drum and brushes the snow from the red hand.", "the snow from the painted red hand on the drum"),
+    ("the scroll, a sealed papyrus scroll in a leather tube", "He cracks the seal of the scroll.", "He comes up dripping, the torn half clenched in his fist.", "the torn half of the scroll clenched"),
+    ("the radio, a walnut radio with a round glowing dial", "He blows the dust from the back of the set. He touches a wire with the tip of the iron, and a thread of smoke curls up. Nothing.", "Through the hiss comes a woman singing, far away.", "comes faint, faraway singing"),
+    ("the radio, a walnut radio with a round glowing dial", "He blows the dust from the back of the set. He touches a wire with the tip of the iron, and a thread of smoke curls up. Nothing.", "He sits down.", "the back of the radio. He touches a wire with the tip of the soldering iron, and a thread of smoke curls up. Medium"),
+    ("the radio, a walnut radio with a round glowing dial", "He turns on the radio.", "He lays one hand on his stomach, holds the other out to nobody, and waltzes between the shelves.", "holds the other out into the empty air")])
+def test_ana_esya_sonraki_cumlede_de_kendisidir(esya, ilk, son, olan):
+    metin = cizilir(f"{TEK_ADAM} Key object: {esya}. {ilk} Medium shot. ||| {TEK_ADAM} {son} Medium shot.")
+    assert olan in metin and cizilir(metin) == metin, metin
+
+
+def test_suya_dusen_yuzuk_boyaya_batan_cirak():
+    bas = "A man in his sixties, wiry, white stubble, wearing a striped djellaba, a straw hat, and leather slippers. The tanneries of Fez have round stone pits full of dye on the left, hides hanging on the right."
+    yan = "Second character: the apprentice, a lanky boy of sixteen with a shaved head, wearing rubber boots and a stained undershirt. Third character: the goat, a white goat with yellow eyes. Key object: the ring, a thick silver ring with a blue stone."
+    metin = cizilir(f"{bas} {yan} The goat pulls. The apprentice spins, and he lands up to his waist in red. The ring slides off his wet finger. It sinks without a splash. Medium shot. ||| {bas} {yan} The apprentice takes a breath and goes under. Medium shot.")
+    assert "up to his waist in red dye" in metin and "The ring sinks without a splash" in metin and cizilir(metin) == metin, metin
+
+
+def test_zirhli_kaptan_kahramandir():
+    bas = "A man in his fifties, broad, black beard streaked with grey, wearing a bronze breastplate over a red tunic and laced sandals. The harbor of ancient Alexandria has a row of galleys on the left."
+    yan = "Second character: the scribe, a thin young woman with braided black hair, wearing a white linen dress. Third character: the sailor, a bald giant with a gold earring, wearing a loincloth and a blue sash."
+    metin = cizilir(f"{bas} {yan} The sailor tosses the tube down. The captain catches it. Medium shot. ||| {bas} {yan} The scribe shoves the captain aside. Medium shot.")
+    assert "captain" not in metin and "The man catches" in metin and cizilir(metin) == metin, metin
+
+
+def test_isi_tarifinde_yazmayan_kahraman_yabanci_sanilmaz():
+    from otonom_kim import isiyle_anilan_kahraman
+
+    bas = "A woman in her thirties, tall, freckled, blond braid, wearing a dark green uniform shirt, grey trousers, and a wide-brimmed hat. A redwood forest in the fog, a wooden footbridge."
+    cocuk = "Second character: the lost boy, a boy of five in a red raincoat, holding a stuffed rabbit."
+    film = cizilir(f"{bas} {cocuk} The ranger lifts the lantern. She kneels. Medium shot, static. ||| {bas} {cocuk} The boy sniffs, and the ranger turns down the flame until only her eyes can be seen. Medium shot, static.")
+    assert "The woman lifts the lantern." in film and "the woman turns down the flame, the light dim on her face." in film and "ranger" not in film
+    # Karşısına çıkan, öbür cinsten olan ya da kahramanı tutan iş sahibi başka biridir
+    for a, b in (("The doctor takes her hand.", "The doctor nods."), ("The doctor wipes his glasses.", "The doctor nods."), ("The guard lifts the lamp.", "The guard nods."), ("The woman waits.", "The doctor nods.")):
+        metin = f"{bas} {a} She sits down. Medium shot, static. ||| {bas} {b} She smiles. Medium shot, static."
+        assert isiyle_anilan_kahraman(metin) == metin, a
+
+
+def test_dolabin_kapisi_yanlis_kafa_ve_dedenin_paltosu():
+    bas = "A boy of ten, thin, pale skin, messy brown hair, wearing striped pajamas. An attic bedroom, a small round window, a model ship on a shelf."
+    film = cizilir(f"{bas} The beam shakes across the wall and stops at the wardrobe. The door is open. Medium shot, static. ||| {bas} The door creaks. He drops the light. Everything goes black. Medium shot, static. ||| "
+                   f"{bas} The beam finds the old coat of his grandfather on its hanger. Medium shot, static.")
+    assert "The wardrobe door is open." in film and "The wardrobe door creaks." in film and "goes black" not in film and "finds his grandfather's old coat on its hanger" in film
+    kapili = bas.replace("a small round window", "a green door")
+    assert "The door is open." in cizilir(f"{kapili} The beam stops at the wardrobe. The door is open. Medium shot, static. ||| {kapili} He sits. Medium shot, static.")
+    bas = "A boy of twelve, small, brown skin, shaved head, wearing a simple cotton loincloth and a string of blue beads. A palace courtyard, a marble fountain."
+    fil = "Second character: the elephant, a young elephant with painted ears."
+    film = cizilir(f"{bas} {fil} The elephant fishes the dripping turban out of the water and sets it back on the wrong head. Medium shot, static. ||| {bas} {fil} The emperor looks at the boy under the huge wet turban. Medium shot, static.")
+    assert "sets it back on the boy's head." in film
+
+
+def test_kabaran_hamur_gobek_degildir():
+    bas = "A man in his twenties, skinny, brown skin, wearing a white baker's apron over a grey T-shirt and a paper hat. A bakery at four in the morning, a brick oven, a floured table."
+    hamur = "Key object: the dough, a large ball of bread dough."
+    film = cizilir(f"{bas} {hamur} He slaps the dough onto the table, and a white cloud rises around his face. Medium shot, static. ||| {bas} Behind him the bowl begins to swell. A soft white belly creeps over the rim toward his elbow. "
+                   f"Medium shot, static. ||| {bas} He wakes with his arm stuck up to the elbow. He pulls, it pulls back, and both of them land on the floor. Medium shot, static.").split(" ||| ")
+    assert "a white cloud of flour rises" in film[0] and "the dough in the bowl begins to swell" in film[1] and "The soft white dough creeps over the rim" in film[1]
+    assert "in the dough in the dough" not in cizilir(" ||| ".join(film)) and "stuck up to the elbow in the dough" in film[2] and "and he lands on the floor with the dough" in film[2] and all("Key object: the dough" in x for x in film)
+
+
+def test_dusen_seyin_ne_oldugu_ilk_karede_yazilir():
+    bas = "A woman in her sixties, plump, white curls, wearing a lilac cardigan over a flowered dress. A small town library after closing time, tall oak shelves, a single desk lamp."
+    film = cizilir(f"{bas} She turns a page. Something falls out and sails under the desk. Medium shot, static. ||| {bas} It is a pressed violet and a strip of paper. She reads it again. Medium shot, static. ||| "
+                   f"{bas} She lays the strip next to another one. Medium shot, static.").split(" ||| ")
+    assert "A pressed violet falls out and sails under the desk." in film[0] and "She holds a pressed violet and a strip of paper." in film[1] and "lays the strip of paper next to another one" in film[2]
+    assert "Something" in cizilir(f"{bas} Something falls out of the box. Medium shot, static. ||| {bas} She laughs. Medium shot, static.")
+
+
+def test_sahneyi_acan_zamir_son_isi_yapanindir():
+    bas = "A woman in her thirties, muscular, copper skin, black hair cut at the jaw, wearing a white linen sheath dress and a gold armband. A quarry village in ancient Egypt, a half-finished obelisk."
+    baba, usta = "the father, an old stonecutter with a missing finger, wearing a short kilt", "the overseer, a tall man with a shaved head, wearing a leopard skin over one shoulder"
+    film = cizilir(f"{bas} Second character: {usta}. Third character: {baba}. Key object: the chisel, a copper chisel with a worn wooden handle. The daughter takes the chisel. Medium shot, static. ||| "
+                   f"{bas} Second character: {usta}. Third character: {baba}. She sets the edge and strikes. The overseer grabs her wrist. The father lays his ear against the granite and raises one hand. Medium shot, static. ||| "
+                   f"{bas} Second character: {usta}. He guides her to a spot a palm's width lower. The overseer nods. Medium shot, static.").split(" ||| ")
+    assert "She sets the edge of the chisel and strikes." in film[1] and "The father guides her to a spot" in film[2] and "character: the father," in film[2]
+
+
+def test_adinin_cinsi_ya_da_giysisi_kahramani_gosterir():
+    bas = "A woman in her forties, sturdy, olive skin, black hair, wearing an oilskin coat over a blue sweater and rubber boots. A stone harbor in Galata, ropes coiled on wet flagstones."
+    memur = "Second character: the customs officer, a narrow man with a waxed moustache, wearing a dark uniform."
+    film = cizilir(f"{bas} {memur} The fishwife rolls the barrel. The officer steps out of the fog. Medium shot, static. ||| {bas} {memur} The woman studies her boots. The officer nods. Medium shot, static.")
+    assert "The woman rolls the barrel." in film
+    bas = "A man in his forties, scarred, long grey-blond hair, wearing a mail shirt over a wool tunic and boots. A frozen fjord, a longship locked in the ice."
+    ogul, usta = "the son, a boy of nine with a wooden sword, wearing a sheepskin vest", "the shipwright, a one-legged old man with a braided beard"
+    film = cizilir(f"{bas} Second character: {usta}. Third character: {ogul}. Key object: the axe, a long-handled axe. The warrior swings the axe, and the ice only laughs. Medium shot, static. ||| "
+                   f"{bas} Second character: {ogul}. The father closes his big hands around the small ones on the handle. The cripple throws his crutch into the air. Medium shot, static.")
+    assert "The man swings the axe." in film and "warrior" not in film and "around the son's small hands on the handle of the axe" in film and "The shipwright throws his crutch" in film
+
+
+def test_sahipsiz_yuz_hayvanindir():
+    bas = "A boy of eight, wiry, dark skin, wearing an orange T-shirt and cut-off jeans. A mangrove river, tangled roots, a painted pirogue."
+    samur = "Third character: the otter, a sleek brown otter with a notch in its ear."
+    nine = "Second character: the grandmother, a tall old woman in an indigo boubou and headwrap."
+    film = cizilir(f"{bas} {nine} A whiskered face bursts through the surface. The grandmother grabs the boy by the belt. Medium shot, static. ||| {bas} {nine} {samur} The otter slides free. The boy laughs. Medium shot, static.").split(" ||| ")
+    assert "The otter's whiskered face bursts through the surface." in film[0] and "character: the otter," in film[0]
+    assert "A pale face appears" in cizilir(f"{bas} {samur} A pale face appears at the window. Medium shot, static. ||| {bas} {samur} The otter dives. Medium shot, static.")
+
+
+def test_askidan_alinan_kemandir_sesi_yay_cikarir():
+    bas = "A man in his fifties, heavyset, bald with a grey fringe, wearing a leather apron over a checked shirt and round glasses. A violin workshop, half-finished violins hanging on the left, curls of spruce on the floor."
+    yay = "Key object: the bow, a slender violin bow with white horsehair."
+    film = cizilir(f"{bas} {yay} He tightens the bow. The violins on the wall answer with a hum. Medium shot, static. ||| {bas} He takes the smallest one off its hook and tucks it under his chin. The first stroke scratches. Medium shot, static.").split(" ||| ")
+    assert "He takes the smallest violin off its hook" in film[1] and "The first stroke of the violin bow scratches." in film[1] and yay in film[1]
+
+
+def test_kacan_domates_cama_cizilen_ev_ve_bos_sandalye():
+    bas = "A man in his thirties, broad, brown skin, neat beard, wearing a blue jumpsuit and white socks. A space station module, bundled cables, a round window full of Earth."
+    fide = "Key object: the plant, a small tomato plant in a clear plastic bag."
+    film = cizilir(f"{bas} {fide} He mists the leaves. The drops do not fall. They hang around his head, and he catches one on his tongue. Medium shot, static. ||| "
+                   f"{bas} {fide} He finds a single red tomato behind a leaf. It drifts away from his fingers. Medium shot, static. ||| {bas} He kicks off the wall and sails after it with his mouth open. Medium shot, static.").split(" ||| ")
+    assert "catches one drop on his tongue" in film[0] and "sails after the red tomato" in film[2]
+    bas = "A woman in her seventies, tiny, silver bun, wearing a mustard shawl over a grey wool dress. A mountain kitchen, a wood stove, strings of dried peppers over the table."
+    film = cizilir(f"{bas} Steam climbs up the window. She draws a small house with her finger. A drop runs down from the roof and cuts the door in half. Medium shot, static. ||| {bas} She looks at the chair across from her. Medium shot, static.")
+    assert "draws a small house on the fogged window with her finger" in film and "from the drawn roof and cuts the drawn door in half" in film and "the empty chair across from her" in film
+
+
+def test_ak_kasli_yasli_kagitci_ustadir():
+    bas = "A woman in her twenties, slim, auburn hair under a white cap, wearing a brown linen dress. A paper mill in medieval Fabriano, a wooden vat, sheets drying on ropes."
+    usta, kesis = "the master, a stout man with flour-white eyebrows, wearing a long felt apron", "the monk, a thin young monk with ink on his fingers"
+    film = cizilir(f"{bas} Second character: {usta}. Third character: {kesis}. The water runs through the wires, and something like snow stays behind. The master turns purple. Medium shot, static. ||| "
+                   f"{bas} Second character: {kesis}. Third character: {usta}. The monk crosses himself. The old papermaker takes off his cap. Medium shot, static.")
+    assert "a thin white layer stays behind" in film and "The master frowns, red in the face." in film and "The master takes off his cap." in film
+
+
+def test_tarifi_yazilan_rakip_varken_he_dede_degildir():
+    bas = "A chess champion, a girl of eleven with a high forehead, wearing a grey dress and white socks. A big hall, rows of tables."
+    rakip, dede = "the opponent, a man in his 50s with a bow tie, wearing a black suit", "the grandfather, an old man with a cane, wearing a brown sweater"
+    film = cizilir(f"{bas} Second character: {rakip}. Third character: {dede}. The opponent rubs his chin. The grandfather holds his cane with both hands. Medium shot, static. ||| "
+                   f"{bas} Second character: {rakip}. He moves his chess queen. She looks at him. Medium shot, static.").split(" ||| ")
+    assert "The grandfather moves" not in film[1] and "character: the grandfather" not in film[1]

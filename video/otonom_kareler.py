@@ -884,7 +884,7 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
 
 
 _SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|(?:it|he|she|they|this|that|the\s+[\w-]+|nothing|time|someone|something)\s+(?:had|has|have)\s+[^.,;!?|]+|"
-                    r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+)(?=[.,;!?])", re.I)
+                    r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+|(?:against|to|toward|on(?!\s+a\s+sled\b)|under|beside|behind|from|in|by)\s+(?:an?|another|some|someone|somebody|the|his|her)\b[^.,;!?|]*)(?=[.,;!?])", re.I)
 # "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede
 # verilen nefes inen omuzdur. Eline, cama, ateşe üfleyen, duman çıkaran ve hayvan olduğu gibi kalır.
 _VERILEN_NEFES = re.compile(r"\b(?:(?P<e>exhal(?:es|ing)|breath(?:es|ing)\s+out)(?:\s+(?:(?:a|an|one|his|her)\s+)?(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?|air)\b|(?:\s+\w+ly\b){0,2}(?:\s+(?:in|with)\s+relief\b)?)|"
@@ -902,8 +902,14 @@ def _omzu_iner(c: str) -> str:
     return re.sub(r"\b(lower(?:s|ing)\s+(?:his|her)\s+shoulders),?\s+(?:and\s+)?(?:(?:his|her|the)\s+)?shoulders\s+(?:(?:finally|slowly|visibly)\s+)?(?:sink|drop|sag|slump|fall|loosen|relax|lower)(?:s|ing|ping|ging)?\b(?!\s+(?:against|onto|into))", r"\1", c, flags=re.I)
 
 
+# "He lifts the lid, and his breath clouds over a dozen wrinkled beans. He picks one up" (buzdaki tohum kasası, 217. tur): buhar atılınca altındaki fasulyeler de gidiyor, "one" karşılıksız kalıyordu
+_NEFESIN_ALTI = re.compile(r"\b(his|her)\s+(?:[\w-]+\s+)?breath\s+(?:clouds|fogs|steams|plumes|mists|puffs|smokes)\s+over\s+(?=(?:an?|the|two|three|four|five|six|some)\s+(?!(?:[\w-]+\s+){0,2}?(?:air|snow|ice|water|street|city|town|roofs?|ground|road|"
+                           r"crowd|field|lake|river|sea|scarf|collar|shoulders?|glass|window|pane)\b))", re.I)
+
+
 def dumansiz(metin: str) -> str:
     """Kare metninden nefesin buharını çıkarır."""
+    metin = _NEFESIN_ALTI.sub(lambda m: f"{'he' if m[1].lower() == 'his' else 'she'} leans over ", metin)
     if _VERILEN_NEFES.search(metin):
         metin = " ".join(map(_omzu_iner, _cumleler(metin)))
     if not re.search(r"\bbreath(?:s|ing)?\b", metin, re.I):

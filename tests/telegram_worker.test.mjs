@@ -892,7 +892,7 @@ test("Video Motoru durumu nabızdan okunur, yeni podda yalnız 8080 açılır", 
   const y = kur({ kv: { uret_kuyruk: JSON.stringify([{ id: "a", konu: "x" }]) } });
   await y.dokun("/uret_baslat");
   const istek = y.kayit.runpod.find((g) => g.islem === "ac").govde;
-  assert.deepEqual([istek.ports, istek.gpu, istek.dataCenterIds, istek.mounts.network], [["8080/http"], { id: "NVIDIA H100 80GB HBM3", count: 1 }, ["CA-MTL-1"], [{ volumeId: "esp5gmxb9r", path: "/workspace" }]]);
+  assert.deepEqual([istek.ports, istek.gpu, istek.dataCenterIds, istek.mounts.network], [["8080/http"], { id: "NVIDIA H100 80GB HBM3", count: 1 }, ["CA-MTL-1"], [{ volumeId: "n3ylkcqfn2", path: "/workspace" }]]);
   assert.deepEqual([istek.env.RUNPOD_API_KEY, istek.env.MERT_GPU_HOURLY_USD], ["K", "4.39"]); // videonun tutarını pod bu ücretle hesaplar
   assert.ok(!("GROQ_API_KEY" in istek.env) && !y.kayit.runpod.some((g) => g.islem === "eski"));
 });
@@ -1002,7 +1002,7 @@ test("zaten kapalı podu kapatmak hata sayılmaz, silme boş yanıtla da başar�
   await b.dokun("/sil_pod p1");
   assert.match(b.son().text, /Pod silindi/);
   await b.dokun("/depolama");
-  assert.match(b.son().text, /600 GB @ CA-MTL-1[\s\S]*mert-engine: container 40 GB/);
+  assert.match(b.son().text, /400 GB @ CA-MTL-1[\s\S]*mert-engine: container 40 GB/);
   await b.dokun("/gpulist");
   assert.match(b.son().text, /H100 SXM \(80 GB\): \$4\.39/);
   assert.doesNotMatch(b.son().text, /A40/);

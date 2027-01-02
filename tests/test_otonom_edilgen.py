@@ -72,7 +72,7 @@ def test_kimin_eli_oldugu_yazilan_edilgen():
     son = _sahneler(GEMI_USTASI, [USTANIN_KIZI], "The daughter steadies the far end of the plank. He swings the axe.",
                     "The axe head buries itself in the sand a hand's breadth from her boots. She freezes. Her father drops the handle and rushes to her.",
                     "A new wedge is hammered into the handle by her small, determined fists while he holds the blade steady. The daughter laughs.")
-    assert USTANIN_KIZI in son[1] and "The shipbuilder drops the handle" in son[1] and "just a few centimeters from her boots" in son[1]
+    assert USTANIN_KIZI in son[1] and "The shipbuilder drops the handle" in son[1] and "just a few centimeters from the daughter's boots" in son[1]
     assert "The daughter hammers a new wedge into the handle while he holds" in son[2]
     assert _insan(GEMI_USTASI) == 1
 
@@ -396,6 +396,7 @@ def test_farenin_yirtik_paltosu_post_degildir():
     ("He throws his head back and laughs like a little boy.", "He throws his head back and laughs."), ("She sleeps like a baby while the rain falls.", "She sleeps while the rain falls."),
     ("They giggle like children, covered in dust.", "They giggle, covered in dust."), ("He looks like a king.", "He looks like a king."), ("She is dressed like a boy.", "She is dressed like a boy."),
     ("He raises the broom like a sword.", "He raises the broom like a sword."), ("It cries like a child's toy.", "It cries."),
+    ("He turns across the tiles, his cheek tilted as if against another cheek.", "He turns across the tiles, his cheek tilted."),
 ])
 def test_kisiye_benzetme_kisiyi_degistirmez(once, sonra):
     assert k.benzetmesiz(once) == sonra
@@ -1123,7 +1124,7 @@ def test_olmayan_kisinin_esyasi_ve_film_boyunca_ustunde_olan_onluk():
     assert "He has tied a flowered apron over his cardigan." in son[0] and all("wearing a flowered apron, a brown cardigan" in s for s in son)
     assert any(s[0] == "kisi" for s in d.sahne_sorulari(dede, "He has tied a flowered apron over his cardigan. Medium wide shot, side view, whole in the frame."))
     karisi = "the wife, a small woman of about seventy with grey curls, wearing a blue dress and black shoes."
-    assert "her flowered apron" in _iki_sahne(dede, [karisi], "He has tied her flowered apron over his cardigan. The wife laughs.", "He cracks an egg. The wife claps.")[0]
+    assert "the wife's flowered apron" in _iki_sahne(dede, [karisi], "He has tied her flowered apron over his cardigan. The wife laughs.", "He cracks an egg. The wife claps.")[0]
     assert "wearing a brown cardigan" in _iki_sahne(dede, [], "He has tied a flowered apron over his cardigan. He unties it again.", "He cracks an egg.")[1]          # sonraki sahnede yok
     assert "her blue dress" in _iki_sahne(dede, [], "He folds her blue dress. She waves from the garden gate.", "He closes the drawer.")[0]
 
@@ -1543,7 +1544,11 @@ def test_eli_ele_ip_indiren_kisi_sorusunu_dusurmez():
 @pytest.mark.parametrize("olay, olan", [
     ("A child's mitten waves from the last carriage.", "A child waves a mitten from the last carriage."),
     ("The old man's hand waves from behind the door.", "The old man waves one hand from behind the door."),
-    ("He jumps. The rails begin to sing.", "He jumps. The rails tremble.")])
+    ("He jumps. The rails begin to sing.", "He jumps. The rails tremble."),
+    ("Below, the miller's clogs climb the ladder.", "Below, the miller climbs the ladder."),
+    ("The miller's boots are wet.", "The miller's boots are wet."),
+    ("The neck snaps, and the glass bursts on the table.", "The thin glass neck snaps, and the glass bursts on the table."),
+])
 def test_tek_basina_sallanan_eldiven_ve_sarki_soyleyen_ray(olay, olan):
     """Dağ istasyonu (215. tur): havada sahipsiz bir eldiven, şarkı söyleyen ray çizilemez."""
     bas = "A man in his twenties, skinny, brown skin, neat black mustache, wearing a railway uniform with brass buttons and a peaked cap. A tiny mountain station, a wooden bench on the left, snow piled along the track."
