@@ -21,6 +21,19 @@ export const PLATFORMLAR = {
   telegram: { ad: "Telegram", simge: "📢", sinir: 1000 }, // video altına en çok 1024 harf
 };
 
+/**
+ * Kapanmış eski iş tek satır yazı olarak saklanır: günde altı videoda ayda yüzlerce iş birikir, nesne olarak her okunuşları yarım milisaniye
+ * sürüp botun 10 ms'lik işlemci hakkını bitirirdi. Başta kapandığı an durur; bağlantıda | geçebilir, o yüzden sondadır.
+ */
+const IS_ALANLARI = ["son", "id", "durum", "ts", "bitti", "suskun", "dolu", "gonderi", "link"];
+export const isPaketle = (i) => IS_ALANLARI.map((a) => (i[a] === true ? 1 : i[a] || "")).join("|");
+export function isPaketiAc(x) {
+  if (typeof x !== "string") return x;
+  const [son, id, durum, ts, bitti, suskun, dolu, gonderi, ...link] = x.split("|");
+  const nokta = id.lastIndexOf(".");
+  return { id, v: id.slice(0, nokta), h: id.slice(nokta + 1), durum, ts: Number(ts), son: Number(son), bitti: Number(bitti) || undefined, suskun: Boolean(suskun) || undefined, dolu: Boolean(dolu) || undefined, gonderi: gonderi || undefined, link: link.join("|") || undefined };
+}
+
 /** Videonun Türkçeden başka çıkabildiği diller (dil.js, video/otonom_dil.py). beyan: [gerçekçi video, animasyon] için yapay zekâ cümlesi, izle: Telegram kanalındaki düğme. */
 export const SURUMLER = {
   en: { ad: "İngilizce", yone: "İngilizceye", bayrak: "🇬🇧", asil: "English", beyan: ["This video was made with AI.", "This animation was made with AI."], etiket: "aigenerated", izle: "▶️ Watch on YouTube" },
