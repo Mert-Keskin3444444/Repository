@@ -393,6 +393,27 @@ def test_kadraja_giren_cekim_aleti(monkeypatch, puan, metin, kusur):
     assert not d._alet_girdi(_klip(24), metin) and len(sorulan) == (1 if puan else 0)
 
 
+@pytest.mark.parametrize("puan,metin,soru,kusur", [
+    ([.95, .95, .02, .02], "He runs, gentle push-in, his face turned up, the repaired kite whole in the sky above him.", "a kite", True),     # ek0jwjvo'nun son klibi
+    ([.95, .95, .9, .9], "He waits, him and the dog both whole in the frame.", "a dog", False),
+    ([.95, .95, .02, .8], "He waits, him and the dog both whole in the frame.", "a dog", False),          # tek karede bulunamayan şey yitmiş sayılmaz
+    ([.3, .2, .02, .02], "He holds its rope, the eagle whole in the frame.", "an eagle", False),          # baştan görünmüyordu
+    (None, "He waits, him and the old man both whole in the frame.", None, False),                        # kişiye yüzünden bakılır
+    (None, "They wait, all of them whole in the frame.", None, False),
+    (None, "He flies the kite.", None, False),
+])
+def test_butun_kalacak_sey_kadrajdan_cikarsa_yakalanir(monkeypatch, puan, metin, soru, kusur):
+    import otonom_klip_goz as goz
+    sorulan = []
+    monkeypatch.setenv("MERT_ANA_PYTHON", sys.executable)
+    monkeypatch.delenv("MERT_KLIP_GOZ", raising=False)
+    monkeypatch.setattr(goz._GOZ, "kapali", False)
+    monkeypatch.setattr(goz._GOZ, "sor", lambda kareler, s: (sorulan.extend(s), [puan])[1])
+    assert d._yitti(_klip(24), metin) is kusur and sorulan == ([f"Can you see {soru} in this image?"] if soru else [])
+    y = d.bakisli_metin(metin)
+    assert "push-in" not in y and ("same distance" in y) == ("push-in" in metin)
+
+
 _YER = "The place never changes: same. A man. Second character: the dog, a Labrador. Third character: her aunt, old."
 
 

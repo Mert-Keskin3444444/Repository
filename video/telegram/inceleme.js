@@ -99,13 +99,17 @@ export const KUSURLAR = {
   ten: { ad: "ten oyuncak gibi duruyor" },
   renk: { ad: "renkler patlıyor" },
   atlama: { ad: "sahnenin ortasında görüntü atlıyor" },
+  yiten: {
+    ad: "bütün görünmesi gereken şey kadrajdan çıkıyor",
+    en: "the object or animal the scene is about is in the first frame but has left the picture in the last frame",
+  },
   alet: {
     ad: "karede film çekim aleti görünüyor",
     en: "filming equipment such as a camera tripod, a light stand or a boom microphone is visible although the narration is not about filming",
   },
 };
 // Kusurun nottan götürdüğü: hikâyeyi bozan ve gözü tırmalayan çok, yalnız süsü bozan az.
-const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, ten: 12, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, karisan: 8, uzak: 4, esya: 8, eylem: 7, kadraj: 10, alet: 9, bakis: 7, ayni_kadraj: 6, yazi: 5, donen: 4 };
+const AGIRLIK = { yuz: 16, atlama: 14, gorunum: 13, ten: 12, el: 12, renk: 12, soz_uyusmuyor: 12, fazla_kisi: 10, karanlik: 9, donuk: 9, karisan: 8, uzak: 4, esya: 8, eylem: 7, kadraj: 10, alet: 9, yiten: 9, bakis: 7, ayni_kadraj: 6, yazi: 5, donen: 4 };
 const IKINCI_GOZ = new Set(["el", "yuz"]); // görsel modelin bunlardaki sözü kesin sayılmaz
 
 // Poddaki denetçinin adları (video/otonom_denetci.py) ve üretim notlarının sözleri (otonom_uretim.py, otonom_klip_denetimi.py)
@@ -115,7 +119,7 @@ export const DENETCI = {
   cins: "gorunum", cocuk: "gorunum", cikan: "gorunum", ters: "karisan", yuz: "gorunum", goz: "gorunum", tur: "gorunum", bas: "gorunum",
   bacak: "gorunum", bassiz: "gorunum", ten: "ten", itis: "eylem",
 };
-const NOTLAR = [[/kameraya dön/, "donen"], [/başı kadrajdan çık/, "kadraj"], [/başka bir şeye dönüş/, "esya"], [/bırakıp kameraya bak/, "bakis"], [/çekim aleti giriyor/, "alet"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"],
+const NOTLAR = [[/kameraya dön/, "donen"], [/başı kadrajdan çık/, "kadraj"], [/başka bir şeye dönüş/, "esya"], [/bırakıp kameraya bak/, "bakis"], [/çekim aleti giriyor/, "alet"], [/gereken şey kadrajdan çık/, "yiten"], [/hiç kıpırdamıyor/, "donuk"], [/renkler patlıyor/, "renk"], [/başka görüntüye atlıyor/, "atlama"],
   [/uydurma yazı.* silinemedi/, "yazi"]]; // otonom_yazi.py: silme tutmadı; not sahnesini söylemez
 
 const oku = async (o) => ({ videolar: [], dersler: {}, tutan: {}, ...(await o.a.kvGet(o.env, "inceleme", null, "json")) });

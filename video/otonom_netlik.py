@@ -186,9 +186,12 @@ _AYAGI_ACIK = re.compile(r"\b(?:bare(?:foot\w*| feet|[- ]footed| foot| toes)|toe
 _HAYVANIN_HALI = (r"(?:cats?|kittens?|dogs?|pupp(?:y|ies)|bab(?:y|ies)|infants?|newborns?|birds?|eagles?|falcons?|hawks?|owls?|ducks?|ducklings?|swans?|geese|goose|seagulls?|gulls?|penguins?|kingfishers?|pelicans?|"
                   r"fish(?:es)?|whales?|dolphins?|sharks?|turtles?|seals?|otters?|octopus|jellyfish|lions?|cubs?|bears?|foxe?s?|wol(?:f|ves)|tigers?|horses?|foals?|lambs?|sheep|goats?|cows?|cal(?:f|ves)|rabbits?|"
                   r"mouse|mice|squirrels?|hedgehogs?|dragons?|bats?|monkeys?|elephants?|crocodiles?|frogs?|snakes?|submarines?|planes?|city|town|village)")
-_AYAGI_ACMAZ = re.compile(rf"\b(?:meteor\s+showers?|showers?\s+of|(?:flower|river|garden|truck|seed|lake|stream|creek|rose|vegetable|sea|lava)\s?-?beds?|bed\s+of|"
+# "lowers the manuscript into his hands as if it were asleep" (Timbuktu kütüphanesi, 250. tur): benzetmedeki uyku üç kişinin de ayakkabısını sildiriyordu
+_AYAGI_ACMAZ = re.compile(rf"\b(?:as\s+(?:if|though)\s+(?:he|she|it|they)\s+(?:were|was|is|are)\s+(?:\w+ly\s+|only\s+)?(?:asleep|sleeping)|like\s+an?\s+sleeping\s+\w+|meteor\s+showers?|showers?\s+of|(?:flower|river|garden|truck|seed|lake|stream|creek|rose|vegetable|sea|lava)\s?-?beds?|bed\s+of|"
                           rf"{_HAYVANIN_HALI}\s+(?:(?!(?:him|her|them|his|as|while|and|the|an?)\b)[\w-]+\s+){{0,3}}?(?:sleep(?:s|ing)?|asleep|dives?|diving|swim\w*)|"
                           rf"(?:sleeping|swimming|diving)\s+(?:[\w-]+\s+){{0,2}}?{_HAYVANIN_HALI}|"
+                          # "The building yard of a great domed mosque" (Mimar Sinan'ın çırağı, 248. tur): ayakkabı camiye girerken çıkarılır, şantiyede kimsenin ayağında ne olduğu yazmıyordu
+                          r"(?:building|construction)\s+(?:yard|site)\s+of\s+[^.|]{0,40}?\bmosque|mosque\s+(?:under\s+construction|(?:building|construction)\s+site|courtyard|domes?|minarets?|square|gate|wall)|"
                           # "The seal steals the bucket and swims away with it" (1 Ocak): iskeledeki çocuğun ayakkabısı yazılmıyordu
                           rf"{_HAYVANIN_HALI}\s+(?:(?!(?:he|she|they|him|her|them)\b)[\w-]+\s+){{1,7}}?and\s+(?:swims?|dives?|sleeps)|"
                           # "He falls asleep in the armchair" (1 Ocak): ayakkabısıyla uyur, yoksa filmin bütününde ayakkabı yazılmıyordu
@@ -215,6 +218,7 @@ _GIYSIYE_GORE = (
     (re.compile(r"\b(?:track ?suits?|sweat ?(?:pants|suit)|joggers|leggings|hoodie|(?:gym|athletic|basketball|volleyball|tennis|running|track|cycling|cheerleader|sports?)\s+(?:[\w-]+\s+)?(?:shorts|jersey|shirt|kit|uniform|"
                 r"clothes|outfit|top|jacket|wear)|sportswear|activewear|t-?shirts?)\b", re.I), "plain white sneakers"),
     (re.compile(r"\b(?:pa?yjamas|pajamas|nightgown|nightshirt|nightdress|bathrobe|dressing gown)\b", re.I), "plain grey slippers"),
+    (re.compile(r"\b(?:cotton|linen)\s+wraps?\b", re.I), "plain brown leather sandals"),
     (re.compile(r"\b(?:scrubs|nurse['’]?s?\s+uniform)\b", re.I), "plain white sneakers"), (re.compile(r"\b(?:overalls|dungarees|coveralls)\b", re.I), "plain dark brown leather boots"),
     (re.compile(r"\b(?:wedding|bridal|bride['’]?s?)\s+(?:dress|gown)\b", re.I), "plain white shoes"),
     (re.compile(r"\b(?:tuxedo|frock coat|tailcoat|top hat|dinner jacket|(?:evening|ball|cocktail|black|flapper|sequin(?:ed)?|satin)\s+(?:[\w-]+\s+)?(?:dress|gown)|"
@@ -224,14 +228,14 @@ _GIYSIYE_GORE = (
 # "His heavy sandals clicking" (Diyojen provası, 31 Aralık): İskender'in ayağı tarifte yoktu, Diyojen'in çıplak ayağı da kuralı bütün filmde susturuyordu; bir sahnede sandalet,
 # ötekinde çizme çizildi. Tarifteki çıplak ayak yalnız o kişinindir; olayda adı geçen ayakkabı tarife yazılır, İlk Çağ'da sandalet giyilir.
 _OLAYDAKI_AYAK = re.compile(r"\b(?:his|her)\s+(?:(?!(?:and|or|hands?)\b)[\w'’-]+\s+){0,3}?(boots|shoes|sandals)\b", re.I)
-_ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athens|mesopotamia\w*|persia\w*)|roman\s+(?:legion\w*|soldiers?|empire|forum|villa)|gladiators?|"
+_ILK_CAG = re.compile(r"\b(?:ancient\s+(?:gree(?:k|ce)|rom(?:e|an)|egypt\w*|athens|mesopotamia\w*|persia\w*)|roman\s+(?:legion\w*|soldiers?|empire|forum|villa|aqueducts?|fort(?:ress)?|galleys?|senators?|emperors?|centurions?|slaves?|circus|army|camp|engineers?|masons?)|gladiators?|"
                      r"pharaohs?|sumerian?s?|babylon\w*|assyrian?s?|hittites?|phoenician?s?|minoan|mayan?|aztecs?|incas?|carthag\w+|spartans?|ancient\s+(?:city|temple|market|palace|arena|library|harbou?r)|"
                      r"biblical|pyramid\s+(?:building|construction)\s+site|building\s+(?:of\s+)?the\s+(?:great\s+)?pyramid|egyptian\s+(?:queen|king|princess|prince|priest\w*|scribe|slave|general|soldier))\b", re.I)
 
 
 _CIPLAK = r"(?:bare\s*foot(?:ed)?(?=\s*(?:[.,;!|]|$)|\s+(?:in|on|onto|across|through|over|along|down|up|into|toward|towards|to|and|as|while|with|at|around|from|beside|by|for|under)\b)|(?:bare|bleeding)\s+(?:feet|toes)\b)"
 # Altında ne olduğunu söylemeyen ama giyinik olduğunu gösteren sözler: yalnız ayakkabı kuralı bakar
-_GIYINIK = re.compile(r"\b(?:apron|clothes|rags|garments|attire|breastplate|cuirass|cloth|loincloth|shawl|poncho)\b", re.I)
+_GIYINIK = re.compile(r"\b(?:(?:cotton|linen|wool(?:len|en)?|silk)\s+wraps?|apron|clothes|rags|garments|attire|breastplate|cuirass|cloth|loincloth|shawl|poncho)\b", re.I)
 # "The mother lies in bed and coughs" (veba hekimi, uydurma film, 1 Ocak): yatakta yatan yan kişi, hekimin ve çırağının ayakkabısını da sildiriyordu
 _YATAKTAKI = re.compile(r"\bthe\s+((?:[\w-]+\s+)?[\w-]+)\s+(?:\w+ly\s+)?(?:lies|lying|sleeps|sits|rests|is|wakes|dies|coughs|trembles)\s+(?:\w+\s+){0,2}?(?:up\s+)?(?:in|on)\s+(?:the|an?|his|her)?\s*(?:[\w-]+\s+)?(?:bed|mattress)\b", re.I)
 _YALIN_KIM = re.compile(rf"\b(?:(he|she|his|her)|the\s+([a-z][\w-]*)(?:['’]s)?)\b(?=(?:(?!\b(?:he|she|his|her|the\s+[a-z][\w-]*)\b)[^.!?|]){{0,60}}?\b{_CIPLAK})", re.I)
@@ -276,6 +280,7 @@ def yalinayak(metin: str) -> str:
     return _TARIF_CUMLESI.sub(yaz, metin)
 
 
+_YERLI_KAMPI = re.compile(r"\b(?:tipis?|te?epees?|wigwams?|great\s+plains|plains\s+(?:camp|village|tribe)|lakota|cheyenne|comanche|apache|sioux|blackfoot|pawnee|iroquois|navajo|cherokee)\b", re.I)
 _BOYDAN = re.compile(r"\b(?:\w*(?:coat|cloak)|chainmail|tabard|nightgown|nightshirt|nightdress|pa?yjamas|pajamas|bathrobe)\b", re.I)
 
 
@@ -333,6 +338,8 @@ def ayakkabili(metin: str) -> str:
     if esya:
         tur = "shoes" if esya[1].lower() == "boot" else "boots"
 
+    yerli = _YERLI_KAMPI.search(metin) and not _YENI_SOZ.search(metin) and not olayda
+
     def yaz(m: re.Match) -> str:
         c = m[0]
         if yatan and (adi := re.match(r"\W*(?:Second|Third)\s+character:\s+(?:the|his|her)\s+([^,.]+),", c, re.I)) and adi[1].split()[-1].lower() in yatan:
@@ -340,6 +347,10 @@ def ayakkabili(metin: str) -> str:
         # "Wearing white scrubs", "wearing chainmail under a blue tabard" (1 Ocak): tanımlıksız başlayan giysi
         giyer = re.search(r"\bwearing\s+(?=(?:an?|plain (?:dark(?: grey)?|black) trousers)\b|(?:[\w-]+\s+){0,3}?(?:scrubs|overalls|dungarees|coveralls|fatigues|jeans|trousers|chainmail|(?:leather|hide|padded|scale|"
                           r"lamellar)\s+armou?r|goggles|glasses|spectacles|gloves|robes|shorts|leggings|clothes|rags|garments|attire)\b)", c)
+        # "A Plains camp in 1870 has painted tipis" (bozkır kampı, 248. tur): deri gömlekli çocuğa beyaz spor ayakkabısı, ninesine bugünün deri ayakkabısı yazılıyordu
+        if yerli and giyer and not _AYAKTA_VAR.search(c) and not _INSAN_DEGIL.search(c[:giyer.start()]):
+            alti = "fringed deerskin leggings, " if re.match(r"an?\s+(?:[\w-]+\s+){0,3}?blanket\b", c[giyer.end():], re.I) and not _ALTI_VAR.search(c, giyer.end()) else ""
+            return f"{c[:giyer.end()]}soft tan deerskin moccasins, {alti}{c[giyer.end():]}"
         # "a golden crown, a velvet robe and white tights", "a white linen kilt and a gold collar" (uydurma filmler, 1 Ocak): çocuk kralın ve firavunun kâtibinin ayağında ne olduğu yazmıyordu
         if giyer and re.search(r"\bkilt\b", c[giyer.end():], re.I) and not _AYAKTA_VAR.search(re.sub(r"\bkilt\b", " ", c, flags=re.I)) and not _INSAN_DEGIL.search(c[:giyer.start()]):
             iskoc = tur != "sandals" and re.search(r"tartan|plaid|wool|scot|highland|bagpipe|piper|celtic", metin, re.I)
@@ -358,7 +369,7 @@ def ayakkabili(metin: str) -> str:
             return c            # "a long grey trench coat" pantolonu örter, ayakkabıyı örtmez (1 Ocak)
         if not karli and not tur and re.search(r"\bbride\b(?!['’])", c[:giyer.start()], re.I) and re.search(r"\b(?:white|ivory|cream)\s+(?:[\w-]+\s+){0,2}?(?:dress|gown)\b", c[giyer.end():], re.I):
             return f"{c[:giyer.end()]}plain white shoes, {c[giyer.end():]}"
-        if not tur and re.search(r"\b(?:desert|(?:sand\s+)?dunes|oasis|bedouin|caravans?)\b", metin, re.I) and re.search(
+        if not tur and re.search(r"\b(?:desert|(?:sand\s+)?dunes|oasis|bedouin|caravans?|sahara\w*|timbuktu)\b", metin, re.I) and re.search(
                 r"\b(?:robes?|tunic|turban|head(?:scarf|cloth|dress)|keffiyeh|thobe|djellaba|kaftan|caftan)\b", c[giyer.end():], re.I) and not re.search(r"\bboots\b", c, re.I):
             return f"{c[:giyer.end()]}plain brown leather sandals, {c[giyer.end():]}"          # çöldeki cüppeli babaya kapalı ayakkabı yazılıyordu (1 Ocak)
         if bale and not tur and not karli and (re.search(r"\b(?:dancer|ballerina|student|pupil|prodigy)\b", c[:giyer.start()], re.I) or re.search(r"\b(?:leggings|tights|leotard|tutu)\b", c[giyer.end():], re.I)):
@@ -377,13 +388,60 @@ def ayakkabili(metin: str) -> str:
     return re.sub(r"(?:[^.!?|]|\.(?=\d))+", yaz, metin)
 
 
+# Eski çağın giysisi bugünün giysisi gibi çiziliyordu (Z-Image portreleri, 2 Ocak): yün cüppe bornoz, "gray wool tunic" düğmeli ve cepli ceket, "plain brown leather shoes" bağcıklı ayakkabı oldu.
+# Doğru çizilen yazılışlar: başlıklı keşiş cüppesi, baştan geçirilen bol gömlek, yumuşak düz deri terlik.
+_ESKI_YIL = re.compile(r"\bin\s+(?:the\s+year\s+)?(\d{3,4}|\d{1,2}(?=\s+(?:AD|BC|CE|BCE)\b))(\s+BCE?)?\b(?:\s+(?:AD|CE))?(?=\s*(?:[,.;|]|$)|\s+(?:has|have|with|is)\b)")
+_ESKI_SOZ = re.compile(r"\b(?:medieval|middle\s+ages|vikings?|byzantin\w*|crusaders?|feudal|seljuk|renaissance|(?:[5-9]|1[0-6])th[- ]century|(?:fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|"
+                       r"fifteenth|sixteenth)[- ]century)\b|\b(?-i:Ottoman)\b", re.I)
+_YENI_SOZ = re.compile(r"\b(?:museum|archaeolog\w*|historians?|tourists?|re-?enact\w*|festival|parade|\w*phone|cars?|truck|theat(?:er|re)|rehearsal|film\s+set|jeans|t-?shirt|hoodie|sneakers|photographers?|laptop|robots?)\b", re.I)
+_DOGU_KESISI = re.compile(r"\b(?:buddh\w*|tibet\w*|zen|shaolin|pagoda|himalaya\w*|nepal\w*|japan\w*|chin(?:a|ese)|thai\w*|burm\w*|korea\w*|lamas?|saffron|prayer\s+flags?|straw\s+sandals)\b|\b(?:orange|maroon|dark\s+red|ochre)\s+robes?\b", re.I)
+
+
+def _eski_cag_mi(metin: str) -> bool:
+    """Film 1700'den önce mi geçiyor? "A Viking shipyard in 890 has ..." evet, müzedeki miğferi bulan çocuğun filmi hayır."""
+    yillar = [0 if mo else int(yil) for yil, mo in _ESKI_YIL.findall(metin)]
+    if _YENI_SOZ.search(metin) or yillar:
+        return bool(yillar) and max(yillar) < 1700 and not _YENI_SOZ.search(metin)
+    # "Worn stone streets of an ancient city", "Narrow alleys of a medieval town" bugün de gezilir: ceketli gezgin varsa eski çağ değildir; Maya bir kız adı da olabilir
+    sade = re.sub(r"\bancient\s+(?:city|temple|market|palace|arena|library|harbou?r)\b|\b(?-i:Maya)\b|\bKey\s+object:[^.|]*", " ", metin, flags=re.I)
+    kisi = re.search(r"(?:^|\|\|\||\bcharacter:)[^.|]*\b(?:knight|squire|minstrel)\b[^.|]*\bwearing\b", sade, re.I)          # kuklacının tahta şövalyesi eski çağ değildir
+    return bool(kisi or _ESKI_SOZ.search(sade) or _ILK_CAG.search(sade)) and not re.search(r"\b(?:zipped|denim|khakis?|sweater|cardigan|backpack|raincoat|parka|shorts|water\s+shoes|(?:canvas|leather|bomber|green|blue|yellow|olive|gr[ae]y|orange)\s+jacket)\b", sade, re.I)
+
+
+def cag_giysisi(metin: str) -> str:
+    """"wearing plain brown leather shoes, a gray wool tunic" -> "wearing soft flat brown leather slippers, a loose gray wool tunic pulled over the head" (yalnız eski çağda)."""
+    eski, dogu = _eski_cag_mi(metin), _DOGU_KESISI.search(metin)
+
+    def tunik(m: re.Match) -> str:
+        return f"a loose {re.sub(r'^loose ', '', m[1])}tunic pulled over the head"
+
+    def yaz(m: re.Match) -> str:
+        c = m[0]
+        giyer = re.search(r"\bwearing\b", c)
+        if not giyer or re.match(r"\W*Key\b", c) or _INSAN_DEGIL.search(c[:giyer.start()]):
+            return c
+        kim, giysi = c[:giyer.end()], c[giyer.end():]
+        if not dogu and re.search(r"\b(?:monk|friar|abbot|novice)\b", kim, re.I) and not _KADINDIR.search(kim) and "wool monk's habit" not in giysi:
+            ip = "" if re.search(r"\b(?:rope|belt|cord)\b", giysi, re.I) else " with a rope belt"
+            giysi = re.sub(r"\b(an?)\s+((?:(?!and\b)[\w-]+\s+){0,4}?)(?:wool\s+)?(?:monk['’]s\s+)?(?:robe|habit)\b", rf"\1 \2wool monk's habit{ip}", giysi, count=1)
+            if "monk's habit" in giysi:
+                giysi = giysi.replace("plain brown leather shoes", "plain brown leather sandals")
+        if eski and not _KADINDIR.search(kim) and re.search(r"\b(?:ancient\s+(?:gree(?:k|ce)|rome|roman|athens)|(?:greek|roman)\s+\w+|athens|sparta\w*)\b", metin, re.I) and not re.search(r"\begypt", metin, re.I):
+            giysi = re.sub(r"\b((?:white|cream|beige|undyed|linen)\s+(?:[\w-]+\s+)?robe)\b(?=\s*(?:,|$|and\b))", r"\1 draped over one shoulder", giysi, flags=re.I)
+        if eski:
+            giysi = re.sub(r"\ban?\s+((?:(?!(?:and|over|under|an?|the|of|leather|hide|fur|padded|hooded|velvet|silk)\b)[\w-]+\s+){0,5}?)tunic\b(?=\s*(?:,|$|and\b))", tunik, giysi)
+            giysi = re.sub(r"\b(?:(?:plain|simple|worn|old|scuffed|sturdy)\s+)*(brown|black|dark\s+brown|tan)\s+leather\s+shoes\b", r"soft flat \1 leather slippers", giysi)
+        return kim + giysi
+    return _TARIF_CUMLESI.sub(yaz, metin)
+
+
 # "Worn leather boots" (21:00 videosu, 31 Aralık): rengi yazmayan çizmenin konçu yeşil, altı kahverengi çizildi, klipte de öyle sürdü. Giysi sıralamasında rengi yazmayan
 # ayakkabıya türünün sade rengi yazılır. Rengi filmin başka yerinde geçen, süslü ya da başka maddeden ayakkabıya dokunulmaz.
 _RENK_SOZU = (r"(?:black|brown|white|gr[ea]y|red|crimson|scarlet|blue|navy|indigo|green|olive|yellow|gold(?:en)?|silver|tan|beige|cream|ivory|khaki|orange|pink|purple|violet|teal|turquoise|maroon|burgundy|"
               r"oxblood|dark|pale|sand\w*|rust(?:y|-\w+)?|copper|bronze|ochre|mustard|charcoal|chestnut|caramel|camel|cognac|amber|russet|tawny|\w+-colou?red|colou?rful|multi-?colou?red)")
 _AYAK_ADI = r"(?:shoes|boots|sandals|slippers|sneakers|trainers|loafers|moccasins|clogs|(?<!mud )(?<!salt )(?<!tidal )flats)"
 _AYAK_MADDESI = (r"(?:leather|(?:seal|deer|sheep)skin|suede|canvas|rubber|felt|"
-                 r"wool(?:len)?|fur|cloth|rope|straw|combat|army|military|police|tactical|riding|motorcycle|work|hiking|walking|running|tennis|rain|ankle|knee-high|lace-up|cowboy|dress)")
+                 r"wool(?:len)?|fur|cloth|rope|straw|papyrus|reed|palm|combat|army|military|police|tactical|riding|motorcycle|work|hiking|walking|running|tennis|rain|ankle|knee-high|lace-up|cowboy|dress)")
 _RENKSIZ_AYAK = re.compile(rf"(?:(?<=,)|\b(?:and|wearing|in|into|with))\s+(?:a\s+pair\s+of\s+)?((?:(?!(?:an?|his|her|its|their|the|and|with|in|over|under|on|of|at|into|to|{_RENK_SOZU}|{_AYAK_MADDESI})\b)[\w'’-]+,?\s+){{0,3}})"
                            rf"((?:{_AYAK_MADDESI}\s+){{0,3}}{_AYAK_ADI})\b(?!\s+(?:of|in|dyed|with|that|made)\b)", re.I)
 _AYAGI_SUSLU = re.compile(r"\b(?:ballet|pointe|glass|crystal|wooden|metal|iron|steel|armou?red|space|magnetic|ski|ice|clown|mismatched|patterned|striped|embroidered|floral|glitter\w*|sequin\w*|matching|bright\w*|"
@@ -407,7 +465,7 @@ def ayak_renkli(metin: str) -> str:
 
 # Yazara verilen renk kuralı tarife geçiyor: "a single teal scarf wraps around his neck, the only color not found in nature". Kare metni bunu giysi sayıp "in a long earth-brown
 # wool coat and the only color not found in nature" yazdı, atkı düştü ve son sahnede inceldi (15:00 videosu, 31 Aralık). Not silinir, boyundaki parça giysilerin arasına girer.
-_RENK_NOTU = re.compile(r"[,;]\s+(?:(?:which|that)\s+is\s+)?(?:his|her|its|their|the)\s+(?:only|sole|single|one)\s+(?:(?:distinct|bright|vivid|bold|unusual|striking|true|strong|real)\s+)*(?:colou?r|hue|shade)\b"
+_RENK_NOTU = re.compile(r"[,;]\s+(?:(?:which|that|the\s+(?:[\w-]+\s+){0,2}?(?P<neyin>[\w-]+))\s+is\s+)?(?:his|her|its|their|the)\s+(?:only|sole|single|one)\s+(?:(?:non-natural|unnatural|artificial|man-made|saturated|distinct|bright|vivid|bold|unusual|striking|true|strong|real)\s+)*(?:colou?r|hue|shade)\b"
                         r"(?:\s+(?:that\s+is\s+|that['’]s\s+)?(?:not\s+(?:found|seen|present)|(?:un)?seen|found|foreign|missing|absent|in|on|of|against)\b[^,.;|]*|\s+is\s+(?:the|an?|his|her|that|from)\b[^,.;|]*)?(?=[,.;|]|$)", re.I)
 _BOYUNDA = re.compile(r"[,;]\s+(?:and\s+)?(an?)\s+(?:(?:single|lone|solitary)\s+)?((?:(?!(?:and|with|of|in|on|from|to|the)\b)[\w-]+,?\s+){0,4}(?:scarf|shawl|bandana|neckerchief|kerchief|necklace|pendant|amulet))\s+"
                       r"(?:(?:is|hangs|sits|rests)\s+)?(?:(?:\w+ly)\s+)?(?:wraps|wrapped|wound|tied|knotted|draped|loops|looped|slung)?\s*(?:\w+ly\s+)?(?:around|at|from|over)\s+(his|her)\s+(neck|shoulders|throat)(?=\s*[,.;|]|$)", re.I)
@@ -432,7 +490,8 @@ def renk_notu(metin: str) -> str:
 
     def yaz(m: re.Match) -> str:
         c = _VURGU.sub(vurgu, m[0]) if re.search(r"\bwearing\b", m[0]) else m[0]
-        c = _RENK_NOTU.sub("", c)
+        # "wearing a teal shirt ...; the shirt is the only non-natural colour in his outfit" (uçurtmasını yamalayan adam, 18:00 videosu, 2 Ocak): adı yeni geçen parça silinmez
+        c = _RENK_NOTU.sub(lambda m, c=c: m[0] if m["neyin"] and not re.search(rf"\b{re.escape(m['neyin'])}\b", c[:m.start()], re.I) else "", c)
         return _BOYUNDA.sub(lambda x: f", {'an' if x[2][0].lower() in 'aeiou' else 'a'} {x[2]} around {x[3]} {x[4]}", c) if re.search(r"\bwearing\b", c) else c
     return _TARIF_CUMLESI.sub(yaz, metin)
 
@@ -1127,7 +1186,7 @@ _GIYSI_ADI = (r"(?:coat|jacket|shirt|t-shirt|tunic|dress|gown|robe|skirt|trouser
               r"apron|vest|waistcoat|sweater|cardigan|hoodie|cloak|cape|blouse|overalls|suit|leggings|breeches|chinos|headscarf|belt)")
 _ESLI = re.compile(r",?\s+(?:and\s+)?(?:(?:paired|teamed|matched|coupled|combined|completed|finished|complemented|worn|along|together)\s+(?:off\s+)?(?:with|by)|plus|as\s+well\s+as)\s+"
                    rf"(?P<ne>(?:(?:an?|his|her|the|some)\s+)?(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
-_KATLI = re.compile(rf"\b(?:layered|worn|thrown|pulled|draped|slipped)\s+over\s+(?=(?:an?|his|her|the)\s+(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
+_KATLI = re.compile(rf"\b(?:layered|worn|thrown|pulled|draped|slipped)\s+over\s+(?!(?:the|his|her)\s+(?:head|shoulders?|hips|ears|eyes)\b)(?=(?:an?|his|her|the)\s+(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
 _ASKILI = re.compile(rf"\bsuspenders\s+holding\s+up\s+(?=(?:(?:an?|his|her|the)\s+)?(?:[\w-]+,?\s+){{0,5}}?{_GIYSI_ADI}\b)", re.I)
 _GIYIMLI = re.compile(r"\b(?:wearing|wears|dressed\s+in)\s+[^.;|]+", re.I)
 
@@ -2825,13 +2884,14 @@ def anilmayan_esya(metin: str) -> str:
             onceki, son_olay, gecti, arada = True, c[i + 1], True, []
             continue
         # "A third leaf has opened, no bigger than a fingernail" (uzay gemisindeki fidan, 2 Ocak): yaprak saksıdakinindir, fidan o sahnede çizilmiyordu
-        if re.fullmatch(r"plant|seedling|sapling|flower|rose|tulip|sunflower|orchid|sprout|cactus|daisy|lily|bonsai", bas) and no and tarif not in c and tarif in sahneler[no - 1] and not re.search(
+        if re.fullmatch(r"plant|seedling|sapling|flower|rose|tulip|sunflower|orchid|sprout|cactus|daisy|lily|bonsai", bas) and no and (tarif in c or tarif in sahneler[no - 1]) and not re.search(
                 rf"\b{re.escape(bas)}\b|\b(?:trees?|bush|forest)\b", " ".join(c[ilk_yer:]), re.I) and (yaprak := next(((k, m) for k in range(i, len(c)) if c[k] not in ortak and (
-                    m := re.search(r"\b(?:an?|the|one|another|its)\s+(?:[a-z]+\s+){0,2}?(?:leaf|bud|petal|sprout|shoot|blossom|stem)\b(?!\s+(?:of|on|in)\b|['’-])", c[k], re.I))), None)):
+                    m := re.search(r"\b(?:an?|the|one|another|its)\s+(?:[a-z]+\s+){0,2}?(?:leaf|bud|petal|sprout|shoot|blossom|stem" + (r"|branch|twig|trunk" if bas in ("bonsai", "sapling") else "") + r")\b(?!\s+(?:of|on|in)\b|['’-])", c[k], re.I))), None)):
             k, m = yaprak
             c[k] = f"{c[k][:m.end()]} of the {ad}{c[k][m.end():]}"
-            c.insert(ilk_yer, tarif)
-            onceki, son_olay, gecti, arada = True, c[k + 1], True, []
+            onceki, son_olay, gecti, arada = True, c[k], True, []
+            if tarif not in c:
+                c.insert(ilk_yer, tarif)
             continue
         if re.search(rf"\b{re.escape(bas)}\b", " ".join(c[ilk_yer:]), re.I):
             arada = []
@@ -3549,6 +3609,11 @@ _KESIN_PARCA = ((r"(?:(?<=\bcloses the )|(?<=\bopens the ))cover", r"book|diary|
                 (r"(?:(?:wedge|carved|wet|fresh)\s+)?(?:marks|wedges|signs)|(?:wet|damp|soft)\s+clay", r"tablet"),
                 # "One side buckles, and the tall neck folds over" (çarktaki ıslak vazo, 210. tur)
                 (r"side(?=\s+(?:buckles|collapses|sags|folds|caves|cracks|slumps)\b)|(?:(?:tall|long|slim|thin)\s+)?neck(?=\s+(?:folds|buckles|snaps|cracks|sags)\b)", r"vase|jar|pot|jug|bottle|bowl|pitcher|cup"),
+                # "stitches the loose cloth back onto the tip of the rib" (şemsiyeci dede), "The wheel spins free ... under the dust on the frame" (bisiklet tamircisi, 248. tur): eşya sahnede hiç anılmıyordu
+                (r"(?:bent\s+|last\s+|broken\s+|loose\s+|first\s+|next\s+)?ribs?", r"umbrella|parasol"),
+                # "She brushes gold along the last crack" (altınla onarılan kâse, 249. tur): kâse o sahnede hiç anılmıyordu
+                (r"(?:(?<=\balong the )|(?<=\binto the )|(?<=\bover the )|(?<=\bfills the )|(?<=\btraces the ))(?:(?:last|long|thin|fine|first|final|deep)\s+)?crack", r"bowl|plate|teapot|cup|pitcher"),
+                (r"(?:front\s+|back\s+|rear\s+)?wheel(?=\s+(?:\w+ly\s+)?(?:spins|turns|wobbles|ticks|clicks|hums|stops)\b)|(?<=\bon the )frame|(?<=\balong the )frame", r"bicycle|bike|tricycle"),
                 (r"runners", r"sled|sledge|sleigh"), (r"handlebars?|pedals", r"bicycle|bike|tricycle|motorcycle|motorbike|scooter|moped"), (r"oarlocks?|rowlocks?|stern|bow(?=\s+of\b)|(?:cracked\s+|broken\s+|heavy\s+|long\s+)?oars?", r"boat|rowboat|skiff|dinghy"),
                 (r"(?:back|front|rear|passenger)\s+seat", r"car|taxi|truck|van|jeep|lorry|convertible|limousine"),
                 (r"keys?|carriage|roller|(?:ink\s+)?ribbon", r"typewriter"), (r"(?:(?:red|rubber|soft)\s+){0,2}teat", r"bottle"), (r"bellows|(?:(?:pearl|top|white|black|sticky)\s+)?buttons?", r"accordion|bandoneon|concertina"),
@@ -4416,6 +4481,18 @@ def kahramanin_takma_adi(metin: str) -> str:
                 if x not in ortak and not _YAN_TARIFI.match(x):
                     c[k] = re.sub(rf"^(?:(?:His|Her|The)\s+(?:{yakini})|{'|'.join(y.capitalize() for y in yakini.split('|'))})\b(?=\s+(?:\w+ly\s+)?[a-z]+s\b)", f"The {ad}", x)
                     c[k] = re.sub(rf"\bthe\s+(?:{yakini})\b", f"the {ad}", c[k])
+    # "The granddaughter steps in front of her grandfather" (Varanasi'li dokumacı, 252. tur): tarifi "An old man" olan kahraman cümlenin içinde başka bir adla anılınca ikinci yaşlı sanılır
+    if _insan(bas) == 1 and (cins := adindan_cinsi(bas)) in ("man", "woman"):
+        for yavru, buyuk in ((t[4:], z[cins == "woman"]) for t in yanlar for y, z in _YAKIN_AKRABA.items() if re.fullmatch(rf"the\s+(?:{y})", t)):
+            from otonom_kim import yasli_adi
+            tam = yasli_adi(bas)
+            onun = "her" if re.search(r"daughter|niece|wife$", yavru) else "his" if re.search(r"son|nephew|husband$", yavru) else "(?:his|her)"
+            if buyuk == "-" or any(re.search(rf"\b(?:{buyuk})\b", t, re.I) for t in yanlar.values()) or re.search(rf"\b(?:an?|another|late|dead)\s+(?:{buyuk})\b", olay, re.I) or re.search(
+                    r"\b(?:photo\w*|picture|portrait|grave|memory|ghost|dream)\b", olay, re.I):
+                continue
+            for c in sahneler:
+                c[:] = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(rf"(?<=[a-z]\s){onun}\s+(?:{buyuk})\b(?!\s+(?:clock|chair|watch|[a-z]+ed)\b)", f"the {tam}", x)
+                        if re.match(rf"(?:The|Her|His)\s+{yavru}\b", x) else x for x in c]
     # "the tramway veteran throws his arms in the air" (emekli vatman, 1 Ocak)
     if _insan(bas) == 1 and re.search(r"\b(?:retired|former|veteran|old|elderly)\b|\bin\s+(?:his|her)\s+(?:\w+\s+)?(?:fifties|sixties|seventies|eighties)\b", bas.split(" wearing ")[0], re.I) and not any(
             re.search(r"\bveteran\b", t, re.I) for t in yanlar.values()) and len(re.findall(r"\bveterans?\b", olay, re.I)) == len(re.findall(r"\bthe\s+(?:[\w-]+\s+)?veteran\b", olay, re.I)) and not any(
@@ -5206,6 +5283,33 @@ def _isi_ortulu(kural, metin: str) -> str:
     return re.sub(rf"\b({bas})_(?=\s)", r"\1", kural(ortulu), flags=re.I) if ortulu != metin else kural(metin)
 
 
+# Tarih tarzının görünüm cümlesi "natural window and fire light": kuyudaki çocuğun taşlarında nedensiz turuncu ışık (dazzpn08), sisli nehirde kayığın ve ıslak kütüklerin üstünde yanan ateş
+# (bvjcs0b9), kitaplığın pencere önünde alev çıkıyordu. Ateşi, mumu olan yerin ışığını yer cümlesi zaten yazar.
+_ATES_ISIGI = re.compile(r"\b(?:natural\s+)?(?:window\s+and\s+fire|fire\s+and\s+window)\s*light\b", re.I)
+_SOGUK_ISIK = re.compile(r"\b(?:overcast|cloudy|(?:gr[ea]y|dark|stormy)\s+(?:sky|clouds|light)|storm\w*|rain(?:y|ing|s)?|moonl\w+|night|midnight|cold\s+(?:[a-z]+\s+)?light|cool\s+(?:[a-z]+\s+)?light|dim\s+daylight|fog(?:gy)?|"
+                         r"snow\w*|blizzard|twilight|blue\s+hour|blue\s+light|green\s+light)\b", re.I)
+_SICAK_ISIK = re.compile(r"\b(?:warm|golden|amber|sunlight|sunny|sunset|sunrise|candle\w*|lamp\w*|lanterns?|fire\w*|hearth|torch\w*|stove|embers|glow\w*)\b", re.I)
+
+
+_ACIKTA = re.compile(r"\b(?:exterior|outdoors?|river(?:bank|side)?|shore|harbou?r|quay|pier|streets?|fields?|forest|road|bridge|sea|beach|valley|meadow|hillside|mountain|square|courtyard)\b", re.I)
+_ATES_YERI = re.compile(r"\b(?:interior|inside|indoors|room|kitchen|hall|workshop|tavern|cabin|hut|campfire|bonfire|fire\s+pit|brazier|torch\w*|forge|furnace|hearth|fireplace|burn\w*|flames?|on\s+fire)\b", re.I)
+
+
+def stil_isigi(metin: str) -> str:
+    """Görünüm cümlesinin ışığı filmin yerindekiyle çelişmesin: kapalı havada "warm natural sunlight", ay ışığında "soft warm light" yazınca kareye nedensiz sıcak ışık giriyordu."""
+    def uslup(m: re.Match) -> str:
+        c = _ATES_ISIGI.sub("soft natural light", m[0])
+        return re.sub(r"\b(?:warm\s+natural\s+sunlight|soft\s+warm\s+light|dynamic\s+natural\s+light|pale\s+hazy\s+sunlight)\b", "soft natural light", c, flags=re.I) if soguk else c
+
+    yer = " ".join(x for x in re.split(r"(?<=[.!?])\s+", metin.split("|||")[0]) if not re.search(r"\bwearing\b|\bcharacter:|\bKey object:|\bReal live-action\b", x, re.I))
+    soguk = _SOGUK_ISIK.search(yer) and not _SICAK_ISIK.search(yer)
+    # "Exterior of a riverbank ... and the soft firelight from a nearby hearth flickers on the wet wood" (bvjcs0b9): görünmeyen ocağın ateşi ıslak kütüklerin üstünde yanıyordu
+    if _ACIKTA.search(yer) and not _ATES_YERI.search(re.sub(r"\bnearby\s+(?:hearth|fireplace|fire)\b", "", metin)):
+        metin = re.sub(r",?\s+(?:and\s+|while\s+|as\s+)?(?:(?:the|an?)\s+)?(?:(?:soft|warm|faint|dim|gentle|distant|orange|flickering)\s+)*(?:firelight|fire\s+glow|glow\s+of\s+a\s+fire)\s+(?:from\s+(?:an?|the)\s+(?:[a-z]+\s+){1,2})?"
+                       r"(?:flickers|glows|dances|falls|plays|spills|glints|shimmers|warms|lights|catches|touches)\b[^,.;|]*(?=[,.;])", "", metin)
+    return re.sub(r"\bReal\s+live-action\b[^.|]*", uslup, metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
@@ -5218,10 +5322,10 @@ def cizilir(metin: str) -> str:
     adı geçmeden binilen ya da onarılan eşya, hareketi aynen yapan, orada olmayan birini anan kişi,
     kayıkta geçen filmin dünyası, bezin üstündeki tüy, tahtanın altında kalan bez, "takes them off" ile çıkarılan çizme, "pedals" diye anılan bisiklet, ağacın altında bekleyen, adı yerine görünüşüyle anılan kişi, yapanı yazılmayan iş, sahibi yazılmayan el."""
     from otonom_edilgen import gecmisteki_kisi, adi_konan, hayaletsiz, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, emeklinin_adi, esya_canlanan, esyadaki_figur, etkene, buyugun_evladi, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kilidin_kapisi, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan, yavrunun_annesi, cizeni_gorunmeyen, ikisi_kadrajda, altindaki_yuz, resmin_icinde
-    from otonom_kim import adsiz_kalan, arada_kalan_zamir, biri_kim, esyanin_devami, ezgiyle_anilan, hangi_kapi, isiyle_anilan_kahraman, kabaran_hamur, yanlis_kafa, dusen_sey, parcasi_kimin, hangisi, olan_kim, pesinden, savrulan_esya, gizlenen, yerinde_anlam, camdaki_cizim, kipirdayan_yigin, testerenin_disi, govdesi_kimin, yaniltan_parca, tekeri_kimin, meydandaki_heykel, beliren_el, birakilan_esya, basta_anilan, boyanan_figur, boyaya_batan, oymanin_basi, dala_baglanan, kutudan_cikan, malzemesiyle_anilan, muzik_kutusunun_disi, iki_elli_is, isten_cikan, duyulan_ses, oteki_eli, bulunan_sey, mozaikteki_yuz, tablodaki_kisi, tam_adiyla, calgisini_yaz, parcanin_sahibi, kulagi_gorunen, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, omzu_kimin, ona_veren, esyasindan_belli, esyayi_ceviren, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, saatin_kolu, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
+    from otonom_kim import adsiz_kalan, arada_kalan_zamir, asil_adiyla, yamanin_butunu, ipi_gergin, ekranin_sahibi, kabi_degisen, kucagindaki, biri_kim, esyanin_devami, ezgiyle_anilan, hangi_kapi, isiyle_anilan_kahraman, kabaran_hamur, yanlis_kafa, dusen_sey, parcasi_kimin, hangisi, olan_kim, pesinden, savrulan_esya, gizlenen, yerinde_anlam, camdaki_cizim, kipirdayan_yigin, testerenin_disi, govdesi_kimin, yaniltan_parca, tekeri_kimin, meydandaki_heykel, beliren_el, birakilan_esya, basta_anilan, boyanan_figur, boyaya_batan, oymanin_basi, dala_baglanan, kutudan_cikan, malzemesiyle_anilan, muzik_kutusunun_disi, iki_elli_is, isten_cikan, duyulan_ses, oteki_eli, bulunan_sey, mozaikteki_yuz, tablodaki_kisi, tam_adiyla, calgisini_yaz, parcanin_sahibi, kulagi_gorunen, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, omzu_kimin, ona_veren, esyasindan_belli, esyayi_ceviren, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, saatin_kolu, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
 
     ham = metin
-    for kural in (hayaletsiz, hangi_kapi, yanlis_kafa, kabaran_hamur, dusen_sey, parcasi_kimin, hangisi, olan_kim, pesinden, savrulan_esya, gizlenen, yerinde_anlam, camdaki_cizim, biri_kim, arada_kalan_zamir, kipirdayan_yigin, tam_adiyla, tablodaki_kisi, meydandaki_heykel, bulunan_sey, birakilan_esya, duyulan_ses, akintidaki, oteki_eli, boyaya_batan, oymanin_basi, isten_cikan, basta_anilan, boyanan_figur, gecmisteki_kisi, parcanin_sahibi, mozaikteki_yuz, beliren_el, kulagi_gorunen, hayvan_ebeveyni, yavrunun_annesi, cizeni_gorunmeyen, altindaki_yuz, resmin_icinde, emeklinin_adi, esyadaki_figur, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
+    for kural in (yamanin_butunu, ipi_gergin, asil_adiyla, ekranin_sahibi, hayaletsiz, hangi_kapi, yanlis_kafa, kabaran_hamur, dusen_sey, parcasi_kimin, hangisi, olan_kim, pesinden, savrulan_esya, gizlenen, yerinde_anlam, camdaki_cizim, biri_kim, arada_kalan_zamir, kipirdayan_yigin, tam_adiyla, tablodaki_kisi, meydandaki_heykel, bulunan_sey, birakilan_esya, duyulan_ses, akintidaki, oteki_eli, boyaya_batan, oymanin_basi, isten_cikan, basta_anilan, boyanan_figur, gecmisteki_kisi, parcanin_sahibi, mozaikteki_yuz, beliren_el, kulagi_gorunen, hayvan_ebeveyni, yavrunun_annesi, cizeni_gorunmeyen, altindaki_yuz, resmin_icinde, emeklinin_adi, esyadaki_figur, hasta_oyuncak, giden_kisi, yalniz_ikisi_kadrajda, olmayanin_esyasi, tarife_yazilan, oyunda_anilan, repligi_sil, basli_sap, parcali_robot, onceki_kopan, evladin_yasi, sonda_takilan, gerceklesmeyen, sozsuz, el_kadar_uzak, etkene, kolun_sahibi, yasca_buyuk, evladin_buyugu, sahibi_gorunen, uzaktan_gorunen, sekli_kim, kardesler, calgisini_yaz, cinsini_yaz, artikelsiz_ikili, takma_adiyla, gelen_hayvan, tanisan, boyali_kalan, turuyle_anilan,
                   lakabiyla, unvaniyla, isiyle_anilan_hayvan, sifatiyla, cocuk_takmasi, parcasiyla_anilan, kahramanin_takma_adi, isiyle_anilan_kahraman, meslegiyle_gelen, kimin_kolu, es_adiyla_gelen, tarifiyle_anilan, yasi_cinsi_tutan, once_gelen, esyasindan_belli, adsiz_kalan, sahnede_kalan, cogulun_esi, kafesteki,
                   cogul_gelen, esyayi_es_adiyla, esya_iziyle, saatin_kolu, iki_elli_is, dala_baglanan, muzik_kutusunun_disi, yaniltan_parca, tekeri_kimin, malzemesiyle_anilan, kutudan_cikan, kilidin_kapisi,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,
@@ -5229,8 +5333,8 @@ def cizilir(metin: str) -> str:
                   adsiz_hayvan, anilmayan_yan, hayvanli_ikili, ucu_birden, ona_veren, kadraji_say, ikisi_kadrajda, onarimi_biten, omzu_kimin, govdesi_kimin, buyugun_evladi, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, kabiyla_anilan, onu_adlandir, esyanin_devami, ezgiyle_anilan, testerenin_disi, tam_adiyla, bisikletli, piyanolu, aynilayan, anan, tam_boy,
                   giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, evcil_tasma, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, yerdeki_is, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
-                  pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, omuzda_tasinan, aletle_isler, masada_calgi, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  kapiyi_iter, ahsap_vinc, kubbeli_cami, yazisiz_kapak, yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde, kalkan_ucak):
+                  pantolonlu, yalinayak, ayakkabili, ayak_renkli, cag_giysisi, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, omuzda_tasinan, aletle_isler, masada_calgi, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
+                  kapiyi_iter, ahsap_vinc, kubbeli_cami, yazisiz_kapak, yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde, kalkan_ucak, kabi_degisen, kucagindaki, stil_isigi):
         metin = adi_konan(ham, metin) if kural is adsiz_hayvan else metin          # adını koyan kuralların hepsi bitti
         metin = _isi_ortulu(kural, metin) if kural in (esyayi_es_adiyla, anilmayan_esya, belirtisiyle, ilk_gorunen, olmayan_esya, esyanin_isi, onu_adlandir) else kural(metin)
     return metin

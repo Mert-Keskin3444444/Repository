@@ -8,7 +8,7 @@
 import { ANA, ciz, dugme, e, gun, kisa, tarih } from "./panel.js";
 
 // Donuk: bu listeler ekrana aynen gider, yerinde değiştiren bir satır yayın saatini bozmadan hata verir.
-export const TAKVIM_SAATLERI = Object.freeze([9, 12, 15, 18, 21]);
+export const TAKVIM_SAATLERI = Object.freeze([9, 12, 15, 18, 21, 23]); // günün altı deneme saatiyle aynı (wrangler.toml): karne 23:00'te çıkanı da sayar
 const VARSAYILAN = Object.freeze([18]);
 const GUN = 86400000;
 const PAY_MS = 30 * 60000; // yeni yüklenen videonun yüksek kalitesi YouTube'da işlensin, Mert de izlemeye vakit bulsun
@@ -177,7 +177,7 @@ async function takvimEkrani(o, { not = "", mod: yeniMod, saatler: yeniSaatler, p
       ...Array.from({ length: Math.ceil(sira.length / 5) }, (_, i) => sira.slice(i * 5, i * 5 + 5).map((p, n) => dugme(`${i * 5 + n + 1}`, `/yt ${p.videoId}`))),
       bekleyen.length ? [dugme(`➕ Bekleyen ${bekleyen.length} Videoyu Takvime Diz`, "/takvim diz")] : null,
       plan.length ? [bosaltTusu()] : null,
-      TAKVIM_SAATLERI.map((s) => dugme(`${saatler.includes(s) ? "✅ " : ""}${saatAdi(s)}`, `/takvim saat ${s}`)),
+      ...[0, 3].map((i) => TAKVIM_SAATLERI.slice(i, i + 3).map((s) => dugme(`${saatler.includes(s) ? "✅ " : ""}${saatAdi(s)}`, `/takvim saat ${s}`))),
       [acik ? dugme("🚀 Yayın Modunu Değiştir", "/yayin_mod") : dugme("🗓 Takvimi Aç", "/takvim ac", "success")],
       [dugme("🔄 Yenile", "/takvim"), ANA],
     ]

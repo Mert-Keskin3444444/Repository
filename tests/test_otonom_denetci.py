@@ -2980,3 +2980,46 @@ def test_arac_aynasi_kisi_sorusunu_dusurmez():
                                          ("A hall full of Vikings.", True), ("A room with a tall mirror.", True)])
 def test_cagin_adi_ve_gokyuzunun_yansimasi_kimseyi_gostermez(yer, yabanci):
     assert d._baskasi(f"A man in his forties, scarred, wearing a mail shirt and boots. {yer}", "") is yabanci
+
+
+def test_yikik_panoda_yuz_yoktur_kisi_sorulari_dusmez():
+    """245. tur: "a collapsed billboard" geçen çatıda filmin bütün kişi soruları düşüyordu; üstünde yüz olabilen panoda yine sorulmaz."""
+    tek = lambda yer: {x[0] for x in d.sahne_sorulari(f"{ADAM}. {yer}", "He climbs onto the ledge. Medium shot.")}
+    assert tek("A flooded rooftop has water tanks on the left, a collapsed billboard on the right.") == tek("A flooded rooftop has water tanks on the left, a metal frame on the right.")
+    assert "kisi" in tek("A flooded rooftop has a collapsed billboard on the right.") and "kisi" not in tek("A busy avenue has a giant billboard on the right.")
+
+
+def test_hayvan_heykeli_insan_sanilmaz():
+    """"holds the cat statue behind his back" (246. tur): "statue" sözü filmin bütün kişi ve el sorularını düşürüyordu; heykel kedinin patisi de yoktur."""
+    kedi = "the cat, a small striped cat statue, carved from alabaster."
+    bas = "A boy of ten, tan skin, shaved head, wearing a white linen kilt. A riverside granary has mudbrick walls on the left."
+    sorular = d.sahne_sorulari(bas, "The boy holds the cat statue behind his back. Medium wide shot.", "", kedi)
+    assert any(t == "kisi" and "exactly one person" in str(s) for t, s, _ in sorular), sorular
+    assert d._biblosuz("The boy holds the cat. The cat statue gleams.", kedi) == "The boy holds the figurine. The figurine gleams."
+    assert d.k._yapma(kedi) and not d.k.canli_hayvan(kedi) and not d.k._yapma("A jade green parrot with a red beak.") and not d.k._yapma("A stone marten with a white throat.")
+    assert not any(t == "kisi" for t, s, _ in d.sahne_sorulari(bas, "The boy stands beside the statue of a king. Medium wide shot.", ""))          # insan heykeli karıştırır
+
+
+def test_ana_gorselde_paltonun_dugme_duzeni_sorulur():
+    """15:00 videosu (2 Ocak): metin tek sıra derken ana görsel çift sıra düğmeli çizildi, palto sahneden sahneye değişti."""
+    bas = "A 28-year-old man, short dark hair, wearing a single-breasted brick red wool coat with a high collar, dark denim trousers. A narrow stone street."
+    soru = ("cikan", d.DUGME, False)
+    assert soru in d.ana_sorulari(bas)
+    onarim = d.onarim_metni(bas, soru)
+    assert "man's single-breasted brick red wool coat" not in onarim and "brick red wool coat: the coat is single-breasted" in onarim and "same face" in onarim
+    assert "man's long grey overcoat: the coat is single-breasted" in d.onarim_metni("An old man, wearing a long single-breasted grey overcoat, black boots. A pier.", soru)
+    assert soru in d.ana_sorulari("An old man, wearing a long single-breasted grey overcoat, black boots. A pier.")
+    # Düğmesi yazılmayan giyside ve yalnız ikinci kişinin paltosunda kahramana sorulmaz
+    assert not any(x[1] == d.DUGME for x in d.ana_sorulari("A man, wearing a yellow raincoat. A harbor.") + d.ana_sorulari("A man, wearing a grey shirt. Second character: the father, a man in a single-breasted navy coat. A harbor."))
+
+
+@pytest.mark.parametrize("olay, yabanci", [("She leans against the doorframe with a hand over her heart.", False), ("She stands still, a hand on her hip.", False), ("She feels a hand on her shoulder.", True), ("A hand reaches in from the dark.", True)])
+def test_kendi_gogsundeki_el_baskasinin_degildir(olay, yabanci):
+    assert d._baskasi(f"A woman of sixty, silver cropped hair, wearing a long burgundy coat. {DUNYA}", olay) is yabanci
+
+
+@pytest.mark.parametrize("olay, yabanci", [("She writes her own name under three others.", False), ("She sits down beside three others.", True), ("She carves a small hand into the last stone.", False),
+                                           ("A small hand reaches for the stone.", True), ("She drags the bronze mirror across the terrace.", False), ("She looks into the mirror.", True)])
+def test_listedeki_ad_oyulan_el_ve_tunc_ayna_baska_kisi_degildir(olay, yabanci):
+    """251. tur: bu sözler kişi sayısı sorusunu bütün sahnede düşürüyordu."""
+    assert d._baskasi(f"A woman of sixty, silver cropped hair, wearing a long burgundy coat. {DUNYA}", olay) is yabanci

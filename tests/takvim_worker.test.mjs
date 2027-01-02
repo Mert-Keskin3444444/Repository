@@ -208,7 +208,7 @@ test("asistan takvimi ancak düğmeye basılınca açar", async () => {
   }
   const b = kur({ ai: [{ is: "yayin_takvimi", deger: "gece 3" }] });
   await b.yaz("her gün gece 3'te yayınlansın");
-  assert.match(b.son().text, /9:00, 12:00, 15:00, 18:00, 21:00/);
+  assert.match(b.son().text, /9:00, 12:00, 15:00, 18:00, 21:00, 23:00/);
 });
 
 test("site takvimi açar, saatlerini değiştirir ve durumda gösterir", async () => {
@@ -371,6 +371,6 @@ test("kusurlu sahnelerin kareleri resim olarak gelir; tanınmayan kusur kodu da 
 test("kapıdan söz eden pod kodları bottaki adlarla karşılanır", () => {
   const pod = readFileSync(new URL("../video/otonom_kalite.py", import.meta.url), "utf8");
   const kodlar = [...pod.matchAll(/^    \("(\w+)", re\.compile/gm), ...pod.match(/KLIP = \{(.+)\}/)[1].matchAll(/"(\w+)": /g)].map((m) => m[1]);
-  assert.equal(kodlar.length, 18);
+  assert.equal(kodlar.length, 19);
   for (const kod of kodlar) assert.doesNotMatch(kusurSozleri([{ kod, sahne: [1] }])[0], /tarifine uymuyor/, kod);
 });

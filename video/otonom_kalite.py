@@ -17,7 +17,7 @@ EK = ".kusur.json"          # videonun yanında durur: yalnız yüklemesi yinele
 AN = .5                     # Mert'in açacağı an, sahnenin ortası (otonom_inceleme.ANLAR)
 
 # Notları yazan yerler: otonom_klip_denetimi.ADLAR, otonom_uretim, otonom_audio, otonom_konusma, otonom_film (test sözlerini oralardan okur)
-KLIP = {"atlama": "başka görüntüye atlıyor", "karanlik": "ekran kararıyor", "renk": "renkler patlıyor", "kadraj": "başı kadrajdan çık", "donen": "kameraya dön", "donuk": "hiç kıpırdamıyor", "esya": "başka bir şeye dönüş", "bakis": "bırakıp kameraya bak", "alet": "çekim aleti giriyor"}
+KLIP = {"atlama": "başka görüntüye atlıyor", "karanlik": "ekran kararıyor", "renk": "renkler patlıyor", "kadraj": "başı kadrajdan çık", "donen": "kameraya dön", "donuk": "hiç kıpırdamıyor", "esya": "başka bir şeye dönüş", "bakis": "bırakıp kameraya bak", "alet": "çekim aleti giriyor", "yiten": "gereken şey kadrajdan çık"}
 VIDEO = (
     ("yuz", re.compile(r"yüzler portre\w+ \w+ \(")),
     ("ana", re.compile(r"ortak ana görsel çizilemedi")),

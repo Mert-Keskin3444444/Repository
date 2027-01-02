@@ -1,7 +1,7 @@
 // Mert'in sözünden ne istediği yapay zekâsız bulunur: kısaltma, harfi eksik yazı, sırası karışık cümle. Belli olmayan söz iş sayılmaz, sorulur.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anlatilanVideo, kavramAdlari, kavramlar, niyetBul, niyetOku, niyetler, yanitOlur, yarimi } from "../video/telegram/niyet.js";
+import { anlatilanVideo, kavramAdlari, kavramlar, niyetBul, niyetOku, niyetler, yalnizSorar, yanitOlur, yarimi } from "../video/telegram/niyet.js";
 
 test("bambaşka söylenen istek botun bildiği düz söze çevrilir", () => {
   const SOZLER = {
@@ -10,11 +10,18 @@ test("bambaşka söylenen istek botun bildiği düz söze çevrilir", () => {
     "müziği kıs": ["müzik sesi çok baskın"], "altyazı büyük olsun": ["altyazılar küçük görünüyo", "yazı okunmuyo"], "anlatıcı hep erkek olsun": ["ses tonunu kalın yap"], "anlatıcının sesini değiştir": ["başka ses dene"], "videolar çok kısa": ["biraz daha uzun olsun videolar"],
     "videolar kaç fps": ["60 fps mi bu videolar"], "günde 1 video yap": ["günde 3 tane çok 1 e düşür"], "her gün saat 9 da yayınla": ["her sabah 9 da at"], "her gün saat 18 da yayınla": ["her akşam 6 da yükle"], "akşam 8 de yayınla": ["akşam 8 e al"],
     "kuyruğu boşalt": ["hepsini iptal et"], "son videoyu sil": ["bu videoyu beğenmedim sil"], "son videoyu yayınla": ["bunu youtubeye at"], "beğenmedim": ["sonu saçma bitmiş", "hareketler robot gibi"], "kişinin yüzü değişiyor": ["kadının yüzü değişiyo sahneler arasında"],
-    "ağız sesle uyuşmuyor": ["ağız sesle uyuşmuyo"], "video başına ne kadar harcıyoruz": ["bi videonun maliyeti ne"], "karne": ["abone artıyo mu", "ortalama ne kadar izliyolar"], "etiketleri değiştir": ["açıklamaya etiket ekle"], "süper olmuş": ["çok iyi iş çıkardın"], "boşver": ["sonra yaparız", "unut gitsin"],
+    "dün kaç video yüklendi": ["dün gece üretim oldu mu"], "pod saatte kaç para": ["şu an kart kaç para yakıyo"], "takvimi göster": ["akşamkini biraz erkene çek", "yarınkini ileri al"], "podu kim açtı": ["kim açtı bu podu"],
+    "yorumları göster": ["altta ne yazıyolar", "trolleri sil"], "kaç kişi beğenmedi": ["dislike var mı"], "etiketleri değiştir": ["açıklama boş kalmış"], "beni rahatsız etme": ["sessize al kendini"], "film yap": ["bi film çek"], yenilikler: ["güncelleme geldi mi", "kaçıncı sürümdesin"],
+    "ağız sesle uyuşmuyor": ["ağız sesle uyuşmuyo", "adam konuşurken ağzı kapalı", "adamın dudağı oynamıyo"], "video başına ne kadar harcıyoruz": ["bi videonun maliyeti ne"], "karne": ["abone artıyo mu", "ortalama ne kadar izliyolar"], "etiketleri değiştir": ["açıklamaya etiket ekle"], "süper olmuş": ["çok iyi iş çıkardın"], "boşver": ["sonra yaparız", "unut gitsin"],
   };
   for (const x of ["ben onaylamadan yayınlama", "bana sormadan yükleme"]) assert.equal(niyetBul(x).kesin, "yayınlamadan önce bana sor", x);
   for (const x of ["adam birden başka adama dönüşüyo", "videodaki adam değişiyor"]) assert.equal(niyetBul(x).kesin, "kişinin yüzü değişiyor", x);
   for (const [soz, l] of Object.entries(SOZLER)) for (const x of l) assert.equal(niyetBul(x).kesin, soz, x);
+});
+
+test("yalnız soran kısa söz emirden ve hikâyeden ayrılır", () => {
+  for (const x of ["daha kaliteli ama ucuz nasıl olur", "altyazı niye kapalı", "müzik neden bu kadar yüksek", "nasıl bi video yapsak"]) assert.ok(yalnizSorar(x), x);
+  for (const x of ["son video nasıl olmuş beğenmedim değiştir", "ormanda kaybolan çocuk neden ağlıyor", "saat kaçta çıksın", "kaç video atalım günde", "videoyu sil"]) assert.ok(!yalnizSorar(x), x);
 });
 
 test("yazıyla yazılan sayı okunur, sayısı olmayan söze boş saatli düğme çıkmaz", () => {
@@ -25,11 +32,11 @@ test("yazıyla yazılan sayı okunur, sayısı olmayan söze boş saatli düğme
 test("yarım yazılan söz tamamlanır; tahminle bulunan ayar, yayın ve silme yapılmaz, sorulur", () => {
   const SOZLER = { "pod açık mı": ["pod hala"], "bakiyem ne kadar": ["bakiy ne", "kaç para kal"], "sırada ne var": ["sırada", "kuyruk", "akşamki", "kaç tane video bekliyo"], "son video kaç izlendi": ["kaç izl", "izlenme"], "ağız sesle uyuşmuyor": ["ses geç"], "altyazı büyük olsun": ["yazı küçü", "yazıları biraz aşağı al"],
     "anlatıcının sesini değiştir": ["ses değiş"], "takvimi göster": ["takvm"], "kapağı değiştir": ["kapağı beğenm", "kapk değişsin"], "videoların kalitesi düşük": ["daha net", "4k yap"], "bana konu öner": ["fikir"], "son video ne durumda": ["yüklendi"],
-    "son video kaç beğeni aldı": ["beğeni kaç"], "otopilot açık mı": ["otopil açık mı", "günde kaç video", "günde kaç video atıyosun"], "bu hafta nasıl geçti": ["bu hafta nasıldı"], "dün nasıl geçti": ["dün nasıl gitti"], "dünkü video kaç izlendi": ["dünki nasıl gitti"], "her gün saat 12 da yayınla": ["her gün öğlen paylaş"], "beğenmedim": ["kamera çok sallanıyo", "kız yamuk yürüyo"], "kendini tamir et": ["kendine bi çeki düzen ver"], "kuyruğu boşalt": ["kuyruğu sil at"], "kodunda hata var mı": ["botun nesi var", "yavaşladın sanki", "kaç hata var"], "sonraki video ne zaman": ["akşamki ne zaman"], "son videonun başlığını değiştir": ["videonun ismini daha çarpıcı yap"] };
+    "son video kaç beğeni aldı": ["beğeni kaç"], "otopilot açık mı": ["otopil açık mı", "günde kaç video", "günde kaç video atıyosun"], "bu hafta nasıl geçti": ["bu hafta nasıldı"], "dün nasıl geçti": ["dün nasıl gitti"], "dünkü video kaç izlendi": ["dünki nasıl gitti"], "her gün saat 12 da yayınla": ["her gün öğlen paylaş"], "beğenmedim": ["kamera çok sallanıyo", "köpek iki tane çıkmış", "arka planda saçma yazılar var", "videonun girişi çok yavaş", "kız yamuk yürüyo"], "kendini tamir et": ["kendine bi çeki düzen ver"], "kuyruğu boşalt": ["kuyruğu sil at"], "kodunda hata var mı": ["botun nesi var", "yavaşladın sanki", "kaç hata var"], "sonraki video ne zaman": ["akşamki ne zaman"], "son videonun başlığını değiştir": ["videonun ismini daha çarpıcı yap"] };
   for (const [soz, l] of Object.entries(SOZLER)) for (const x of l) assert.equal(niyetBul(x).kesin, soz, x);
   for (const [x, soz] of [["cebimde ne kaldı", "bakiyem ne kadar"], ["sıradakini atla", "kuyruğu göster"], ["kuyrukta ne var ne yok", "sırada ne var"]]) assert.equal(niyetBul(x).kesin, soz, x);
   assert.deepEqual(niyetBul("son işi iptal et").adaylar.map((a) => a.soz), ["son videoyu sil"], "yalnız eylemi tutan anlam yakın sayılmaz");
-  for (const [x, soz] of [["devamını çek", "dizi"], ["bi tane daha ekle", "yeni video yap"], ["müz kıs", "müziği kıs"], ["alty kapat", "altyazıyı kapat"], ["müziksiz", "müziği kapat"], ["otop aç", "otopilotu aç"], ["son videyu sil", "son videoyu sil"], ["videyu yayınl", "son videoyu yayınla"]]) {
+  for (const [x, soz] of [["devamını çek", "dizi"], ["bi tane daha ekle", "yeni video yap"], ["son videoya benzer yap", "yeni video yap"], ["müz kıs", "müziği kıs"], ["alty kapat", "altyazıyı kapat"], ["müziksiz", "müziği kapat"], ["otop aç", "otopilotu aç"], ["son videyu sil", "son videoyu sil"], ["videyu yayınl", "son videoyu yayınla"]]) {
     const n = niyetBul(x);
     assert.ok(n.sor && !n.kesin && n.adaylar[0].soz === soz, x);
   }
@@ -37,7 +44,7 @@ test("yarım yazılan söz tamamlanır; tahminle bulunan ayar, yayın ve silme y
 
 test("kendisi Türkçe söz olan ya da uzun cümlede geçen benzer söz yarım sayılmaz", () => {
   for (const x of ["fikra", "kasap", "kartal", "gerilim", "takim", "sinirli", "sal", "siradan"]) assert.equal(yarimi(x), "", x);
-  for (const x of ["bi fıkra anlat", "gpu nedir", "pod tam olarak nedir", "kedi sever misin", "sıra sende", "para lazım", "video izliyorum", "toplam kaç izlenme var", "sıradakini sil", "kuyruktan birini sil"]) assert.equal(niyetBul(x).kesin, "", x);
+  for (const x of ["bi fıkra anlat", "gpu nedir", "korku filmi yap", "film gibi olsun", "onun hakkında video yap", "yaktım seni", "pod tam olarak nedir", "kedi sever misin", "sıra sende", "para lazım", "video izliyorum", "toplam kaç izlenme var", "sıradakini sil", "kuyruktan birini sil"]) assert.equal(niyetBul(x).kesin, "", x);
   assert.equal(kavramlar("dün akşam kasaptan et alırken müz diye bağıran adam").tahmin, 0);
 });
 

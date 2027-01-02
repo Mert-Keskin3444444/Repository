@@ -34,9 +34,9 @@ import { defterim, defterMetni, isDurumu, onarimSozu } from "./onarim.js";
 import { parcala } from "./coklu_soz.js";
 import { devamSorusu, geriAlinacak, geriIsleri, yarimEmir } from "./devam_sozu.js";
 import { saatliSoz, saatliYanit, yapmaYaniti } from "./yapma_sozu.js";
-import { bilemedi, dersMetni, dersOku, duzeltildi, duzeltiyor, esi, esYaz, ogren, ogrendigi } from "./ogren.js";
-import { anlatilanVideo, niyetBul, niyetIsi, niyetIstemi, niyetOku, sorulacak, yanitOlur } from "./niyet.js";
-import { ayarSozu } from "./ayar_sozu.js";
+import { bilemedi, dersMetni, dersOku, duzeltildi, duzeltiyor, esi, esYaz, ogren, ogrendigi, yalnizDuzeltme } from "./ogren.js";
+import { anlatilanVideo, niyetBul, niyetIsi, niyetIstemi, niyetOku, sorulacak, yalnizSorar, yanitOlur } from "./niyet.js";
+import { ayarSozu, gunluVideo } from "./ayar_sozu.js";
 import { dilekle, dilekNotu, dilekSozu } from "./dilek.js";
 import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, konusulanVideo, ONAY_BEKLER, raporIstegi, sozBaglami } from "./is_sozu.js";
 import { selamsiz } from "./selam_sozu.js";
@@ -643,6 +643,8 @@ export const YAZIYLA_BASILAN = new RegExp(
 
 const UZUN_DUZELTME = 160; // harf; kısa düzeltmede asistanın yazdığı zaten her şeyi taşır
 const HIKAYELI = ["fikir_yaz", "video_ekle", "etkilesimli_video", "dizi_baslat", "dizi_bolum", "senaryo_degistir", "yeniden_uret"];
+// Yalnız soran söze ("daha kaliteli ama ucuz nasıl olur") model bunlardan birini çağırırsa iş yapılmaz, düğmesi konur.
+const SORUDA_SOR = /^(?:kuyruk_|ayar$|otopilot|video_ekle$|seri_|dizi_|film_yap$|etkilesimli|zamanla$|yayin_takvimi$|senaryo_degistir$|yeniden_uret$|uretimi_baslat$|yt_duzenle$|ceviri$|fikir_yaz$)/;
 const SAATLI = ["video_ekle", "senaryo_degistir", "yeniden_uret"]; // istenirken söylenen yayın saatini taşıyan işler
 const kimligi = (v) => (v.kimlik ? { kimlik: v.kimlik } : {});
 
@@ -1169,7 +1171,7 @@ async function sor(env, messages, tools, bitis, modeller = MODELLER) {
   const arac = tools ? { tools: tools.map((f) => ({ type: "function", function: f })), tool_choice: "auto" } : {};
   // Yanıt sınırına takılan araç çağrısı yarım kalır: iş kaybolmasın, sıradaki modele geçilir.
   const saglam = (c) => { try { return JSON.parse(c.function?.arguments || "{}"), true; } catch { return false; } };
-  const dolu = (m) => (m?.tool_calls?.length ? m.tool_calls.every(saglam) && { ...m, tool_calls: m.tool_calls.map(isCagrisi) } : String(m?.content || "").trim() && m) || null;
+  const dolu = (m) => (m?.tool_calls?.length ? m.tool_calls.every(saglam) && { ...m, tool_calls: m.tool_calls.map(isCagrisi) } : /^(?!\([^()]*\)\.?$)\S/.test(String(m?.content || "").trim()) && m) || null; // yalnız "(işlem yapılmadı)" gibi bir not yanıt sayılmaz
   for (const [model, reasoning_effort, max_completion_tokens] of modeller) {
     const kalan = bitis - Date.now();
     if (kalan < 1500) return null;
@@ -1555,7 +1557,7 @@ export async function asistanYanitla(o, yazi) {
   const onaylar = [];
   const ekranlar = [];
   const uzunlar = [];
-  let disVeri = false;
+  let disVeri = false, sorar = 0; // sorar: söz yalnız soruysa 1, modele bir kez söylendiyse 2
   let bitti = false;
   let yarimEkran = ""; // düğmesi bulunamayan ekran: Mert boş dönmesin, kendisi görsün
   let uyarilan = ""; // düzeltilmesi istenen yanıt; ikinci yanıt gelmezse elde kalan odur
@@ -1573,7 +1575,7 @@ export async function asistanYanitla(o, yazi) {
   async function yap(islemler) {
     let liste = (Array.isArray(islemler) ? islemler : []).map(isBicimi);
     // Birden çok saat ancak birden çok videoya bağlanır: tek videoda "sabah 6 da uyanan, gece 11 de dönen balıkçı" hikâyenin saatidir.
-    const saatler = liste.filter((v) => [...SAATLI, "zamanla"].includes(v?.is)).length > 1 ? yayinlariOku(metin, yayinOku) : [], yayin = yayinOku(metin) || saatler[0] || 0;
+    const saatler = liste.filter((v) => [...SAATLI, "zamanla"].includes(v?.is)).length > 1 ? yayinlariOku(metin, yayinOku) : [], okunan = yayinOku(metin) || saatler[0], gunlu = okunan ? null : gunluVideo(metin), yayin = okunan || gunlu?.an || 0;
     // Söylenen saat videonun kendi işine yazılır: yanına eklenen zamanlama ya da yayın modu işi fazladır.
     if (yayin && liste.some((v) => SAATLI.includes(v?.is))) liste = liste.filter((v) => v?.is !== "zamanla" && !(v?.is === "ayar" && v.id === "yayin_modu"));
     liste = ekiDuzelt(liste, d, metin);
@@ -1583,13 +1585,17 @@ export async function asistanYanitla(o, yazi) {
     const soruya = (v) => HIKAYELI.includes(v?.is) || (v?.is === "sorun_bildir" && !/sahne|(?:bu|şu|son|o) video/iu.test(metin)) || (bilgi && v?.is === "ekran" && !ekranAcar(v.deger));
     if (sohbetMi && liste.every((v) => v?.is === "ekran")) return ["Ekran açılmadı: Mert ekran istemedi, seninle konuşuyor. İş çağırmadan, sayıları da söyleyerek yazıyla yanıtla."];
     if (soruMu && liste.every(soruya)) return [`Hiçbir iş yapılmadı, kayıt da açılmadı: Mert iş istemedi, soru sordu. İş çağırmadan sorusunu yazıyla yanıtla.${bilgi ? ` Yanıtını önceki tahmininden değil bu bilgiden kur:${bilgi.slice(bilgi.indexOf("\n- "))}` : ""}`];
+    if (sorar === 1 && liste.every((v) => SORUDA_SOR.test(v?.is || ""))) {
+      sorar = 2;
+      return ["Hiçbir iş yapılmadı: Mert iş istemedi, soru sordu. İş çağırmadan sorusunu kısaca yazıyla yanıtla."];
+    }
     const hatalar = [];
     let olan = 0;
     const yazilacak = liste.filter((v) => HIKAYELI.includes(v?.is)).length;
     // Birden çok videoda hangi sözün hangisine ait olduğu belli değildir: yalnız tek videoya Mert'in cümlesi eklenir.
     let yayinSira = 0;
     const saatli = saatler.length > 0 && saatler.length === liste.filter((v) => [...SAATLI, "zamanla"].includes(v?.is)).length; // her videoya kendi saati
-    const ek = { ekleniyor: liste.some((v) => v?.is === "video_ekle"), ...(yazilacak === 1 ? { soz: yayinsiz(metin).trim(), onceki: oncekiSozler(gecmis, basla) } : {}) };
+    const ek = { ekleniyor: liste.some((v) => v?.is === "video_ekle"), ...(yazilacak === 1 ? { soz: (gunlu ? gunlu.soz : yayinsiz(metin)).trim(), onceki: oncekiSozler(gecmis, basla) } : {}) };
     const sahneler = yazilacak === 1 ? yazilanSahne(metin) : 0;
     const sahneGecti = [metin, ...gecmis.slice(-3).map((m) => m.parts?.[0]?.text)].some((x) => /sahne/iu.test(x));
     for (const ham of liste.slice(0, IS_SINIRI)) {
@@ -1632,7 +1638,7 @@ export async function asistanYanitla(o, yazi) {
         satirlar.push(h.metin);
         onaylar.push(h.dugme);
       }
-      else if (h.onay || disVeri) {
+      else if (h.onay || disVeri || (sorar && SORUDA_SOR.test(v.is))) {
         satirlar.push(h.onay ? h.metin : `❔ ${h.metin}`);
         const komut = h.onay && h.komut ? h.komut : `/asistan_yap ${await sakla(o, h.uzun || v)}`;
         onaylar.push({ text: h.onay || `✅ Yap: ${kisa(h.metin, 40)}`, callback_data: komut });
@@ -1713,7 +1719,7 @@ export async function asistanYanitla(o, yazi) {
   const oncekiSoz = () => gecmis.findLast((m) => m.role === "user" && basla - m.ts < 600000)?.parts?.[0]?.text;
   const anlasilmadi = async () => {
     const yanlis = duzeltiyor(metin) ? oncekiSoz() || "" : "", once = yanlis && niyetBul(yanlis), l = (yanlis ? once.adaylar.filter((x) => x.soz !== (esi(ogrendi, yanlis) || once.kesin)) : niyet?.adaylar) || [];
-    if (!l.length && !yanlis) return false;
+    if (!l.length && !yanlis && !yalnizDuzeltme(metin)) return false;
     await ogren(o, yanlis ? { metin, onceki: yanlis } : { metin, neden: "bilemedi" }).catch(() => {});
     if (l.length) await sohbeteYaz(await anlamSor(o, l, yanlis || oz, yanlis ? "Yanlış anlamışım. Bunlardan biri mi?" : l.length > 1 ? "Tam anlayamadım, hangisini istiyorsun?" : "Bunu mu istiyorsun?"));
     else {
@@ -1723,7 +1729,11 @@ export async function asistanYanitla(o, yazi) {
     }
     return true;
   };
+  // "Öyle demedim": yapay zekâ özür dileyip bırakıyordu. Önceki sözün öteki anlamları düğme olur; yakın anlamı yoksa sohbeti gören model yanıtlar.
+  const duzeltilen = taninmadi && yalnizDuzeltme(metin) ? oncekiSoz() : null;
+  if (duzeltilen === undefined || (duzeltilen && niyetBul(duzeltilen).adaylar.length)) return anlasilmadi();
   let sonHata = [];
+  if (!bitti && !env.YETKI && yalnizSorar(metin)) sorar = 1;
   for (let tur = 1; tur <= TUR_SINIRI && !bitti; tur++) {
     const m = await sor(env, messages, tur < TUR_SINIRI ? tools : null, dusunmeSonu, zorMu(tur_) ? ZOR_MODELLER : MODELLER);
     if (!m) {

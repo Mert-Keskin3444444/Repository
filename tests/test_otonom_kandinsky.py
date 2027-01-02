@@ -745,6 +745,39 @@ def test_isi_biten_kisi_cosmosta_isini_izler(tmp_path, olay, kim):
     assert (soz in yeni[0]) == bool(kim) and yeni[0].replace(soz, " Natural motion") == eski[0] and yeni[1] == eski[1]
 
 
+@pytest.mark.parametrize("olay, surer, kim", [
+    ("He climbs the steep stone slope, eyes fixed on the doorway ahead. Three-quarter front tracking shot, following his ascent.", "He keeps climbing", "he"),
+    ("The fox trots through deep snow. Full-body tracking shot, 35mm lens.", "The fox keeps trotting", "the fox"),
+    ("They walk along the beach. Dust falls behind them. Wide shot, tracking beside them.", "They keep walking", "they"),
+    ("He rides his black bicycle down the wet street. Full-body shot, tracking beside him.", "", "he"),
+    # Yol alana yaklaşan kamera da onu izler
+    ("He lifts the repaired kite, running toward the open sky, the wind catching the patch and pulling it upward. Medium wide low-angle shot, gentle push-in, the kite whole in the sky above him.", "He keeps running", "he"),
+    # Yolu biten, yerinde duran ya da izlenmeyen kişi
+    ("He walks along the wall and opens the gate. Full-body tracking shot.", None, ""), ("She runs to him. Full-body tracking shot.", None, ""),
+    ("He runs his fingers over the map. Waist-up tracking shot.", None, ""), ("She climbs onto the roof. Full-body tracking shot.", None, ""),
+    ("The water runs over the stones. Full-body tracking shot.", None, ""), ("He walks along the pier. Wide shot, static camera.", None, "")])
+def test_yol_alan_kisi_cosmosta_sonuna_kadar_yurur(tmp_path, olay, surer, kim):
+    """edlce93w'nin ilk klibi: yokuşu çıkan adam iki adımda durdu, çünkü metin "arkadaki her şey olduğu yerde kalır" ve "hareket bir iki saniyede biter"
+    diyordu. ek0jwjvo'nun son klibi: kamera koşana yaklaşınca uçurtma kadrajdan çıktı (2 Ocak). Kandinsky'nin metni değişmez."""
+    motor = types.SimpleNamespace(SURUM="s1", kamera_basta=lambda m: m)
+    (yeni,), (eski,) = _metinler(tmp_path, [olay], motor=motor), _metinler(tmp_path, [olay])
+    if surer is None:
+        assert yeni == eski and "The place never changes" in yeni
+        return
+    soz = f" {surer} without a pause until the very end, one steady step after another. Natural motion" if surer else " Natural motion"
+    move = "move" if kim == "they" else "moves"
+    assert soz in yeni and ("keep" in yeni) == bool(surer) and "second or two" not in yeni and "stays exactly where it is" not in yeni
+    assert f" The place never changes from start to end, and its background passes by steadily as {kim} {move} forward through it." in yeni and "push-in" not in yeni and "keeps climbing" not in eski and "stays exactly where it is" in eski
+    if "push-in" in olay:
+        assert "low-angle shot, tracking shot, the kite whole in the sky above him." in yeni
+
+
+def test_kameranin_yaklasmasi_varan_kisinin_metninde_de_izlemeye_doner(tmp_path):
+    motor = types.SimpleNamespace(SURUM="s1", kamera_basta=lambda m: m)
+    m, = _metinler(tmp_path, ["She walks along the wall and opens the gate. Medium wide shot, slow push-in."], motor=motor)
+    assert "Medium wide shot, tracking shot." in m and "keeps walking" not in m and "passes by steadily" not in m
+
+
 @pytest.mark.parametrize("sahne, kalan", [
     ("His inky finger slides across the newspaper. Extreme close-up of his finger on the newspaper, 100mm macro lens, static shot.", "his finger stays in view"),
     ("Her hands press and fold the soft dough. Extreme close-up of her hands and the dough, 85mm macro lens, static shot.", "her hands and the dough stay in view"),

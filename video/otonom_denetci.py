@@ -597,6 +597,10 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\bin\s+(?:an?|his|her|its|the\s+same)\s+(?:[\w-]+,?\s+){0,3}voice\b", "aloud", ozel, flags=re.I)
     # "An empty boxing gym, peeling posters" (boksör ile kızı, 2 Ocak): afiş kareye dağ ve gemi resmi diye yazılıyor (tabela_resmi), filmin bütün kişi ve el soruları düşüyordu
     bas, ozel = (k._AFIS.sub("prints", x) for x in (bas, ozel))
+    # "a collapsed billboard on the right" (sel altındaki çatı, 245. tur): yıkık panoda yüz yoktur, filmin bütün kişi soruları düşüyordu
+    bas, ozel = (re.sub(r"\b(?:collapsed|fallen|toppled|blank|empty|bare|rust(?:y|ed)|broken|wrecked)\s+billboards?\b", "metal frame", x, flags=re.I) for x in (bas, ozel))
+    # "holds the cat statue behind his back" (Teb'de tahıl ambarı, 246. tur): heykel hayvandır, insana benzemez; üç kişilik filmin bütün kişi ve el soruları düşüyordu
+    bas, ozel = (re.sub(r"\b([a-z]+)\s+(?:statues?|statuettes?|figurines?|sculptures?|carvings?|figures?|figureheads?|idols?)\b", lambda y: f"{y[1]} toy" if y[1].lower() in k._HAYVAN_ADI | k._YARATIKLAR else y[0], x, flags=re.I) for x in (bas, ozel))
     # "a long mirror covered with a sheet" (kapanan berber, 2 Ocak): örtülü ayna kimseyi göstermez
     bas, ozel = (re.sub(r"\bmirrors?\s+(?:is\s+|are\s+|all\s+|now\s+)?(?:covered|draped|hidden|wrapped)\s+(?:with|by|in|under|behind)\b", "shelf covered with", x, flags=re.I) for x in (bas, ozel))
     # "He checks the rearview mirror" (taksici), "the motorcycle's side mirror": avuç kadar cam kimseyi çoğaltmaz
@@ -694,8 +698,16 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if k.canli_hayvan(bas) or ikinci and k.canli_hayvan(ikinci):          # "The chick runs toward its mother" (penguen, 1 Ocak): annesi de hayvandır
         ozel = re.sub(r"\bits\s+(?:own\s+)?(?:mother|father|parents?|brothers?|sisters?|siblings?|family)\b", "the animal", ozel, flags=re.I)
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
+    ozel = re.sub(r"\bguide\s+(?=(?:lines?|ropes?|rails?|wires?)\b)", "long ", ozel, flags=re.I)          # "throws himself on the guide line" (Chartres şantiyesi, 252. tur): rehber değil halattır
+    ozel = re.sub(r"\b(bronze|copper|signal(?:l?ing)?)\s+mirror\b", r"\1 disc", ozel, flags=re.I)          # İskenderiye fenerinin tunç yansıtıcısı (251. tur): tunç kimseyi ikinci bir kişi gibi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    # "writes her own name under three others", "carves a small hand into the last stone" (ciltçi ve basamaklı kuyu, 251. tur): ötekiler addır, oyulan el kimsenin değildir
+    ozel = re.sub(r"\b(names?|signature|initials)\s+(under|below|beneath|among|beside|next\s+to|above|after)\s+(?:the\s+)?(?:[a-z]+\s+){0,2}?others\b", r"\1 \2 the list", ozel, flags=re.I)
+    ozel = re.sub(r"\b(carves|chisels|engraves|scratches|draws|paints|sketches|etches)\s+an?\s+(?:[\w-]+\s+){0,2}?(?:hand|handprint|palm|finger|foot|eye|face)\b(?=\s+(?:in|into|on|onto|beside|at)\b|[.,])", r"\1 a shape", ozel, flags=re.I)
+    # "leans against the doorframe with a hand over her heart" (kanal kentindeki yavru kedi, 249. tur): kendi göğsündeki el kendisinindir, omzuna konan el başkasının olabilir
+    ozel = re.sub(r"(,\s+|\bwith\s+)an?(?=\s+(?:[\w-]+\s+)?(?:hand|palm|fist|finger)\s+(?:over|on|to|at|against|under|in|pressed\s+(?:to|over|against))\s+(?:her|his)\s+(?:own\s+)?(?:heart|chest|mouth|hips?|knees?|belly|stomach|forehead|cheek|chin|eyes?|lips|"
+                  r"throat|waist|brow|ear|face|side|head|pocket|lap|temple|thigh)\b)", r"\1the", ozel, flags=re.I)
     # "He carves a figure smaller than a match" (bebek evi ustası, 1 Ocak): yontulan, kişi değildir
     ozel = re.sub(r"\b(carves|whittles|sews|models|molds|shapes|glues|varnishes)\s+(?:an?|the)\s+(?:(?:tiny|small|little|wooden|clay|wax|cloth|paper)\s+)*(?:figure|figurine|doll|puppet|angel|soldier|mermaid|man|woman)\b(?!['’])",
                   r"\1 a toy", ozel, flags=re.I)
@@ -1447,6 +1459,16 @@ def _cikan_sorusu(bas: str, ozel: str, ikinci: str = "") -> list[tuple[str, str 
             for x in k.cikardigi(kisi, oteki, ozel) if re.fullmatch(rf"{k._BASLIK_ADI}|(?:over|rain)?coat|jacket|parka", x, re.I)]
 
 
+# Metin "single-breasted" derken gerçek fotoğraf modeli ana görselde paltoyu çift sıra düğmeli çizdi; ilk sahne metne uyup tek sıra, öteki ikisi görsele uyup
+# çift sıra çıktı (edlce93w, 2 Ocak 15:00). Çift sıra düğmeli beş kareye "evet" 0,82-0,97, tek sıra
+# düğmeli sekiz kareye 0,11-0,47, koyu bir paltoya 0,59; "Is the coat double-breasted?" tek sıraya 0,68'e kadar "evet" dedi
+DUGME = "Does the coat have two parallel rows of buttons down the front?"
+
+
+def _dugme_sorusu(bas: str) -> list[tuple[str, str | int, bool]]:
+    return [("cikan", DUGME, False)] if re.search(r"\bsingle-breasted\b[^.;,]*\b(?:over|great|top)?coat\b", _tarifi(bas), re.I) else []
+
+
 def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
     """Ana görselin soruları, (tür, soru, doğru cevap evet mi): kusuru bütün sahnelere kopyalanır. "el" ve "ayak" türünde
     soru, en çok kaç el ya da ayak görünebileceğidir."""
@@ -1460,7 +1482,7 @@ def ana_sorulari(bas: str) -> list[tuple[str, str | int, bool]]:
         s.append(("goz", TEK_GOZ.format(k._ad(bas)), True))
     if tur := _tur(bas):
         s.append(("tur", TUR.format(("an " if tur[0] in "aeio" or re.match(r"u(?!ni)", tur) else "a ") + tur), True))
-    return s + _uzuv_sorusu(bas) + _bacak_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
+    return s + _uzuv_sorusu(bas) + _bacak_sorusu(bas) + _kimse_sorusu(bas) + _yas_sorulari(kahraman) + _ikiz_sorulari(bas, "") + _tek_sorulari(bas) + _dugme_sorusu(bas) + _gorunum_sorulari(_tarifi(bas), _anilan(kahraman) or _tur(bas) or k._ad(bas) or "character")
 
 
 _KAP = r"(?:pouch|bag|satchel|backpack|rucksack|sack|purse|wallet|box|case|tin|chest|crate|basket|bottle|jar|vial|flask|phial|tube|envelope|package|packet|parcel|bundle|casket|canister|pendant|locket)"
@@ -1673,6 +1695,7 @@ _HAYVAN_OZNE = re.compile(rf"(?:The|An?)\s+(?:[\w-]+\s+){{0,2}}?({'|'.join(sorte
 def _biblosuz(ozel: str, nesne: str = "") -> str:
     """Camdan, tahtadan, kumaştan hayvanların adı çıkarılmış metin. Ana eşya böyle bir hayvansa yalın adı da ("the horse") odur."""
     hayvan = rf"(?:{'|'.join(sorted(k._HAYVAN_ADI | k.YAVRU, key=len, reverse=True))})s?\b"
+    ozel = re.sub(rf"\b{hayvan}\s+(?:statue|statuette|figurine|sculpture|carving|figurehead|idol)\b", "figurine", ozel, flags=re.I)          # "the cat, a small striped cat statue" (246. tur)
     # Peluş ayının patisi ele benzer, o yine patili sayılır. "a wooden ox cart"ı gerçek bir öküz çeker
     ozel = re.sub(rf"(?!(?:plush|stuffed|teddy|knitted|crocheted|woollen|felt|cloth|rag|sock|toy)\b){k._YAPMA.pattern}\s+(?:[\w-]+\s+)?{hayvan}(?!['’]|\s+(?:cart|wagon|carriage|stall|stable|pen|cage|house|bowl|collar)s?\b)",
                   "figurine", ozel, flags=re.I)
@@ -2070,6 +2093,10 @@ def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") 
                     "Remove the third arm that hangs down at the side of the body.")
     elif tur == "tek" and (x := re.search(rf"\b({_SAC})s on the ", ne)):
         ne_olsun = f"The {ad} has exactly one {x[1]}. Remove the extra {x[1]}."
+    elif ne == DUGME:
+        palto = re.search(r"\bsingle-breasted\b[^.;,]*?\b((?:over|great|top)?coat)\b", _tarifi(bas), re.I)
+        ne_olsun = (f"Change the buttons of the {ad}'s {k.giysi_sozu(_tarifi(bas).replace('single-breasted ', ''), palto[1]) if palto else 'coat'}: "
+                    "the coat is single-breasted, closed by one single vertical row of buttons down the middle of the chest. Remove the second row of buttons.")
     elif tur == "ters" and re.search(r"\b(?:gloves|mittens)\?$", ne) and (biz := _gorunum(_tarifi(bas)).get("ust")) and (onun := _gorunum(ikinci).get("ust")):
         # "Remove the white gloves from the restorer" iki kişinin de eldivenini çıkardı; herkes giysisiyle anılınca yalnız kadınınki çıktı
         kim, esya = re.match(r"Is the (\w+) wearing (.+)\?", ne).groups()
