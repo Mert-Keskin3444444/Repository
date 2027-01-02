@@ -1648,7 +1648,7 @@ def test_iki_kisi_sozu_ve_adi_sonra_gecen_kisi():
     ogrenci, calan = "Second character: the student, a boy of sixteen, wearing a white shirt.", "Second character: the pianist, a fat man, wearing a brown suit."
     film = f"{hoca} {ogrenci} The student falls. ||| {hoca} {calan} He jumps. The pianist forgets to play. ||| {hoca} He pulls her into the light."
     _, iki, uc = cizilir(film).split(" ||| ")
-    assert _kisiler(iki) == ["student", "pianist"] and _kisiler(uc) == ["student"]
+    assert sorted(_kisiler(iki)) == ["pianist", "student"] and "The student jumps." in iki and _kisiler(uc) == ["student"]          # zıplayan, önceki sahnede düşen öğrencidir; adıyla yazılır
 
 
 def test_agacin_altinda_bekleyen_ve_saldiran_hayvan_sahnededir():
