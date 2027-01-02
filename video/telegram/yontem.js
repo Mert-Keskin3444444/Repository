@@ -5455,13 +5455,14 @@ const hayvanYapar = (x) => {
 // anlatılarak yazılan konunun yirmide on dokuzu satırsız kalıyordu. Uzun konunun her cümleciği kısa bir konu gibi sorulur: önce cümle ve virgülle, sonra bağlaçla, en son noktasız yazılmış konuda çekimli eylemle ("... geliyor adam onu ...") ayrılanlar.
 const ULACLA = tembel(() => new RegExp(`[.!?;:\\n]+\\s*|,\\s+|(?<=(?<!${HARF})için)\\s+|(?<=${HARF}{2}(?:arak|erek|[ıiuü]rken|arken|erken|[ıiuü]nca|[ıiuü]nce|[ıiuü]p))\\s+`, "u"));
 const cumlecikte = (x) => {
+  const sorulan = new Map(), kisaSon = (soz) => { if (!sorulan.has(soz)) sorulan.set(soz, bul(KISA(), soz) || bul(SON(), soz)); return sorulan.get(soz); }; // üç ayırma çoğu kez aynı cümleciği verir: her cümlecik bir kez sorulur
   const bulunan = []; // uzun konuda iki ayrı iş geçebilir ("kedisini arıyor, sonunda onu ağaçta buluyor"): ikisinin de görünüşü yazılır
   for (const ayir of [/[.!?;:\n]+\s*|,\s+/u, /[.!?;:\n]+\s*|,\s+|\s+(?:ama|fakat|ancak|çünkü|ve|sonunda|derken)\s+/u, /[.!?;:\n]+\s*|,\s+|\s+(?:ama|fakat|ancak|çünkü|ve|sonra|sonunda|derken)\s+|(?<=\p{L}{2}yor(?:lar|um|uz|muş|du)?)\s+(?!gibi)/u])
   {
     const c = x.slice(0, 400).split(ayir).slice(0, 12).map((z) => z.trim().split(/\s+/).filter(Boolean)).filter((z) => z.length);
     for (let i = 0; i < c.length; i++) {
       // "Kadın pilot, sepeti balona bağlayan halata vurur": virgülden önceki kişi tek başına sorulmaz, yoksa balondaki pilot kokpitte anlatılır; ardındaki işle birlikte sorulur.
-      const z = c[i].length > 3 ? c[i] : c[i + 1] ? [...c[i], ...c[i + 1]] : [], soz = z.length > 3 && z.length <= 15 ? z.join(" ") : "", y = soz && (bul(KISA(), soz) || bul(SON(), soz));
+      const z = c[i].length > 3 ? c[i] : c[i + 1] ? [...c[i], ...c[i + 1]] : [], soz = z.length > 3 && z.length <= 15 ? z.join(" ") : "", y = soz && kisaSon(soz);
       if (y && !bulunan.includes(y)) bulunan.push(y);
       if (bulunan.length > 1) return bulunan.join(" ");
     }
@@ -5470,7 +5471,7 @@ const cumlecikte = (x) => {
   // "Dağcılar, eski kentin taş zemininde asılı kalan arkadaşını kurtarmak için ipi dev bir meşe ağacına hızla dolar": tek cümlecik on beş sözcüğü aşınca satırsız kalıyordu. Amaç ve ulaçtan sonraki asıl iş sorulur, sondan başa.
   const u = x.slice(0, 400).split(ULACLA).slice(0, 12).map((q) => q.trim().split(/\s+/).filter(Boolean)).filter((z) => z.length);
   for (let i = u.length - 1; i >= 0; i--) for (const z of [u[i], u.slice(i, i + 2).flat(), u.slice(i, i + 3).flat()]) { // "sarığı çözüp | ipin ucuna bağlayarak | aşağı sarkıtır": kısa parçalar ardındakiyle birlikte sorulur
-    const y = z.length > 3 && z.length <= 10 && (bul(KISA(), z.join(" ")) || bul(SON(), z.join(" ")));
+    const y = z.length > 3 && z.length <= 10 && kisaSon(z.join(" "));
     if (y) return y;
   }
   return "";
