@@ -245,7 +245,8 @@ def test_bas_kadrajdan_cikip_donmezse_yakalanir():
     assert d.bas_cikti([KAFA] * 5 + [[]] * 15)                                  # b5t229ac'ın 2. klibi, saniyede 4 ölçüm
     assert d.bas_cikti([[], *[KAFA] * 6, *[[]] * 13])                           # bir karede bulunamayan yüz ölçüyü bozmaz
     assert not d.bas_cikti([KAFA] * 7 + [[]] * 7 + [KAFA] * 6)                  # geri dönen baş
-    assert not d.bas_cikti([KAFA] * 14 + [[]] * 6)                              # yalnız son bir buçuk saniye
+    assert d.bas_cikti([KAFA] * 18 + [[]] * 2)                                  # Cosmos3, 2 Ocak: işini bitiren kişi son yarım saniyede çıkıyor
+    assert not d.bas_cikti([KAFA] * 19 + [[]])                                  # son karede bulunamayan yüz
     assert not d.bas_cikti([UFAK] * 8 + [[]] * 12)                              # uzaktaki küçük yüzü bulucu kaçırabilir
     assert not d.bas_cikti([[]] * 20) and not d.bas_cikti([[]] * 5 + [KAFA] * 3 + [[]] * 12)
 
@@ -395,11 +396,29 @@ def test_kameraya_bakan_klibin_metnine_bakacagi_yer_yazilir(metin, eklenen):
     assert not otonom_klip_goz._ISTENEN.search(y)
 
 
-@pytest.mark.parametrize("kusur,metinli,giden", [("bakis", True, "dog"), ("bakis", False, None), ("esya", True, None)])
+_TEMPO = "Natural motion at real-time speed, exactly as fast as in real life."
+
+
+@pytest.mark.parametrize("is_,eklenen", [
+    ("He smiles, then secures the basket to a branch.", "to a branch. Then he stays right where he is and keeps watching it. Natural motion"),
+    ("Her hands tie the rope.", "Then she stays right where she is and keeps watching it. Natural"),
+    ("They tie the rope.", "Then they stay right where they are and keep watching it. Natural"),
+    ("He walks along the fence.", None),
+    ("He ties the rope and heads out of frame.", None),
+    ("He ties the rope. Then he stays right where he is.", None),
+    ("The gate opens slowly.", None),
+])
+def test_isi_biten_kisinin_yerinde_kalisi_yazilir(is_, eklenen):
+    y = d.bakisli_metin(f"{is_} {_TEMPO} {_YER}")
+    assert eklenen in y if eklenen else "keeps watching it" not in y
+    assert "right where" not in d.bakisli_metin(f"{is_} All movement is fast. {_YER}").replace(is_, "")
+
+
+@pytest.mark.parametrize("kusur,metinli,giden", [("kadraj", True, "right where he is"), ("bakis", True, "dog"), ("bakis", False, None), ("esya", True, None)])
 def test_ikinci_cizime_duzeltilmis_metin_gider(monkeypatch, kusur, metinli, giden):
     bulunan, cagri, sorulan = [[kusur], []], [], []
     monkeypatch.setattr(d, "_kusurlar", lambda c, s, h, b, metin, son: (sorulan.append(metin), bulunan.pop(0))[1])
-    metin = f"He smiles at the dog. {_YER}"
+    metin = f"He smiles at the dog. {_TEMPO} {_YER}"
     ciz = (lambda t, metin=None: (cagri.append((t, metin)), ("klip", None))[1]) if metinli else (lambda t: (cagri.append((t, None)), ("klip", None))[1])
     x = d.Denetim()
     x.en_iyi(ciz, 1, "parça 1/2", metin=metin)
