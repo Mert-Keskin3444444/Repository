@@ -767,7 +767,7 @@ HINDI = "the turkey, a big bronze turkey with a red wattle."
     (MUHENDIS, [KOLE, YUZBASI], "The slave shakes his head. The centurion pushes him.", "The Roman holds the other end.", "The engineer holds the other end.", ""),
     (MUHENDIS, [KOLE, YUZBASI], "The slave shakes his head. The centurion pushes him.", "The blond one ties the trunk.", "The slave ties the trunk.", KOLE),
     (BEKCI_KIZI, [FENER_BALIKCISI], "The fisherman holds the door.", "The keeper's girl waves with both arms.", "The girl waves with both arms.", ""),
-    (HOPI_NINE, [HOPI_TORUNU, HINDI], "The grandson holds the yarn. The turkey picks at it.", "The thief lays its head on his knee.", "The turkey lays its head on his knee.", HINDI),
+    (HOPI_NINE, [HOPI_TORUNU, HINDI], "The grandson holds the yarn. The turkey picks at it.", "The thief lays its head on his knee.", "The turkey lays its head on the grandson's knee.", HINDI),
 ])
 def test_baska_sozle_anilan_kendi_adini_alir(bas, yanlar, ilk, olay, beklenen, gelen):
     """108 ve 109. tur (1 Ocak): adı yerine işi, lakabı ya da görünüşüyle anılan kişi ve hayvan karede yoktu ya da denetçi onu yabancı sanıyordu."""
@@ -900,8 +900,8 @@ def test_mozaikci_ve_londra_polisi_kendi_adiyla(bas, yanlar, ilk, olay, beklenen
 
 @pytest.mark.parametrize("esya, ilk, olay, beklenen", [
     ("the parcel, a flat parcel in brown paper tied with blue string.", "She carries the parcel.", "She unties the blue string.", "the blue string of the parcel"),
-    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "She hides the broken leg behind her back.", "the broken leg of the horse"),
-    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "The foal stands a little crooked.", "The horse stands a little crooked."),
+    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "She hides the broken leg behind her back.", "the broken leg of the glass horse"),
+    ("the horse, a small glass horse with a blue mane.", "She sets the glass horse on the table.", "The foal stands a little crooked.", "The glass horse stands a little crooked."),
     ("the plant, a tiny green bean plant in a glass jar.", "She carries the plant.", "She holds the sprout up to the sun.", "She holds the plant up to the sun."),
     ("the plant, a tiny green bean plant in a glass jar.", "She carries the plant.", "She stops the glass with her boot.", "She stops the plant in its glass jar with her boot."),
 ])
@@ -1904,7 +1904,11 @@ def test_meslegi_yazan_cocuk_kahraman_baskasi_sayilmaz(bas):
 @pytest.mark.parametrize("esya, olay, yeni", [
     ("the rocking horse, a painted wooden rocking horse", "He sands the horse and blows off the dust.", "He sands the rocking horse"),
     ("the tin soldier, a small red tin soldier", "He sets the soldier on the shelf.", "He sets the tin soldier on the shelf"),
-    ("the tuning fork, a steel tuning fork", "He strikes the fork on his knee.", "He strikes the tuning fork on his knee")])
+    ("the tuning fork, a steel tuning fork", "He strikes the fork on his knee.", "He strikes the tuning fork on his knee"),
+    ("the rolling pin, a worn beechwood rolling pin with one chipped handle", "He leans his weight into the worn pin.", "into the worn rolling pin"),
+    ("the old baseball bat, a scuffed ash baseball bat", "He swings the bat at the tin.", "He swings the baseball bat at"),
+    ("the piggy bank, a pink china piggy bank", "He shakes the bank beside his ear.", "He shakes the piggy bank beside"),
+    ("the key ring, a heavy iron key ring with five keys", "He drops the ring on the floor.", "He drops the key ring on")])
 def test_oyuncagin_adi_olayda_da_tam_yazilir(esya, olay, yeni):
     """"He sets the soldier on the shelf" (2 Ocak): kısa adı gerçek asker, at, çatal çizdiriyor; "the soldier" başka bir insan sanılıp kişi soruları da düşüyordu."""
     bas = "A man in his sixties, wavy white hair, wearing a grey wool sweater, black trousers, and brown shoes. A wide workshop, wooden shelves, and a stone floor."
@@ -1913,6 +1917,13 @@ def test_oyuncagin_adi_olayda_da_tam_yazilir(esya, olay, yeni):
     # filmde gerçeği de varsa söz değişmez
     gercek = cizilir(f"{bas} Key object: {esya}. {olay} Outside, a real {esya.split(',')[0].split()[-1]} waits. ||| {bas} He smiles.").split(" ||| ")[0]
     assert yeni not in gercek, gercek
+
+
+@pytest.mark.parametrize("esya, olay", [
+    ("the music box, a small walnut music box", "He tapes the last box shut."), ("the key ring, a heavy iron key ring", "He holds up the ring of keys."), ("the bird house, a small pine bird house", "He walks back to his house.")])
+def test_baska_kutu_ve_ev_birlesik_adi_almaz(esya, olay):
+    bas = "A man in his sixties, wavy white hair, wearing a grey wool sweater, black trousers, and brown shoes. A wide workshop, wooden shelves, and a stone floor."
+    assert olay[:-1] in cizilir(f"{bas} Key object: {esya}. He lifts {esya.split(',')[0]}. ||| {bas} {olay}")
 
 
 def test_kirpi_kadinin_degil_mozaigin_yuzunde_yurur():
@@ -2050,7 +2061,7 @@ def test_ipi_cigneyen_lama_ve_gaydasini_calan_adam():
     kadraj = "Medium wide shot, side view, slow dolly-in, all three of them whole in the frame."
     son = cizilir(f"{bas} {gaydaci} {tilki} The fox sniffs at the piper. ||| {bas} {gaydaci} {tilki} It shoots between his legs and has the sausage. He spins around twice, and his kilt spins with him. The woman closes her umbrella. {kadraj} ||| "
                   f"{bas} {gaydaci} {tilki} They find it on the cathedral steps with three cubs. The piper lowers his fists. He sits down on the lowest step and plays them something slow. {kadraj}").split(" ||| ")
-    assert "The fox shoots between his legs" in son[1] and "The piper spins around twice" in son[1], son[1]
+    assert "The fox shoots between the piper's legs" in son[1] and "The piper spins around twice" in son[1], son[1]
     assert "They find the fox on the cathedral steps with three cubs" in son[2] and "plays them something slow on the bagpipes" in son[2], son[2]
 
 
@@ -2293,7 +2304,7 @@ def test_konusu_gemi_olan_cumleden_sonra_kaldirilan_gemidir():
     bas = "A boy of eight, messy blond hair, wearing a striped sweater and yellow rubber boots. A wet backyard with a large apple tree."
     gemi = "Key object: the boat, a small paper boat folded from a newspaper."
     son = cizilir(f"{bas} {gemi} He lowers the boat into a puddle. ||| {bas} {gemi} The boat stops against a fallen apple, its paper growing soft. He lifts it out with both palms.").split(" ||| ")[1]
-    assert "He lifts the boat out with both palms" in son, son
+    assert "He lifts the paper boat out with both palms" in son, son
 
 
 def test_elde_tutulan_saat_masada_yatmaz():
@@ -2386,7 +2397,8 @@ def test_muzik_kutusunun_disi_insan_disi_degildir():
 @pytest.mark.parametrize("esya, olay, olan", [
     ("the map, a rolled goatskin map tied with a blue thread", "She runs, clutching the rolled goatskin to her chest.", "the rolled goatskin map to her chest"),
     ("the bell, a small bronze bell with a cracked lip", "She taps the cracked bronze with a knuckle.", "the cracked bronze bell with"),
-    ("the tent, a patched canvas tent", "The canvas snaps in the wind.", "The canvas tent snaps")])
+    ("the tent, a patched canvas tent", "The canvas snaps in the wind.", "The canvas tent snaps"),
+    ("the board, a square pine board the thickness of a thumb", "She drives her heel into the pine, and it does not give.", "into the pine board, and")])
 def test_malzemesiyle_anilan_esya_adini_alir(esya, olay, olan):
     """"clutching the rolled goatskin to her chest" (keçi derisi harita, 210. tur): harita karede yoktu, yerine deri parçası çiziliyordu."""
     bas = "A woman in her twenties, long black braids, wearing a burnt orange tunic and sandals. A winding street in an old walled city, a stone well on the right."
@@ -2408,3 +2420,94 @@ def test_sandiktan_cikan_esya_sandigiyla_cizilir():
     son = f("She takes out a single peacock feather and laughs.")
     assert "takes a single peacock feather out of the chest and laughs" in son and "ebony chest" in son
     assert "out of the chest" not in f("She reaches into her sleeve and takes out a letter.")
+
+
+def test_tablodaki_denizci_odaya_girmez():
+    """"She touches the brush to the left eye, and a single drop runs down his cheek ... she gives him a smile" (212. tur): gözü ve yanağı olan tuvaldeki denizcidir; gerçek bir denizci çiziliyordu."""
+    bas = "A woman in her fifties, freckled skin, wavy auburn hair, wearing a paint-stained denim shirt and beige trousers. An attic studio, a skylight above, a stool on the right."
+    tablo = "Key object: the painting, a half-finished portrait of a young sailor in a white cap."
+    bir, iki, uc = cizilir(f"{bas} {tablo} She glances from the color to the sailor's unfinished eyes. Medium shot. ||| {bas} She touches the brush to the left eye, and a single drop runs down his cheek. Medium shot. ||| "
+                           f"{bas} She lowers the cloth. With two quick strokes she gives him a smile. Medium shot.").split(" ||| ")
+    assert "the painted sailor's unfinished eyes" in bir, bir
+    assert "to the left eye of the painted sailor, and a single drop runs down the painted sailor's cheek" in iki and tablo in iki, iki
+    assert "she paints a smile on the painted sailor's lips" in uc and tablo in uc, uc
+    # odada gerçek bir adam varsa "him" odur
+    adam = "Second character: the brother, a tall man in his fifties with a grey beard, wearing a blue coat."
+    assert "painted sailor" not in cizilir(f"{bas} {adam} {tablo} She holds the painting. Medium shot. ||| {bas} {adam} She gives him a smile. Medium shot.").split(" ||| ")[1].replace(tablo, "")
+
+
+@pytest.mark.parametrize("esya, olay, olan", [
+    ("the bird, a small glass bird with one blue wing", "The bird stands whole on her palm.", "The glass bird stands"),
+    ("the horse, a tiny carved horse", "She sets the horse on the shelf.", "the carved horse on the shelf"),
+    ("the boat, a long wooden boat", "She climbs into the boat.", "into the boat")])
+def test_cam_kus_gercek_kus_degildir(esya, olay, olan):
+    bas = "A girl of twelve, brown hair in two braids, wearing a grey wool dress, a white apron, and wooden clogs. A Dutch glassworks, a roaring furnace on the left, racks of bottles on the right."
+    assert olan in cizilir(f"{bas} Key object: {esya}. She looks at {esya.split(',')[0]}. Medium shot. ||| {bas} Key object: {esya}. {olay} Medium shot.").split(" ||| ")[1]
+
+
+@pytest.mark.parametrize("esya, olay, olan", [
+    ("the peel, a long-handled wooden pizza peel", "He slides the peel into the oven. He catches the blade with his bare forearm.", "catches the blade of the peel with"),
+    ("the guitar, an old spruce guitar", "He lifts the guitar. His hand slides along the neck.", "along the neck of the guitar."),
+    ("the kite, a red paper kite", "He ties the tail to the kite.", "ties the tail to the kite."),
+    ("the peel, a long-handled wooden pizza peel", "He lifts the peel and the knife. He wipes the blade.", "wipes the blade.")])
+def test_kuregin_agzi_bicak_gitarin_sapi_boyun_degildir(esya, olay, olan):
+    bas = "A man in his forties, heavy build, black mustache, wearing a white jacket and dark trousers. A cramped kitchen, a brick oven on the left, a steel counter in the middle."
+    metin = cizilir(f"{bas} Key object: {esya}. {olay} Medium shot. ||| {bas} He smiles. Medium shot.")
+    assert olan in metin and cizilir(metin) == metin, metin
+
+
+@pytest.mark.parametrize("esya, olaylar, olan", [
+    ("the bicycle, a child's blue bicycle with a bent front wheel", ["He leans the bicycle on the wall.", "He braces the wheel between his knees and hauls on the rim."], "braces the bicycle wheel between"),
+    ("the flashlight, a chunky orange flashlight", ["He lifts the flashlight.", "He unscrews the end and shakes out the batteries."], "unscrews the end of the flashlight"),
+    ("the carabiner, a scratched blue steel carabiner", ["He lifts the carabiner.", "He clips the blue ring into the bolt."], "clips the carabiner into the bolt"),
+    ("the baton, a slim white conductor's baton with a cork handle", ["The baton snaps in half.", "He lays the stump on the floor."], "the stump of the baton on the floor"),
+    ("the mortar, a heavy stone mortar with a chipped rim", ["He lifts the mortar.", "The stone bowl slides to the edge of the counter."], "The mortar slides to the edge")])
+def test_bisikletin_tekeri_fenerin_ucu_havanin_cani(esya, olaylar, olan):
+    """213. tur: kucağına araba lastiği, elinde belirsiz bir uç, tezgâhta çorba kâsesi çiziliyordu."""
+    bas = "A man in his thirties, broad, dark skin, shaved head, full black beard, wearing a heather grey hoodie and black jeans. A brick garage, a cluttered workbench on the right, a bare bulb above."
+    metin = cizilir(f"{bas} Key object: {esya}. {olaylar[0]} Medium shot. ||| {bas} {olaylar[1]} Medium shot.")
+    assert olan in metin.split(" ||| ")[1] and cizilir(metin) == metin, metin
+
+
+def test_meydandaki_heykel_canli_degildir():
+    """"a stone statue of a mermaid on the left ... The girl crouches behind the mermaid's tail" (liman, 213. tur): meydana canlı bir denizkızı çiziliyordu."""
+    bas = "A man in his sixties, wiry, short silver beard, wearing a red flat cap, a white shirt, and dark blue trousers. A harbor square, a stone statue of a mermaid on the left, stacked traps on the right."
+    metin = cizilir(f"{bas} He crouches behind the mermaid's tail. Medium shot. ||| {bas} He climbs up and hugs the mermaid. Medium shot. ||| {bas} He sits down. Medium shot.").split(" ||| ")
+    assert "behind the mermaid statue's tail" in metin[0] and "hugs the mermaid statue" in metin[1], metin
+    kiz = "Second character: the mermaid, a young mermaid with a green tail and long red hair."
+    assert "mermaid statue" not in cizilir(f"{bas} {kiz} He waves at the mermaid. Medium shot. ||| {bas} He sits down. Medium shot.")
+
+
+DURAK = "A woman in her sixties, pale skin, short silver curls, wearing a lavender raincoat, black trousers, and purple rubber boots. A cobbled hill square, a green iron shelter on the left, a tram on the right."
+CALGICI_YAN = "Second character: the musician, a lanky young man with a red beard, wearing a mustard coat and a black hat."
+AKORDEON = "Key object: the accordion, a small red accordion with pearl buttons."
+
+
+def test_adi_gecmeyen_calgicinin_karni_ve_caldigi_sey_yazilir():
+    """215. tur: "his stomach" kimin belli değildi, son sahnede çalınan akordeon karede yoktu."""
+    metin = cizilir(f"{DURAK} {CALGICI_YAN} {AKORDEON} The musician squeezes the accordion. Medium shot. ||| {DURAK} {CALGICI_YAN} {AKORDEON} A strap tears, and the accordion slides down his stomach with a groan. "
+                    f"She drops her umbrella. Medium shot. ||| {DURAK} {CALGICI_YAN} She ties the strap. He slips his arm under it, tries a chord, and bows to her. Medium shot.")
+    s = metin.split(" ||| ")
+    assert "slides down the musician's stomach" in s[1] and "tries a chord on the accordion, and bows" in s[2] and AKORDEON in s[2] and cizilir(metin) == metin, metin
+    # Adı daha önce geçen çalgıcıda "his" bellidir
+    assert "down his stomach" in cizilir(f"{DURAK} {CALGICI_YAN} {AKORDEON} The musician jumps, and the accordion slides down his stomach. She laughs. Medium shot. ||| {DURAK} She sits down. Medium shot.")
+
+
+def test_baska_adla_anilan_kisinin_yuzu_kendi_yuzudur():
+    metin = cizilir(f"{DURAK} Second character: the father, a tall thin man with a waxed mustache, wearing a white jacket. Papa sinks onto a sack and covers his face. Medium shot. ||| {DURAK} She sits down. Medium shot.")
+    assert "covers the father's face" not in metin, metin
+
+
+def test_ayagina_atilan_bez_kimin_ayagina_atildigini_soyler():
+    bas = "A boy of nine, small, brown skin, shaved head, wearing a white linen kilt, barefoot. A temple hall, painted columns on the left, a bronze brazier on the right."
+    hirsiz = "Second character: the thief, a wiry man with a scarred cheek, wearing a torn brown loincloth."
+    metin = cizilir(f"{bas} {hirsiz} The thief darts out and runs. The boy throws the linen under his feet. The thief's legs fly up. Medium wide shot. ||| {bas} He sits down. Medium shot.")
+    assert "throws the linen under the thief's feet" in metin and cizilir(metin) == metin, metin
+
+
+def test_sorfcunun_tahtasi_guverte_ve_burun_degildir():
+    """215. tur: "deck" gemi güvertesi, "nose" kızın burnu, "face of the wave" bir yüz çizdirebilirdi."""
+    bas = "A girl of sixteen, short, tan skin, sun-bleached hair in a bun, wearing a black wetsuit with a blue stripe. A rocky cove at sunrise, a leaning palm on the left, a beached boat on the right."
+    tahta = "Key object: the surfboard, a white surfboard with a taped crack down the middle."
+    s = cizilir(f"{bas} She rubs wax over the deck in tight circles. Medium shot. ||| {bas} {tahta} She stands on the face of the wave. The nose digs in. The surfboard shoots up. Medium wide shot.").split(" ||| ")
+    assert "over the deck of the surfboard" in s[0] and "on the steep front of the wave" in s[1] and "The nose of the surfboard digs in" in s[1], s

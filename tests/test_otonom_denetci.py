@@ -2918,3 +2918,39 @@ def test_robotlu_uc_kisilik_sahnede_iki_insan_sayilir():
         assert ("kisi", d.KAC_KISI[2], True) in s
     s = d.sahne_sorulari(f"{ADAM}. {DUNYA}.", "The boy waves. Wide shot.", "the android, a humanoid robot with a smooth white face.", "", "", cocuk)
     assert ("kisi", d.KAC_KISI[2], True) not in s
+
+
+@pytest.mark.parametrize("yer, olay, ikinci, sorulur", [
+    ("a wide mirror on the left", "He wipes the chair with a cloth. Medium wide shot.", "", True),
+    ("a wide mirror on the left", "He strokes the cat. Medium wide shot.", "the cat, a fat orange cat with green eyes", True),
+    ("a wide mirror on the left", "He shaves the old man. Medium wide shot.", "the old man, a man in his seventies, white beard, wearing a grey coat", False),
+    ("a wide mirror on the left", "He shaves a customer. Medium wide shot.", "", False),
+    ("a wide mirror on the left", "He looks into the mirror. Close-up of the face.", "", False),
+    ("a wide window on the left", "He wipes the chair with a cloth. Medium wide shot.", "", False)])
+def test_aynali_odada_yansima_sayilmadan_tek_kisi_sorulur(yer, olay, ikinci, sorulur):
+    """Aynalı odada kişi hiç sayılmıyordu. 15 çizimde (2 Ocak) iki gerçek adam en çok 0,11, aynada yansıyan tek kişi orta ve geniş planda en az 0,59 verdi."""
+    bas = f"A man in his thirties, lean, short brown hair, wearing a teal shirt and beige trousers. A narrow barbershop, {yer}, a red chair on the right."
+    sorular = d.sahne_sorulari(bas, olay, ikinci)
+    assert (("ikiz", d.AYNADA_TEK, True) in sorular) is sorulur and 0.11 < d.ESIK["ikiz"] < 0.59
+    assert not d.onarim_metni(bas, ("ikiz", d.AYNADA_TEK, True), ikinci)          # kişi silinmez, kare başka tohumla yeniden çizilir
+
+
+@pytest.mark.parametrize("yer, olay, ikinci, soru", [
+    ("a grey stone statue of a king on a pedestal on the left", "He tips a tin bucket onto the cobbles. Medium wide shot.", "", "HEYKELDEN_BASKA_TEK"),
+    ("a bronze statue on the left", "He climbs onto the pedestal and hugs the statue. Medium wide shot.", "", "HEYKELDEN_BASKA_TEK"),
+    ("six framed photographs of people on the wall", "He sits down at the piano. Medium shot.", "", "DUVARDAKINDEN_BASKA_TEK"),
+    ("old photographs of soldiers hanging on the back wall", "He sits down at the piano. Medium shot.", "", "DUVARDAKINDEN_BASKA_TEK"),
+    ("a grey stone statue of a king on the left", "He hands the bucket to the boy. Medium wide shot.", "the boy, a boy of ten, black hair, wearing a green shirt", ""),
+    ("a grey stone statue of a king on the left", "A customer walks in. Medium wide shot.", "", ""),
+    ("a grey stone statue of a king on the left", "He looks up. Close-up of the face.", "", "")])
+def test_heykel_ya_da_duvardaki_fotograf_varken_tek_kisi_sorulur(yer, olay, ikinci, soru):
+    """Dünyada heykel ya da duvarda fotoğraf varsa kişi hiç sayılmıyordu. 12 çizimde (2 Ocak) tek kişi en az 0,73 ve 0,78, iki kişi en çok 0,10 ve 0,01 verdi."""
+    bas = f"A man in his sixties, wiry, short silver beard, wearing a red flat cap, a white shirt, and dark blue trousers. An old quiet room, {yer}, stacked traps on the right."
+    sorular = [s for t, s, _ in d.sahne_sorulari(bas, olay, ikinci) if t == "ikiz" and "not counting" in s]
+    assert sorular == ([getattr(d, soru)] if soru else []) and 0.10 < d.ESIK["ikiz"] < 0.73, sorular
+
+
+def test_arac_aynasi_kisi_sorusunu_dusurmez():
+    """"A taxi interior at night, a rearview mirror above" (2 Ocak): avuç kadar cam kimseyi çoğaltmaz."""
+    bas = "A man in his thirties, lean, short brown hair, wearing a teal shirt and beige trousers. A narrow taxi interior at night, a rearview mirror above."
+    assert {"kisi", "el"} <= {x[0] for x in d.sahne_sorulari(bas, "He grips the steering wheel. Medium shot.")}
