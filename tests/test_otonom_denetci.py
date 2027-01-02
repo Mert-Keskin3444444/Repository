@@ -2950,6 +2950,13 @@ def test_heykel_ya_da_duvardaki_fotograf_varken_tek_kisi_sorulur(yer, olay, ikin
     assert sorular == ([getattr(d, soru)] if soru else []) and 0.10 < d.ESIK["ikiz"] < 0.73, sorular
 
 
+def test_mekanda_yazan_tezgahin_adi_kimse_degildir():
+    """"The goat springs onto the coppersmith's stall" (Mostar, 216. tur): bakırcı kareye girmez, kişi sorusu düşüyordu."""
+    bas = "A woman in her thirties, athletic, tan skin, short black hair, wearing a green jacket, grey trousers, and yellow boots. A narrow bridge street, a coppersmith's stall on the left, a stone parapet on the right."
+    assert not d._baskasi(bas, "The goat springs onto the coppersmith's stall. Medium wide shot.", "the goat, a small brown goat")
+    assert d._baskasi(bas, "The coppersmith waves from the stall. Medium wide shot.") and d._baskasi(bas, "She walks into the baker's shop. Medium wide shot.")
+
+
 def test_arac_aynasi_kisi_sorusunu_dusurmez():
     """"A taxi interior at night, a rearview mirror above" (2 Ocak): avuç kadar cam kimseyi çoğaltmaz."""
     bas = "A man in his thirties, lean, short brown hair, wearing a teal shirt and beige trousers. A narrow taxi interior at night, a rearview mirror above."

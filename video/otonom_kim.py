@@ -2532,7 +2532,7 @@ def muzik_kutusunun_disi(metin: str) -> str:
 
 
 _MALZEMESI = (r"goatskin|calfskin|sheepskin|deerskin|parchment|vellum|papyrus|leather|silk|satin|velvet|linen|canvas|wool|bronze|copper|brass|iron|silver|gold|ebony|ivory|porcelain|ceramic|marble|jade|crystal|wicker|oak|walnut|"
-              r"mahogany|rosewood|bamboo|pine|cedar|maple|beech|birch|teak|spruce|willow|olive\s+wood|driftwood|tin|pewter|granite|slate|obsidian|amber|felt|burlap|cardboard")          # kil yok: çarktaki kil daha kap değildir
+              r"mahogany|rosewood|bamboo|pine|cedar|maple|beech|birch|teak|spruce|willow|olive\s+wood|driftwood|tin|pewter|granite|slate|obsidian|amber|felt|burlap|cardboard|salt(?=\s+(?:slabs?|blocks?|pillars?|bricks?)\b)|ice(?=\s+(?:slabs?|blocks?|sculpture|swan|statue)\b)")          # kil yok: çarktaki kil daha kap değildir
 _MALZEME_ISI = (r"flash(?:es)?|snaps|darkens|gleams|glints|shines|glitters|creaks|tears|splits|cracks|rips|ripples|flaps|billows|trembles|shudders|burns|glows|sways|rustles|crackles|stretches|gives|rings|hums|sings|slips|falls|"
                 r"catches|feels|bends|melts|softens|rattles|whistles|quivers|vibrates|warms|cools|smokes|unrolls|unfolds|opens")
 
@@ -2543,6 +2543,59 @@ def _tek_ana_esya(sahneler: list[list[str]]) -> tuple[str, str]:
     if len(tarifler) != 1 or not (m := re.match(r"Key object:\s+the\s+([^,]+),", tarif := tarifler.pop())):
         return "", ""
     return tarif, m[1].strip()
+
+
+_KIPIRDAYAN_YIGIN = re.compile(r"\b(an?|the)\s+((?:small|dark|black|shivering|trembling|wet|oily|muddy|snowy|little|grey|gray)\s+)?(lump|bundle|heap|clump|ball)(\s+of\s+((?:(?:black|thick|wet|sticky|dark)\s+)?(?:oil|tar|mud|snow|ash|soot|seaweed|leaves|feathers)))?\b", re.I)
+
+
+def kipirdayan_yigin(metin: str) -> str:
+    """"She kneels beside a lump of black oil ... The lump opens one red eye. ||| The bird stabs at her cheek. ||| The penguin looks back" (petrollü kumsal, 216. tur): gözünü açan topak değil penguendir;
+    ne olduğu son sahnede yazıyordu, ilk karede gözlü bir yağ topağı çiziliyordu."""
+    from otonom_kareler import _HAYVAN_ADI
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    for s, c in enumerate(sahneler):
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        acan = next((m for n in olay if (m := re.match(r"(?:The|One)\s+(?:[a-z]+\s+)?(lump|bundle|heap|clump|ball)\s+(?:\w+ly\s+)?(?:opens\s+(?:one|an|its|two)\s+(?:[a-z]+\s+)?eyes?|blinks|sneezes|lifts\s+its\s+head|whimpers|squeaks|mews|breathes)\b", c[n], re.I))), None)
+        if not acan:
+            continue
+        sonrasi = " ".join(x for d in sahneler[s:] for x in d if _olay_mi(x, ortak))
+        genel = {"bird", "animal", "creature", "chick", "cub", "pup"}
+        adlar = [w for m in re.finditer(r"\b(?:the|a)\s+([a-z]+)(?=(?:\s+([a-z]+))?)", sonrasi.lower()) for w in m.groups() if w and (w in _HAYVAN_ADI or w in genel)]
+        if not adlar or any(re.search(rf"\b{re.escape(w)}\b", " ".join([*ortak, *map(str, yanlar)]), re.I) for w in adlar):
+            continue
+        ad = next((w for w in adlar if w not in genel), adlar[0])
+        for d in sahneler[s:]:
+            for n in [n for n, x in enumerate(d) if _olay_mi(x, ortak)]:
+                def yaz(m: re.Match[str]) -> str:
+                    if m[3].lower() != acan[1].lower():
+                        return m[0]
+                    belirli = m[1].lower() == "the"
+                    tekil = f"{'the' if belirli else 'an' if ad[0] in 'aeiou' else 'a'} {ad}{f' covered in {m[5]}' if m[5] else ''}"
+                    return tekil[0].upper() + tekil[1:] if m[1][0].isupper() else tekil
+                d[n] = _KIPIRDAYAN_YIGIN.sub(yaz, d[n])
+                if ad not in genel:
+                    d[n] = re.sub(r"\b([Tt])he\s+(?:bird|animal|creature)\b", rf"\1he {ad}", d[n])
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def testerenin_disi(metin: str) -> str:
+    """"The merchant draws a saw ... lays his hand flat in front of the teeth" (tuz kervanı, 216. tur): diş testerenindir; "grabs a hind leg" bir önceki cümledeki keçinin bacağıdır."""
+    from otonom_kareler import _HAYVAN_ADI
+
+    sahneler, _, ortak = _filmi(metin)
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        for onceki, n in zip(olay, olay[1:]):
+            if (y := re.search(r"\b(?:an?|the|his|her)\s+(?:[\w-]+\s+)?(saw|comb|rake|zipper)\b", c[onceki], re.I)):
+                c[n] = re.sub(r"\b(in\s+front\s+of|between|under|over|along|against|from|across|on)\s+the\s+((?:sharp|iron|steel|metal|rusty)\s+)?teeth\b(?!\s+of\b)", lambda m: f"{m[1]} the {m[2] or ''}teeth of the {y[1].lower()}", c[n], count=1, flags=re.I)
+        for i, n in enumerate(olay[1:], 1):
+            if (m := re.search(r"\b(grabs|catches|seizes|holds|clutches)\s+(?:an?|one|the)\s+(hind\s+leg|front\s+leg|back\s+leg|wing|tail|horn|hoof|paw)\b(?!\s+of\b)", c[n], re.I)):
+                oncesi = " ".join(c[z] for z in olay[max(0, i - 3):i])
+                hayvanlar = {w for m in re.finditer(r"\bthe\s+([a-z]+)(?=(?:\s+([a-z]+))?)", oncesi.lower()) for w in m.groups() if w in _HAYVAN_ADI}
+                if len(hayvanlar) == 1:
+                    c[n] = f"{c[n][:m.start()]}{m[1]} the {hayvanlar.pop()}'s {m[2]}{c[n][m.end():]}"
+    return " ||| ".join(" ".join(c) for c in sahneler)
 
 
 def ezgiyle_anilan(metin: str) -> str:
@@ -2577,7 +2630,7 @@ def malzemesiyle_anilan(metin: str) -> str:
     # Dikilen, kesilen kumaş daha giysi değildir ("The scissors whisper through the velvet"); "dust bursts from the leather" kum torbasınındır
     if re.search(r"silk|satin|velvet|linen|canvas|wool|leather|skin$", m[1], re.I) and re.search(r"\b(?:tailor|seamstress|dressmaker|cobbler|shoemaker|saddler|sew\w*|sti?tch\w*|scissors|shears|needle|cuts?|weav\w*|loom)\b", metin, re.I):
         return metin
-    kalip = re.compile(rf"\b(the\s+(?:(?!(?:of|in|on)\b)[\w-]+\s+){{0,2}}?{m[1]})(?=\s*(?:[.,;!]|$)|\s+(?:to|in|into|on|onto|with|against|under|over|from|at|and|as|while|between|until|across|above|beneath|closer|tight|around|{_MALZEME_ISI})\b)", re.I)
+    kalip = re.compile(rf"\b(the\s+(?:(?!(?:of|in|on)\b)[\w-]+\s+){{0,2}}?{m[1]})(?=\s*(?:[.,;!]|$)|\s+(?:to|in|into|on|onto|with|against|under|over|from|at|and|as|while|between|until|across|above|beneath|closer|tight|around|upright|steady|{_MALZEME_ISI})\b)", re.I)
     for c in sahneler:
         olaylar = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not x.startswith("Key object:")]
         if not olaylar or re.search(rf"\b{re.escape(bas)}s?\b", " ".join(c[n] for n in olaylar), re.I) or (n := next((n for n in olaylar if kalip.search(c[n])), -1)) < 0:

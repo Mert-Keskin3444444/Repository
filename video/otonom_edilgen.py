@@ -483,6 +483,10 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\b([Tt]he\s+(?:little\s+|small\s+)?(?:child|girl|boy|kid|man|woman|toddler)\b[^.;]*?\bwith\s+(?:his|her))\s+claws\s+(?:raised|up|out)\b", r"\1 hands raised like claws"),
     # "The sailor begins to laugh, then she does too" (eczacı, 213. tur): kadının ne yaptığı karede görünmüyordu
     (r"\b((?:begins|starts)\s+to\s+(laugh|smile|cry|sing|dance|clap|run)\b[^.;]*?,\s+(?:and\s+)?then\s+(?:she|he|the\s+[a-z]+))\s+does,?\s+too\b", r"\1 \2s too"),
+    # "the miller's clogs climb the ladder" (yel değirmeni, 216. tur): merdivenden sahipsiz iki takunya çıkmasın
+    (r"\b([Tt]he\s+(?:old\s+|young\s+|little\s+)?[a-z]+)['’]s\s+(?:heavy\s+|wooden\s+)?(?:clogs|boots|shoes|slippers|footsteps|steps)\s+(climb|descend|march|cross|come|go|run|walk|approach|stomp)(?=\s+(?:up|down|across|along|through|toward|towards|into|out|over|closer|past|the|from)\b)",
+     lambda m: f"{m[1]} {m[2]}{'es' if re.search(r'(?:ch|ss|go)$', m[2]) else 's'}"),
+    (r"\bThe\s+neck\s+(snaps|cracks|breaks)(?=[^.]*\b(?:glass|vase|bottle)\b)", r"The thin glass neck \1"),          # "The neck snaps, and the glass bursts on the table" (cam ustası, 216. tur)
     (r"\bthe\s+face\s+of\s+(the|a|an)\s+((?:[a-z]+\s+){0,2}wave)\b", r"the steep front of \1 \2"),          # "leaps to her feet on the face of the wave" (sörfçü kız, 215. tur)
     (r"\b([Tt])he\s+(rails|wires|cables|tracks)\s+(?:(?:begin|start)\s+to\s+)?(?:sing|hum)\b", r"\1he \2 tremble"),
     # "A child's mitten waves from the last carriage" (istasyon, 215. tur): eldiven havada tek başına çizilmesin

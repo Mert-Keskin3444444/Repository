@@ -2511,3 +2511,31 @@ def test_sorfcunun_tahtasi_guverte_ve_burun_degildir():
     tahta = "Key object: the surfboard, a white surfboard with a taped crack down the middle."
     s = cizilir(f"{bas} She rubs wax over the deck in tight circles. Medium shot. ||| {bas} {tahta} She stands on the face of the wave. The nose digs in. The surfboard shoots up. Medium wide shot.").split(" ||| ")
     assert "over the deck of the surfboard" in s[0] and "on the steep front of the wave" in s[1] and "The nose of the surfboard digs in" in s[1], s
+
+
+def test_gozunu_acan_yag_topagi_penguendir():
+    """216. tur: ilk karede gözlü bir yağ topağı çiziliyordu; ne olduğu son sahnede yazıyordu."""
+    bas = "A woman in her twenties, short, straight black bob, wearing an orange rescue jacket, black trousers, and grey gloves. A winter beach, plastic crates on the left, grey foam crawling up the sand."
+    metin = cizilir(f"{bas} She kneels beside a lump of black oil. The lump opens one red eye. Medium shot. ||| {bas} The bird stabs at her cheek with its beak. Medium shot. ||| {bas} The penguin looks back once. Medium shot.")
+    s = metin.split(" ||| ")
+    assert "beside a penguin covered in black oil. The penguin opens one red eye." in s[0] and "The penguin stabs at her cheek" in s[1] and cizilir(metin) == metin, metin
+    ham = f"{bas} She kneels beside a lump of black oil. The lump rolls away. Medium shot. ||| {bas} The penguin looks back once. Medium shot."
+    assert "a lump of black oil" in cizilir(ham)
+
+
+@pytest.mark.parametrize("esya, olaylar, olan", [
+    ("the trumpet, a dented brass trumpet", ["He puts the trumpet to his lips.", "A walnut drops into the bell, and only a wheeze comes out."], "into the bell of the trumpet"),
+    ("the trumpet, a dented brass trumpet", ["He puts the trumpet to his lips.", "He blows with all his strength."], "He blows into the trumpet with all his strength."),
+    ("the medallion, a round silver medallion on a black cord", ["He lifts the medallion.", "He climbs out of the river with the cord between his teeth."], "the cord of the medallion between his teeth"),
+    ("the salt slab, a grey slab of salt", ["He knocks on the salt slab.", "He holds the salt upright against the storm."], "holds the salt slab upright"),
+    ("the saw, a long steel saw", ["He draws a saw and begins to cut. He lays his hand flat in front of the teeth.", "He sits down."], "in front of the teeth of the saw")])
+def test_trompetin_agzi_madalyonun_ipi_testerenin_disi(esya, olaylar, olan):
+    bas = "A man in his thirties, broad, dark skin, shaved head, full black beard, wearing a heather grey hoodie and black jeans. A covered lane, hanging trays on the right, grey stone slabs underfoot."
+    metin = cizilir(f"{bas} Key object: {esya}. {olaylar[0]} Medium shot. ||| {bas} {olaylar[1]} Medium shot.")
+    assert olan in metin and cizilir(metin) == metin, metin
+
+
+def test_tutulan_arka_bacak_kecinindir():
+    keci = "Second character: the goat, a small brown goat with one broken horn."
+    metin = cizilir(f"{DURAK} {keci} The goat springs onto the stall. Pots crash to the pebbles. She grabs a hind leg. Medium wide shot. ||| {DURAK} She sits down. Medium shot.")
+    assert "grabs the goat's hind leg" in metin and cizilir(metin) == metin, metin

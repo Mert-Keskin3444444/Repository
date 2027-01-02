@@ -396,6 +396,7 @@ def test_farenin_yirtik_paltosu_post_degildir():
     ("He throws his head back and laughs like a little boy.", "He throws his head back and laughs."), ("She sleeps like a baby while the rain falls.", "She sleeps while the rain falls."),
     ("They giggle like children, covered in dust.", "They giggle, covered in dust."), ("He looks like a king.", "He looks like a king."), ("She is dressed like a boy.", "She is dressed like a boy."),
     ("He raises the broom like a sword.", "He raises the broom like a sword."), ("It cries like a child's toy.", "It cries."),
+    ("He turns across the tiles, his cheek tilted as if against another cheek.", "He turns across the tiles, his cheek tilted."),
 ])
 def test_kisiye_benzetme_kisiyi_degistirmez(once, sonra):
     assert k.benzetmesiz(once) == sonra
@@ -1543,7 +1544,11 @@ def test_eli_ele_ip_indiren_kisi_sorusunu_dusurmez():
 @pytest.mark.parametrize("olay, olan", [
     ("A child's mitten waves from the last carriage.", "A child waves a mitten from the last carriage."),
     ("The old man's hand waves from behind the door.", "The old man waves one hand from behind the door."),
-    ("He jumps. The rails begin to sing.", "He jumps. The rails tremble.")])
+    ("He jumps. The rails begin to sing.", "He jumps. The rails tremble."),
+    ("Below, the miller's clogs climb the ladder.", "Below, the miller climbs the ladder."),
+    ("The miller's boots are wet.", "The miller's boots are wet."),
+    ("The neck snaps, and the glass bursts on the table.", "The thin glass neck snaps, and the glass bursts on the table."),
+])
 def test_tek_basina_sallanan_eldiven_ve_sarki_soyleyen_ray(olay, olan):
     """Dağ istasyonu (215. tur): havada sahipsiz bir eldiven, şarkı söyleyen ray çizilemez."""
     bas = "A man in his twenties, skinny, brown skin, neat black mustache, wearing a railway uniform with brass buttons and a peaked cap. A tiny mountain station, a wooden bench on the left, snow piled along the track."
