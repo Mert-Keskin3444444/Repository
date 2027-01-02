@@ -32,6 +32,7 @@ import buyutme_denetimi  # noqa: E402
 import klip_buyut  # noqa: E402
 import kodlayici  # noqa: E402
 import otonom_altyazi as altyazi_stili  # noqa: E402
+import otonom_altyazi_yeri as yazi_yeri  # noqa: E402
 import otonom_audio as oa  # noqa: E402
 import otonom_ayak  # noqa: E402
 import otonom_basta  # noqa: E402
@@ -915,9 +916,11 @@ def kurgula(k: Kurgu, satirlar, metinler, yer: oa.Yerlesim, hizalar, out: str, c
             bas = None
             notlar.append(f"UYARI: sonu başta gösteren açılış yapılamadı ({type(exc).__name__}: {str(exc)[:120]})")
     degisen = [*kesmeler, *(x * yer.uzatma for a in k.ara_anlari or () for x in a)]     # sahne kesmeleri, ara çekimin başı ve sonu
-    altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure + (bas.sn if bas else 0), ass, k.stil, k.renk, dil, k.abone, k.yorum,
-                      kesmeler=[x + (bas.sn if bas else 0) for x in degisen], **({"kayma": bas.sn} if bas else {}))
-    notlar.append(f"altyazı: {k.stil}")
+    dolu = yazi_yeri.kutular(k.birlesik, render.parca_promptlari(k.prompt, k.parca), degisen, yer.sure, k.klasor, calistir) if kelimeler and h > w else []
+    kayan = altyazi_stili.yaz(kelimeler, w, h, k.imza, yer.sure + (bas.sn if bas else 0), ass, k.stil, k.renk, dil, k.abone, k.yorum,
+                              kesmeler=[x + (bas.sn if bas else 0) for x in degisen], kutular=yazi_yeri.kaydir(dolu, bas.an, bas.sn) if bas else dolu,
+                              **({"kayma": bas.sn} if bas else {}))
+    notlar.append(f"altyazı: {k.stil}" + (f", {kayan}" if kayan else ""))
     ok, bilgi = son_kodla(k.goruntu, ses_wav, ass, w, h, yer, out, calistir, gorunum_suzgeci(k.prompt, w, h), basa_don, bas)
     if not ok:
         notlar.append(f"son kodlama başarısız: {bilgi}")
@@ -1083,6 +1086,9 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     kesmeler = birlestir(parcalar, yer.uzatma, birlesik, aralar)
     yuz_isi = ThreadPoolExecutor(1).submit(kapak_yuzleri, birlesik, klasor, calistir) if kapak else None      # işlemcide, kartı bekletmez
     ara_anlari = [(no * PARCA_SN + kurgu_.BAS_SN, no * PARCA_SN + kurgu_.BAS_SN + kurgu_.SURE_SN) for no, _ in aralar]
+    if hiza_isi and dikey:          # yazı yüzün, hayvanın ve ana eşyanın üstüne gelmesin; o da işlemcide, 60 fps ile aynı anda ölçülür
+        yazi_yeri.onden_olc(birlesik, render.parca_promptlari(prompt, parca), [x * yer.uzatma for x in [*kesme_anlari(prompt, parca), *(x for a in ara_anlari for x in a)]],
+                            yer.sure, klasor, calistir)
     coz = cozunurluk_bul(res)
     goruntu = altmis_fps(birlesik, coz, klasor, calistir, notlar, kesmeler,
                          not otonom_kareler.CIZIM.search(prompt))
