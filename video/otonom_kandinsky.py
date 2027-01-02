@@ -252,6 +252,34 @@ def el_kalan(sahneler: list[str]) -> dict[str, str]:
     return sonuc
 
 
+# Kişiyi yerinden götüren iş. "leans forward" yürümek değildir; kayığı kuma, kızağı yokuşa çeken yürür
+_GIDEN = re.compile(r"(?<!lean )(?<!leans )(?<!leaning )\bforward\b|\b(?:pull|drag|push|haul)\w* (?:the|his|her|their|an?) (?:[\w-]+ )?(?:boat|canoe|raft|sled|sleigh|cart|wagon|bike|bicycle)\b(?! door)|"
+                    r"\b(?:(?:walk|run|sprint|jog|step|stride|march|climb|jump|leap|hop|rid(?:e|ing)|driv|cross|enter|exit|leav(?:e|ing)|approach|rush|sail|swim|fl(?:y|ies)|crawl|creep|wad(?:e|ing)|stumbl|stagger|"
+                    r"trudg|limp|wander|follow|chas|flee|escap|descend|ascend|skat(?:e|ing)|ski|slid|glid|danc|spin|whirl|float|drift|swing|fall|collaps|circl|return|arriv|advanc|retreat|dash|dart|bolt|charg|"
+                    r"paddl|pedal|cycl|tiptoe|shuffl|div(?:e|ing)|plung|tumbl|roll|ris(?:e|ing)|kneel)\w*|(?:head|mov|rac|pac)(?:e?s|ing)|row(?:s|ing)|(?:stands?|standing|sits?) (?:up|down))\b", re.I)
+
+
+def isini_izler(sahneler: list[str], metinler: list[str]) -> list[str]:
+    """Cosmos metni: olduğu yerde elindeki işi yapan kişinin olayı, yaptığına bakmasıyla biter. İş klipten önce bitince Cosmos kişiyi kadrajdan çıkarıyordu:
+    sepeti dala bağlayan adam dördüncü saniyede yürüyüp gitti. Aynı kare ve tohumla beş metin çizildi; "stays in the same spot" diyenler de tutmadı, yalnız
+    sonuna yapılacak iş yazılan tuttu (2 Ocak, e0r6w7s4'ün 3. klibi)."""
+    import otonom_denetci as denetci
+    import otonom_hareket as h
+
+    farkli = list(dict.fromkeys(sahneler))
+    kahraman, bas, ozel, _, yerler = h.sahneleri_ayir(farkli)
+    duran = {s for s, o, y, ikinci in zip(farkli, ozel, yerler, h.ikinci_ayir(farkli)[1])
+             if not _AYRILIR.search(o) and (not _GIDEN.search(o) or denetci.yerinde_duruyor(kahraman if y else bas, o, ikinci))}
+    sonuc = []
+    for s, m in zip(sahneler, metinler):
+        isi = re.search(r"\beyes stay on what (his|her|their) hands are doing\.", m) if s in duran else None
+        if isi:
+            kim, s_ = {"his": ("he", "s"), "her": ("she", "s"), "their": ("they", "")}[isi[1]]
+            m = m.replace(f" {h.SAKIN_TEMPO}", f" Then {kim} stay{s_} right where {kim} {'is' if s_ else 'are'} and keep{s_} watching it. {h.SAKIN_TEMPO}", 1)
+        sonuc.append(m)
+    return sonuc
+
+
 def yakin_kalan(sahneler: list[str], kilitli=()) -> dict[str, str]:
     """{göğüsten aşağısı klip boyunca kadraj dışında kalan sahne: kadrajda neyin kaldığını söyleyen cümle ya da ""}. Kamerası açılan sahne, kilitli değilse, sayılmaz."""
     import otonom_hareket as h
@@ -481,7 +509,7 @@ def isler_yap(prompt: str, parca: int, kareler: str, tohum: int, etiket: str, ou
     anlatim = [otonom_konusma.anlatim(m, k["kisi"]) if k else "" for m, k in zip(metin, konusan)]
     metin = [otonom_konusma.metne_ekle(m, k["kisi"], k["soz"]) if k else m if _SES_CIKARIR.search(o) else m + SESSIZ for m, k, o in zip(metin, konusan, olay)]
     if motor:                                   # aynı sekiz klipte (2 Ocak, e0r6w7s4) kamera cümlesi başta olunca kamera durdu, kişi kadrajda kaldı
-        metin = [motor.kamera_basta(m) for m in metin]
+        metin = [motor.kamera_basta(m) for m in isini_izler(promptlar, metin)]
     kaynak = [hashlib.sha1(Path(k).read_bytes()).hexdigest() for k in ilk + [k for k in son if k]]
     sesler = [[[k["kisi"]["ses"], a] if k else None for k, a in zip(konusan, anlatim)]] if any(konusan) else []
     ozet = hashlib.sha1(json.dumps(["kandinsky", AYAR, RESIM_YOLU, metin, kaynak, tohum, *sesler, *filter(None, [cizim_alani()]), *([motor.SURUM] if motor else [])]).encode()).hexdigest()[:8]
