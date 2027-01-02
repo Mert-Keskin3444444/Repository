@@ -29,7 +29,7 @@ const yap = (...islemler) => arac("yap", { islemler });
 /** yanitlar: asistanın sırayla vereceği yanıtlar (işlevse isteği görüp yanıtlar); null = model çöktü. senaryoBekle: ilk senaryo bu söz çözülene kadar yazılır. */
 function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], konu = 0, senaryo = paket(2), acik = false, kvSiniri = false, ytKapali = false } = {}) {
   const store = new Map(Object.entries(kv).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-  const kayit = { tg: [], runpod: [], ai: [], yt: [], senaryo: [], konu: [] };
+  const kayit = { tg: [], runpod: [], ai: [], yt: [], senaryo: [], konu: [], niyet: [] };
   const sonYazma = new Map();
   const env = {
     TELEGRAM_BOT_TOKEN: "T", TELEGRAM_USER_ID: "42", RUNPOD_API_KEY: "K", GROQ_API_KEY: "G", YOUTUBE_CLIENT_ID: "a", YOUTUBE_CLIENT_SECRET: "b", YOUTUBE_REFRESH_TOKEN: "c",
@@ -57,6 +57,7 @@ function kur({ senaryoBekle, kv = {}, pods = [], yanitlar = [], konu = 0, senary
     }
     if (url.includes("runpod.io")) return runpodTaklit(url, init, kayit.runpod, { pods });
     if (url.includes("groq.com")) {
+      if (govde.messages[0].content.startsWith("Topics a Turkish owner")) return kayit.niyet.push(govde), j({ choices: [{ message: { content: "0" } }] }); // tanımadığı sözün anlamı: niyet_worker.test.mjs dener
       if (govde.messages[0].content.startsWith("Topics a Turkish")) return kayit.konu.push(govde), j(konu === null ? { error: { message: "rate limit" } } : { choices: [{ message: { content: String(konu) } }] }); // sorunun bilgi defterindeki konusunu seçen kısa çağrı
       if (govde.messages[0].content.startsWith("Sen Mert'in Telegram botundaki")) {
         kayit.ai.push(govde);
@@ -803,7 +804,7 @@ test("\"aç\", \"olur\" gibi kısa söz botun az önce yazdığı cümleyle birl
   const dene = async (soz, once = 60000) => {
     const b = kur({ kv: { "chat:42": [{ role: "user", parts: [{ text: "tiktok nasıl bağlanıyo" }], ts: Date.now() - once - 1 }, { role: "model", parts: [{ text: teklif }], ts: Date.now() - once }] }, yanitlar: ["Tamam."] });
     await b.yaz(soz);
-    return /yanıt olarak yazdı \(veri\): "TikTok hesabını[^"]*açarım\."\. Sözü kısaysa/.test(durumu(b.kayit.ai[0]));
+    return b.kayit.ai.length > 0 && /yanıt olarak yazdı \(veri\): "TikTok hesabını[^"]*açarım\."\. Sözü kısaysa/.test(durumu(b.kayit.ai[0])); // öncesi olmayan "aç" yapay zekâya gitmez, neyi olduğu sorulur
   };
   for (const soz of ["aç", "olur aç", "hadi yap", "evet lütfen"]) assert.equal(await dene(soz), true, soz);
   assert.equal(await dene("aç", 3600000), false);
@@ -1137,15 +1138,16 @@ test("bağlama kısa sözle başlar, \"oldu mu\" kalan adımı söyler; yapay ze
     assert.equal(c.kayit.ai.length, 0, yazi);
     assert.match(c.metinler(), iz, yazi);
   }
-  // Başka işin "oldu mu"su, hikâye ve uzun söz yapay zekâya gider, o da yarım adımı bilir.
-  const basi = kur({ ytKapali: true, yanitlar: ["a", "b", "c"] });
+  // Yarım adım yokken "oldu mu" videoyu sorar (niyet.js); hikâye ve uzun söz yapay zekâya gider, o da yarım adımı bilir.
+  const basi = kur({ ytKapali: true, yanitlar: ["b", "c"] });
   await basi.yaz("oldu mu");
+  assert.match(basi.metinler(), /üretilen video yok/);
   await basi.yaz("youtubeye bağlanan çocuk");
   await basi.dokun("/youtube_bagla");
   await basi.yaz("google bu izni neden istiyo anlamadım ki bi anlat");
-  assert.equal(basi.kayit.ai.length, 3);
+  assert.equal(basi.kayit.ai.length, 2);
   assert.match(durumu(basi.kayit.ai[0]), /YouTube kanalı: BAĞLI DEĞİL/);
-  assert.match(durumu(basi.kayit.ai[2]), /Yarım kalan adım: YouTube bağlama/);
+  assert.match(durumu(basi.kayit.ai[1]), /Yarım kalan adım: YouTube bağlama/);
   // Sonuncusunda bilgi defteri biraz benzer bir bilgi bulur; model "0" deyince o bilgi yazılmaz, söz her zamanki yoldan yanıtlanır.
   for (const [yazi, ...yanitlar] of [["yedek aldın mı", "a"], ["youtube anahtar kelime ne olsun", "a"], ["youtube a bağlantı koy", "a"], ["adam kaç para kazanmış", "0", "a"]]) {
     const c = kur({ yanitlar: [...yanitlar] });
