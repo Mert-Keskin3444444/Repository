@@ -11,6 +11,7 @@ import re
 
 from otonom_kareler import KAMERA, _adi, _cumleler, nesne_ayir, yerlere_ayir
 from otonom_kirik import _OLMADI, _obek
+from otonom_yarim import yarim_hafizasi
 
 _YAZILI = r"letter|note|telegram|invitation|document|contract|message"           # açılınca yazılı bir yaprak olur
 _KAGIT = rf"{_YAZILI}|map|scroll|parchment|newspaper|chart|blueprint"
@@ -93,7 +94,7 @@ def _kapandi(c: str, once: str, ad: str) -> bool:
 
 def acik_hafizasi(prompt: str, aralar: list[tuple[int, str]] | None = None) -> tuple[str, list[tuple[int, str]]]:
     """(senaryo metni, ara planlar): ana eşyanın tarifi açıldığı sahneden sonra (okunduğu sahnede hemen) açık hâli. İkinci çağrıda bir şey değişmez."""
-    aralar = list(aralar or [])
+    prompt, aralar = yarim_hafizasi(prompt, aralar)         # üç çağıran da (üretim, sadeleştirme, yeniden çizim) yarım eşyayı buradan alır
     sahneler = [s.strip() for s in prompt.split("|||") if s.strip()]
     sahne_tarifleri = nesne_ayir(sahneler)[1]
     adaylar = {t for t in sahne_tarifleri if t}

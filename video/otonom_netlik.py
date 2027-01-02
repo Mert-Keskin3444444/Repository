@@ -3650,7 +3650,8 @@ def esyayi_es_adiyla(metin: str) -> str:
                 yeni = re.sub(r"\b(rocks)(?=\s+with\s+(?:one|his|her)\s+(?:foot|hand|finger|toes?)\b|\s+(?:gently|slowly|softly)\s*[.,])", rf"\1 the {ad}", yeni, count=1, flags=re.I)
             # "She yanks the handlebars to the side" (orman yolunda bisikletli, 1 Ocak): adı daha anılmamış sahnede de parçası yalnız onundur
             if not burada and not degisti and kesin and not re.search(rf"\b(?:{kesin})s?\b", re.sub(r"\b(?:handheld|camera)\s+movement\b", "", oteki), re.I):
-                yeni = re.sub(rf"\b((?:the|one|another)\s+(?:(?:silver|gold(?:en)?|front|back|red|white|worn|old|crooked|broken|missing|last|first|left|right|other|little|small|tiny)\s+)?(?:{kesin}))\b(?!\s+of\b|['’-])", rf"\1 of the {ad}", yeni, count=1, flags=re.I)
+                yeni = re.sub(rf"\b((?:the|one|another)\s+(?:(?:silver|gold(?:en)?|front|back|red|white|worn|old|crooked|broken|missing|last|first|left|right|other|little|small|tiny)\s+)?(?:{kesin}))\b(?!\s+of\b|['’-])", lambda m: m[0] if re.search(r"\b(?:lid|rim|handle|cap|cover)$", m[1], re.I) and any(y.lower() not in tarif.lower() for y in re.findall(
+                    r"\b(jar|bottle|pot|box|barrel|tin|can|chest|crate|trunk|kettle|teapot|basket|suitcase|bag|cup|mug|pan|flask|thermos)s?\b", yeni[:m.start()], re.I)) else f"{m[1]} of the {ad}", yeni, count=1, flags=re.I)          # "She fills the last glass jar and screws the lid shut" (pekmez kazanı, 2 Ocak)
             # "The instrument roars over the valley" -> "The bagpipes roar": çoğul adın eylemi
             if yeni != c[k] and re.fullmatch(r"bagpipes|scissors|shears|pliers|tongs|binoculars|goggles|glasses|spectacles|headphones|skis|skates|drums|boots|shoes|gloves|wings|bells|keys|scales", bas):
                 yeni = re.sub(rf"\b(the\s+{re.escape(ad)})\s+(is|was|has|goes|[a-z]{{2,}}(?:ss|sh|ch|x|zz)es|[a-z]{{2,}}ies|[a-z]{{2,}}[^s\W]s)\b(?=\s+(?!of\b)|[.,;!])", lambda m: f"{m[1]} " + (

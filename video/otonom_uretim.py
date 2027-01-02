@@ -50,6 +50,7 @@ from otonom_ayni import giysi_hafizasi  # noqa: E402
 from otonom_acik import acik_hafizasi  # noqa: E402
 from otonom_islak import islak_hafizasi  # noqa: E402
 from otonom_kirik import kirik_hafizasi  # noqa: E402
+from otonom_yarim import yarim_hafizasi  # noqa: E402
 from otonom_netlik import cizilir, netlestir  # noqa: E402
 from otonom_noktala import noktala  # noqa: E402
 
@@ -997,6 +998,10 @@ def uret_video(is_id: str, prompt: str, seslendirme: str, sure: int, res: str, t
     if kirik != prompt:
         prompt, sahneler = kirik, render.sahnelere_ayir(kirik)
         notlar.append("kırılan eşya kırıldığı sahnede ve sonrasında kırık çizildi")
+    yapilan, secilen = yarim_hafizasi(prompt, secilen)
+    if yapilan != prompt:
+        prompt, sahneler = yapilan, render.sahnelere_ayir(yapilan)
+        notlar.append("yapılan eşya bitene kadar yarım çizildi")
     acilan, secilen = acik_hafizasi(prompt, secilen)
     if acilan != prompt:
         prompt, sahneler = acilan, render.sahnelere_ayir(acilan)

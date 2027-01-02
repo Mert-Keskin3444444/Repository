@@ -51,6 +51,18 @@ def test_eylem_sorusu_ilk_cumleyi_sorar():
     assert "key turns" in _turler(f"{ADAM}. {DUNYA}.", "The brass key turns in the lock. Macro insert shot of the brass key.")["eylem"][0]
 
 
+def test_yakin_cekimde_gorunen_eller_tek_kisinin_mi_sorulur():
+    """09:00 videosu (2 Ocak 2027): sepeti tutan üç kol, yakın çekimde yalnız eşya sorulduğu için geçti."""
+    yakin = "Close-up of his hands and the basket."
+    for ozel, ikinci, sorulur in ((f"He lifts the basket, trembling fingers tightening the final knot. {yakin}", "", True), ("He turns the key. Macro insert shot of the key.", "", True),
+                                  (f"He lifts the basket. {yakin}", KOPEK, True), (f"He takes the basket from the shepherd boy. {yakin}", COBAN, False),
+                                  (f"A stranger grabs his hand. {yakin}", "", False), ("He paints the face of the puppet. Close-up of the hands.", "", False),
+                                  ("The brass key turns in the lock. Macro insert shot of the brass key.", "", False)):
+        sorular = d.sahne_sorulari(f"{ADAM}. {DUNYA}.", ozel, ikinci)
+        assert (("kisi", d.IKI_KISI_ELI, False) in sorular) == (("el", 2, False) in sorular) == sorulur, ozel
+    assert d.onarim_metni(f"{ADAM}. {DUNYA}.", ("kisi", d.IKI_KISI_ELI, False)) == ""           # hangi elin fazla olduğu söylenemez: kare baştan çizilir
+
+
 @pytest.mark.parametrize("bas,ozel,ikinci,soru", [
     (f"{ADAM}. {DUNYA}.", "He runs.", "", d.KAC_KISI[1]),
     (f"{ADAM}. {DUNYA}.", "He hugs the brown puppy.", KOPEK, d.KAC_KISI[1]),
@@ -66,7 +78,7 @@ def test_eylem_sorusu_ilk_cumleyi_sorar():
     (f"{ADAM}. {DUNYA}.", "He sees the shadow.", "the shadow, a tall dark shape.", None),
     (f"A small copper robot with one amber eye. {DUNYA}.", "It rolls.", "", None),
     (f"A grey wolf with a torn ear. {DUNYA}.", "It runs.", "", None),
-    (f"{ADAM}. {DUNYA}.", "He turns the key. Macro insert shot of the key.", "", None)])
+    (f"{ADAM}. {DUNYA}.", "The key turns. Macro insert shot of the key.", "", None)])
 def test_kisi_sayisi_yalniz_kesin_bilinince_sorulur(bas, ozel, ikinci, soru):
     s = _turler(bas, ozel, ikinci)
     assert s.get("kisi") == (soru and (soru, True))

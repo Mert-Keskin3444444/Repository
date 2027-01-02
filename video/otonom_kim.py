@@ -2207,11 +2207,11 @@ def isten_cikan(metin: str) -> str:
                     x = re.sub(r"^(One|A|The)\s+(petal|wing|fin|leaf|corner|ear|tail|point)(?=\s+(?:is|breaks|tears|bends|cracks|falls|comes)\b)", rf"\1 {hamur} \2", x)
             if ad and not burada and not ekle:
                 if (y := _SPOTU.search(x)) and re.search(rf"\b(?:an?|one|another)\s+(?:[a-z]+\s+)?{y[2]}\b", f"{once} {sahnede}", re.I):
-                    x, ekle = f"{x[:y.end(1)]} on the {ad}{x[y.end(1):]}", True
+                    x, ekle = f"{x[:y.end(1)]} {'in' if y[2].lower() in ('dent', 'crack') else 'on'} the {ad}{x[y.end(1):]}", True
                 elif re.fullmatch(r"drum|handpan|xylophone|marimba|tambourine|gong|glockenspiel|vibraphone", bas) and not re.search(r"\b(?:piano|guitar|violin|flute)\b", x, re.I) and (
                         y := re.search(r"\bplays\s+(?:the\s+same|an?|one|two|three|four|five|the)\s+(?:[a-z]+\s+){0,2}?(?:notes?|rhythm|beat|scale|melody|song|tune|chords?)\b(?!\s+on\b)", x, re.I)):
                     x, ekle = f"{x[:y.end()]} on the {ad}{x[y.end():]}", True
-                elif re.fullmatch(r"bottle|bowl|bucket|dish|trough", bas) and (y := re.match(r"(?:The|A)\s+(?:[a-z]+\s+)?([a-z]+)\s+(?:\w+ly\s+)?(?:drinks|sucks|suckles)(?=\s*[,.]|\s+(?:and|while|until)\b)", x)) and y[1] in _HAYVAN_ADI | {"baby", "newborn"}:
+                elif re.fullmatch(r"bottle|bowl|bucket|dish|trough", bas) and not re.search(r"\bit\b", sahnede) and (y := re.match(r"(?:The|A)\s+(?:[a-z]+\s+)?([a-z]+)\s+(?:\w+ly\s+)?(?:drinks|sucks|suckles)(?=\s*[,.]|\s+(?:and|while|until)\b)", x)) and y[1] in _HAYVAN_ADI | {"baby", "newborn"}:
                     x, ekle = f"{x[:y.end()]} from the {ad}{x[y.end():]}", True
                 elif re.fullmatch(r"bowl|pot|pan|cauldron|plate|jar|dish", bas) and (y := re.search(r"\b(takes|eats|tries|has)\s+(another|an?\s+(?:second|third|last|big|tiny|small))\s+(?:spoon|spoonful)\b(?!\s+(?:of|from)\b)", x, re.I)):
                     x, ekle = f"{x[:y.start()]}{y[1]} {y[2]} spoonful from the {ad}{x[y.end():]}", True
@@ -2223,7 +2223,7 @@ def isten_cikan(metin: str) -> str:
             # "He cuts the neck with wet scissors", "a blue bubble grows at the other end" (camcı, 2 Ocak): kesilen boyun değil camdır
             if re.search(r"\bglass\s*blow(?:er|ing)\b|\bglowing\s+glass\b", metin, re.I):
                 x = re.sub(r"\b(cuts|snips|trims|breaks)\s+the\s+neck\b(?!\s+of\b)", r"\1 the hot glass neck", x, flags=re.I)
-                x = re.sub(r"\b(an?\s+(?:(?:blue|green|red|small|round|glowing|orange)\s+)?)bubble\b", r"\1glass bubble", x, flags=re.I)
+                x = re.sub(r"\b(an?\s+(?:(?:blue|green|red|small|round|glowing|orange)\s+)?)bubble\b(?!\s+of\b)", r"\1glass bubble", x, flags=re.I)
             # "The cat drops the ring. The uncle kisses it on the head" (Kapalıçarşı, 2 Ocak): öpülen yüzük değil kedidir
             if len(hayvanlar) == 1 and re.search(rf"\b{re.escape(hayvanlar[0].split()[-1])}\b", sahnede, re.I):
                 x = re.sub(r"\b(kisses|pats|strokes|scratches|taps|tickles)\s+it(?=\s+(?:on|behind|under|between)\s+(?:the|its)\s+(?:head|nose|back|ears?|belly|forehead|chin|neck)\b)", lambda y: f"{y[1]} {hayvanlar[0]}", x, count=1, flags=re.I)

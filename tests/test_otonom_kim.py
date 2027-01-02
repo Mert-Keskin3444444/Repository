@@ -2229,3 +2229,25 @@ def test_agin_dugumu_kaydin_dugumu_semsiyenin_yapragi():
     semsiye = "Key object: the umbrella, a big white paper umbrella with a bamboo handle."
     son = cizilir(f"{bas} {semsiye} He spins the umbrella with his foot and holds the brush still. ||| {bas} He adds petals with two fingers. A drop falls on his bare knee.").split(" ||| ")[1]
     assert "He adds petals on the umbrella with two fingers. A drop of paint falls on his bare knee." in son and semsiye in son, son
+
+
+def test_kaliptan_cikan_hamur_ciceginin_ve_biberonun_adi_kareye_girer():
+    """"A flower falls out into her palm" (Japon şekerci), "The lamb drinks" (biberon), "He strikes the spot" (çelik davul ustası), "takes a second spoon" (çeşnici, 2 Ocak): hamur çiçek gerçek çiçek çiziliyor, eşya karede kalmıyordu."""
+    bas = "An old woman with grey hair in a bun, wearing a blue linen apron and brown shoes. The workshop is a small wooden room with a low table and one window."
+    kuzu, kedi = "Second character: the lamb, a small white lamb with black ears.", "Second character: the cat, a grey striped cat with green eyes."
+    for yan, esya, once, sonra, beklenen in (
+            ("", "the mold, a small carved wooden mold.", "She presses pink dough into the mold.", "A flower falls out into her palm.", "A pink dough flower falls out of the mold into her palm."),
+            ("", "the drum, a round shiny steel drum.", "She finds a dent on the drum and a spot of rust.", "She strikes the spot with a small hammer.", "She strikes the spot on the drum with a small hammer."),
+            ("", "the drum, a round shiny steel drum.", "She wipes the drum.", "She plays the same four notes again.", "She plays the same four notes on the drum again."),
+            (kuzu, "the bottle, a glass milk bottle with a rubber teat.", "She fills the bottle with milk.", "The lamb drinks and wags its tail.", "The lamb drinks from the bottle and wags its tail."),
+            ("", "the bowl, a wide clay bowl of lentil soup.", "She tastes the soup in the bowl.", "She takes a second spoon and nods.", "She takes a second spoonful from the bowl and nods."),
+            (kedi, "the ring, a thin gold ring with a red stone.", "She holds the ring.", "Key object: the ring, a thin gold ring with a red stone. The cat drops the ring. She kisses it on the head.", "She kisses the cat on the head.")):
+        ilk, son = cizilir(f"{bas} {yan} Key object: {esya} {once} ||| {bas} {yan} {sonra}").split(" ||| ")
+        assert beklenen in son and f"Key object: {esya}" in son, son
+        assert cizilir(f"{ilk} ||| {son}") == f"{ilk} ||| {son}"
+
+
+def test_kazanin_kapagi_ve_yaprak_ustune_konan_kalip_degismez():
+    bas = "An old woman with grey hair in a bun, wearing a blue linen apron and brown shoes. The workshop is a small wooden room with a low table and one window."
+    son = cizilir(f"{bas} Key object: the bottle, a glass milk bottle. She fills the bottle. ||| {bas} She drinks tea and plays a song on the piano. She screws the lid of the copper cauldron shut.").split(" ||| ")[1]
+    assert "She drinks tea and plays a song on the piano." in son and "the lid of the copper cauldron shut" in son, son

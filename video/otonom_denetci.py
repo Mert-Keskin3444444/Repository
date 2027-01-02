@@ -41,6 +41,8 @@ BILEK = {"el": 0.25, "gizli": 0.2, "uzak": 0.9}
 KENAR = (640, 960)                  # 704x1280 kare bu kutuya küçültülür; el ve göz sayısı bu boyda okunuyor
 
 EYLEM = 'Does this image show what this sentence describes? "{}"'
+# Üçüncü kol (09:00 videosu, 2 Ocak): yakın çekimde kişi ve el hiç sorulmuyordu. Üç elli dört karede "evet" 0,62-0,76, sağlam dört karede 0,05-0,15. "Are there more than two human hands" (0,32-0,80) ayırmadı.
+IKI_KISI_ELI = "Do the hands in this image belong to two different people?"
 KAC_KISI = {1: "Is there exactly one person in this image?", 2: "Are there exactly two people in this image?"}
 # Görüntülü aramada kahraman ikiye katlanınca hiçbir soru yakalamıyordu: ekrandaki yüz sayıyı şaşırttığı için kişi sorusu hiç sorulmuyordu. Bu söz dokuz çizimde
 # tek kadınlı dört kareye 0,75-0,96, iki kişili dördüne 0,12-0,25, önde yalnız eli görünen birine 0,65 verdi (2 Ocak)
@@ -739,6 +741,16 @@ def _kisi_sorulari(n: int, hayvan: bool = False, ayak: bool = True, pati: bool =
     sarkan patisi 0,28 ile sahipsiz el sanıldı, sayımın 0,33 eşiğine ulaşmadı. patili: yanında patili ya da toynaklı bir hayvan var, patisi ayrı aranır."""
     # Hayvanın patisi de el ve ayak sayılabiliyor
     return [("kisi", KAC_KISI.get(n, UC_KISI), True)] + ([("el", 2 * n, PATILI)] * patili if hayvan else [("el", 2 * n, PATILI if pati and patili else not pati)] + [("ayak", 2 * n, True)] * ayak)
+
+
+def _ayrinti_elleri(bas: str, ozel: str, ikinci: str, isi: str) -> list[tuple[str, str | int, bool]]:
+    """Yakın çekimde görünen eller tek kahramanınsa ikisi de onun mu, ikiden çok mu. Yanında insan, adı geçen başkası ya da elli bir eşya (kukla, heykel) varsa sorulmaz."""
+    if re.search(r"\b(?:puppets?|marionettes?|dolls?|mannequins?|statues?|statuettes?|figurines?|figures?|sculptures?|busts?|robots?|portraits?|photographs?|photos?|pictures?|paintings?|monkeys?|apes?|chimps?)\b", ozel, re.I):
+        return []
+    if _insan(bas) != 1 or ikinci and _insan(ikinci) or not re.search(r"\b(?:hands?|fingers?|fingertips?|fists?|palms?|thumbs?)\b", ozel, re.I) and not re.match(
+            r"(?:\w+,?\s+)?(?:he|she|the\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:\w+ly\s+)?\w+s\s+(?:(?:at|up|down|on|off|out|open|into)\s+)?(?:the|an?|his|her|another|one|two)\b", isi, re.I) or _BIRI.search(ozel) or _baskasi(bas, ozel, ikinci):
+        return []
+    return [("kisi", IKI_KISI_ELI, False), ("el", 2, False)]
 
 
 def _tur(bas: str) -> str:
@@ -1733,7 +1745,7 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
         # "The old man turns the key": tarifinde adamın işi yazar, yine de kadrajda olmayan kahramandır
         genel = re.match(r"(?:\w+,?\s+)?the\s+(?:[\w-]+\s+){0,2}?(?:man|woman|boy|girl|child|kid|lady|animal|creature|beast)\b(?!['’])", eylem, re.I)
         kahramanin = kahramanin or genel and any(re.search(x, genel[0], re.I) for x in k._genel_ad(bas, ikinci))
-        return ([] if kahramanin else s) + _nesne_sorulari(ozel, nesne, True) + _sizma_sorulari(bas, ozel, "", True)
+        return ([] if kahramanin else s) + _ayrinti_elleri(bas, ozel, ikinci, eylem if kahramanin else "") + _nesne_sorulari(ozel, nesne, True) + _sizma_sorulari(bas, ozel, "", True)
     sayi, ek = _insan(bas), _insan(ikinci) if ikinci and not (k.cogul(ikinci) and _BIRI.search(ozel)) else 0
     if uzakta := _yalniz_yonu(bas, ozel, ikinci):
         sayi = 0
@@ -1963,7 +1975,7 @@ def kesince_bozulan(denet, kare, kesik, soru: list[tuple[str, str | int, bool]])
 def onarim_metni(bas: str, soru: tuple[str, str | int, bool], ikinci: str = "") -> str:
     """Kusurlu kareye bakılarak yalnız kusuru düzelttiren metin; yüz, duruş ve yer aynı kalır. Boşsa kare düzeltilmez, baştan çizilir."""
     tur, ne, _ = soru
-    if ne in (6, UC_KISI) or str(ne).startswith(ODADA_TEK.split("{}")[0]):
+    if ne in (6, UC_KISI, IKI_KISI_ELI) or str(ne).startswith(ODADA_TEK.split("{}")[0]):
         return ""               # üç kişiden hangisinin fazla olduğu söylenemez; "remove every other person" telefondaki babayı da siler
     ad, iki = k._ad(bas) or "character", ne in (4, KAC_KISI[2])
     if tur == "eylem":
