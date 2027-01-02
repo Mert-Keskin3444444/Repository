@@ -1738,3 +1738,12 @@ test("suyun altında süzülen son sahne buzun üstündeki ana mekâna taşınma
   assert.match(kalan.sahneler[2].prompt, /in the dark churning water below the ice shelf/); assert.doesNotMatch(kalan.sahneler[2].prompt, /hard, white ice/);
   assert.match(film("The penguin stands on the rim and shakes its head").sahneler[2].prompt, /hard, white ice/);
 });
+
+test("başlığa emoji konmaz; konuya emojiyi yazan kişi isterse kalır, harf ve noktalama bozulmaz (83. paket)", () => {
+  const b = (baslik, konu) => olc(paket({ baslik }), "sinematik", konu).baslik;
+  assert.equal(b("🔥 Çölde son damlayı arayan göçebe 😱"), "Çölde son damlayı arayan göçebe");
+  assert.equal(b("Çölde son damlayı arayan göçebe 👨‍👩‍👧 kim?"), "Çölde son damlayı arayan göçebe kim?");
+  assert.equal(b("Çölde son damla 💧, göçebe ve kum 🇹🇷"), "Çölde son damla, göçebe ve kum");
+  assert.equal(b("Çölde 3 gün, 2 kova ve 1 göçebe"), "Çölde 3 gün, 2 kova ve 1 göçebe");
+  assert.match(b("Çölde su arayan göçebe 🐪", "Göçebe çölde su arar, başlığa 🐪 koy"), /🐪$/u);
+});
