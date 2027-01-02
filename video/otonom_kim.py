@@ -1399,6 +1399,42 @@ def yerinde_anlam(metin: str) -> str:
                 y = re.sub(r"^The\s+(?:peace|treaty|law|war)\s+(?:with\s+[A-Z][a-z]+\s+)?is\s+as\s+(?:big|small)\s+as\s+an?\s+(?:hand|palm|brick|loaf)\b", f"{o_} holds the {ad} in one hand", x)
                 y = re.sub(r"\bthe\s+corner\s+that\s+is\s+missing(?=\.)", f"the broken corner of the {ad}", y)
                 x, gelen = y, gelen or y != x
+            # 233. tur: "He tries the left knee" (kukla), "the longest one off the rail" (duvak), "It waves" (süt dişi), "Into the bucket" (nal), "Something small has fallen asleep on his vest" (yarasa), "The girl has it behind her back" (tablet)
+            if ad and (m := re.search(r"\b(puppet|marionette|doll|tooth|horseshoe|tablet|flare|helmet)$", ad)):
+                y, k_ = x, m[1]
+                if k_ in ("puppet", "marionette", "doll"):
+                    y = re.sub(r"\b(?:tries|bends|tests|moves|oils|sands|paints|lifts)\s+the\s+(?:left|right)\s+(?:knee|arm|leg|elbow|hand|foot|wrist)\b(?!\s+of\b|['’-])|\b(?:on|to|into)\s+the\s+(?:left|right)\s+(?:knee|arm|leg|elbow|hand|foot|wrist)\b(?!\s+of\b|['’-])", rf"\g<0> of the {ad}", y, count=1)
+                    y = re.sub(r"\b(?:lifts|raises|takes)\s+the\s+(?:cross\s+of\s+wood|wooden\s+cross|cross)(?=\.)", f"lifts the {ad} by its wooden control bar", y)
+                elif k_ == "tooth":
+                    y = re.sub(r"\bhas\s+held\s+on\s+since\s+[A-Z][a-z]+\b[^.]*(?=\.)", "is loose and hangs by a thread", re.sub(r"^It\s+waves(?=\.)", "It wobbles", y))
+                    y = re.sub(r"\bties\s+one\s+end\s+to\s+(?=(?:it|the\s+tooth)\b)", "ties one end of a long thread to ", y)
+                elif k_ == "horseshoe":
+                    y = re.sub(r"^Into\s+the\s+(bucket|trough|barrel|water)(?=\.)", lambda m: f"{o_} dips the glowing {ad} into the {m[1]}{'' if m[1] == 'water' else ' of water'}", y)
+                    y = re.sub(r"^(Under\s+(?:each|every)\s+blow)\s+it\b", rf"\1 the {ad}", y)
+                elif k_ == "tablet":
+                    y = re.sub(r"\b(runs|walks|crawls|climbs)\s+over\s+the\s+(?:king|queen|emperor)['’]s\s+[a-z]+,\s+[^.]*\bstops\s+at\s+[^.]*(?=\.)", r"\1 along the shelf over the clay tablets and stops", y)
+                elif k_ == "flare":
+                    y = re.sub(r"\bpulls\s+(?:off\s+)?the\s+cap(?=\.)", f"pulls the cap off the {ad}, and it burns bright red", y)
+                else:
+                    y = re.sub(r"\bthe\s+crest\b(?!\s+of\b|['’-])", f"the crest of the {ad}", y, count=1, flags=re.I)
+                x, gelen = y, gelen or y != x and f"the {ad}" in y
+            if ad and (m := re.search(r"\bthe\s+(long|small|old|white|big|heavy|thin|tall)(?:er|g?est|est)\s+one\b(?!\s+(?:of|in)\b)", x)) and re.search(rf"\b{m[1]}\b", tarif, re.I):
+                x, gelen = f"{x[:m.start()]}the {ad}{x[m.end():]}", True
+            if ad and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(z for z in c[:n + 1] if _olay_mi(z, ortak)), re.I):
+                y = re.sub(r"\bsomething\s+no\s+(?:bigger|larger)\s+than\s+an?\s+(?:grain\s+of\s+[a-z]+|[a-z]+)\b", f"the {ad}", x)
+                y = re.sub(r"\bhas\s+it\s+behind\s+(his|her)\s+back\b", rf"hides the {ad} behind \1 back", y)
+                x, gelen = y, gelen or y != x
+            # "In front of the mirror she holds it to her hair ... and the lace swings after her" (duvak)
+            if ad and n == ilk and tarif in c and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", x, re.I):
+                x = re.sub(r"^((?:(?:In|At|By|On|Before|Under)\s+[^,.]*?,?\s+)?(?:he|she)\s+(?:holds|lifts|presses))\s+it(?=\s+(?:up\s+)?(?:to|against)\s+(?:his|her)\s+(?:hair|face|cheek|chest|heart|body|shoulders?|nose)\b)", rf"\1 the {ad}", x, flags=re.I)
+            if re.search(r"\bveil$", ad or "") and re.search(r"\blace\b", tarif):
+                y = re.sub(r"\bthe\s+lace\b(?!\s+(?:veil|of|curtains?|tablecloth|dress|gloves?|collar)\b|['’-])", "the lace veil", x)
+                x, gelen = y, gelen or y != x
+            if re.search(r"\bman\b" if not kadin_k else r"\bwoman\b", sahneler[0][0].split(",")[0]):          # "At roll call one man stands without a helmet" (Roma kampı): kahramanın kendisidir
+                x = re.sub(rf"^((?:At|In|On|During)\s+[^,.]*?,?\s+)?one\s+({'woman' if kadin_k else 'man'})\s+(?=(?:stands|sits|stays|waits|kneels)\b)", lambda m: f"{m[1] or ''}{'the' if m[1] else 'The'} {m[2]} ", x, flags=re.I)
+            if hayvanim and not any(re.search(rf"\b{re.escape(hayvanim[0].split()[-1])}\b", z) for z in c[:n + 1] if _olay_mi(z, ortak)):
+                y = re.sub(r"^Something\s+(?:small|warm|heavy|soft|furry|tiny)\s+(?=(?:has\s+fallen\s+asleep|is\s+(?:asleep|sleeping|breathing)|sleeps|snores|breathes|purrs|curls\s+up)\b)", f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} ", x)
+                x, hayvanli = y, hayvanli or y != x
             # "bites off a piece, and holds it out to him" (Arizona, 229. tur): uzatılan köpek yazılıyordu
             x = re.sub(r"\b((?:bites|breaks|cuts|tears|snips)\s+off\s+a\s+piece),?\s+and\s+(holds|hands|gives|throws|passes)\s+it\b", r"\1 and \2 the piece", x)
             if calgi:          # "The last string but one gives up", "It buzzes like a wasp", "The note goes down into the valley", "One note." (gitar, boru, piyano, 229. tur): çalınan, filmin çalgısıdır

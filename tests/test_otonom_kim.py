@@ -3351,3 +3351,56 @@ def test_kral_tanimayan_esek_ve_radyonun_kulakligi():
     s = cizilir(_tur227(bas, "Boots go past the window, left, right, left, right, and take the light with them each time. The watchmaker holds a wire that is thinner than the silence.",
                         "The boy has one half of the earphone and the watchmaker has the other. Between the crackling there is a piano.", "Key object: the radio, a home-made radio in a cigar box. He closes the lid as one closes the eyes of a doll."))
     assert "Boots go past the window." in s and "a very thin wire" in s and "the earphone of the radio" in s and "piano" not in s and "doll" not in s
+
+
+def test_magaradaki_yarasa_buzuldaki_fisek_ve_uzaktaki_helikopter():
+    """"Something small has fallen asleep on his vest" belirsiz bir şey, "a dot grows blades" bıçak, "the sky, which owes him a helicopter" olmayan helikopter çizdiriyordu (Vietnam, İzlanda, 233. tur)."""
+    bas = ("A man of forty-one, olive skin, a salt-and-pepper beard, wearing a khaki vest. A limestone cave has an underground river on the left. Second character: the guide, a slight woman of sixty, wearing a black raincoat. "
+           "Third character: the bat, a small brown bat with big folded ears.")
+    s = cizilir(_tur227(bas, "The guide looks at the bat on the root. The river has never read it.",
+                        "The ceiling comes down to meet them. They lie on their backs on the raft and push the stone along with their hands. Something small has fallen asleep on his vest."))
+    assert "The low ceiling hangs just above them." in s and "push against the low ceiling" in s and "The bat has fallen asleep on his vest." in s and "never read" not in s
+    bas = ("A woman of twenty-seven, strong, pale, a buzz cut, wearing a red mountain jacket. A glacier has a blue crevasse on the left. Second character: the pilot, a man of forty-five, wearing an orange flight suit.")
+    s = cizilir(_tur227(bas, "The ice talks in its sleep. The pilot looks at the sky, which owes him a helicopter.", "Halfway over, a piece of the bridge lets go and is not heard again. She waves to the pilot.",
+                        "Key object: the flare, a red hand flare with a yellow cap. On the other side she pulls the cap. Everything turns red, the snow, the pilot's grin. Far away a dot grows blades."))
+    assert "looks at the sky." in s and "sleep" not in s and "breaks off and drops into the depth" in s and "pulls the cap off the flare" in s and "Red light lies on the snow" in s and "a small helicopter comes closer in the sky" in s
+
+
+def test_kuklanin_dizi_duvak_ve_sut_disi():
+    """"He tries the left knee" adamın kendi dizi, "switches off the mannequins" kapanan manken, "his whole face is a gap" yüzsüz çocuk oluyordu (kuklacı, gelinlikçi, süt dişi, 233. tur)."""
+    bas = "A man of sixty-eight, thin, light skin, a white ponytail, wearing a black turtleneck. A puppet theatre workshop has strings on the left."
+    k = "Key object: the puppet, a wooden clown puppet with a round red nose. "
+    s = cizilir(_tur227(bas, "Forty years they have bowed together, and only one of them has become old. He tries the left knee. It answers with a click.",
+                        k + "Then he lifts the cross of wood. The clown sits up, looks around, and finds him. They both bow, and the old man's knee is the one that clicks."))
+    assert "He tries the left knee of the puppet." in s and "Forty years" not in s and "click" not in s and "lifts the puppet by its wooden control bar" in s and "sits up and turns to him" in s and "They both bow." in s
+    bas = "A woman of forty-six, curvy, brown skin, dark curls, wearing a teal blouse. A wedding dress shop has a tall mirror in the middle."
+    k = "Key object: the veil, a long white lace veil. "
+    s = cizilir(_tur227(bas, "The shop has been closed for an hour, and only the mannequins know. She takes the longest one off the rail, and it goes on coming, metre after metre.", k + "In front of the mirror she holds it to her hair.",
+                        "She turns once, and the lace takes a second longer to turn. Then she laughs, hangs it back, and switches off the mannequins one by one."))
+    assert "She takes the veil off the rail and pulls out its whole length." in s and "mannequins know" not in s and "she holds the veil to her hair" in s and "the lace veil swings after her" in s and "the lamps above the mannequins" in s
+    assert s.count(k.strip()) == 3
+    bas = "A boy of eight, slight, tan skin, thick black hair, wearing striped pyjamas. A bedroom at night has a wardrobe on the right."
+    k = "Key object: the tooth, a tiny white milk tooth hanging by a thread. "
+    s = cizilir(_tur227(bas, k + "It has held on since Monday by nothing but habit. He pushes it with his tongue. It waves.", "He ties one end to it and the other end to the handle of the wardrobe. The door looks at him.",
+                        "Bang. In his palm lies something no bigger than a grain of rice, and his whole face is a gap."))
+    assert "The tooth is loose and hangs by a thread." in s and "It wobbles." in s and "one end of a long thread to the tooth" in s and "looks at him" not in s and "In his palm lies the tooth, and he grins with a gap in his front teeth" in s
+
+
+def test_atesten_cikan_nal_kitapliktaki_bosluk_ve_migferin_ibigi():
+    """"comes out the colour of a tangerine", "Into the bucket", "one man stands", "over the king's wars" (demirci, Ninova, Roma kampı, 233. tur): meyve, savaş ve ikinci adam çizdiriyordu."""
+    bas = "A woman of fifty-seven, sturdy, freckled, short copper hair, wearing a brown leather apron over a checked shirt. A forge has an anvil in the middle."
+    k = "Key object: the horseshoe, a heavy iron horseshoe with seven nail holes. "
+    s = cizilir(_tur227(bas, k + "It goes into the fire black and sullen and comes out the colour of a tangerine. She has three breaths before it changes its mind.",
+                        "The hammer talks, the anvil answers, and the sparks listen for a moment and leave. Under each blow it gives in a little more.", "Into the bucket. The water screams and then it is quiet. She holds it up against the fire."))
+    assert "comes out glowing orange" in s and "three breaths" not in s and "The hammer strikes the anvil, and sparks fly." in s and "the horseshoe bends a little more" in s and "She dips the glowing horseshoe into the bucket of water. The water boils up in a cloud of steam." in s
+    bas = ("A girl of twelve, thin, brown skin, black hair, wearing a white cotton dress. The Library of Nineveh has shelves of clay tablets on the left. Second character: the librarian, a bald man of fifty, wearing a fringed robe. "
+           "Third character: the lizard, a small green lizard with a blue tail.")
+    k = "Key object: the tablet, a small grey clay tablet with a crack across one corner. "
+    s = cizilir(_tur227(bas, "The librarian lays a finger on his lips, and then the finger on the gap. The girl has it behind her back.", "The lizard runs over the king's wars, over the king's gardens, and stops at the recipe for beer. The librarian follows it with the lamp.",
+                        k + "He puts a second tablet into her hands."))
+    assert "on his lips and then points at the gap" in s and "The girl hides the tablet behind her back." in s and "runs along the shelf over the clay tablets and stops." in s and "king" not in s
+    bas = ("A man of thirty-two, athletic, dark brown skin, close-cropped hair, wearing a bronze breastplate. A Roman camp has a wooden gate on the left. Second character: the cook, a fat man of fifty, wearing a dirty tunic.")
+    k = "Key object: the helmet, a bronze helmet with a red crest. "
+    s = cizilir(_tur227(bas, k + "It has rained since Gaul. He takes off his helmet to scratch his head, and when he wants to put it on again, somebody has moved in.", "The cook has his own opinion about hedgehogs, and it involves onions. He holds the helmet.",
+                        "At roll call one man stands without a helmet in the rain. In the tent, the crest goes up and down, slowly."))
+    assert "It rains." in s and "moved in" not in s and "The cook frowns." in s and "hedgehog" not in s and "At roll call the man stands" in s and "the crest of the helmet goes up" in s

@@ -47,6 +47,9 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"The\s+(?:river|sea|wind|rain|snow|mountain|ice|desert|forest)\s+has\s+never\s+(?:read|heard|learned|seen|asked|signed)\s+[^.]*\.|The\s+(?:ice|house|wind|river|sea|forest|city|ship)\s+(?:talks|mumbles|mutters|sighs|murmurs)\s+in\s+its\s+sleep\.|"
+                     r"[A-Z][a-z]+\s+years\s+they\s+have\s+[^.]*\.|It\s+answers\s+with\s+an?\s+(?:click|creak|squeak|groan|sigh|crack|pop)\.|(?:He|She)\s+has\s+[a-z]+\s+(?:breaths|seconds|heartbeats|minutes)\s+before\s+[^.]*\.|"
+                     r"The\s+(?:door|wall|clock|house|mirror|sea|moon|stone|window)\s+looks\s+(?:back\s+)?at\s+(?:him|her|them)\.|"          # 233. tur
                      r"(?:He|She)\s+calls\s+it\s+(?:a\s+name|names)\.|Between\s+the\s+(?:crackling|static|noise|hiss(?:ing)?)\s+there\s+is\s+[^.]*\.|One\s+word\.|"          # 232. tur
                      r"(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)(?:-[a-z]+)?\.|(?:He|She)\s+does\s+not\s+run\.|"
                      r"The\s+(?:boy|girl|man|woman)\s+does\s+not\s+(?:shout|scream|cry|speak|answer)\.|It\s+has\s+never\s+been\s+an?\s+[^.,]*\.|"
@@ -505,6 +508,31 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 233. tur (Vietnam'da mağara, İzlanda'da buzul, kuklacı, gelinlikçi, süt dişi, demirci, Ninova kitaplığı, Britanya'da Roma kampı)
+    (r"^The\s+(ceiling|roof)\s+comes\s+down\s+to\s+meet\s+(them|him|her)(?=\.)", r"The low \1 hangs just above \2"),
+    (r"\bpush\s+the\s+(?:stone|rock|ceiling)\s+along\s+with\s+their\s+hands(?=\.)", "push against the low ceiling with their hands"),
+    (r"\s+from\s+so\s+(high\s+up|far\s+(?:up|away|off))\s+that\s+it\s+[^.]*(?=\.)", lambda m: " from far away" if re.search("away|off", m[1]) else " from high above"),
+    (r"^(The\s+[a-z]+)\s+has\s+(?:his|her)\s+own\s+opinion\s+(?:about|on|of)\s+[^.]*(?=\.)", r"\1 frowns"),
+    (r",\s+which\s+(?:still\s+)?owes\s+(?:him|her|them)\s+[^.,]*(?=\.)", ""),
+    (r"\ba\s+piece\s+of\s+the\s+bridge\s+lets\s+go\s+and\s+is\s+(?:not|never)\s+(?:heard|seen)(?:\s+of)?\s+again(?=\.)", "a piece of the bridge breaks off and drops into the depth"),
+    (r"^Everything\s+turns\s+(red|orange|green|blue|golden|pink),\s+(?=the\s)", lambda m: f"{m[1].capitalize()} light lies on "),
+    (r"\b(a|the)\s+dot\s+grows\s+(blades|rotors|wings)(?=\.)", lambda m: f"{m[1]} small {'plane' if m[2] == 'wings' else 'helicopter'} comes closer in the sky"),
+    (r",\s+looks\s+around,\s+and\s+finds\s+(him|her|them)(?=\.)", r" and turns to \1"),
+    (r",?\s+and\s+(?:the\s+[a-z ]+['’]s|his|her|its)\s+[a-z]+\s+is\s+the\s+one\s+that\s+(?:clicks|creaks|cracks|squeaks|groans|pops)(?=\.)", ""),
+    (r",?\s+and\s+only\s+the\s+[a-z]+\s+knows?(?:\s+it)?(?=\.)", ""),
+    (r",?\s+and\s+it\s+(?:goes|keeps)\s+on\s+coming(?:,\s+[a-z]+\s+after\s+[a-z]+)?(?=\.)", " and pulls out its whole length"),
+    (r"^(He|She)\s+turns\s+once,\s+and\s+(the\s+(?:[a-z]+\s+)?[a-z]+)\s+takes\s+an?\s+(?:second|moment|breath|heartbeat)\s+longer(?:\s+to\s+[a-z]+)?(?=\.)", lambda m: f"{m[1]} turns once, and {m[2]} swings after {'him' if m[1] == 'He' else 'her'}"),
+    (r"\bswitches\s+off\s+the\s+(mannequins|statues|puppets|dolls|paintings)\s+one\s+by\s+one(?=\.)", r"switches off the lamps above the \1 one by one"),
+    (r"\b(and\s+)(his|her)\s+whole\s+(?:face|smile|grin)\s+is\s+(?:a|one)\s+(?:big\s+)?gap(?=\.)", lambda m: f"{m[1]}{'he' if m[2] == 'his' else 'she'} grins with a gap in {m[2]} front teeth"),
+    (r"\b(goes|slides|comes)\s+(into\s+the\s+fire|out)\s+black\s+and\s+(?:sullen|silent|cold|stubborn)\b", r"\1 \2 black"),
+    (r"\bcomes\s+out\s+the\s+colou?r\s+of\s+(?:an?\s+|the\s+)?(tangerine|orange|sunset|pumpkin|cherry|cherries|blood|honey|butter|sun)(?=[.,])",
+     lambda m: f"comes out glowing {dict(cherry='red', cherries='red', blood='red', honey='golden', butter='yellow', sun='yellow').get(m[1], 'orange')}"),
+    (r"^The\s+hammer\s+(?:talks|speaks|sings),\s+(?:and\s+)?the\s+anvil\s+answers\b[^.]*(?=\.)", "The hammer strikes the anvil, and sparks fly"),
+    (r"^(Under\s+(?:each|every)\s+blow)\s+(it|the\s+[a-z]+)\s+gives\s+in\b", r"\1 \2 bends"),
+    (r"^The\s+water\s+(?:screams|shrieks|yells)\b[^.]*(?=\.)", "The water boils up in a cloud of steam"),
+    (r"\blays\s+(a|one)\s+finger\s+on\s+(his|her)\s+lips,?\s+and\s+then\s+the\s+(?:same\s+)?finger\s+on\s+the\s+", r"lays \1 finger on \2 lips and then points at the "),
+    (r"^It\s+has\s+(rained|snowed)\s+since\s+[^.]*(?=\.)", lambda m: f"It {m[1][:-2]}s"),
+    (r",?\s+and\s+when\s+(?:he|she)\s+wants\s+to\s+put\s+it\s+(?:back\s+)?on(?:\s+again)?,\s+(?:somebody|someone)\s+has\s+moved\s+in(?=\.)", ""),
     # 232. tur (Kapalıçarşı, savanada tren, mektup yazan, sufle, yoga, şeftali kavanozu, Hattuşa, Varşova'da bodrum)
     (r"^It\s+holds\s+(her|him),\s+it\s+holds\s+\1,\s+and\s+then\s+[^.]*(?=\.)", lambda m: f"{'She' if m[1] == 'her' else 'He'} slips"),
     (r"\bcomes\s+up\s+with\s+the\s+(fountain|river|sea|pond|lake|pool)\s+in\s+(?:both|her|his)\s+(?:shoes|boots|pockets)\s+and\s+", r"climbs out of the \1 soaking wet with "),
