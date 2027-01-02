@@ -1,5 +1,5 @@
 // Yapay zekâya hangi işlevlerin kaynağı gösterilecek: hatanın geçtiği yerler, bozuk yazıyı yazan işlev, sonra o ekranda çalışan ötekiler.
-import { ACIK_YER, bildirimler, ekranNotu, KENDI_DOSYA } from "./kapi.mjs";
+import { ACIK_YER, bildirimler, dosyaBasina, ekranNotu, KENDI_DOSYA } from "./kapi.mjs";
 import { DAGITICI, islevParcasi, izi } from "./istem.mjs";
 
 const BASLIK = /^(?:export )?(?:async )?(?:function (\w+)|const (\w+) = (?:async )?(?:\([^)]*\)|\w+) =>)/;
@@ -20,11 +20,12 @@ export function islevler(dosyalar) {
 
 const sozleri = (m) => new Set(String(m).match(/\p{L}{4,}/gu) || []);
 /** Botun kendi yazıları. Söz defteri kod değil günlük konuşmadır: oradaki sözler sayılırsa kayıttaki aynı sözler maskesiz kalır. */
-export const botunYazilari = (dosyalar) => Object.keys(dosyalar).filter((ad) => !["soz_defteri.js", "bilgi_defteri.js"].includes(ad)).map((ad) => dosyalar[ad]);
+export const botunYazilari = (dosyalar) => Object.entries(dosyalar).filter(([ad]) => !["soz_defteri.js", "bilgi_defteri.js"].includes(ad));
+const dosyaSozleri = dosyaBasina((_, kod) => new Set(kod.match(/\p{L}+/gu) || []));
 /** Bozuk satırdaki kodda yazan sözler kalır, kayıttan gelenler maskelenir: yapay zekâ satırı tanır, içeriği görmez. */
 export function bozukMaske(satirlar, dosyalar) {
-  const bilinen = new Set(botunYazilari(dosyalar).flatMap((kod) => kod.match(/\p{L}+/gu) || []));
-  return satirlar.map((s) => s.replace(/\p{L}+/gu, (w) => (bilinen.has(w) ? w : w.replace(/\p{L}/gu, "x"))).replace(/\d{5,}/g, (r) => "0".repeat(r.length)));
+  const bilinen = botunYazilari(dosyalar).map((x) => dosyaSozleri(...x));
+  return satirlar.map((s) => s.replace(/\p{L}+/gu, (w) => (bilinen.some((x) => x.has(w)) ? w : w.replace(/\p{L}/gu, "x"))).replace(/\d{5,}/g, (r) => "0".repeat(r.length)));
 }
 
 /** Bu sırada çalışan, değiştirilebilen işlevler: [{ ad, satir, dosya, kimlik, govde }] */
