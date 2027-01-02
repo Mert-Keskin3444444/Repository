@@ -187,3 +187,15 @@ test("yapay zekâ susarsa neden yazılır ve yeniden denenir; cümle sayısı tu
   await d.dokun(`/ceviri ${VID}`);
   assert.ok(!/Altyazı|Eksik/.test(d.son().text), "altyazısı olmayan eski video eksik sayılmaz");
 });
+
+test("günde altı video çıkınca hak bölünür: her videonun başlığı sekiz dile, altyazısı İngilizceye çevrilir; az video çıkan günde altyazı dört dildedir", async () => {
+  const cevir = async (kac, ek = {}) => { const b = kur({ kv: { ceviri_sira: [{ id: VID, deneme: 0 }], ceviri_tanitim: "1", uretim_gecmis: Array.from({ length: kac }, (_, i) => kayit("yayinda", { id: `g${i}`, ts: Date.now() - i * 36e5 })), ...ek } }); await b.tur(); return b; };
+  const alti = await cevir(6);
+  assert.deepEqual([alti.put.length, alti.altyazi.map((x) => x.language), alti.json("ceviri_sira")], [1, ["en"], []]);
+  assert.equal((await cevir(2)).altyazi.length, 4);
+  assert.equal((await cevir(3)).altyazi.length, 3);
+  // Altıncı video da aynı günün hakkına sığar; dolan hakta video ertesi güne kalır.
+  const gun = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), harcandi = (n) => ({ ceviri_birim: { gun, n } });
+  assert.equal((await cevir(6, harcandi(5 * 700))).put.length, 1);
+  assert.equal((await cevir(6, harcandi(4500))).put.length, 0);
+});

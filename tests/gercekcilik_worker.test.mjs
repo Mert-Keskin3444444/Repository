@@ -1394,7 +1394,7 @@ test("iri ama sığan hayvan da kadrajda sayılır: yılan ve anne aslan bütün
   assert.match(yap("the snake", "a huge snake with olive green scales, darker bands along its back and a flat head", "He pushes the rusty knife into the gap beside the snake, back bending"), /him and the snake both whole in the frame/);
   assert.doesNotMatch(yap("the dragon", "a colossal dragon with obsidian scales, leathery wings and a long tail", "He pushes the heavy stone toward the dragon, back bending"), /him and the dragon both whole in the frame/);
   const aslan = olc(paket({ karakter: "A young lion cub with a soft golden-tan coat and small rounded ears, four sturdy legs, a short tufted tail and amber eyes", ikinci: { ad: "the mother lion", tarif: "a massive, powerful adult lioness with a scarred muzzle and thick tawny fur" }, sahneler: ["The lion cub walks through the dry grass, nose low", "The lion cub stops and looks around", "The mother lion emerges from the shadows, moving toward the cub. The cub's posture relaxes"].map((x) => ({ yer: "", ara: "", seslendirme: "Yavru aslan sürüsünü arıyordu!", prompt: `${x}. Dry grass bends under its feet. Medium wide shot, eye-level.` })) }), "doga", "Aslan yavrusu sürüsünü kaybediyor").sahneler[2].prompt;
-  assert.match(aslan, /it and the mother lion both whole in the frame/);
+  assert.match(aslan, /the cub and the mother lion both whole in the frame/);
 });
 
 test("köşeli ayraç görüntü metnine girmez (119. deneme)", () => {
@@ -1639,7 +1639,7 @@ test("ana eşya parçasıyla, kabıyla ya da eş adıyla anıldığı sahnede de
 test("durup bakan hayvanın kamerası da durur; koşan, yürüyen hayvanınki gider (314. deneme)", () => {
   const KOPEK = "A large dog with short black fur, a muscular build, a white patch on the chest and bright brown eyes", IKI = "A black dog with short sleek fur and a white dog with thick fluffy fur, both with wet noses and bright eyes";
   const yaz = (x, karakter = KOPEK) => olc({ ...paket({ karakter }), nesne: null, sahneler: ["The dog runs across the meadow", "The dog sniffs the ground", x].map((y, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${y}. Medium shot, tracking shot, moving back in front of it at walking speed.` })) }, "viral", "iki köpek bir kemik").sahneler[2].prompt;
-  for (const [x, k] of [["The black dog and the white dog stare into the small hole in the thicket", IKI], ["The dog stares at the closed gate"], ["The dog sits beside the empty bowl"], ["The dog freezes, ears raised"]]) { assert.doesNotMatch(yaz(x, k), /walking speed/, x); assert.match(yaz(x, k), /gentle push-in/, x); }
+  for (const [x, k] of [["The black dog and the white dog stare into the small hole in the thicket", IKI], ["The dog stares at the closed gate"], ["The dog sits beside the empty bowl"], ["The dog freezes, ears raised"], ["The cat and the dog struggle inside the box, pushing against each other", "A cat with soft orange fur and bright green eyes, a small sturdy body"], ["The dog curls up inside the basket"]]) { assert.doesNotMatch(yaz(x, k), /walking speed/, x); assert.match(yaz(x, k), /gentle push-in/, x); }
   assert.match(yaz("The black dog and the white dog stare into the small hole in the thicket", IKI), /both whole in the frame/);
   for (const x of ["The dog walks along the fence from left to right", "The dog stares ahead, then trots toward the gate", "The dog sits in the cart as it rolls down the road"]) assert.match(yaz(x), /at (?:walking|running) speed/, x);
 });
@@ -1729,4 +1729,12 @@ test("yalnız ilk sahnesi başka yerde geçen film orada başlar: enkaz, şato, 
   assert.match(sato("He holds the crown with both hands beside the stone fireplace"), /stone hut/, "kulübenin ocağını anan sahne kulübededir");
   assert.match(sato("He holds the crown with both hands", ["Inside the grand stone castle hall", "", ""]), /stone hut/, "öteki sahneler yerini yazmadıysa ilkin yeri okunmaz");
   assert.match(sato("He holds the crown with both hands", ["Inside the rustic stone hut", "Inside the small round stone hut", "Inside the small round stone hut"]), /stone hut/);
+});
+
+test("suyun altında süzülen son sahne buzun üstündeki ana mekâna taşınmaz; suyu yalnız kıyıdan gören sahne döner (370. deneme)", () => {
+  const BUZ = "The Antarctic coastline lies on the left, the icy shelf stands on the right. The ground is hard, white ice under a pale grey sky.", DERIN = "Elsewhere, in the dark churning water below the ice shelf";
+  const film = (son) => olc({ ...paket(), karakter: "A penguin with a sleek black back, a white belly and a bright orange beak", dunya: BUZ, nesne: null, sahneler: ["The penguin waddles across the hard white ice", "The penguin plunges into the dark water below the ice", son].map((x, i) => ({ yer: i ? DERIN : "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium shot, eye-level, tracking shot.` })) });
+  const kalan = film("The penguin glides through the deep ocean, its body cutting through the water");
+  assert.match(kalan.sahneler[2].prompt, /in the dark churning water below the ice shelf/); assert.doesNotMatch(kalan.sahneler[2].prompt, /hard, white ice/);
+  assert.match(film("The penguin stands on the rim and shakes its head").sahneler[2].prompt, /hard, white ice/);
 });

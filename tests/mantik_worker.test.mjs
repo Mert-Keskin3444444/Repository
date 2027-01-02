@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { ikisiKalir, bedeninIzi, hayvanBedeni, kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
+import { ikisiKalir, baslayanHava, adiylaKadraj, bedeninIzi, hayvanBedeni, kahramaninIsi, karesizIsSahibi, gitmisSozsuz, kisitliSoz, aletiGorunmeyen, degisenHal, esyaDurusu, isiKarisan, tekHayvanAdi, bosunaIceri, tekElden, direksiyonda, surusSatiri, yanOzelAdi, finaliKoru, buharsizNefes, elindekiNesne, adiylaAnilan, duzgunTarif, yasliAdam, tekMalzeme, bacakKadraji, dinenHava, ipucuGecKalan, ipucuGorunmeyen, ipucuSatiri, geriGelen, guvertede, hayvanEsyasi, hayvanKadraji, hayvaninAdi, ipliksiz, kamerasiz, kimyasalli, kirilanEsya, kisisiDusen, kisitliKonu, esyaninAdi, devKaldiran, sariliUcan, parcaPlani, sonukLamba, sorulupGorunmeyen, takiliCark, tarzKopyasiz, tekMercek, yatanYer, sayiliCogul, dusmusHali, verilenParca, yananLamba, yanindaOlan, yansiyanIsik, yonsuzDuran } from "../video/telegram/mantik.js";
 import { karisikKonu, sartliIsler } from "../video/telegram/konu.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
@@ -1110,4 +1110,25 @@ test("bedenin izi ya da uzvu eşya kartı olmaz; bütün bedeniyle iş yapan hay
   assert.equal(hayvanBedeni("The cat leaps onto the wall. Extreme close-up of its eyes, soft light."), "The cat leaps onto the wall. Medium wide shot, its whole body in the frame, soft light.");
   assert.equal(hayvanBedeni("The dog runs fast. Close-up of the small dog's face."), "The dog runs fast. Medium wide shot, its whole body in the frame.");
   for (const [ad, tarif] of [["the glass ear", "a clear glass ear on a stand"], ["the red mark", "a round mark on the neck of a bottle"]]) assert.equal(nesne(ad, tarif).ad, ad);
+});
+
+test("yağmur filmin içinde başlıyorsa ilk sahnede yağmaz: dünyadan çıkar, başladığı sahne söyler; hep yağan, içeride duyulan ve yürekteki kalır (372. deneme)", () => {
+  const BAHCE = "Exterior of a rainy garden, the ground is dark wet soil and green grass. The box lies on the left, a large leafy bush stands on the right. The sky is a heavy overcast grey, heavy rain falls with visible streaks, creating small splashes on the mud.";
+  const film = (dunya, ...s) => ({ dunya, sahneler: s.map(([olay, prompt, yer]) => ({ olay, prompt, ...(yer ? { yer } : {}) })) }), K = "kedi ve köpek aynı kutuyu paylaşamıyor yağmur başlıyor";
+  const x = baslayanHava(film(BAHCE, ["Kedi ile köpek itişir", "The cat and the dog struggle inside the box. Medium shot."], ["Sert yağmur damlaları düşerken köpek dışarı savrulur", "The dog slides out. Medium shot."], ["Kedi kıvrılır", "The cat curls up. Medium shot."]), K);
+  assert.equal(x.dunya, "Exterior of a garden, the ground is dark soil and green grass. The box lies on the left, a large leafy bush stands on the right. The sky is a heavy overcast grey.");
+  assert.deepEqual(x.sahneler.map((s) => s.prompt), ["The cat and the dog struggle inside the box. Medium shot.", "The dog slides out. Rain starts to pour down, darkening the ground. Medium shot.", "The cat curls up. Heavy rain pours down. Medium shot."]);
+  const PAZAR = "A busy open-air market street under a stormy grey sky, rain pouring down. The stall stands on the left.";
+  const y = baslayanHava(film(PAZAR, ["Kadın tezgâhı kurar", "She lays out the scarves."], ["Birden yağmur bastırır", "She pulls the cloth over the stall."], ["İçeri girer", "She sits by the stove.", "Inside the shop"]), "pazarcı kadın");
+  assert.equal(y.dunya, "A busy open-air market street under a grey sky. The stall stands on the left.");
+  assert.equal(y.sahneler[2].prompt, "She sits by the stove.");
+  assert.match(baslayanHava(film("A snowy village square at dusk, thick snow falling from the sky. The well stands on the left.", ["Çocuk bekler", "The boy waits."], ["Kar yağmaya başlar", "The boy lifts his face."]), "").sahneler[1].prompt, /Thick snow starts to fall\.$/);
+  for (const [p, k] of [[film(BAHCE, ["Yağmur altında kedi yürür", "The cat walks."], ["Yağmur bastırır", "The cat runs."]), K], [film(BAHCE, ["Kedi yürür", "The cat walks."], ["Yağmurda kedi koşar", "The cat runs."]), "kedi"], [film(BAHCE, ["Kız yürür", "She walks."], ["Kızın içindeki fırtına kopar", "She runs."]), "kız"], [film(BAHCE, ["Yağmur başlar", "She walks."], ["Kız koşar", "She runs."]), ""],
+    [film("A dry field under a clear blue sky.", ["Kız yürür", "She walks."], ["Yağmur başlar", "She runs."]), ""], [film("Interior of a cabin, rain lashing the window.", ["Kız yürür", "She walks."], ["Yağmur başlar", "She runs."]), ""], [{ sahneler: null }, ""]]) assert.equal(baslayanHava(p, k), p);
+});
+
+test("kahramanı hayvan olan filmde çekim 'it and the dog' demez, adını söyler (372. deneme)", () => {
+  assert.equal(adiylaKadraj("He runs. Medium wide shot, it and the dog both whole in the frame.", "A cat with soft orange fur and green eyes"), "He runs. Medium wide shot, the cat and the dog both whole in the frame.");
+  assert.equal(adiylaKadraj("Medium shot, the dog and it both whole in the frame.", "A small grey mouse, big ears"), "Medium shot, the dog and the mouse both whole in the frame.");
+  for (const [m, t] of [["He ties it and the dog barks.", "A cat with fur"], ["Medium shot, it and the dog both whole.", "soft orange fur"]]) assert.equal(adiylaKadraj(m, t), m);
 });
