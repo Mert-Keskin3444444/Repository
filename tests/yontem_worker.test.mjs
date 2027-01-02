@@ -4,7 +4,7 @@ import { test } from "node:test";
 import "../video/telegram/cloudflare_worker.js";
 import { DOGA_ANLARI, HAMLELER, sartliIsler, TOHUMLAR } from "../video/telegram/konu.js";
 import { GERCEK_OLAYLAR } from "../video/telegram/gercek.js";
-import { gercekHayvani, konununIsi, konununYontemi, yalinIs, olayBilgisi, yontemBilgisi } from "../video/telegram/yontem.js";
+import { gercekHayvani, konununIsi, konununYontemi, kisiyeUydur, yalinIs, olayBilgisi, yontemBilgisi } from "../video/telegram/yontem.js";
 
 const islemciMs = () => process.cpuUsage().user / 1000; // duvar saati değil işlemci süresi: dolu makinede boşuna kalmasın
 
@@ -1773,4 +1773,14 @@ test("cümleyle yazılan konu genel satıra değil kendi işine gider (74. paket
     ["postacı köpekten kaçıyor", /^Postacının çantası/], ["hırsızlık yapan çocuk bakkala itiraf ediyor", /^İtiraf eden kapıda/], ["çocuk babasına ilk kez seni seviyorum diyor", /^İkisi aynı işi/], ["fakir balıkçı inciyi geri veriyor", /^Bulanın ellerinde/], ["yalan söyleyen çocuğun burnu uzuyor", /^Burun etten/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of ["altın balıkçı", "ressamın çizdiği kadın", "köprü korkuluğuna yaslanan adam"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
+});
+
+test("satırın kişisi konunun kişisidir: kadının filmine çocuk girmez (74. paket)", () => {
+  assert.match(konununIsi("bulutları süpüren kadın"), /^Kahraman yumuşak, beyaz bir bulut/);
+  assert.match(konununIsi("bisikletini satan adam"), /^Kahraman bisikletini .* Kahraman bisikleti bırakırken/);
+  assert.match(konununIsi("saçını satan adam"), /^Kahramanın beline inen tek örgüsü/);
+  assert.match(konununIsi("pilot olmak isteyen çoban"), /^Kahraman hayalini/);
+  for (const [konu, bas] of [["bulutları süpüren çocuk", /^Çocuk/], ["saçını satan kız", /^Kızın/], ["bisikletini satan çocuk", /^Çocuk/], ["anneler günü", /^Çocuk/]]) assert.match(konununIsi(konu), bas, konu);
+  const ikili = "Çocuk uzun süre yalnız bakar. Yetişkin önünde diz çökmüştür.";
+  assert.equal(kisiyeUydur(ikili, "konuşmayan adam"), ikili);
 });
