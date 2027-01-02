@@ -507,3 +507,13 @@ test("ilk çizgi film sinemanın ilk filmi değildir, mantar neden ağaç değil
     ["sivrisinek kimi daha çok ısırır", /soluk veren/], ["sivrisinek kimleri ısırır", /soluk veren/], ["güneş doğmazsa ne olur", /sekiz dakika/]]) assert.match(soruBilgisi(k)?.cevap || "", r, k);
   for (const k of ["kediyi yıkayan kız", "kedi kimi sever", "güneş bir gün doğmadı"]) assert.equal(soruBilgisi(k), null, k);
 });
+
+test("uzay sorusunda kahraman boşluğa konmaz, uzayı gökevinin kubbesinde görür (343. deneme)", () => {
+  for (const k of ["yıldızlara gidebilir miyiz", "kara delik nedir", "satürnün halkaları neden var"]) {
+    const s = soruBilgisi(k);
+    assert.match(soruSatiri(s, false, false), /her olayda vardır; uzaydaki şeyi karanlık bir gökevinin kubbesinde görür/, k);
+    assert.match(soruGorunumu(s), /gökevinin kubbesinde izler, uzay boşluğuna konmaz/, k);
+    assert.doesNotMatch(soruSatiri(s, true, false), /gökevi/, k);
+  }
+  for (const k of ["gökyüzü neden mavi", "uzayda ağlanır mı", "uzaylı var mı", "ay neden şekil değiştirir"]) assert.doesNotMatch(soruSatiri(soruBilgisi(k), false, false) + soruGorunumu(soruBilgisi(k)), /gökevi/, k);
+});
