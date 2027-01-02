@@ -920,6 +920,10 @@ test("kafes teli, metronomun sarkacı, yırtılan uçurtma, kırık kılıç, ga
     ["the ice cream cone", "a tall cone with one white scoop on a long metal rod", "A seaside promenade", ["Quick as a cat, she snatches it from the rod."], ["She folds her arms and turns her back."]],
     ["the mask", "a white leather plague mask with a long curved beak", "A narrow medieval street in Venice", ["A frightened eye looks out at the beak.", "He takes off the bird face."], ["She pushes a warm loaf into his gloves."]],
     ["the red tile", "a square white tile with a raised red tulip", "A tile workshop in Iznik", ["Under it a tulip burns red."], ["A tulip grows by the door."]],
+    ["the fishing net", "a wide green fishing net with cork floats", "A small harbor, a stone pier", ["He spreads the torn part over his knee.", "The last knot tightens. He holds it up."], ["He digs in the sand."]],
+    ["the marble rose", "a white marble rose with thin curled petals", "A workshop with a tall window", ["His nose nearly touches the stone.", "The chisel frees the last petal."], ["He walks down the stone steps."]],
+    ["the pocket watch", "a small golden pocket watch with an engraved swallow on the lid", "A narrow shop", ["A scratch runs through the wing."], ["He looks out of the window."]],
+    ["the puppet", "a wooden puppet with a red hat and painted cheeks", "A small workshop", ["She holds a tiny arm against the shoulder."], ["She rests her arm on the table."]],
     ["the potato", "a small brown potato, lumpy and dusty", "A glass greenhouse on Mars", ["Then something round. She holds it up."], ["An alarm flashes."]],
   ]) { const e = anaNesne({ ad, tarif }, ADAM, "", [...evet, ...hayir], [KADIN], dunya); for (const x of evet) assert.ok(e.geciyor(x), `${ad}: ${x}`); for (const x of hayir) assert.ok(!e.geciyor(x), `${ad}: ${x}`); }
   // Eşya başka sahnede tanınıyorsa adsız "something cold" o değildir.
@@ -946,4 +950,21 @@ test("at üstündeki polis, bigudili komşu ve sesiyle, patisiyle anılan yavru 
     "The little one sleeps in his hair. She brings him tea on tiptoe.": "2,3", "The door squeaks. He looks up.": "",
   });
   bak("A carpenter of forty, a broad man with a brown beard, wearing a canvas apron", [{ ad: "the son", tarif: "a boy of six with red hair, wearing a green sweater" }, KEDI], { "The little one laughs and claps.": "2" });
+});
+
+test("aksanlı İngilizce ad harfini yitirmez, tarifi sahnesine girer; sızmış Türkçe metin yine tanınır (denetim, 2 Ocak)", () => {
+  const esi = { ad: "the fiancée", tarif: "a young woman of twenty-six with long black hair, wearing a pale café-brown coat, a white scarf and brown boots" };
+  const kol = { ad: "the soufflé dish", tarif: "a small white porcelain soufflé dish with a chipped blue rim" };
+  const sahneler = [
+    "He hauls the wooden rowboat down the wet slipway, boots digging into the stones, shoulders heaving",
+    "He pulls the fiancée over the side of the boat with both arms, back bending hard",
+    "He lifts the soufflé dish out of the crate and holds it against his chest with both hands",
+    "He wraps his jacket around the fiancée on the quay, arms closing tight around her shoulders",
+  ];
+  const p = olc(paket(sahneler, { ikinci: esi, ucuncu: null, nesne: kol }));
+  assert.deepEqual(yanlari(p), ["", "fiancee", "", "fiancee"]);
+  assert.match(p.sahneler[2].prompt, /Key object: the souffle dish, a small white porcelain souffle dish/);
+  for (const x of p.sahneler) assert.doesNotMatch(x.prompt, /[^\u0000-\u024f]|[éèêñç]/);
+  // Türkçe harfli görüntü metni İngilizce sayılmaz.
+  assert.equal(olc(paket(["Yaşlı balıkçı sandalı iskeleden aşağıya doğru iter ve kürekleri sıkıca kavrar", ...sahneler.slice(1)], { ikinci: esi, ucuncu: null })), null);
 });
