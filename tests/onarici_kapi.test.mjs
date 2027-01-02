@@ -501,6 +501,8 @@ test("yamasız da kalan test botun onarımını durdurmaz; yamanın bozduğu tes
     assert.match(await testEt(depo, dosya("export const a = yok;\n")), /a\.test\.mjs[^]*yok is not defined/, "botu hiç açtırmayan yama");
     assert.match(await testEt(depo, {}), /ortam yüzünden kalan/);
     assert.equal(await testEt(depo, {}, dosya("export const a = 1;\n")), "");
+    process.env.TEST_SANIYE = "3"; // bitmeyen test "test çalışmadı" diye değil, süresiyle söylenir
+    assert.equal(await testEt(depo, dosya("export const a = 1;\nawait new Promise(() => setInterval(() => {}, 1000));\n")).finally(() => delete process.env.TEST_SANIYE), "Testler 3 saniyede bitmedi");
     // Adı onarici ile başlamayan deneme kafes açarsa hemen kalır: bot onu kendi test turunda koşamazdı.
     const asil = process.argv[1];
     process.argv[1] = "/depo/tests/baska_worker.test.mjs";
