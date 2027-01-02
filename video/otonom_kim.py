@@ -167,13 +167,14 @@ def kadraji_say(metin: str) -> str:
 
     sahneler, yanlar, ortak = _filmi(metin)
     bas = sahneler[0][0]
-    if not yanlar or cogul(bas) or any(cogul(t) for t in yanlar.values()) or len(sahneler) < 2 or not _insan(bas):
+    if not yanlar or cogul(bas) or any(cogul(t) for t in yanlar.values()) or len(sahneler) < 2 or not _insan(bas) and not re.search(rf"\b(?:robot|{_ROBOT_ADI})\b", bas.split(",")[0], re.I):
         return metin
     for c in sahneler:
         burada = [x for x in c if re.match(r"(?:Second|Third)\s+character:", x)]
         olay = " ".join(x for x in c if _olay_mi(x, ortak) and not KAMERA.search(x))
         bilinen = {*re.findall(r"[a-z]+", " ".join([bas, *burada]).lower())}
         olay = _es_adiyla(f"{bas} {olay}", burada[0].split(": ", 1)[1])[len(bas) + 1:] if len(burada) == 1 else olay          # "The soldier stops": general
+        olay = re.sub(r"\b(?:the|both)\s+dancers\b", "both", olay, flags=re.I)          # "The dancers do not see him ... all three of them" (hemşire, hasta ve cerrah, 2 Ocak)
         if len(burada) != 1 or _baskasi(bas, olay, " ".join(burada)) or (_HAYVAN_ADI & {*re.findall(r"[a-z]+", olay.lower())}) - bilinen:
             continue
         # "The boy looks from one grown-up to the other ... all three of them whole in the frame" (doktor, baba ve oğlu, 2 Ocak): filmde tam üç kişi varsa eksik olan, o sahnede anılmayan üçüncüdür.
@@ -182,6 +183,8 @@ def kadraji_say(metin: str) -> str:
         kalan = [a for a in yanlar if not burada[0].split(": ", 1)[1].lower().startswith(f"{a},")]
         if uclu and len(yanlar) == 2 and len(kalan) == 1 and uclu[0] not in ortak and not re.search(r"\b(?:alone|gone|left|leaves|away|disappear\w*|vanish\w*|without|misses|remembers|(?:nobody|no\s+one)\s+(?:is|comes|answers|waits|stands|sits|remains)|empty|dead|died|grave|photo\w*)\b", olay, re.I):
             c.insert(c.index(burada[0]) + 1, f"Third character: {yanlar[kalan[0]]}")
+            continue
+        if not _insan(bas):          # "It kneels and gives her the seed ... all three of them" (Ay'daki robot bahçıvan, 2 Ocak): kız eksikti
             continue
         c[:] = [re.sub(r"\b(?:all|the)\s+three(?:\s+of\s+them)?(?=\s+(?:\w+\s+)?(?:whole\s+)?in\s+(?:the\s+)?(?:frame|shot|view)\b)", "both of them", x, flags=re.I) if KAMERA.search(x) else x for x in c]
     return " ||| ".join(" ".join(c) for c in sahneler)
@@ -434,7 +437,7 @@ def lakabiyla(metin: str) -> str:
             a, t, ad = uyan[0]
             for c in sahneler:
                 var = [m[1].split(",")[0].lower() for x in c if (m := _YAN_TARIFI.match(x))]
-                yeni = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(rf"\b(the)\s+(?:{boy})\s+(?:animal|creature|beast)\b", rf"\1 {ad}", x, flags=re.I) for x in c]
+                yeni = [x if x in ortak or _YAN_TARIFI.match(x) else re.sub(rf"\b(the)\s+(?:{boy})\s+(?:animal|creature|beast{'|one' if len(canlilar) == len(herkes) else ''})\b(?!\s+of\b)", rf"\1 {ad}", x, flags=re.I) for x in c]
                 # "The great beast rears back" (göçebe, deve ve engerek, 2 Ocak): adı yazılan devenin tarifi de gelir
                 if yeni != c and (not a or a in var or len(var) < 2):
                     c[:] = yeni if not a or a in var else [*yeni[:(i := next(n for n, x in enumerate(c) if _olay_mi(x, ortak)))], f"{'Third' if var else 'Second'} character: {t}", *yeni[i:]]
@@ -465,10 +468,15 @@ def lakabiyla(metin: str) -> str:
             olay = [n for n, x in enumerate(c) if x not in ortak and not re.match(r"(?:Second|Third)\s+character:|Key object:|Elsewhere\b", x, re.I)]
             if not any(re.search(kalip, c[n], re.I) for n in olay):
                 continue
+            once = " ".join(c[n] for n in olay)
             for n in olay:
-                c[n] = re.sub(kalip, rf"\1 {ad}", c[n], flags=re.I)
+                # "The machine lifts its hat politely" (Ay'daki robot bahçıvan ve robot arı, 2 Ocak): kahraman da robotsa söz, parçası yazılan robotundur
+                if not lakap and a and re.search(rf"\b(?:robot|{_ROBOT_ADI})\b", bas.split(",")[0], re.I):
+                    c[n] = re.sub(kalip + r"(?=[^.]*?\bits\s+(?:[\w-]+\s+)?([a-z]+))?", lambda m: f"{m[1]} {ad}" if m[2] and re.search(rf"\b{m[2]}\b", t, re.I) else f"{m[1]} robot", c[n], flags=re.I)
+                else:
+                    c[n] = re.sub(kalip, rf"\1 {ad}", c[n], flags=re.I)
             var = [m[1].split(",")[0].lower() for x in c if (m := _YAN_TARIFI.match(x))]
-            if a and a not in var and len(var) < 2:
+            if a and a not in var and len(var) < 2 and (ad.lower() in (simdi := " ".join(c[n] for n in olay)).lower() or simdi == once):
                 c.insert(olay[0], f"{'Third' if var else 'Second'} character: {t}")
     # "The goat butts the little thief gently from behind" (arıcının oğlu, ayı yavrusu ve keçi, 2 Ocak): özne bir hayvansa küçük hırsız ötekidir, insan sanılınca kişi soruları düşüyordu
     ikisi = [(t, ad) for a, t, ad in canlilar if a] if len([a for a, _, _ in canlilar if a]) == 2 and not re.search(r"\b(?:thief|thieves|robber|burglar|rascal|intruder|bandit|glutton|troublemaker)\b", " ".join(z for _, z in herkes), re.I) else []
@@ -1025,6 +1033,9 @@ def calgisini_yaz(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_HUKUMDAR = r"ruler|monarch|sovereign|king|queen|emperor|empress|sultan|pharaoh|shah|khan|tsar|prince|princess|governor|lord"
+
+
 def tarifiyle_anilan(metin: str) -> str:
     from otonom_denetci import _INSANLAR, _MESLEK, _insan, adindan_cinsi
     from otonom_kareler import _DISIL, _ERIL, _MESLEK_ESI, canli_hayvan, cogul
@@ -1238,7 +1249,8 @@ def tarifiyle_anilan(metin: str) -> str:
             for n, x in enumerate(c):
                 c[n] = re.sub(rf"\b(the)\s+(?:old|elderly|aged|ancient)\s+({_MESLEK}|{_INSANLAR}|master|bard|minstrel|seaman|seafarer|soldier|fighter|rower|scholar|sage)\b(?!['’]s\s+(?:wife|widow|son|daughter|hut|"
                               rf"house|cabin|boat|shop|grave|dog|horse)\b)", lambda m: (
-                    m[0] if m[2].lower() in _KISI_BASI or re.search(rf"\b{re.escape(m[2])}\b(?!['’]s\b)", tarifler, re.I) or re.search(rf"\b(?:an?|another|two|other)\s+(?:[\w-]+\s+)?{re.escape(m[2])}s?\b(?!['’]s\b)", f"{dunya} {olay}", re.I)
+                    # "The old ruler lowers the spoon" (sarayın mutfağı, 2 Ocak): hükümdar, aşçıbaşı değildir
+                    m[0] if re.fullmatch(_HUKUMDAR, m[2], re.I) and not re.search(rf"\b(?:{_HUKUMDAR})\b", yaslilar[0][1], re.I) or m[2].lower() in _KISI_BASI or re.search(rf"\b{re.escape(m[2])}\b(?!['’]s\b)", tarifler, re.I) or re.search(rf"\b(?:an?|another|two|other)\s+(?:[\w-]+\s+)?{re.escape(m[2])}s?\b(?!['’]s\b)", f"{dunya} {olay}", re.I)
                     else f"{m[1]} {adi}"), x, flags=re.I) if olay_mi(x) else x
         # "The old hand finds the cracked star" (Konya'daki kör çini ustası, 1 Ocak)
         for c in sahneler:
