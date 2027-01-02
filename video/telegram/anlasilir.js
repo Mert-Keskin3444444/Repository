@@ -4587,11 +4587,12 @@ export const elindekiBaska = (sahneler) => {
 };
 // "Haksız yere hapis yatan adam otuz yıl sonra serbest kalır" yazıldı, yazar istekteki örneği alıp tilki kurtaran iki avcıyı anlattı (273. deneme): konudan tek söz bile kalmamıştı.
 const KONU_DURAGI = birKez(() => new Set("bir ve ile için ama çok daha gibi kadar sonra önce olan olarak ne neden nasıl nedir niye kim her hiç bu şu o da de mi mı mu mü en son ilk iki üç dört tek büyük küçük genç yaşlı eski yeni kendi video videosu film filmi hikaye hikâye hakkında üzerine ilgili yıl gün saat yere kendini onu ona onun".split(" ")));
+// Yazar olayı yazmadıysa hikayeDogrula yerine sözü koyar: yalnız söze bakarak "konudan kopmuş" denmez, söz konunun adını anmayabilir.
 /** Konunun altı ve daha çok sözünden hiçbiri ya da yalnız biri olaylarda, sözlerde geçmiyorsa true. Eş anlamlı söz kullanan hikâye düşmesin diye sınır alçaktır. */
 export const konudanKopuk = (konu, sahneler) => {
   const kucuk = (x) => String(x || "").slice(0, 600).toLocaleLowerCase("tr").replace(/ğ/g, "k"), s = sahneler || [], film = ` ${s.map((x) => `${kucuk(x?.olay)} ${kucuk(x?.seslendirme)}`).join(" ")}`.replace(/[^\p{L}]+/gu, " ");
   const sozler = [...new Set((kucuk(konu).match(/\p{L}{3,}/gu) || []).filter((x) => !KONU_DURAGI().has(x)).map((x) => x.slice(0, 4)))];
-  return s.length > 1 && sozler.length > 5 && s.every((x) => String(x?.olay || "").trim()) && sozler.filter((x) => film.includes(` ${x}`)).length < Math.max(1, Math.floor(sozler.length / 6));
+  return s.length > 1 && sozler.length > 5 && s.every((x) => String(x?.olay || "").trim() && x.olay !== x.seslendirme) && sozler.filter((x) => film.includes(` ${x}`)).length < Math.max(1, Math.floor(sozler.length / 6));
 };
 // "Aslanı yakalamak için kasten kaçıyordu." (309. deneme), "Otobüsün içindeki küçük köpeğini görmek için" (258. deneme): sürprizin dayandığı hayvan hiçbir olayda görünmüyordu, seyirci sözü doğrulayamaz.
 const SOZDEKI_HAYVAN = K.gu`(?<!\p{L})(aslan|kaplan(?!d[ıi](?!r)|m[ıa]|ır|ıyor|arak|ıp|an)|kurt(?=(?:u|un|a|lar|tan|ları|ların|lara)?(?!\p{L}))|kurd(?=(?:u|un|a)(?!\p{L}))|ayı(?=(?:yı|nın|ya|lar|dan|ları|sı|sını|sının|cık|cığı)(?!\p{L}))|(?<=(?<!\p{L})(?:bir|boz|dev|yavru|aç|iri|anne|kutup)\s)ayı(?!\p{L})|ejderha|yılan|timsah|köpek\s?balı[kğ]|boğa(?=(?:yı|nın|ya|lar|dan|ları|sı|sını|sının)?(?!\p{L}))|köpe[kğ]|kedi|tilki|keçi|kuzu|eşe[kğ]|geyi[kğ]|martı|baykuş|balina|ahtapot|maymun)\p{L}*(?!\s+(?:gibi|kadar|değil|misali|sanki)(?!\p{L}))`;

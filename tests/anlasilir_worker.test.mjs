@@ -3966,6 +3966,9 @@ test("hikâye konuyu bırakıp başka bir şey anlatıyorsa yeniden yazılır; e
   assert.equal(f(konu, "Demir kapı açılır, ak saçlı adam dışarı çıkar.", "Genç kadın ona bakar.", "Kadın başını çevirir."), false);
   assert.equal(f("uykusu kaçan ay", "Tamirci saati açar.", "Saat çalışır."), false);
   assert.equal(f(konu, "", "", ""), false);
+  // Olayı yazılmamış hikâyede olayın yerinde söz durur (hikayeDogrula): yalnız sözden karar verilmez.
+  const soz = ["Avcılar durdu.", "Tilki kaçtı.", "Gece uzundu."].map((x) => ({ olay: x, seslendirme: x }));
+  assert.equal(konudanKopuk(konu, soz), false);
 });
 
 test("hayvanın tarifi bedenini anlatır, duruşunu ve tuttuğunu sahne söyler (2 Ocak 09:00)", () => {
