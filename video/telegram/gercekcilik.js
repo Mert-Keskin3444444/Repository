@@ -108,12 +108,12 @@ export const cikistakiGok = (dunya) => {
   const d = String(dunya || ""), yer = d.match(/\bthe\s+(?:[\w-]+\s+)?(exit|entrance|opening|doorway|mouth)\s+(?:lies|is|stands|sits|opens|waits)\b/i)?.[1];
   return !yer || !KAPALI_YER.test(d) || ACIK_TAVAN.test(d) ? d : d.replace(GOK_OZNE, (_, bas, gok) => `${bas}${gok} beyond the ${yer.toLowerCase()}`);
 };
-// Tarzın değişmez cümlesindeki güneş kar fırtınasında, gecede ve tünelde öteki sözlerle çelişiyor; "window and fire light" kırda pencere çizdiriyor.
+// Tarzın değişmez cümlesindeki güneş kar fırtınasında, gecede ve tünelde öteki sözlerle çelişiyor. Tarih tarzının "window and fire light" sözü kaldırıldı: yazar onu yer cümlesine kopyalıyor, sisli nehirde kayığın içinde ateş yanıyordu (31 Aralık 21:00 videosu); ateşi ya da mumu olan yerin ışığını yer cümlesi zaten yazar.
 const ACIK_HAVA = K.i`\b(?:clear (?:[\w-]+ )?sk(?:y|ies)|sunny|sunlit|sunlight|bright sun|blue sk(?:y|ies))\b`;
 const GENIS_MANZARA = K.i`,\s*sweeping natural landscape\b`; // taş odanın ya da mağaranın içinde geçen filmde duvarın yerine vadi açar
 // "Narrow cobbled street in an ancient city" dünyasında "sweeping natural landscape" sokağın yerine vadi ister: denemenin macerası hep eski kentte geçer (31 Aralık).
 const KENT = K.i`\b(?:streets?|alley\w*|square|plaza|market(?:place)?|bazaar|courtyard|town|city|cit(?:y|adel)\s+(?:gate|wall)s?)\b`, KIR_SOZU = K.i`\b(?:valleys?|mountains?|cliffs?|forests?|seas?|ocean|coast\w*|shore|deserts?|hills?|hillside|canyon|lake|river|fields?|steppe|plains?|jungle)\b`;
-const TARZ_GUNESI = K.i`(,\s*)(?:[\w-]+\s+){0,3}sunlight\b`, OCAK_ISIGI = K.i`\bnatural window and fire light\b`;
+const TARZ_GUNESI = K.i`(,\s*)(?:[\w-]+\s+){0,3}sunlight\b`;
 // "A heavy grey sky with driving rain ... Dim, cool natural light" altında duygu tarzının "soft warm light" sözü: yüz sıcak, deniz soğuk ışıkta çizilir.
 // Dışarıda, kapalı gökte ve sıcak bir ışık kaynağı anılmıyorsa tarz da göğün ışığına uyar.
 // "A dark pine forest, blue sky above" kapalı gök değildir (denetim, #831): koyuluk göğün kendi sıfatı olmalı.
@@ -148,7 +148,7 @@ export const tarzIsigi = (gorsel, dunya, gece) => {
   const ilk = String(dunya).split(/[.;]\s/)[0];
   if (kapaliYer || (KENT.test(ilk) && !KIR_SOZU.test(dunya))) gorsel = gorsel.replace(GENIS_MANZARA, "");
   if (!kapaliYer && (SERT_GOK.test(dunya) || SOGUK_ISIK.test(dunya)) && !ACIK_GOK.test(dunya) && !SICAK_KAYNAK.test(dunya)) gorsel = gorsel.replace(TARZ_SICAK, "$1natural");
-  return kapaliYer || /\b(?:windows?|(?:camp|bon)?fires?|torch(?:es)?|candles?|lanterns?|lamps?|hearth|furnace|forge)\b/i.test(dunya) ? gorsel : gorsel.replace(OCAK_ISIGI, "motivated natural light");
+  return gorsel;
 };
 
 // Son sözde anılan ama orada olmayan kişi ("dedesi suyu o taşla saklamıştı") gerçek filmde saydam bir hayalet olarak çizilmesin.
@@ -286,4 +286,4 @@ export const gercekcilestir = (ham, stil, istenen, sabit) => {
   };
 };
 
-export const GERCEKCILIK_KURALLARI = () => [PENCERE_ISIGI, GOK_GORUNUR, String(penceresiz), DIS_SOZU, SU_VAR, GUNES_ACAR, KAPALI_YER, GOK_OZNE, ACIK_TAVAN, String(cikistakiGok), String(gunessizSahne), BASLIK_ACAN, String(havasizdaAcan), HAVALI_HAYVAN, NEFESSIZ, HAYVAN_GIYSISI, YALIN_TUY, String(giyimliHayvan), String(disardaMi), GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, OCAK_ISIGI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];
+export const GERCEKCILIK_KURALLARI = () => [PENCERE_ISIGI, GOK_GORUNUR, String(penceresiz), DIS_SOZU, SU_VAR, GUNES_ACAR, KAPALI_YER, GOK_OZNE, ACIK_TAVAN, String(cikistakiGok), String(gunessizSahne), BASLIK_ACAN, String(havasizdaAcan), HAVALI_HAYVAN, NEFESSIZ, HAYVAN_GIYSISI, YALIN_TUY, String(giyimliHayvan), String(disardaMi), GRI_GOK, GOKTE_ARALIK, KOPYA_GUNES, KENT, KIR_SOZU, String(tarzIsigi), KARANLIK_FON, KARARAN_YAPI, LOS_DUNYA, boyasiz, BOYA_SOZU, yumusakGolge, YUZ_GOLGESI, gercekGok, ONDEKI, ARDINDAN, DOLDURAN, gokIstendi, GOK_ISTEGI, ALCAK_GUNES, KAPALI, GECE, BOYALI_DUNYA, GOK_BOYASI, ufuksuz, UFUK, sadeUfuk, BOYALI_UFUK, PARLAYAN_GIYSI, PARLAK_KONU, gercekRenkli, JSON.stringify(AYIRT_EDEN), giysiRengi, gokMaddesi, yuzIsigi, PARLAK_ISTEK, yeraltiGok, YERALTI, YERUSTU, tarzIsigi, SERT_GOK, SOGUK_ISIK, GUNES_OPMUS, ACIK_GOK, SICAK_KAYNAK, TARZ_SICAK, ACIK_HAVA, TARZ_GUNESI, hayaletsiz, HAYALET, HAYALET_CUMLE, HAYALET_ISTEK, HAYALLI_TARZ, baslikli, HAVASIZ, HAVASIZ_ZEMIN, UZAY_KONUSU, ICERI, BASLIKLI, INSAN_ADI, INSAN_DISI, BASLIK_ISTEK, maskesiz, MASKE_ISTEK, MASKE_ALTI, MASKE_PARCASI, MASKE_ARDI, kalinGiysili, SIRT, YAKA, AYRI_GIYIM, INCE_GIYSI, KALIN, GIYSI_RENGI, INCE_SOZ, gercekcilestir];

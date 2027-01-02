@@ -97,6 +97,8 @@ test("kar fırtınasında ve gecede tarzın güneşi, kırda pencere ışığı,
   assert.match(tarzIsigi(TARZLAR.macera.gorsel, "A narrow cobbled street in an ancient city, tall sandstone walls. The gate stands on the right"), /film frame, warm natural sunlight/);
   for (const d of ["A town square below snowy mountains", "A dirt road through a wheat field, the city far on the horizon"]) assert.match(tarzIsigi(TARZLAR.macera.gorsel, d), /sweeping natural landscape/, d);
   assert.doesNotMatch(tarzIsigi(TARZLAR.tarih.gorsel, "A wide battlefield, grey sky"), /window/);
+  // Yazar tarzın sözünü yer cümlesine kopyalıyor: sisli nehirde kayığın içinde ateş yanıyordu (31 Aralık 21:00 videosu, denetim).
+  assert.doesNotMatch(TARZLAR.tarih.gorsel, /window|fire|candle|hearth/);
   // Soğuk renkli dünyada yüze sıcak ışık vurmaz; serin esinti ışık değildir, sıcak lamba ve açık gök kalır.
   for (const d of ["A rocky shore under a pale grey morning sky. Misty with soft, diffused natural light and a muted blue-grey color palette", "Twilight sky with a soft pink glow, dim blue light casting long shadows", "Thin ice under a pale grey winter sky. Soft, diffused daylight with a cool, desaturated palette"]) assert.match(tarzIsigi(TARZLAR.duygu.gorsel, d), /soft natural light/, d);
   for (const d of ["A garden with a cool light breeze", "A misty pier in cool blue light, amber lamps on the posts", "A street at dusk, cold blue light, windows glowing with candlelight", "A camp in cold blue light, firelight on the tents", "A square in cool blue light and lamplight", "A meadow under a clear blue sky, cool light"]) assert.equal(tarzIsigi(TARZLAR.duygu.gorsel, d), TARZLAR.duygu.gorsel, d);
