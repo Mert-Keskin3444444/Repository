@@ -2031,7 +2031,9 @@ def yerinde_anlam(metin: str) -> str:
                 x, gelen = y, gelen or y != x
             if satici := next((a_ for a_ in yanlar if re.search(r"\b(?:merchant|seller|vendor|shopkeeper|trader|peddler|stallholder|baker|butcher|grocer|ferryman|driver|innkeeper)$", a_) and _yan_cinsi(yanlar[a_]) in ("E", "D")), ""):
                 onun = "his" if _yan_cinsi(yanlar[satici]) == "E" else "her"
-                x = re.sub(rf"\b((?:counts|drops|presses|puts|places|lays|pours)\s+[^.,]*?\b(?:coins?|silver|money|bills|notes)\s+(?:into|in|onto|on))\s+{onun}\s+(?:open\s+)?(palm|hand)\b", rf"\1 {satici}'s \2", x)
+                # "The thief jumps. ||| It puts the coin into his hand": aynı cinsten başkası da varsa satıcı bu sahnede ya da öncekinde iş yapmış olmalı
+                yakinda = any(z.startswith(f"The {satici.split(maxsplit=1)[-1]} ") for z in (*c[:n], *(sahneler[s - 1] if s else ())))
+                x = x if not yakinda and any(a_ != satici and _yan_cinsi(yanlar[a_]) == _yan_cinsi(yanlar[satici]) for a_ in yanlar) else re.sub(rf"\b((?:counts|drops|presses|puts|places|lays|pours)\s+[^.,]*?\b(?:coins?|silver|money|bills|notes)\s+(?:into|in|onto|on))\s+{onun}\s+(?:open\s+)?(palm|hand)\b", rf"\1 {satici}'s \2", x)
             # 260. tur: "then the miner's black face" (Galler'de maden), "roll it onto the sled. ||| They run, the sled hissing" (karlı limanda fok), "a white line stays above her lip" (Masai köyü), "The tip clogs" (doğum günü pastası)
             x = re.sub(r"^The\s+tip\s+(clogs|jams|drips)\b", r"The tip of the icing bag \1", x) if re.search(r"\b(?:icing|piping|pastry)\s+bag\b", tumu) else x
             maden = re.search(r"\b(?:mine|miners?|coal|tunnel|cave|cellar|quarry|pit)\b", " ".join(ortak), re.I)

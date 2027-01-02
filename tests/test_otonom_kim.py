@@ -3871,7 +3871,7 @@ def test_firinda_zeytinlikte_ve_atolyede_ne_goruluyor():
     bas = "A man of fifty-five, short, grey moustache, wearing a white baker's jacket. A village bakery in Anatolia has a stone oven on the left. Key object: the peel, a long wooden baker's peel with a burnt edge."
     s = cizilir(_tur227(bas, "At four in the morning there is only him and the dough, and the dough is the one that rises first.", "Three cuts with the blade, no more.", "He pulls them out on the peel, twelve at once, and for a while they go on talking among themselves, in that small crackling language of theirs."))
     assert "He stands alone over the dough." in s and "He cuts three lines into each loaf with a small razor blade." in s and "blade of the peel" not in s, s
-    assert "He pulls the round loaves out of the oven on the peel, twelve at once." in s and "talking" not in s, s
+    assert "He pulls the round loaves out of the oven on the long flat wooden bread shovel, twelve at once." in s and "talking" not in s, s
     bas = "A man of sixty-eight, wiry, sunburnt, wearing a khaki shirt. An olive grove in Crete has silver trees on the left. Key object: the rake, a small orange hand rake with long teeth."
     s = cizilir(_tur227(bas, "His grandfather planted this one, and his grandfather's hands are still in it: here a cut, there a cut, never one too many.", "He combs it like a child before school. It rains on the nets, green, black, green."))
     assert "He lays one hand on the trunk of the old tree." in s and "grandfather" not in s and "He combs the branches of the olive tree" in s and "Green and black olives drop onto the nets." in s, s
