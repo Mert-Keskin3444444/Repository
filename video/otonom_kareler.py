@@ -902,8 +902,14 @@ def _omzu_iner(c: str) -> str:
     return re.sub(r"\b(lower(?:s|ing)\s+(?:his|her)\s+shoulders),?\s+(?:and\s+)?(?:(?:his|her|the)\s+)?shoulders\s+(?:(?:finally|slowly|visibly)\s+)?(?:sink|drop|sag|slump|fall|loosen|relax|lower)(?:s|ing|ping|ging)?\b(?!\s+(?:against|onto|into))", r"\1", c, flags=re.I)
 
 
+# "He lifts the lid, and his breath clouds over a dozen wrinkled beans. He picks one up" (buzdaki tohum kasası, 217. tur): buhar atılınca altındaki fasulyeler de gidiyor, "one" karşılıksız kalıyordu
+_NEFESIN_ALTI = re.compile(r"\b(his|her)\s+(?:[\w-]+\s+)?breath\s+(?:clouds|fogs|steams|plumes|mists|puffs|smokes)\s+over\s+(?=(?:an?|the|two|three|four|five|six|some)\s+(?!(?:[\w-]+\s+){0,2}?(?:air|snow|ice|water|street|city|town|roofs?|ground|road|"
+                           r"crowd|field|lake|river|sea|scarf|collar|shoulders?|glass|window|pane)\b))", re.I)
+
+
 def dumansiz(metin: str) -> str:
     """Kare metninden nefesin buharını çıkarır."""
+    metin = _NEFESIN_ALTI.sub(lambda m: f"{'he' if m[1].lower() == 'his' else 'she'} leans over ", metin)
     if _VERILEN_NEFES.search(metin):
         metin = " ".join(map(_omzu_iner, _cumleler(metin)))
     if not re.search(r"\bbreath(?:s|ing)?\b", metin, re.I):

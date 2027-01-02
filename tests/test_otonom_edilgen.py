@@ -72,7 +72,7 @@ def test_kimin_eli_oldugu_yazilan_edilgen():
     son = _sahneler(GEMI_USTASI, [USTANIN_KIZI], "The daughter steadies the far end of the plank. He swings the axe.",
                     "The axe head buries itself in the sand a hand's breadth from her boots. She freezes. Her father drops the handle and rushes to her.",
                     "A new wedge is hammered into the handle by her small, determined fists while he holds the blade steady. The daughter laughs.")
-    assert USTANIN_KIZI in son[1] and "The shipbuilder drops the handle" in son[1] and "just a few centimeters from her boots" in son[1]
+    assert USTANIN_KIZI in son[1] and "The shipbuilder drops the handle" in son[1] and "just a few centimeters from the daughter's boots" in son[1]
     assert "The daughter hammers a new wedge into the handle while he holds" in son[2]
     assert _insan(GEMI_USTASI) == 1
 
@@ -1124,7 +1124,7 @@ def test_olmayan_kisinin_esyasi_ve_film_boyunca_ustunde_olan_onluk():
     assert "He has tied a flowered apron over his cardigan." in son[0] and all("wearing a flowered apron, a brown cardigan" in s for s in son)
     assert any(s[0] == "kisi" for s in d.sahne_sorulari(dede, "He has tied a flowered apron over his cardigan. Medium wide shot, side view, whole in the frame."))
     karisi = "the wife, a small woman of about seventy with grey curls, wearing a blue dress and black shoes."
-    assert "her flowered apron" in _iki_sahne(dede, [karisi], "He has tied her flowered apron over his cardigan. The wife laughs.", "He cracks an egg. The wife claps.")[0]
+    assert "the wife's flowered apron" in _iki_sahne(dede, [karisi], "He has tied her flowered apron over his cardigan. The wife laughs.", "He cracks an egg. The wife claps.")[0]
     assert "wearing a brown cardigan" in _iki_sahne(dede, [], "He has tied a flowered apron over his cardigan. He unties it again.", "He cracks an egg.")[1]          # sonraki sahnede yok
     assert "her blue dress" in _iki_sahne(dede, [], "He folds her blue dress. She waves from the garden gate.", "He closes the drawer.")[0]
 

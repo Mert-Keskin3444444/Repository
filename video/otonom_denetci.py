@@ -52,6 +52,8 @@ AYNADA_TEK = "Is there exactly one person in the room, not counting reflections 
 # Dünyada heykel ya da duvarda fotoğraf varsa kişi hiç sayılmıyordu. On iki çizimde ölçüldü (2 Ocak): heykelin yanında tek adam 0,73-0,93, iki adam 0,09-0,10
 HEYKELDEN_BASKA_TEK = "Is there exactly one living person in this image, not counting the statue?"
 DUVARDAKINDEN_BASKA_TEK = "Is there exactly one person in the room, not counting the photographs on the wall?"
+# Duvardaki fresk de öyle: kadın ve melek freskli odada tek kişi 0,96, iki kadın 0,05 aldı; "not counting the painting on the wall" ve düz soru daha az ayırdı (2 Ocak)
+RESIMDEKINDEN_BASKA_TEK = "Is there exactly one living person in this image, not counting the figures painted on the wall?"
 UC_KISI = "Are there exactly three people in this image?"
 TEK_GOZ = "Does the {} have exactly one eye?"
 # Yandan görünen tek gözlü robota "exactly one eye" 0,36 verdi; bu soruda tek gözlü on karenin en yükseği 0,12, iki gözlü beş karenin en düşüğü 0,73
@@ -465,8 +467,10 @@ _AYNA = re.compile(r"\b(?:(?:hand|pocket|compact|dressing|vanity|shaving)\s+)?mi
 _MEKAN_HEYKELI = re.compile(r"\b(?:statues?|sculptures?|busts?|monuments?)\b(?:\s+of\s+(?:an?\s+|the\s+|two\s+)?(?:[a-z]+\s+){0,2}?[a-z]+(?=\s+(?:on|in|at|with|by|beside|behind|holding|stands?|towers?|above|near)\b|\s*(?:[.,;]|$)))?", re.I)
 _DUVAR_FOTOSU = re.compile(r"\b(?:photographs?|photos?|pictures?|portraits?|paintings?)\b(?:\s+of\s+(?:an?\s+|the\s+|his\s+|her\s+|old\s+)?(?:[a-z]+\s+){0,2}?[a-z]+)?(?=\s+(?:(?:hang(?:s|ing)?|hung|pinned|taped|fixed)\s+)?"
                            r"(?:on|along|across|covering)\s+(?:the|one|a|every|its)\s+(?:[a-z]+\s+){0,2}?walls?\b)", re.I)
+_DUVAR_RESMI = re.compile(r"\b(?:frescos?|frescoes|murals?|wall\s+paintings?)\b(?:\s+of\s+(?:(?:an?|the|two|three)\s+)?(?:[a-z]+\s+){0,2}?[a-z]+(?:\s+and\s+(?:an?\s+|the\s+)?[a-z]+)?(?=\s+(?:on|in|at|with|by|above|over|near|behind)\b|\s*(?:[.,;]|$)))?", re.I)
 # Dünyadaki insana benzer şey, sayıyı şaşırtmayan karşılığı ve onu saymayan soru
-_SAYILMAYANLAR = ((_AYNA, "shelf", AYNADA_TEK), (_MEKAN_HEYKELI, "pillar", HEYKELDEN_BASKA_TEK), (_DUVAR_FOTOSU, "shelf", DUVARDAKINDEN_BASKA_TEK))
+_SAYILMAYANLAR = ((_AYNA, "shelf", AYNADA_TEK), (_MEKAN_HEYKELI, "pillar", HEYKELDEN_BASKA_TEK), (_DUVAR_FOTOSU, "shelf", DUVARDAKINDEN_BASKA_TEK),
+                  (_DUVAR_RESMI, "plaster", RESIMDEKINDEN_BASKA_TEK))
 
 
 def _yalniz_yer(bas: str, ozel: str, ikinci: str = "") -> bool:
