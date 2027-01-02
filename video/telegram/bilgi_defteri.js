@@ -38,7 +38,7 @@ export const BILGI = [
   ["pod ne demek | vds ne işe yarıyor | neden pod açıyoruz | pod olmadan video olmaz mı | bu pod dediğin ne | kiralık bilgisayar mı bu | gpu ne demek | gpu nedir | ekran kartı ne işe yarıyor bizde",
     "Pod, videoyu çizen kiralık güçlü bilgisayardır. GPU onun ekran kartıdır, görüntüyü o çizer; bizdeki H100. Ben, kuyruk ve senaryo podsuz da çalışırız, ama görüntü yalnız podda çizilir. Pod sen istediğinde ya da kurduğun otopilotla açılır, işi bitip boşta kalınca kendini kapatır."],
   ["pod saatlik kaç para | pod açıkken ne kadar yakıyor | h100 kaç dolar | bir video ne kadara mal oluyor nasıl hesaplıyorsun | para neye gidiyor | neden bu kadar para gitti | pod kapalıyken neden para eksiliyor | disk parası niye yazıyor | disk kirası ne | disk ne kadar tutuyor | video yapmasam da para gider mi",
-    `Para iki yere gider: pod açıkken saatte ${KART_SAAT} dolar yazar, videonun tutarı podun açık kaldığı dakikadan çıkar. Bir de ağ diskinin kirası vardır, pod kapalıyken de günde yaklaşık 3,3 dolar yazar; modeller ve videolar o diskte durur. Yapay zekâ metinleri ve bot ücretsizdir.`],
+    `Para iki yere gider: pod açıkken saatte ${KART_SAAT} dolar yazar, videonun tutarı podun açık kaldığı dakikadan çıkar. Bir de ağ diskinin kirası vardır, pod kapalıyken de günde yaklaşık 1,9 dolar yazar; modeller ve videolar o diskte durur. Yapay zekâ metinleri ve bot ücretsizdir.`],
   ["neden h100 kullanıyoruz | a40 daha ucuz değil mi | başka kart olmaz mı | ucuz kart alsak | kart değiştirsek olur mu",
     `Üretim yalnız H100 ile açılır. Saati daha pahalı (${KART_SAAT} dolar) ama aynı videoyu eski A40'tan çok daha kısa sürede çizer. Boş H100 yoksa başka karta geçmem, boşalmasını bekler ve arada yeniden denerim.`],
   ["boş kart yok diyor ne demek | h100 bulunamadı niye | neden bekliyor üretim başlamıyor | boş h100 bekleniyor yazıyor | kart ne zaman boşalır | kart yok diyor niye | neden kart bulamıyorsun",
@@ -61,9 +61,9 @@ export const BILGI = [
 
   // YouTube ve büyüme
   ["günde kaç video yükleyebilirim | youtube sınır koyuyor mu yüklemeye | günde 10 video atsam olur mu | çok video atmak zararlı mı | kaç video atmalıyım günde",
-    "YouTube bottan günde 100 yüklemeye kadar izin verir, yani pratik sınır para ve süredir. Çok video tek başına kanalı büyütmez: her video kendi izlenme oranıyla yayılır. Önerim günde 1-3 video, hep yakın saatlerde; kalanı kaliteye harca."],
-  ["neden günde 3 video | neden 3 video | niye sadece 3 deneme | neden günde 3 deneme yapıyorsun | deneme sayısı neden az | deneme videosu ne | bu denemeler ne işe yarıyor",
-    "Deneme, ekibin kaliteyi ölçmek için yaptırdığı videodur ve günde en çok 3 kez yapılır: pod parası sınırlı kalsın, arada bulunan kusur sonraki denemeden önce düzeltilsin diye. Bu sınır yalnız denemeler içindir; sen istediğin an, istediğin sayıda video üretebilirsin."],
+    "YouTube bottan günde 100 yüklemeye kadar izin verir, yani pratik sınır para ve süredir. Çok video tek başına kanalı büyütmez: her video kendi izlenme oranıyla yayılır. Şu an günde 6 deneme videosu çıkıyor; asıl farkı sayı değil kalite yapar."],
+  ["neden günde 3 video | neden 3 video | niye sadece 3 deneme | neden günde 3 deneme yapıyorsun | deneme sayısı neden az | neden günde 6 video | neden günde 6 deneme yapıyorsun | deneme videosu ne | bu denemeler ne işe yarıyor",
+    "Deneme, ekibin kaliteyi ölçmek için yaptırdığı videodur ve günde en çok 6 kez yapılır: pod parası sınırlı kalsın, arada bulunan kusur sonraki denemeden önce düzeltilsin diye. Bu sınır yalnız denemeler içindir; sen istediğin an, istediğin sayıda video üretebilirsin."],
   ["videoyu telefona nasıl indiririm | videoyu telefona indir | videoyu whatsapptan nasıl atarım | videonun dosyasını nasıl alırım | videoyu galeriye kaydedebilir miyim | videoyu arkadaşıma nasıl gönderirim",
     "En kolayı linkini göndermek: \"son videonun linkini at\" yaz, gelen linki WhatsApp'a yapıştır. Dosyasını istersen Sosyal Medya ekranında Videolar'a gir, videonun kartından dosyasını iste; buraya gelir, telefona kaydedebilir ya da iletebilirsin. Kopyalar 30 gün saklanır, 50 MB'tan büyüğü indirme düğmesiyle gelir."],
   ["videonun başı neden önemli | ilk saniyeler niye önemli | ilk 3 saniye ne | izleyici neden kaçıyor | başta ne olmalı | kanca ne demek",
