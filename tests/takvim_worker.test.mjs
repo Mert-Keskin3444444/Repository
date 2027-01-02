@@ -371,6 +371,6 @@ test("kusurlu sahnelerin kareleri resim olarak gelir; tanınmayan kusur kodu da 
 test("kapıdan söz eden pod kodları bottaki adlarla karşılanır", () => {
   const pod = readFileSync(new URL("../video/otonom_kalite.py", import.meta.url), "utf8");
   const kodlar = [...pod.matchAll(/^    \("(\w+)", re\.compile/gm), ...pod.match(/KLIP = \{(.+)\}/)[1].matchAll(/"(\w+)": /g)].map((m) => m[1]);
-  assert.equal(kodlar.length, 18);
+  assert.equal(kodlar.length, 19);
   for (const kod of kodlar) assert.doesNotMatch(kusurSozleri([{ kod, sahne: [1] }])[0], /tarifine uymuyor/, kod);
 });
