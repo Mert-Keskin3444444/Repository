@@ -747,7 +747,7 @@ _KISI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!
 
 # "with the mallet over his shoulder like a soldier's musket" (tersanedeki çocuk, 2 Ocak): asker çiziliyor, kişi ve el soruları düşüyordu
 _KISININ_ESYASI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\bshaped)(?<!\bsounds),?\s+(?:just\s+|almost\s+)?like\s+(?:an?|the)\s+(?:[a-z]+\s+)?(?:soldier|king|queen|knight|general|conductor|priest|sailor|pirate|hunter|warrior|ghost|mother|father|"
-                             r"giant|dancer|surgeon|doctor|thief|bride|magician|wizard|witch|drummer|shepherd|boxer|cowboy|monk|sultan|emperor)['’]s\s+(?:[a-z]+\s+)?[a-z]+(?=\s*[,.;!]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
+                             r"giant|dancer|surgeon|doctor|thief|bride|magician|wizard|witch|drummer|shepherd|boxer|cowboy|monk|sultan|emperor|cat|dog|puppy|kitten|horse|baby|child|bird|lion|lamb|snake)['’]s\s+(?:[a-z]+\s+)?[a-z]+(?=\s*[,.;!]|\s+(?:and|while|as|but|then|until|before|when)\b)", re.I)
 
 
 # "The gap between the houses is wider than a man" (damdan dama atlayan genç, 2 Ocak): ölçü diye anılan kişi başkası sanılıyor, kişi ve el soruları düşüyordu
@@ -778,6 +778,9 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = re.sub(r",?\s+as\s+(?:if|though)\s+(?:at|to|for|with|from)\s+(?:an?|the|his|her)\s+[^.,;!?|]+(?=[.,;!?])", "", metin)
     # "He covers the open box with both hands as if it were a bird", "as if the devil were behind him" (müzik kutusu, 209. tur): benzetilen kuş da şeytan da kareye girer
     metin = _SANKI.sub("", metin)
+    # "He lays the grapes in the cart as gently as an egg" (buz şarabı, 214. tur): arabaya yumurta çiziliyor; nasıl yaptığı kalır, benzetilen düşer
+    metin = re.sub(r"\bas\s+((?!(?:near|ear|dai|week|fami|on|like|far)ly\b)[a-z]+ly|still|quiet|silent|light|white|pale|red|black|cold)\s+as\s+(?:an?|the|his|her)\s+(?:(?!(?:and|while|as|but|before|in|on|at)\b)[\w-]+\s*){1,3}(?=[.,;!?]|\b(?:and|while|as|but|before|in|on|at)\b)",
+                   lambda m: (m[1] if m[1].endswith("ly") else f"very {m[1]}") + (" " if metin[m.end():m.end() + 1].isalpha() else ""), metin)
 
     def olcu(m: re.Match) -> str:
         sifat = {"bigg": "huge", "big": "huge", "larg": "huge", "large": "huge", "heavi": "very heavy", "wid": "very wide"}.get((m["sifat"] or m["sif"]).lower(), f"very {(m['sifat'] or m['sif']).lower()}")
@@ -880,7 +883,7 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
                     r"(?:form|turn)(?:s|ing)\s+(?:[\w-]+\s+){0,3}(?:clouds?|plumes?|mist|fog|steam|vapou?r)\b|visible\b)[^,.;!?]*", re.I)
 
 
-_SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|"
+_SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|(?:it|he|she|they|this|that|the\s+[\w-]+|nothing|time|someone|something)\s+(?:had|has|have)\s+[^.,;!?|]+|"
                     r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+)(?=[.,;!?])", re.I)
 # "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede
 # verilen nefes inen omuzdur. Eline, cama, ateşe üfleyen, duman çıkaran ve hayvan olduğu gibi kalır.

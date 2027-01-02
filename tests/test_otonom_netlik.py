@@ -1953,7 +1953,7 @@ def test_it_salyangozun_kendisiyse_esya_yazilmaz_bas_asagi_mektup():
     (_ADAM.format("puppeteer"), "the puppet, a leather dragon puppet on two sticks.", ["The dragon's shadow opens its mouth.", "A wing tears. He sighs.", "He moves it again, very slowly.", "He lays the puppet in a box."],
      ["The dragon puppet's shadow", "A wing of the puppet tears.", "He moves the puppet again", ""]),
     (_ADAM.format("collector"), "the train, a small red tin train.", ["The train hits the wall.", "He presses a wheel back on. He holds his breath. He winds it again.", "It runs in a circle around his feet."],
-     ["", "He winds the train again.", "The train runs in a circle"]),
+     ["", "He winds the tin train again.", "The tin train runs in a circle"]),
     (_ADAM.format("taxi driver"), "the cello, a large cello in a black case.",
      ["He runs with the cello on his back. The taxi stops in a puddle.", "It does not fit into the trunk. He pushes.", "Now it sits in the front seat with a seat belt.",
                                                                      "The hall is empty. He plays for one man in the first row."],
@@ -2260,7 +2260,7 @@ def test_yetmis_dorduncu_tur_es_adlar_ve_ikizler():
                            "the twins, two boys of six with red curly hair, wearing green sweaters, jeans and socks.", "Key object: the train, a tin toy train with a red engine.")
     son = cizilir(f"{nine} Second character: {ikizler} The twins pull at the lid. She winds up the red engine with a tiny key. ||| {nine} Second character: {ikizler} The toy runs under the cupboard. Both boys crawl after it. |||"
                   f" {nine} {tren} She sits between them on the floor, an arm around each. The train circles around their legs.").split(" ||| ")
-    assert all(tren in x and _kisiler(x) == ["twins"] for x in son) and "winds up the train" in son[0] and "The train runs under the cupboard." in son[1]
+    assert all(tren in x and _kisiler(x) == ["twins"] for x in son) and "winds up the toy train" in son[0] and "The toy train runs under the cupboard." in son[1]
 
 
 @pytest.mark.parametrize("tarif, olay, beklenen", [
