@@ -48,6 +48,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
                      r"All\s+of\s+them\s+have\s+come\s+home\s+but\s+one\.|This\s+time\s+(?:he|she)\s+is\s+right\.|Somebody\s+is\s+at\s+home:[^.]*\.|Too\s+(?:thick|thin|long|short),\s+here,[^.]*\.|[A-Z][a-z]+\s+(?:days|weeks|years)\s+(?:he|she)\s+has\s+not\s+been\s+allowed\b[^.]*\.|It\s+is\s+(?:darker|colder|quieter)\s+than\s+that\.|"
+                     r"[A-Z][^.]*,\s+(?:his|her)\s+(?:mother|father|grandmother|grandfather|master|teacher)\s+used\s+to\s+say\b[^.]*\.|Nothing\s+has\s+happened\s+(?:for|since)\b[^.]*\.|One\s+does\.|"
+                     r"[A-Z][^.,]*,\s+says\s+the\s+(?:strip|nose|wind|river|sea)\.|"          # 243. tur
                      r"For\s+this\s+(?:he|she)\s+was\s+offered\b[^.]*\.|Something\s+creaks,\s+and\s+it\s+is\s+not\s+[^.]*\.|"          # 242. tur
                      r"[A-Z][^.,]*,\s+says\s+the\s+one\s+in\s+[^.]*\.|(?:Somebody|Someone)\s+has\s+(?:read|played|loved|worn|used|opened)\s+(?:this|it)\b[^.]*\.|Nobody\s+has\s+told\s+(?:it|him|her|them)\s+that\b[^.]*\.|(?:His|Her)\s+hands\s+have\s+been\s+(?:having|doing)\s+this\b[^.]*\.|"          # 241. tur
                      r"Pale,\s+as\s+long\s+as\s+a\s+[a-z]+,\s+it\s+has\s+never\b[^.]*\.|(?:Two|Three|Four|Five)\s+lines,[^.]*\.|The\s+machine\s+hums\s+(?:him|her)\b[^.]*\.|[A-Z]\s+is\s+for\s+the\s+[a-z]+,[^.]*\.|It\s+has\s+taken\s+[a-z]+\s+(?:nights|days|weeks),\s+and\s+it\s+will\s+live\b[^.]*\.|It\s+has\s+chosen\s+an?\s+[A-Z][a-z]+,[^.]*\.|"          # 240. tur
@@ -524,6 +526,17 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 243. tur (enkazda köpek, demiryolunda kız, Viyana'da hamur, sörf tahtası, org borusu, parfümcü, Ren 1350, balina gemisi 1840)
+    (r"\bthe\s+((?:[a-z]+\s+)?(?:lamp|torch|flashlight|lantern|knife))\s+between\s+(his|her)\s+teeth\b", r"the \1 in one of \2 hands"),
+    (r"^(?:Somewhere\s+in\s+there,\s+)?something\s+that\s+is\s+not\s+an?\s+[a-z]+\s+moves\s+a\s+finger(?=\.)", "A small dusty hand shows between the slabs"),
+    (r"\b(the\s+far\s+end\s+of\s+the\s+bridge)\b,\s+and\s+the\s+[a-z]+-[a-z]+\s+does\s+not\s+know\s+it(?=\.)", r"\1"),
+    (r"^The\s+(stream|river|flood|sea)\s+has\s+eaten\s+(the\s+far\s+end\s+of\s+the\s+bridge)\b", lambda m: f"{m[2][0].upper()}{m[2][1:]} has fallen into the {m[1]}"),
+    (r"\bIt\s+stops\s+(?:two|three|four|five|ten)\s+sleepers\s+away(?=\.)", "The train stands still a few steps away"),          # "sleeper" uyuyan kişi çizilir
+    (r",?\s+and\s+makes\s+(?:him|her)\s+(?:look\s+)?(?:sixty|seventy|eighty|ninety|a\s+hundred|old)(?=[.,])", ""),
+    (r"\bwith\s+something\s+that\s+looks\s+like\s+an?\s+dentist['’]s\s+tool\b[^.]*(?=\.)", "with a small metal hook"),
+    (r"\bputs\s+it\s+back\s+among\s+its\s+(?:brothers|sisters)\b", "puts it back among the others"),
+    (r",?\s+since\s+there\s+are\s+no\s+others(?=\.)", ""),
+    (r",?\s+and\s+(?:for\s+no\s+reason\s+at\s+all|suddenly|for\s+a\s+moment|for\s+one\s+breath)\s+(?:he|she)\s+is\s+(?:[a-z]+|\d+)\s+years\s+old(?:\s+again)?(?=\.)", ""),          # kareye çocuk giriyordu
     # 242. tur (selde keçi, bataklıkta tay, Anadolu'da fırıncı, neon, zeytinlik, davul, Echizen 1640, Leiden 1637)
     (r"(,\s+(?:talking|speaking|whispering|singing)(?:\s+nonsense)?)\s+in\s+the\s+voice\s+one\s+[^.]*(?=\.)", r"\1"),
     (r"^(?:At\s+[a-z]+\s+in\s+the\s+(?:morning|evening),?\s+)?there\s+is\s+only\s+(him|her)\s+and\s+(the\s+[a-z]+)\b[^.]*(?=\.)", lambda m: f"{'He' if m[1] == 'him' else 'She'} stands alone over {m[2]}"),
