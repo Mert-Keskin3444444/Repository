@@ -273,7 +273,7 @@ test("tek başına söylenen hayvan ve tarih konusu: hayvan kendi yürüyüşüy
     ["ateşin bulunuşu", /mağara ağzında/], ["Barbaros Hayrettin Paşa", /mahmuzludur/], ["Karagöz ile Hacivat", /Beyaz perde arkadan/], ["lale devri", /kaplumbağalar gezer/], ["hat sanatı", /kamış kalem/], ["telkari ustası", /gümüş tel/], ["keçe yapan usta", /yuvarlanır/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
-    "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "beyaz atlı", "ay ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "çöp balığı", "akrep burcu", "su kaplumbağası", "hindi dolması", "tavuk çorbası",
+    "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "beyaz atlı", "ay ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "çöp balığı", "akrep burcu", "hindi dolması", "tavuk çorbası",
     "Barbaros adlı çocuk", "Barbaros bulvarı", "Çanakkale köprüsü", "Çanakkale seramiği", "sezaryen", "Sezar salata", "Tesla otomobil",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
 });
@@ -1624,7 +1624,7 @@ test("kısa ve türle yazılan konu: uzay, ağaç, yaşlı adam, korkunç bir hi
   for (const [uzun, kisa] of [["bana bir kedi videosu yap", "kedi"], ["abi bana bir motivasyon videosu yap", "motivasyon videosu"], ["kısa bir çizgi film yap", "çizgi film"], ["uzay videosu çek", "uzay"]]) { assert.ok(konununIsi(kisa), kisa); assert.equal(konununIsi(uzun), konununIsi(kisa), uzun); }
   // "ile ilgili" ve "-nin hikayesi" önündeki ad yalın hâline iner.
   for (const [uzun, kisa] of [["köpekle ilgili bir video istiyorum", "köpek"], ["yaşlı bir demircinin hikayesi", "yaşlı demirci"], ["balinalarla ilgili bir video", "balina"], ["kedinin hikayesi", "kedi"]]) { assert.ok(konununIsi(kisa), kisa); assert.equal(konununIsi(uzun), konununIsi(kisa), uzun); }
-  for (const konu of ["bana bir şey yap", "güzel bir video yap", "bana bir hikaye yaz", "benim hikayem", "onun hikayesi", "video çekmek", "yalnız ağaç", "futbol topu", "para çantası", "çocuk kaçıran adam", "ağaçtan düşen elma"]) assert.equal(konununIsi(konu), "", konu);
+  for (const konu of ["bana bir şey yap", "güzel bir video yap", "bana bir hikaye yaz", "benim hikayem", "onun hikayesi", "video çekmek", "yalnız ağaç", "çocuk kaçıran adam", "ağaçtan düşen elma"]) assert.equal(konununIsi(konu), "", konu);
 });
 
 test("konu söylemeyen ama duygusunu söyleyen istek o duygunun bilgisini alır; dinlendiren, manzara ve aşk türleri tanınır (71. paket)", () => {
@@ -1736,4 +1736,19 @@ test("aynadaki gençlikten köy enstitüsüne: beşinci liste kendi satırını 
     ["iki gözü farklı renk kedi", /hiçbir sahnede yer değiştirmez/], ["at ile çocuğun dostluğu", /çitin üstünden ölçülür/], ["kimsenin istemediği yaşlı köpek", /^Ağzının çevresi/], ["kuzusunu kesime vermek istemeyen çocuk", /Bıçak, kan ve kesim hiç görünmez/], ["sokakta donan kedi", /topak topaktır/], ["soğukta titreyen köpek", /topak topaktır/], ["soğukta titreyen çocuk", /^Üşüyenin/],
   ]) assert.match(yontemBilgisi(konu) || "", iz, konu);
   for (const konu of ["karanlık oda", "esnaf lokantası", "çimde yatan çocuk", "saati duran adam", "avucunda kuş tutan çocuk", "köyde yaşayan küçük kız", "masada duran bardak"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
+});
+
+test("kral çıplaktan kol saatine: altıncı liste kendi satırını bulur, benzeri eski satırında kalır (73. paket)", () => {
+  for (const [konu, iz] of [
+    ["hizmetçi kız prenses oluyor", /^Aynı yüz iki dünyada/], ["kral çıplak diyen çocuk", /gösteriş alayında/], ["prens ile fakir", /^İki çocuğun yüzü/], ["kralın kızı", /^Genç kız yüksek/], ["ayı ile çocuk", /^Ayı dört ayak/],
+    ["uyanan dev", /^Tepe sanılan/], ["her gece aynı masalı isteyen çocuk", /^Kitabın köşeleri/], ["adam kaybolan saatini buzdolabında buluyor", /^Çekmeceler açık/], ["denizde şapka", /^Hasır şapka/], ["tek bacaklı martı", /^Kuşun tek bacağı/],
+    ["eşinden kalan mektup", /^Zarf eski/], ["annesinden gelen mektup", /^Postacı kapıda/], ["yağmur yağdıran davul", /^Toprak çatlamıştır/], ["öğretmen öğrencisini buluyor yıllar sonra", /^Ak saçlı öğretmen/], ["babası kaybolan çocuk", /^Askıda bir palto/],
+    ["dev minik", /^Devlerin arasında/], ["ay ışığında dans", /^Tek ışık yukarıdan/], ["katil palyaço", /^Boş lunaparkta/], ["kediyi yıkayan kız", /^Leğende iki parmak/], ["umudu anlatan bir video", /fırtınada sönmeyen lamba/], ["kış uykusu", /^Karın altında/],
+    ["tarihi köprü", /^Kesme taş kemer/], ["romantik akşam yemeği", /^Küçük masada iki tabak, iki bardak/], ["futbol topu", /^Top deridir/], ["para çantası", /^Çanta bankta/], ["cami imamı", /^İmam beyaz sarıklı/], ["su kaplumbağası", /^Kırmızı yanaklı/],
+    ["kraliçenin aynası", /^Kraliçe ağır/], ["denize para atan çocuk", /^Para avuçta/], ["dilek havuzu", /^Taş havuzun/], ["her gün kapısına gelen kedi", /^Aynı saat, aynı eşik/], ["yanlışlıkla uzaya giden temizlikçi", /^Roketin içini/],
+    ["japon balıkçı", /^Balıkçı şafakta/], ["çanakkalede bir öğretmen", /sıraları boşalmış bir sınıf/], ["düşman", /aynı dar köprüde/], ["gezegen", /^Gökte büyük halkalı/], ["gökyüzü", /^Kadrajın çoğu/], ["davul", /^Davul omuzdan/],
+    ["kleopatra güzellik salonu", /^Duvar boyu aynalar/], ["köpek ayakkabıyı kaçırdı", /^Eşya köpeğin ağzında/], ["kedi balığı çalıyor", /^Kedinin önce/], ["futbol oyuncusu", /^Tek top vardır\. Oyuncu/], ["kaybolan kol saati", /^Kol saati yuvarlak/], ["çatıda yaşayan adam", /^Düz damda/],
+    ["kılıç ustası", /^Çelik ocakta/], ["kılıç ustasının son öğrencisi", /^Avluda ikisi/], ["maymun telefon çalıyor", /^Maymun duvarın/], ["çanakkale'de savaşan asker", /^Yıl 1915: dar siperler/], ["uyuyan güzel", /^Uyuyan kız/], ["palyaço", /^Palyaçonun yüzü her sahnede/],
+  ]) assert.match(yontemBilgisi(konu) || "", iz, konu);
+  for (const konu of ["köprüde bekleyen kadın", "umudu kalmayan adam", "iki düşman komşu", "düşman kardeşler", "gökyüzünü seyreden çocuk", "saatini kaybeden adam", "ay ışığı", "devrim", "parayı çalan adam", "köpek çantayı bulan adam"]) assert.equal(yontemBilgisi(konu) || "", "", konu);
 });
