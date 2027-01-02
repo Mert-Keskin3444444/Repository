@@ -200,12 +200,14 @@ const kelimeler = (x) => String(x || "").toLocaleLowerCase("tr").match(/\p{L}+/g
 export const harfFazlasi = (p, konu = "") => {
   if (!Array.isArray(p?.sahneler) || !konu) return p;
   const kon = new Set(kelimeler(konu)), hepsi = new Set([...p.sahneler.flatMap((x) => [x?.olay, x?.seslendirme]), p.baslik].flatMap(kelimeler));
-  const supheli = [...hepsi].filter((w) => w.length > 5 && w.length < 24 && !kon.has(w) && !bilinir(w));
+  const vitrin = new Set([p.kapak, p.aciklama, p.ilk_yorum].flatMap((x) => (typeof x === "string" ? kelimeler(x) : []))); // "O TOYUNCAK HER ŞEYİ ANLATTI" (348. deneme): yanlış yalnız kapaktaydı
+  const supheli = [...new Set([...hepsi, ...vitrin])].filter((w) => w.length > 5 && w.length < 24 && !kon.has(w) && !bilinir(w));
   if (!supheli.length) return p;
   const iyi = [...new Set([...kon, ...hepsi])].filter((w) => w.length > 4 && (kon.has(w) || !supheli.includes(w)) && (kon.has(w) || bilinir(w))), duzelt = new Map();
   for (const w of supheli) {
     if (iyi.some((t) => ortakBas(w, t) >= Math.min(5, t.length))) continue;
-    for (let i = 1; i < w.length && !duzelt.has(w); i++) { const a = w.slice(0, i) + w.slice(i + 1); if (iyi.some((t) => { const o = ortakBas(a, t); return o > 4 && ekMi(a.slice(o)) && ekMi(t.slice(o)); })) duzelt.set(w, a); }
+    if (w.length > 6 && iyi.some((t) => { const a = w.slice(1), o = ortakBas(a, t); return a === t || (o > 5 && ekMi(a.slice(o)) && ekMi(t.slice(o))); })) duzelt.set(w, w.slice(1)); // vitrinde yalnız başa kaçan harf düşer: "çekemeseydi" doğru sözdür, "çekmeseydi" olmaz
+    for (let i = 1; i < w.length && !duzelt.has(w) && hepsi.has(w); i++) { const a = w.slice(0, i) + w.slice(i + 1); if (!/^[ae]m[ae]/.test(w.slice(i)) && iyi.some((t) => { const o = ortakBas(a, t); return o > 4 && ekMi(a.slice(o)) && ekMi(t.slice(o)); })) duzelt.set(w, a); }
   }
   if (!duzelt.size) return p;
   const yaz = (m) => (typeof m !== "string" ? m : m.replace(/\p{L}+/gu, (w) => { const d = duzelt.get(w.toLocaleLowerCase("tr")); return !d ? w : w[0] === w[0].toLocaleLowerCase("tr") ? d : w === w.toLocaleUpperCase("tr") ? d.toLocaleUpperCase("tr") : d[0].toLocaleUpperCase("tr") + d.slice(1); }));

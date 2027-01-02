@@ -207,3 +207,11 @@ test("bitişik yazılan soru eki ayrılır, \"nie\" niyedir; sonu \"mı\" ile bi
     ["uzaylılar varmıdır", "uzaylılar var mıdır"], ["yağmur yağıyormu", "yağmur yağıyor mu"], ["cennet varmı yokmu", "cennet var mı yok mu"], ["kuş suya gidermi", "kuş suya gider mi"], ["kediler nie miyavlar", "kediler niye miyavlar"]]) assert.equal(duzgunYaz(x), y, x);
   for (const x of ["alarmı çalan saat", "formu dolduran adam", "platformu boyayan işçi", "mermi taşıyan kadın", "yirmi yıl sonra", "epidermi nedir", "termi silen işçi", "resmi törende ağlayan asker", "çarmıh", "armut ağacı", "ne olurmuş"]) assert.equal(duzgunYaz(x), x, x);
 });
+
+test("yalnız kapakta duran ve başa fazla harf almış sözcük düzelir, doğru söz bozulmaz (348, 297 ve 113. denemeler)", () => {
+  const p = { baslik: "Tamirci oyuncağı açınca", kapak: "O TOYUNCAK HER ŞEYİ ANLATTI", aciklama: "Eğer ipi çekemeseydi ne olurdu?", sahneler: [{ olay: "Tamirci eski oyuncak kamyonu açar.", seslendirme: "Oyuncak çok eskiydi!" }, { olay: "Çocuk ipi çekmeye çalışır, oyuncağı alır.", seslendirme: "Çocuk ipi çekti." }] };
+  const q = harfFazlasi(p, "Tamirci çocuğun oyuncağını onarıyor");
+  assert.equal(q.kapak, "O OYUNCAK HER ŞEYİ ANLATTI"); assert.equal(q.aciklama, p.aciklama);
+  assert.equal(harfFazlasi({ ...p, kapak: "O TOYUNCAĞA BAK!" }, "Tamirci çocuğun oyuncağını onarıyor").kapak, "O OYUNCAĞA BAK!");
+  for (const kapak of ["ÇOCUK ÇEKEBİLECEK Mİ?", "KAMYON KONUŞABİLİR Mİ?"]) assert.equal(harfFazlasi({ ...p, kapak }, "Tamirci çocuğun oyuncağını onarıyor").kapak, kapak);
+});
