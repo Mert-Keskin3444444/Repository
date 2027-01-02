@@ -52,3 +52,9 @@ test("ekran kartının anlamını soran fiyat ekranına düşmez; fiyatını sor
   for (const soz of ["gpu", "gpu fiyatları", "gpu ne kadar", "gpu kaç dolar", "fiyat ne"]) assert.equal(detectNaturalIntent(soz), "/gpulist", soz);
   for (const soz of ["kaç dolar kaldı", "bakiyem"]) assert.equal(detectNaturalIntent(soz), "/bakiye", soz);
 });
+
+test("\"bakayım\" sözünün konuşma dili bakiye ekranını açmaz (72. paket)", () => {
+  for (const soz of ["söyle bakiyim", "göster bakiyim", "bi bakiyim", "at bakiyim videoyu", "videoya bakiyorum"]) assert.notEqual(detectNaturalIntent(soz), "/bakiye", soz);
+  for (const soz of ["söyle bakiyim", "göster bakiyim"]) assert.equal(detectNaturalIntent(soz), null, soz);
+  for (const soz of ["bakiyem kaç", "bakiyi göster", "bakiye", "bakiyemi söyle"]) assert.equal(detectNaturalIntent(soz), "/bakiye", soz);
+});

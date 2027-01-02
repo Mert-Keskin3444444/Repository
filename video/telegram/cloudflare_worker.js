@@ -7441,7 +7441,7 @@ function detectNaturalIntent(text) {
   if (t.split(" ").some((k) => /..s[iu]n(?:lar|ler)?$/.test(k) && !/^(?:m[iu]s[iu]n|nasilsin|degilsin|\w*[aeiou]\w+[aeiou]rs[iu]n|\w+yorsun)$/.test(k))) return null;
   if (t.split(" ").every((k) => BILGI_SOZU.test(k))) {
     if (/\bpara\w* kazan(?!an)|\bkazanc/.test(t)) return "/kazanc";
-    if (/\b(bakiy\w*|bky|para(?:m|miz)?|dolar|cuzdan|kredi|hesap)\b/.test(t) && !/\bsaatlik\b|\b(?:gpu|h100|ekran karti?)\b.*\bkac dolar\b/.test(t)) return "/bakiye";
+    if (/\b(bakiy(?!i?m\b|o)\w*|bky|para(?:m|miz)?|dolar|cuzdan|kredi|hesap)\b/.test(t) && !/\bsaatlik\b|\b(?:gpu|h100|ekran karti?)\b.*\bkac dolar\b/.test(t)) return "/bakiye";
     if (/\b(depol|disk|dsk|hafiz|volum|alan|gb)\b/.test(t)) return "/depolama";
     if (/\b(gpu|ekran\s*kart|fiyat|fyt|ucret|kac\s*dolar|saatlik)\b/.test(t) && !/^(?:gpu|ekran\s*karti?)\s+(?:ne|nedir|ne\s+demek|ne\s+ise\s+yar\w*)$/.test(t)) return "/gpulist"; // anlamını soran fiyat ekranı istemiyor
     if (/\b(arge|radar|yeni\s*model|hugging|wan2|vllm|tara)\b/.test(t)) return "/arge";
