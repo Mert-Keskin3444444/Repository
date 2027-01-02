@@ -3023,3 +3023,11 @@ def test_kendi_gogsundeki_el_baskasinin_degildir(olay, yabanci):
 def test_listedeki_ad_oyulan_el_ve_tunc_ayna_baska_kisi_degildir(olay, yabanci):
     """251. tur: bu sözler kişi sayısı sorusunu bütün sahnede düşürüyordu."""
     assert d._baskasi(f"A woman of sixty, silver cropped hair, wearing a long burgundy coat. {DUNYA}", olay) is yabanci
+
+
+def test_kagit_yildiz_ve_art_arda_kesilen_ipler_baska_kisi_degildir():
+    """255. tur: "a child's paper star" ve "one strand after another while the girl" kişi sayısı sorusunu düşürüyordu."""
+    assert not d._baskasi(f"{ADAM} {DUNYA}", "Inside, a child's paper star is taped to the frame.")
+    kiz = "the girl, a sturdy girl of fourteen, wearing a yellow raincoat."
+    assert not d._baskasi(f"{ADAM} {DUNYA}", "He slides the blade under the net, cutting one strand after another while the girl holds the net.", kiz)
+    assert d._baskasi(f"{ADAM} {DUNYA}", "He cuts the net while another girl holds it.", kiz)
