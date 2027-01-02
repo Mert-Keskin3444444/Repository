@@ -739,7 +739,7 @@ def tek_kollu(metin: str) -> str:
 
 
 _KISI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!\bseem)(?<!\bseems)(?<!\bdressed)(?<!\bdisguised)(?<!\bshaped)(?<!\bsomething)(?<!\bcarved)(?<!\bpainted)(?<!\bbuilt)(?<!\bsounds)(?<!\bsound),?\s+(?:just\s+|almost\s+)?like\s+"
-                        r"(?:(?:(?:an?|two|three)\s+)?(?:(?:small|little|happy|excited|naughty|old|young|proud|tired|sleepy|lost|frightened|scared|real|five-year-old|drunken|drunk|newborn)\s+){0,2}(?:"
+                        r"(?:(?:(?:an?|two|three)\s+)?(?:(?:small|little|happy|excited|naughty|old|young|proud|tired|sleepy|lost|frightened|scared|real|five-year-old|drunken|drunk|newborn|sleeping|waiting|crying|laughing|dancing|hungry|curious|wounded|shy|stubborn|sulking|patient|angry|grumpy|polite|bored|blind|serious|jealous|guilty)\s+){0,2}(?:"
                         r"policeman|policewoman|guard|sentry|bodyguard|judge|waiter|waitress|butler|servant|doctor|surgeon|nurse|teacher|priest|monk|nun|knight|warrior|samurai|ninja|thief|burglar|detective|conductor|bride|groom|magician|wizard|boxer|"
                         r"wrestler|gymnast|acrobat|athlete|swimmer|sailor|pirate|hunter|tourist|guest|stranger|sleepwalker|beggar|sultan|emperor|tailor|nobleman|boy|girl|child|kid|baby|toddler|schoolboy|schoolgirl|teenager|man|woman|king|queen|prince|princess|soldier|dancer|ballerina|ghost|clown|statue|general|captain|gentleman|lady|hero|father|mother|grandmother|grandfather|scarecrow|puppet|marionette|"
                         r"children|kids|boys|girls|brothers|sisters|dancers|soldiers|statues|ghosts|kings|queens|thieves|acrobats|Indians|cowboys|campers|spies|pirates|sailors|strangers|lovers|conspirators|old\s+friends)(?:\s+(?:in|on|at|around|under|by)\s+(?:an?|the)\s+(?:[a-z]+\s+)?[a-z]+(?=\s*[,.;!?])|\s+(?:button|carry|hold|walk|danc|wait|look|listen|read|open|sleep|pray|greet|say|tell|teach|feed|comfort|count|climb|play|cross|hid|search|wash|dress|tuck|sign|conduct|plant|rock|bath)\w*ing\b"
@@ -773,7 +773,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
         metin = kalip.sub(yerine, metin)
     # "covered in dust, laughing like children" (kurtarılan mağaracı, 2 Ocak): benzetmedeki çocuklar kareye çiziliyor, kişi sorusu da düşüyordu
     # "He throws his head back and laughs like a little boy": altmışlık kel hademe saçlı, bıyıksız, çocuk boyunda çizildi; "like a sword", "like a cat" ise kareyi bozmadı (6 prova çizimi, 2 Ocak)
-    metin = _KISININ_ESYASI.sub("", _KISI_GIBI.sub("", metin))
+    metin = _KISININ_ESYASI.sub("", _KISI_GIBI.sub("", _BIRI_GIBI.sub("", metin)))
     # "She waves at it as if at a child leaving for school" (çay toplayan kadın, 2 Ocak): benzetmedeki çocuk kareye giriyor, kişi ve el soruları düşüyordu
     metin = re.sub(r",?\s+as\s+(?:if|though)\s+(?:at|to|for|with|from)\s+(?:an?|the|his|her)\s+[^.,;!?|]+(?=[.,;!?])", "", metin)
     # "He covers the open box with both hands as if it were a bird", "as if the devil were behind him" (müzik kutusu, 209. tur): benzetilen kuş da şeytan da kareye girer
@@ -894,6 +894,10 @@ _NASIL_ACAR = re.compile(r",?\s+(?:just\s+|exactly\s+)?the\s+way\s+(?:you|one|we
                          r",?\s+though\s+(?:he|she|it|they)\s+(?:could|would)(?:\s+not|n['’]t|\s+hardly|\s+barely)\s+[^.,;!?|]+(?=[.,;!?])", re.I)
 # "The hole is big enough for a dolphin to swim through" (ağ onaran balıkçı, 222. tur): kareye yunus giriyordu; "big enough for the boy" filmdeki çocuktur, kalır
 _SIGACAK = re.compile(r"\b(big|large|wide|high|deep|tall|small|narrow)\s+enough\s+(?:for\s+(?:an?|two|three|ten)\s+(?:[a-z]+\s+){1,2}to\s+[a-z]+(?:\s+(?:through|in|into|under|inside|on|over|across|up))?|to\s+(?:hide|swallow|hold|fit)\s+an?\s+(?:[a-z]+\s+)?[a-z]+)(?=\s*[.,;!?]|\s+and\b)", re.I)
+# "It opens all at once, like someone who has been holding a secret" (orkide, 224. tur): benzetilen kişi başkası sanılıyor, kişi ve el soruları düşüyordu
+_BIRI_GIBI = re.compile(r"(?<!\blook)(?<!\blooks)(?<!\blooking)(?<!\blooked)(?<!\bseem)(?<!\bseems)(?<!\bdressed)(?<!\bsounds)(?<!\bsomething),?\s+(?:just\s+|almost\s+|exactly\s+)?like\s+(?:someone|somebody|anyone|people|those|"
+                        r"(?:an?|the)\s+(?:[a-z]+\s+)?(?:person|man|woman|child|boy|girl|mother|father|king|queen|thief|doctor|teacher|soldier|guest|friend))\s+(?:who|that|[a-z]+ing)\b"
+                        r"(?:(?!\s+(?:and|while|as|but|then|until|before)\b)[^.,;!?|])*(?=\s*[.,;!?]|\s+(?:and|while|as|but|then|until|before)\b)", re.I)
 _KADAR_IRI = re.compile(r"\b(an?|one|his|her)\s+(fingers?|thumbs?|hands?|fists?|palms?|feet|foot)\s+(?:the\s+size\s+of|as\s+(?:big|thick|large|fat)\s+as)\s+(?:an?\s+)?(?:(?:dinner|frying|soup)\s+)?"
                         r"(?:sausages?|shovels?|plates?|hams?|spades?|potatoes|potato|cucumbers?|bananas?|carrots?|bricks?|loaf|loaves|pans?|melons?|tree\s+roots?)\b", re.I)
 # "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede

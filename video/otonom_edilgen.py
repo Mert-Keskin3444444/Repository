@@ -39,6 +39,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence)|Here|There|(?:Then\s+)?[Ss]omething\s+(?:knocks|taps|answers|whispers|calls|shouts|growls)(?:\s+back)?|(?:Everything|All|The\s+(?:room|world|screen))\s+(?:goes|turns|is)\s+(?:completely\s+|suddenly\s+|pitch\s+)?(?:black|dark))[.!]|"
                      r"The\s+(?:king|queen|sultan|emperor|empress|pharaoh|tsar|boss|gods?)\s+(?:does\s+not|doesn['’]t|never|hates\s+to)\s+(?:like|likes|waits?|forgives?|forgets?|sleeps?)\b[^.!?,;]*[.!]|"          # "The king does not like to wait" (Benin, 222. tur): saraydaki kral kareye giriyordu
                      r"Not\s+a\s+(?:single\s+)?[a-z]+[.!]|"          # "Not a single hole."
+                     r"(?:It|He|She)\s+gets\s+there\s+first\.|That\s+leaves\s+no\s+[a-z]+\s+for\s+[^.]*\.|(?:One|A)\s+[a-z]+\s+(?:too\s+many|more|less),?\s+and\s+[^.]*\bwould\b[^.]*\.|"
+                     r"No\s+[a-z]+\s+has\s+(?:come|passed|stopped|been|arrived)\s+[^.]*\b(?:years|months|weeks)\.|Left\s+over\s+right,\s+under(?:,\s+pull)?\.|(?:Then\s+)?(?:he|she)\s+counts\s+again\s+and\s+[^.]*\.|"          # 224. tur
                      r"(?:Down|Up|Out|Over|Far)\s+(?:there|below|away|in\s+the\s+dark),?\s+(?:somebody|someone)\s+[^.!?]*[.!]|"          # "Down there somebody lifts an arm" (fener, 223. tur): uzaktaki kişi denetçiye kişi saydırmıyordu
                      r"It\s+says\s+nothing(?:\s+(?:either|at\s+all|back))?[.!]|"          # "He points at the clock. It says nothing either." (Prag'daki saat, 221. tur)
                      r"No\s+(?:[a-z-]+\s+){0,2}[a-z]+[.!]|"          # "No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan kareye çiziliyordu
@@ -489,6 +491,25 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 224. tur (Venedik'te maske, çölde istasyon, makarna, kuşak, maket tren, orkide, Mainz, Tibet)
+    (r"\b(sits|stands|rides|perches)\s+(there|on\s+top|up\s+there),\s+(?:the\s+)?(?:captain|king|queen|ruler|master|lord|emperor)\s+of\s+[^.,;]+", r"\1 \2"),
+    (r"\b(his|her)\s+(glasses|hat|cap|slippers?|shoes?|wig|scarf)\s+leaves?\s+(?:him|her)\b", lambda m: f"{m[1]} {m[2]} {'slip' if m[2].endswith('s') else 'slips'} off"),
+    (r"\b(an?|the|his|her)\s+face\s+that\s+has\s+(?:clearly\s+|obviously\s+)?been\s+(?:expecting|waiting|hoping)\b[^.,;]*", r"\1 face"),
+    (r"\s+(?:exactly\s+|just\s+|right\s+)?where\s+(?:the|an?|his|her)\s+[^.,;]*?\bwould\s+(?:be|stop|stand|open|have\s+been)(?=[.,;])", ""),
+    (r",\s+an?\s+[a-z]+\s+(?:nobody|no\s+one)\s+(?:will|would|can|could|has|had)\s+(?:ever\s+)?[a-z]+(?=[.,;])", ""),          # "folds it, once, twice, a book nobody will read"
+    (r"\b([Ss]team|[Ff]og|[Mm]ist|[Ff]rost)\s+(?:takes|swallows|claims|eats|steals)\s+the\s+(window|glass|mirror|pane)s?\b", r"\1 covers the \2"),
+    (r"\b(his|her)\s+shoulders\s+come\s+down\b", r"\1 shoulders relax"),
+    (r"\s+and\s+(?:will|does)\s+not\s+(?:listen|obey|care|cooperate)(?=[.,;])", ""),
+    (r",\s+[a-z]+\s+years\s+in\s+the\s+same\s+place(?=[.,;])", ""),
+    (r",\s+so\s+as\s+not\s+to\s+(?:put\s+[^.,;]*\bunder\s+pressure|jinx|offend|hurry|rush|embarrass)\b[^.,;]*", ""),
+    (r",?\s+where\s+no\s+[a-z]+\s+has\s+ever\s+[a-z]+(?=[.,;])", ""),          # "looks at the ceiling, where no letter has ever been"
+    (r",\s+(?:two|three|four)\s+heads(?:\s+together)?(?=[,.])", ", their heads close together"),
+    (r"^The\s+(path|road|trail|track)\s+(?:has|is)\s+gone\.", r"The \1 breaks off at the edge of the drop."),
+    (r"^Where\s+(?:it|the\s+[a-z]+)\s+(?:was|stood|used\s+to\s+be),?\s+there\s+is\s+(?:only\s+|just\s+)?(?:air|nothing|emptiness),?\s+and\s+(\w)", lambda m: m[1].upper()),
+    (r"\bcounts:\s+one\s+[^.]*(?=\.)", "counts on the fingers of one hand"),          # "On the other side he counts: one old man, one yak, one book"
+    (r",?\s+and\s+the\s+(?:wind|rain|cold|snow|night)\s+has\s+to\s+(?:go|wait|find|look)\b[^.,;]*", ""),
+    (r"\s+where\s+(?:he|she)\s+(?:once\s+)?(?:sat|learned|learnt|worked|lived|grew\s+up|studied|was\s+born|used\s+to\s+[a-z]+)\b[^.,;]*(?=[.,;])", ""),          # "the school where he sat in the third row"
+    (r",\s+(folded|wrapped|packed|rolled)\s+the\s+way\s+it\s+came(?=[.,;])", r", neatly \1"),
     # 223. tur (Halep'te sabun, berber, fener, Japon kalesi, Copan)
     (r"\b(tower|pile|stack|wall|mast|ladder|lamp|tree)\s+(?:bows|nods|curtsies)(?:\s+(?:politely|slowly|gently|deeply))?(?:\s+to\s+(?:the\s+(?:two|three)\s+of\s+them|him|her|them))?(?=\s+and\b|[.,;])", r"\1 tips over"),
     (r"\bworks\s+the\s+brush\s+until\s+(his|her)\s+face\s+(?:disappears|vanishes|is\s+gone)\b", r"brushes white foam over \1 cheeks and chin"),

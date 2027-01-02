@@ -1178,9 +1178,10 @@ def aletle_isler(metin: str) -> str:
         if re.search(rf"\b(?:{_YUZLU_HAYVAN}|bird|hawk|gull|seagull|crow|pigeon|dove|duck|goose|calf|ox|bull|donkey)$", m["ne"], re.I):
             return x
         onun, ad = ("his", "her")[m["o"].lower() == "she"], m["ne"].split()[-1]
-        uc = "the tip of the" if re.search(r"(?:brush|needle|awl|chisel|gouge|driver|tweezers|knife|iron|spatula)$", m["alet"], re.I) else "the"
+        alet = re.sub(r"^tip\s+of\s+(?:an?|the|his|her)\s+", "", m["alet"], flags=re.I)          # "oils the wheels with the tip of a needle" (maket tren, 224. tur): "the tip of the tip of a needle" yazılıyordu
+        uc = "the tip of the" if re.search(r"(?:brush|needle|awl|chisel|gouge|driver|tweezers|knife|iron|spatula)$", alet, re.I) else "the"
         onu = "them" if re.search(r"(?<![su])s$", ad, re.I) and not re.search(r"^(?:canvas|lens|atlas|iris)$", ad, re.I) else "it"
-        c.insert(i + 1, f"{m['o']} bends close over the {m['ne'].split(None, 1)[1]}, {uc} {m['alet']} touching {onu}, {onun} other hand resting on {onu}.")
+        c.insert(i + 1, f"{m['o']} bends close over the {m['ne'].split(None, 1)[1]}, {uc} {alet} touching {onu}, {onun} other hand resting on {onu}.")
         masada = r"(?:the|a|an|his|her)\s+(?:[\w-]+\s+){0,3}?(?:workbench|bench|table|worktable|desk|counter|worktop)"
         yan = re.compile(rf"^((?:The|His|Her)\s+(?:[\w'’-]+\s+){{0,4}}?{re.escape(ad)}\s+(?:lies|rests|sits|stands)\s+on\s+{masada})\s+(?:on|at|to)\s+(?:the|his|her)\s+(?:left|right)\.$", re.I)
         return " ".join(yan.sub(rf"\1 right under {onun} hands.", y) for y in c)
@@ -2361,7 +2362,8 @@ _PARCASI = ((r"jaws?|spring|teeth", r"trap|snare"), (r"towers?|walls?|moat|gate|
             (r"wheels?|handlebars?|saddle|chain|pedals?", r"bicycle|bike|motorcycle|motorbike|tricycle|cart|wagon"),
             (r"starter|engine|throttle|kickstand|exhaust|fuel\s+tank", r"motorcycle|motorbike|scooter|moped"), (r"hood|engine|steering\s+wheel|windshield|headlights?|bumper|dashboard", r"car|truck|taxi|van|jeep|bus"),
             (r"keys|keyboard", r"piano|accordion|typewriter|organ"), (r"hands|crown|(?:hour|minute|second)\s+hand", r"watch|clock"), (r"dial", r"watch|clock|radio|compass|safe"),
-            (r"roots|stem|leaf|leaves|branches|buds?|petals?", r"sapling|seedling|plant|tree|rose|flower|bush|vine"), (r"wick|flame", r"candle|lamp|lantern|torch"),
+            (r"roots|stem|leaf|leaves|branches|buds?|petals?", r"sapling|seedling|plant|tree|rose|flower|bush|vine|orchid|lily|tulip|camellia|magnolia|peony|lotus|poppy|cactus"),
+            (r"wheels?|smokestack|funnel|cab", r"locomotive"), (r"wick|flame", r"candle|lamp|lantern|torch"),
             (r"(?:(?:red|broken|cracked)\s+)?wax\s+seal|seal|wax", r"map|letter|scroll|envelope|parchment"), (r"(?:fresh\s+|wet\s+|red\s+)?paint|rim|boss|(?:leather\s+)?straps?", r"shield"), (r"cord|chain|clasp", r"amulet|necklace|pendant|medallion|locket|"
                                                             r"talisman|medal"), (r"corners?", r"tarp|blanket|sheet|sail|carpet|rug|quilt|banner|flag|tapestry|tablecloth|kilim"), (r"eyepiece", r"telescope|microscope|spyglass"), (r"(?:red\s+)?(?:engine|locomotive)|wagons?|"
                                                             r"carriages?", r"train"), (r"rim|spokes?|hub", r"wheel"), (r"neck|lip", r"vase|jug|pitcher|amphora"), (r"frame", r"photograph|picture|painting|portrait|mirror"),

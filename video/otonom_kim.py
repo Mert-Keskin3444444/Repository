@@ -1095,12 +1095,16 @@ def yerinde_anlam(metin: str) -> str:
     """İki anlamlı söz filmin işine göre yazılır: kovandan koparılan "piece of comb" tarak, mermere dökülen "amber" taş, körüğün "two puffs"ı belirsiz, çalışmayan scooter'ın "It coughs, it spits, it dies"ı öksüren biri çiziliyordu (221. tur).
     "A bee has lost her way in his moustache ... until she finds the exit": arı "her" diye anılınca kareye bir kadın giriyor, kişi sayımı da susuyordu."""
     from otonom_denetci import _insan
+    from otonom_edilgen import _kisileri
     from otonom_kareler import _DISIL
 
     sahneler, yanlar, ortak = _filmi(metin)
     tarif, ad = _tek_ana_esya(sahneler)
     ari, tatli = (re.search(k, metin, re.I) for k in (r"\b(?:beehives?|hives?|beekeeper|honeycomb|honey)\b", r"\b(?:syrup|caramel|sugar|candy|toffee|lollipops?)\b"))
     tamir = re.search(r"\b(?:watchmaker|clockmaker|garage|auto\s+repair|repair\s+shop|mechanic|spanners?|wrench(?:es)?)\b", " ".join(x for x in sahneler[0] if x in ortak), re.I)
+    minyatur, figurlu = re.search(r"\b(?:model\s+(?:railway|railroad|train|town|village|city)|miniature\s+(?:town|village|city|railway)|dollhouse|diorama)\b", metin, re.I), False
+    cicek = re.search(r"\b(?:orchid|lily|tulip|camellia|magnolia|peony|lotus|poppy|cactus|rose|flower)$", ad, re.I)
+    yiyecek = re.search(r"\b(pasta|noodles|spaghetti|tagliatelle|rice|beans|cherries|berries|olives)$", ad, re.I)
     kule = re.search(r"\bthe\s+((?:tower|pile|stack|pyramid|heap)\s+of\s+[a-z]+)\b", metin, re.I)
     hamur = re.search(r"\b(?:dough|flatbreads?|pancakes?|batter|rolling\s+pin)\b", metin, re.I)
     haritada = re.search(r"\b(?:spreads|unfolds|unrolls|lays|opens|flattens|smooths)\s+(?:out\s+)?(?:the|his|her)\s+(?:[a-z]+\s+)?map\b", metin, re.I)
@@ -1112,6 +1116,29 @@ def yerinde_anlam(metin: str) -> str:
                 c[n - 1:n + 1] = [f"{eski[1]} is {c[n][simdi.end():]}" if eski[1] else c[n]]
     for s, c in enumerate(sahneler):
         bocek, gelen = False, False
+        # "A letter is missing. The printer has emptied three drawers" (Mainz, 224. tur): kayıp eşya o sahnede çizilmez. "They bend over it ... and there it is": görünen, odur
+        if ad and not re.search(r"(?<![su])s$", ad):
+            yok = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and re.fullmatch(rf"(?:An?|One|The)\s+(?:[a-z]+\s+)?{re.escape(ad.split()[-1])}\s+(?:is|has\s+gone)\s+(?:missing|gone|lost)\.", x, re.I)]
+            if yok and sum(_olay_mi(x, ortak) for x in c) > len(yok) + 1:
+                c[:] = [x for n, x in enumerate(c) if n not in yok]
+                if tarif in c and not re.search(rf"(?<!\bno\s)\b{re.escape(ad.split()[-1])}\b", " ".join(x for x in c if _olay_mi(x, ortak)), re.I):
+                    c.remove(tarif)
+                for y in sahneler[s + 1:s + 2]:          # "She finds it in her clog": bulunan, kayıp olandır
+                    n = next((n for n, x in enumerate(y) if _olay_mi(x, ortak)), 0)
+                    y[n] = re.sub(r"\b(finds|sees|spots|discovers|notices|has)\s+it\b", rf"\1 the {ad}", y[n], count=1)
+                    if f"the {ad}" in y[n] and tarif not in y:
+                        y.insert(n, tarif)
+            # "He oils the wheels with the tip of a needle" (maket tren), "One bud has been closed since March" (orkide, 224. tur): eşya ilk sahnede yalnız parçasıyla anılıyor, neyin parçası olduğu yazmıyordu
+            parca = "wheels" if re.search(r"\b(?:locomotive|train|wagon|cart|carriage)$", ad, re.I) else "bud" if cicek else ""
+            if parca and (n := next((n for n, x in enumerate(c) if _olay_mi(x, ortak)), None)) is not None and not re.search(
+                    rf"\b{re.escape(ad.split()[-1])}\b", " ".join(x for x in c if _olay_mi(x, ortak)), re.I) and re.search(rf"\b(?:the|one|a)\s+(?:[a-z]+\s+)?{parca}\b(?!\s+of\b|[-'’])", c[n], re.I):
+                c[n] = re.sub(rf"\b((?:the|one|a)\s+(?:[a-z]+\s+)?{parca})\b(?!\s+of\b|[-'’])", rf"\1 of the {ad}", c[n], count=1, flags=re.I)
+                if tarif not in c:
+                    c.insert(n, tarif)
+            if not re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(x for x in c if _olay_mi(x, ortak)), re.I) and (n := next((n for n, x in enumerate(c) if _olay_mi(x, ortak) and re.search(r"(?:^|\band\s+)there\s+it\s+is(?=\s*[,.:])", x, re.I)), None)) is not None:
+                c[n] = re.sub(r"(^|\band\s+)(there)\s+it\s+is(?=\s*[,.:])", rf"\1\2 is the {ad}", c[n], count=1, flags=re.I)
+                if tarif not in c:
+                    c.insert(next(i for i, x in enumerate(c) if _olay_mi(x, ortak)), tarif)
         ilk = next((n for n, x in enumerate(c) if _olay_mi(x, ortak)), None)
         # "Her eyes wander over the gold chain ... ||| The emperor laughs, and unhooks it" (Prag'daki saat, 221. tur): çözülen, önceki sahnedeki zincirdir
         takilar = {m.lower() for x in (sahneler[s - 1] if s else ()) if _olay_mi(x, ortak) for m in re.findall(r"\b(?:the|his|her|a)\s+((?:[a-z]+\s+)?(?:chain|necklace|ring|bracelet|medal|brooch|belt|crown|earring|amulet|pendant|locket|watch))\b", x, re.I)}
@@ -1128,6 +1155,24 @@ def yerinde_anlam(metin: str) -> str:
             # tek kişilik filmde "He gives him a tip" kendisidir
             if not yanlar and _insan(sahneler[0][0]) == 1:
                 x = re.sub(r"\b(He|She)(\s+(?:gives|pays|hands|offers|tips|owes|promises)\s+)(him|her)(?=\s+(?:an?|the|one|two)\b)", lambda m: f"{m[1]}{m[2]}{m[3]}self" if (m[1] == "He") == (m[3] == "him") else m[0], x)
+            if minyatur:          # "In front of the station stands a girl in a yellow coat, no taller than a match ... ||| He lifts her up" (maket kasaba, 224. tur): kız, kibrit boyunda bir maket figürdür
+                y = re.sub(r"\b(stands|sits|waits)\s+an?\s+((?:girl|boy|man|woman|couple|soldier|lady)\b[^.,;]*),\s+no\s+(?:taller|bigger|larger)\s+than\s+[^.,;]+", r"\1 a tiny painted figurine of a \2", x)
+                figurlu, x = figurlu or y != x, re.sub(r"\bthe\s+baker(?=\s*,)", "the baker's shop", y)
+                if figurlu and y == c[n] and not _DISIL.search(sahneler[0][0]) and not kadin:
+                    x = re.sub(r"\bher\b(?=\s*[.,;]|\s+(?:up|down|inside|into|onto|back|in|on)\b)", lambda m: "it" if "the tiny figurine" in m.string[:m.start()] else "the tiny figurine", x, count=1)
+                    x = re.sub(r"\bher\b(?=\s*[.,;]|\s+(?:up|down|inside|into|onto|back|in|on)\b)", "it", x)
+            if cicek:
+                x = re.sub(r"\bsomething\s+(purple|red|white|pink|yellow|blue|orange)\s+is\s+(?:pushing|showing|peeking|peeping)\s+(?:out\s+)?(?:from\s+(?:the\s+)?inside|through|out)\b", r"a \1 petal shows through it", x, flags=re.I)
+            if yiyecek:
+                x = re.sub(r"\b(nest|handful|bundle|heap|pile|bowl)\s+of\s+them\b", rf"\1 of {yiyecek[1].lower()}", x, flags=re.I)
+            # "He counts: one old man, one yak, one book" (Tibet geçidi, 224. tur): yaşlı adamı sayan, çocuktur
+            if (m := re.search(r"\b(he|she)\s+counts:\s+one\s+([a-z]+(?:\s+[a-z]+)?)\b", x, re.I)) and re.search(rf"\b{m[2]}\b", sahneler[0][0], re.I):
+                sayan = [k[1] for k in _kisileri(sahneler, yanlar, ortak) if k[0] and k[2] == ("E" if m[1].lower() == "he" else "D")]
+                if len(sayan) == 1:
+                    x = f"{x[:m.start(1)]}{'The' if not m.start(1) else 'the'} {re.sub(r'^the ', '', sayan[0], flags=re.I)}{x[m.end(1):]}"
+            # "The brown belt lies on the floor ... She unties the blue one" (karate kuşağı, 224. tur): mavisi, tarifinde belinde yazandır
+            if ad and (m := re.search(rf"\bthe\s+({_RENGI})\s+one\b", x, re.I)) and re.search(rf"\b{m[1]}\s+{re.escape(ad.split()[-1])}\b", sahneler[0][0], re.I):
+                x = f"{x[:m.end(1)]} {ad.split()[-1].lower()}{x[m.end():]}"
             # "He carries the bulb up ... The old one is black inside" (fener, 223. tur): eskisi de ampuldür
             if not yanlar and ad:
                 x = re.sub(r"\b(the\s+(?:old|new|broken|burnt|dead|spare))\s+one\b(?=\s+(?:is|was|has|lies|goes)\b)", rf"\1 {ad.split()[-1].lower()}", x, flags=re.I)
