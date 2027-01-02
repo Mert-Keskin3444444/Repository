@@ -45,6 +45,7 @@ import { disFiyat, durumlar, hesaplar, hesapNotu, hesapSorusuMu, kanalOzeti, kon
 import { benzerSozler, celisir, harfDuzelt, KUYRUKTAKI, ORNEK_SOZLER, sadele, SON, SON_ISTENEN, SON_YT, sozMetni, yaziyiAc } from "./soz_defteri.js";
 import { gunluSaat, TAKVIM_SAATLERI, kalanPlanNotu, yayinOku, yayinsiz } from "./takvim.js";
 import { sozdenEkran } from "./yanlis.js";
+import { tarihCevabi } from "./tarih_sozu.js";
 import { kisaZaman as saat, tamZaman } from "./zaman_yaz.js";
 
 // [model, düşünme, yanıt sınırı]. Sınıra düşünme de girer: uzun yazıda 1500 yetmiyor, yanıt yarıda kesiliyordu. qwen'in dakikalık yanıt hakkı
@@ -1363,7 +1364,7 @@ export async function asistanYanitla(o, yazi) {
     await sohbeteYaz(hatirlat.includes(" kur ") ? `(hatırlatma yazıldı: ${kestirme.slice(17)})` : `(ekran açıldı: ${kestirme})`);
     return true;
   }
-  const hesabi = hesapCevabi(metin);
+  const hesabi = hesapCevabi(metin) || tarihCevabi(metin);
   if (hesabi) {
     await a.tgCall(env.TELEGRAM_BOT_TOKEN, "sendMessage", { chat_id: o.chatId, text: hesabi });
     await sohbeteYaz(hesabi);

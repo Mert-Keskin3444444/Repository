@@ -43,9 +43,41 @@ function islem(yazi) {
   return i === p.length && Number.isFinite(s) ? s : null;
 }
 
+// Ölçü birimleri: [söyleyişleri, tabana çarpanı, adı]. Bir soruda iki birim de aynı satırdan olmalı.
+const BIRIMLER = [
+  [["saniye|sn", 1, "saniye"], ["dakika|dk|dak", 60, "dakika"], ["saat", 3600, "saat"], ["gun", 86400, "gün"], ["hafta", 604800, "hafta"]],
+  [["mm|milim(?:etre)?", 0.001, "milimetre"], ["cm|santim(?:etre)?", 0.01, "santim"], ["inc|inch", 0.0254, "inç"], ["feet|fit", 0.3048, "feet"], ["metre|m|mt", 1, "metre"], ["km|kilometre", 1000, "kilometre"], ["mil", 1609.344, "mil"]],
+  [["gr|gram|g", 1, "gram"], ["kg|kilo(?:gram)?", 1000, "kilo"], ["ton", 1e6, "ton"]],
+  [["kb", 1 / 1024, "KB"], ["mb|megabayt", 1, "MB"], ["gb|gigabayt|giga", 1024, "GB"], ["tb|terabayt|tera", 1048576, "TB"]],
+];
+const MIKTAR = { bir: 1, bi: 1, yarim: 0.5, bucuk: 1.5, iki: 2, uc: 3, dort: 4, bes: 5, on: 10 };
+/** "3 saat 20 dk kaç saniye" → "12.000 saniye eder.", "200 saniye kaç dakika" → "3 dakika 20 saniye eder." */
+function birimCevabi(metin) {
+  const x = metin.toLocaleLowerCase("tr").replace(/(\d)\.(?=\d{3}(?:\D|$))/gu, "$1").replace(/(\d),(?=\d)/gu, "$1.").replace(/[ıüğşöç]/gu, (h) => ({ ı: "i", ü: "u", ğ: "g", ş: "s", ö: "o", ç: "c" })[h]).replace(/['’?]/gu, " ").replace(/(\d)(?=[a-z])/g, "$1 ").replace(/\s+/g, " ").trim();
+  for (const aile of BIRIMLER) {
+    const birim = aile.map(([ad]) => ad).join("|"), bul = (ad) => aile.find(([r]) => new RegExp(`^(?:${r})$`).test(ad));
+    const m = x.match(new RegExp(`^((?:(?:\\d+(?:\\.\\d+)?|${Object.keys(MIKTAR).join("|")}) (?:bucuk )?(?:${birim})(?:[dt][ae]|lik)? ?)+)(?:toplam )?kac (${birim})(?:dir|dur)?(?: (?:eder|ediyo?r?|yapar|yapiyo?r?|olur|oluyo?r?|var|tutar))?(?: (?:kanka|abi|ya|acaba))?$`));
+    if (!m) continue;
+    let toplam = 0;
+    for (const [, n, yarim, ad] of m[1].matchAll(new RegExp(`(\\d+(?:\\.\\d+)?|[a-z]+) (bucuk )?(${birim})(?:[dt][ae]|lik)?(?= |$)`, "g"))) toplam += ((MIKTAR[n] ?? Number(n)) + (yarim ? 0.5 : 0)) * bul(ad)[1];
+    const hedef = bul(m[2]), s = toplam / hedef[1];
+    if (!(Math.round(s * 100) > 0)) return "";
+    if (s < 1 || Number.isInteger(s) || aile !== BIRIMLER[0]) return `${sayiYaz(s)} ${hedef[2]} eder.`;
+    const parcalar = []; // zaman küsuratla değil alt birimiyle söylenir
+    for (const [, kat, ad] of aile.filter(([, k]) => k <= hedef[1]).reverse()) {
+      const n = Math.floor(Math.round(toplam * 1000) / 1000 / kat);
+      if (n) parcalar.push(`${sayiYaz(n)} ${ad}`);
+      toplam -= n * kat;
+    }
+    return parcalar.length ? `${parcalar.join(" ")} eder.` : "";
+  }
+  return "";
+}
+
 /** Hesabın yanıtı; söz bir hesap sorusu değilse "". */
 export function hesapCevabi(metin) {
-  const ham = String(metin);
+  const ham = String(metin), birimli = ham.length < 80 && /ka[cç]/iu.test(ham) ? birimCevabi(ham) : "";
+  if (birimli) return birimli;
   if (ham.length > 120 || !/\d/.test(ham)) return "";
   let x = ham.toLocaleLowerCase("tr").replace(/(\d)\.(?=\d{3}(?:\D|$))/gu, "$1").replace(/(\d),(?=\d)/gu, "$1.").replace(KATLI, (_, n, k, art) => String(Number(n || 1) * KAT[k] + Number(art || 0)));
   const sordu = SORDU.test(x), yuzdeKaci = /(?:y[uü]zde|%) ?ka[cç]/u.test(x);
