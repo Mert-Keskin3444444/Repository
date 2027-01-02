@@ -1208,7 +1208,7 @@ test("\"kenara yaz, sonra yaparız\" denen fikir video olmaz", async () => {
   }
 });
 
-test("video istenirken söylenen yayın saati işle gider, senaryoya girmez; kuyruktaki videoya sonradan da verilir", async () => {
+test("video istenirken söylenen yayın saati işle gider, senaryoya girmez; kuyruktaki videoya sonradan da verilir", async (t) => {
   const b = kur({ kv: { yt_upload_mode: "auto" }, yanitlar: [yap({ is: "video_ekle", konu: "Yaşlı balıkçı fırtınada denize açılır", sure: 12 }, { is: "zamanla", id: "son", deger: "yarın 18:00" }, { is: "ayar", id: "yayin_modu", deger: "takvim" })] });
   await b.yaz("yaşlı balıkçı fırtınada denize açılsın yarın 18'de çıksın");
   const [k] = b.kuyruk();
@@ -1232,9 +1232,16 @@ test("video istenirken söylenen yayın saati işle gider, senaryoya girmez; kuy
 
   // Üretilmiş gizli video: günü yapay zekâ yanlış yazsa da söylenen saat kurulur, yine düğmeyle.
   const g = kur({ kv: { uretim_gecmis: [{ id: "g1", videoId: VID, durum: "onay", baslik: "V", dk: 20, usd: 0.2, ts: Date.now() }] }, yanitlar: [yap({ is: "zamanla", id: VID, deger: "2026-01-01 08:00" })] });
-  await g.yaz("son videoyu yarın 18de yayınla");
-  const [dugme] = g.dugmeler().filter((x) => x.includes("/zamanla"));
-  assert.equal(new Date(Number(dugme.split(" ").at(-1)) * 1000 + 3 * 3600000).getUTCHours(), 18);
+  await g.yaz("bitmiş videom vardı onu yarın 18de yayınla");
+  const saati = (x) => new Date(Number(x.dugmeler().find((y) => y.includes("/zamanla")).split(" ").at(-1)) * 1000 + 3 * 3600000).toISOString().slice(5, 16);
+  assert.match(saati(g), /T18:00$/);
+  assert.equal(g.kayit.ai.length, 1);
+  // Kısa söz yapay zekâya gitmez: öğlen söylenen "saat 8" akşam sekizdir, iş yine düğmesini bekler
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-06T10:00:00Z") });
+  const h = kur({ kv: { uretim_gecmis: [{ id: "g1", videoId: VID, durum: "onay", baslik: "V", dk: 20, usd: 0.2, ts: Date.now() }] }, yanitlar: [] });
+  await h.yaz("saat 8 de yayınla");
+  assert.equal(saati(h), "01-06T20:00");
+  assert.equal(h.kayit.ai.length, 0);
 });
 
 test("iş çalıştırmadan 'yaptım', 'yapmayacağım' diyen model uyarılır; yine boş söz verirse ilgili ekran açılır", async () => {
@@ -1764,6 +1771,50 @@ test("defterdeki ekran modele sorulmadan açılır; sayısı kayıtta olan soru 
   assert.doesNotMatch(b.metinler(), /İSTATİSTİK/);
   await b.yaz("kyrktaki ikinciyi sil");
   assert.match(b.metinler(), /Kuyruktan silinecek[^]*Liman/);
+  assert.equal(b.json("uret_kuyruk").length, 2, "dokunmadan silinmez");
+  assert.equal(b.kayit.ai.length, 0);
+});
+
+test("tek mesajdaki iki istek ya da iki soru ikisi de yapılır; düğme isteyen yine düğmesini bekler", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1"), { ...is("a2"), baslik: "Liman" }] } });
+  await b.yaz("altyazıyı kapat müziği de kapat");
+  assert.match(b.metinler(), /Altyazı: 🚫[^]*Müzik: 🔇/);
+  await b.yaz("bakiye kaç kuyrukta ne var");
+  assert.match(b.metinler(), /Bakiye \$10[^]*Kuyrukta 2 video var/);
+  await b.yaz("otopilotu kapat kuyruğu da boşalt");
+  assert.match(b.metinler(), /Otopilot[^]*2 işin tamamı silinecek[^]*Dokunmadan yapmam/);
+  assert.equal(b.json("uret_kuyruk").length, 2, "dokunmadan silinmez");
+  assert.equal(b.kayit.ai.length, 0);
+  // Bir parçası bile anlaşılmayan söz olduğu gibi yapay zekâya gider, yarısı yapılmaz.
+  const c = kur({ kv: { uret_kuyruk: [is("a1")] }, yanitlar: ["Tamam, konusunu yaz."] });
+  await c.yaz("altyazıyı kapat bi de kedinin kaçtığı şu videoyu düşün");
+  assert.equal(c.kayit.ai.length > 0, true);
+  assert.doesNotMatch(c.metinler(), /Altyazı: 🚫/);
+});
+
+test("'geri al' son ayarı eski hâline getirir, 'dün' az önceki soruyu sürdürür", async () => {
+  const b = kur();
+  await b.yaz("müziği kapat artık");
+  assert.equal(b.store.get("wiz_muzik"), "yok");
+  await b.yaz("geri al");
+  assert.notEqual(b.store.get("wiz_muzik"), "yok");
+  await b.yaz("bugün kaç video çıktı");
+  await b.yaz("dün");
+  assert.match(b.metinler().split("---").at(-1), /Dün/);
+  assert.equal(b.kayit.ai.length, 0);
+});
+
+test("yarım söylenen emir az önceki sözün konusuyla tamamlanır; konuşulan video varken panel ayarı değişmez", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1"), { ...is("a2"), baslik: "Liman" }] } });
+  await b.yaz("müzik açık mı");
+  assert.match(b.metinler(), /Evet, yeni videolarda müzik/);
+  await b.yaz("kapat o zaman");
+  assert.equal(b.store.get("wiz_muzik"), "yok");
+  await b.yaz("altyazıyı da");
+  assert.equal(b.store.get("wiz_altyazi"), "yok");
+  await b.yaz("kaç video sırada");
+  await b.yaz("hepsini sil");
+  assert.match(b.metinler(), /2 işin tamamı silinecek[^]*Dokunmadan yapmam/);
   assert.equal(b.json("uret_kuyruk").length, 2, "dokunmadan silinmez");
   assert.equal(b.kayit.ai.length, 0);
 });

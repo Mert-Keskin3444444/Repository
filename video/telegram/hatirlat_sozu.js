@@ -22,7 +22,7 @@ const VAKTI = "sabah|[oö][gğ]leden sonra|[oö][gğ]len?|ikindi|ak[sş]am|gece"
 const VAKIT = soz(`(?:bu )?(?<vakti>${VAKTI})(?:[ae]|y[ae]|leyin|[ıi]|ki| yar[ıi]s[ıi](?:nda)?)?`), SAATI = soz(`(?<on>saat |(?:${VAKTI}) (?:saat )?)?(?<s>\\d{1,2}|on bir|on iki|${RAKAM})(?:[:.](?<d>\\d{2}))?(?<bucuk> bu[cç]uk)?(?<ek>${EK})?`, "gu");
 // "Sabah akşam", "9 da ve 21 de", "9, 15 ve 21 de": yan yana sayılan saatlerin her biri ayrı hatırlatmadır. Ekli ya da vakitli olmayan sayı ancak virgül ve "ve" ile bağlanınca saattir.
 const RAKAMI = `(?:\\d{1,2}|on bir|on iki|${RAKAM})(?:[:.]\\d{2})?(?: bu[cç]uk)?`, VAKITLI = `(?:${VAKTI})(?:leyin)?(?: (?:saat )?${RAKAMI}${EK}?)?|(?:saat )?(?:${RAKAMI}${EK}|\\d{1,2}[:.]\\d{2})`;
-const COK_SAAT = soz(`(?:(?:${VAKITLI})(?: ?, ?(?:ve )?| ve | bir? de | )|(?:saat )?${RAKAMI}(?: ?, ?| ve )){1,4}(?:${VAKITLI})`), SAAT_TEK = soz(`${VAKITLI}|(?:saat )?${RAKAMI}`, "gu"), SAAT_SAYISI = soz(RAKAMI), OGUN = /^ ?(?:yeme[gğ]|namaz|ezan|kahvalt|haber|ma[cç][ıi])/u;
+const COK_SAAT = soz(`(?:(?:${VAKITLI})(?: ?, ?(?:ve )?| ve | bir? de | )|(?:saat )?${RAKAMI}(?: ?, ?| ve )){1,4}(?:${VAKITLI})`), SAAT_TEK = soz(`${VAKITLI}|(?:saat )?${RAKAMI}`, "gu"), SAAT_SAYISI = new RegExp(`(?<!${H})(?:${RAKAMI})(?=${EK}?(?!${H}))`, "u"), OGUN = /^ ?(?:yeme[gğ]|namaz|ezan|kahvalt|haber|ma[cç][ıi])/u;
 // "Her pazartesi ve cuma", "hafta içi her gün", "haftada 3 kez": her gün ayrı hatırlatmadır, yineleniyorsa her hafta gelir.
 const GUN_LISTE = soz(`(?<adlar>(?:(?:${GUN_ADI})(?: g[uü]n[uü])?(?: ?, ?| ve | )){1,6}(?:${GUN_ADI}))(?<hep> g[uü]nleri| g[uü]n[uü])?|(?<ic>hafta ?i[cç]i)(?:nde)?|(?<son>hafta ?son(?:u|lar[ıi]))(?:nda)?|haftada (?<hk>bir(?! g[uü]n)|(?:[1-5]|iki|[uü][cç]|d[oö]rt|be[sş])(?= (?:kez|kere|defa|sefer|g[uü]n)))(?: (?:kez|kere|defa|sefer|g[uü]n))?`);
 const IS_GUNU = HAFTA.slice(1, 6), HAFTADA = [[], [1], [2, 5], [1, 3, 5], [1, 2, 4, 5], [1, 2, 3, 4, 5]];
@@ -88,6 +88,7 @@ export function vakitSozu(metin, simdi = Date.now()) {
     let onceki = "";
     const anlar = sayilan ? ogeler.flatMap((o) => {
       const sayi = o.match(SAAT_SAYISI)?.[0] || "", vakti = (onceki = o.match(VAKIT)?.groups.vakti || onceki), [sa, dk = / bu/u.test(sayi) ? "30" : "00"] = sayi.replace(/ bu[cç]uk$/u, "").split(/[:.]/);
+      if (!sayi && !vakti) return []; // "altıda bire" saat değildir
       return oku(sayi ? vakti : "", sayi ? Number(sa) || SAYI[sa] || { "on bir": 11, "on iki": 12 }[sa] : VARSAYILAN.find(([r]) => r.test(vakti))[1], dk);
     }) : KEZ_SAATI[kez].flatMap((saat) => oku("", saat, "00"));
     return sonuc(anlar, sayilan ? sil(kalan, cok) : kalan);

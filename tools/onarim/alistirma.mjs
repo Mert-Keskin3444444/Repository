@@ -108,7 +108,7 @@ export async function alistirma({ dosyalar, sira, sor, yaz = () => {} }) {
         sonuc.n--;
         continue;
       }
-      const oldu = anladiMi(await dene(soz, [{ ts: 1, ...ders }]), g);
+      const oldu = anladiMi(await dene(soz, [{ ts: 1, ...ders, kendi: true }]), g);
       if (oldu) sonuc.dersler.push(ders);
       yaz(`✗ "${soz}" → istenen: ${g[2]}; ${s.isler[0] || s.yanit.replace(/\s+/g, " ").slice(0, 200)}; ${oldu ? "ders oldu" : "dersle de anlaşılmadı"}`);
     }

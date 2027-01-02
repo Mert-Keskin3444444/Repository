@@ -3,6 +3,8 @@
  * Hepsi yapay zekâya gidiyordu: günlük hakkı bitince iş görülmüyor, küçük model de ayarın adını ya da değerini karıştırabiliyordu.
  * Burada hiçbir iş yapılmaz, yalnız hangi iş olduğu söylenir: düğme isteyen iş (otopilotu açmak, yayın modu, silme, pod kapatma) yine düğmesini bekler.
  */
+import { vakitSozu } from "./hatirlat_sozu.js";
+import { yayinOku } from "./takvim.js";
 import { ekranKusuru, gorulenKusur } from "./kusur_soyle.js";
 import { hangiVideo, konusulanVideo, ONAY_BEKLER, sozBaglami, yakinNot } from "./is_sozu.js";
 import { sade, soz, yalniz } from "./soru_kalibi.js";
@@ -44,6 +46,15 @@ function videoAyari(x) {
   return konus && soz(HEP).test(x) && yalniz(HEP, LUTFEN, "kisiler|karakterler|insanlar|kahramanlar|ekrandakiler", "konus(?:ma)?s[iu]n(?:lar)?|kendi(?:leri)?|kendi sesiyle").test(x) && ayar("konusma", konus[1] || konus[2] ? "kapali" : "acik");
 }
 
+// "Videolar çok kısa", "altyazı okunmuyo", "kaliteyi yükselt": neyin değişeceği belli, kaç olacağı değil. O ayarın ekranı açılır, seçimi Mert yapar.
+const COK = "cok|biraz|daha|fazla|hep|hala|boyle", AYAR_SIKAYETI = [
+  ["/video_ayar sure", "video(?:lar|larin suresi|larin)?|sure(?:si|ler|leri)?|videolarin suresi", "kisa(?:lar)?|uzun(?:lar)?|uzasin|uzat(?:alim|sana)?|kisalt(?:alim|sana)?|kisalsin|kisa (?:kaliyo?r?|oluyo?r?|geliyo?r?)|uzun (?:oluyo?r?|geliyo?r?|suruyo?r?)", /videolar|sure/],
+  ["/video_ayar res", "kalite(?:yi|si|ler)?|cozunurluk|cozunurlugu|(?:video|goruntu)(?:lar|larin|nun)? kalite(?:si|sini)", "dusuk|kotu|yukselt(?:elim|sene)?|artir(?:alim|sana)?|arttir|yuksek olsun|iyi olsun|yukselsin|artsin", /kalite|cozunurl/],
+  ["/altyazi", "alt ?yazi(?:lar|lari|yi|nin boyutu)?|yazilar", "kucuk(?: kaliyo?r?)?|buyusun|buyuk olsun|buyut(?:elim|sene)?|okunmuyo?r?|gorunmuyo?r?|kucult(?:elim|sene)?|cok buyuk|baska olsun", /yazi/],
+  ["/video_ayar muzik", "(?:fon |arka plan )?muzi(?:k|kler|gi|kleri)", "degissin|olsun|hep ayni|sikici|guzel degil", /(?:baska|degissin|ayni|sikici|degil).*muzi|muzi.*(?:baska|degissin|ayni|sikici|degil)/],
+];
+const ayarSikayeti = (x) => { const k = AYAR_SIKAYETI.find(([, ne, nasil, ucuz]) => ucuz.test(x) && emir(x, ne, nasil, COK, VIDEO, "baska")); return k && ekran(k[0]); };
+
 const OTOPILOT = "oto ?pilot(?:u|un|umu)?", ekle0 = (n) => String(n).padStart(2, "0");
 /** "Akşam 9 a", "sabah 10 30 da": "21:00". Saat yoksa ya da okunamıyorsa "". */
 function saati(x) {
@@ -65,6 +76,22 @@ const GUN = ["pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi", "
 function gunlukAdet(x) {
   const KAC = { bir: 1, iki: 2, uc: 3, dort: 4, bes: 5 }, [, n] = x.match(/(?:gunde|her gun) (\d{1,2}|bir|iki|uc|dort|bes) (?:tane )?video/) || [], adet = KAC[n] || Number(n);
   return adet > 0 && emir(x, "gunde|her gun", `${OLSUN}|${RICA("at")}|yeter|ciksin|uretsin|yapsin|istiyorum`, "\\d{1,2}|bir|iki|uc|dort|bes|tane|kendin|kendi kendine|otomatik", VIDEO) && { isler: [{ is: "otopilot", deger: `günde ${adet} video` }] };
+}
+
+// Otopilot günlük adetle çalışır: haftalık adet günlere bölünür, günleri düğmeden önce yazar.
+const HAFTANIN = { 1: "cumartesi", 2: "hafta sonu", 3: "pazartesi, çarşamba, cuma", 4: "pazartesi, çarşamba, cuma, pazar", 5: "hafta içi", 6: "pazartesi, salı, çarşamba, perşembe, cuma, cumartesi", 7: "her gün" };
+/** "Haftada 5 video yap" → hafta içi günde 1; "pazar hariç her gün 2 video yap" → öteki altı gün günde 2. */
+function haftalik(x) {
+  const SAYI = { bir: 1, iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, on: 10 }, ADET = `\\d{1,2}|${Object.keys(SAYI).join("|")}`, YAP = `${OLSUN}|${RICA("at")}|${RICA("uret")}|yeter|ciksin|uretsin|yapsin|istiyorum`;
+  const kac = (s) => SAYI[s] || Number(s), [, n] = x.match(new RegExp(`(?:^| )(${ADET}) (?:tane )?video`)) || [];
+  if (soz("haftada").test(x)) {
+    const gun = [7, 6, 5, 4, 3, 2, 1].find((g) => kac(n) % g === 0);
+    return kac(n) > 0 && kac(n) / gun <= 10 && (gun > 1 || kac(n) === 1) && emir(x, "haftada", YAP, ADET, "tane|kendin|otomatik", VIDEO, OTOPILOT) ? { isler: [{ is: "otopilot", deger: `${HAFTANIN[gun]} günde ${kac(n) / gun} video` }] } : null;
+  }
+  const HARIC = "haric|disinda", GUNLER = `${GUN.join("|")}|hafta ?sonu`;
+  if (!soz(HARIC).test(x) || !emir(x, GUNLER, YAP, HARIC, "gun(?:u|leri)?|ve|ile|her gun|gunde|tane", ADET, VIDEO, OTOPILOT)) return null;
+  const kalan = GUN_ADI.filter((_, i) => !soz(GUN[i]).test(x) && !(i > 4 && soz("hafta ?sonu").test(x)));
+  return { isler: [{ is: "otopilot", deger: `${kalan.join(", ")}${n ? ` günde ${kac(n)} video` : ""}` }] };
 }
 
 /** "Pazar günü üretme", "hafta sonu video yapma", "sadece hafta içi üret": otopilotun günleri. "Yarın üretme" bir günlüktür, buradan geçmez. */
@@ -103,7 +130,7 @@ const ONAYLA = "onayla(?:sana|dim)?|onayliyorum|onay (?:ver|veriyorum)|yayinla(?
 const NUMARA = (n) => `${n} ?(?:nci|inci|uncu|ncu)(?:yi|yu|sini|sunu)?|${n} (?:yi|yu|u|i|numara(?:yi|li|lisini)?|nolu)`; // "3 işi sil" üçüncü değil, üç iştir
 const SIRASI = [[`ilk(?:i|ini)?|birinci(?:yi|sini)?|bastaki(?:ni)?|${NUMARA(1)}`, 0], [`ikinci(?:yi|sini)?|${NUMARA(2)}`, 1], [`ucuncu(?:yu|sunu)?|${NUMARA(3)}`, 2], [`dorduncu(?:yu|sunu)?|${NUMARA(4)}`, 3], [`besinci(?:yi|sini)?|${NUMARA(5)}`, 4], ["sonuncu(?:yu|sunu)?|sondaki(?:ni)?|en son(?:daki|dakini)?", -1]];
 function siradaki(d, x, sonNot) {
-  const secilen = SIRASI.filter(([k]) => soz(k).test(x.replace(/ ilk ciksin/, " "))), [[, no] = []] = secilen, AD = SIRASI.map(([k]) => k).join("|"), ARA = "kuyruk(?:ta|tan|taki)|sira(?:da|dan|daki)?|video(?:yu|su|sunu)?|is(?:i|ini)?|olan(?:i)?", kuyrukta = /kuyru|\bsira/.test(x) || /ekran açıldı: \/kuyruk/u.test(sonNot);
+  const secilen = SIRASI.filter(([k]) => soz(k).test(x.replace(/ ilk ciksin/, " "))), [[, no] = []] = secilen, AD = SIRASI.map(([k]) => k).join("|"), ARA = "kuyruk(?:ta|tan|taki)|sira(?:da|dan|daki)?|video(?:yu|su|sunu)?|is(?:i|ini)?|olan(?:i)?", kuyrukta = /kuyru|\bsira/.test(x) || /ekran açıldı: \/kuyruk|(?:Kuyrukta|Sırada) \d+ video/u.test(sonNot);
   if (secilen.length !== 1 || (!kuyrukta && sonNot)) return null;
   const SILSIN = `${RICA("sil")}|${RICA("iptal et")}|iptal|${RICA("cikar")}|${RICA("kaldir")}|${RICA("at")}|vazgectim|gitsin|istemiyorum`, ONE = "(?:en )?(?:one|basa) (?:al|cek|gecir|gecsin|gelsin|koy)(?:sana|sene|alim|elim)?|ilk ciksin|once (?:ciksin|olsun|yapilsin)";
   const sil = (kuyrukta || !/video/.test(x)) && emir(x, AD, SILSIN, ARA), one = !sil && emir(x, AD, ONE, ARA);
@@ -119,7 +146,7 @@ function isler(d, x, metin, gecmis, simdi) {
     const l = d.gecmis.filter((k) => k.durum === "onay" && k.videoId), konusulan = l.length > 1 ? konusulanVideo(d, gecmis, simdi) : l[0];
     return !l.length ? { yanit: "Onay bekleyen video yok." } : l.length > 1 && (/hepsi|butun|tum|videolari/.test(x) || !l.includes(konusulan)) ? { ekran: "/onaylar" } : { isler: [{ is: "yayinla", id: konusulan.videoId }] };
   }
-  if (/kapa[kg]/.test(x) && emir(x, "kapa(?:k|gi|gini)(?: yazisi(?:ni)?)?", RICA("degistir", "e"), "son video(?:nun)?|video(?:nun)?|yazi(?:yi|sini)?")) return ((k) => (k ? ekran(`/cizmeden ${k.id} kapak`) : { yanit: "Kapağı değişecek biten video yok." }))(konusulanVideo(d, gecmis, simdi) || d.gecmis.find((k) => k.durum !== "hata"));
+  if (/kapa[kg]/.test(x) && emir(x, "kapa(?:k|gi|gini)(?: yazisi(?:ni)?)?", `${RICA("degistir", "e")}|degis|kotu|guzel degil|begenmedim|olmamis`, "cok|hic|son video(?:nun)?|video(?:nun)?|yazi(?:yi|sini)?")) return ((k) => (k ? ekran(`/cizmeden ${k.id} kapak`) : { yanit: "Kapağı değişecek biten video yok." }))(konusulanVideo(d, gecmis, simdi) || d.gecmis.find((k) => k.durum !== "hata"));
   const sozlu = BOTA.find(([k]) => soz(k).test(x) && yalniz(k, LUTFEN, "cok|niye|neden|bu kadar|hep|bot").test(x));
   if (sozlu) return { yanit: sozlu[1] };
   const git = [["(?:bana )?yardim(?: et(?:sene)?| lazim)?|ne(?:ler)? yapabilirsin|ne(?:ler)? yapabiliyo(?:n|sun|rsun)", "/yardim"], ["ne yapmam (?:lazim|gerek)|ne yapcam|ne yapacagim|nerden baslayayim", "/rehber"], ["geri don|ana ?menu(?:ye don)?|menuye don|basa don", "/start"], ["kanal(?:i|im|imi)? (?:goster|ac)(?:sana|sene)?", "/videolar"]].find(([k]) => soz(k).test(x) && yalniz(k, LUTFEN).test(x));
@@ -131,7 +158,7 @@ function isler(d, x, metin, gecmis, simdi) {
   const SIL = `${RICA("sil")}|${RICA("iptal et")}|iptal|${RICA("cikar")}|${RICA("kaldir")}`, ilk = d.kuyruk.find((k) => !(d.u && String(d.u.id) === String(k.id)));
   if (emir(x, "kuyru(?:gu|k|ktakileri|ktakilerin|gun|ktaki)", `${RICA("bosalt")}|${RICA("temizle")}|${SIL}`, "hepsini|tamamini|komple|isleri|videolari")) return { isler: [{ is: "kuyruk_temizle" }] };
   if (emir(x, "(?:ilk )?siradaki(?:ni)?", SIL, VIDEO, "isi")) return ilk ? { isler: [{ is: "kuyruk_sil", id: String(ilk.id) }] } : { yanit: "Kuyrukta silinecek video yok." };
-  if (d.diziler?.length && emir(x, "(?:ikinci|ucuncu|yeni|sonraki|siradaki|devam|\\d{1,2}) bolum(?:u|unu)?|dizi(?:nin|yi)? devam(?:i|ini)?", `${RICA("yap")}|${RICA("cek", "e")}|${RICA("uret", "e")}|${RICA("yaz")}|et(?:sene|tir)?`, "dizinin")) return { isler: [{ is: "dizi_bolum" }] };
+  if (d.diziler?.length && emir(x, "(?:ikinci|ucuncu|yeni|sonraki|siradaki|devam|\\d{1,2}|(?:bi|bir)(?: tane)?(?: daha)?) bolum(?:u|unu)?|dizi(?:nin|yi|ye)? devam(?:i|ini)?", `${RICA("yap")}|${RICA("cek", "e")}|${RICA("uret", "e")}|${RICA("yaz")}|${RICA("ekle", "e")}|et(?:sene|tir|elim)?`, "dizinin|dizi(?:ye|yi)|daha")) return { isler: [{ is: "dizi_bolum", ...((y) => y && { id: y.id })(d.diziler.find((y) => yakinNot(gecmis, simdi).includes(y.ad))) }] };
   if (emir(x, "(?:butun |tum )?(?:video )?ayarlar(?:i|imi)?", `${RICA("sifirla")}|varsayilana (?:don|dondur)|eski haline getir|ilk haline getir`)) return { yanit: "Video ayarları burada. Değiştirdiğin bir ayar varsa en altta Varsayılana Dön düğmesi çıkar.", ekran: "/video_ayar" };
   if (emir(x, "uretimi|cizimi|uretileni", `${RICA("durdur")}|${RICA("iptal et")}|${RICA("kes")}|${RICA("birak")}|dur`)) return d.u ? { isler: [{ is: "pod_kapat", id: d.h?.uretim?.[0]?.id || "" }] } : null;
   const son = x.match(/^(?:hadi |lutfen |su )?(?:en )?son video(?:yu|mu|muzu) (.+)$/)?.[1], video = (is) => ((id) => (id ? { isler: [{ is, id }] } : { yanit: "YouTube'a yüklenmiş bir videon yok." }))(hangiVideo(d, { is, id: "" }, metin));
@@ -144,26 +171,41 @@ const BOTA = [
   ["yavas(?:sin|ladin)|(?:gec|yavas) (?:cevap veriyo|yaziyo|donuyo|konusuyo)(?:n|sun|rsun)|(?:cevap|yanit) vermiyo(?:n|sun|rsun)", "Hazır bildiğim sözlere hemen yanıt veririm. Bilmediğimi ücretsiz yapay zekâya sorarım, yavaşlık oradan gelir. Hazır bildiklerim her gün artıyor; yanıtım gecikirse aynı sözü bir kez daha yaz."],
   ["(?:bana |sana |bota )?(?:yeni )?(?:bi |bir |su )?ozellik (?:ekle(?:yelim|yecem|ycem)?|lazim)|(?:sana )?(?:bi |bir )?(?:sey|seyler) ogretce(?:m|gim)|(?:bunu |bi sey |bir sey )?ogrenmen lazim|sunu da yapabilsen|(?:bot )?sunu da yapsin", "Ne yapmamı istediğini bir cümleyle yaz, geliştirme defterime alırım. Örnek: \"panele dünkü izlenmeyi ekle\"."],
 ];
-const VIDEO_ISLERI = /gormesin|sakla|ozel yap|geri cek|bas(?:lik|lig)|aciklama|etiket|ilk yorum|senaryo|hikaye|duzen|duzelt|gizle|gizliye|yayindan|sil|kaldir|tik ?tok|insta|video(?:lari|lar|yu)|kanal|bildirim|haber ver/;
+const VIDEO_ISLERI = /(?:^| )(?:at|yayinla|yukle|paylas|koy|birak|ertele|kalsin|ciksin)|gormesin|sakla|ozel yap|geri cek|bas(?:lik|lig)|aciklama|etiket|ilk yorum|senaryo|hikaye|duzen|duzelt|gizle|gizliye|yayindan|sil|kaldir|tik ?tok|insta|video(?:lari|lar|yu)|kanal|bildirim|haber ver/;
 /**
  * "Başlığını değiştir", "açıklamayı düzelt", "bunu gizle", "videoyu tiktok a da at": konuşulan videonun, konuşulan yoksa son videonun ekranı. Silmek ve gizlemek düğmesini bekler.
  * Az önce senaryo ya da kuyruk konuşulduysa veya bot bir şey sorduysa söz ona aittir, buradan geçmez.
  */
-function videoIsi(d, x, gecmis, simdi) {
+// "Akşama at", "yarın 8 de yayınla", "hafta sonuna koy": bekleyen videonun yayın saati. Saati hatirlat_sozu.js okur, düğmede yazılır; yinelenen ve birden çok saat otopilotun işidir.
+const YAYIMLA = ((BU) => new RegExp(`^(?:(?:${BU}|hadi|tamam|youtube ?(?:a|ye)?) )*(?:${RICA("at")}|${RICA("yayinla")}|${RICA("yukle", "e")}|${RICA("paylas")}|${RICA("koy")}|${RICA("birak")}|${RICA("ertele", "e")}|(?:at|yayinl|paylas|koy|birak)arsin|yuklersin|(?:at|koy|birak|paylas|yayinla)(?:y?alim)|kalsin|ciksin|yayinlansin)(?: (?:${BU}|hadi|lutfen|artik))*$`))("bunu|onu|sunu|videoyu|(?:bu|o|son) videoyu");
+const FIIL = /(?<![a-zA-ZÀ-ɏ])(?:at|koy|b[ıi]rak|ertele|y[uü]kle|payla[sş]|kals[ıi]n|yay[ıi]nla)[a-zA-ZÀ-ɏ]*(?=[^a-zA-ZÀ-ɏ]*$|\s+(?:bunu|onu|[sş]unu|videoyu|hadi|l[uü]tfen|art[ıi]k))/iu;
+const GUNE = [[/(hafta ?son)una/giu, "$1u"], [/(yar[ıi]n|ak[sş]am|sabah|[oö][gğ]len)[ae](?![a-zA-ZÀ-ɏ])/giu, "$1"], [/(pazartesi|sal[ıi]|[cç]ar[sş]amba|per[sş]embe|cuma(?:rtesi)?)y[ae](?![a-zA-ZÀ-ɏ])/giu, "$1"], [/pazara(?![a-zA-ZÀ-ɏ])/giu, "pazar"], [/ gibi(?= )/giu, ""]];
+/** "Akşama at", "yarın 8 de yayınla": yayın anı. Yalnız gün söylendiyse izleyicinin çok olduğu 19:00, hatırlatmanın 9:00'u değil. */
+function yayinVakti(x, metin, simdi) {
+  if (!/(?:^| )(?:at|yayinla|yukle|paylas|koy|birak|ertele|kalsin|ciksin)/.test(x) || x.split(" ").length > 8 || /^(?:onda|bir ?de) /.test(x) || /\d[./]\d+ +\d/.test(metin)) return "";
+  const yazi = GUNE.reduce((t, [r, y]) => t.replace(r, y), metin), v = vakitSozu(yazi, simdi);
+  if (!v || v.her || v.diger?.length || !YAYIMLA.test(sade(v.metin))) return "";
+  const soylenen = /(?:saat|dakika|dk) ?(?:sonra|e |ye )/.test(x) ? 0 : yayinOku(yazi.replace(FIIL, "yayınla"), simdi), saat = new Date(v.ts + 10800000).toISOString().slice(11, 16);
+  const ts = soylenen && (/(?<!\d)0\d[:.]/.test(yazi) || (saat < "06" && !/gece|sabah/.test(x))) ? soylenen : v.ts + (!soylenen && saat === "09:00" && !/sabah|dokuz|dakika/.test(x) ? 36000000 : 0); // "07.00" akşam yedi, "saat 1 de" gecenin biri değildir
+  return ts > simdi + 300000 && ts < simdi + 14 * 86400000 ? new Date(ts + 10800000).toISOString().slice(0, 16).replace("T", " ") : "";
+}
+function videoIsi(d, x, metin, gecmis, simdi) {
   const sonNot = gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text || "";
   if (/kuyru|yeni video|senaryo|öneri|yaz[ıi]l[ıi]yor|ekran açıldı: \/(?:is|duzenle|onizle|sahne|dizi)|\?\s*$/iu.test(sonNot)) return null;
   const O = "bu|o|su|bunun|onun|sunun|en son|son|video|videonun|videomun", ONU = "bunu|onu|sunu", BUNU = `${ONU}|video(?:yu|mu|muzu)`, GOSTER = `${RICA("goster", "e")}|ne|neydi|neler|nedir`, DEGIS = `${RICA("degistir", "e")}|${RICA("duzelt", "e")}|${RICA("yenile", "e")}`;
   const yuklu = (k) => Boolean(k?.videoId) && k.durum !== "silindi", konu = konusulanVideo(d, gecmis, simdi), onda = konu && (sonNot.includes(konu.baslik) || sonNot.includes(String(konu.id))), isaret = soz(`${ONU}|bunun|onun|sunun`).test(x);
   if (isaret && !onda) return null; // "bunu sil" neyi gösteriyor belli değil
   const yt = konu ? (yuklu(konu) ? konu : null) : d.gecmis.find(yuklu), biten = konu || d.gecmis.find((k) => k.durum !== "hata"), ac = (k, komut) => (k ? ekran(komut(k)) : null);
-  if (emir(x, "bas(?:lik|ligi|ligini)", `${DEGIS}|kotu|begenmedim|olmamis`, O, "cok|hic|daha iyi")) return ac(yt, (k) => `/basliklar yaz ${k.videoId}`);
-  if (emir(x, "aciklama(?:yi|si|sini)?|etiket(?:i|ler|leri|lerini)?|ilk yorum(?:u|unu)?", `${DEGIS}|${GOSTER}|${RICA("yaz")}`, O)) return ac(yt, (k) => `/yt ${k.videoId}`);
+  if (emir(x, "bas(?:lik|ligi|ligini)", `${DEGIS}|degis|guzel degil|kotu|begenmedim|olmamis`, O, "cok|hic|daha iyi")) return ac(yt, (k) => `/basliklar yaz ${k.videoId}`);
+  if (emir(x, "aciklama(?:yi|si|sini)?|etiket(?:i|ler|leri|lerini)?|ilk yorum(?:u|unu)?", `${DEGIS}|${GOSTER}|${RICA("yaz")}|${RICA("ekle", "e")}`, O)) return ac(yt, (k) => `/yt ${k.videoId}`);
   if (/video|bunun|onun/.test(x) && emir(x, "senaryo(?:su|sunu)|hikaye(?:si|sini)", GOSTER, O)) return ac(biten, (k) => `/kayit ${k.id}`);
   if (/video/.test(x) && emir(x, BUNU, `${RICA("duzenle", "e")}|${RICA("duzelt", "e")}`, O)) return ac(biten, (k) => `/cizmeden ${k.id}`);
   if (emir(x, BUNU, `${RICA("gizle", "e")}|${RICA("gizliye al")}|${RICA("yayindan kaldir")}|${RICA("yayindan cek", "e")}|gizli yap|ozel yap|geri cek|sakla`, O) || yalniz("yayindan kaldir(?:sana)?|kimse gormesin|gizle(?:sene)?|geri cek|gizliye al(?:sana)?", LUTFEN).test(x)) return yt && { isler: [{ is: "gizle", id: yt.videoId }] };
   if (onda && yt && emir(x, ONU, `${RICA("sil")}|${RICA("kaldir")}`, "youtube(?:dan| dan)?|kanaldan|tamamen|komple", O)) return { sil: yt };
   if (/tik ?tok|insta/.test(x) && emir(x, "(?:tik ?tok|insta(?:gram)?)(?: ?(?:a|ta|da|ya|e))?", `${RICA("at")}|${RICA("yukle", "e")}|${RICA("paylas")}|${RICA("gonder", "e")}|${RICA("koy")}`, "da|de|ve", BUNU, O)) return { yanit: "Hangi videoyu göndereceksen numarasına bas.", ekran: "/sosyal videolar" };
   if (emir(x, "(?:son |eski |butun |tum |onceki )?(?:\\d{1,2} |iki |uc |dort |bes |on )?video(?:lar|lari|larimi|larimizi)|(?:dunku|ilk|onceki|eski) videoyu|son (?:\\d{1,2}|iki|uc|dort|bes|on) videoyu", `${RICA("goster", "e")}|${RICA("listele", "e")}|${RICA("getir", "e")}|${RICA("ac")}`)) return ekran("/gecmis");
+  const vakti = yayinVakti(x, metin, simdi), bekleyen = konu ? yuklu(konu) && konu.durum !== "yayinda" && konu : d.gecmis.find((k) => k.videoId && ["onay", "gizli"].includes(k.durum));
+  if (vakti && bekleyen) return { isler: [{ is: "zamanla", id: bekleyen.videoId, deger: vakti, kesin: true }] };
   const git = [["(?:yeni|ikinci|baska) (?:bi |bir )?(?:youtube )?kanal(?:i|imi)? (?:da )?(?:ekle|bagla)(?:yelim|yalim|sene|sana)?", "/sosyal bagla youtube"], ["(?:youtube )?kanal(?:i|imi|imizi)? (?:degistir(?:elim|sene)?)|baska (?:youtube )?kanala gec(?:elim|sene)?", "/youtube_bagla"], ["bildirim(?:ler)? (?:gelmiyo?r?|gelmedi|dusmuyo?r?)|(?:bana )?haber vermiyo(?:n|sun|rsun)", "/bildirimler"]].find(([k]) => soz(k).test(x) && yalniz(k, LUTFEN, "ni[yc]e|neden|artik").test(x));
   return git ? ekran(git[1]) : null;
 }
@@ -191,8 +233,8 @@ function defterden(x) {
   return !is ? null : is.id === "yayin_modu" && is.deger === "manuel" ? onayaAl(x) : { isler: [{ ...is }] };
 }
 /** "Bi video yap", "bana güzel bi video hazırla": konusu söylenmemiş tek video. Adet ya da konu söylendiyse buradan geçmez. */
-const YENI_VIDEO = `${RICA("yap")}|${RICA("cek", "e")}|${RICA("uret", "e")}|${RICA("hazirla")}|${RICA("cikar")}`;
-const yeniVideo = (x) => /(?:^| )video /.test(x) && soz(YENI_VIDEO).test(x) && yalniz("video", YENI_VIDEO, LUTFEN, "yeni|guzel|daha|kafana gore|rastgele").test(x) && { isler: [{ is: "video_ekle" }] };
+const YENI_VIDEO = `${RICA("yap")}|${RICA("cek", "e")}|${RICA("uret", "e")}|${RICA("hazirla")}|${RICA("cikar")}|${RICA("ekle")}`;
+const yeniVideo = (x) => /(?:^| )video /.test(x) && soz(YENI_VIDEO).test(x) && yalniz("video", YENI_VIDEO, LUTFEN, "yeni|guzel|daha|kafana gore|rastgele|kuyru[gk]a|siraya").test(x) && { isler: [{ is: "video_ekle" }] };
 /** "Takvim", "podları göster", "ne tutuyo bu ara": defterde duran ekran sözü. Yazan yalnız o ekranı ister, soru işareti fark etmez. */
 function defterEkrani(x) {
   if (!defter) defteriKur();
@@ -213,9 +255,11 @@ function sozunIsi(d, metin, gecmis, simdi) {
   const x = sade(metin);
   const hep = soz(HEP).test(x), baglam = !hep && sozBaglami(d, gecmis, simdi), soruyor = /\?\s*$/.test(metin), sonNot = baglam ? gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text || "" : "", yazili = (!baglam && !soruyor && (defterden(x) || yeniVideo(x))) || (!/\?\s*$/.test(sonNot) && ((e) => (e && baglam && (e.isler?.[0].is !== "ekran" || VIDEOYA_BAKAN.has(e.isler[0].deger)) ? null : e))(defterEkrani(x))); // az önce bir video konuşulduysa "başlat", "kapat" onu anlatıyor olabilir
   if (yazili || soruyor) return yazili || null;
-  const bulunan = (/oto ?pilot/.test(x) && otopilot(x)) || (/gunde|her gun/.test(x) && gunlukAdet(x)) || (/pazar|sali|carsam|persem|cuma|hafta|her gun/.test(x) && otopilotGunu(x)) || (/onay|sor|gizli|herkese/.test(x) && ((y) => (y?.ekran && baglam ? null : y))(yayin(x))) || (/gece|uyurken|rahatsiz|bildirim|telefon|sessiz/.test(x) && haber(x)) || (/bakiye|para|dolar|kapansin|tiktok|insta/.test(x) && paraHesap(x)) || (/kuyru|siradaki|uretimi|cizimi|uretileni|son video|bolum|dizi|ayarlar|onay|yayinla|herkese|kapa[kg]|siradan|\d ?(?:y?[iu]|n?[iu]?nc)|birinci|ikinci|ucuncu|dorduncu|besinci|sonuncu|bastaki|sondaki|youtube|gitsin|yayina|yavas|gec |cevap|yanit|ozellik|ogret|ogren|sunu da|yardim|ne(?:ler)? yap|nerden|don|menu|kanal|begenme|olma|kotu|sacma|berbat|rezalet|guzel/.test(x) && isler(d, x, metin, gecmis, simdi)) || (VIDEO_ISLERI.test(x) && videoIsi(d, x, gecmis, simdi));
+  const bulunan = (/oto ?pilot/.test(x) && otopilot(x)) || (/haftada|haric|disinda/.test(x) && haftalik(x)) || (/gunde|her gun/.test(x) && gunlukAdet(x)) || (/pazar|sali|carsam|persem|cuma|hafta|her gun/.test(x) && otopilotGunu(x)) || (/onay|sor|gizli|herkese/.test(x) && ((y) => (y?.ekran && baglam ? null : y))(yayin(x))) || (/gece|uyurken|rahatsiz|bildirim|telefon|sessiz/.test(x) && haber(x)) || (/bakiye|para|dolar|kapansin|tiktok|insta/.test(x) && paraHesap(x)) || (/kuyru|siradaki|ilki|uretimi|cizimi|uretileni|son video|bolum|dizi|ayarlar|onay|yayinla|herkese|kapa[kg]|siradan|\d ?(?:y?[iu]|n?[iu]?nc)|birinci|ikinci|ucuncu|dorduncu|besinci|sonuncu|bastaki|sondaki|youtube|gitsin|yayina|yavas|gec |cevap|yanit|ozellik|ogret|ogren|sunu da|yardim|ne(?:ler)? yap|nerden|don|menu|kanal|begenme|olma|kotu|sacma|berbat|rezalet|guzel/.test(x) && isler(d, x, metin, gecmis, simdi)) || (VIDEO_ISLERI.test(x) && videoIsi(d, x, metin, gecmis, simdi));
   if (bulunan) return bulunan;
   // "Müzik olmasın", "sesi kadın olsun" tek bir videoyu da anlatabilir: "artık", "videolar" demediyse ve ayarın kendisini söylemediyse her zamanki yoldan gider.
+  const sikayet = (hep || !baglam) && /videolar|sure|kalite|cozunurl|yazi|muzi/.test(x) && ayarSikayeti(x);
+  if (sikayet) return sikayet;
   const ayari = /altyazi|muzi|anlat|seslen|ses|okuyan|\d|yatay|dikey|short|konus/.test(x) && (hep || (!baglam && soz(AYAR_ADI).test(x))) && videoAyari(x);
   return ayari || kusuru(d, x, metin, gecmis, simdi);
 }

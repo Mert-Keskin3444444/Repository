@@ -24,7 +24,7 @@ const BOS_SOZ = new RegExp(`(?<!${H})(?:video(?:su|lar[ıi]?|m|luk)?|k[ıi]sa|ko
 const sade = (x) => x.replace(/[^a-zA-ZÀ-ɏ\d]+/gu, " ").replace(BOS_SOZ, " ").replace(/[^a-zA-ZÀ-ɏ]+/gu, " ").trim();
 
 const SAYILI = soz("(?<!(?:bu|[sş]u|o|son|ilk|hangi) )(?:\\d+|iki|[uü][cç]|d[oö]rt|be[sş])(?: tane| adet)?(?: \\S+){0,2} (?:konu|fikir)(?:su)?$");
-const ISTER = soz(`${KONU}(?: (?:falan|filan|bi|bir|[sş]eyler))? ${VER}|${KONU}(?:n)? (?:laz[ıi]m|var m[ıi] akl[ıi]nda)|akl[ıi]na (?:bi |bir )?${KONU} gel(?:iyo|iyor|di) ?mu?|ne konusu (?:yapsak|[cç]eksek|yapal[ıi]m)|(?:bug[uü]n|yar[ıi]n|ak[sş]am|sence|[sş]imdi) ne payla[sş]sa[km]|hangi konu(?:lar)? tutar|ba[sş]ka ${KONU}|(?:video |konu |fikir )(?:konusu )?[oö]neri(?:si|leri?|n)?|^(?:\\S+ )?(?:yeni |ba[sş]ka )?(?:bi |bir )?fik(?:ir|rin) var m[ıi](?: \\S+)?$`);
+const ISTER = soz(`${KONU}(?: (?:falan|filan|bi|bir|[sş]eyler))? ${VER}|${KONU}(?:n)? (?:laz[ıi]m|var m[ıi] akl[ıi]nda)|akl[ıi]na (?:bi |bir )?${KONU} gel(?:iyo|iyor|di) ?mu?|ne konusu (?:yapsak|[cç]eksek|yapal[ıi]m)|(?:bug[uü]n|yar[ıi]n|ak[sş]am|sence|[sş]imdi) ne payla[sş]sa[km]|^(?:(?:bug[uü]n|yar[ıi]n|ak[sş]am|sence|[sş]imdi|ya|abi|kanka) )*ne (?:[cç]eksek|[cç]ekelim|videosu (?:[cç]eksek|yapsak|[cç]ekelim|yapal[ıi]m))(?: (?:sence|bug[uü]n|yar[ıi]n|ya|abi|kanka))*$|^(?:(?:sence|ya|abi|kanka) )*(?:bug[uü]n ne yap(?:sak|al[ıi]m)|ne yap(?:sak|al[ıi]m) bug[uü]n)(?: (?:sence|ya|abi|kanka))*$|hangi konu(?:lar)? tutar|ba[sş]ka ${KONU}|(?:video |konu |fikir )(?:konusu )?[oö]neri(?:si|leri?|n)?|^(?:\\S+ )?(?:yeni |ba[sş]ka )?(?:bi |bir )?fik(?:ir|rin) var m[ıi](?: \\S+)?$`);
 // İstekten sonra gelen söz dileği tarif etmeli: "konu öner robotlu olsun". "Konu yaz kedi balık tutuyor" konunun kendisidir, "başka konu konuşalım" sohbettir.
 const DILEK = new RegExp(`(?:ols?un|olmas[ıi]n|ge[cç]sin|ge[cç]en|hakk[ıi]nda|[uü]zerine|ilgili|konulu|l[ıiuü]|s[ıiuü]z|${KOMIK}|${GERILIM}|${DUYGU})$`, "u");
 // Konusu sorulan eski video, deftere yazılan fikir ve videoyla ilgisiz öneri bu istek değildir.
@@ -44,7 +44,7 @@ const istekMi = (x) => {
 /** Mesaj konu önerisi istiyorsa { adet, istek, olmaz }, değilse null. eski: az önce gösterilen liste (onerilenler). */
 export function konuIstegi(metin, eski = null) {
   const x = kucuk(metin).replace(/[.!?,]+/gu, " ").replace(/\s+/g, " ").trim(), n = x.split(" ").length;
-  if (!eski && !/konu|fi[kg]|[oö]ner|payla[sş]sa/u.test(x)) return null; // her mesaj buradan geçer, desenler ilk kullanımda derlenir
+  if (!eski && !/konu|fi[kg]|[oö]ner|payla[sş]sa|ne [cç]ek|ne yap(?:sak|al[ıi]m)/u.test(x)) return null; // her mesaj buradan geçer, desenler ilk kullanımda derlenir
   // "Robotlu olsun" listeyi düzeltir, "yatay olsun" düzeltmez: dilek bilinen bir tür ya da konu olmalı.
   const diler = /olsun$/u.test(x) && [HAYVANLI, ...TUR.map(([, d]) => d), ...TEMA.map(([d]) => d)].some((d) => d.test(x));
   const devam = eski && n <= 12 && (BEGENMEDI.test(x) || diler) && !DEVAM_DEGIL.test(x) && !SECTI.test(x.replace(/daha \S+|(?:bi)?[sş]ey(?:ler)? yap\S*/gu, " "));

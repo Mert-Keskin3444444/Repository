@@ -86,7 +86,7 @@ test("hatırlatma sözü: gün, vakit, saat ve süre okunur, söz yapılacak iş
 
 test("bir sözde birkaç saat ya da birkaç gün: hepsi ayrı kurulur, öteki iş ve akşam yemeği saat sanılmaz", () => {
   for (const [soz, komut] of [
-    ["her gün sabah akşam ilaç hatırlat", "01.01 20:00, 02.01 09:00 her gün İlaç"],
+    ["her gün sabah akşam ilaç hatırlat", "01.01 20:00, 02.01 09:00 her gün İlaç"], ["her gün 9da ve 20de ilaç hatırlat", "01.01 20:00, 02.01 09:00 her gün İlaç"], // bitişik yazılan saat botu çökertiyordu
     ["her gün sabah öğlen akşam ilacımı içmemi hatırlat", "01.01 20:00, 02.01 09:00, 02.01 12:00 her gün İlacımı iç"],
     ["günde 3 kez ilacımı hatırlat", "01.01 14:00, 01.01 20:00, 02.01 09:00 her gün İlacımı unutma"],
     ["günde 2 litre su içmemi hatırlat", "02.01 09:00 her gün 2 litre su iç"],

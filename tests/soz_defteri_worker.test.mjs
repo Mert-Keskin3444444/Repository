@@ -130,7 +130,7 @@ test("alıştırmada öğrenilen ders ekibin örneğiyle çelişiyorsa kullanıl
   assert.equal(celisir(ders("uçan halıyı dürüp kaldır şuradan", "ekran", "kuyruk")), false);
   const b = kur();
   b.store.set("asistan_ders", JSON.stringify({ takilan: [], dersler: [ders("gece mesaj gelmesin sessiz saatleri aç", "ekran", "podlar", { kendi: true })] }));
-  await b.yaz("gece mesaj gelmesin artık sessiz saatleri aç");
+  await b.yaz("gece mesaj gelmesin artık sessiz saatleri açıver bi zahmet be");
   assert.ok(!b.yonerge().includes("ÖĞRENDİKLERİN") && b.yonerge().includes("sessiz_saatler"));
   b.store.set("asistan_ders", JSON.stringify({ takilan: [], dersler: [ders("gece mesaj gelmesin sessiz saatleri aç", "ekran", "podlar")] }));
   await b.yaz("gece mesaj gelmesin artık sessiz saatleri aç");

@@ -5,7 +5,7 @@ import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import { BILGI, bilgiAdi } from "../video/telegram/bilgi_defteri.js";
 import { GIZLI_KAYIT } from "../video/telegram/kaset.js";
-import { ALISTIRMA_ISI, dersMetni, duzeltiyor, ogren, takilmaSayisi } from "../video/telegram/ogren.js";
+import { ALISTIRMA_ISI, dersMetni, duzeltiyor, ogren, ogrendigi, takilmaSayisi } from "../video/telegram/ogren.js";
 import { nesneTaklit } from "./nesne_taklit.mjs";
 import { dogruMu, GOREVLER } from "../tools/onarim/alistirma.mjs";
 
@@ -223,4 +223,44 @@ test("uzun ve tekrarlı söz saklanırken botu kilitlemez, e-posta yine kapanır
   for (const metin of ["@a".repeat(2000), "ali@ornek.com yaz"]) await ogren(o, { metin, neden: "hata" });
   assert.ok(performance.now() - basla < 1000);
   assert.equal(JSON.parse(kayit[1]).takilan[0].soz, "… yaz");
+});
+
+test("iki kez aynı anlaşılan söz üçüncüde yapay zekâya sorulmadan ekranı açar; 'öyle değil' deyince unutulur", async () => {
+  const b = kur([yap({ is: "ekran", deger: "karne" }), yap({ is: "ekran", deger: "karne" }), "Peki, hangisini istiyorsun", yap({ is: "ekran", deger: "karne" })]);
+  const SOZ = "kanalın röntgenini çek bakayım";
+  await b.yaz(SOZ);
+  await b.yaz(SOZ);
+  assert.equal(b.sorulan.length, 2);
+  assert.equal(b.ders().bilinen[0].n, 2);
+  const once = b.giden.length;
+  await b.yaz(SOZ);
+  assert.equal(b.sorulan.length, 2, "üçüncüde yapay zekâya sorulmaz");
+  assert.ok(b.giden.slice(once).some((m) => /KARNE/.test(m.text || "")), "ekran açılır");
+  await b.dokun("/onarim ders");
+  assert.match(b.giden.findLast((m) => m.text?.includes("SOHBETTE ÖĞRENDİKLERİM")).text, /Yapay zekâya sormadan açtıklarım: “kanalın röntgenini çek bakayım”/);
+  await b.yaz("öyle değil");
+  assert.equal((b.ders().bilinen || []).length, 0);
+  const soru = b.sorulan.length;
+  await b.yaz(SOZ);
+  assert.equal(b.sorulan.length, soru + 1, "yanlış çıkan söz yeniden yapay zekâya sorulur");
+  assert.equal((b.ders().bilinen || []).length, 0, "düzeltilen söz aynı yanlışla yeniden ezberlenmez");
+});
+
+test("yalnız tek başına anlaşılan ve ekran açan söz ezberlenir", async () => {
+  let kayit = null;
+  const o = { a: { kvGet: async () => kayit }, env: { CHAT_MEMORY: { put: async (_, v) => void (kayit = JSON.parse(v)) } } };
+  const gor = async (metin, is, ek = {}) => { for (let i = 0; i < 2; i++) await ogren(o, { metin, isler: [is], tek: true, ...ek }); return kayit && ogrendigi({ dersler: [], ...kayit }, metin); };
+  const KARNE = { is: "ekran", deger: "karne" };
+  assert.deepEqual(await gor("kanalın röntgenini çek", KARNE), { isler: [KARNE] });
+  assert.deepEqual(ogrendigi(kayit, "Kanalın röntgenini çek!"), { isler: [KARNE] }, "büyük harf ve işaret sayılmaz");
+  assert.equal(ogrendigi(kayit, "kanalın röntgenini çek de bi bakalım"), null, "benzeri değil kendisi");
+  for (const soz of ["onu aç", "öbürünü göster", "evet", "ikincisini göster", "o ekranı aç", "sonuncuyu aç", "aynısını göster"]) assert.equal(await gor(soz, KARNE), null, soz);
+  for (const is of [{ is: "gizle" }, { is: "pod_kapat" }, { is: "yayinla" }, { is: "ayar", alan: "muzik", deger: "yok" }]) assert.equal(await gor("şalteri indir", is), null, is.is);
+  assert.equal(await gor("röntgen zamanı", KARNE, { tek: false }), null, "video konuşulurken söylenen söz ezberlenmez");
+  await ogren(o, { metin: "kanalın röntgenini çek", isler: [{ is: "ekran", deger: "istatistik" }], tek: true });
+  assert.equal(ogrendigi(kayit, "kanalın röntgenini çek"), null, "bu kez başka anlaşıldıysa saymaya baştan başlar");
+  const ders = { soz: "kanalın röntgenini çek", dogru: "haftalık karneyi aç", isler: [KARNE] };
+  assert.deepEqual(ogrendigi({ dersler: [ders] }, "kanalın röntgenini çek"), { isler: [KARNE] }, "Mert'in öğrettiği söz ilk seferde");
+  assert.equal(ogrendigi({ dersler: [{ ...ders, isler: [{ is: "yayinla" }] }] }, "kanalın röntgenini çek"), null);
+  assert.equal(ogrendigi({ dersler: [{ ...ders, kendi: true }] }, "kanalın röntgenini çek"), null, "alıştırmada uydurduğu söz yapay zekâya ipucu kalır");
 });

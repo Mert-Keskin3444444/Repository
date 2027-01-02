@@ -140,9 +140,30 @@ function sozunIsi(d, metin, gecmis, simdi) {
   // "Hangi ekranda, ne yanlış?" sorusunun yanıtı, yanıtla düğmesi kullanılmadan yazılmış olabilir.
   const sorulan = son[0]?.match(/\/kusur ekran ([^)]+)\)?\s*$/)?.[1]?.trim();
   if (sorulan && !sozdenEkran(sorulan) && sozdenEkran(x) && x.split(" ").length <= 8 && !/\b(?:ac|goster|ekle|yap|uret|baslat|sil|koy)\b/.test(x)) return { ekran: `/kusur ekran ${sorulan}, ${metin.trim()}` };
+  const yine = birDaha(d, x, son, simdi);
+  if (yine) return yine;
   const yer = x.match(EKRANA) || x.match(SADELESTIR);
   if (yer && !/\b(?:video|sahne|hikaye|film|klip|foto|resim)/.test(x) && (/^(?:ana |botun )?(?:menu|panel)/.test(yer[0]) || sozdenEkran(yer[1]))) return { isler: [{ is: "bota_ozellik", metin: metin.trim() }] };
   return null;
+}
+
+// ───────── Bir daha ─────────
+// "Tekrar dene" en son olmayan işi, "aynısını yap" konuşulan ya da son biten videoyu anlatır: ikisi de kayıttadır.
+const SOZ_BASI = "(?:(?:hadi|tamam|ya+|e+|sen|lutfen|abi|kanka|peki|o zaman|simdi|bide|bi de) )*", SOZ_SONU = "(?: (?:abi|kanka|hadi|lutfen|ya|bakalim|simdi|o zaman))*$";
+const BIR_DAHA = "(?:bi|bir) daha|bidaha|birdaha|tekrar(?:dan)?|yeniden|yine|gene|bastan|(?:bi|bir) (?:kere|kez|tane) daha", YAPSANA = "(?:yap|uret|cek|olustur|hazirla)(?:sana|sene|alim|elim|ar ?misin|er ?misin|iver)?", AYNI = "aynisi(?:ni|ndan)|ayni video(?:yu|dan)?|(son|en son) video(?:yu|dan)|(bunu|onu|bu videoyu|o videoyu|bundan)";
+const DENE = new RegExp(`^${SOZ_BASI}(?:(?:${BIR_DAHA}) )+dene(?:sene|yelim|r ?misin|yiver)?${SOZ_SONU}`);
+const AYNISI = new RegExp(`^${SOZ_BASI}(?:${AYNI})(?: (?:${BIR_DAHA}))*(?: ${YAPSANA})?${SOZ_SONU}`);
+const YINE = new RegExp(`(?:^| )(?:${BIR_DAHA})(?: |$)`), YAPSIN = new RegExp(`(?:^| )${YAPSANA}(?: |$)`);
+function birDaha(d, x, son, simdi) {
+  const is = (ad, id) => ({ isler: [{ is: ad, id: String(id) }] });
+  if (DENE.test(x)) {
+    const k = d.gecmis[0], olmadi = k && ["hata", "yuklenemedi"].includes(k.durum) && simdi - (k.ts || 0) < 24 * SAAT;
+    return olmadi && (!son.length || son[0].includes(k.baslik) || /(?:[üu]retile|y[üu]klene)me/iu.test(son[0])) ? is(k.durum === "hata" ? "yeniden_uret" : "yukle_tekrar", k.id) : null;
+  }
+  const yine = YINE.test(x), m = (yine || YAPSIN.test(x)) && AYNISI.exec(x);
+  if (!m || ((m[1] || m[2]) && !yine)) return null; // "son videoyu yap" kuyruktakini de anlatabilir
+  const k = m[1] ? sonBiten(d) : konusulan(d, son) || (!m[2] && !son.length && sonBiten(d)); // "bunu bi daha yap": ancak az önce bir video konuşulduysa bellidir
+  return k ? is("yeniden_uret", k.id) : null;
 }
 
 const ALTYAZI_YOK = /^(?:(?:peki|son|bu|o|hala|niye|neden|videonun|videoda|videodaki|videosunda) )*altyazi\w* (?:(?:niye|neden|hic|hala) )*(?:yok|cikm(?:adi|amis|iyor?)|gorunm(?:uyor?|edi|emis)|gelm(?:edi|emis|iyor?))(?: (?:niye|neden|ya|ki|bunda|videoda))*$/;
