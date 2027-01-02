@@ -243,7 +243,7 @@ _MESLEK = (r"[a-z]{3,}(?:woman|women)|(?!human|german|roman|norman|ottoman|talis
     entertainer envoy evacuee executioner explorer eyewitness falconer farmhand fellow fiance fiancee fiddler fighter fishmonger fool footballer foreigner friar
     fugitive gambler gamer gangster gardener geek geisha gendarme general giantess girlfriend gladiator glassblower goalie goddess godfather godmother golfer goon
     governess governor grandad grandchildren granddad grandparent granny gravedigger greengrocer grocer groom guard guest guide guru guy gymnast gypsy hacker hag
-    hairdresser healer heckler heir heiress helper hermit hero heroine hippie hipster historian hitchhiker hobo host hostage hostess housemate housewife hubby hunchback
+    hairdresser healer heckler heir heiress helper herder hermit hero heroine hippie hipster historian hitchhiker hobo host hostage hostess housemate housewife hubby hunchback
     imam imposter impostor infant inmate inspector instructor intern interpreter intruder inventor investigator investor islander jailer janissary janitor jester
     jeweler jeweller jockey jogger joker judge juggler kayaker khan kid kidnapper killer kitesurfer laborer labourer lad ladies lamplighter landlady landlord lass
     lawyer leader learner lecturer liar lieutenant lifeguard lifter listener logger looter lord loser lover lumberjack madam madame maestro mage magistrate magnate maid
@@ -523,6 +523,11 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez
     ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+)?voices?\s+(?:crackles?|hisses|booms?|comes?|speaks?|answers?|sounds?|calls?|breaks?|rasps?|echo(?:es)?)\s+(?:\w+\s+)?(?:from|out\s+of|through|over|on)\s+the\s+"
                   r"(?:[\w-]+\s+)?(?:radio|receiver|speakers?|loudspeaker|phone|telephone|walkie-talkie|headset|intercom|set|box|earpiece)\b", "sound crackles", ozel, flags=re.I)
+    # "a long mirror covered with a sheet" (kapanan berber, 2 Ocak): örtülü ayna kimseyi göstermez
+    bas, ozel = (re.sub(r"\bmirrors?\s+(?:is\s+|are\s+|all\s+|now\s+)?(?:covered|draped|hidden|wrapped)\s+(?:with|by|in|under|behind)\b", "shelf covered with", x, flags=re.I) for x in (bas, ozel))
+    # "It rattles across the workbench, over the ruler, past the paint pots" (oyuncakçı, 2 Ocak): cetveldir
+    if not re.search(r"\b(?:palace|throne|king|queen|sultan|emperor|court|crown|pharaoh)\b", f"{bas} {ikinci}", re.I):
+        ozel = re.sub(r"\b((?:over|under|with|past|along|across|against|onto|on|picks\s+up|holds|lifts|takes|grabs|uses)\s+(?:the|a|his|her)\s+)ruler\b(?!['’])", r"\1stick", ozel, flags=re.I)
     # "A voice calls for help from behind the boxes" (itfaiyeci ve papağan, 2 Ocak)
     ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+){0,2}?voices?\s+(?:\w+ly\s+)?(?:calls?|cries|shouts?|screams?|sings?|whispers?|answers?|laughs?|says?|speaks?|begs?|asks?|hums?|groans?|sobs?)\b[^.;]*?\s(?:from|behind|inside|beyond|outside|somewhere|below|above)\b",
                   "sound comes from", ozel, flags=re.I)
@@ -562,8 +567,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if re.search(r"\bchess", f"{bas} {ozel}", re.I):          # "He moves the knight": satranç taşıdır, kişi ve el soruları düşmesin
         ozel = re.sub(r"\b((?:the|his|her|an?|their|one|two|last) (?:\w+ )?)(?:king|queen|knight|bishop|rook|pawn)(s?)\b", r"\1piece\2", ozel, flags=re.I)
     if ikinci or k.COGUL.match(bas):         # "focus on both men": kahramanla ikinci kişinin kendisidir, kişi ve el soruları bu yüzden düşmesin
-        ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures)\b", "both", ozel, flags=re.I)
-        ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:both|the (?:two|pair))(?: of)?(?: the)?(?: (?:old|young|little|small|elderly))? (?:men|women|people|boys|girls|children|kids|elders|friends|brothers|sisters|lovers|figures|rivals|opponents|teammates)\b", "both", ozel, flags=re.I)
+        ozel = re.sub(r"\b(?:the (?:(?:old|elderly|aged|older|young|happy|loving|tired|smiling|little) ){0,2}(?:newlyweds|couple|duo|dancers|spouses|two of them|pair of them)|both of them)\b", "both", ozel, flags=re.I)
         # "The siblings chase the goat" (1 Ocak): tarifinde erkek kardeş ya da kız kardeş yazan ikinci kişi ile kahramandır
         ozel = re.sub(r"(?<!with )(?<!to )\bthe (?:(?:two|young|little|old) ){0,2}(?:siblings|twins|cousins|friends|travell?ers|companions)\b(?!['’])", "both", ozel, flags=re.I)
     ozel = re.sub(r"\b(light|lights|lamps?|lanterns?|sky|sun|moon|neon|clouds?|glow|stars|fire)\s+mirrors?\s+(?=in\b|on\b)", r"\1 shines ", ozel, flags=re.I)          # "Light mirrors in the puddles" (basketbol sahası, 1 Ocak): ayna yoktur
@@ -604,6 +609,10 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         adlar.add(_sahnedeki_adi(bas, ozel, ikinci))
     if ikinci and _insan(ikinci) == 1:          # "seeking comfort from the stranger" (215. prova): asansördeki yaşlı adamın kendisidir; "a stranger" yine başkasıdır
         adlar.add("stranger")
+        # "Medium wide shot, static, the whole woman in the frame" (yarışçı ile kadın tamircisi, 2 Ocak): tarifinde "a woman" yazan ikinci kişidir
+        adlar.add(adindan_cinsi(ikinci) or "stranger")
+        if 0 < k._kac_yasinda(ikinci) <= 13:
+            adlar.update(("child", "kid"))
     yas = k._kac_yasinda(ilk)
     if _insan(bas) == 1 and 0 < yas <= 17 and adindan_cinsi(bas):          # "An Inca runner's sister of eleven ... The girl runs out onto the swaying bridge" (1 Ocak)
         adlar.add(adindan_cinsi(bas))
