@@ -37,6 +37,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:He|She|It|They|Nobody|(?:The|His|Her)\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:has|have|hasn['’]t|haven['’]t)\s+(?:not\s+|never\s+)?(?:eaten|slept|spoken|drunk|heard|seen|left|been|trusted|smiled|laughed|cried|played|visited|called|sung|danced|rested)\b"
                      r"(?=[^.!?]*\b(?:for|since|in)\s+(?:(?:about|almost|nearly|over|the\s+last)\s+)?(?:[\w-]+\s+){0,3}?(?:days?|nights?|weeks?|months?|years?|hours|decades|war|childhood|winter|summer)\b|[^.!?]*\bthat\b)[^.!?]*[.!]|"          # "The king has not eaten for nine days"
                      r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence)|Here|There|(?:Then\s+)?[Ss]omething\s+(?:knocks|taps|answers|whispers|calls|shouts|growls)(?:\s+back)?|(?:Everything|All|The\s+(?:room|world|screen))\s+(?:goes|turns|is)\s+(?:completely\s+|suddenly\s+|pitch\s+)?(?:black|dark))[.!]|"
+                     r"It\s+says\s+nothing(?:\s+(?:either|at\s+all|back))?[.!]|"          # "He points at the clock. It says nothing either." (Prag'daki saat, 221. tur)
                      r"No\s+(?:[a-z-]+\s+){0,2}[a-z]+[.!]|"          # "No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan kareye çiziliyordu
                      r"(?:Nobody|No\s+one)\s+(?:has|had)\s+(?:\w+ed|seen|heard|come|been|done|gone|known|spoken|sat|stood|worn|won|found|made|taken)\b[^.!?]*[.!]|"
                      r"(?:Nothing|No\s+words?|Not\s+a\s+(?:single\s+)?word|Nothing\s+else)\s+(?:is|are|needs?\s+to\s+be)\s+(?:said|spoken|exchanged|uttered)(?:\s+between\s+them)?[.!]|"
@@ -485,6 +486,14 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 221. tur (dükkân ve dam filmleri): deyim ve karede olmayan ses
+    (r"^For\s+(?:a|one)\s+(?:heartbeat|moment|second|breath)\s+(he|she)\s+belongs\s+to\s+(?:no|nobody|nothing)\b[^.]*\.", lambda m: f"{m[1].capitalize()} is in the air in mid-leap."),
+    (r"\bfinds\s+(?:its|their)\s+neighbou?rs?\b(?:\s+again)?", "falls into place"),          # "Page after page finds its neighbor again": komşu sözü kişi sayımını da susturuyordu
+    (r"\b(?:somebody|someone)['’]s\s+(?=(?:[a-z]+\s+)?(?:marks|handwriting|notes?|initials|writing|scribbles|signature|fingerprints?)\b)", "faded "),
+    (r",\s+the\s+(?:smell|taste|sound)\s+of\s+(?:it|them)(?=\.)", ""),
+    (r"\bforgets\s+to\s+close\s+(his|her)\s+mouth\b", r"lets \1 mouth hang open"),
+    (r",\s+and\s+(?:somewhere(?:\s+(?:upstairs|outside|below|above|far\s+away|down\s+the\s+(?:street|hall)|in\s+the\s+(?:dark|distance|house|city)))?|upstairs|outside|far\s+away|in\s+the\s+distance|next\s+door|down\s+the\s+street)\s+an?\s+(?:[a-z]+\s+)?"
+     r"(?:window|door|dog|bell|phone|telephone|clock|siren|train|horn|rooster|owl|wolf|ship|shutter|car|radio|baby)\s+(?:slams|bangs|barks|rings|howls|whistles|honks|tolls|crows|calls|hoots|sounds|chimes|wails|plays|cries)(?=[.;])", ""),
     # 220. tur: "swings the axe, and the ice only laughs" buza ağız, "something like snow stays behind" (kâğıt kalıbı) kar, "A long scar." (yaş kâğıtta) yüze yara, "turns purple" mor deri çiziyordu
     (r",\s+(?:and|but)\s+the\s+(?:ice|stone|rock|wall|mountain|sea|wind|lock|door|log|wood|metal|rope|river|knot|machine|engine)\s+(?:only\s+|just\s+)?(?:laughs|smiles|grins|mocks\s+(?:him|her|them))(?=[.;])", ""),
     (r"\bsomething\s+(?:like|white\s+as)\s+snow\b", "a thin white layer"),
@@ -1037,6 +1046,9 @@ def repligi_sil(metin: str) -> str:
     if not re.search(_REPLIK, metin):
         return metin
     fiil = "|".join(_SOYLER)
+    # "\"Go,\" says his chin" (İskenderiye'deki asker, 221. tur): konuşan çene değildir, başıyla yolu gösterir
+    metin = re.sub(r"[\"“][^\"“”|]{1,80}[,.!?][\"”]\s+(?:says?|said|tells?)\s+(his|her)\s+(chin|eyes|look|face|finger|hand)\s*\.",
+                   lambda m: f"{'He' if m[1].lower() == 'his' else 'She'} " + {"chin": f"lifts {m[1]} chin", "finger": f"points with {m[1]} finger", "hand": f"points with {m[1]} hand"}.get(m[2].lower(), "looks up") + ".", metin)
 
     def buyut(x: str) -> str:
         return x[:1].upper() + x[1:]

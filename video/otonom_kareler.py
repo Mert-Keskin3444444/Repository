@@ -778,6 +778,9 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = re.sub(r",?\s+as\s+(?:if|though)\s+(?:at|to|for|with|from)\s+(?:an?|the|his|her)\s+[^.,;!?|]+(?=[.,;!?])", "", metin)
     # "He covers the open box with both hands as if it were a bird", "as if the devil were behind him" (müzik kutusu, 209. tur): benzetilen kuş da şeytan da kareye girer
     metin = _SANKI.sub("", metin)
+    # "opens the book the way you open a door to a sleeping child", "though she could not hold a cat", "A finger the size of a sausage" (ciltçi, şahin, İskenderiye, 221. tur): çocuk, kedi ve sosis kareye giriyordu
+    metin = _NASIL_ACAR.sub("", metin)
+    metin = _KADAR_IRI.sub(lambda m: f"{m[1]} {'thick' if re.match(r'finger|thumb', m[2], re.I) else 'big'} {m[2]}", metin)
     # "He lays the grapes in the cart as gently as an egg" (buz şarabı, 214. tur): arabaya yumurta çiziliyor; nasıl yaptığı kalır, benzetilen düşer
     metin = re.sub(r"\bas\s+((?!(?:near|ear|dai|week|fami|on|like|far)ly\b)[a-z]+ly|still|quiet|silent|light|white|pale|red|black|cold)\s+as\s+(?:an?|the|his|her)\s+(?:(?!(?:and|while|as|but|before|in|on|at)\b)[\w-]+\s*){1,3}(?=[.,;!?]|\b(?:and|while|as|but|before|in|on|at)\b)",
                    lambda m: (m[1] if m[1].endswith("ly") else f"very {m[1]}") + (" " if metin[m.end():m.end() + 1].isalpha() else ""), metin)
@@ -884,7 +887,11 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
 
 
 _SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|(?:it|he|she|they|this|that|the\s+[\w-]+|nothing|time|someone|something)\s+(?:had|has|have)\s+[^.,;!?|]+|"
-                    r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+|(?:against|to|toward|on(?!\s+a\s+sled\b)|under|beside|behind|from|in|by)\s+(?:an?|another|some|someone|somebody|the|his|her)\b[^.,;!?|]*)(?=[.,;!?])", re.I)
+                    r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+|(?:someone|somebody|anyone|a\s+(?:child|baby|man|woman))\s+(?:were|was|is)\s+[^.,;!?|]+|(?:against|to|toward|on(?!\s+a\s+sled\b)|under|beside|behind|from|in|by)\s+(?:an?|another|some|someone|somebody|the|his|her)\b[^.,;!?|]*)(?=[.,;!?])", re.I)
+_NASIL_ACAR = re.compile(r",?\s+(?:just\s+|exactly\s+)?the\s+way\s+(?:you|one|we|people|others|children|mothers|fathers|(?:an?|other)\s+[\w-]+)\s+[^.,;!?|]+(?=[.,;!?])|"
+                         r",?\s+though\s+(?:he|she|it|they)\s+(?:could|would)(?:\s+not|n['’]t|\s+hardly|\s+barely)\s+[^.,;!?|]+(?=[.,;!?])", re.I)
+_KADAR_IRI = re.compile(r"\b(an?|one|his|her)\s+(fingers?|thumbs?|hands?|fists?|palms?|feet|foot)\s+(?:the\s+size\s+of|as\s+(?:big|thick|large|fat)\s+as)\s+(?:an?\s+)?(?:(?:dinner|frying|soup)\s+)?"
+                        r"(?:sausages?|shovels?|plates?|hams?|spades?|potatoes|potato|cucumbers?|bananas?|carrots?|bricks?|loaf|loaves|pans?|melons?|tree\s+roots?)\b", re.I)
 # "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede
 # verilen nefes inen omuzdur. Eline, cama, ateşe üfleyen, duman çıkaran ve hayvan olduğu gibi kalır.
 _VERILEN_NEFES = re.compile(r"\b(?:(?P<e>exhal(?:es|ing)|breath(?:es|ing)\s+out)(?:\s+(?:(?:a|an|one|his|her)\s+)?(?:[\w-]+,?\s+){0,3}?(?:breaths?|sighs?|air)\b|(?:\s+\w+ly\b){0,2}(?:\s+(?:in|with)\s+relief\b)?)|"
