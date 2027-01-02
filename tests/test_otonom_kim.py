@@ -1525,6 +1525,9 @@ def test_tek_erkek_varken_omzu_bellidir():
     ("the letter, a yellowed letter with a broken wax seal.", "He winds the string around the letter.", "He holds the bundle over the candle.", "the bundle with the letter"),
     ("the dough, a round sourdough loaf with a dusting of flour.", "He folds the dough.", "He scores a cross with a razor blade.", "scores a cross into the dough"),
     ("the swallow, a small paper drawing of a swallow.", "He folds the swallow along its tail and turns it into a plane.", "He lets it go.", "He lets the paper plane go"),
+    ("the dough, a soft ball of white dough.", "He kneads the dough.", "He tears off a small piece and rolls it between his palms.", "tears off a small piece of the dough"),
+    ("the tomato, one small red tomato on a thin green vine.", "The tomato turns in the air.", "He picks it with two fingers.", "He picks the tomato with two fingers"),
+    ("the lantern, a red railway signal lantern with a wire handle.", "The lantern hangs on its hook.", "He swings the light in a wide arc.", "swings the lantern in a wide arc"),
     ("the candle, a thick white candle with a carved rose.", "She lifts the candle.", "She picks out the carved one.", "picks out the carved candle"),
     ("the candle, a thick white candle with a carved rose.", "She lifts the candle.", "The rose melts last.", "The rose on the candle melts last"),
     ("the sword, a broad steel sword broken in two.", "He holds the sword.", "She drops the two halves onto the anvil.", "the two halves of the sword"),
@@ -1563,3 +1566,24 @@ def test_kacirilan_salin_dugumu():
     esya = "Key object: the shawl, a hand-dyed indigo shawl with white circles."
     son = cizilir(f"{bas} She wrings and lifts. ||| {bas} {esya} She unties the first knot with her teeth. ||| {bas} She throws it over the line, and the sun blazes through it.").split(" ||| ")
     assert "She throws the shawl over the line" in son[2] and esya in son[2]
+
+
+def test_hamurdan_salyangoz_canli_degildir():
+    """"The two snails come out of the oven" (fırıncı ve kızı, 2 Ocak): fırından canlı salyangoz çıkıyordu; bahçedeki salyangoza dokunulmaz."""
+    bas = "A man in his fifties, broad, grey beard, wearing a white baker's shirt and grey trousers. A village bakery before dawn."
+    hamur = "Key object: the dough, a soft ball of white dough."
+    son = cizilir(f"{bas} {hamur} The baker kneads the dough. ||| {bas} He tears off a small piece. He rolls it into a snail. ||| {bas} The two snails come out of the oven.").split(" ||| ")
+    assert "The man kneads the dough" in son[0] and "into a dough snail" in son[1] and "a small piece of the dough" in son[1] and "two dough snails come out" in son[2]
+    bahce = cizilir(f"{bas} {hamur} He kneads the dough. ||| {bas} A snail crawls up the window. ||| {bas} He waits.")
+    assert "dough snail" not in bahce
+
+
+def test_ortanin_yagmurlugu_giyenindir():
+    """"A yellow raincoat squeezes through the gap" ve "The machine wakes up" (oyun salonundaki robot, 2 Ocak): boş yağmurluk çiziliyor, oyun makinesi robot sanılıyordu."""
+    bas = "A rusty little cleaning robot with a round dented body and a cracked blue screen for a face."
+    dunya = "A closed-down arcade, dusty game machines, and neon tubes."
+    nine = "Second character: the grandmother, a cheerful woman of seventy-two with a white ponytail, wearing a yellow raincoat and red boots."
+    kol = "Key object: the joystick, an old arcade joystick with a red ball on top."
+    son = cizilir(f"{bas} {dunya} {nine} The robot sweeps the floor. A yellow raincoat squeezes through the gap. ||| {bas} {dunya} {nine} {kol} The grandmother blows the dust off the joystick. The machine wakes up with a jingle. "
+                           f"||| {bas} {dunya} {nine} {kol} She lifts it onto a stool and puts its broom hand on the red ball.").split(" ||| ")
+    assert "The grandmother squeezes through the gap" in son[0] and "The machine wakes up" in son[1] and "She lifts it onto a stool" in son[2]
