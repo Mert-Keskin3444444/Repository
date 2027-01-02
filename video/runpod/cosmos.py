@@ -14,6 +14,7 @@ Kartta sırayla: metin yarımı, çizen yarım (tepe 75 GB), görüntüye açma 
   <iş no>                                    daemon, ekibin deneme videosundan sonra çağırır: ağırlıklar yoksa bir kez iner, ardından üretim yolu
                                              gerçek kartta bir kez denenir (kur)
   indir                                      ağırlıklar, 129 GB
+  sina                                       inenleri ucuz kartta dener (A40 yeter): bir klip çizer, üretimi beklemez
   ciz --isler l.json --ses-bitti s [--basla b]   otonom_kandinsky.uret'in programı
   sil                                        ağırlıkları diskten siler; kendiliğinden koşmaz
 Hepsi Kandinsky'nin ortamında koşar (otonom_kandinsky.DIZIN), oraya hiçbir şey kurmaz. MERT_COSMOS=0 kapatır.
@@ -375,6 +376,7 @@ class IkiYarim:
         self.sozler: list = []                              # klip başına (metin yarımının girdisi, konum kodu)
         self.kasa: list = []                                # klip başına, katman başına (anahtar, değer)
         self.klip = 0
+        self.akar = False                                   # çizen yarım karta sığmıyorsa kat kat geçirilir (sina); sonuç aynı, her adım diskten okur
         self._oku_dur = threading.Event()
         self._yukle([a for a in self.yerler if not a.startswith("layers.") and a != "lm_head.weight"])
 
@@ -476,7 +478,8 @@ class IkiYarim:
 
     def cizeni_yukle(self) -> None:
         self._oku_dur.set()
-        self._yukle([a for i in range(len(self.ag.layers)) for a in self._katman(i, False)])
+        if not self.akar:
+            self._yukle([a for i in range(len(self.ag.layers)) for a in self._katman(i, False)])
         self.ag._run_decoder_stack = self._ciz
 
     def cizeni_birak(self) -> None:
@@ -489,7 +492,9 @@ class IkiYarim:
         from diffusers.models.transformers.transformer_cosmos3 import _rotate_half
 
         cos, sin = konum[2].unsqueeze(1), konum[3].unsqueeze(1)
-        for kat, (mk, mv) in zip(self.ag.layers, self.kasa[self.klip]):
+        for i, (kat, (mk, mv)) in enumerate(zip(self.ag.layers, self.kasa[self.klip])):
+            if self.akar:
+                self._yukle(self._katman(i, False))
             d, x = kat.self_attn, kat.input_layernorm_moe_gen(goruntu)
             q = d.norm_added_q(d.add_q_proj(x).view(-1, d.num_attention_heads, d.head_dim))
             k = d.norm_added_k(d.add_k_proj(x).view(-1, d.num_key_value_heads, d.head_dim))
@@ -498,6 +503,8 @@ class IkiYarim:
             y = dispatch_attention_fn(q[None], torch.cat([mk, k])[None], torch.cat([mv, v])[None], is_causal=False, enable_gqa=True)
             goruntu = goruntu + d.to_add_out(y.squeeze(0).flatten(-2, -1))
             goruntu = goruntu + kat.mlp_moe_gen(kat.post_attention_layernorm_moe_gen(goruntu))
+            if self.akar:
+                self._bosalt(self._katman(i, False))
         return metin, self.ag.norm_moe_gen(goruntu)         # metnin son hâli hiçbir çıkışta okunmaz
 
 
@@ -737,9 +744,40 @@ def program(liste: str, ses_bitti: str, basla: str = "") -> str:
     return ciz(json.loads(Path(liste).read_text(encoding="utf-8")), hat, lambda: kandinsky.sesi_bekle(ses_bitti))
 
 
+def sina(hat=None, kare: int = 49) -> int:
+    """İnen ağırlıkları ve ortamı, pahalı kart açılmadan, üretimin koduyla dener: ayrılan son sahneden (sakla) iki saniyelik bir klip çizer. Çizen yarım kat
+    kat karttan geçtiği için A40 yeter. Kareler DENEY/sina.jpg'ye yan yana yazılır. 0: klibin ilk karesi verilen kareye benziyor."""
+    import numpy as np
+    from PIL import Image
+    if not _indi():
+        print("[cosmos] sınanamadı: ağırlıklar inmemiş", flush=True)
+        return 1
+    bas, liste = time.time(), Path(DENEY, "son", "deneme.json")
+    hat = hat or Hat(_yer(), CIHAZ)
+    print(f"[cosmos] model açıldı: {time.time() - bas:.0f} sn", flush=True)
+    if liste.is_file():
+        sahne = json.loads(liste.read_text(encoding="utf-8"))[0]
+        metin, resim = sahne["metin"], Image.open(sahne["kare"]).convert("RGB")
+    else:
+        metin, resim = "A wooden boat floats on calm water at dawn. Static camera.", Image.linear_gradient("L").resize((KISA, UZUN)).convert("RGB")
+    w, h = (UZUN, KISA) if resim.width > resim.height else (KISA, UZUN)
+    hat.hazirla([{"metin": metin_yap(metin, w, h, kare), "resim": resim, "w": w, "h": h, "kare": kare}])
+    print(f"[cosmos] metin yarımı koştu: {time.time() - bas:.0f} sn", flush=True)
+    hat.yarim.akar = True
+    (cizim,) = hat.ciz([(0, 7, None)], lambda yazi: print(f"[cosmos] {time.time() - bas:.0f} sn: {yazi}", flush=True))
+    c = hat.coz(cizim)
+    kucuk = lambda r: np.asarray(r.convert("L").resize((90, 90)), dtype=np.float32).ravel()  # noqa: E731
+    benzer = float(np.corrcoef(kucuk(resim), kucuk(Image.fromarray(c[0])))[0, 1])
+    os.makedirs(DENEY, exist_ok=True)
+    Image.fromarray(np.concatenate([c[round(x * (len(c) - 1))][::2, ::2] for x in (0, 1 / 3, 2 / 3, 1)], 1)).save(os.path.join(DENEY, "sina.jpg"), quality=88)
+    tamam = len(c) == kare and benzer > .9
+    print(f"[cosmos] SINAMA {'geçti' if tamam else 'GEÇMEDİ'}: {len(c)} kare, ilk kare verilene {benzer:.2f} benziyor, {time.time() - bas:.0f} sn", flush=True)
+    return 0 if tamam else 1
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("adim", help="indir, ciz, sil ya da biten deneme videosunun iş numarası")
+    p.add_argument("adim", help="indir, sina, ciz, sil ya da biten deneme videosunun iş numarası")
     p.add_argument("--isler")
     p.add_argument("--ses-bitti", default="")
     p.add_argument("--basla", default="")
@@ -748,6 +786,8 @@ def main() -> int:
         neden = indir()
         print(f"[cosmos] {'inmedi: ' + neden if neden else 'ağırlıklar hazır'}", flush=True)
         return YER_YOK if neden.startswith("diskte yer yok") else 1 if neden else 0
+    if a.adim == "sina":
+        return sina()
     if a.adim == "sil":
         return sil()
     if a.adim != "ciz":
