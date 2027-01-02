@@ -4318,3 +4318,17 @@ test("85. paket: çoğul tarif edilen eşyanın biri kullanılıyorsa kare de bi
     f("the flour sacks", ["Adam tepeye bakar.", "He sits."], ["Adam çuvalı açar.", "He opens the flour sacks."]),
   ]) assert.equal(birTanesi(p), p, p.nesne.ad);
 });
+
+test("85. paket: buluş filminde eşya konunun adıyla çizilir, herkesin baktığını söyleyen sözün karesinde bakanlar görünür (379. deneme, ilk cep telefonu)", async () => {
+  const { bulusunEsyasi, bakanlarGorunur } = await import("../video/telegram/anlasilir.js"), K = "Medium wide shot, eye-level, the whole face and both hands in the frame.";
+  const f = (prompt, ad = "the cream-colored brick-sized device", tarif = "a massive cream-colored plastic device, with several thick black buttons") => ({ dunya: "New York sidewalk in 1973.", nesne: { ad, tarif }, sahneler: [{ olay: "Mühendis cihazı kaldırır.", seslendirme: "Mühendis herkesin şaşkın bakışları altında duruyordu!", prompt }] });
+  const p = f(`He lifts the cream-colored brick-sized device toward his ear. The heavy device stays steady. ${K}`), y = bulusunEsyasi(p, "ilk cep telefonu");
+  assert.deepEqual(y.nesne, { ad: "the cream-colored brick-sized mobile phone", tarif: "a massive cream-colored plastic mobile phone with a short black antenna, with several thick black buttons" });
+  assert.equal(y.sahneler[0].prompt, `He lifts the cream-colored brick-sized mobile phone toward his ear. The heavy mobile phone stays steady. ${K}`);
+  assert.equal(bulusunEsyasi(f(`He turns the wooden machine. ${K}`, "the wooden machine", "a tall wooden machine with a screw"), "matbaanın icadı").nesne.ad, "the wooden printing press");
+  // Buluşu anlatmayan konu, adı zaten belli eşya ve başka iş gören makine değişmez.
+  for (const [q, konu] of [[p, "telefonunu kaybeden adam"], [p, "ilk aşk"], [f("He lifts the telephone.", "the black telephone", "a heavy black telephone"), "telefonu kim buldu"], [f("He lifts the device.", "the strange device", "a strange device wired to a radio"), "ilk telefon"]]) assert.equal(bulusunEsyasi(q, konu), q, konu);
+  const b = (prompt, seslendirme) => bakanlarGorunur({ sahneler: [{ olay: "", seslendirme, prompt }] }).sahneler[0].prompt;
+  assert.equal(b(`She lifts the box. Her jaw tightens. ${K}`, "Herkes ona bakıyordu!"), `She lifts the box. Several people in the background turn their heads to look at her. Her jaw tightens. ${K}`);
+  for (const [x, soz] of [[`He lifts the box. Pedestrians stop and stare. ${K}`, "Herkes ona bakıyordu!"], [`He lifts the box. Dust rises. ${K}`, "Herkes onu bir taş sanıyordu!"], [`He lifts the box. Dust rises. ${K}`, "Adam herkesten önce uyandı."], [`The lamp glows. Dust rises. ${K}`, "Herkes ona bakıyordu!"]]) assert.equal(b(x, soz), x, soz);
+});
