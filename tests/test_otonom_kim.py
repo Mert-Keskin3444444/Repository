@@ -4131,3 +4131,20 @@ def test_kurdelesinden_cekilen_anahtar_ve_sola_saga():
     film = f"{bas} Key object: the key, a long iron key with a blue ribbon. The key slides under the door. ||| {bas} Key object: the key, a long iron key with a blue ribbon. He pulls it out by the ribbon, covered in dust. He turns it a little, left, right. Then he laughs."
     son = cizilir(film)
     assert "He pulls the key out by its ribbon, covered in dust." in son and " ." not in son
+
+
+def test_yayi_geri_alan_torun_ve_kurdelesinden_tutulan_sapka():
+    """254. tur: "gives it back to him" ulağı değil yayı tutan torunu gösterir; "has it by the green band", "He goes in", "It sinks" kareye bir şey söylemiyordu."""
+    bas = "An old woman of eighty, white braids, wearing a dark red embroidered felt coat. A winter camp on the steppe in 1220 has a white felt tent on the left."
+    ulak = "Second character: the messenger, a man of thirty, wearing a brown leather coat."
+    torun = "Third character: the grandson, a boy of twelve, wearing a grey sheepskin coat."
+    yay = "Key object: the bow, a short horn bow."
+    film = (f"{bas} {ulak} {torun} {yay} The messenger drinks. The boy takes the bow down from the tent pole, and she takes it out of his hands. ||| "
+            f"{bas} {ulak} {torun} {yay} She strings the bow. Then she gives it back to him and smiles. The messenger is already in the saddle.")
+    assert "gives it back to the grandson and smiles" in cizilir(film)
+    bas = "A boy of seventeen, black hair, wearing a yellow rain jacket. A medieval bridge crosses a green river."
+    hala = "Second character: the aunt, a short woman of forty-five, wearing a blue oilskin coat."
+    sapka = "Key object: the hat, a wide straw hat with a green band."
+    film = f"{bas} {hala} {sapka} The hat floats in the river. He goes in. ||| {bas} {hala} {sapka} He has it by the green band. His aunt pulls the rope, and it goes tight as a bar."
+    son = cizilir(film)
+    assert "He wades into the river." in son and "He holds the hat by its green band." in son and "as a bar" not in son

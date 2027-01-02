@@ -1888,6 +1888,20 @@ def yerinde_anlam(metin: str) -> str:
                 x, gelen = f"{x[:m.start()]}{m[1]} the {ad} {m[2] or ''}by its {m[3]}{x[m.end():]}", True
             if ad and re.search(r"\bglass\b", tarif) and re.search(r"\bfurnace\b", metin, re.I) and not any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", z) for z in c if _olay_mi(z, ortak)):
                 x = re.sub(r"\bthe\s+stem\b(?=\s+(?:bends|sags|droops|twists|leans|cracks)\b)", "the hot glass stem", x)
+            # 254. tur: "She has it by the green band" (uçan şapka), "He goes in" (sele kapılan dana), "He reads the line twice" (gözlemevi), "It sinks" (terazi), "gives it back to him" (boynuz yay), "touches the rims together" (iki fincan)
+            if ad and (m := re.match(r"(He|She|The\s+[a-z]+(?:\s+[a-z]+)?)\s+(?:has|has\s+got|gets)\s+it\s+by\s+the\s+((?:[a-z]+\s+)?([a-z]+))(?=[.,])", x)) and re.search(rf"\b{m[3]}\b", tarif):
+                x, gelen = f"{m[1]} holds the {ad} by its {m[2]}{x[m.end():]}", True
+            if (m := re.match(r"(He|She|The\s+[a-z]+(?:\s+[a-z]+)?)\s+(goes|jumps|dives|wades|steps)\s+in(?=\.)", x)) and (su := next((k[1] for z in reversed(c[:n]) if _olay_mi(z, ortak) and (k := re.search(r"\b(?:in|into|across|on)\s+the\s+(?:[a-z]+\s+)?(river|lake|sea|water|stream|pool|canal|pond)\b", z))), "")):
+                x = f"{m[1]} {'wades' if m[2] == 'goes' else m[2]} into the {su}{x[m.end():]}"
+            x = re.sub(r"\b(goes|is|pulls|stands)\s+(tight|taut|stiff)\s+as\s+an?\s+[a-z]+(?=[.,])", r"\1 \2", x)
+            if re.search(r"\b(?:notebook|diary|journal|ledger|logbook|letter|manuscript|book)$", ad or "") and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", x):
+                y = re.sub(r"\b(reads|rereads|underlines|crosses\s+out)\s+the\s+((?:last|first|same|next)\s+)?(line|word|sentence|page|number|name)\b(?!\s+(?:of|in|on)\b|['’-])", rf"\1 the \2\3 in the {ad}", x)
+                x, gelen = y, gelen or y != x
+            x = re.sub(r"\bone\s+star\s+is\s+where\s+no\s+star\s+should\s+be(?=\.)", "one star shines much brighter than all the rest", x)
+            if re.match(r"It\s+(?:sinks|tips|drops|dips|rises)\b(?=[.,])", x) and n and (m := re.search(r"\b(?:in|into|on|onto)\s+(?:one|the)\s+(?:other\s+|left\s+|right\s+)?pan\.?$", c[n - 1])):
+                x = f"The pan{x[2:]}"
+            if re.search(r"\bcup\b", " ".join(z for z in c[:n + 1] if _olay_mi(z, ortak))):
+                x = re.sub(r"\btouches\s+(?:the\s+|their\s+)?rims\s+together\b", "touches the two cups together", x)
             # "bites off a piece, and holds it out to him" (Arizona, 229. tur): uzatılan köpek yazılıyordu
             x = re.sub(r"\b((?:bites|breaks|cuts|tears|snips)\s+off\s+a\s+piece),?\s+and\s+(holds|hands|gives|throws|passes)\s+it\b", r"\1 and \2 the piece", x)
             if calgi:          # "The last string but one gives up", "It buzzes like a wasp", "The note goes down into the valley", "One note." (gitar, boru, piyano, 229. tur): çalınan, filmin çalgısıdır
@@ -4346,4 +4360,26 @@ def ipi_gergin(metin: str) -> str:
             kim = _UCURTMA_KALKAR.match(c[n])["kim"]
             onun = {"he": "his", "she": "her"}.get(kim.lower(), "those")
             c[n] = f"{kim} holds the kite's string with both hands. The string goes in a straight line from {onun} hands up to the kite, high in the sky above."
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def geri_verilen(metin: str) -> str:
+    """"The boy takes the bow down from the tent pole, and she takes it out of his hands. ||| ... Then she gives it back to him" (bozkır kampı, 254. tur): "him" yayı az önce tutan torundur, atındaki ulak değil."""
+    from otonom_edilgen import _yan_cinsi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    _, ad = _tek_ana_esya(sahneler)
+    if not ad:
+        return metin
+    esya = re.escape(ad.split()[-1])
+    for s, c in enumerate(sahneler[1:], 1):
+        olaylar = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        for n in olaylar:
+            if not (m := re.search(r"\b((?:gives|hands|passes)\s+(?:it|the\s+(?:[\w-]+\s+){0,2}?" + esya + r")\s+back\s+to)\s+(him|her)(?=[.,;]|\s+and\b)", c[n])):
+                continue
+            cins = "E" if m[2] == "him" else "D"
+            adaylar = [a for a, t in yanlar.items() if _yan_cinsi(t) == cins]
+            tutan = [a for z in sahneler[s - 1] if _olay_mi(z, ortak) for a in adaylar if re.match(rf"{re.escape(a)}\b[^.]*\b{esya}\b", z, re.I)]
+            if tutan and len(adaylar) > 1 and not any(re.search(rf"\b{re.escape(a)}\b", c[i], re.I) for i in olaylar if i < n for a in adaylar):
+                c[n] = f"{c[n][:m.start()]}{m[1]} {tutan[-1]}{c[n][m.end():]}"
     return " ||| ".join(" ".join(c) for c in sahneler)
