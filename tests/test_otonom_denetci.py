@@ -2817,3 +2817,14 @@ def test_dunya_sozu_kisi_sorusunu_dusurmez(dunya):
     bas = "A man in his forties, lean, black beard, wearing a white shirt, grey trousers and brown sandals. "
     assert "kisi" in {x[0] for x in d.sahne_sorulari(bas + dunya, "He waits. Medium wide shot, side view.")}
     assert "kisi" not in {x[0] for x in d.sahne_sorulari(bas + "A square. Spectators crowd the left.", "He waits. Medium wide shot, side view.")}
+
+
+@pytest.mark.parametrize("olay,yabanci", [
+    ("The cabin boy claps a hand over his mouth.", False), ("He holds a hand out.", False), ("He cups a hand around his ear.", False), ("He dips a hand into the water.", False),
+    ("A hand grabs his collar.", True), ("He feels a hand on his shoulder.", True), ("He holds a hand.", True),
+])
+def test_agzina_goturdugu_el_baskasinin_degildir(olay, yabanci):
+    """"claps a hand over his mouth" (gemi aşçısı ve miço, 2 Ocak): kişi ve el soruları sessizce düşüyordu."""
+    from otonom_denetci import _baskasi
+
+    assert bool(_baskasi("A tugboat cook of forty-six, wearing an apron.", olay, "the cabin boy, a boy of sixteen, wearing a yellow raincoat.")) == yabanci

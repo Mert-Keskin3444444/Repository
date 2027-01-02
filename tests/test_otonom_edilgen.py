@@ -1441,3 +1441,27 @@ def test_fotografin_icindeki_odada_degildir():
     """"In it, a boy with a shaved head stands in the same spot" (yargıç ve çocuk, 2 Ocak)."""
     bas = "A man of fifty-seven, silver sideburns, wearing a black robe and black shoes. A courtroom."
     assert "In the photograph, a boy with a shaved head stands" in cizilir(f"{bas} He takes out an old photograph. In it, a boy with a shaved head stands in the same spot. ||| {bas} He waits.")
+
+
+def test_annenin_kizi_filmin_kahramanidir():
+    """"The mother presses a knife into her daughter's palm" (dalgıç kadın ve annesi, 2 Ocak): kareye üçüncü bir kadın giriyordu."""
+    from otonom_edilgen import buyugun_evladi
+
+    bas = "A woman of forty-eight, square jaw, cropped grey hair, wearing a wet black diving suit and bare feet. A Korean fishing village shore."
+    anne = "Second character: the mother, a tough old woman of eighty, wearing a floral headscarf, a padded vest, and wide trousers."
+    film = f"{bas} {anne} The mother presses a knife into her daughter's palm. ||| {bas} She dives."
+    assert "The mother presses a knife into the woman's palm." in buyugun_evladi(film)
+    for ayni in (film.replace("her daughter's", "her son's"), film.replace("A woman of forty-eight", "A fisherman's daughter of ten"), film.replace("||| ", "||| Third character: the daughter, a girl of six, wearing a red coat. ")):
+        assert buyugun_evladi(ayni) == ayni
+
+
+def test_ucu_birden_kadrajdaysa_ucuncunun_tarifi_de_yazilir():
+    """"the last drops fall into the merchant's brass cup ... all three of them whole in the frame" (Kudüs'teki sucu, 2 Ocak): tüccarın tarifi yoktu, susuz çocuğun karşısında kimse çizilmiyordu."""
+    from otonom_edilgen import ikisi_kadrajda
+
+    bas = "A water seller of sixty, short white beard, wearing a patched brown tunic. A stone alley."
+    torun, tuccar = "the grandson, a thin boy of nine, wearing a cream linen shirt.", "the merchant, a broad man of fifty, wearing a striped silk robe."
+    film = (f"{bas} Second character: {torun} The last drops fall into the merchant's brass cup. Medium wide shot, side view, all three of them whole in the frame. ||| "
+            f"{bas} Second character: {tuccar} Third character: {torun} The merchant drinks. Medium wide shot, side view, all three of them whole in the frame. ||| {bas} Second character: {torun} The grandson sleeps. Wide shot, side view.")
+    son = ikisi_kadrajda(film).split(" ||| ")
+    assert f"Third character: {tuccar}" in son[0] and son[1:] == film.split(" ||| ")[1:]

@@ -401,15 +401,23 @@ def ikisi_kadrajda(metin: str) -> str:
     from otonom_kareler import KAMERA, cogul
     from otonom_kim import _filmi, _olay_mi
 
-    if not re.search(r"\bboth\s+of\s+them\b", metin, re.I):
+    if not re.search(r"\b(?:both|all\s+three)\s+of\s+them\b", metin, re.I):
         return metin
     sahneler, yanlar, ortak = _filmi(metin)
+    # "the last drops fall into the merchant's brass cup ... all three of them whole in the frame" (Kudüs'teki sucu, 2 Ocak): tüccarın tarifi yoktu, susuz çocuğun karşısında kimse çizilmiyordu
+    if len(yanlar) == 2 and not cogul(sahneler[0][0]):
+        for c in sahneler:
+            olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
+            eksik = [a for a, t in yanlar.items() if not any(t.rstrip(".") in x for x in c)]
+            if olay and len(eksik) == 1 and re.search(rf"\b{re.escape(eksik[0])}\b", " ".join(c[n] for n in olay), re.I) and any(re.search(r"\ball\s+three\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c):
+                c.insert(olay[0], f"Third character: {yanlar[eksik[0]].rstrip('.')}.")
+        return " ||| ".join(" ".join(c) for c in sahneler)
     if len(yanlar) != 1 or cogul(sahneler[0][0]):
         return metin
     tarif = next(iter(yanlar.values())).rstrip(".")
-    for c in sahneler:
+    for no, c in enumerate(sahneler):
         olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
-        if olay and not any(tarif in x for x in c) and any(re.search(r"\bboth\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c) and any(re.search(r"(?:^|,\s+|\band\s+)they\b", c[n], re.I) for n in olay):
+        if olay and any(tarif in x for o in sahneler[:no] for x in o) and not any(tarif in x for x in c) and any(re.search(r"\bboth\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c) and any(re.search(r"(?:^|,\s+|\band\s+)they\b", c[n], re.I) for n in olay):
             c.insert(olay[0], f"Second character: {tarif}.")
     return " ||| ".join(" ".join(c) for c in sahneler)
 
@@ -1187,6 +1195,25 @@ def evladin_buyugu(metin: str) -> str:
         for n in [n for n, x in enumerate(c) if _olay_mi(x, ortak)]:
             c[n] = re.sub(rf"\b(?:(H)is|(H)er|his|her)\s+(?:{soz})\b(?=['’]s\b|\s|[,.;!?])(?!\s+(?:and|once|had|used|in\s+the\s+photo)\b)(?!['’]s\s+(?:\w+\s+)?(?:photo\w*|portrait|picture|letters?|voice|grave|memory)\b)",
                           lambda m: m[0] if re.search(r"\b(?:remembers?|thinks?|memor(?:y|ies)|photo\w*|portrait|picture|letter|voice|grave|watch|ring|like|late|dead)\b[^,;]*$", c[n][:m.start()], re.I) else f"{'The' if m[1] or m[2] else 'the'} {ad}", c[n])
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def buyugun_evladi(metin: str) -> str:
+    """"The mother presses a knife into her daughter's palm" (dalgıç kadın ve annesi, 2 Ocak): annenin kızı filmin kahramanıdır; kareye üçüncü bir kadın giriyordu."""
+    from otonom_kim import _filmi, _olay_mi
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    kisiler = _kisileri(sahneler, yanlar, ortak)
+    if len(sahneler) < 2 or len(kisiler) != 2 or kisiler[0][0] or kisiler[0][2] not in ("E", "D"):
+        return metin
+    ad, buyuk = kisiler[0][1], kisiler[1][1].split()[-1].lower()
+    evlat = [e for e, sozler in _BUYUGU.items() if e in (("son", "grandson", "nephew") if kisiler[0][2] == "E" else ("daughter", "granddaughter", "niece")) and re.fullmatch("|".join(sozler), buyuk)]
+    if len(evlat) != 1 or re.search(rf"\b{evlat[0]}$", ad) or any(re.search(rf"\b{evlat[0]}\b", t, re.I) for t in yanlar.values()):
+        return metin
+    kalip = re.compile(rf"\b(?:his|her)\s+(?:own\s+)?(?:(?:only|little|grown|young|eldest|youngest)\s+)?{evlat[0]}\b(?!\s+(?:and|once|had|used)\b)", re.I)
+    for c in sahneler:
+        for n in [n for n, x in enumerate(c) if _olay_mi(x, ortak) and re.match(rf"The\s+(?:old\s+)?{re.escape(kisiler[1][1])}\b(?!['’])", x, re.I)]:
+            c[n] = kalip.sub(f"the {ad}", c[n], count=1) if not re.search(rf"\bthe\s+{re.escape(ad)}\b", c[n], re.I) else c[n]
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 

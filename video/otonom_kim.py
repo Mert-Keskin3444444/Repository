@@ -423,6 +423,9 @@ def _adsiz_esya(sahneler: list[list[str]], ortak: set[str], tarif: str, ad: str)
                 x = re.sub(kalip, rf"\1 the {ad}", x, count=1, flags=re.I)
             elif re.search(kalip := r"^((?:He|She|They|The\s+[a-z]+(?:\s+[a-z]+)?)\s+(?:turns|flips))\s+it(?=\s+(?:upside\s+down|inside\s+out)\b)", x) and n == olaylar[no][0] and (tarif in c or no and tarif in sahneler[no - 1]):
                 x = re.sub(kalip, rf"\1 the {ad}", x, count=1)          # "She turns it upside down and pushes it into the puddle" (kirpi ve şemsiye, 2 Ocak): suya itilen kirpi sanılıyordu
+            elif no and not adli and tarif not in c and re.search(kalip := r"\b(the\s+(?:[a-z]+\s+)?bundle)\b(?!\s+(?:of|with)\b|['’-])", x, re.I) and not re.search(r"\bbundle", dunya, re.I) and re.search(
+                    rf"\b(?:wraps|winds|ties|folds|rolls|bundles)\b[^.]*\b{re.escape(bas)}\b", " ".join(sahneler[no - 1][k] for k in olaylar[no - 1]), re.I):
+                x = re.sub(kalip, rf"\1 with the {ad}", x, count=1, flags=re.I)          # "winds the string around the letter" … "holds the bundle over the candle" (keman teli ustası, 2 Ocak)
             elif calgi and re.search(kalip := r"\bagainst\s+the\s+belly\b(?!\s+of\b)", x, re.I):          # "one ear against the belly": kemanın göğsü, adamın karnı değil
                 x = re.sub(kalip, f"against the front of the {ad}", x, count=1, flags=re.I)
             elif no and not adli and tarif not in c and re.search(rf"\b(?:{_AGACTAN})\b", tarif, re.I) and not re.search(r"\b(?:wheat|rice|corn|barley|mill|barn|granary|field|plough|plow|oats|rye|harvest)", dunya, re.I) and re.search(

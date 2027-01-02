@@ -1522,6 +1522,7 @@ def test_tek_erkek_varken_omzu_bellidir():
     ("the music box, a small wooden music box with a painted swan.", "He winds the music box.", "His fingers close around cold wood.", "close around the cold wood of the music box"),
     ("the umbrella, a broken red umbrella with two bent ribs.", "He holds the umbrella over the puddle.", "He turns it upside down.", "He turns the umbrella upside down"),
     ("the umbrella, a broken red umbrella with two bent ribs.", "The umbrella floats on the puddle.", "The little red boat spins slowly.", "The floating umbrella spins slowly"),
+    ("the letter, a yellowed letter with a broken wax seal.", "He winds the string around the letter.", "He holds the bundle over the candle.", "the bundle with the letter"),
     ("the sword, a broad steel sword broken in two.", "He holds the sword.", "She drops the two halves onto the anvil.", "the two halves of the sword"),
 ])
 def test_ana_esyanin_soylenmeyen_parcasi(esya, ilk, olay, beklenen):

@@ -2951,17 +2951,38 @@ _SATRANC = re.compile(r"\b((?:moves?|moving|slides?|sliding|lifts?|lifting|takes
                       r"(?:his|her|the|a|one|another)\s+(?:(?:black|white|last|wooden)\s+)?)(king|queen|knight|bishop|rook|pawn)\b(?P<son>[^.!?|]*)", re.I)
 
 
+# "He tips over his king", "places a carved wooden knight beside the bottle cap" (parktaki satranççı, 2 Ocak)
+_SATRANC_TASI = re.compile(r"(?<!like )\b((?:his|her|its|their|another|an?|the)\s+(?:(?:own|black|white|last|wooden|carved|fallen|missing|lost|lone|small|little|captured)\s+){0,3}"
+                           r"(?:(?<=his )|(?<=her )|(?<=own )|(?<=black )|(?<=white )|(?<=last )|(?<=wooden )|(?<=carved )|(?<=fallen )|(?<=missing )|(?<=lost )|(?<=captured )|(?<=lone )))"
+                           r"(king|queen|knight|bishop|rook|pawn)\b(?!['’]s|\s+(?:says|speaks|rides|walks|laughs|smiles))", re.I)
+
+
 def satranc(metin: str) -> str:
     """"The old man moves his queen" (uydurma film, 1 Ocak): satranç tahtası olmayan sahnede vezir taçlı bir kadın çizilebilir; taş ve tahta adıyla yazılır."""
     if not re.search(r"\bchess\b", metin, re.I):
         return metin
-    if re.search(r"\b(?:king|queen|knight|bishop)\b", " ".join(_TARIF_CUMLESI.findall(metin)), re.I):
+    # "a worn wooden chess set missing one knight" (parktaki satranççı, 2 Ocak): takımın eksik taşı kişi değildir
+    if re.search(r"\b(?:king|queen|knight|bishop)\b", re.sub(r"\bmissing\s+(?:one|an?|the|its|his|her)\s+(?:[a-z]+\s+)?(?:king|queen|knight|bishop|rook|pawn)\b", "", " ".join(_TARIF_CUMLESI.findall(metin)), flags=re.I), re.I):
         return metin            # kralın kendisi oynuyorsa "the king" kişidir
 
     def yaz(m: re.Match) -> str:
         son = m["son"] if re.search(r"\bboard\b", m["son"], re.I) else re.sub(r"^((?:\s+(?:forward|back|diagonally|sideways|away|one\s+square))?)", r"\1 on the chess board", m["son"], count=1)
         return f"{m[1]}chess {m[2]}{son}"
-    return _SATRANC.sub(yaz, metin)
+    metin = re.sub(r"\b((?:across|on|onto|over|around|off|from|behind|at|turns|flips|closes|folds|studies|watches)\s+the\s+)board\b", r"\1chess board", _SATRANC.sub(yaz, metin), flags=re.I)
+    metin = re.sub(r"\b((?:the|his|her|their)\s+(?:(?:black|white|last|wooden|carved|fallen)\s+)?)pieces\b(?!\s+of\b)", r"\1chess pieces", metin, flags=re.I)
+    metin = _SATRANC_TASI.sub(r"\1chess \2", metin)
+    # "She slides her queen across the board": takımın tarifi yalnız ilk sahnedeydi, tahta ve taşlar her sahnede başka çiziliyordu
+    takim = {m[0] for m in re.finditer(r"Key object:\s+the\s+(?:[\w-]+\s+)?chess(?:\s+(?:set|board)|board)\s*,[^.|]*\.", metin, re.I)}
+    if len(takim) == 1:
+        from otonom_kim import _filmi, _olay_mi
+
+        sahneler, _, ortak = _filmi(metin)
+        for c in sahneler:
+            olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+            if olay and not any(x.startswith("Key object:") for x in c) and any(re.search(r"\bchess\s+(?:board|set|pieces|king|queen|knight|bishop|rook|pawn)\b|\bchessboard\b", c[n], re.I) for n in olay):
+                c.insert(olay[0], *takim)
+        metin = " ||| ".join(" ".join(c) for c in sahneler)
+    return metin
 
 
 _YAKINI = r"(?:daughter|son|wife|husband|mother|father|sister|brother|grand(?:mother|father|son|daughter|ma|pa)|child|children|friend|family|parents|baby|love|fianc[eé]e?|bride|comrades?|crew)"
@@ -4741,7 +4762,7 @@ def cizilir(metin: str) -> str:
     eski çağın vinci ve iskelesi, caminin kubbesi, "parents" ve "children" diye anılan iki kişi, üçünün birlikte olduğu sahnede anılmayan yan kişi, tekerlekli sandalyede oturan kahraman, arabanın arka koltuğundaki yolcu,
     adı geçmeden binilen ya da onarılan eşya, hareketi aynen yapan, orada olmayan birini anan kişi,
     kayıkta geçen filmin dünyası, bezin üstündeki tüy, tahtanın altında kalan bez, "takes them off" ile çıkarılan çizme, "pedals" diye anılan bisiklet, ağacın altında bekleyen, adı yerine görünüşüyle anılan kişi, yapanı yazılmayan iş, sahibi yazılmayan el."""
-    from otonom_edilgen import adi_konan, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, emeklinin_adi, esya_canlanan, esyadaki_figur, etkene, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kilidin_kapisi, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan, yavrunun_annesi, cizeni_gorunmeyen, ikisi_kadrajda, resmin_icinde
+    from otonom_edilgen import adi_konan, olmayanin_esyasi, artikelsiz_ikili, basli_sap, boyali_kalan, el_kadar_uzak, emeklinin_adi, esya_canlanan, esyadaki_figur, etkene, buyugun_evladi, evladin_buyugu, gelen_hayvan, gerceklesmeyen, giden_kisi, hasta_oyuncak, hayvan_da_kadrajda, hayvan_ebeveyni, kabiyla_anilan, kardesler, kilidin_kapisi, kolun_sahibi, obur_kisi, onceki_kopan, oyunda_anilan, parcali_robot, repligi_sil, sahibi_gorunen, sekli_kim, sozsuz, tanisan, tarife_yazilan, uzaktan_gorunen, yalniz_ikisi_kadrajda, yalniz_zamirli, yasca_buyuk, yasi_cinsi_tutan, yavrunun_annesi, cizeni_gorunmeyen, ikisi_kadrajda, resmin_icinde
     from otonom_kim import adsiz_kalan, calgisini_yaz, cocuk_takmasi, esya_iziyle, isiyle_anilan_hayvan, kadraji_say, lakabiyla, omzu_kimin, unvaniyla, onarimi_biten, once_gelen, cogulun_esi, kafesteki, parcasiyla_anilan, saatin_kolu, sahnede_kalan, sifatiyla, tarifiyle_anilan, ucu_birden
 
     ham = metin
@@ -4750,7 +4771,7 @@ def cizilir(metin: str) -> str:
                   cogul_gelen, esyayi_es_adiyla, esya_iziyle, saatin_kolu, kilidin_kapisi,
                   kayikta, asagida, basina_takar, onlari_cikarir, tuysuz_bez, mansetteki_iz, altinda_kalan, saatin_kusu, birini_adlandir, indirir, hep_birlikte,
                   ilk_gorunen, uzakta_oten, olmayan_esya, surulen_arac, esyanin_isi, insansizin_yani, eksik_yan, ikisi_kadrajda, yalniz_zamirli, hayvan_da_kadrajda, obur_kisi, esya_canlanan,
-                  adsiz_hayvan, anilmayan_yan, hayvanli_ikili, ucu_birden, kadraji_say, onarimi_biten, omzu_kimin, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, kabiyla_anilan, onu_adlandir, bisikletli, piyanolu, aynilayan, anan, tam_boy,
+                  adsiz_hayvan, anilmayan_yan, hayvanli_ikili, ucu_birden, kadraji_say, onarimi_biten, omzu_kimin, buyugun_evladi, yanina_coken, belirtisiyle, gitmis, satranc, anilmayan_esya, kabiyla_anilan, onu_adlandir, bisikletli, piyanolu, aynilayan, anan, tam_boy,
                   giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, evcil_tasma, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, yerdeki_is, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, aletle_isler, masada_calgi, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,

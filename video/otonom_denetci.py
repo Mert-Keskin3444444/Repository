@@ -490,7 +490,9 @@ def _kendileri(ozel: str, *kisiler: str) -> str:
     return re.sub(rf"\b(?<!other )(?<!all )(?<!of )the (?:two (?:young )?)?(?:{'|'.join(sozler)})\b(?!['’]s)", "them", ozel, flags=re.I) if sozler else ozel
 
 
-_EL_KOYAR = (r"(?:(?:put|place|lay|rest|set|raise|lift|extend|offer|drop|slide|run|keep|wave|throw|drape|hook|wrap|stretch|reach|press)(?:e?s)?(?:\s+(?:out|up|down|back))?|holds?\s+(?:out|up)|"
+_EL_KOYAR = (r"(?:(?:put|place|lay|rest|set|raise|lift|extend|offer|drop|slide|run|keep|wave|throw|drape|hook|wrap|stretch|reach|press|"
+             r"clap|clamp|slap|smack|cup|pass|brush|sweep|trail|drag|dip|plunge|stick|thrust|shove|push|poke|move|dig|curl|close|tuck|fling|bring|snake)(?:e?s)?(?:\s+(?:out|up|down|back))?|holds?\s+(?:out|up)|"
+             r"hold(?:s|ing)?(?=\s+an?\s+(?:\w+\s+)?(?:hand|arm)\s+(?:out|up|over|to|against|in\s+front|above|under|between)\b)|(?:clapping|clamping|cupping|passing|brushing|sweeping|trailing|dragging|dipping|plunging|sticking|thrusting|curling)|"
              r"(?:putting|placing|laying|resting|raising|lifting|extending|offering|keeping|waving|throwing|wrapping|stretching|pressing|reaching)(?:\s+(?:out|up|down|back))?)")
 _IKISI_DE = re.compile(r"(^|[.!?]\s+)the two (?:[\w-]+ ){0,2}?([a-z]+)s(?=\s+(?:\w+ly\s+)?[a-z]+\b)", re.I)
 _IKILININ_ADI = {"friend", "companion", "partner", "lover", "stranger", "traveler", "traveller", "figure", "rival", "neighbor", "neighbour"}
