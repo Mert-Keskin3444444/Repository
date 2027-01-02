@@ -3630,14 +3630,16 @@ test("konu havada demiyorsa ana nesne asılı yazılmaz: köprünün taşı alt�
   assert.match(await kare("the hanging brass lamp", "a small dented brass lamp with a round red glass shade"), /^Key object: the hanging brass lamp, /);
 });
 
-test("örülen sepet yapıldığı sahnede yarım, son sahnede bitmiş tarif edilir (2 Ocak 09:00)", async () => {
+test("örülen sepet yapıldığı sahnenin olayında yarım diye anılır, tarifi her sahnede aynı kalır (2 Ocak 09:00)", async () => {
   const p = { ...paket(3), nesne: { ad: "the basket", tarif: "a tiny two-handful woven willow basket, pale brown wood, slightly frayed edges" } };
   ["It weaves the willow twigs into a tight ring as it forms the small basket.", "It looks up at the dark sky.", "It hangs the basket on the door."].forEach((x, i) => { p.sahneler[i].prompt = `${x} ${p.sahneler[i].prompt}`; });
   const b = kur({ groq: () => p });
   await b.dokun("/uret fırtınada sepet ören robot");
-  const kareler = b.kuyruk()[0].sahne_promptlari.map((x) => x.match(/Key object: [^.]*/)?.[0] || "");
-  assert.match(kareler[0], /^Key object: the half-woven basket, tiny, pale brown, only its round base and three low rows woven/);
-  assert.match(kareler[2], /^Key object: the basket, a tiny two-handful woven willow basket/);
+  const kareler = b.kuyruk()[0].sahne_promptlari, tarif = (x) => x.match(/Key object: [^.]*/)?.[0];
+  assert.match(tarif(kareler[0]), /^Key object: the basket, a tiny two-handful woven willow basket/);
+  assert.equal(tarif(kareler[2]), tarif(kareler[0]));
+  assert.match(kareler[0], /as it forms the small half-woven basket\./);
+  assert.doesNotMatch(kareler.slice(1).join(" "), /half-woven/);
 });
 
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
