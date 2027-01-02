@@ -550,7 +550,7 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A nomad camp on the Anatolian plateau" (halı dokuyan kız, 2 Ocak): obanın adıdır, filmin bütün kişi ve el soruları düşüyordu
     bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop)\b)", "old ", x, flags=re.I) for x in (bas, ozel))
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
-    ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|sketch|signature|letter|name|shoes?|socks?|slippers?|boots?|backpack|schoolbag|blanket|marbles?|handprints?|footprints?|tooth|coat|dress|mittens?|"
+    ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|marks?|doodles?|scrawl|fingerprints?|crayons?|pencil|sketch|signature|letter|name|shoes?|socks?|slippers?|boots?|backpack|schoolbag|blanket|marbles?|handprints?|footprints?|tooth|coat|dress|mittens?|"
                   r"bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
     # "the boy answers for every one of them in a different voice" (köy okulu, 2 Ocak): kendi sesidir
     ozel = re.sub(r"\bin\s+(?:an?|his|her|its|the\s+same)\s+(?:[\w-]+,?\s+){0,3}voice\b", "aloud", ozel, flags=re.I)
@@ -566,14 +566,17 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     if not re.search(r"\b(?:palace|throne|king|queen|sultan|emperor|court|crown|pharaoh)\b", f"{bas} {ikinci}", re.I):
         ozel = re.sub(r"\b((?:over|under|with|past|along|across|against|onto|on|picks\s+up|holds|lifts|takes|grabs|uses)\s+(?:the|a|his|her)\s+)ruler\b(?!['’])", r"\1stick", ozel, flags=re.I)
     # "A voice calls for help from behind the boxes" (itfaiyeci ve papağan, 2 Ocak)
-    ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+){0,2}?voices?\s+(?:\w+ly\s+)?(?:calls?|cries|shouts?|screams?|sings?|whispers?|answers?|laughs?|says?|speaks?|begs?|asks?|hums?|groans?|sobs?)\b[^.;]*?\s(?:from|behind|inside|beyond|outside|somewhere|below|above)\b",
+    ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+){0,2}?voices?\s+(?:\w+ly\s+)?(?:calls?|cries|shouts?|screams?|sings?|whispers?|answers?|laughs?|says?|speaks?|begs?|asks?|hums?|groans?|sobs?|reads?|counts?|announces?|repeats?)\b[^.;]*?\s(?:from|behind|inside|beyond|outside|somewhere|below|above)\b",
                   "sound comes from", ozel, flags=re.I)
+    ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+)?voice\s+from\s+the\s+(?:radio|phone|telephone|gramophone|record\s+player|receiver|walkie-talkie|speaker|tape\s+recorder|answering\s+machine|headphones)\s+[a-z]+s\b", "sound comes", ozel, flags=re.I)
+    # "A voice reads names, one after another" (radyo dinleyen balıkçı, 2 Ocak)
+    ozel = re.sub(r"(^|(?<=[.!?]\s))A\s+voice\s+(?:reads|counts|announces|repeats|begins|comes|fills)\b[^.;!?]*", "A distant sound", ozel, flags=re.I)
     # "From the other side, a voice begins to sing" (1914 siperi, 2 Ocak): şarkı söyleyen karede değildir, kişi ve el soruları düşüyordu
     ozel = re.sub(r"(^|(?<=[.!?]\s))(From|Behind|Beyond|Outside|Somewhere|Far\s+away|In\s+the\s+(?:dark|distance|fog|next\s+room))\b([^.,;!?]*),\s+(?:an?|another)\s+(?:[\w-]+\s+){0,2}?voices?\s+[^.;!?]*", "A distant sound", ozel, flags=re.I)
     # "Children's voices ring up from the street" (terzi nine, 1 Ocak): yalnız duyulur, karede değildir
     ozel = re.sub(r"\b(?:the\s+|some\s+|distant\s+)*(?:children|kids|women|men|people|neighbou?rs|strangers|soldiers|sailors|workers|guests)['’]s?\s+(?:(?:distant|muffled|happy|loud|far-off)\s+)?"
                   r"(?:voices?|laughter|shouts?|cries|singing|songs?|footsteps|screams?|cheers|chatter|applause)\b", "sounds", ozel, flags=re.I)
-    ozel = re.sub(r"\b(?:waves|calls|shouts|smiles|nods)\s+(?:\w+ly\s+)?(?:to|at)\s+someone\s+(?:outside|below|down\s+there|in\s+the\s+distance|off-?screen)\b", "waves", ozel, flags=re.I)
+    ozel = re.sub(r"\b(?:waves|calls|shouts|smiles|nods)\s+(?:\w+ly\s+)?(?:to|at)\s+some(?:one|body)\s+(?:outside|below|down\s+there|in\s+the\s+distance|off-?screen)\b", "waves", ozel, flags=re.I)
     ozel = re.sub(r"\b(like|as)\s+(?:an?|the)\s+(?:[\w-]+\s+){0,2}?(?:child|baby|boy|girl|man|woman|king|queen|prince|princess|soldier|dancer|doctor|thief|ghost|statue|teacher|mother|father|school(?:boy|girl)|giant|"
                   r"hero|sailor|clown|puppet|monk|wizard|beggar|general|warrior|student|conductor|champion|ballerina|pirate|knight|gentleman|lady|partner|bride|groom|friend|sultan|emperor|empress|guest|guard|acrobat|"
                   r"schoolboy|schoolgirl|toddler|tourist|stranger|priest|nurse|hunter|captain)\b(?!['’])(?!\s+(?:who|"
@@ -609,6 +612,12 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A child's cough echoes from beneath the bridge" (Floransa'daki yaşlı kadın, 2 Ocak): yalnız duyulur
     ozel = re.sub(r"\b(?:an?|the|some(?:one|body)['’]s)\s+(?:(?:[\w-]+\s+)?[\w-]+['’]s\s+)?(?:[\w-]+\s+)?(?:cough|cry|scream|shout|laugh|sob|whistle|song|lullaby|whisper|moan|yell|sneeze|call)\s+(?:echoes|rings|drifts|floats|rises|comes|carries|rolls|bounces)\b",
                   "sound echoes", ozel, flags=re.I)
+    # "He hangs it on the nail, where two others already wait" (yay ustası, 2 Ocak): bekleyenler yaydır
+    ozel = re.sub(r"\b((?:puts?|places?|sets?|hangs?|lays?|stands?|leans?)\s+(?:it|them|the\s+[^.;,]{1,40}?)\s+[^.;]{0,40}?,?\s*where\s+)(?:the|all\s+the|two|three|four|five|six|seven|eight|nine|ten|a\s+dozen|many|some|several)\s+others\b", r"\1more", ozel, flags=re.I)
+    # "The lady fans herself by the door", "She fans the coals" (Murano'daki cam ustası, 2 Ocak): yelpazelenir, seyirci değildir
+    ozel = re.sub(r"\bfans(?=\s+(?:himself|herself|itself|themselves|him|her|(?:the|his|her)\s+(?:[a-z]+\s+)?(?:fire|flames?|coals|embers|face|smoke|steam|neck|cheeks|dough|meat|corn|grill))\b)", "cools", ozel, flags=re.I)
+    # "A tiny painted horseman appears on the egg under the tip" (minyatürcü, 2 Ocak): pirinç tanesi kadar resim kişi sayısını bozmaz
+    ozel = re.sub(r"\ba\s+tiny\s+painted\s+(?:[a-z]+\s+)?[a-z]+(?=\s+(?:appears|emerges|grows|rises|takes|comes)\b)|\bthe\s+shadows\s+of\s+the\s+painted\s+[a-z]+", "a small pattern", ozel, flags=re.I)
     # "The others on the beam hum back" (keman tamircisi, 2 Ocak): kirişte asılı duran kemanlardır
     ozel = re.sub(r"\b(the)\s+others\s+(?=(?:hanging\s+|standing\s+|lined\s+up\s+)?(?:on|from|in)\s+(?:the|a|its|his|her|their)\s+(?:[a-z]+\s+)?(?:beam|shel(?:f|ves)|rack|hooks?|nails?|wall|cabinet|drawer|box|tray|case|jar|vase|counter|workbench|rail|"
                   r"string|basket|crate|window\s+sill|windowsill|sill)\b)", r"\1 rest ", ozel, flags=re.I)
