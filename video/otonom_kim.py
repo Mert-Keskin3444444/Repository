@@ -369,6 +369,7 @@ def esya_iziyle(metin: str) -> str:
 _INSANCA_ISI = (r"fisherman|fisher|angler|robber|burglar|guard|sentry|watchman|acrobat|dancer|swimmer|diver|climber|singer|musician|builder|architect|carpenter|stranger|visitor|gentleman|lady|hermit|judge|lifeguard|"
                r"gardener|pilot|postman|messenger|athlete|runner|sprinter|boxer|king|queen|princess|emperor|knight|general|captain|philosopher|professor|comedian|clown|mechanic|engineer|detective|old\s+man|old\s+woman")
 _OYUNCAK = r"toy|stuffed|plush|corduroy|teddy|rag|knitted|felt|cloth|doll|sock"
+_ESYA_DEVAMI = r"wheel|tree|rock|wave|statue|door|ship|shadow|hand"
 _HIZMETLI = r"kitchen|stable|serving|servant|scullery|cabin|galley"
 
 
@@ -380,12 +381,21 @@ def isiyle_anilan_hayvan(metin: str) -> str:
     from otonom_kareler import _KUS_ADI, KAMERA, _ad, canli_hayvan
 
     sahneler, yanlar, ortak = _filmi(metin)
-    if len(sahneler) < 2 or not yanlar:
+    if len(sahneler) < 2:
         return metin
     bas = sahneler[0][0]
     herkes = [("", bas, _ad(bas)), *((a, t, a.split(" ", 1)[-1]) for a, t in yanlar.items())]
     tarifler = " ".join(t for _, t, _ in herkes)
     oyuncak = [(a, t, y) for a, t, y in herkes[1:] if re.search(rf"\b(?:{_OYUNCAK})\b", t.split(" with ")[0], re.I)]
+    # "In two steps the stone man kneels", "The giant holds its breath" (köydeki golem, 2 Ocak): yanına ikinci bir dev ya da insan çiziliyordu
+    tastan = [h for h in herkes if re.search(r"\b(?:golem|gargoyle|snowman|scarecrow|statue)\b", h[1].split(" with ")[0], re.I)]
+    if len(tastan) == 1:
+        t = tastan[0]
+        ad = re.search(r"\b(?:golem|gargoyle|snowman|scarecrow|statue)\b", t[1], re.I)[0].lower()
+        iri = re.search(r"\b(?:huge|giant|big|massive|towering|enormous|tall)\b", t[1].split(" with ")[0], re.I) and not re.search(r"\b(?:an?|another|two)\s+(?:[\w-]+\s+)?giants?\b", metin, re.I)
+        takma = re.compile(rf"\b(the)\s+(?:(?:old|big|huge|gentle|grey|gray|white)\s+)?(?:(?:stone|rock|clay|straw|snow|granite|mossy)\s+(?:man|giant|creature|figure|fellow|guardian|being|colossus){'|giant|colossus' if iri else ''})\b(?!['’-]|\s+(?:{_ESYA_DEVAMI})\b)", re.I)
+        for c in sahneler:
+            c[:] = [takma.sub(rf"\1 {ad}", x) if _olay_mi(x, ortak) else x for x in c]
     for c in sahneler:
         olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
         gelen: list[tuple[str, str]] = []

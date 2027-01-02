@@ -1102,3 +1102,31 @@ def test_yalniz_duyulan_kisi_ve_duvar_resmi():
     okul = "A boy of ten, thin, black hair, wearing a blue pinafore and worn black shoes. A village school, a stove."
     ogretmen = "the teacher, a young woman of twenty-five with long brown hair, wearing a green wool coat, a brown skirt and black boots."
     assert any(s[0] == "kisi" for s in d.sahne_sorulari(okul, "The boy answers the teacher in a different voice. Medium wide shot, side view, both of them whole in the frame.", ogretmen))
+
+
+def test_olmayan_kisinin_esyasi_ve_film_boyunca_ustunde_olan_onluk():
+    """149. tur (2 Ocak): "He has tied her flowered apron" kareye bir kadın sokuyor, kişi sorusu düşüyor, önlük yalnız ilk sahnede duruyordu."""
+    dede = "An old man of about seventy-eight, thin, white stubble, wearing a brown cardigan, a white shirt, grey trousers and black shoes. A narrow kitchen, a gas stove."
+    son = _iki_sahne(dede, [], "He has tied her flowered apron over his cardigan. He cracks an egg on the edge of the bowl.", "He pushes the better piece across to the empty chair.")
+    assert "He has tied a flowered apron over his cardigan." in son[0] and all("wearing a flowered apron, a brown cardigan" in s for s in son)
+    assert any(s[0] == "kisi" for s in d.sahne_sorulari(dede, "He has tied a flowered apron over his cardigan. Medium wide shot, side view, whole in the frame."))
+    karisi = "the wife, a small woman of about seventy with grey curls, wearing a blue dress and black shoes."
+    assert "her flowered apron" in _iki_sahne(dede, [karisi], "He has tied her flowered apron over his cardigan. The wife laughs.", "He cracks an egg. The wife claps.")[0]
+    assert "wearing a brown cardigan" in _iki_sahne(dede, [], "He has tied a flowered apron over his cardigan. He unties it again.", "He cracks an egg.")[1]          # sonraki sahnede yok
+    assert "her blue dress" in _iki_sahne(dede, [], "He folds her blue dress. She waves from the garden gate.", "He closes the drawer.")[0]
+
+
+def test_tas_dev_kapali_kepenk_ve_gosterge_ibresi():
+    golem = "A huge grey stone golem with moss on its shoulders, two small glowing amber eyes and thick square hands. A snowy mountain village, wooden chalets, a frozen pond."
+    kiz = "the girl, a small girl of about six with two red braids, wearing a blue woollen coat, a white scarf and red boots."
+    son = _iki_sahne(golem, [kiz], "The villagers have closed their shutters. The girl holds up a snow globe.", "The giant holds its breath. In two steps the stone man kneels beside the girl.")
+    assert "All the shutters are closed." in son[0] and "The golem holds its breath." in son[1] and "the golem kneels" in son[1]
+    assert "the stone wheel" in _iki_sahne(golem, [kiz], "The girl waves.", "The golem turns the stone wheel. The girl laughs.")[1]
+    balikci = "A woman of about sixty-three, sturdy, grey hair, wearing a blue dress, a white apron and worn sandals. A riverside market, baskets of fish."
+    hirsiz = "the thief, a skinny boy of about nine in an oversized football shirt, torn shorts and bare feet."
+    son = _iki_sahne(balikci, [hirsiz], "The boy crawls under the table, and a small hand feels its way over the edge.", "She pulls the thief out by the collar.")
+    assert "and his small hand feels its way" in son[0]
+    makinist = "A man of about thirty-eight, tall, a long blond beard, wearing a grey fur coat, heavy mittens and tall fur boots. A frozen railway station, an iced-over steam locomotive."
+    assert "The needle of the round pressure gauge climbs." in _iki_sahne(makinist, [], "He hammers the ice from the wheel.", "The needle climbs. He pulls the whistle cord.")[1]
+    terzi = "A tailor of about forty, short black hair, wearing a grey vest, a white shirt, black trousers and black shoes. A small sewing shop."
+    assert "pressure gauge" not in _iki_sahne(terzi, [], "He threads the needle.", "The needle climbs through the cloth. He bites the thread.")[1]
