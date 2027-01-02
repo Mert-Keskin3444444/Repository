@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Kliplerin birinci motoru: Cosmos3-Super-Image2Video-4Step (NVIDIA, OpenMDW-1.1), 64 milyar ağırlıklı, tek H100'de ve küçültülmeden.
+"""Kliplerin birinci motoru: Cosmos3-Super-Image2Video-4Step (NVIDIA, OpenMDW-1.1), 64 milyar ağırlıklı, tek kartta ve küçültülmeden.
 
 31 Aralık 2026'da aynı kareler ve aynı metinle Kandinsky 6'nın yanına kondu (bvjcs0b9): yüz ilk kareye 0,76-0,88 benziyor (Kandinsky'de 0,52-0,69),
 kişi kameraya değil işine bakıyor, parmaklar tam, metinde yazan her şey oluyor. Beş saniyelik klip 720x1280'de 26 saniyede çiziliyor (Kandinsky
-468x832'yi ~140 saniyede). Ağırlıklar inmemişse, kart küçükse, ekranda konuşan varsa ya da Cosmos düşerse klipleri Kandinsky çizer
+468x832'yi ~140 saniyede); bunlar H100'ün süreleri. Ağırlıklar inmemişse, kart küçükse, ekranda konuşan varsa ya da Cosmos düşerse klipleri Kandinsky çizer
 (otonom_kandinsky.uret). Kandinsky'nin klibe yazdığı sesi bu model üretmez: o sesten okunan ayak ve vuruş anları bulunamaz.
 
 Yayıncı 4-8 kart ister (128 GB). Ama ağ iki yarımdır: metni okuyan yarım görüntüye hiç bakmaz (nedensel, yalnız kendine bakar) ve bütün
 adımlarda aynı sonucu verir; çizen yarım ondan yalnız anahtar ve değerleri okur. Bu yüzden önce metin yarımı kat kat karttan geçirilir ve
 çıkardığı saklanır, sonra yalnız çizen yarım (62 GB) kartta durur. Sonuç modelin kendi hattıyla bire bir aynıdır (tests/test_cosmos.py).
 Kartta sırayla: metin yarımı, çizen yarım (tepe 75 GB), görüntüye açma ve klip denetimi. Üçü birden sığmaz.
+
+A40'ta (48 GB, Mert'in 2 Ocak 2027 kararı: "a40 yap kanka en uygun maaliyet olarak") çizen yarım da sığmaz: kartın aldığı kadar katmanı
+kartta kalır, kalanı her adımda önceki katmanlar koşarken arkadan gelir (IkiYarim._kalanlar). Hesap ve görüntü H100'dekiyle bire bir aynıdır.
 
   <iş no>                                    daemon, ekibin deneme videosundan sonra çağırır: ağırlıklar yoksa bir kez iner, cosmos_deneme.json'daki
                                              metinler bir kez denenir (kur)
@@ -55,11 +58,13 @@ KISA, UZUN = 720, 1280          # yayıncı 480p'yi de önerir; 720p yalnız 17 
 IZGARA = 16
 OKUYAN = 8                      # ağ diskinden birlikte okunan parça
 CIZEN_GB = 70                   # çizen yarım 62 GB, 720p çizimin kendisi ~10 GB
+DAR_GB = 30                     # çizen yarımın sığmadığı kartta (A40) çizimin başlaması için boş olması gereken yer; boş kalanı katmanlar doldurur
+CIZIM_PAYI = 14e9               # katmanlar karta dizilirken çizimin kendisine (en çok 10 GB) ve arkadan gelen iki kata bırakılan yer
 BELLEK_KALSIN = 45 << 30        # önden okunan ağırlık, kareleri çizen programların belleğini sıkıştırmasın
 DENEY = "/workspace/deney/cosmos"
 CIKTI = os.environ.get("MERT_OUT_DIR", "/workspace/outputs")
 DENEMELER = Path(__file__).with_name("cosmos_deneme.json")      # üretime alınmadan önce denenecek metinler; liste değişince bir kez koşar (_dene)
-DENEME_SN = 900                 # denemenin en uzun süresi; başlaması için de bu kadarı kalmış olmalı (beş klip ~4 dakika)
+DENEME_SN = 900                 # denemenin en uzun süresi; başlaması için de bu kadarı kalmış olmalı (beş klip H100'de ~4 dakika); dar kartta iki katı
 YER_YOK = 3                     # indir'in çıkış kodu: saniyeler sürer, düşmüş sayılmaz; yer açılınca kurulum kendiliğinden koşar
 SURE_SN, TAVAN_SN, NABIZ_SN = 2340, 5400, 20       # daemon 40 dakikada öldürür; kurulumun bütün koşuları toplam en çok 1,5 saat (~6,5 dolar)
 
@@ -90,8 +95,8 @@ def acik() -> bool:
 
 
 def hazir() -> bool:
-    """Klipleri Cosmos çizebilir mi: ağırlıklar tam, ortam kurulu, kart ve pod H100'deki kadar bol?"""
-    return acik() and _indi() and os.path.exists(kandinsky.python()) and kandinsky.bol_yer()
+    """Klipleri Cosmos çizebilir mi: ağırlıklar tam, ortam kurulu, kart en az A40 kadar mı?"""
+    return acik() and _indi() and os.path.exists(kandinsky.python()) and kandinsky.kart_yeter()
 
 
 # --- kurulum ---
@@ -314,8 +319,9 @@ def kur(is_no: str, kos=_kos) -> int:
     rc = 1
     try:
         rc = 0 if _indi() else kos([kandinsky.python(), os.path.abspath(__file__), "indir"], sinir, {**ORTAM, "HF_HUB_OFFLINE": "0", "HF_HUB_DISABLE_XET": "1"})
-        if rc == 0 and _indi() and (ozet := _liste_ozeti()) and sinir - gecen() >= DENEME_SN:         # süre yetmezse sıradaki denemenin ardından
-            rc = _dene(ozet, DENEME_SN, kos)
+        deneme_sn = DENEME_SN * (1 if kandinsky.bol_yer() else 2)
+        if rc == 0 and _indi() and (ozet := _liste_ozeti()) and sinir - gecen() >= deneme_sn:         # süre yetmezse sıradaki denemenin ardından
+            rc = _dene(ozet, deneme_sn, kos)
     finally:
         dur.set()
         sayan.join()
@@ -386,7 +392,9 @@ class IkiYarim:
         self.sozler: list = []                              # klip başına (metin yarımının girdisi, konum kodu)
         self.kasa: list = []                                # klip başına, katman başına (anahtar, değer)
         self.klip = 0
-        self.akar = False                                   # çizen yarım karta sığmıyorsa kat kat geçirilir (sina); sonuç aynı, her adım diskten okur
+        self.akan: list[int] = []                           # çizen yarımın karta sığmayan, her adımda yeniden gelen katmanları
+        self.bekleme = 0.0                                  # çizimlerin o katmanları beklediği toplam süre (sn)
+        self._akis = None                                   # arkadan gelen katmanın kart sırası: çizimin sırasına girse onun bitmesini beklerdi
         self._oku_dur = threading.Event()
         self._yukle([a for a in self.yerler if not a.startswith("layers.") and a != "lm_head.weight"])
 
@@ -398,12 +406,13 @@ class IkiYarim:
                 return {a: os.path.join(self.klasor, d) for a, d in json.load(f)["weight_map"].items()}
         return {a: yol for yol in glob.glob(os.path.join(self.klasor, "*.safetensors")) for a in _baslik(yol)[1] if a != "__metadata__"}
 
-    def _yukle(self, adlar) -> None:
-        """Adı verilen ağırlıkları diskten karta koyar."""
+    def _yukle(self, adlar, akis=None) -> None:
+        """Adı verilen ağırlıkları diskten karta koyar. akis: kopyanın koşacağı kart sırası (torch.cuda.Stream)."""
         import torch
 
         def oku(a):                 # zaman kodu tam duyarlıkta kalır, modelin kendi hattı da öyle yükler
-            return a, _agirlik(self.yerler[a], a).to(self.cihaz, torch.float32 if a.startswith("time_embedder.") else self.tur)
+            with torch.cuda.stream(akis):               # None: çizimin kendi sırası
+                return a, _agirlik(self.yerler[a], a).to(self.cihaz, torch.float32 if a.startswith("time_embedder.") else self.tur)
         with ThreadPoolExecutor(OKUYAN) as havuz:
             for a, t in havuz.map(oku, adlar):
                 modul, _, ad = a.rpartition(".")
@@ -486,13 +495,59 @@ class IkiYarim:
                 self._bosalt(self._katman(i, True))
         self.sozler = []
 
+    def _bos(self) -> float:
+        """Kartta boş duran yer, bayt."""
+        import torch
+        return float("inf") if self.cihaz == "cpu" else torch.cuda.mem_get_info()[0]
+
+    def _kalanlar(self) -> list[int]:
+        """Çizen yarımın çizim boyunca kartta duracak katmanları: H100'de hepsi, dar kartta sığan kadarı. Araya eşit dağılırlar: kartta duran koşarken
+        sıradaki akan katman gelmiş olur. Ne kadarı kalırsa her adımda diskten o kadar az okunur, akanlar da podun belleğine sığar."""
+        n = len(self.ag.layers)
+        boy = sum(e - b for a in self._katman(0, False) for b, e in [_baslik(self.yerler[a])[1][a]["data_offsets"]])
+        kac = int(min(n, max(0, (self._bos() - CIZIM_PAYI) / boy)))
+        kac -= kac == n - 1                                 # akan tek katman olsa, koşarken yenisi üstüne gelirdi
+        return [i for i in range(n) if (i + 1) * kac // n > i * kac // n]
+
     def cizeni_yukle(self) -> None:
+        import torch
         self._oku_dur.set()
-        if not self.akar:
-            self._yukle([a for i in range(len(self.ag.layers)) for a in self._katman(i, False)])
+        kalan = self._kalanlar()
+        self.akan = [i for i in range(len(self.ag.layers)) if i not in kalan]
+        self._yukle([a for i in kalan for a in self._katman(i, False)])
+        self._havuz = ThreadPoolExecutor(1)
+        if self.akan:
+            self._akis = None if self.cihaz == "cpu" else torch.cuda.Stream()
+            self._getir(0)
         self.ag._run_decoder_stack = self._ciz
 
+    def _getir(self, sira: int) -> None:
+        """Akan katmanların sıradakini arkada karta koyar; sonuncudan sonra, gelecek adım için baştakini."""
+        self._sira = sira % len(self.akan)
+        self._gelen = self._havuz.submit(self._yukle, self._katman(self.akan[self._sira], False), self._akis)
+
+    def _bekle(self, kat: int) -> None:
+        """Akan katman karta girene kadar bekler, sonra ondan sonrakini ister. Kartta en çok iki akan katman durur."""
+        bas = time.time()
+        if self.akan[self._sira] != kat:
+            raise RuntimeError(f"{kat}. kat beklenirken {self.akan[self._sira]}. kat geldi")
+        self._gelen.result()
+        self.bekleme += time.time() - bas
+        self._getir(self._sira + 1)
+
+    def _birakan(self, kat: int) -> None:
+        """Akan katmanın hesabı bitince yerini boşaltır: kart hesabı arkada sürdürür, bitmeden boşalan yere sıradaki katman yazılırdı."""
+        import torch
+        if self.cihaz != "cpu":
+            torch.cuda.current_stream().synchronize()
+        self._bosalt(self._katman(kat, False))
+
     def cizeni_birak(self) -> None:
+        if hasattr(self, "_havuz"):
+            self._havuz.shutdown(wait=True)             # yoldaki katman boşaltılandan sonra karta girip orada kalmasın
+        if self.cihaz != "cpu":
+            import torch
+            torch.cuda.current_stream().synchronize()
         self._bosalt([a for i in range(len(self.ag.layers)) for a in self._katman(i, False)])
 
     def _ciz(self, metin, goruntu, konum):
@@ -503,8 +558,8 @@ class IkiYarim:
 
         cos, sin = konum[2].unsqueeze(1), konum[3].unsqueeze(1)
         for i, (kat, (mk, mv)) in enumerate(zip(self.ag.layers, self.kasa[self.klip])):
-            if self.akar:
-                self._yukle(self._katman(i, False))
+            if i in self.akan:
+                self._bekle(i)
             d, x = kat.self_attn, kat.input_layernorm_moe_gen(goruntu)
             q = d.norm_added_q(d.add_q_proj(x).view(-1, d.num_attention_heads, d.head_dim))
             k = d.norm_added_k(d.add_k_proj(x).view(-1, d.num_key_value_heads, d.head_dim))
@@ -513,8 +568,8 @@ class IkiYarim:
             y = dispatch_attention_fn(q[None], torch.cat([mk, k])[None], torch.cat([mv, v])[None], is_causal=False, enable_gqa=True)
             goruntu = goruntu + d.to_add_out(y.squeeze(0).flatten(-2, -1))
             goruntu = goruntu + kat.mlp_moe_gen(kat.post_attention_layernorm_moe_gen(goruntu))
-            if self.akar:
-                self._bosalt(self._katman(i, False))
+            if i in self.akan:
+                self._birakan(i)
         return metin, self.ag.norm_moe_gen(goruntu)         # metnin son hâli hiçbir çıkışta okunmaz
 
 
@@ -601,7 +656,7 @@ class Hat:
             bas = time.time()
             try:
                 self.yarim.cizeni_yukle()
-                anlat(f"çizen yarım kartta ({time.time() - bas:.0f} sn)")
+                anlat(f"çizen yarım kartta ({time.time() - bas:.0f} sn)" + (f", {len(self.yarim.akan)} katı akıyor" if self.yarim.akan else ""))
                 for sira, (n, _, _) in enumerate(istekler):
                     self.yarim.klip, bas = n, time.time()
                     _, d = self.hat.blocks.sub_blocks["denoise"](self.hat, durumlar[sira])
@@ -647,6 +702,8 @@ class Hat:
 def _karti_bekle(gb: float, en_cok: float = 120) -> None:
     import torch
     bas = time.time()
+    if torch.cuda.mem_get_info()[1] / 1e9 < gb:         # A40: çizen yarımın bir kısmı akar (IkiYarim._kalanlar)
+        gb = DAR_GB
     while (bos := torch.cuda.mem_get_info()[0] / 1e9) < gb:
         if time.time() - bas > en_cok:
             raise RuntimeError(f"kartta {bos:.0f} GB boş, {gb} GB gerekli")
@@ -701,14 +758,17 @@ def ciz(isler: list[dict], hat, karti_bekle=lambda: None, yer_bekle=_karti_bekle
     metin_sn, t = time.time() - bas, time.time()
     anlat("metinler hazır")
     karti_bekle()
-    bekleme, kalan, tur, cizim = time.time() - t, list(enumerate(eksik)), 0, []
+    bekleme, kalan, tur, cizim, sureler = time.time() - t, list(enumerate(eksik)), 0, [], []
     denetim = otonom_klip_denetimi.Denetim(lambda yazi: render.ilerleme_bildir(f"1/2 Görüntü: {yazi}"), len(isler))
 
     def cizdir(istekler: list[tuple]) -> list:
         _gozu_birak()
         yer_bekle(CIZEN_GB)
         cizim.extend(istekler)
-        return hat.ciz(istekler, anlat)
+        t = time.time()
+        sonuc = hat.ciz(istekler, anlat)
+        sureler.append(time.time() - t)
+        return sonuc
     with ThreadPoolExecutor(1) as yazici:       # dosya yazımı arkada, sıra ve içerik aynı; çizim düşerse bitmiş parça yine yazılır, kaldığı yerden sürülür
         yazilan: list = []
         while kalan:
@@ -739,7 +799,8 @@ def ciz(isler: list[dict], hat, karti_bekle=lambda: None, yer_bekle=_karti_bekle
             y.result()
     for yazi in filter(None, [*denetim.notlar, denetim.ozet()]):
         print("[klip_denetimi] NOT:", yazi, flush=True)
-    return f"metinler={metin_sn:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - bas - metin_sn - bekleme:.0f}s, {len(cizim)} çizim, {tur} tur"
+    akan = f", {len(hat.yarim.akan)} katman akıyor ({hat.yarim.bekleme:.0f}s beklendi)" if hat.yarim.akan else ""
+    return f"metinler={metin_sn:.0f}s sesi bekleme={bekleme:.0f}s üretim={time.time() - bas - metin_sn - bekleme:.0f}s çizim={sum(sureler):.0f}s, {len(cizim)} çizim, {tur} tur{akan}"
 
 
 def program(liste: str, ses_bitti: str, basla: str = "") -> str:
@@ -773,7 +834,6 @@ def sina(hat=None, kare: int = 49) -> int:
     w, h = (UZUN, KISA) if resim.width > resim.height else (KISA, UZUN)
     hat.hazirla([{"metin": metin_yap(metin, w, h, kare), "resim": resim, "w": w, "h": h, "kare": kare}])
     print(f"[cosmos] metin yarımı koştu: {time.time() - bas:.0f} sn", flush=True)
-    hat.yarim.akar = True
     (cizim,) = hat.ciz([(0, 7, None)], lambda yazi: print(f"[cosmos] {time.time() - bas:.0f} sn: {yazi}", flush=True))
     c = hat.coz(cizim)
     kucuk = lambda r: np.asarray(r.convert("L").resize((90, 90)), dtype=np.float32).ravel()  # noqa: E731
