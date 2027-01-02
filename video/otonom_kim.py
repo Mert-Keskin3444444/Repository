@@ -357,7 +357,7 @@ _SAAT = r"clock|watch|stopwatch|timepiece|chronometer|pocketwatch|wristwatch|cuc
 def saatin_kolu(metin: str) -> str:
     """"She empties her pocket onto the counter: a bent hand", "All around him, a hundred hands point to different hours" (saatçi dede, 2 Ocak): akreple yelkovandır, karede tezgâhın üstünde kopuk bir el
     ve duvarda insan elleri çiziliyordu."""
-    if not re.search(r"\bhands?\b", metin, re.I) or not (m := re.search(rf"\b(?:{_SAAT})s?\b", metin, re.I)):
+    if not re.search(r"\bhands?\b", metin, re.I) or not re.search(rf"\b(?:{_SAAT})s?\b", metin, re.I):
         return metin
     tur = "watch" if (e := re.search(rf"Key object:\s+the\s+[^,]*?\b({_SAAT})\b", metin, re.I)) and "watch" in e[1].lower() else "clock"
     sahneler, _, ortak = _filmi(metin)
@@ -421,6 +421,8 @@ def _adsiz_esya(sahneler: list[list[str]], ortak: set[str], tarif: str, ad: str)
                 x = re.sub(kalip, rf"\1 of the {ad}", x, count=1, flags=re.I)
             elif re.fullmatch(r"violin|viola|fiddle", bas) and re.search(kalip := r"\b(tucks|settles|sets|places|lifts|raises)\s+it(?=\s+(?:beneath|under|to)\s+(?:his|her|the)\s+(?:chin|jaw|shoulder)\b)", x, re.I):
                 x = re.sub(kalip, rf"\1 the {ad}", x, count=1, flags=re.I)
+            elif re.search(kalip := r"^((?:He|She|They|The\s+[a-z]+(?:\s+[a-z]+)?)\s+(?:turns|flips))\s+it(?=\s+(?:upside\s+down|inside\s+out)\b)", x) and n == olaylar[no][0] and (tarif in c or no and tarif in sahneler[no - 1]):
+                x = re.sub(kalip, rf"\1 the {ad}", x, count=1)          # "She turns it upside down and pushes it into the puddle" (kirpi ve şemsiye, 2 Ocak): suya itilen kirpi sanılıyordu
             elif calgi and re.search(kalip := r"\bagainst\s+the\s+belly\b(?!\s+of\b)", x, re.I):          # "one ear against the belly": kemanın göğsü, adamın karnı değil
                 x = re.sub(kalip, f"against the front of the {ad}", x, count=1, flags=re.I)
             elif no and not adli and tarif not in c and re.search(rf"\b(?:{_AGACTAN})\b", tarif, re.I) and not re.search(r"\b(?:wheat|rice|corn|barley|mill|barn|granary|field|plough|plow|oats|rye|harvest)", dunya, re.I) and re.search(
@@ -437,6 +439,11 @@ def _adsiz_esya(sahneler: list[list[str]], ortak: set[str], tarif: str, ad: str)
                 x = f"The {ad} {m[2]} half buried {x[m.end():]}"
             elif not no and not adli and tarif not in c and re.fullmatch(_KUTULAR, bas) and re.match(r"The\s+lid\s+[a-z]+s\b", x):          # "The lid flips open, and the cat springs out" (hasır sepet)
                 x = f"The lid of the {ad}{x[7:]}"
+            elif not adli and tarif not in c and re.search(rf"\b(?:{_AGACTAN}|metal|steel|iron|brass|bronze|copper|silver)\b", tarif, re.I) and (m := re.search(r"\b(?:close|closes|tighten|tightens|lock|locks)\s+(?:around|on)\s+(cold|smooth|rough|hard|warm)\s+(wood|metal|steel|iron|brass|bronze|copper|silver)\b(?!\s+[a-z]+\b(?<!and)(?<!in)(?<!on))", x, re.I)):
+                x = f"{x[:m.start(1)]}the {m[1]} {m[2]} of the {ad}{x[m.end():]}"          # "His fingers close around cold wood" (kolideki müzik kutusu, 2 Ocak)
+            elif no and not adli and tarif not in c and re.fullmatch(r"umbrella|parasol|hat|box|bucket|basket|bathtub|shoe|boot|suitcase|drawer|helmet|pot", bas) and not re.search(r"\b(?:boat|ship|raft|harbou?r)\b", dunya, re.I) and re.search(
+                    kalip := r"\b(the)\s+(?:(?:little|small|tiny|strange|makeshift)\s+)?(?:[a-z]+\s+)?(?:boat|ship|raft)\b(?!['’-])", x, re.I) and re.search(r"\b(?:floats?|puddle|water|pond|stream|upside\s+down)\b", olayi, re.I):
+                x = re.sub(kalip, rf"\1 floating {ad}", x, count=1, flags=re.I)          # "The little red boat spins slowly" (ters çevrilmiş kırmızı şemsiye, 2 Ocak)
             elif aski and not no and not adli and tarif not in c:
                 x = re.sub(rf"\bthe\s+{aski}\b(?!['’-])", f"the {ad} on its {aski}", x, count=1)
             elif bagi and not adli and re.search(kalip := rf"\b((?:unties|cuts|undoes|loosens|snaps|pulls|tugs|unknots|snips|unwinds)\s+(?:at\s+)?the\s+{bagi})\b(?!\s+of\b|['’-])", x, re.I):          # "She unties the string. … Inside are two sandwiches" (iple bağlı bavul, 2 Ocak)

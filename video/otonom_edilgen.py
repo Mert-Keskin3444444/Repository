@@ -396,6 +396,29 @@ def hasta_oyuncak(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+def ikisi_kadrajda(metin: str) -> str:
+    """"They shoot down the corridor … both of them whole in the frame" (huzurevindeki denizci, 2 Ocak): kadraj ikisini istiyor, yaşlı kadının tarifi o sahnede yoktu; arabada tek başına denizci çiziliyordu."""
+    from otonom_kareler import KAMERA, cogul
+    from otonom_kim import _filmi, _olay_mi
+
+    if not re.search(r"\bboth\s+of\s+them\b", metin, re.I):
+        return metin
+    sahneler, yanlar, ortak = _filmi(metin)
+    if len(yanlar) != 1 or cogul(sahneler[0][0]):
+        return metin
+    tarif = next(iter(yanlar.values())).rstrip(".")
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
+        if olay and not any(tarif in x for x in c) and any(re.search(r"\bboth\s+of\s+them\b[^.]*\bframe\b", x, re.I) for x in c) and any(re.search(r"(?:^|,\s+|\band\s+)they\b", c[n], re.I) for n in olay):
+            c.insert(olay[0], f"Second character: {tarif}.")
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
+def resmin_icinde(metin: str) -> str:
+    """"He takes an old photograph from inside his robe. In it, a boy with a shaved head stands in the same spot" (yargıç ve çocuk, 2 Ocak): resimdeki oğlan odada duran üçüncü kişi oluyordu."""
+    return re.sub(r"\b((?:photograph|photo|picture|snapshot|postcard|portrait|drawing|sketch|painting)\b[^.|]*[.]\s+)In\s+it,", lambda m: f"{m[1]}In the {re.match(r'[a-z]+', m[1], re.I)[0].lower()},", metin, flags=re.I)
+
+
 _CIZEN = re.compile(r"\b(On|Inside|In|Across|Along|Under|Beneath|Behind)\s+([^,.|]{3,60}),\s+(?:(?:an?|the|some)\s+)?(child|kid|little\s+(?:girl|boy)|someone|somebody)\s+has\s+(?:once\s+|carefully\s+)?(?:drawn|sketched|scribbled|doodled|painted)\s+"
                     r"(an?\s+[^,.|]{2,40})(?=\s*[.,])")
 
