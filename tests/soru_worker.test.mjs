@@ -429,3 +429,8 @@ test("ilk insanların avı, sessiz film, gıcırdayan diş, fil mezarlığı, ka
   }
   for (const soru of ["köpeğim neden ağacı kazıyor", "köpek neden kazandı", "göl neden kurudu", "eski sinemada gece", "fil neden mezarı bekledi", "karamel nasıl yapılır", "kek neden kabarmadı"]) assert.ok(!soruBilgisi(soru)?.cevap, soru);
 });
+
+test("metal, uzun gün, beyaz şelale, tuz, pire, çikolata ve devrik sorular cevabını bulur; tek olay ve yapım sorusu dışarıda kalır (68. paket)", () => {
+  for (const [konu, bas] of [["Metal neden soğuk", "Aynı odadaki"], ["Ahşap neden sıcak gelir", "Aynı odadaki"], ["Neden yazın günler uzun", "Dünya ekseni"], ["Günler neden uzar", "Dünya ekseni"], ["Şelale neden beyaz görünür", "Su düşerken"], ["Kar neden gıcırdar", "Çizme karın"], ["Denizatı neden dik yüzer", "Denizatının kuyruk"], ["Pire ne kadar zıplar", "Pire iki"], ["Tuz neden bozulmaz", "Tuz bir bitki"], ["Çay neden dibe çöker", "Kuru çay"], ["Çay neden demlenir", "Sıcak su yaprağın"], ["Çikolata köpeğe neden zararlı", "Kakaodaki"], ["İstiridye ne yer", "Ağzını aralayıp"], ["İlk kuş neydi", "Kesin bir ilk"], ["Kaşık neden ters gösterir", "Kaşığın içi"], ["Neden gözlerimiz yaşarır soğan doğrarken", "Kesilen soğandan"], ["Dinozorlar nasıl öldü", "Altmış altı"]]) assert.ok((soruBilgisi(konu)?.cevap || "").startsWith(bas), `${konu}: ${soruBilgisi(konu)?.cevap}`);
+  for (const konu of ["Soğuk demir neden kırılır", "Köpeğine çikolata veren çocuk", "Günler kısaldıkça üzülen kadın", "Soğan doğrarken ağlayan adam", "Çay nasıl demlenir", "Balıklar neden öldü"]) assert.ok(!soruBilgisi(konu)?.cevap, `${konu}: ${soruBilgisi(konu)?.cevap}`);
+});
