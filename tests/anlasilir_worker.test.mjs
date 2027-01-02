@@ -4200,3 +4200,34 @@ test("genel adla başlayan işte kahraman başka hâlde geçiyorsa işi konudaki
   for (const [konu, olay] of [[ISTASYON, "Yaşlı baba peronda bekler."], [ISTASYON, "Adam kalabalığın arasından geçer."], [ISTASYON, "Oğlu babanın elini tutar."], [ISTASYON, "Adam oğlunu görünce babanın çantasını bırakır."],
     ["kızını arayan adam", "Adam adamın elini sıkar."], ["babasını arayan çocuk", "Çocuk çocuğa bakar."], ["oğlunu ve kızını bekleyen baba", "Adam babanın elini tutar."], ["fırında çalışan baba", "Adam babaya ekmek uzatır."]]) assert.equal(yaz(konu, olay), olay, olay);
 });
+
+test("giysinin renk ölçüsü tarife geçmez, eşya kalır; yaması ana eşya olan uçurtma her sahnede aynı görünür (2 Ocak 18:00)", () => {
+  const r = (x) => renkNotsuz(film("He runs.", { karakter: x })).karakter;
+  assert.equal(r("A man, wearing a single teal shirt with a crisp white collar, and worn boots; the shirt is the only non-natural colour in his outfit."), "A man, wearing a single teal shirt with a crisp white collar, and worn boots.");
+  assert.equal(r("A man in dark trousers; a single deep violet silk tie provides the only distinct color"), "A man in dark trousers; a single deep violet silk tie");
+  assert.equal(r("A man in worn boots; his single distinctive color is a deep ochre scarf wrapped loosely around his neck"), "A man in worn boots; a deep ochre scarf wrapped loosely around his neck");
+  for (const x of ["A man wearing a coat of many colors, a red cap", "A woman who gives a red scarf to the boy"]) assert.equal(r(x), x);
+  const X = ["He kneels in the shade, pressing a torn piece of teal cloth onto the kite's rip.", "He grips the kite's frame, threading the teal patch with a thin needle.", "He lifts the repaired kite, running toward the open sky as the kite climbs."];
+  const yama = { ad: "the kite patch", tarif: "a small square of teal fabric, palm-sized, sewn onto the kite's sail" };
+  const y = tarifsizEsya(film(X, { nesne: yama }), "ressam yırtılan uçurtmayı gömleğinden kestiği kumaşla yamalar");
+  for (const s of y.sahneler) assert.match(s.prompt, /plain red diamond-shaped kite/);
+  assert.match(y.sahneler[0].prompt, /onto the plain red diamond-shaped kite's rip/);
+  const kendisi = film(X, { nesne: { ad: "the kite", tarif: "a cream paper kite with a long tail" } });
+  assert.deepEqual(tarifsizEsya(kendisi, "uçurtma"), kendisi);
+});
+
+test("yeniden yazılan söz filmde olmayan kişi, hayvan ya da resim getiremez (2 Ocak 18:00)", async () => {
+  const { sozeGiren } = await import("../video/telegram/anlasilir.js");
+  const FILM = ["Ressam yırtılan uçurtmayı gömleğinden kestiği kumaşla yamalar.", "Ressam uçurtmayı gökyüzüne bırakır.", "Tamir edilen uçurtma gökyüzüne yükseldi, oğlumun gülüşüyle sonsuz!"];
+  assert.equal(sozeGiren("Uçurtma yükselirken gömleğindeki çocuk figürü rüzgarda dalgalanıyor!", FILM), "figürü");
+  assert.equal(sozeGiren("Uçurtmayı yaşlı bir köpek yakaladı!", FILM), "köpek");
+  assert.equal(sozeGiren("Duvardaki resmi annesi yapmıştı!", FILM), "resmi");
+  for (const x of ["Yamalı uçurtma bulutların yanına yükseldi!", "Oğlu uçurtmayı ipinden yakaladı!", "Kızıl kumaş gökyüzünde dalgalandı!"]) assert.equal(sozeGiren(x, FILM), "", x);
+});
+
+test("son söz neden diye işin kendisini söyleyemez: \"bileğini tutması gerekiyordu\" (375. deneme)", async () => {
+  const { bosGerekce } = await import("../video/telegram/anlasilir.js");
+  const s = (...x) => x.map((seslendirme) => ({ olay: "x", seslendirme })), soru = "Büyük kardeş neden kardeşinin bileğini bu kadar sert tutuyor?";
+  assert.ok(bosGerekce({ soru }, s("Fırtına çıktığında büyük kardeş küçük kardeşin bileğini bırakmadı!", "Peki, bu sert tutuş canını mı yakıyordu?", "Çünkü büyük olan kardeşin bileğini sıkıca tutması gerekiyordu.")));
+  for (const son of ["Çünkü yolun bir yanı uçurumdu!", "Gerçek sadakati kimin sunduğunu test etmek gerekiyordu.", "Çünkü yükün içindeki oyuncağı koruması gerekiyordu.", "Çünkü çantasını tutması gerekiyordu."]) assert.equal(bosGerekce({ soru }, s("Fırtına çıktı!", "Neden bırakmıyor?", son)), "", son);
+});
