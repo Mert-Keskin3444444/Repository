@@ -966,3 +966,77 @@ def test_baskasinin_onlugune_yapisan_cocuk_onluk_giymez():
     korucu = "Second character: the ranger, a young man with round glasses, wearing a khaki uniform and black boots."
     film = tarife_yazilan(f"{madenci} {korucu} He lifts the lamp. ||| {madenci} {korucu} The ranger takes off his cap.")
     assert film.count("wearing a khaki peaked cap, a khaki uniform") == 2
+
+
+def _iki_sahne(bas, yanlar, *olaylar, cekim="Medium wide shot, side view, static."):
+    def tarif(x):
+        return " ".join(f"{s} character: {y}" for s, y in zip(("Second", "Third"), [y for y in yanlar if y.split(",")[0] in x.lower()]))
+    return cizilir(" ||| ".join(" ".join(f"{bas} {tarif(x)} {x} {cekim}".split()) for x in olaylar)).split(" ||| ")
+
+
+HATTAT_COCUK = "A boy of fourteen, thin, olive skin, wearing a white turban, a long brown robe and soft yellow leather shoes. A calligraphy workshop in Ottoman Istanbul, low desks."
+HATTAT_USTASI = "the master, an old man with a long white beard, wearing a large white turban, a dark green kaftan and yellow leather slippers."
+PADISAH = "the sultan, a tall man of about forty with a black beard, wearing a white turban with a red jewel, a red silk kaftan and black boots."
+NEHIR_COCUGU = "A boy of eleven, wiry, brown skin, shaggy black hair, wearing a faded red wrap, a thin white shirt and bare feet. A wide brown river in monsoon season, palm trees."
+FIL_YAVRUSU = "the elephant, a baby elephant with sparse reddish hair and a pink-edged ear."
+FIL_ANASI = "the mother elephant, a huge grey elephant with long tusks and a painted forehead."
+KOR_PIYANIST = "A man of seventy, thin, white hair combed back, dark glasses, wearing a black suit, a white shirt and polished black shoes. An empty concert hall, a grand piano."
+REHBER_KOPEK = "the dog, a golden retriever in a brown leather harness."
+PIJAMALI_DEDE = "A man of eighty-one, frail, pale, blue eyes, wearing striped pajamas, a brown dressing gown and felt slippers. A hospital room at night, a bed with rails."
+DOVMELI_HEMSIRE = "the nurse, a big young man of about twenty-five with tattooed arms, wearing green scrubs and white clogs."
+YASLI_KRALICE = "An old queen of about seventy, white hair in a high bun, wearing a black velvet gown with a silver chain and soft black shoes. A castle kitchen garden in the rain."
+KRALICENIN_BAHCIVANI = "the gardener, a bent man of about seventy-five with a straw hat, wearing a patched brown coat, muddy trousers and wooden clogs."
+
+
+@pytest.mark.parametrize("bas, yanlar, ilk, olay, beklenen, tarif", [
+    (HATTAT_COCUK, [HATTAT_USTASI, PADISAH], "The master closes his eyes for a moment.", "The sultan straightens the apprentice's turban, and the master bows his head.", "The sultan straightens the boy's turban", PADISAH),
+    (NEHIR_COCUGU, [FIL_YAVRUSU, FIL_ANASI], "The mother elephant stands on the bank. The elephant trumpets.", "He goes under, and a small trunk curls around his arm and pulls.", "and the elephant's small trunk curls around his arm", FIL_YAVRUSU),
+    (KOR_PIYANIST, [REHBER_KOPEK], "The blind man follows the dog up the stairs.", "The old man bows. His guide lifts its ears.", "The dog lifts its ears.", "Second character: the dog, a golden retriever"),
+    (PIJAMALI_DEDE, [DOVMELI_HEMSIRE], "The nurse looks in.", "The nurse plays three wrong notes. The patient winces and holds out his hand.", "The old man winces and holds out his hand.", DOVMELI_HEMSIRE),
+    (YASLI_KRALICE, [KRALICENIN_BAHCIVANI], "The queen takes the spade from the gardener.", "They sit on the wall. The old fool tells her something, and the queen laughs.", "The gardener tells her something", ""),
+], ids=["cirak", "hortum", "rehber", "hasta", "ihtiyar"])
+def test_lakabiyla_anilan_filmin_kisisidir(bas, yanlar, ilk, olay, beklenen, tarif):
+    """144-145. tur (2 Ocak): adı yazılmayan çırak, fil yavrusu, rehber köpek, hasta ve bahçıvan kareye yabancı sokuyor ya da hiç çizilmiyordu."""
+    son = _iki_sahne(bas, yanlar, ilk, olay)
+    assert beklenen in son[1] and tarif in son[1]
+
+
+def test_iki_filden_irisi_anasidir():
+    """"The calf stands on a shrinking island ... the big one stamps": "The elephant" ikisine de uyuyordu."""
+    son = _iki_sahne(NEHIR_COCUGU, [FIL_YAVRUSU, FIL_ANASI], "The mother elephant stands by the elephant.", "The calf trumpets on the mud beside the elephant. On the far bank the big one stamps, and the mother elephant calls.")
+    assert "The baby elephant trumpets" in son[1] and "the mother elephant stamps" in son[1]
+
+
+def test_coban_degnegi_ve_benzetmedeki_cocuk_kisi_sorusunu_dusurmez():
+    """"Her crook sinks": dolandırıcı değil değnektir. "as if at a child leaving for school": o çocuk karede yoktur."""
+    kiz = "A girl of thirteen, slight, two light brown braids, wearing a sheepskin coat, a blue wool skirt, thick grey stockings and felt boots. A snowbound mountain pasture at night, a stone sheepfold."
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(kiz, "She raises her crook with both hands. Medium wide shot, side view, the whole girl in the frame.", "", "", "Real film frame.")}
+    assert k.benzetmesiz("She waves at it as if at a child leaving for school.") == "She waves at it."
+    film = cizilir(f"{kiz} Nobody can see the end of the path. She walks on. Wide shot, side view, static. ||| {kiz} She kneels. Wide shot, side view, static.")
+    assert "Nobody" not in film and "She walks on." in film
+
+
+KOPRUDEKI_SOVALYE = "A knight of about forty-five, tall, grey stubble, a broken nose, wearing dented steel armor, a torn blue cloak and steel boots. A narrow stone bridge over a gorge, fog."
+CILLI_YAMAK = "the squire, a freckled boy of thirteen with red hair, wearing a padded brown jacket, green hose and worn leather shoes."
+SOBA_BASI_NINE = "A woman of sixty-eight, round, curly white hair, wearing a red checked apron over a grey dress, thick stockings and slippers. A farmhouse kitchen, a wood stove."
+DOMUZ_YAVRUSU = "the piglet, a tiny pink piglet with one black ear."
+SARMAN = "the cat, a big ginger tomcat with a white chin."
+OTOPARKTAKI_KADIN = "A woman of thirty-six, tall, pale, short platinum hair, wearing a black leather coat, a grey turtleneck, black trousers and black ankle boots. An underground car park at night."
+MUHBIR = "the informant, a thin nervous man of about forty, wearing a beige raincoat, a brown suit and brown shoes."
+
+
+def test_unvaniyla_dedektif_ve_yavru_filmin_kisisidir():
+    """146. tur (2 Ocak): "Sir Edmund", "The detective", "the cold little body" ve "the runt" kareye yabancı sokuyor ya da hiç çizilmiyordu."""
+    assert "The knight draws his sword." in _iki_sahne(KOPRUDEKI_SOVALYE, [CILLI_YAMAK], "The squire hides behind him.", "Sir Edmund draws his sword.")[1]
+    assert "Sir Edmund" in _iki_sahne(KOPRUDEKI_SOVALYE.replace("A knight of", "A knight named Edmund, of"), [CILLI_YAMAK], "The squire hides behind him.", "Sir Edmund draws his sword.")[1]
+    assert "The woman waits beside the pillar" in _iki_sahne(OTOPARKTAKI_KADIN, [MUHBIR], "The informant nods.", "The detective waits beside the pillar with her hands in her pockets. The informant comes closer.")[1]
+    son = _iki_sahne(SOBA_BASI_NINE, [DOMUZ_YAVRUSU, SARMAN], "The piglet squeaks at the cat.", "She rubs the cold little body with a towel. The cat curls around the runt.")
+    assert "She rubs the piglet with a towel." in son[1] and "curls around the piglet" in son[1] and "a tiny pink piglet" in son[1]
+
+
+def test_alkistan_patlayan_cadir_ve_cadirdaki_iki_kisi_cizilmez():
+    """"The tent explodes" alkıştır, gerçek patlama değildir; "like two Indians in a tent" kareye iki kişi daha sokuyordu."""
+    son = _iki_sahne(OTOPARKTAKI_KADIN, [MUHBIR], "The informant nods.", "She bows. The tent explodes. The informant smiles.")
+    assert "explodes" not in son[1] and "She bows." in son[1]
+    assert "explodes" in _iki_sahne(OTOPARKTAKI_KADIN, [MUHBIR], "The informant nods.", "The car explodes. The informant runs.")[1]
+    assert k.benzetmesiz("They sit under the quilt like two Indians in a tent, the light between them.") == "They sit under the quilt, the light between them."

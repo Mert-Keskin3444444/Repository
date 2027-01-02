@@ -282,6 +282,9 @@ _CIZILMEZ = re.compile(
     r"(?:It|He|She|They)\s+(?:never\s+(?:was|were|did|is)|(?:isn['’]t|is\s+not|was\s+not|wasn['’]t)\s+for\s+sale)[.!]|"
     r"(?:He|She|They|It)\s+could\s+(?:simply|just|easily|still|now)\s+[^.!?]+[.!]|"
     r"(?:He|She|They)\s+(?:doesn['’]t|does\s+not|don['’]t|do\s+not)\s+(?:want|need|like|know|understand|care|believe|remember|mind|realize|realise)\b(?![^.!?]*\b(?:but|and|so|until|instead|as|while|when)\b)[^.!?]*[.!]|"
+    r"(?:Nobody|No\s+one)\s+can\s+(?:see|hear|tell|say|find|believe|remember|explain)\s+[^.!?,]+[.!]|"          # "Nobody can see the end of his own oar" (sisteki gemi, 2 Ocak)
+    # "His foot finds the platform. The tent explodes" (ip cambazı, 2 Ocak): alkıştır, çadır patlatılıyordu
+    r"The\s+(?:whole\s+|entire\s+)?(?:tent|hall|stadium|arena|audience|room|theat(?:er|re)|auditorium|stands|pub|classroom|court|square)\s+(?:explodes|erupts|goes\s+(?:wild|mad|crazy|insane))[.!]|"
     r"(?:Nobody|No\s+one)\s+(?:has|had)\s+ever\s+[^.!?]+[.!]|"          # "Nobody has ever seen her smile": model gülüşü çizer
     r"(?:Its|His|Her)\s+(?:stare|look|silence|face|eyes?)\s+says?\s+(?:everything|it\s+all|enough)[.!]")
 
