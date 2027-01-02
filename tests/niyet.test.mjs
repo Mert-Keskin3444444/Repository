@@ -12,12 +12,22 @@ test("bambaşka söylenen istek botun bildiği düz söze çevrilir", () => {
     "kuyruğu boşalt": ["hepsini iptal et"], "son videoyu sil": ["bu videoyu beğenmedim sil"], "son videoyu yayınla": ["bunu youtubeye at"], "beğenmedim": ["sonu saçma bitmiş", "hareketler robot gibi"], "kişinin yüzü değişiyor": ["kadının yüzü değişiyo sahneler arasında"],
     "ağız sesle uyuşmuyor": ["ağız sesle uyuşmuyo"], "video başına ne kadar harcıyoruz": ["bi videonun maliyeti ne"], "karne": ["abone artıyo mu", "ortalama ne kadar izliyolar"], "etiketleri değiştir": ["açıklamaya etiket ekle"], "süper olmuş": ["çok iyi iş çıkardın"], "boşver": ["sonra yaparız", "unut gitsin"],
   };
+  for (const x of ["ben onaylamadan yayınlama", "bana sormadan yükleme"]) assert.equal(niyetBul(x).kesin, "yayınlamadan önce bana sor", x);
+  for (const x of ["adam birden başka adama dönüşüyo", "videodaki adam değişiyor"]) assert.equal(niyetBul(x).kesin, "kişinin yüzü değişiyor", x);
   for (const [soz, l] of Object.entries(SOZLER)) for (const x of l) assert.equal(niyetBul(x).kesin, soz, x);
+});
+
+test("yazıyla yazılan sayı okunur, sayısı olmayan söze boş saatli düğme çıkmaz", () => {
+  for (const [x, soz] of [["her gün sekizde yayınla", "her gün saat 8 da yayınla"], ["akşam yedide at", "akşam 7 de yayınla"], ["günde üç video at", "günde 3 video yap"]]) assert.equal(niyetBul(x).kesin, soz, x);
+  for (const x of ["akşam yayınla", "saatinde yayınla", "yarım saat sonra yayınla", "her gün yayınla"]) for (const a of niyetBul(x).adaylar) assert.ok(!/ {2}|0:00/.test(`${a.ad}|${a.soz}`), `${x}: ${a.ad}`);
 });
 
 test("iki işe gelen söz yapılmaz, anlamları sorulur", () => {
   const adlar = (x) => ((n) => (assert.ok(n.sor && !n.kesin, x), n.adaylar.map((a) => a.soz)))(niyetBul(x));
   assert.deepEqual(adlar("at gitsin"), ["son videoyu yayınla", "son videoyu sil"]);
+  assert.deepEqual(adlar("önce ben göreyim sonra yayınla").slice(0, 1), ["yayınlamadan önce bana sor"]);
+  assert.deepEqual(adlar("bu hikayenin devamı gelsin").slice(0, 1), ["dizi"]);
+  assert.deepEqual(adlar("yarım kalan işi bitir"), ["üretimi başlat", "niye yüklenmedi"]);
   assert.deepEqual(adlar("bi daha yap"), ["aynısını yap", "yeni video yap"]);
   assert.deepEqual(adlar("sil"), ["son videoyu sil", "kuyruğu boşalt"]);
   // Pod açan düğme hiçbir sözden doğrudan çıkmaz, açma düğmesinin durduğu ekran önerilir.
