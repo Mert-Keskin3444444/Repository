@@ -1396,8 +1396,8 @@ test("yüklemi özneye uymayan söz yakalanır, sağlam cümle geçer", async ()
 
 test("duran kahraman hareketsiz sayılır, adın içindeki fiil (dragon, building, hunter) onu hareketli göstermez", async () => {
   const son = async (cumle) => (await uret((p) => { p.sahneler[1].prompt = `${cumle} A cold wind moves over the wet stones. Medium profile shot, eye-level, slow push-in.`; })).son;
-  for (const c of ["The dragon hovers above the now-open doorway.", "It waits while the old hunter sits beside it.", "It stands in front of the building.", "It waits beside the old hunter.", "It stares at the descending line, eye narrowing against the swirling snow.", "It looks upward toward the climbing rope."]) assert.match(await son(c), /hareketsiz sahne/, c);
-  for (const c of ["It stands and drags the stone lid aside.", "It hovers, wings flapping hard against the wind.", "It stands building a raft from logs.", "It plays the old piano while the tired hunter sits beside it."]) assert.doesNotMatch(await son(c), /hareketsiz sahne/, c);
+  for (const c of ["The dragon hovers above the now-open doorway.", "It waits while the old hunter sits beside it.", "It stands in front of the building.", "It waits beside the old hunter.", "It stares at the descending line, eye narrowing against the swirling snow.", "It looks upward toward the climbing rope.", "It stands upright beside the fence, paws still.", "It sits on the bench, both arms wrapped around the cap."]) assert.match(await son(c), /hareketsiz sahne/, c);
+  for (const c of ["It stands and drags the stone lid aside.", "It hovers, wings flapping hard against the wind.", "It stands building a raft from logs.", "It plays the old piano while the tired hunter sits beside it.", "It stands up from the bench, holding the cap high.", "It waves its paw toward the right side of the fence, standing tall.", "It stretches its arms out wide and stands tall under the spotlight."]) assert.doesNotMatch(await son(c), /hareketsiz sahne/, c);
 });
 
 test("aynı bilgiyi iki kez veren söz kusurdur; final olmayanı, ikisi de değilse sonraki yeniden yazdırılır", async () => {
@@ -2602,7 +2602,7 @@ test("başka yerde geçen sahnede dünya tarifi yerine o yer yazılır; aynı ye
   for (const [vakit, oda1, magara] of [
     ["at night under a violent storm", ", dark stormy night outside the windows", ", at night"],
     ["at sunset", ", sunset outside the windows", ", at sunset"],
-    ["in the bright afternoon", ", daylight outside the windows", ", in daylight"],
+    ["in the bright afternoon", ", daylight outside the windows", ""], // sahneler fener ışığında geçer: mağaranın içine gün ışığı yazılmaz (364, 369. denemeler)
     ["on foggy ground at night", ", dark foggy night outside the windows", ", at night"],
     ["in a thunderstorm at night", ", dark stormy night outside the windows", ", at night"],
     ["on rocky terrain by a train station at night", ", dark night outside the windows", ", at night"],
@@ -3874,24 +3874,25 @@ test("hazır senaryo Sonu Başta açıkken verilirse yalnız merak sözü yazıl
 
 test("hazır senaryo en çok üç tane birikir; günlük deneme sınırlıdır, dört adayı da mantıksız bulan editör senaryo yazdırmaz", async (t) => {
   // Saat 21:00'den (UTC) sonra dolu havuz bir kez daha tazelenir: test o saatlerde koşunca kendiliğinden kalıyordu.
-  const saat = (n) => (t.mock.timers.reset(), t.mock.timers.enable({ apis: ["Date"], now: new Date().setUTCHours(n, 30, 0, 0) }));
-  saat(12);
-  const calistir = async (silinen) => {
+  // Günde iki yazım hakkı var (günde altı denemeden sonra, 2 Ocak): üç tane ancak ikinci gün birikir, dolu havuza gündüz bir aday yazılır.
+  const saat = (n, gun = 0) => (t.mock.timers.reset(), t.mock.timers.enable({ apis: ["Date"], now: new Date().setUTCHours(n, 30, 0, 0) + gun * 864e5 }));
+  const calistir = async (silinen, n = 12) => {
     const b = hazirKur();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
+      saat(n, Math.floor(i / 4));
       ["konu_gecmisi", "konu_dizini", ...silinen].forEach((k) => b.store.delete(k));
       await zaman(b);
     }
     return havuz(b);
   };
   const havuzu = await calistir(["soz_gecmisi"]);
-  assert.deepEqual([havuzu.liste.length, havuzu.deneme], [3, 3]);
-  saat(22);
-  const aksam = await calistir(["soz_gecmisi"]);
-  assert.deepEqual([aksam.liste.length, aksam.deneme], [3, 4]);
+  assert.deepEqual([havuzu.liste.length, havuzu.deneme], [3, 1]);
+  const aksam = await calistir(["soz_gecmisi"], 22);
+  assert.deepEqual([aksam.liste.length, aksam.deneme], [3, 2]);
   saat(12);
   // Hazırdakinin sözlerini ve başlığını tekrarlayan ikinci senaryo havuza girmez.
   assert.equal((await calistir([])).liste.length, 1);
+  saat(12);
   const dolu = hazirKur({ kv: { hazir_rastgele: JSON.stringify({ gun: new Date().toISOString().slice(0, 10), deneme: 9, liste: [] }) } });
   await zaman(dolu);
   assert.equal(dolu.kayit.groq.length, 0);
@@ -4417,7 +4418,7 @@ test("aday yazılırken Rastgele'ye basılırsa hazır senaryo hemen gelir, aday
   assert.deepEqual(havuzKonulari(b), ["1. hazır konu", "2. hazır konu", JURI.fikir]);
 });
 
-test("dolu havuz gündüz iki aday yazar, kalan hak gece silinmeden kullanılır; son gününe giren senaryonun yedeği önceden yazılır", async (t) => {
+test("dolu havuz gündüz bir aday yazar, kalan hak gece silinmeden kullanılır; son gününe giren senaryonun yedeği önceden yazılır", async (t) => {
   let saat = 9;
   t.mock.method(Date.prototype, "getUTCHours", () => saat);
   const uc = [{ puan: 80 }, { puan: 80 }, { puan: 80 }];
@@ -4429,9 +4430,9 @@ test("dolu havuz gündüz iki aday yazar, kalan hak gece silinmeden kullanılır
     }
     return havuz(b).deneme;
   };
-  assert.equal(await tur(4), 2);
+  assert.equal(await tur(4), 1);
   saat = 21;
-  assert.equal(await tur(4), 4);
+  assert.equal(await tur(4), 2);
   const eski = await doluHavuz([{ puan: 80, yas: 6.5 }, { puan: 80 }, { puan: 80 }], okuyan(3));
   await zaman(eski);
   assert.deepEqual(havuzKonulari(eski), ["0. hazır konu", "1. hazır konu", "2. hazır konu", JURI.fikir]);

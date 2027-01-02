@@ -10,7 +10,7 @@ import { ANA, baglanti, ciz, dugme, e, kisa, videoAdresi, yt } from "./panel.js"
 
 const DILLER = { en: "İngilizce", de: "Almanca", es: "İspanyolca", fr: "Fransızca", ar: "Arapça", pt: "Portekizce", ru: "Rusça", ja: "Japonca" };
 const ALTYAZI_DILLERI = ["en", "es", "pt", "ar"]; // birim dördüne yetiyor: en çok konuşulanlar
-const GUNLUK_BIRIM = 6000, VIDEO_BIRIM = 2000;
+const GUNLUK_BIRIM = 5000, VIDEO_BIRIM = 2000; // günde altı videonun altyazısı, kapağı ve yorumu ~3.300 birim: 6.000 iken okumalara 700 kalıyordu
 const BEKLEME_SAAT = [1, 6]; // ilk ve ikinci denemeden sonra; üçüncüde bırakılır
 const EN_COK_CUMLE = 150; // uzun filmin altyazısı tek yanıta sığmaz
 const PARCA_HARF = 80; // ekranda yaklaşık iki satır
