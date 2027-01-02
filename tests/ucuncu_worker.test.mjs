@@ -796,6 +796,11 @@ test("yalnız resimde görünen kişi, resmin tarifinde kendi yüzü ve giysisiy
   assert.match(film({}), /portrait of an older man with salt-and-pepper beard wearing a large white silk turban and a gold-embroidered crimson kaftan/);
   assert.match(film({}, "The sultan steps into the room and looks at the canvas."), /portrait of a man/);
   assert.match(film({ nesne: { ...tuval, tarif: tuval.tarif.replace("a man", "a woman") } }), /portrait of a woman/);
+  // Fotoğrafta kimin olduğu yalnız sahnede yazılıysa tarife geçer; iki ayrı kişi anılıyorsa dokunulmaz (326. deneme).
+  const foto = { ad: "the old photograph", tarif: "A palm-sized rectangular paper with curled, yellowed edges and a faded sepia tone." };
+  const fotolu = (son) => film({ ikinci: null, nesne: foto, sahneler: ["She holds the old photograph against her chest.", "She lowers the old photograph with trembling hands.", son].map((x, i) => ({ yer: "", prompt: `${x} ${DEVAMI.replace("the linen", "it")}`, ara: "", seslendirme: SOZLER[i] })) });
+  assert.match(fotolu("She looks up from the old photograph, and the stranger mirrors the man in the picture."), /Key object: the old photograph, [^.]*faded sepia tone, showing a man/);
+  assert.doesNotMatch(fotolu("She presses the old photograph to her chest."), /showing a/);
   const istek = (olay) => goruntuIstegi("köy", { kurgu: { kahraman: "ressam kız" }, sahneler: [{ olay, seslendirme: "x" }, { olay: "Kız güler.", seslendirme: "y" }, { olay: "Kız gider.", seslendirme: "z" }] }, TARZLAR.sinematik, { sahneSayisi: 3 });
   for (const x of ["Kız padişahın resmini yapar.", "Adam boynundaki eski fotoğrafa bakar.", "Çocuk tablodaki kadına gülümser."]) assert.match(istek(x), /kimi gösterdiğini söyler/, x);
   for (const x of ["Fotoğrafçı tepeye tırmanır.", "Kız fotoğraf makinesini kırar.", "Resmi kıyafetli adam koşar."]) assert.doesNotMatch(istek(x), /kimi gösterdiğini söyler/, x);
