@@ -2430,6 +2430,27 @@ test("sırttaki yük indirilene kadar sırttadır, asma köprüde eller korkuluk
   assert.equal(k[0].yer, "the rope bridge suspended over the canyon"); assert.equal(k[1].prompt, "She lunges forward. The dark canyon abyss drops away far below her."); assert.equal(k[2].yer, undefined);
 });
 
+test("baştan elde olan eşyanın ikizi dünyada yatmaz; yerden alınan, ağır ya da masada duran eşyanın yeri kalır (348. deneme)", async () => {
+  const { bastanElde } = await import("../video/telegram/anlasilir.js");
+  const YER = "Exterior of a busy roadside gas station, wet asphalt ground with oil stains, the old toy truck lies near the concrete pump on the left, the fuel station building stands on the right.";
+  const f = (sahneler, ek = {}) => bastanElde(film(sahneler, { dunya: YER, nesne: { ad: "the old toy truck", tarif: "a small palm-sized wooden toy truck" }, ...ek })).dunya;
+  const yok = "Exterior of a busy roadside gas station, wet asphalt ground with oil stains, the fuel station building stands on the right.";
+  for (const x of ["The daughter stands a few feet away, her grip tightening on the old toy truck.", "He stares at the old toy truck held in the daughter's hands.", "She clutches the old toy truck against her shirt.", "He takes the old toy truck from the daughter's hands."])
+    assert.equal(f(["He walks through the crowd.", x]), yok, x);
+  for (const x of ["He picks up the old toy truck and holds the truck close.", "He bends down and grips the old toy truck.", "The old toy truck lies at his feet.", "He looks at the pump."]) assert.equal(f(["He walks through the crowd.", x]), YER, x);
+  assert.equal(f(["He strains to hold the massive barrel from tilting."], { dunya: YER.replace("the old toy truck", "the massive barrel"), nesne: { ad: "the massive barrel", tarif: "a man-high oak barrel" } }), YER.replace("the old toy truck", "the massive barrel"));
+});
+
+test("kahramanın yanından geçen kişi kareye girer, sırtı dönüktür (348. deneme)", async () => {
+  const { yanindanGecen } = await import("../video/telegram/anlasilir.js");
+  const KIZI = { ad: "the daughter", tarif: "a woman in her 30s, long chestnut hair" }, KAM = " Three-quarter front tracking shot showing the whole face.";
+  const f = (olay, prompt, ikinci = KIZI) => m(yanindanGecen(film([{ olay, prompt }], { ikinci })));
+  assert.equal(f("Şoför hızla yürürken yanından geçen kadını fark etmeden geçer.", "He walks briskly through the crowd. His boots strike the asphalt." + KAM),
+    "He walks briskly through the crowd. The daughter walks past close behind him the other way, face turned aside. His boots strike the asphalt. Medium wide tracking shot, eye-level, moving beside him, him and the daughter both whole in the frame.");
+  for (const [olay, prompt, kim] of [["Şoför yanından geçen kadını fark etmez.", "He walks. The daughter passes by." + KAM], ["Şoför yanından geçen adama bakar.", "He walks." + KAM], ["Kaptan yanından geçen tekneye bakar.", "He pulls the rope." + KAM], ["Şoför yanından geçen kadını görmez.", "He walks." + KAM, { ad: "the dog", tarif: "a brown dog" }], ["Çiftçi enkazın yanından geçer.", "He drives." + KAM]])
+    assert.equal(f(olay, prompt, kim || KIZI), prompt, olay);
+});
+
 test("yardım edenin ya da peşinden koşanın sahnesinde kahraman da görünür (22 ve 12. denemeler)", async () => {
   const { unutulanKahraman } = await import("../video/telegram/anlasilir.js");
   const f = (karakter, ad, esya, olay, prompt) => unutulanKahraman({ karakter, ikinci: { ad, tarif: "a boy" }, nesne: { ad: esya }, sahneler: [{ olay, prompt }] }).sahneler[0].prompt;

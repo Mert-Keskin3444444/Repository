@@ -2706,6 +2706,11 @@ test("Rastgele hiçbir yoldan konu listesi göstermez: eski düğmeler, menüler
   for (const yazi of ["🎲 Rastgele", "rasgele", "rastgele konu seç", "Rastgele video yap"]) await dene((b) => b.yaz(yazi));
 });
 
+test("selamın ardındaki kısa söz tek başınaymış gibi okunur", async () => {
+  const ekran = async (yazi) => { const b = kur(); await b.yaz(yazi); return b.son()?.text; };
+  for (const [selamli, duz] of [["günaydın kanka panel", "panel"], ["selam kanka yardım", "yardım"], ["iyi akşamlar tarzlar", "tarzlar"]]) assert.equal(await ekran(selamli), await ekran(duz), selamli);
+});
+
 test("Rastgele eski konuları hatırlar: ekleri değişmiş tekrar elenir, sıradaki modele yeni konu yazdırılır", async () => {
   const eski = "Emekli marangoz Cem dağ köyündeki eski kulenin çatısında sönen mum ışığını yeniden yakar";
   const tekrar = "Marangoz Cem emekliliğinde dağ köyünün kulesinde, çatıdaki mumun ışığını yakmaya tırmanır";
