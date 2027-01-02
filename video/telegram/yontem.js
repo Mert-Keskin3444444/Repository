@@ -6502,7 +6502,9 @@ const SON_ISLER = birKez(() => [
   [["saçEKI", "bağışlayanEKI|bağışlar|bağışlıyorEKI|bağışıEKI|bağışladıEKI"], null, "Kız beline inen saçını iki örgü yapar, iki ucunu lastikle bağlar. Makas örgünün üstünden geçer, örgü avcuna bütün hâlde düşer; aynada kısa saçına dokunur, şaşırıp gülümser. Örgüyü düz bir kutuya yatırır. Sonda hastane yatağındaki başka bir kız aynı renk saçı takıp aynaya bakar."],
   [["dağdaEKI|dağ\\s+yoluEKI|patikaEKI|zirveEKI|yürüyüşEKI|(?:tırman)\\p{L}*", "fırtınaEKI|şimşekEKI|yıldırımEKI", "çık\\p{L}*|kopEKI|yakalanEKI|başla\\p{L}*|(?:çık)\\p{L}*|(?:kop)\\p{L}*|(?:başla)\\p{L}*"], "kar|karda|karlı|karın|çığ\\p{L}*|deniz|denizde\\p{L}*|kutup\\p{L}*", "Gök tepenin arkasından kararır, otlar tek yöne yatar. İkisi sırt çantalarını kapıp sırttan aşağı iner, tek ağacın altına değil kaya çıkıntısının altına sığınır. Yağmur taş yolu dereye çevirir; büyük olan küçüğün bileğini bırakmaz. Bulut açılınca patika ışıl ışıldır."],
 ]);
-const KISA = birKez(() => KISA_ISLER().map(derle)), GERCEK = birKez(() => GERCEK_ISLER().map(derle)), HAVUZ = birKez(() => HAVUZ_ISLERI().map(derle)), SON = birKez(() => SON_ISLER().map(derle)), YALIN = birKez(() => YALIN_ISLER().map(derle)), uyar = ([sozler, yok, , ek], x) => sozler.every((r) => r.test(x)) && !yok?.test(x) && (!ek || ekli(ek).every((r) => r.test(x))), bul = (liste, x) => liste.find((r) => uyar(r, x))?.[2] || "";
+const KISA = birKez(() => KISA_ISLER().map(derle)), GERCEK = birKez(() => GERCEK_ISLER().map(derle)), HAVUZ = birKez(() => HAVUZ_ISLERI().map(derle)), SON = birKez(() => SON_ISLER().map(derle)), YALIN = birKez(() => YALIN_ISLER().map(derle)),
+  ADLI = birKez(() => SON_ISLER().filter(([, yok]) => yok?.startsWith("@")).map(derle)), // dışlaması "@" ile başlayan satır ünlü bir kişinin ya da olayın adını taşır (83. paket)
+  uyar = ([sozler, yok, , ek], x) => sozler.every((r) => r.test(x)) && !yok?.test(x) && (!ek || ekli(ek).every((r) => r.test(x))), bul = (liste, x) => liste.find((r) => uyar(r, x))?.[2] || "";
 // Tek başına söylenen hayvan: [adları, bu ada yakışmayan sıfat, işi]. Önündeki söz yalnız hayvanın rengi, boyu, hâli ya da sahibi olabilir:
 // "kızarmış tavuk", "origami kuş", "mayıs ayı", "kitap kurdu", "bilgisayar faresi" canlı hayvan değildir (971 denetimi).
 const HAYVAN_ISI = [
@@ -6865,6 +6867,9 @@ const satirBul = (konu) => {
   const n = x.split(/\s+/).length; // gerçek olayların konusu on üç sözcük ve uzunu: "İlk otomobilini alan genç" 1888'e taşınmaz
   const ozel = (n >= 11 && bul(GERCEK(), x)) || (n <= 12 && ONARAN.test(x) && !HAYVAN_ONARIR.test(x) && bul(ONARIM(), x));
   if (ozel) return ozel;
+  // "Kanije kalesini savunan Tiryaki Hasan Paşa" genel kuşatma satırını alıyordu: merdiven ve kütük geldi, paşanın düşmanı oyuna getirdiği gece gelmedi. Adı bilinen olayın satırı genel işten önce sorulur.
+  const adli = n <= 20 && bul(ADLI(), x);
+  if (adli) return adli;
   const ilk = bul(YONTEMLER(), x) || (n <= 12 ? bul(KISA(), x) : "") || bul(HAVUZ(), x) || (n <= 12 ? bul(SON(), x) : cumlecikte(x));
   return (ilk && n <= 12 ? dahaUygun(x, ilk) : ilk) || tekHayvan(x) || hayvanYapar(x);
 };
