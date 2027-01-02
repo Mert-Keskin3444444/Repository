@@ -3112,7 +3112,7 @@ const binegiyle = (metin, onu, yanlar) => {
   return c.join(" ");
 };
 /** Yan hayvanın adı kahramanınkiyle bitiyorsa ("the baby otter", kahraman "An otter") onu yalnız tam adı gösterir: "The otter hauls the sail cloth" cümlesinde yavru yoktur, uyuyan yavru ilk sahneye fırtınaya konmuştu (358. deneme). */
-const ayniTurden = (yanlar, tarif) => yanlar.find((y) => y.insan === false && /\s/.test(String(y.ad).replace(/^(?:the|an?)\s+/i, "")) && new RegExp(`^(?:an?|the|one)\\s+(?:[\\w-]+,?\\s+){0,6}?${String(y.ad).match(/[\w'-]+$/)?.[0]}\\b`, "i").test(tarif));
+const ayniTurden = (yanlar, tarif) => yanlar.find((y) => y.insan === false && /^[\p{L}\d' -]+$/u.test(String(y.ad)) && /\s/.test(String(y.ad).replace(/^(?:the|an?)\s+/i, "")) && new RegExp(`^(?:an?|the|one)\\s+(?:[\\w-]+,?\\s+){0,6}?${String(y.ad).match(/[\w'-]+$/)?.[0]}\\b`, "i").test(tarif));
 export const kimlerKadrajda = (ham, onu, yanlar, tarif = "") => {
   const es = ayniTurden(yanlar, tarif);
   if (es) {
