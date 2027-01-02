@@ -1628,3 +1628,15 @@ test("bıçak, çekiç ve makas kol boyunda yazılmaz; balta ve değnek boyunu k
   assert.match(yaz("the knife", "an arm-long iron knife with a cracked dark wooden handle"), /a forearm-long iron knife/);
   assert.match(yaz("the heavy steel axe", "a large, arm-long tool with a dark steel blade and a worn handle"), /, arm-long tool/);
 });
+
+test("robot kahraman insan sayılmaz: 'It falls' cümlesine eşyanın tarifi girmez, kolu olan robotun uzandığı bebek kadraja girer (339. deneme)", () => {
+  const ROBOT = "A human-sized dented grey steel robot with a round head and two glowing amber eyes, wearing a worn cobalt blue wool vest, standing on heavy rusted iron feet";
+  const yaz = (karakter) => olc({ ...paket({ karakter }), ikinci: { ad: "the baby", tarif: "a tiny toddler with soft blonde curls, wearing a pale cream cotton romper" }, nesne: { ad: "the metal finger", tarif: "a thick, blunt grey steel finger with a rounded tip and silver scratched edges" }, sahneler: [
+    "It falls heavily onto the wooden floor, metal joints locking. A wide tracking shot shows the whole body, 35mm", "It reaches out toward the baby, its heavy body swaying. The baby wobbles in front of it, eyes wide. A close-up of the face shows the amber eyes dimming, 35mm", "The baby grips the metal finger tightly, pulling the robot forward. Medium wide shot, 35mm",
+  ].map((prompt, i) => ({ yer: "", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt })) }, "mini", "yürümeyi öğrenen robot").sahneler.map((x) => x.prompt);
+  const [bir, iki, uc] = yaz(ROBOT);
+  assert.doesNotMatch(bir, /Key object/);
+  assert.match(iki, /medium wide shot/i);
+  assert.doesNotMatch(iki, /close-up/i);
+  assert.match(uc, /Key object: the metal finger/);
+});
