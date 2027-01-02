@@ -5,7 +5,7 @@
  * (denemeAyari). Günlük para kotası her zaman vardır; video
  * sayısı kotası 0 ise kaç video üretileceğini para belirler: günlük kota, 30 günlük sınır ve bakiyeden hangisi en az yer bırakıyorsa o.
  * Üretimin kendisi /otofabrika ve kuyrukla aynı yoldan geçer: önce kuyruktaki işler biter, eksik kalanın konusunu bot seçer.
- * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti },
+ * Kayıtlar: otopilot (VARSAYILAN'ın alanları + acildi, itibaren), otopilot_gun { gun, verilen, seans, pay, deneme, son, acilamadi, bitti, tarz, cikan, acildi },
  * otopilot_deneme { bas, kapali, gun, acilis, tekrar }: denemelerin başladığı ve kapatıldığı an, o gün açılan pod, yeniden denenen iş.
  * deneme_disi [id]: deneme başlarken kuyrukta bekleyen, deneme podunun görmeyeceği işler (podunIsleri).
  * pod_harcama { bas, son, acik, saat: $/saat, gunler: { "2027-01-04": $ } }: açık podun gerçek süresi (podSaati).
@@ -23,6 +23,7 @@ const PENCERE = 6 * SAAT; // seçilen saatten sonra bu kadar içinde başlayamad
 const ARA_MS = 25 * 60000; // boş GPU yoksa yeniden deneme arası; zamanlayıcı 15 dakikada bir çalışır
 const BOS_ARA_MS = 10 * 60000; // deneme boş kartı her turda arar: A40 az bulunuyor (2 Ocak 2027: bir saat arayla bir "az", bir "yok")
 const EN_COK_DENEME = 4;
+const TELAFI_SURESI = 75 * 60000; // bir videonun podu A40'ta en çok bu kadar açık kalır
 const YEDEK_IS = 2; // aralıksız üretimde pod açıkken sırada bekleyen video: pod arada kapanıp açılmaz, "Durdur" da en çok bunu iptal eder
 const MOLA_BITIS = 8; // gece molası 00:00-08:00
 const EN_COK_SAAT = 6;
@@ -183,13 +184,29 @@ const gunUygun = (ayar, ts) => !ayar.gunler || ayar.gunler.includes(gunNo(ts));
 const an = (saat, ts) => Date.parse(`${gun(ts)}T${saat}:00+03:00`);
 const molada = (ayar, ts) => ayar.mola && ist(ts).getUTCHours() < MOLA_BITIS;
 
+/** Bugün vakti gelen deneme saatleri. Tek seferlik saat, denemelerin başladığı andan önceye düşse de geçerlidir. */
+const gecenSaatler = (ayar, simdi) => [...ayar.saatler.filter((s) => an(s, simdi) >= ayar.itibaren), ...ayar.ek].sort().filter((s) => an(s, simdi) <= simdi);
+
+/**
+ * Kaçan saatin telafisi: A40 az bulunur, bir saat boyunca hiç boşalmayabilir. Videosunu çizen denemenin podu kapanınca, bugün vakti gelen
+ * saatten az pod açılmışsa kaçanın videosu hemen başlar, kendi tarzıyla; adı "18:00+3" olur. Yalnız podu açılan denemenin ardından: senaryosu
+ * yazılamayan ya da kart bulamayan saat kendi kuralıyla durur. Sıradaki saate az kaldıysa beklenir, o saatin videosu kaymasın. Gün dönünce dünün
+ * kaçanı silinir. Günün hakkı, para sınırı ve üç hata kuralı telafide de geçerlidir.
+ */
+function telafili(ayar, seans, bugunku, acilan, simdi) {
+  if (bugunku.seans?.split("+")[0] !== seans.ad) return seans;
+  const gecen = gecenSaatler(ayar, simdi), kacan = gecen.find((s) => !(bugunku.cikan || []).includes(s));
+  const yer = !ayar.saatler.some((s) => an(s, simdi) > simdi && an(s, simdi) - simdi < TELAFI_SURESI);
+  if (bugunku.bitti && bugunku.acildi && acilan < gecen.length && kacan && yer) return { ...seans, ad: `${seans.ad}+${acilan}`, tarz: kacan };
+  return { ...seans, ad: bugunku.seans, tarz: bugunku.tarz };
+}
+
 /** Şu an üretilecek pay: { ad, hedef }. hedef: bu ana kadar bugün verilmiş olması gereken video (kota yoksa sonsuz). Zamanı değilse null. */
 function simdikiSeans(ayar, simdi) {
   if (!gunUygun(ayar, simdi) || (ayar.bitis && simdi >= ayar.bitis)) return null;
   if (ayar.mod === "araliksiz") return molada(ayar, simdi) ? null : { ad: "araliksiz", hedef: ayar.kota || Infinity, pay: 1 };
   if (ayar.deneme) {
-    // Tek seferlik saat denemelerin başladığı andan önceye düşse de geçerlidir. Kaçan saat sonrakine eklenmez: her saat bir video.
-    const ad = [...ayar.saatler.filter((s) => an(s, simdi) >= ayar.itibaren), ...ayar.ek].sort().findLast((s) => an(s, simdi) <= simdi);
+    const ad = gecenSaatler(ayar, simdi).at(-1);
     return ad && simdi < an(ad, simdi) + PENCERE ? { ad, tek: true, pay: 1 } : null;
   }
   const i = ayar.saatler.findLastIndex((s) => an(s, simdi) <= simdi);
@@ -447,9 +464,11 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     await Promise.all([bekleyeniSil(o), sondur(o, { ...ayar, bitis: 0 })]);
     return haber(o, ["📅 Seçtiğin süre doldu, kendimi kapattım. Kendiliğinden pod açılmaz."], [[dugme("✈️ Yeniden Aç", "/otopilot ac", "success")]]);
   }
-  const seans = simdikiSeans(ayar, simdi);
+  let seans = simdikiSeans(ayar, simdi);
   const kayit = await oku(o, "otopilot_gun");
   const bugunku = kayit?.gun === gun(simdi) ? kayit : { gun: gun(simdi), verilen: 0 };
+  if (ayar.deneme && seans && !acikPod) seans = telafili(ayar, seans, bugunku, bugunAcilan(await oku(o, "otopilot_deneme")), simdi);
+  else if (ayar.deneme && seans && bugunku.seans?.startsWith(`${seans.ad}+`)) seans = { ...seans, ad: bugunku.seans, tarz: bugunku.tarz };
   const kalan = (await a.kvGet(env, "otofabrika_mode")) === "on" ? Number(await a.kvGet(env, "otofabrika_kalan", "0")) || 0 : 0;
   const suruyor = seans && kalan && !(bugunku.bitti && bugunku.seans === seans.ad);
   if (ayar.deneme && !acikPod && !suruyor && String(await a.kvGet(env, "otofabrika_takim")).startsWith(DENEME_TAKIMI)) {
@@ -459,12 +478,13 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
     if (ayar.mod === "araliksiz" && kayit?.seans === "araliksiz" && kalan) await bekleyeniSil(o); // mola ya da seçilmeyen gün: sıradakiler beklesin
     return;
   }
-  const d = bugunku.seans === seans.ad ? bugunku : { gun: bugunku.gun, verilen: bugunku.verilen || 0, seans: seans.ad, deneme: 0 };
+  const d = bugunku.seans === seans.ad ? bugunku : { gun: bugunku.gun, verilen: bugunku.verilen || 0, seans: seans.ad, tarz: seans.tarz, cikan: bugunku.cikan, deneme: 0 };
   const kaydet = (ek) => yaz(o, "otopilot_gun", { ...d, ...ek });
   if (d.bitti) return;
   const araliksiz = seans.ad === "araliksiz";
   if (acikPod > 0 && !araliksiz) {
-    if (d.deneme) await kaydet({ bitti: true }); // pod açıldı; açık pod Mert'in başlattığı üretiminse kapanması beklenir
+    const bizim = ayar.deneme && !d.acilamadi; // kart beklerken açılan pod Mert'indir, denemenin videosu çıkmadı
+    if (d.deneme) await kaydet({ bitti: true, ...(bizim && { acildi: true, cikan: [...(d.cikan || []), seans.tarz || seans.ad] }) }); // pod açıldı; açık pod Mert'in başlattığı üretiminse kapanması beklenir
     return;
   }
   if (acikPod > 0 && kalan >= YEDEK_IS) return;
@@ -543,7 +563,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   // Önce kayıt: tur yarıda kalırsa 15 dakika sonra ikinci pod açılmasın.
   const deneme = d.deneme + 1, sonra = { deneme, son: simdi, pay, verilen: d.verilen + pay };
   await kaydet({ ...sonra, acilamadi: false });
-  if (yeni || ayar.deneme) await uretimTakimi(o, ayar.deneme ? `${DENEME_TAKIMI}${DENEME_TARZLARI[Math.max(0, ayar.saatler.indexOf(seans.ad)) % DENEME_TARZLARI.length]}` : ayar.takim);
+  if (yeni || ayar.deneme) await uretimTakimi(o, ayar.deneme ? `${DENEME_TAKIMI}${DENEME_TARZLARI[Math.max(0, ayar.saatler.indexOf(seans.tarz || seans.ad)) % DENEME_TARZLARI.length]}` : ayar.takim);
   await Promise.all([env.CHAT_MEMORY.put("otofabrika_kalan", String(yeni)), env.CHAT_MEMORY.put("otofabrika_mode", yeni ? "on" : "off")]);
   if (ayar.deneme) {
     await yaz(o, DISI, denemeDisi);

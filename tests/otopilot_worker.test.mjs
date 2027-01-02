@@ -451,6 +451,59 @@ test("denemeler: canlıdaki altı saatin altısında da birer video açılır, a
     assert.deepEqual(tarzlar.slice(0, 6), ["duygu", "macera", "tarih", "duygu", "macera", "tarih"].map((t) => `deneme:${t}`));
   }));
 
+test("denemeler: kart bulunamayan saatlerin videosu, kart boşalınca çizilen videonun ardından telafi edilir; günün hakkı ve sıradaki saat korunur", () =>
+  saatle(async (ilerlet) => {
+    const runpod = { hata: { ac: YOK } }, b = kur({ ...CANLI, kv: { otopilot_deneme: { bas: 1 } }, runpod }), tarzlar = [], put = b.env.CHAT_MEMORY.put;
+    b.env.CHAT_MEMORY.put = (k, v, ...x) => (k === "otofabrika_takim" && v && !runpod.hata && tarzlar.push(v.split(":")[1]), put.call(b.env.CHAT_MEMORY, k, v, ...x));
+    const gez = async (bitis) => { // pod açılınca üç tur açık kalır
+      const acilan = [];
+      let kapanis = 0;
+      for (; Date.now() < Date.parse(bitis); ilerlet(15 * DK)) {
+        if (Date.now() >= kapanis) b.pods = [];
+        const once = b.acilan();
+        await b.zaman();
+        if (b.acilan() === once || runpod.hata) continue;
+        acilan.push(new Date(Date.now() + 3 * SAAT).toISOString().slice(11, 16));
+        b.pods = [POD];
+        b.store.set("otofabrika_mode", "off");
+        kapanis = Date.now() + 45 * DK;
+      }
+      return acilan;
+    };
+    ilerlet(15 * DK);
+    await gez("2026-12-30T16:00:00+03:00"); // 09:00 ve 12:00 kartsız geçti, 15:00 arıyor
+    assert.equal(b.json("otopilot_deneme").acilis || 0, 0);
+    delete runpod.hata;
+    // 15:00'inki 16:05'te çıkar; kapandığında 18:00'e 75 dakikadan az kalmıştır, beklenir. 18:00'inkinin ardından kaçan iki saat telafi edilir.
+    assert.deepEqual(await gez("2026-12-31T08:55:00+03:00"), ["16:05", "18:05", "18:50", "19:35", "21:05", "23:05"]);
+    assert.equal(b.json("otopilot_deneme").acilis, 6);
+    assert.deepEqual(tarzlar, ["duygu", "duygu", "macera", "macera", "tarih"]); // 15:00 kart ararken yazılmıştı; 18:00, telafi 09:00 ve 12:00, 21:00, 23:00
+    b.pods = [];
+    ilerlet(15 * DK);
+    await b.zaman(); // ertesi gün 09:10: dünden borç kalmaz
+    assert.equal(b.json("otopilot_gun").seans, "09:00");
+  }));
+
+test("denemeler: telafi yalnız videosunu çizip kapanan podun ardından başlar; okunamayan pod, Mert'in podu ve yazılamayan senaryo saymaz", () =>
+  saatle(async () => {
+    const gun = { gun: "2026-12-30", verilen: 1, seans: "12:00", deneme: 1, son: Date.parse("2026-12-30T12:05:00+03:00"), bitti: true, acildi: true, cikan: ["12:00"] };
+    for (const [ad, { kayit = {}, acilis = 1, saat = "12:50", ...x }, beklenen] of [
+      ["pod kapandı", {}, 1],
+      ["pod hâlâ açık", { pods: [POD] }, 0],
+      ["RunPod okunamadı", { kopuk: true }, 0],
+      ["senaryo yazılamadı", { kayit: { acildi: undefined, cikan: [] } }, 0],
+      ["kaçan saat yok", { kayit: { cikan: ["09:00", "12:00"] }, acilis: 2 }, 0],
+      ["sıradaki saat yakın", { saat: "13:50" }, 0],
+      ["telafi zaten yapıldı", { kayit: { seans: "12:00+1", tarz: "09:00", cikan: ["12:00", "09:00"] }, acilis: 2 }, 0],
+    ]) {
+      const b = kur({ ...CANLI, kv: { otopilot_deneme: { bas: 1, gun: "2026-12-30", acilis }, otopilot_gun: { ...gun, ...kayit } }, pods: x.pods });
+      b.kopuk = x.kopuk;
+      mock.timers.setTime(Date.parse(`2026-12-30T${saat}:00+03:00`));
+      await b.zaman();
+      assert.equal(b.acilan(), beklenen, ad);
+    }
+  }));
+
 test("denemeler: bir videosu uzayan günde de altısı para sınırına takılmaz, uzayan pod sınırı geçince yenisi açılmaz", () =>
   saatle(async () => {
     // Kartın değiştiği gün: üç deneme H100'le (6,8 dolar), 21:00 A40'la çizildi; 23:00 de açılır. Açık unutulan pod 17 saatte 10 dolar eder.
