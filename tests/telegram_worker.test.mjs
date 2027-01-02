@@ -3630,6 +3630,16 @@ test("konu havada demiyorsa ana nesne asılı yazılmaz: köprünün taşı alt�
   assert.match(await kare("the hanging brass lamp", "a small dented brass lamp with a round red glass shade"), /^Key object: the hanging brass lamp, /);
 });
 
+test("örülen sepet yapıldığı sahnede yarım, son sahnede bitmiş tarif edilir (2 Ocak 09:00)", async () => {
+  const p = { ...paket(3), nesne: { ad: "the basket", tarif: "a tiny two-handful woven willow basket, pale brown wood, slightly frayed edges" } };
+  ["It weaves the willow twigs into a tight ring as it forms the small basket.", "It looks up at the dark sky.", "It hangs the basket on the door."].forEach((x, i) => { p.sahneler[i].prompt = `${x} ${p.sahneler[i].prompt}`; });
+  const b = kur({ groq: () => p });
+  await b.dokun("/uret fırtınada sepet ören robot");
+  const kareler = b.kuyruk()[0].sahne_promptlari.map((x) => x.match(/Key object: [^.]*/)?.[0] || "");
+  assert.match(kareler[0], /^Key object: the half-woven basket, tiny, pale brown, only its round base and three low rows woven/);
+  assert.match(kareler[2], /^Key object: the basket, a tiny two-handful woven willow basket/);
+});
+
 test("ana nesnenin tarifi onu anan sahnelere ve ara plana birebir aynı 'Key object' cümlesiyle girer; değişen hâli taşınmaz", async () => {
   const uret = async (nesne, degis = () => {}) => {
     const p = { ...paket(3), nesne };
@@ -4043,7 +4053,7 @@ test("son okuma yalnız kusurlu sözü değiştirir; yeni kusur getiren ya da sa
   const yanit = (yeni) => sozler.map((_, i) => yeni[i] || dokunma);
   const degisen = await oku(() => yanit({ 1: { kusur: "bozuk", yer: "x", yeni: iyi } }));
   assert.deepEqual(degisen.sahneler.map((x) => x.seslendirme), sozler.map((x, i) => (i === 1 ? iyi : x)));
-  assert.match(degisen.ai_izi, /son okuma: 2 bozuk/);
+  assert.match(degisen.ai_izi, /son okuma: 2 bozuk \(yeniden yazıldı, eskisi: /);
   assert.deepEqual(degisen.ham.sahneler.map((x) => x.seslendirme), degisen.sahneler.map((x) => x.seslendirme));
   for (const yeni of [{ 1: { kusur: "yok", yer: "", yeni: iyi } }, { 1: { kusur: "bozuk", yer: "x", yeni: "Kısa." } }, { 1: { kusur: "cevapsiz", yer: "x", yeni: iyi } }])
     assert.deepEqual((await oku(() => yanit(yeni))).sahneler.map((x) => x.seslendirme), sozler);
