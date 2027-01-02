@@ -94,7 +94,7 @@ import { ornekHikaye } from "./ornek.js";
 import { adaysizOrnek, EMIR_ACIK_FINAL, EMIR_ACIK_SON, emirBasamak, emirDenetle, emirEksigi, emirGoruntu, EMIR_FINALI, EMIR_KISI_YER, emirKonusu, emirMetni, EMIR_SONU, emreUydur, eksikKusuru, eksikSozler, istekCoz, istenenSozler, istenenTekSoz, sahneIstegi, sahneleriAyir, sigacakSahne, sozluKonu, sozuKoru } from "./istek.js";
 import { kocDurumu, kocSatiri, kocYenile } from "./koc.js";
 import { ayniDizi, ayniSoz, benzeyen, SOZ_HAFIZASI, tekrarUyarisi } from "./tekrar.js";
-import { agDiskleri, gpuFiyatlari, KART, kartMi, KART_SAAT, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
+import { AG_DISKI, agDiskleri, gpuFiyatlari, KART, kartMi, KART_SAAT, podDurdur, podListesi, podSil, podSurdur, runpodHesap, v2Yetkisi, yeniPodOlustur } from "./runpod.js";
 import { K, tembel, birKez } from "./tembel.js";
 
 // Cloudflare waitUntil yanittan sonra en fazla 30 sn calisir; AI cagrilari bu butcenin altinda kalmali.
@@ -6486,7 +6486,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `⚠️ YENİ POD ONAYI\nKart: H100 (80 GB), saati $${KART_SAAT}\nDisk: mevcut esp5gmxb9r ağ diski\n\nBaşlatılsın mı?`,
+      `⚠️ YENİ POD ONAYI\nKart: H100 (80 GB), saati $${KART_SAAT}\nDisk: mevcut ${AG_DISKI} ağ diski\n\nBaşlatılsın mı?`,
       {
         inline_keyboard: [
           [
@@ -6519,7 +6519,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      "🗑 POD SİL\n(esp5gmxb9r ağ diskine DOKUNULMAZ, sadece pod konteyneri silinir):",
+      `🗑 POD SİL\n(${AG_DISKI} ağ diskine DOKUNULMAZ, sadece pod konteyneri silinir):`,
       { inline_keyboard: rows }
     );
     return;
@@ -6530,7 +6530,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       env.TELEGRAM_BOT_TOKEN,
       chatId,
       messageId,
-      `⚠️ SON ONAY: ${podId} podu kalıcı silinsin mi?\n(esp5gmxb9r ağ diski güvende kalır.)`,
+      `⚠️ SON ONAY: ${podId} podu kalıcı silinsin mi?\n(${AG_DISKI} ağ diski güvende kalır.)`,
       {
         inline_keyboard: [
           [
@@ -6547,7 +6547,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
     const { ok, hata } = await podSil(env, podId);
     const note = !ok
       ? `❌ Silinemedi (${podId}): ${hata}`
-      : `🗑 Pod silindi (${podId}). esp5gmxb9r diski korundu.`;
+      : `🗑 Pod silindi (${podId}). ${AG_DISKI} diski korundu.`;
     await renderPodMenu(env, chatId, messageId, note);
     return;
   }
@@ -6565,7 +6565,7 @@ async function runCommand(cmdText, env, chatId, messageId) {
       lines.push(`• ${p.name}: container ${p.containerDiskInGb || 0} GB | vol ${p.volumeInGb || 0} GB`);
     }
     lines.push("");
-    lines.push("Not: Yeni ağ diski açma; mevcut esp5gmxb9r diskini kullan.");
+    lines.push(`Not: Yeni ağ diski açma; üretim ${AG_DISKI} diskini kullanır.`);
     await tgRender(env.TELEGRAM_BOT_TOKEN, chatId, messageId, lines.join("\n"), {
       inline_keyboard: [
         [
