@@ -2918,3 +2918,24 @@ def test_robotlu_uc_kisilik_sahnede_iki_insan_sayilir():
         assert ("kisi", d.KAC_KISI[2], True) in s
     s = d.sahne_sorulari(f"{ADAM}. {DUNYA}.", "The boy waves. Wide shot.", "the android, a humanoid robot with a smooth white face.", "", "", cocuk)
     assert ("kisi", d.KAC_KISI[2], True) not in s
+
+
+@pytest.mark.parametrize("yer, olay, ikinci, sorulur", [
+    ("a wide mirror on the left", "He wipes the chair with a cloth. Medium wide shot.", "", True),
+    ("a wide mirror on the left", "He strokes the cat. Medium wide shot.", "the cat, a fat orange cat with green eyes", True),
+    ("a wide mirror on the left", "He shaves the old man. Medium wide shot.", "the old man, a man in his seventies, white beard, wearing a grey coat", False),
+    ("a wide mirror on the left", "He shaves a customer. Medium wide shot.", "", False),
+    ("a wide mirror on the left", "He looks into the mirror. Close-up of the face.", "", False),
+    ("a wide window on the left", "He wipes the chair with a cloth. Medium wide shot.", "", False)])
+def test_aynali_odada_yansima_sayilmadan_tek_kisi_sorulur(yer, olay, ikinci, sorulur):
+    """Aynalı odada kişi hiç sayılmıyordu. 15 çizimde (2 Ocak) iki gerçek adam en çok 0,11, aynada yansıyan tek kişi orta ve geniş planda en az 0,59 verdi."""
+    bas = f"A man in his thirties, lean, short brown hair, wearing a teal shirt and beige trousers. A narrow barbershop, {yer}, a red chair on the right."
+    sorular = d.sahne_sorulari(bas, olay, ikinci)
+    assert (("ikiz", d.AYNADA_TEK, True) in sorular) is sorulur and 0.11 < d.ESIK["ikiz"] < 0.59
+    assert not d.onarim_metni(bas, ("ikiz", d.AYNADA_TEK, True), ikinci)          # kişi silinmez, kare başka tohumla yeniden çizilir
+
+
+def test_arac_aynasi_kisi_sorusunu_dusurmez():
+    """"A taxi interior at night, a rearview mirror above" (2 Ocak): avuç kadar cam kimseyi çoğaltmaz."""
+    bas = "A man in his thirties, lean, short brown hair, wearing a teal shirt and beige trousers. A narrow taxi interior at night, a rearview mirror above."
+    assert {"kisi", "el"} <= {x[0] for x in d.sahne_sorulari(bas, "He grips the steering wheel. Medium shot.")}

@@ -477,6 +477,13 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # "A streetlight slides across her face and is gone" (gece otobüsü, 212. tur): direk otobüsün içine çiziliyordu; kayan ışıktır
+    (r"\b(?:A|The)\s+(streetlight|street\s+lamp|headlight|lighthouse)\s+(slides|sweeps|passes|glides|flashes|flickers|moves)\s+(across|over)\s+((?:his|her|their|the)\s+(?:[\w-]+\s+)?[\w-]+)(?:\s+and\s+(?:is|are)\s+gone)?(?=[,.;])", r"The light of a \1 outside \2 \3 \4"),
+    # "The child marches through first with her claws raised" (kaplan davulu, 212. tur): çocuğa pençe çiziliyordu
+    (r"\b([Tt]he\s+(?:little\s+|small\s+)?(?:child|girl|boy|kid|man|woman|toddler)\b[^.;]*?\bwith\s+(?:his|her))\s+claws\s+(?:raised|up|out)\b", r"\1 hands raised like claws"),
+    # "He lifts the razor to his own cheek ... A bead of foam slides down" (berber, 212. tur): köpüksüz kuru yanak çiziliyordu
+    (r"\b(the\s+(?:straight\s+)?razor\s+to\s+his\s+(?:own\s+)?(?:cheek|chin|jaw|throat))\b(?=[,.;])(?![^.]*\bfoam\b)", r"\1 covered in white shaving foam"),
+    (r"\b(shaves\s+(?![^.;]*\bfoam\b)(?:a|one|another)\s+(?:[a-z]+\s+)?(?:line|stripe|path|strip)\b[^.,;]*)(?=[.;])", r"\1 through the white shaving foam on his face"),
     (r"\b([Tt])he\s+(?:steam\s+)?pressure\s+needle\b", r"\1he needle of the pressure gauge"),          # "The pressure needle trembles" (buhar atölyesi, 210. tur): dikiş iğnesi değil göstergenin ibresi
     (r"^(?:Before|Until)\s+(?:(?:he|she|it|they)|(?:the|his|her)\s+(?:[\w-]+\s+){1,2}?)\s*(?:can|could)\s+[^,.;]{2,60},\s+", ""),          # "Before she can scream, his hand closes around her wrist"
     (r",?\s+instead\s+of\s+[a-z]+ing\b[^,.;]{0,60}(?=[,.;])", ""),          # "hands the man a lamp instead of calling the guards" (Timbuktu kütüphanesi, 2 Ocak): çağrılmayan muhafız çizilir

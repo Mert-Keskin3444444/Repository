@@ -1017,6 +1017,8 @@ def test_coban_degnegi_ve_benzetmedeki_cocuk_kisi_sorusunu_dusurmez():
     assert k.benzetmesiz("He covers the open box with both hands as if it were a bird.") == "He covers the open box with both hands."
     assert k.benzetmesiz("He rows as if the devil were behind him, oars bending.") == "He rows, oars bending."
     assert k.benzetmesiz("The fish hangs level as if swimming.") == "The fish hangs level as if swimming."
+    # "her thumb settling into the groove as if it had always been there" (merdane, 211. tur): geçmiş karede görünmez
+    assert k.benzetmesiz("Her thumb settles into the groove as if it had always been there.") == "Her thumb settles into the groove."
     film = cizilir(f"{kiz} Nobody can see the end of the path. She walks on. Wide shot, side view, static. ||| {kiz} She kneels. Wide shot, side view, static.")
     assert "Nobody" not in film and "She walks on." in film
 
@@ -1509,3 +1511,20 @@ def test_basinc_ibresi_dikis_ignesi_degildir():
     """"The pressure needle trembles" (buhar atölyesi, 210. tur)."""
     bas = "A young man of nineteen, slim, wearing a grey wool work shirt and a flat cap. A steam railway workshop, a black locomotive on the left."
     assert "The needle of the pressure gauge trembles" in cizilir(f"{bas} He smiles. Medium shot. ||| {bas} The pressure needle trembles, then climbs. Medium shot.")
+
+
+@pytest.mark.parametrize("olay, olan", [
+    ("A streetlight slides across her face and is gone.", "The light of a streetlight outside slides across her face."),
+    ("The child marches through first with her claws raised.", "The child marches through first with her hands raised like claws."),
+    ("He lifts the razor to his own cheek, and his hand trembles.", "He lifts the razor to his own cheek covered in white shaving foam, and his hand trembles."),
+    ("He shaves one clean line from ear to jaw.", "He shaves one clean line from ear to jaw through the white shaving foam on his face.")])
+def test_kayan_isik_pence_ve_kopuk_cizilebilir_yazilir(olay, olan):
+    """212. tur: sokak lambası otobüsün içine, çocuğa pençe, tıraşta köpüksüz yanak çiziliyordu."""
+    bas = "A man in his seventies, thin, dark brown skin, short white hair, wearing a cream shirt, a charcoal waistcoat and black trousers. An old barbershop, a red leather chair in the middle."
+    metin = cizilir(f"{bas} {olay} Medium shot. ||| {bas} He sits down. Medium shot.")
+    assert olan in metin and cizilir(metin) == metin, metin
+
+
+def test_eli_ele_ip_indiren_kisi_sorusunu_dusurmez():
+    bas = "A woman in her thirties, tall, light brown skin, long dark hair, wearing a mustard yellow shirt, dark green trousers and brown hiking boots. A caravanserai courtyard, a round stone well on the right."
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(bas, "She leans over the rim of the well, lowering the lantern on a rope hand over hand. Medium wide shot, side view.")}
