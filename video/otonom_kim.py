@@ -122,6 +122,13 @@ def tam_adi(bas: str) -> str:
     return f"{m[1]} {ad}" if m and not re.fullmatch(r"old|young|elderly|aged|retired|former|little|small|tall|poor|famous|master|humble|lonely|blind|deaf|mute|skinny|thin|sturdy|stout|tiny|the|and|who|his|her", m[1]) else ad
 
 
+
+def yasli_adi(bas: str) -> str:
+    """"The old sailor salutes the city" (emekli kaptan, çocuk ve makinist, 2 Ocak): yanında başka bir adam varken "the man" kim olduğunu söylemez, yaşlı kahraman "old man"dır."""
+    ad = tam_adi(bas)
+    return f"{m[1].lower()} {ad}" if ad in ("man", "woman") and (m := re.match(r"(?:An?|The)\s+(old|elderly)\s+(?:man|woman)\b", bas)) else ad
+
+
 def _filmi(metin: str) -> tuple[list[list[str]], dict[str, str], set[str]]:
     from otonom_netlik import _YAN_TARIFI, yinelenen
 
@@ -139,6 +146,17 @@ def once_gelen(metin: str) -> str:
     from otonom_kareler import _DISIL, _ERIL, KAMERA, canli_hayvan
 
     sahneler, yanlar, ortak = _filmi(metin)
+    # "He sits against the hut wall ... She licks the last of the oil" (kar leoparı ve taşıyıcı, 2 Ocak): "she" denen hayvanın yanında "he" insandır
+    if len(yanlar) == 1 and canli_hayvan(sahneler[0][0]) and _insan(tarif := next(iter(yanlar.values()))) == 1 and (c_ := adindan_cinsi(tarif)) in ("man", "boy", "woman", "girl"):
+        ad, (o, oteki) = next(iter(yanlar)), ("He", r"she|her") if c_ in ("man", "boy") else ("She", r"he|his|him")
+        olayi = " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak))
+        for c in sahneler if re.search(rf"\b(?:{oteki})\b", olayi, re.I) else ():
+            ilk = next((n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)), None)
+            if ilk is not None and re.match(rf"{o}\s+(?:\w+ly\s+)?[a-z]+s\b", c[ilk]) and not re.search(rf"\b{re.escape(ad)}\b", c[ilk], re.I):
+                c[ilk] = f"{ad[0].upper()}{ad[1:]}{c[ilk][len(o):]}"
+                if not any(f" character: {ad}," in x.lower() for x in c):
+                    c.insert(ilk, f"Second character: {tarif}")
+        return " ||| ".join(" ".join(c) for c in sahneler)
     if len(yanlar) != 2 or any(canli_hayvan(t) or _insan(t) != 1 for t in yanlar.values()) or _insan(sahneler[0][0]) != 1:
         return metin
 
@@ -301,7 +319,7 @@ _LAKAPLAR = (
 _LAKAP_ADI = r"lady|gentleman|friend|fellow|one|guy|companion|neighbou?r|creature|animal|hero|rascal|ball|trio\s+member|thief|bandit|guest|visitor|beast"
 # "The ship of the desert breathes softly against his cheek" (göçebe ve devesi, 2 Ocak)
 _DEYIMLI = ((r"ship\s+of\s+the\s+desert", "camel|dromedary"), (r"king\s+of\s+(?:the\s+)?(?:jungle|beasts|savannah?|animals)", "lion"), (r"king\s+of\s+the\s+(?:skies|sky)", "eagle|hawk|falcon|condor"))
-_ROBOT_ADI = r"(?:ro)?bot|android|droid|automaton|machine"
+_ROBOT_ADI = r"(?:ro)?bot|android|droid|automaton|machine|drone|rover"
 
 
 _BEDENI = (r"trunk|snout|muzzle|paws?|claws?|talons?|beak|tail|wings?|neck|nose|tongue|mouth|ears?|hoof|hooves|horns?|antlers|head|back|flanks?|mane|fins?|tentacles?|jaws|teeth|fangs|eyes?")
@@ -637,7 +655,7 @@ def parcasiyla_anilan(metin: str) -> str:
     bas = sahneler[0][0]
     if len(sahneler) < 2 or not yanlar or cogul(bas) or any(cogul(t) or not a.startswith("the ") for a, t in yanlar.items()):
         return metin
-    herkes = [("", bas, tam_adi(bas) if _insan(bas) else _ad(bas)), *((a, t, a[4:]) for a, t in yanlar.items())]
+    herkes = [("", bas, yasli_adi(bas) if _insan(bas) else _ad(bas)), *((a, t, a[4:]) for a, t in yanlar.items())]
     tarifler = " ".join([t for _, t, _ in herkes] + [x for x in sahneler[0] if x in ortak])
     olayi = " ".join(x for c in sahneler for x in c if _olay_mi(x, ortak))
     insanlar = [y for y in herkes if _insan(y[1]) == 1 and not canli_hayvan(y[1])]
@@ -778,13 +796,21 @@ def cocuk_takmasi(metin: str) -> str:
                 if _olay_mi(x, ortak) and (not a or any(f" character: {a}," in y for y in c)) else x for x in c]
     for c in sahneler:
         for n, x in enumerate(c):
-            if _olay_mi(x, ortak) and (m := re.search(rf"\b(the)\s+(?:little|small|tiny|young)\s+({_KUCUK_KISI})\b(?!['’-]|\s+(?:statue|figure|doll|toy|boat|book)\b)", x, re.I)) and not re.search(
+            if _olay_mi(x, ortak) and (m := re.search(rf"\b(the)\s+(?:little|small|tiny|young|smallest|littlest|tiniest|youngest)\s+({_KUCUK_KISI})\b(?!['’-]|\s+(?:statue|figure|doll|toy|boat|book)\b)", x, re.I)) and not re.search(
                     rf"\b{m[2]}s?\b", tarifler, re.I) and not re.search(rf"\b(?:an?|another|two)\s+(?:[\w-]+\s+)?{m[2]}s?\b", olayi, re.I):
                 c[n] = f"{x[:m.start()]}{m[1]} {ad}{x[m.end():]}"
                 var = [y for y in c if re.match(r"(?:Second|Third)\s+character:", y)]
                 if a and len(var) < 2 and not any(f" character: {a}," in y for y in var):
                     c.insert(next(j for j, y in enumerate(c) if _olay_mi(y, ortak)), f"{'Third' if var else 'Second'} character: {t}")
                 break
+    # "A camel driver's boy stumbles out of the dust" (Selçuklu yolu), "a child slides across the floor in his socks" (feribotun garsonu, 2 Ocak): sahneye tarifiyle gelen çocuktur, yabancı sanılıp kişi ve el soruları düşüyordu
+    for c in sahneler if a and ad in ("boy", "girl") else ():
+        if any(f" character: {a}," in y for y in c) and not any(_olay_mi(y, ortak) and re.search(rf"\bthe\s+(?:[a-z]+\s+)?{ad}\b|\b(?:children|kids|boys|girls)\b", y, re.I) for y in c):
+            for n, x in enumerate(c):
+                if _olay_mi(x, ortak) and (m := re.search(rf"\b(an?)\s+(?:(?:small|little|young|tiny)\s+)?(?:child|kid|(?:[a-z]+\s+)?(?!(?:child|boy|girl|doll|soldier)\b)[a-z]+['’]s\s+{ad}|{ad})\b(?!['’-]|\s+(?:of|from|in\s+the\s+(?:photo|picture)))", x, re.I)) and not re.search(
+                        r"\b(?:like|as)\s+$", x[:m.start()], re.I):
+                    c[n] = f"{x[:m.start()]}{'The' if m[1][0] == 'A' else 'the'} {ad}{x[m.end():]}"
+                    break
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
@@ -838,6 +864,11 @@ def sahnede_kalan(metin: str) -> str:
             return uyan[0] if len(uyan) == 1 else None
         # "The apprentice covers his head" (yirmi ikisindeki yeğen), "The master lowers the stick" (fırıncı ve on altısındaki köle, 1 Ocak): aralarında on iki yaş olan iki kişinin genci ya da yaşlısıdır
         if re.fullmatch(_CIRAK_SOZU, ad) or re.fullmatch(_USTA_SOZU, ad):
+            # "The master stares at it, then at him" (tersanedeki çocuk, gemi ustası ve elçi, 2 Ocak): üç kişiden zanaatı olan büyük ustadır
+            zanaatkar = [y for y in kisiler if re.search(r"(?:wright|smith|maker|mason|carver|weaver|potter|carpenter|tailor|baker|sculptor|painter|cobbler|builder|binder|blower|miller)$", y[2], re.I)]
+            if re.fullmatch(_USTA_SOZU, ad) and len(kisiler) == 3 and len(zanaatkar) == 1 and _yasi_kac(zanaatkar[0][1]) >= 30 and any(_yasi_kac(y[1]) <= 19 for y in kisiler) and not re.search(
+                    rf"\bthe\s+(?:[\w-]+\s+)?{re.escape(zanaatkar[0][2])}\b", x, re.I):
+                return zanaatkar[0]
             sirali = sorted(kisiler, key=lambda y: _yasi_kac(y[1]))
             if len(kisiler) != 2 or _yasi_kac(sirali[1][1]) - _yasi_kac(sirali[0][1]) < 12:
                 return None
