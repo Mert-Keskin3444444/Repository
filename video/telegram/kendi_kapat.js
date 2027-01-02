@@ -14,6 +14,7 @@ export const NEDEN = {
   eylem: "The picture did not show the action as written. The sentence packs several moves together, or names a move that a photograph cannot show.",
   nesne: "The object of the scene could not be seen in the picture. Name it with its plain everyday name, say that it is large and in front, and where exactly it is.",
   cift: "The object appeared twice. Name it only once.",
+  ikiz: "The same animal or person was drawn twice, because the event talks about it in more than one place. Leave out what its ears, tail or legs do, its shadow and its reflection.",
   kisi: "Extra people appeared. Name only the people that are already in the event, and use the word \"alone\" when there is one person.",
   sizma: "Something worn by the main character looked as if the other one were wearing it, because the two are pressed together. Show each of them clearly, with as little touching as the narration allows, and never mention that worn thing.",
   el: EL, kol: EL, ayak: EL, bacak: EL, uzuv: EL,
@@ -48,11 +49,21 @@ export function olayKusuru(yeni, { olay, kisiler = [], nesne = "", kusur = "", s
   if (esya && (kusur === "nesne" || kusur === "cift" || kelimeler(olay).includes(esya)) && !kelimeler(yeni).includes(esya)) return "eşya";
   // Ötekine geçen giysi yeni olayda anılırsa denetçi onu bir daha sormaz: "Can you see the teal scarf on the grandson?" -> scarf
   if (kusur === "sizma" && kelimeler(yeni).includes(kelimeler(soru.match(/\bsee the (.+?) (?:on the|in this) /)?.[1] || "").at(-1))) return "giysi";
+  // İki kez çizilen hayvan yeni olayda en çok bir kez anılır: "the dog lies across his shoulders ..., the dog's ears perk up" yine iki köpek çizdirirdi
+  const ikiz = ikizAdi(kusur, soru);
+  if (ikiz && gecisi(yeni, ikiz) > 1) return "ikiz";
   if (HAL.some((x) => x.test(olay) && !x.test(yeni))) return "hâl";
   return kelimeler(yeni).join(" ") === kelimeler(olay).join(" ") ? "aynı" : "";
 }
 
+// İki kez çizilen hayvanın sorudaki adı: "Can you see more than one dog in this image?" -> dog. Kişi sorusunda ad yoktur.
+const ikizAdi = (kusur, soru) => (kusur === "ikiz" && kelimeler(soru.match(/\bmore than one (.+?) in this /)?.[1] || "").at(-1)?.replace(/s$/, "")) || "";
+const gecisi = (x, ad) => kelimeler(x).filter((k) => k.replace(/(?:['’]s|s['’]?)$/, "") === ad).length;
+
 export function kapatmaIstegi({ kusur, soru, olay, soz, kahraman, kisiler, nesne, yer }) {
+  const ikiz = ikizAdi(kusur, soru), ikizinYeri = ikiz && olay.split(/(?<=[.!?])\s+/).find((x) => gecisi(x, ikiz));
+  // olayKusuru'nun aradığı adlar: söylenmeyince küçük model üç kişiden birini ya da eşyayı unutuyordu
+  const anilan = [...new Set([...kisiler.map((x) => x.split(",")[0]), nesne.split(/[,.]/)[0]].map((x) => kelimeler(x).at(-1)).filter((x) => x && kelimeler(olay).includes(x)))];
   return [
     "One shot of a short live-action style film was drawn four times and the checker rejected it every time.",
     `Main character: ${kahraman}`,
@@ -67,6 +78,8 @@ export function kapatmaIstegi({ kusur, soru, olay, soz, kahraman, kisiler, nesne
     "- ONE simple whole-body action, caught in the middle of doing it, in the present tense. Pick the one move that carries the narration and drop the rest.",
     `- The same story moment: the same people, called by the same words as now, the same object${nesne ? ` ("${nesne.split(/[,.]/)[0].trim()}", by exactly this name)` : ""}, the same place, the same result. Whatever is already broken, open, wet, lit or lying stays so and is said so.`,
     "- Say where the character is and what the character touches or looks at, with plain concrete words.",
+    anilan.length ? `- Each of these words must be in it: ${anilan.join(", ")}.` : null,
+    ikizinYeri ? `- Write the word "${ikiz}" exactly once. The ${ikiz} stays where it is now: "${ikizinYeri}"` : null,
     "- Leave out smoke, dust, light, weather, sounds, feelings, body tension, comparisons, camera words, clothes and everything that is absent.",
     `- One sentence, two at most, 10 to 30 words in total, starting with the same word as now ("${olay.split(/\s/)[0]}").`,
     'JSON: {"olay": "..."}',

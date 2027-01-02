@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import worker from "../video/telegram/cloudflare_worker.js";
 import { dersleriYenile, nottanKusur } from "../video/telegram/inceleme.js";
-import { NEDEN, olayKusuru } from "../video/telegram/kendi_kapat.js";
+import { NEDEN, kapatmaIstegi, olayKusuru } from "../video/telegram/kendi_kapat.js";
 import { kendiRaporu, raporSatirlari } from "../video/telegram/kendi_rapor.js";
 
 const oku = (ad) => readFileSync(new URL(`../video/${ad}`, import.meta.url), "utf8");
@@ -81,6 +81,28 @@ test("tarif hikâyeyi değiştiremez", () => {
   assert.equal(bak("He holds the grandson in his arms, his teal scarf around his neck.", kucak), "giysi");
   assert.equal(bak("He stands beside the white goat.", kucak), "kişi");
   assert.equal(bak("The camels walk in a line across the sand.", { olay: "The camels run and jump and roll in the sand.", kisiler: [] }), "");
+});
+
+test("iki kez çizilen hayvan yeni olayda bir kez anılır (edlce93w, 2 Ocak)", async () => {
+  const sahne = {
+    ...SAHNE, kusur: "ikiz", soru: "Can you see more than one dog in this image?", kisiler: ["the mother, a 70-year-old woman", "the dog, a golden Labrador Retriever"], nesne: "the leash, a white nylon leash.",
+    olay: "He pauses midway while his mother watches from the street edge, hand reaching toward the leash. The dog lies across his shoulders, behind the neck. The leash trembles, the dog’s ears perk up.",
+  };
+  const iki = "He holds the leash with the dog lying across his shoulders as his mother watches, the dog's ears up.", bir = "He stands on the slope with the dog lying across his shoulders, the leash in his hand, as his mother watches.";
+  assert.equal(olayKusuru(iki, sahne), "ikiz");
+  assert.equal(olayKusuru(bir.replace("the dog", "two dogs").replace("as his mother", "and the dog, as his mother"), sahne), "ikiz");
+  assert.equal(olayKusuru(bir, sahne), "");
+  assert.equal(olayKusuru(iki, { ...sahne, kusur: "eylem" }), ""); // başka kusurda köpeğin kulağı anılabilir
+  const b = kur((n) => (n === 1 ? iki : bir));
+  assert.equal((await (await b.gonder("/kuyruk_api/sahne", sahne)).json()).olay, bir);
+  assert.equal(b.giden.length, 2);
+  // Hangi adların kalacağı ve hayvanın nerede olduğu istekte yazar: yazmazken yerel modelin dört tarifinden üçü köpeği ya da anneyi unuttu
+  const istek = b.giden[0].messages.at(-1).content;
+  for (const x of ["Each of these words must be in it: mother, dog, leash.", 'Write the word "dog" exactly once. The dog stays where it is now: "The dog lies across his shoulders, behind the neck."']) assert.ok(istek.includes(x), x);
+  assert.ok(!kapatmaIstegi({ ...sahne, kusur: "eylem" }).includes("exactly once"));
+  assert.ok(!kapatmaIstegi({ ...SAHNE, nesne: "" }).includes("must be in it")); // torun eski olayda yoktu
+  // Kişi sayısı sorulduğunda sorunun içinde hayvan adı yoktur
+  assert.equal(olayKusuru("She stands facing the wide mirror with one palm on the table.", { olay: "She leans toward the mirror and turns.", kusur: "ikiz", soru: "Is there exactly one person in the room, not counting reflections in the mirror?" }), "");
 });
 
 test("çekim sözü hikâyenin kendi eşyasıysa alınır, sadeleşmesi gereken söz eskisinde geçse de alınmaz", () => {
