@@ -795,8 +795,8 @@ const kusurYuku = (paket) => paket.kusurlar.reduce((t, k) => t + ([SIRALI, TARIF
 // ve aynı birimi kullanan fotoğraf okuma ile sesli komut yedeğine de pay kalır.
 const HAZIR_GUNLUK_DENEME = 2; // günde altı deneme (2 Ocak, Mert) + 4 yazım 220.000 token ediyordu: 120b biterse yazım zayıf modele düşer; havuz boşsa yazar aynı özenle yazar
 // Havuz dolunca günlük hak kullanılmadan siliniyordu (26-28 Aralık: üç gün tek deneme yok, havuzda aynı üç senaryo). Dolu havuza da aday
-// yazılır; gün içinde Rastgele'ye basılırsa boşalan yere iki deneme kalır, o da basılmadıysa hak silinmeden önce adaya harcanır.
-const HAZIR_YENILEME = 2;
+// yazılır; gün içinde Rastgele'ye basılırsa boşalan yere bir deneme kalır, o da basılmadıysa hak silinmeden önce adaya harcanır.
+const HAZIR_YENILEME = 1;
 const HAZIR_ARTAN_SAAT = 21; // UTC, hak 00:00'da yenilenir
 const HAZIR_OMUR_MS = 7 * GUN_MS;
 // Eski senaryoyu yeni kurallardan geçirmek, yeni açılan botta bir saniyeyi aşan işlemci ister: bunu yalnız yazar ve zamanlayıcı yapar. Yetkili /saglik da
@@ -2770,7 +2770,7 @@ const OLAYIN_YERI = tembel(() => new RegExp(`^Elsewhere, on the (?:(?:street in 
 // "Inside the dim hallway of a stone house", kare "The baby sleeps soundly beside her ... open on the table" (340. deneme): bebeğin başındaki anne, final diye gecelikle şehir meydanına taşınıyordu.
 const EV_ICI = K.i`\b(?:house|home|apartment|flat|cottage|cabin|hut|farmhouse|mansion|bedroom|kitchen|nursery|living\s+room|hallway)\b`, EVDE_OLAN = K.i`\b(?:table|nightgown|nightshirt|pyjamas|pajamas|bathrobe)\b|\b(?:baby|infant|toddler|newborn)\b[^.!?]*\b(?:sleep\w*|asleep)\b`;
 // "Inside the dark debris-filled void, in daylight", "Inside the grand stone castle hall, in daylight ... Fine dust motes dance in the torchlight" (369, 364. denemeler): enkazın altına ve meşaleyle aydınlanan salona gün ışığı yazılmaz.
-const gunGormez = (yer, sahne) => /^Inside\b/.test(yer) && !/\bwindow|\bpanes?\b/i.test(`${yer} ${sahne}`) && (/\b(?:dark\b[^,]*\b(?:void|caves?|cavern|tunnel|cellar|basement|shaft|rubble|hold|crawlspace|pit|mine|sewer|closet|wardrobe|chamber|crypt|tomb|dungeon)|pitch[- ]black|unlit|lightless|torchlit|candlelit|lamplit|underground|buried)\b/i.test(yer) || /\b(?:torch(?:es|light)?|candle(?:s|light)?|lanterns?|lamplight|pitch[- ]black)\b/i.test(sahne));
+const gunGormez = (yer, sahne) => /^Inside\b/.test(yer) && !/\bwindow|\bpanes?\b/i.test(`${yer} ${sahne}`) && (/\b(?:dark\b[^,]*\b(?:void|caves?|cavern|tunnel|cellar|basement|shaft|rubble|hold|crawlspace|pit|mine|sewer|closet|wardrobe|chamber|crypt|tomb|dungeon)|pitch[- ]black|unlit|lightless|torchlit|candlelit|lamplit|underground|buried)\b/i.test(yer) || /\b(?:torchlight|candlelight|lamplight|lantern\s+light|pitch[- ]black|light\s+(?:from|of)\s+(?:an?|the)\s+(?:\w+\s+)?(?:torch|candle|lantern))\b/i.test(sahne));
 function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
   if (hepAyniYer(sahneler, dunya)) return { yerler: sahneler.map(() => ""), anaYok: false };
   // Dünya tarifi yazılmayınca vakit de düşer, pencereler gece yerine bembeyaz çıkabilir.

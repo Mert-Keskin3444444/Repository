@@ -118,6 +118,7 @@ test("eksik kalan yeniden denenir, var olan yinelenmez; üçüncüde bırakılı
   const b = kur({ kv: { ceviri_sira: [{ id: VID, deneme: 0 }], ceviri_tanitim: "1" }, cevrili: Object.fromEntries(DILLER.map((d) => [d, { title: d }])) });
   b.yukleme = "quota";
   for (const kalan of [1, 1, 0]) {
+    b.store.delete("ceviri_birim"); // günlük hak iki videoya yeter: üçüncü deneme ertesi günün hakkıyla yapılır
     await b.tur();
     assert.equal(b.json("ceviri_sira").length, kalan);
     const n = b.istek.length;
