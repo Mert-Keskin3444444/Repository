@@ -1041,7 +1041,7 @@ def test_parcasi_ya_da_isi_baskasininsa_soz_kalir(bas, yanlar, ilk, olay):
 def test_filmin_tek_kopegi_cinsiyle_de_anilir():
     """Gaydacının çoban köpeği (1 Ocak): "The collie chases it" cümlesinde köpek kendini kovalıyordu, kovalanan faredir."""
     son = _botta(GAYDACI, [COBAN_KOPEGI], "The sheepdog covers its ears.", "A mouse jumps out. The collie chases it around the stone.")
-    assert "The dog chases it around the stone." in son[1] and "one blue eye" in son[1]
+    assert "The sheepdog chases it around the stone." in son[1] and "one blue eye" in son[1]
     assert "the collie dog" in _botta(GAYDACI, [COBAN_KOPEGI], "The sheepdog covers its ears. A collie barks.", "He waves at the collie.")[1]
 
 
@@ -1345,7 +1345,7 @@ ITFAIYECI_ESI = "the wife, a tall woman of thirty with a big pregnant belly and 
     (POMPEI_KOLESI, [DEGIRMEN_ESEGI, POMPEI_FIRINCISI], "The donkey walks around the mill. The baker counts coins.", "The donkey waits. The ringed hand pats the white nose.", "The baker's ringed hand pats the white nose.", POMPEI_FIRINCISI),
     (FENERCI_IKIZ, [IKIZ_KARDES], "The twin brother reads the logbook.", "The bespectacled twin lights a candle.", "The twin brother lights a candle.", IKIZ_KARDES),
     (FENERCI_IKIZ, [IKIZ_KARDES], "The twin brother reads the logbook.", "The siblings slide down the wall.", "The girl and the twin brother slide down the wall.", IKIZ_KARDES),
-    (KARTALCI_DULU, [BOZKIR_KARTALI, KARTALCI_YEGENI], "The eagle shifts on the perch. The nephew stamps his feet.", "The young hunter pulls off the red hood. The eagle strikes with its wing.", "The nephew pulls off the red hood.", KARTALCI_YEGENI),
+    (KARTALCI_DULU, [BOZKIR_KARTALI, KARTALCI_YEGENI], "The eagle shifts on the perch. The nephew stamps his feet.", "The young hunter pulls off the red hood. The eagle strikes with its wing.", "The nephew pulls off the eagle's red hood.", KARTALCI_YEGENI),
     (KARTALCI_DULU, [BOZKIR_KARTALI, KARTALCI_YEGENI], "The eagle shifts on the perch. The nephew stamps his feet.", "The golden hunter circles high above the tent. The apprentice covers his head.", "The eagle circles high above the tent. The nephew covers his head.", BOZKIR_KARTALI),
     (KARTALCI_DULU, [BOZKIR_KARTALI, KARTALCI_YEGENI], "The eagle shifts on the perch. The nephew stamps his feet.", "The nephew waits. The winged queen folds her wings.", "The eagle folds her wings.", BOZKIR_KARTALI),
     (VIKING_USTA, [VIKING_KIZI, GEMI_KUZGUNU], "The daughter waves her wooden sword. The raven hops along the rail.", "The raven waits. His child slides down into his arms.", "The daughter slides down into his arms.", VIKING_KIZI),

@@ -27,7 +27,7 @@ _SIFAT_IZI = [(re.compile(rf"(?:{a})", re.I), re.compile(rf"\b(?:{b})\b", re.I))
     (r"freckled", r"freckle[sd]"),
     (r"tattooed", r"tattoo\w*"), (r"hooded", r"hood|hoodie"), (r"uniformed", r"uniform"), (r"veiled", r"veil"), (r"crowned", r"crown|diadem|tiara|"
                                                             r"coronet"), (r"masked", r"mask"), (r"turbaned", r"turban"), (r"bespectacled", r"glasses|spectacles"),
-    (r"scarred", r"scar(?:red|s)?"), (r"braided", r"braid(?:s|ed)?|cornrows|plaits?"), (r"ponytailed", r"ponytail"), (r"pigtailed", r"pigtails"), (r"curly", r"curls|curly"),
+    (r"armou?red", r"armou?r|breastplate|chain\s?mail|cuirass"), (r"helmeted", r"helmet"), (r"cloaked|caped", r"cloak|cape"), (r"robed", r"robes?"), (r"scarred", r"scar(?:red|s)?"), (r"braided", r"braid(?:s|ed)?|cornrows|plaits?"), (r"ponytailed", r"ponytail"), (r"pigtailed", r"pigtails"), (r"curly", r"curls|curly"),
     (r"toothless|gap-toothed", r"toothless|missing\s+(?:[\w-]+\s+)?(?:tooth|teeth)|gap(?:-toothed|\s+(?:between|in)\s+\w+(?:\s+front)?\s+teeth)"), (r"barefoot", r"bare(?:foot|\s+feet)|no\s+shoes"),
     (r"wounded|injured|hurt|bandaged|bleeding", r"bandaged?|bandages|cut|wound(?:ed)?|injured|burned|burnt|frostbitten|sling|cast|bleeding|bruised?|broken\s+(?:arm|leg|wrist|rib)|(?:crooked|splinted|limp\w*)\s+leg|splint|limp"),
     (r"wet|soaked|soaking|drenched|dripping", r"wet|soaked|drenched|dripping"), (r"mute|silent|speechless|voiceless|deaf", r"mute|deaf|silent|speechless"),
@@ -175,6 +175,13 @@ def kadraji_say(metin: str) -> str:
         bilinen = {*re.findall(r"[a-z]+", " ".join([bas, *burada]).lower())}
         olay = _es_adiyla(f"{bas} {olay}", burada[0].split(": ", 1)[1])[len(bas) + 1:] if len(burada) == 1 else olay          # "The soldier stops": general
         if len(burada) != 1 or _baskasi(bas, olay, " ".join(burada)) or (_HAYVAN_ADI & {*re.findall(r"[a-z]+", olay.lower())}) - bilinen:
+            continue
+        # "The boy looks from one grown-up to the other ... all three of them whole in the frame" (doktor, baba ve oğlu, 2 Ocak): filmde tam üç kişi varsa eksik olan, o sahnede anılmayan üçüncüdür.
+        # Kadraj cümlesi bütün sahnelerde aynıysa bir şey söylemez; giden ya da yalnız kalan varsa da eklenmez
+        uclu = [x for x in c if KAMERA.search(x) and re.search(r"\b(?:all|the)\s+three(?:\s+of\s+them)?\s+(?:\w+\s+)?(?:whole\s+)?in\s+(?:the\s+)?(?:frame|shot|view)\b", x, re.I)]
+        kalan = [a for a in yanlar if not burada[0].split(": ", 1)[1].lower().startswith(f"{a},")]
+        if uclu and len(yanlar) == 2 and len(kalan) == 1 and uclu[0] not in ortak and not re.search(r"\b(?:alone|gone|left|leaves|away|disappear\w*|vanish\w*|without|misses|remembers|(?:nobody|no\s+one)\s+(?:is|comes|answers|waits|stands|sits|remains)|empty|dead|died|grave|photo\w*)\b", olay, re.I):
+            c.insert(c.index(burada[0]) + 1, f"Third character: {yanlar[kalan[0]]}")
             continue
         c[:] = [re.sub(r"\b(?:all|the)\s+three(?:\s+of\s+them)?(?=\s+(?:\w+\s+)?(?:whole\s+)?in\s+(?:the\s+)?(?:frame|shot|view)\b)", "both of them", x, flags=re.I) if KAMERA.search(x) else x for x in c]
     return " ||| ".join(" ".join(c) for c in sahneler)
@@ -476,7 +483,7 @@ def lakabiyla(metin: str) -> str:
 
 
 # sıfatı tarifinde yazan ama adı filmde geçmeyen kişi sözü: "the white-turbaned man", "the plump official", "the torn-eared one"
-_SIFATLI = (r"(?P<sifat>[a-z]+-[a-z]+ed|plump|fat|stout|burly|chubby|slim|skinny|thin|lanky|gaunt|tall|pale|wrinkled|bearded|mo?ustached|bald|freckled|tattooed|veiled|turbaned|hooded|masked|crowned|scarred|"
+_SIFATLI = (r"(?P<sifat>[a-z]+-[a-z]+ed|plump|fat|stout|burly|chubby|slim|skinny|thin|lanky|gaunt|tall|pale|wrinkled|bearded|mo?ustached|bald|freckled|tattooed|veiled|turbaned|hooded|masked|crowned|scarred|armou?red|helmeted|cloaked|caped|robed|uniformed|"
             r"pigtailed|ponytailed|bespectacled|braided|tiny|huge|sturdy|frail|"
             r"barefoot|bent|stooped|hunched|limping|blonde?|toothless|one-eyed|one-armed|one-legged|ginger|spotted|striped|speckled|shaggy|woolly|furry|feathered)")
 TUYLU = ("ginger", "spotted", "striped", "speckled", "shaggy", "woolly", "furry", "feathered", "limping", "fat", "skinny", "bent", "plump")
@@ -606,6 +613,7 @@ def sifatiyla(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_HAYVAN_TAKIMI = r"hood|saddle|bridle|harness|collar|leash|halter|muzzle|reins|bell"
 _BEDEN_PARCASI = r"eyebrows|mo?ustache|beard|whiskers|braids?|ponytail|curls|hair|cheeks|ears|nose|turban"
 _KANAT_PARCASI = r"wings?|tail|beak|paws?|claws|snout|muzzle|horns?|mane|feathers|talons|hooves"
 _USTA_ISI = r"chef|cook|smith|blacksmith|potter|painter|weaver|carpenter|tailor|baker|builder|craftsman|artist|teacher|calligrapher|swordsmith|glassblower|jeweler|goldsmith|shoemaker|cobbler|sculptor|carver|mason|fisherman|archer|barber"
@@ -633,10 +641,26 @@ def parcasiyla_anilan(metin: str) -> str:
     def kimin(x: str) -> tuple[str, str] | None:
         """(yan kişinin anahtarı, yeni cümle)"""
         # "The tasseled ears turn toward him" (kulağı püsküllü lama, 1 Ocak)
+        # "The crown lies in the flour. His Majesty is asleep with his head on the dough" (şato mutfağındaki çocuk kral, 2 Ocak)
+        if (m := re.search(r"\b(?:His|Her)\s+(?:(?:Royal|Little|Small|Tiny|Imperial)\s+)?(?:Majesty|Highness|Excellency|Grace|Lordship|Ladyship)\b(?!['’])", x)) and len(uyan := [y for y in insanlar if y[2] and re.search(
+                r"\b(?:king|queen|prince|princess|sultan|sultana|emperor|empress|pharaoh|shah|khan|tsar|duke|duchess|lord|countess|governor)\b", y[1].split("wearing")[0], re.I)]) == 1:
+            return uyan[0][0], f"{x[:m.start()]}{'The' if not m.start() else 'the'} {uyan[0][2]}{x[m.end():]}"
+        # "One rope begins to swing. Then the beard moves" (durgun denizdeki kaptan, 2 Ocak)
+        if (m := re.match(r"(?:(?:Then|And|Now|Even|Only),?\s+)?(the)\s+(beard|mo?ustache)\b(?=\s+(?:\w+ly\s+)?[a-z]+s\b)", x, re.I)) and len(uyan := [y for y in insanlar if y[2] and re.search(rf"\b{m[2]}\b", y[1], re.I)]) == 1:
+            return uyan[0][0], f"{x[:m.end(1)]} {uyan[0][2]}'s {x[m.start(2):]}"
+        # "A gloved hand holds out a coin from the train window" (gazeteci çocuk ve hanımefendi, 2 Ocak)
+        if (m := re.match(r"An?\s+(?:(gloved)|(tattooed)|(bandaged)|(ringed))\s+hand\b(?=\s+(?:\w+ly\s+)?[a-z]+s\b)", x)) and len(uyan := [y for y in insanlar if y[2] and re.search(
+                next(z for z, y_ in zip((r"gloves?", r"tattoo\w*", r"bandaged?|bandages", r"rings?(?!\s+of)"), m.groups()) if y_), y[1], re.I)]) == 1 and uyan[0][0]:
+            return uyan[0][0], f"The {uyan[0][2]}'s {x[2:].lstrip()}"
         if (m := re.match(r"The\s+(?:(tassel(?:l)?ed)|(ringed)|(tattooed)|(bandaged)|(gloved))\s+(ears?|hands?|fingers?|arms?|neck|horns?|paws?)\b(?=\s+(?:\w+ly\s+)?(?!of\b)[a-z]+)", x, re.I)):
             kok = next(z for z, y in zip((r"tassels?", r"rings?(?!\s+of)", r"tattoo\w*", r"bandaged?|bandages", r"gloves?"), m.groups()) if y)
             uyan = [y for y in herkes if re.search(rf"\b(?:{kok})\b", y[1], re.I) and (not canli_hayvan(y[1]) or re.match(r"ear|neck|horn|paw", m[6]))]
             return (uyan[0][0], f"The {uyan[0][2]}'s {m[0][4:]}{x[m.end():]}") if len(uyan) == 1 and uyan[0][2] else None
+        # "She takes off the leather hood and turns the boy's hand palm up" (kartalcı kadın, 2 Ocak): başlık kartalındır, kartal karede yoktu
+        if m := re.search(rf"\b(?:takes\s+off|removes|unbuckles|unties|loosens|tightens|pulls\s+off|slips\s+off|lifts\s+off|unhooks)\s+(the)\s+(?=(?:[a-z]+\s+)?({_HAYVAN_TAKIMI})\b(?!['’]))", x, re.I):
+            uyan = [y for y in herkes if re.search(rf"\b{m[2]}\b", y[1], re.I)]
+            if len(uyan) == 1 and uyan[0][2] and canli_hayvan(uyan[0][1]):
+                return uyan[0][0], f"{x[:m.start(1)]}the {uyan[0][2]}'s {x[m.end():]}"
         if m := re.match(rf"The\s+([a-z]+)\s+({_BEDEN_PARCASI}|{_KANAT_PARCASI})\b(?=\s+(?:\w+ly\s+)?(?!of\b)[a-z]+)", x):
             uyan = [y for y in herkes if re.search(rf"\b{m[1]}\s+(?:[\w-]+\s+)?{m[2]}\b", y[1].split("wearing")[0], re.I)]
             if not uyan and re.fullmatch(_KANAT_PARCASI, m[2]):          # "a large black raven": kanadı da karadır
@@ -812,7 +836,7 @@ def sahnede_kalan(metin: str) -> str:
             y, genc = (sirali[0], True) if re.fullmatch(_CIRAK_SOZU, ad) else (sirali[1], False)
             uygun = _yasi_kac(y[1]) <= 35 if genc else _yasi_kac(y[1]) >= 30 and not re.fullmatch(_MESLEKSIZ, y[2].split()[-1], re.I)
             return y if uygun and not (ad == "mistress" and cinsi(y[1]) == "E") and not re.search(rf"\bthe\s+(?:[\w-]+\s+)?{re.escape(y[2])}\b", x, re.I) else None
-        if kisi and not {*sifat} - {"old", "young", "elderly", "aged", "little", "small", "tiny", "big", "tall", "short", "thin", "sick", "sleeping", "poor", "other"}:
+        if kisi and not {*sifat} - {"old", "young", "older", "younger", "elder", "elderly", "aged", "little", "small", "tiny", "big", "tall", "short", "thin", "sick", "sleeping", "poor", "other"}:
             return None          # "the old man", "the woman": denetçi bunları zaten tanır
         g = "E" if re.fullmatch(r"man|boy|newsboy|schoolboy|mailman|lad|fellow|\w+sman|workman|repairman|handyman", ad) else "D" if re.fullmatch(r"woman|girl|schoolgirl|craftswoman", ad) else ""
         # "The islander slaps her knee", "The muddy scientist slides down the slope on her back"
