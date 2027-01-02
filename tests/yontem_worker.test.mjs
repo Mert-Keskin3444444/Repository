@@ -1865,3 +1865,16 @@ test("79. paket: tam cümleyle yazılan konu genel satıra değil kendi satırı
   for (const [konu, yok] of [["Yaralı askeri taşıyan at", /^Yaralı at/], ["Görmeyen koşucu ilk kez tek başına koşuyor", /^Sevinç yüzden/], ["Atı yaralanan kovboy", /^At dörtnalda/]]) assert.doesNotMatch(yontemBilgisi(konu), yok, konu);
   for (const [konu, yok] of [["silah ateşini düşüren asker", /^Hasta çocuk/], ["uçağı kaçıran hırsız", /^Kişi bavulunu/], ["hastanede yatan anne", /^İki yatak yan yana/], ["pencereden sarkan çocuk", /^Hasır sepet/], ["sokakta top oynayan çocuklar", /^Yüksek gri/], ["küçük çocuk ormanda ağaç kesiyor", /^Dev gövdelerin/], ["annesini taklit eden ördek yavrusu", /^Küçük olan büyüğün/], ["buzdolabını temizleyen kadın", /^Düz kumun/], ["mayıs ayı bahçeye iniyor", /^Ay ev/], ["hapisten çıkan babasını tanımayan kız", /^Unutan kişi/], ["sokak lambasını kıran çocuk", /^Alacakaranlıkta/], ["torbasından düşen para", /^Filenin/], ["müzik dinleyen tavşan", /^Çalan kayanın/], ["sürüsünü kurtlardan koruyan köpek", /^Gece tepede/], ["mercanların arasında kaybolan palyaço balığı", /^Palyaçonun yüzü/], ["denizanası", /^Çandan sarkan/], ["sabiha gökçen ilk uçuşunda", /^Yolcu cam/], ["marie curie laboratuvarda", /eldiven ve koruyucu/]]) assert.doesNotMatch(yontemBilgisi(konu), yok, konu);
 });
+
+test("işi için satır yoksa geçmiş zamanlı, iyelikli ve yerli hayvan konusu hayvanın görünüşünü alır; kişi, yemek ve eşya almaz", () => {
+  for (const [k, soz] of [["İnek aya zıpladı", /^İnek ağır yürür/], ["Ateş böceğinin ışığı söndü", /^Yalnız karnının ucu/], ["Salyangozun evi taşınıyor", /kabuğunu sırtında taşır/], ["Foklar sahilde", /^Karada karnının üstünde/], ["Domuzcuğun evi", /^Burnuyla toprağı/], ["Aslan kükredi", /^Yele yalnız erkek/]]) assert.match(konununIsi(k), soz, k);
+  for (const k of ["Kedi dostu", "Kartal kanadı", "Yunusun evi", "Ördek avcısı", "Tavuk döner", "Atın boynuna sarılan kız", "Koyun yününü eğiren nine", "Fare kapanı", "Kaplan maskesi söndü"]) assert.equal(konununIsi(k), "", k);
+  assert.match(konununIsi("Kedi ağaca çıktı"), /^Kedi gövdeye sıçrar/, "kendi satırı varsa o kalır");
+});
+
+test("yeni satırlar: merdivende yaşlıya yardım, at yarışı, hayvanın dişi, kayıp tarif, unutulan yüzük, gece şehri, lav, kör satıcı (81. paket)", () => {
+  for (const [k, soz] of [["Annesinin elinden tutup yokuşu çıkan doktor", /^İki kişi yan yana, aynı basamaktadır/], ["Atın son yarışı", /^Atlar dar kapılarda/], ["Aslanın dişini çeken fare", /^Hayvan ağzını ardına kadar/], ["Kaybolan tarifin peşindeki aşçı", /^Aşçı aynı yemeği/],
+    ["Damadın unuttuğu yüzük", /^Damat ceketinin/], ["Pilav tenceresiyle mahalleyi doyuran kadın", /^Kocaman bir tencere/], ["Bütün şehir uyurken uyanık kalan küçük kız", /^Gece herkes evinde/], ["Lavın ortasında kalan kaşif", /^Ayakta durulan yer/], ["Kör satıcının dürüst müşterisi", /^Görmeyen satıcının/], ["Aydaki ilk çocuk", /^Ay'ın yüzeyi/],
+    ["Aslanla fare", /^Fare aslanın tek pençesinden/], ["Bütün köy uykuya daldı", /^Herkes olduğu yerde uyumuştur/], ["Düğün pastasını düşüren garson", /^Üç katlı beyaz pasta/], ["Uzay istasyonunda tek başına yılbaşı", /^İçeride ağırlık yoktur/]]) assert.match(konununIsi(k), soz, k);
+  for (const k of ["Bu ayda doğan çocuk", "Göktürkler kim"]) assert.equal(konununIsi(k), "", k);
+});

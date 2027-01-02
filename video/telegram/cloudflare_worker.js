@@ -2586,7 +2586,7 @@ const ayCumlesi = (dunya, sahneler = []) => {
 // İlk sahne ana mekânda geçer, yazarın oraya yazdığı yer okunmaz. Ama Mars filmi seranın içinde açıldı: "She lifts the seedling jar out of the
 // last planting tray" cümlesi, dünya yalnız dışarıdaki kızıl ovayı anlattığı için ovanın ortasında çizildi. Sahnenin andığı eşyalar ana
 // mekânda değil de yalnız yazılan yerdeyse olay oradadır.
-const YERI_SOYLEMEYEN = K.duz`^(?:the|and|with|from|into|over|that|this|their|front|behind|middle|side|small|tall|round|large|long|dark|light|lit|warm|cold|soft|bright|white|black|grey|gray|brown|green|blue|golden|wall|floor|window|door|stone|wood|wooden|steel|iron|metal|glass)$`;
+const YERI_SOYLEMEYEN = K.duz`^(?:the|and|with|from|into|over|that|this|their|front|behind|middle|side|small|tall|round|large|long|dark|light|lit|warm|cold|soft|bright|white|black|grey|gray|brown|green|blue|golden|wall|floor|window|door|stone|wood|wooden|steel|iron|metal|glass|left|right|lie|lies|stand|stands|above|below|across|behind|near)$`; // yön sözü yer göstermez: "from right to left toward the bakery counter" gece sokağında sayılıyordu (367. deneme)
 const yerSozleri = (x) => new Set((x.toLowerCase().match(/[a-z]{3,}/g) || []).map((k) => k.replace(/(?<=\w{3})(?<!s)s$/, "")).filter((k) => k.length > 2 && !YERI_SOYLEMEYEN.test(k)));
 const oradaGecen = (sahne, yer, dunya, kisiler) => {
   const [s, y, d, k] = [sahne, yer.replace(YER_BASI, ""), dunya, kisiler].map(yerSozleri);
@@ -2816,7 +2816,9 @@ function yerleriKur(sahneler, dunya, karakter, ikinciler, kisiler = karakter) {
     const donen = yerler[at], tasinan = yerler.map((y, i) => i === at || (i > 0 && y === donen && KIR.test(y) && KIR.test(dunya.split(/[,.]/)[0]) && !anan(i)) || (i > 0 && y === donen && at > 0 && !disarida && SABIT_YARIK.test(sahneler[i].prompt) && SABIT_YARIK.test(sahneler[at].prompt)));
     tasinan.forEach((x, i) => { if (x) yerler[i] = ""; });
   }
-  if (yerler.slice(1).filter((y) => !y).length < 2) yerler[0] = "";
+  // "She tiptoes toward the bakery counter", dünya gece sokağı (367. deneme): fırın tezgâhı ve uyuyan fırıncı kaldırımın ortasına çiziliyordu. Açık havada geçen filmin ilk sahnesi, kendi eşyasını andığı dükkânda kalır.
+  const dukkanda = /^Inside\b/.test(yerler[0]) && !IC_MEKAN.test(dunya.split(/[.;]/)[0]) && !IC_DUNYA.test(dunya.split(/[.;]/)[0]) && oradaGecen(sahneler[0].prompt, yerler[0], dunya, kisiler);
+  if (yerler.slice(1).filter((y) => !y).length < 2 && !dukkanda) yerler[0] = "";
   return { yerler: yerler.map((y) => (!y || !gok || gokYok(y) ? y : `${y}, ${gok[0].toLowerCase()}${gok.slice(1)}`)).map((y) => (!y || !vakit || vakitler(y).length ? y : `${y}, ${/window|\bpanes?\b/i.test(y) ? `${pencere} outside the windows` : saat}`)), anaYok: anaYok && !kendiYeri && !iceriGirdi && !yerler.some((y, i) => OLAYIN_YERI.test(y) || (i && acikHava(y, i))) };
 }
 
@@ -4195,8 +4197,9 @@ const tarzsizDunya = (dunya, gorsel) => {
   }).filter(Boolean).join(" ").replace(/\.$/, "");
 };
 // Avlu, bahçe ve meydan açık havadır: "Interior of a castle courtyard" altında gök ve gün batımı yazılıyken kare kapalı salon gibi çiziliyor.
+// "Interior of a quiet sleeping city at night" (367. deneme): şehrin içi salon değildir.
 // "A bakery overlooking the town square" ise dükkândır: aradaki edat yerin kendisini gösterir.
-const ACIK_YER = K.i`^Interior of (?=(?:(?:the|an?) )?(?:(?!(?:overlooking|facing|near|by|beside|next|behind|above|below|beneath|under|off|of|with|and|in|on|at|from|to|across|along|around|inside|outside|opposite|adjacent|leading|opening|looking|connected|attached)\b)[\w'’-]+ ){0,5}(?:courtyard|garden|backyard|farmyard|schoolyard|plaza|square|terrace|rooftop|amphitheat(?:er|re)|stadium|corral|sheepfold|paddock|pen|(?:earthen|mud|clay|sand|gravel|adobe)\s+pit|crater|quarry|trench|canyon|ravine)(?:\s*[,.;]|\s+(?:with|at|in|under|during|surrounded|paved)\b|$))`;
+const ACIK_YER = K.i`^Interior of (?=(?:(?:the|an?) )?(?:(?!(?:overlooking|facing|near|by|beside|next|behind|above|below|beneath|under|off|of|with|and|in|on|at|from|to|across|along|around|inside|outside|opposite|adjacent|leading|opening|looking|connected|attached)\b)[\w'’-]+ ){0,5}(?:courtyard|garden|backyard|farmyard|schoolyard|plaza|square|terrace|rooftop|amphitheat(?:er|re)|stadium|corral|sheepfold|paddock|pen|city|town|village|streets?|alley(?:way)?|harbou?r|beach|riverbank|field|meadow|orchard|forest|woods|jungle|desert|valley|hillside|(?:earthen|mud|clay|sand|gravel|adobe)\s+pit|crater|quarry|trench|canyon|ravine)(?:\s*[,.;]|\s+(?:with|at|in|under|during|surrounded|paved)\b|$))`;
 const acikYer = (dunya) => { const x = dunya.replace(ACIK_YER, ""); return x[0] ? x[0].toUpperCase() + x.slice(1) : x; };
 // "A tag with the bakery's name engraved": model harf çizemez, künyede anlamsız işaretler çıkar. Eşya kalır, yazısı düşer.
 const YAZI_ADI = "(?:[\\w'’-]+\\s+){0,4}?(?:names?|initials|logo|words?|lettering|inscription|numbers?)", YAZILIS = "(?:engraved|written|printed|painted|stitched|embroidered|carved|etched|stamped)";
@@ -4649,7 +4652,9 @@ function paketDogrula(ham0, sahneSayisi, secilenStil, konu = "", istek = "") {
   const esya = anaNesne(resimdekiTarif(resmiDolu(p?.nesne, ham.map((x) => tekSatir(x.prompt))), ["ikinci", "ucuncu"].map((k) => ({ ...p?.[k], canli: !yanlar[k] || ham.some((x) => yanlar[k].geciyor(x.prompt)) }))), karakter, konu, ham.map((x) => x.prompt), [p?.ikinci, p?.ucuncu].map((k) => `${tekSatir(k?.ad)} ${tekSatir(k?.tarif)}`), dunya);
   const sonEsya = istek || !esya ? -1 : anilmayanEsya(tekSatir(p?.nesne?.ad), karakter, ham.slice(0, sahneSayisi).map((x) => x.prompt), esya.geciyor);
   const olayda = ham.slice(0, sahneSayisi).map((x, i) => !istek && Boolean(esya) && !(kirilan && i > kirilan.sahne) && olaydakiEsya(tekSatir(p?.nesne?.ad), p.sahneler[i]?.olay) && !tasmasizTasinan(/leash/i.test(tekSatir(p?.nesne?.ad)) ? "tasma" : "", x.prompt));
-  const esyali = (metin, i, ara = false) => (!ara && (i === sonEsya || olayda[i])) || Boolean(esya?.geciyor(metin)) && !(kirilan && (ara ? i >= kirilan.sahne : i > kirilan.sahne) && esya.geciyor(kirilan.ad));
+  // Fırının tezgâhındaki "the lamp" sokak lambası değildir (367. deneme): sokağın direği kapalı yere çizilmez.
+  const sokaktaki = (i) => /^Inside\b/.test(yerler[i] || "") && /^(?:the\s+|an?\s+)?(?:[\w-]+\s+)?(?:street\s*(?:lamp|light|sign)|traffic\s+(?:light|sign)|lamp\s*post|road\s+sign|bus\s+stop)\b/i.test(tekSatir(p?.nesne?.ad));
+  const esyali = (metin, i, ara = false) => !sokaktaki(i) && ((!ara && (i === sonEsya || olayda[i])) || Boolean(esya?.geciyor(metin)) && !(kirilan && (ara ? i >= kirilan.sahne : i > kirilan.sahne) && esya.geciyor(kirilan.ad)));
   // Örülen, yontulan, dikilen eşya yapıldığı sahnede bitmiş çizilmesin (2 Ocak 09:00, söğüt sepeti): olayda durumuyla anılır, tarif tek kalır, yarım hâlini kare kodu çizer.
   const yarimEsya = istek || !esya || esya.resimli ? [] : yapilanHal({ ad: p?.nesne?.ad, tarif: esya.cumle }, ham.slice(0, sahneSayisi).map((x, i) => ({ prompt: x.prompt, olay: p.sahneler[i]?.olay })));
   yarimEsya.forEach((hal, i) => { ham[i].prompt = yarimYaz(ham[i].prompt, p.nesne.ad, hal); });
