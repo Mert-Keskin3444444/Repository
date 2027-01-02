@@ -82,6 +82,7 @@ function sozAc(soz) {
   }
   return acilanlar.get(soz);
 }
+const FIILI = /^(?:yayınla|yükle|gönder|başlat|durdur|değiştir|düzelt|göster|temizle|boşalt|zamanla)$/;
 function sozuAc(soz) {
   const kucuk = soz.toLocaleLowerCase("tr"), [govde, ek = ""] = kucuk.split(/['’]/), sade = sadele(govde);
   if (Object.hasOwn(KISALTMA, govde)) return KISALTMA[govde];
@@ -96,7 +97,11 @@ function sozuAc(soz) {
   if (bastan.some(([, , g]) => g && sade.startsWith(g))) return soz; // kuyruğu, başlığı: yumuşayan k yazım hatası değildir
   const tam = bastan.find(([, s]) => sade.startsWith(s));
   if (tam) return tam[0] + govde.slice(tam[0].length); // yalnız Türkçe harfi eksikti
-  if (!/[aeiou]/.test(sade)) return sade.length < 3 ? soz : BILINEN_SADE.find(([, , k]) => k === sade)?.[0] || BILINEN_SADE.find(([, , k]) => k.length > 3 && sade.length > 3 && (k.startsWith(sade) || sade.startsWith(k)))?.[0] || unlusunuBul(sade) || soz;
+  if (!/[aeiou]/.test(sade)) {
+    if (sade.length < 3) return soz;
+    const on = BILINEN_SADE.find(([, , k]) => k === sade) || BILINEN_SADE.find(([, , k]) => k.length > 3 && sade.length > 3 && (k.startsWith(sade) || sade.startsWith(k)));
+    return on ? on[0] + (sade.startsWith(`${on[2]}m`) && FIILI.test(on[0]) ? (/[aıou][^aeıioöuü]*$/.test(on[0]) ? "ma" : "me") : "") : unlusunuBul(sade) || soz; // "yynlm": yayınlama
+  }
   for (let n = 4; n <= sade.length; n++) if (GERCEK.has(sade.slice(0, n))) return soz;
   const eksik = unlusunuBul(sade); // "videolr" bilinen söze benzetilmeden önce kendi tam hâli aranır
   if (eksik) return eksik;
@@ -107,10 +112,11 @@ function sozuAc(soz) {
     const izin = s.length >= 9 ? 2 : 1;
     for (const boy of [s.length, s.length + 1, s.length - 1]) {
       const n = boy > sade.length ? izin + 1 : uzaklik(sade.slice(0, boy), s, izin);
-      if (n <= izin && (!en || n < en.n || (n === en.n && s.length > en.boy))) en = { n, b, boy: s.length };
+      if (n <= izin && (!en || n < en.n || (n === en.n && s.length > en.boy))) en = { n, b, boy: s.length, kalan: govde.slice(boy) };
     }
   }
-  return en ? en.b : `${govde}${ek && ` ${ek}`}`;
+  // "yayılama" yayınla değil yayınlamadır: olumsuz ek düşerse söz tersine döner.
+  return en ? en.b + (/^m(?:[ae](?:$|[dszy])|[iuıü]yo)/.test(en.kalan) ? en.kalan : "") : `${govde}${ek && ` ${ek}`}`;
 }
 const EN_COK_SOZ = 12; // uzun yazı hikâyedir: içindeki sözler hattın sözlerine benzetilmez
 /** Yazının kısaltmaları ve yazım hataları açılmış hâli. Değişen yoksa "". */

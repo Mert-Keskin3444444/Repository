@@ -224,3 +224,12 @@ test("yüzde ve dört işlem kodla hesaplanır; içinde başka söz olan cümle 
   assert.match(await b.yaz("japonyada saat kaç"), /^Japonya: saat \d\d:\d\d/);
   assert.equal(b.ai.length, 0);
 });
+
+test("'beni uyandır' alarmdır; saati söylenmeyen gün vakti sabah sayılır, hikâye alarm olmaz", () => {
+  const simdi = Date.UTC(2027, 0, 2, 18, 0), saat = (x) => { const h = hatirlatma(x, simdi); return h && new Date(h.ts + 3 * 3600000).toISOString().slice(0, 16); };
+  assert.equal(saat("beni yarın 7 de uyandırır mısın"), "2027-01-03T07:00");
+  assert.equal(saat("yarın sabah 8 de beni uyandır"), "2027-01-03T08:00");
+  assert.equal(saat("beni 1 saat sonra uyandır"), "2027-01-02T22:00");
+  assert.equal(hatirlatma("adam köpeği uyandırıyor", simdi), null);
+  assert.equal(hatirlatma("beni uyandırma", simdi), null);
+});

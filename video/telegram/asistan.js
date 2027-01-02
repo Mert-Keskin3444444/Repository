@@ -35,7 +35,7 @@ import { parcala } from "./coklu_soz.js";
 import { devamSorusu, geriAlinacak, geriIsleri, yarimEmir } from "./devam_sozu.js";
 import { saatliSoz, saatliYanit, yapmaYaniti } from "./yapma_sozu.js";
 import { bilemedi, dersMetni, dersOku, duzeltildi, duzeltiyor, esi, esYaz, ogren, ogrendigi, yalnizDuzeltme } from "./ogren.js";
-import { anlami, anlatilanVideo, niyetBul, niyetIsi, niyetIstemi, niyetOku, sohbetSozu, sorulacak, yalnizSorar, yanitOlur } from "./niyet.js";
+import { anlami, anlatilanVideo, duzgunYaz, niyetBul, niyetIsi, niyetIstemi, niyetOku, sohbetSozu, sorulacak, yalnizAnlatir, yalnizSorar, yanitOlur } from "./niyet.js";
 import { ayarSozu, gunluVideo } from "./ayar_sozu.js";
 import { dilekle, dilekNotu, dilekSozu } from "./dilek.js";
 import { altyaziNedeni, dahaIyi, duzelme, hangiVideo, isSozu, konusulanVideo, ONAY_BEKLER, raporIstegi, sozBaglami } from "./is_sozu.js";
@@ -645,6 +645,7 @@ const UZUN_DUZELTME = 160; // harf; kısa düzeltmede asistanın yazdığı zate
 const HIKAYELI = ["fikir_yaz", "video_ekle", "etkilesimli_video", "dizi_baslat", "dizi_bolum", "senaryo_degistir", "yeniden_uret"];
 // Yalnız soran söze ("daha kaliteli ama ucuz nasıl olur") model bunlardan birini çağırırsa iş yapılmaz, düğmesi konur.
 const SORUDA_SOR = /^(?:kuyruk_|ayar$|otopilot|video_ekle$|seri_|dizi_|film_yap$|etkilesimli|zamanla$|yayin_takvimi$|senaryo_degistir$|yeniden_uret$|uretimi_baslat$|yt_duzenle$|ceviri$|fikir_yaz$)/;
+const ANLATILANDA_SOR = /^(?:kuyruk_|ayar$|otopilot|zamanla$|yayin_takvimi$|senaryo_degistir$|yeniden_uret$)/; // "kedi köpeğe dönmüş": olanı anlatan söz
 const SAATLI = ["video_ekle", "senaryo_degistir", "yeniden_uret"]; // istenirken söylenen yayın saatini taşıyan işler
 const kimligi = (v) => (v.kimlik ? { kimlik: v.kimlik } : {});
 
@@ -1491,7 +1492,7 @@ export async function asistanYanitla(o, yazi) {
   // "Pod kapandı mı" söz defterinde pod ekranına da benziyor; sorduğunun yanıtı tek cümledir, ekran ancak "aç, göster" derse açılır.
   const yalnizSoru = !(tur_.durum === "pod" || izleyen ? acEmri : ekranAcar()) && !["kosul", "cok", "kod", "oneri", "itiraz", "kanal"].some((t) => tur_[t] && !(t === "kanal" && izleyen && !izleyen.fikir));
   // "Bugün kaç video yapabiliriz" paranın hesabıdır, günlük sınır bilgisi değil; "günde kaç video yüklemeliyim" bilgidir.
-  const sayilacak = tur_.hesap && (/\d/.test(metin) || /ka[cç]\s+dakika(?:da|ya)?\s+(?:bit|s[uü]r|haz[ıi]r|[cç][ıi]k|ol)/iu.test(metin) || (/ka[cç]\s+(?:tane\s+)?video\s+(?:daha\s+)?(?:yapabil|yapar[ıi]z|[cç][ıi]kar(?:t?abil|[ıi]r[ıi]z)?|[uü]retebil|[uü]retir[iı]z)/iu.test(metin) && !/g[uü]nde(?![a-zA-ZÀ-ɏ])/iu.test(metin)));
+  const sayilacak = tur_.hesap && (/\d/.test(metin) || /(?<![a-zA-ZÀ-ɏ])(?:para|bakiye)[a-zA-ZÀ-ɏ]*(?= ).* yet(?:er|ecek|iyo)/iu.test(metin) || /ka[cç]\s+dakika(?:da|ya)?\s+(?:bit|s[uü]r|haz[ıi]r|[cç][ıi]k|ol)/iu.test(metin) || (/ka[cç]\s+(?:tane\s+)?video\s+(?:daha\s+)?(?:yapabil|yapar[ıi]z|[cç][ıi]kar(?:t?abil|[ıi]r[ıi]z)?|[uü]retebil|[uü]retir[iı]z)/iu.test(metin) && !/g[uü]nde(?![a-zA-ZÀ-ɏ])/iu.test(metin)));
   // Benzerlikle bulunamayan ya da zayıf bulunan konuyu küçük model seçer. Yanıt gelmezse eldeki kalır.
   const konusuz = env.YETKI || d.kuyruk.some((k) => !k.yayin_ani) ? 0 : konusuzVideolar(metin, yayinOku); // kuyrukta saati yazılmamış video varsa söz onlar için olabilir
   const sonYanit = gecmis.findLast((m) => m.role === "model")?.parts?.[0]?.text, kodu = env.YETKI || gunluk || izleyen ? "" : kodTuru(metin) || (kodDevami(metin, sonYanit) ? "devam" : "");
@@ -1516,7 +1517,13 @@ export async function asistanYanitla(o, yazi) {
   // Buraya dek kodun tanımadığı söz niyetine çevrilir ("sn vido nldu" → "son video ne durumda") ve o hâliyle baştan okunur. Söz iki işe geliyorsa sorulur.
   const taninmadi = !env.YETKI && !env.NIYET && !kisaIs && !gunluk && !izleyen && !cikan.length && !kodu && !konusuz && !tur_.yukleme, niyet = ((n) => (n && (n.ust || !(bildigi[0]?.puan >= KESIN)) ? n : null))(taninmadi ? niyetBul(oz, yalin && !kisaYanit(metin, gecmis)) : null); // bilgi defterinin kesin bildiği soru onundur
   const podKapat = niyet?.kesin === "podu kapat"; // her zamanki yoldan gider: yapay zekâ yoksa botun kendi kapatma yolu düğme beklemeden kapatır
-  const duzSoz = taninmadi && ((!env.YANITLANAN && esi(ogrendi, oz)) || (!niyet?.yedek && !podKapat && niyet?.kesin)), basitce = (soz) => asistanYanitla({ ...o, env: { ...env, NIYET: { metin, basla, d, selami } } }, soz);
+  // "müziği kpaat", "videoyusil": yazımı düzelince kodun tanıdığı söz öyle okunur. Harfi tahmin edilen iş sorulmadan yapılmaz.
+  const duzgun = taninmadi && !env.YANITLANAN && !(bildigi[0]?.puan >= KESIN) ? duzgunYaz(oz) : null, duzgunIs = duzgun && (gunSorusu(tamSoru(duzgun.yazi)) ? {} : isSozu(d, duzgun.yazi, gecmis) || sozdenIs(ayarSozu(d, duzgun.yazi, gecmis, ogrendi.dersler)));
+  if (duzgun?.zayif && !esi(ogrendi, oz) && duzgunIs?.isler?.some((y) => y.is !== "ekran")) {
+    await sohbeteYaz(await anlamSor(o, [{ ad: `✅ ${duzgun.yazi.slice(0, 40)}`, soz: duzgun.yazi, ogren: true }], oz, `${selami ? `${selami} ` : ""}Bunu mu demek istedin?`));
+    return true;
+  }
+  const duzSoz = taninmadi && ((!env.YANITLANAN && esi(ogrendi, oz)) || (duzgunIs && duzgun.yazi) || (!niyet?.yedek && !podKapat && niyet?.kesin)), basitce = (soz) => asistanYanitla({ ...o, env: { ...env, NIYET: { metin, basla, d, selami } } }, soz);
   if (duzSoz && (await basitce(duzSoz))) return true;
   if (niyet?.sor && !niyet.yedek && niyet.adaylar.length && (/\s/.test(oz) || !niyet.emir)) { // "aç", "sil" tek başına: neyi olduğunu sohbet sorar
     await sohbeteYaz(await anlamSor(o, niyet.adaylar, oz, `${selami ? `${selami} ` : ""}Hangisini yapayım?`));
@@ -1560,6 +1567,7 @@ export async function asistanYanitla(o, yazi) {
   const onaylar = [];
   const ekranlar = [];
   const uzunlar = [];
+  const anlatir = !env.YETKI && yalnizAnlatir(metin);
   let disVeri = false, sorar = 0; // sorar: söz yalnız soruysa 1, modele bir kez söylendiyse 2
   let bitti = false;
   let yarimEkran = ""; // düğmesi bulunamayan ekran: Mert boş dönmesin, kendisi görsün
@@ -1641,7 +1649,7 @@ export async function asistanYanitla(o, yazi) {
         satirlar.push(h.metin);
         onaylar.push(h.dugme);
       }
-      else if (h.onay || disVeri || (sorar && SORUDA_SOR.test(v.is))) {
+      else if (h.onay || disVeri || (sorar ? SORUDA_SOR.test(v.is) : anlatir && ANLATILANDA_SOR.test(v.is))) {
         satirlar.push(h.onay ? h.metin : `❔ ${h.metin}`);
         const komut = h.onay && h.komut ? h.komut : `/asistan_yap ${await sakla(o, h.uzun || v)}`;
         onaylar.push({ text: h.onay || `✅ Yap: ${kisa(h.metin, 40)}`, callback_data: komut });
