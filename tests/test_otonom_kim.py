@@ -3522,3 +3522,59 @@ def test_cevirmenlerin_sifiri_ve_kipunun_dugumu():
     s = cizilir(_tur227(bas, k + "He has run since the moon was on the other side, and the message weighs nothing at all. He holds it out with both hands and then his knees hold a meeting of their own.", "Her fingers go down the red cord. The llama reads over her shoulder. The mountains wait.",
                         "She unties one. Somewhere below, without knowing it, a whole valley has just been forgiven its maize. The runner sleeps sitting up."))
     assert "the moon" not in s and "holds the quipu out with both hands and his knees shake" in s and "The llama looks over her shoulder." in s and "mountains wait" not in s and "She unties one knot of the quipu." in s and "valley" not in s
+
+
+def test_doseme_altinda_saklanan_karede_gorunmez():
+    """"Under the floor somebody is trying very hard not to cough" (1944'te fener, 236. tur): saklanan havacı subayın yanında ayakta çiziliyordu."""
+    bas = ("A woman of fifty-nine, tall, fair skin, grey hair in a crown braid, wearing a dark blue wool dress. A lighthouse kitchen has a black stove on the left. ")
+    hava, subay = "the airman, a young man with a bandaged head, wearing a torn flight jacket.", "the officer, a thin man with a grey moustache, wearing a field-grey uniform."
+    son = "Medium wide shot, {}, all three of them whole in the frame."
+    s = cizilir(" ||| ".join((
+        f"{bas}There are two plates on the table and there should be one. She has the second in her apron before the boots reach the third step. Medium wide shot, eye-level, the whole woman in the frame.",
+        f"{bas}Second character: {subay} Third character: {hava} The officer warms his hands over her soup and counts the chairs. Under the floor somebody is trying very hard not to cough. She drops the lid of the pot, and then, for good measure, she drops it again. {son.format('side view')}",
+        f"{bas}Second character: {hava} Third character: {subay} Key object: the loaf, a round loaf of dark bread. When the boots have gone down all hundred and ten steps, she cuts the loaf, not in slices, in halves. {son.format('low angle')}"))).split(" ||| ")
+    assert "She hides one plate in her apron." in s[0] and "should be one" not in s[0]
+    assert "airman" not in s[1] and "Second character: the officer" in s[1] and "both of them whole in the frame" in s[1] and "She drops the lid of the pot." in s[1]
+    assert "She cuts the loaf into two halves." in s[2]
+
+
+def test_camurdan_cikan_can_basi_olmayan_kugu_ve_terazi():
+    """"out of the mud comes a mouth, and inside the mouth a tongue", "The swan has had no head since Tuesday", "on the other side lies the merchant's thumb" (236. tur): ağız, başsız kuğu ve kopuk parmak çizdiriyordu."""
+    from otonom_kareler import benzetmesiz
+    bas = ("A man of thirty-three, tall, pale, red beard, wearing a green wax jacket. A ruined abbey in Ireland has an arch without a roof on the left. Second character: the girl, a girl of nine, wearing a pink raincoat. "
+           "Third character: the crow, a black crow with a silver ring on one leg.")
+    k = "Key object: the bell, a small bronze hand bell green with age. "
+    s = cizilir(_tur227(bas, "According to the girl it is a dragon's tooth, and according to him it is twelfth century. The crow, from the top of the arch, is of a third opinion.",
+                        "He scrapes, she blows, and out of the mud comes a mouth, and inside the mouth a tongue. Neither of them dares to be the one.", k + "In the end the crow does it, with its beak, once. The sound goes out over the wet stones and comes back older."))
+    assert "The girl points at the bell." in s and "dragon" not in s and "looks down." in s and "out of the mud comes the bell." in s and "tongue" not in s and "Neither" not in s and "The crow taps the bell with its beak." in s and "older" not in s and s.count(k.strip()) == 3
+    bas = "A woman of seventy-one, small, pale skin, white hair in a bun, wearing a black lace blouse. A room in Bruges has a pillow on a stand in the middle."
+    k = "Key object: the lace, a strip of white bobbin lace with a swan pattern. "
+    s = cizilir(_tur227(bas, "Sixty wooden bobbins lie on the pillow, and she knows each one by its click. Over, under, pin.", k + "The swan has had no head since Tuesday. Her fingers go so fast now that only the threads can follow them.",
+                        k + "She lets the last pair hang. What stays is mostly air, and the swan lifts its neck out of it."))
+    assert "Her fingers cross the threads of the lace." in s and "The swan in the lace is only half finished." in s and "no head" not in s and "very fast" in s and "The finished lace lies on the pillow." in s
+    assert benzetmesiz("The bobbins lie on the pillow like a small quiet orchestra.") == "The bobbins lie on the pillow."
+    bas = ("A boy of thirteen, thin, dark brown skin, short curly hair, wearing a white cotton wrap. The harbour of Kilwa has a coral stone palace on the left. Second character: the merchant, a stout man of fifty, wearing a long white robe. "
+           "Third character: the monkey, a small grey monkey with a collar.")
+    k = "Key object: the scale, a small brass scale with two pans. "
+    s = cizilir(_tur227(bas, "On one side lies the gold dust, on the other side lies the merchant's thumb. The boy looks at the thumb until it goes away.", k + "The monkey has understood the principle and sits down in the empty pan. The gold goes up, the merchant's eyebrows go up with it.",
+                        "A gust off the sea settles the account: for a moment all three of them stand in a golden cloud. The boy sneezes, and is, for as long as it lasts, the richest man in Kilwa."))
+    assert "The gold dust lies in one pan of the scale, and the merchant presses one thumb on the other pan. The boy looks at the thumb." in s and "sits down in the empty pan" in s and "principle" not in s and "the merchant raises both eyebrows" in s
+    assert "A gust of wind blows the dust up, and all three of them stand in a golden cloud. The boy sneezes." in s
+
+
+def test_kirik_kase_sorf_tahtasi_ve_tuzcu():
+    """"Eleven years she has carried a shard ... the rest of it is sitting in a shop window", "White snow comes off it", "He signs his name on the water" (Hive, sörf atölyesi, tuzla, 236. tur): kâse, tahta ve tırmık karede yoktu."""
+    bas = ("A woman of forty-four, lean, light brown skin, black hair in a thick braid, wearing a sand-coloured shirt. The old walls of Khiva have a turquoise minaret on the left. Second character: the potter, a round man of fifty-five, wearing a blue quilted coat.")
+    k = "Key object: the bowl, a turquoise glazed bowl with a fish painted inside. "
+    s = cizilir(_tur227(bas, "Eleven years she has carried a shard in her pocket, and today the rest of it is sitting in a shop window. The potter names a price. She puts the shard on the counter, and the price leaves the room.",
+                        k + "He tries it against the rim, turns it, tries again, and something in the clay says yes. The potter looks up to see who is crying.", "They eat apricots out of it on the step."))
+    assert "She takes a shard out of her pocket, and the bowl with a piece missing from its rim stands in a shop window." in s and "leaves the room" not in s and "He holds the shard against the broken rim of the bowl, and it fits." in s and "crying" not in s and "apricots out of the bowl" in s and s.count(k.strip()) == 3
+    bas = "A man of thirty-nine, muscular, tan skin, shaved head, wearing a white sleeveless shirt. A surfboard workshop has an open garage door to the sea on the right."
+    k = "Key object: the surfboard, a long white surfboard with one blue stripe. "
+    s = cizilir(_tur227(bas, k + "It is still a door, a very light door, and the wave it wants to be is somewhere off the coast. He closes his eyes and lets his palms do the looking.", "White snow comes off it in long curls and settles on his shoulders.", "He carries it out under one arm. It stands still for a second, and then it goes."))
+    assert "a very light door" not in s and "runs his palms over it" in s and "White foam dust comes off the surfboard" in s and "floats still for a second and then glides away" in s
+    bas = "A man of eighty, bent, brown skin, white stubble, wearing a straw hat. A salt flat at dawn has a row of white salt heaps on the left."
+    k = "Key object: the rake, a long wooden rake with worn teeth. "
+    s = cizilir(_tur227(bas, "He signs his name on the water every morning, and every morning the water forgets it. The rake goes out, lies down, comes back with a white edge.", "He is not in a hurry. The sun has been late before. Grain by grain the edge becomes a line, the line a ridge.",
+                        k + "He takes a pinch and puts it on his tongue, and nods, as he nodded at his father."))
+    assert "He draws the rake through the shallow water. He pulls the rake back with a white edge." in s and "hurry" not in s and "been late" not in s and "He pulls the wet salt into a long white ridge with the rake." in s and "a pinch of salt and puts it" in s and "father" not in s

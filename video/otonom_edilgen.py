@@ -47,6 +47,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"(?:The\s+(?:sound|echo)\s+goes\s+out\s+over|[A-Z][a-z-]+\s+bars\s+(?:he|she)\s+has\s+to\s+wait)\s*[^.]*\.|At\s+[a-z-]+\s+(?:he|she)\s+gets\s+lost\.|Now\.|(?:He|She|It)\s+is\s+(?:not\s+in\s+a|in\s+no)\s+hurry\.|"
+                     r"The\s+(?:sun|moon|train|bus|rain)\s+has\s+been\s+late\s+before\.|Under\s+the\s+(?:floor|stairs|roof|bed)\s+(?:somebody|someone)\s+[^.]*\.|"          # 236. tur
                      r"The\s+(?:sea|river|desert|sand|earth|ice|forest)\s+has\s+(?:kept|hidden|held)\s+it\s+for\s+[^.]*\.|It\s+sighs\.|The\s+letter\s+[A-Z]\s+has\s+[^.]*\.|(?:It|The\s+[a-z]+)\s+has\s+(?:come|gone|been)\s+with\s+(?:him|her)\s+to\s+[^.]*\.|It\s+answers\s+from\s+[^.]*\.|"
                      r"(?:Two|Three|Four)\s+languages\s+[^.]*\.|(?:He|She)\s+has\s+(?:run|walked|ridden|climbed)\s+since\s+[^.]*\.|The\s+(?:mountains|hills|stars|trees|river|sea|city|road)\s+waits?\.|Somewhere\s+(?:below|above),\s+without\s+knowing\s+it,\s+[^.]*\.|"          # 235. tur
                      r"(?:He|She)\s+(?:does\s+not\s+reach\s+for|could\s+leave)\s+it\.|The\s+other\s+(?:twenty|thirty|forty|fifty|sixty|ninety)[a-z-]*\s+[^.]*\.|The\s+(?:custard|dough|tea|snow|river|night)\s+takes\s+its\s+time\.|It\s+does\s+not\s+(?:even\s+)?notice\.|"
@@ -57,7 +59,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:He|She)\s+calls\s+it\s+(?:a\s+name|names)\.|Between\s+the\s+(?:crackling|static|noise|hiss(?:ing)?)\s+there\s+is\s+[^.]*\.|One\s+word\.|"          # 232. tur
                      r"(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)(?:-[a-z]+)?\.|(?:He|She)\s+does\s+not\s+run\.|"
                      r"The\s+(?:boy|girl|man|woman)\s+does\s+not\s+(?:shout|scream|cry|speak|answer)\.|It\s+has\s+never\s+been\s+an?\s+[^.,]*\.|"
-                     r"The\s+(?:wind|clock|silence)\s+keeps\s+score\.|Neither\s+of\s+(?:them|the\s+two)\s+(?:is\s+going\s+to|will|wants\s+to|means\s+to)\s+[^.]*\.|It\s+answers\.|It\s+does\s+not\s+take\s+(?:him|her|them)\s+seriously\.|"          # 225. tur
+                     r"The\s+(?:wind|clock|silence)\s+keeps\s+score\.|Neither\s+of\s+(?:them|the\s+two)\s+(?:is\s+going\s+to|will|wants\s+to|means\s+to|dares\s+to)\s+[^.]*\.|It\s+answers\.|It\s+does\s+not\s+take\s+(?:him|her|them)\s+seriously\.|"          # 225. tur
                      r"The\s+(?:last\s+|first\s+)?note\s+(?:hangs|floats|stays|lingers|trembles)\s+in\s+the\s+[a-z]+\.|The\s+dent\s+has\s+the\s+shape\s+of\s+[^.]*\.|The\s+(?:[a-z]+\s+){1,5}gets\s+it\s+back,\s+plus\s+[^.]*\.|"
                      r"(?:One|Two|Three|Four|A\s+few)\s+(?:moves|beats|seconds|minutes|heartbeats)\.|"
                      r"(?:It|He|She)\s+gets\s+there\s+first\.|That\s+leaves\s+no\s+[a-z]+\s+for\s+[^.]*\.|(?:One|A)\s+[a-z]+\s+(?:too\s+many|more|less),?\s+and\s+[^.]*\bwould\b[^.]*\.|"
@@ -512,6 +514,25 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 236. tur (Hive'de kırık kâse, İrlanda'da çan, dantel, sörf tahtası, üçgen zil, tuzcu, Kilwa'da terazi, 1944'te fener)
+    (r",?\s+and\s+the\s+(?:price|anger|silence|fear|question|doubt)\s+leaves\s+the\s+room(?=\.)", ""),
+    (r"\s+to\s+see\s+who\s+is\s+[a-z]+(?=\.)", ""),
+    (r"\bis\s+of\s+a\s+(?:third|second|different)\s+opinion(?=\.)", "looks down"),
+    (r",?\s+and\s+(?:he|she)\s+knows\s+each\s+(?:one|of\s+them)\s+by\s+[^.]*(?=\.)", ""),
+    (r"\s+so\s+fast\s+(?:now\s+)?that\s+only\s+the\s+[a-z]+\s+can\s+follow(?:\s+them)?(?=\.)", " very fast"),
+    (r"^(It|The\s+[a-z ]+?)\s+is\s+still\s+an?\s+([a-z]+),\s+an?\s+very\s+[a-z]+\s+\2,\s+and\b[^.]*(?=\.)", r"\1 lies there unfinished"),
+    (r"\blets\s+(his|her)\s+(palms|hands|fingers|fingertips)\s+do\s+the\s+(?:looking|seeing|reading|thinking)(?=\.)", r"runs \1 \2 over it"),
+    (r",\s+as\s+(?:he|she)\s+(?:once\s+)?(?:nodded|smiled|waved|bowed|looked)\s+at\s+[^,.]*(?=[,.])", ""),
+    (r"\b(looks|stares)\s+at\s+(the\s+[a-z]+)\s+until\s+it\s+goes\s+away(?=\.)", r"\1 at \2"),
+    (r"\bhas\s+understood\s+the\s+(?:principle|rules?|game|idea)\s+and\s+", ""),
+    (r"^The\s+gold\s+goes\s+up,\s+(?:and\s+)?the\s+([a-z]+)['’]s\s+eyebrows\s+go\s+up\s+with\s+it(?=\.)", r"The pan with the gold goes up, and the \1 raises both eyebrows"),
+    (r"^A\s+gust\b[^:.]*:\s+for\s+a\s+moment\s+", "A gust of wind blows the dust up, and "),
+    (r",\s+and\s+is,\s+for\s+as\s+long\s+as\s+it\s+lasts,\s+[^.]*(?=\.)", ""),
+    (r"\s+and\s+there\s+should\s+(?:only\s+)?be\s+(?:only\s+)?(?:one|none|two)(?=\.)", ""),
+    (r",\s+and\s+then,\s+for\s+good\s+measure,\s+[^.]*(?=\.)", ""),
+    (r"^When\s+the\s+boots\s+have\s+gone\b[^,.]*,\s+(he|she)\b", lambda m: m[1].capitalize()),
+    (r",\s+not\s+in\s+slices,\s+(?:but\s+)?in\s+halves(?=\.)", " into two halves"),
+    (r"\btakes\s+its\s+half,\s+and\s+then\b[^.]*\bfingers(?=\.)", "takes one half"),
     # 235. tur (Umman'da sandık, Gent'te atlıkarınca, Girit'te hamur, tabelacı, kesilen örgü, peynir mahzeni, Toledo çevirmenleri, And Dağları'nda kipu)
     (r"\bhas\s+rusted\s+into\s+a\s+single\s+[a-z]+(?=\.)", "is rusted shut"),
     (r",\s+who\s+(?:only\s+)?came\s+for\s+the\s+[a-z]+,\s+sits\s+down\s+instead(?=\.)", " sits down"),
