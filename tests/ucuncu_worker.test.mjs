@@ -717,7 +717,12 @@ test("adı hiç anılmayan hayvan uzvuyla, iki kişilik filmde öteki kişi kadr
   bak(BEKCI, [fok, cocuk], { "The seal rolls onto its back.": "2", "A flipper slaps the wet floor.": "2", "The boy claps.": "3", "He locks the gate.": "" });
   const USTA = "A chess master of seventy, white beard, wearing a brown wool coat and grey trousers", rakip = { ad: "rival", tarif: "a thin man of about forty, black hair, round glasses, wearing a navy suit and a white shirt" };
   bak(USTA, [rakip], { "He makes his move. The other leans forward.": "2", "He moves the knight. Medium wide shot, both of them whole in the frame.": "2", "One hand holds the cup. The other trembles.": "", "He picks one pawn. The other falls.": "", "He stares at the board.": "" });
-  bak(USTA, [rakip], { "He makes his move. The other leans forward.": "", "He moves the knight. Medium wide shot, both of them whole in the frame.": "", "A waiter brings tea.": "" });
+  bak(USTA, [rakip], { "A waiter brings tea.": "", "He makes his move. The other leans forward.": "", "He moves the knight. Medium wide shot, both of them whole in the frame.": "" });
+  // Yabancı son sahnede geliyorsa öncekilerde öteki yine rakiptir (denetimin 148. turu).
+  bak(USTA, [rakip], { "He makes his move. The other leans forward.": "2", "He moves the knight. Medium wide shot, both of them whole in the frame.": "2", "A waiter brings tea.": "" });
+  // "The groom", "the boy": yetmişlik terzinin yanındaki yirmi altılık damattır (147. tur, tarifi hiçbir sahneye girmiyor, kare terziyi ikiye katlıyordu).
+  const TERZI = "An old tailor of seventy-one, short, round glasses, wearing a grey waistcoat and black shoes", damat = { ad: "bridegroom", tarif: "a lanky young man of twenty-six with a big nose, wearing a half-sewn navy suit and socks" };
+  bak(TERZI, [damat], { "The groom stands on a stool.": "2", "The boy takes the needle from him.": "2", "He puts out the lamp.": "", "A boy presses his nose to the glass.": "" });
   bak(USTA, [rakip], { "He strokes the horse. Medium wide shot, both of them whole in the frame.": "", "The rival nods.": "2" });
 });
 
@@ -851,4 +856,16 @@ test("ana eşya rengiyle, madeniyle, parçasıyla, eş adıyla ya da 'it' diye a
   bak("the seed", "a wrinkled brown seed the size of a fingernail", { "The husk has split.": true });
   // "It" yandaki kediyi de gösterebilir.
   bak("the ball", "a small red rubber ball with white stripes", { "It rests on the rug.": false }, { yanlar: ["the cat a black cat with green eyes"] });
+});
+
+test("eşyayı parçası, kısa adı, tarifindeki adı ya da işi de anar; başka eşyanın aynı adlı parçası sayılmaz (denetimin 147-149. turu)", () => {
+  const ADAM = "A man of forty, wearing a plain grey coat";
+  for (const [ad, tarif, evet, hayir] of [
+    ["scale", "a small brass balance scale with two pans", ["The merchant piles silver coins on one pan until it touches the ground.", "He lays the crust on the empty pan.", "He pushes the beam with his finger."], ["A beam of light falls on the floor.", "He stirs the soup."]],
+    ["amulet", "a round jade amulet on a leather cord", ["She lays the jade in her palm."], ["He walks along the jade river."]], ["snow globe", "a small glass snow globe with a tiny chalet inside", ["It takes the ball between two fingers."], ["A ball rolls down the hill."]],
+    ["recipe", "a yellowed handwritten page with a grease stain", ["He holds the page at arm's length."], ["He kneads the dough."]], ["fish", "one large silver fish with a red tail", ["He shows him how to scale it on the plank.", "Scales fly like sparks."], ["He rows the boat."]],
+    ["shovel", "a wide coal shovel with a cracked handle", ["The handle snaps. She stares at the two pieces."], ["She turns the door handle.", "She opens the drawer handle."]], ["net", "a wide brown fishing net with cork floats", ["They haul it in hand over hand."], ["He hauls the boat up."]],
+    ["bathtub", "a white enamel bathtub with iron feet", ["She climbs into the tub."], ["She opens the tap."]], ["seedling", "a small green seedling in a glass tube", ["He taps the glass with one finger."], ["He opens the door."]],
+    ["old telephone", "a vintage black rotary telephone with a coiled cord", ["She stares at the phone."], ["The man outside holds a phone to his ear."]], ["gloves", "a pair of thick red wool gloves", ["She wears them and waves.", "She pulls them on."], ["She wears a coat."]],
+  ]) { const e = anaNesne({ ad, tarif }, ADAM, "", [...evet, ...hayir], []); for (const x of evet) assert.ok(e.geciyor(x), `${ad}: ${x}`); for (const x of hayir) assert.ok(!e.geciyor(x), `${ad}: ${x}`); }
 });
