@@ -22,7 +22,7 @@ const DEPO = process.env.DEPO || fileURLToPath(new URL("../../", import.meta.url
 const DAL = "feat/evrim-motoru";
 const GUN = 86400000;
 const GUNLUK_IS = 6; // onarim.js'teki sınırla aynı
-const BECERI = 3; // onarıcı yeni bir düzeltme öğrenince (hazir_yama.mjs) bir artırılır: eskiden bırakılan hatalara yapay zekâsız bir kez daha bakılır
+const BECERI = 4; // onarıcı yeni bir düzeltme öğrenince (hazir_yama.mjs) bir artırılır: eskiden bırakılan hatalara yapay zekâsız bir kez daha bakılır
 const ALISTIRMA_ARASI = GUN / 2; // canlı asistanın da kullandığı küçük modelin günlük hakkı yenmesin
 const YARIM_MS = 2 * 3600000; // onarıcı iş ortasında kapandıysa
 const GECE = Number(process.env.GECE_SAATI || 20), GECE_ARASI = 4 * 3600000; // UTC 20-24 (İstanbul 23-03): günün kullanılmayan yapay zekâ hakkı nasılsa yanacak

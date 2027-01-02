@@ -20,10 +20,10 @@ const SOZLER = [
   ["karanlik", /karanlik|\bsecilmiyor/],
   ["yazi", /(?<!alt)(?<!alt )yazi(?:lar|si|yi|da)?\b|\bharf/],
   ["renk", /\brenk|\brengi/],
-  ["atlama", /atliyor|atlama|zipliyor|ziplama/],
+  ["atlama", /atliyo|atlama|zipliyo|ziplama/],
   ["ten", /plastik|oyuncak gibi|balmumu|manken/],
   ["ayni_kadraj", /hep ayni|ayni (?:sahne|goruntu)|birbirinin aynisi/],
-  ["soz_uyusmuyor", /uymuyor|uyusmuyor|alakasiz|alakasi yok|anlatilan/],
+  ["soz_uyusmuyor", /uymuyo|uyusmuyo|alakasiz|alakasi yok|anlatilan/],
   ["esya", /\besya|\bnesne/],
 ];
 const SESLI = /\bses(?:i|in|ini|ler|leri)?\b|\bmuzi[kg]|\balt ?yazi|\bkapa[kg]|\btelaffuz|\bokunus/;
@@ -42,6 +42,45 @@ export function kusurOku(soz) {
     kodlar: kodlar.filter((k) => !((k === "yuz" || k === "donuk") && yuzsuz)).slice(0, 3), nolar: [...new Set(nolar)].filter(Boolean), sesli: SESLI.test(t),
     kesin: nolar.length > 0 || kodlar.some((k) => !EKRANDA_DA_OLUR.has(k)), video: /\bvideo|\bklip/.test(t),
   };
+}
+
+// "Hata var" demeden söylenen kusur: "kolu bozuk çıkmış", "yüzü değişiyo", "ses kısık". Söz yalnız bu sözlerden kuruluysa okunur, hikâye cümlesinde mutlaka başka bir söz kalır.
+const EK = "(?:l[ae]r)?(?:y?[iu]m?|s[iu]|[iu]n|n[iu]n|s?[iu]n[iu]n?|s?[iu]nd[ae]|d[ae]|[yn]?[ae])?", YOR = "iyo?r?";
+const PARCA = `(?:el|kol|ayak|ayag|bacak|bacag|parmak|parmag|yuz|goz|agiz|agz|dis|burun|burn|surat|kafa|bas|boyun|boyn|sac|kulak|kulag|govde|vucut|vucud|kiyafet|elbise|giysi|ceket|sapka|ayakkabi)${EK}`;
+const KISI = `(?:adam|kadin|cocuk|cocug|kiz|oglan|kisi|insan|kahraman|karakter|hayvan|kedi|kopek|kopeg|at|kus|dede|nine|abla)(?:lar|ler)?(?:in|nin|un|nun|i|yi|u|yu|a|e|ya|ye)?`, NESNE = `(?:goruntu|sahne|arka ?plan|isik|renk|esya|nesne|kamera|klip|yazi)${EK}`;
+const SES_SOZU = `(?:ses|muzik|muzig|altyazi|alt yazi|kapak|kapag|konusma|seslendirme|anlatici|anlatan|spiker|telaffuz)${EK}`;
+const YER = `(?:(?:son|bu|o|su|ilk|${SIRA.join("|")}|[1-9]) ?(?:n?c[iu])? ?)?(?:video|sahne|klip)(?:da|de|nin|nun|daki|deki|nda|lerde|larda)?`;
+const KESIN_BOZUK = `(?:bozul|yamul|kay|eri)(?:mus|mis|[iu]?yo?r?)|bozuk|yamuk|tuhaf|garip|acayip|sacma(?: sapan)?|kotu|berbat|cirkin|kayik|duzgun degil|olmamis|degis(?:mis|${YOR}|ip duruyo?r?)|baska (?:biri|adam|kadin|cocuk)(?:si|sine)?(?: olu(?:yo?r?|vermis)| olmus| donuyo?r?| donusuyo?r?)?|(?:kipirda|kimilda|oyna|hareket et)m${YOR}|donuk|donmus|uymuyo?r?|uyusmuyo?r?|alakasiz|karanlik|atliyo?r?|zipliyo?r?|yanlis|hatali|bulanik|titriyo?r?|plastik|patlamis|icine (?:giriyo?r?|girmis)|ic ice|kisik|boguk|robot gibi|cizirtili|duyulmuyo?r?|anlasilmiyo?r?|bastiriyo?r?|bagiriyo?r?|kesil(?:iyo?r?|mis)|kesik|kopuk|cok yuksek|cok hizli|cok yavas|gec geliyo?r?`;
+const COK = "(?:iki|uc|dort|alti|yedi|[2-9]|cift|fazla) ?(?:tane)?", EKSIK = "yok|eksik|gitmis|kopmus|gelmiyo?r?|gorunmuyo?r?", CIKMIS = `cikmis|cikiyo?r?|olmus|oluyo?r?|gibi|gorunuyo?r?|gozukuyo?r?|cizilmis|cizmis(?:sin)?|yapmis(?:sin)?|yazmis|yaziyo?r?|okumus|okuyo?r?`;
+const DOLGU_ = `cok|biraz|yine|gene|hala|hep|resmen|bi|bir|de|da|ya|la|lan|kanka|abi|bak|ama|ve|var|ortada|basta|sonda|surekli|arada|duruyo?r?|orda|orada|${CIKMIS}`;
+// Okunan söz geri bırakılmaz (?=(..))\\1: birkaç listede birden duran sözler tekrarlanınca arama katlanarak uzamasın. Uzun sözler bu yüzden önce yazılır.
+const butun = (...l) => new RegExp(`^(?:(?=((?:${l.join("|")})(?: |$)))\\1)+$`), icinde = (x) => new RegExp(`(?:^| )(?:${x})(?= |$)`);
+// Yalnız kişi anılıyorsa ("adam kıpırdamıyo") kusurun görüntüye ait olduğu belli olmalı: "çocuk kaymış" hikâyedir.
+const KISIDE = `bozuk|bozul[a-z]+|yamuk|yamul[a-z]+|eri(?:mis|yo?r?)|baska (?:biri|adam|kadin|cocuk)|degis[a-z]+|(?:kipirda|kimilda|oyna|hareket et)m[a-z]+|donuk|titriyo?r?|${CIKMIS}`;
+let GORULEN;
+/** Söz baştan sona biten videonun kusuruysa { kodlar, nolar, sesli }, değilse null. */
+export function gorulenKusur(soz) {
+  const t = sade(soz);
+  if (t.length < 6 || t.length > 90 || /\bm[iu]\b|\b(?:neden|niye|olsun|yap|istiyorum)\b/.test(t)) return null;
+  GORULEN ||= { hepsi: butun(KESIN_BOZUK, YER, `(?:iki|uc|alti|dort|[2-9]) (?:bas|kol|parmak|bacak|kuyruk|ayak)l[iu]`, COK, PARCA, KISI, NESNE, SES_SOZU, EKSIK, DOLGU_), neyi: icinde(`${PARCA}|${NESNE}|${SES_SOZU}|${KISI}|${YER}`), parca: icinde(PARCA), ses: icinde(SES_SOZU), bozuk: icinde(KESIN_BOZUK), sayi: icinde(`${COK}|${EKSIK}`), cikmis: icinde(`${CIKMIS}|${YER}|var`), basli: icinde("(?:iki|uc|alti|dort|[2-9]) (?:bas|kol|parmak|bacak|kuyruk|ayak)l[iu]"),
+    sifat: icinde(`(?:${KESIN_BOZUK}) (?!sahne(?:de|lerde)\\b)(?:${PARCA}|${KISI}|${NESNE}|${SES_SOZU}|video|sahne|klip)`), kisisiz: icinde(`${PARCA}|${NESNE}|${SES_SOZU}|${YER}`), kiside: icinde(KISIDE) };
+  const g = GORULEN;
+  if (!g.hepsi.test(t) || !g.neyi.test(t) || g.sifat.test(t) || (!g.kisisiz.test(t) && !g.kiside.test(t))) return null; // "kötü adam" konudur
+  // "Kolu yok", "iki kolu": hikâyenin kişisi de olabilir, "çıkmış" ya da "videoda" denmeli. Sesin yokluğu her zaman kusurdur.
+  if (!g.bozuk.test(t) && !(g.sayi.test(t) && (g.ses.test(t) || (g.parca.test(t) && g.cikmis.test(t)))) && !(g.basli.test(t) && g.cikmis.test(t))) return null;
+  const x = kusurOku(soz);
+  if ((x.kodlar.join() === "yazi" && !x.video && !x.nolar.length) || (!x.kodlar.length && /degis/.test(t))) return null; // "yazı bozuk çıkıyo" ekranı da anlatabilir, "sahne değişiyor" kusur değildir
+  return { kodlar: x.kodlar.length ? x.kodlar : g.basli.test(t) ? ["el"] : /\byuz\b/.test(t) ? ["yuz"] : [], nolar: x.nolar, sesli: g.ses.test(t) };
+}
+
+const EKRANDA = "(?:dugme|buton|tus|ekran|panel|menu|link|baglanti|sayfa|sayi|saat|tarih|sure|bakiye|kuyru[kg]|takvim|gecmis|izlenme|liste|finans|istatistik|ayar)[a-z]{0,6}";
+const EKRAN_BOZUK = "calismiyo?r?|basmiyo?r?|bozuk|hatali|acilmiyo?r?|yanlis|tutmuyo?r?|guncellenmiyo?r?|gorunmuyo?r?|olmuyo?r?|donmus|takildi|takilmis|bozulmus";
+let EKRANI;
+/** "Düğme çalışmıyo", "kuyrukta süre yanlış", "takvim açılmıyo": bütün söz botun bir ekranının bozukluğu mu? */
+export function ekranKusuru(soz) {
+  const t = sade(soz);
+  EKRANI ||= { hepsi: butun(EKRANDA, EKRAN_BOZUK, "bu|su|o|video|adi|basligi|yaziyo?r?|gosteriyo?r?|gorunuyo?r?|cikiyo?r?|yazmis|cok|hep|hala|yine|gene|ya|la|kanka|abi|basinca|basiyom|basiyorum|hic|dogru degil"), neyi: icinde(EKRANDA), bozuk: icinde(`${EKRAN_BOZUK}|dogru degil`) };
+  return t.length < 80 && !/\bm[iu]\b|\b(?:neden|niye)\b/.test(t) && EKRANI.hepsi.test(t) && EKRANI.neyi.test(t) && EKRANI.bozuk.test(t) && !new RegExp(`^(?:${EKRAN_BOZUK}) (?:${EKRANDA})$`).test(t);
 }
 
 /** Yanıt verilen mesaj hangi videonundu: düğmesindeki ya da bağlantısındaki kimlikten. Yoksa ya da birkaç video varsa null. */

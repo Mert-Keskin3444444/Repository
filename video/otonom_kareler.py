@@ -5366,8 +5366,8 @@ def hayvansiz(ozel: str, hayvanlar: list[str]) -> str:
 # "the mended fishing net" ortası delik çizildi (1 Ocak, d2 ve 200. prova). Eşyanın fotoğrafı ilk hâlidir; onarıldığını söyleyen sahnede hasarı tarifinden düşer, bütün olduğu yazılır.
 _ONARIK = r"(?:mended|repaired|fixed|restored|finished|completed|healed|patched(?:-up)?|rebuilt|reassembled|renewed)"
 _HASARLI = r"(?:missing|broken|cracked|torn|ripped|chipped|shattered|split|snapped|bent|frayed|loose|lost|detached|dented|half-(?:knitted|finished|built|carved|painted|sewn|woven|made)|unfinished|incomplete|unglazed|unpainted|wet)"
-_HASAR_EKI = re.compile(rf",?\s+with\s+(?:(?:an?|one|two|its|some|several)\s+)?(?:(?:single|small|thin|long|deep|large|jagged|big|fine|tiny|visible)\s+)*(?:{_HASARLI}(?:\s+[\w-]+){{1,2}}|(?:hole|tear|crack|rip|gash|chip|split)s?\b[^,.;]*|"
-                        rf"one\s+(?:ear|eye|arm|leg|wing|wheel|sleeve|handle))(?=[,.;]|\s+and\b|$)|,\s+{_HASARLI}\s+(?:in|at|on|along|down|near|across|right)\b[^,.;]*|(?<=\s)(?:{_HASARLI},?\s+)(?=[a-z])|"
+_HASAR_EKI = re.compile(rf",?\s+with\s+(?:(?:an?|one|two|its|some|several)\s+)?(?:(?:single|small|thin|long|deep|large|jagged|big|fine|tiny|visible|slightly|badly|partly|heavily|deeply)\s+)*(?:{_HASARLI}(?:\s+[\w-]+){{1,2}}|(?:hole|tear|crack|rip|gash|chip|split)s?\b[^,.;]*|"
+                        rf"one\s+(?:ear|eye|arm|leg|wing|wheel|sleeve|handle))(?=[,.;]|\s+and\b|$)|,\s+{_HASARLI}\s+(?:in|at|on|along|down|near|across|right)\b[^,.;]*|(?<=\s)(?:(?:slightly|badly|partly|a\s+little|a\s+bit|heavily|deeply)\s+)?(?:{_HASARLI},?\s+)(?=[a-z])|"
                         rf"\s+without\s+(?:its\s+|any\s+)?(?:strings|wheels?|a\s+handle|a\s+lid|legs|paint|glaze|sleeves|buttons|sails?|wings|ears|eyes)\b", re.I)
 
 
@@ -5382,7 +5382,7 @@ def onarilmis(tarif: str, ozel: str) -> str:
     eksigi = re.search(r"\b(?:missing|broken|lost|torn(?:-off)?|cracked|snapped)\s+([a-z]{3,})\b", geri, re.I)
     takildi = eksigi and re.search(rf"\b(?:his|her|its|the)\s+new\s+{eksigi[1]}\b(?!\s+(?:lies|waits|is\s+(?:still|not))\b)", ozel, re.I)
     if not son_soz or not geri or not _HASAR_EKI.search(f",{geri}") or not calinan and not takildi and not re.search(
-            rf"\b{_ONARIK}\s+(?:[\w-]+\s+){{0,3}}?{son_soz}\b|\b(?:whole|complete|intact)\s+again\b|\bgood\s+as\s+new\b|"
+            rf"(?<![\w-]){_ONARIK}\s+(?:[\w-]+\s+){{0,3}}?{son_soz}\b|\b(?:whole|complete|intact)\s+again\b|\bgood\s+as\s+new\b|"
             rf"\b{son_soz}\s+(?:is|looks|hangs|stands|lies)\s+(?:(?:now|finally|already|once\s+more)\s+)?(?:whole|complete|{_ONARIK})\b", ozel, re.I):
         return tarif
     geri = " " + geri.strip()

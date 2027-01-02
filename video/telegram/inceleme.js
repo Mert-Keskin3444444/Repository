@@ -88,7 +88,7 @@ export const KUSURLAR = {
   },
   el: {
     ad: "el, kol ya da bacak bozuk",
-    en: "a clearly deformed, extra or missing hand, arm or leg",
+    en: "a clearly deformed, extra or missing hand, arm or leg; count the hands in every frame: one person alone never shows three hands, and no arm of theirs reaches in from the opposite edge",
     care: ["İş bütün bedenle ve adımla görünsün; yakın çekim yüzde ya da eşyada olsun.", "İnsan yürüsün ya da iri bir eşyayı kucaklasın; hayvan koşsun, uçsun ya da yüzsün."],
   },
   // Denetçinin "ters" kusuru: kişi değişmiyor, yanındakinin giysisi ya da saçı onda. 1 Ocak'ta (cy4ya4ut) rapor bunu "yüzü ya da giysisi değişiyor" diye yazdı
