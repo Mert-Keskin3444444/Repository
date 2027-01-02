@@ -4,6 +4,7 @@
 import { calisanlar, yazanIslevler } from "./kaynak.mjs";
 import { izi } from "./istem.mjs";
 import { ACIK, bildirimler, KENDI_DOSYA } from "./kapi.mjs";
+import { ornekDis, ornekKayit } from "./ornek.mjs";
 
 /** Testler yapay zekâ yolunu ayrıca denesin diye HAZIR_YAMA=0 ile kapatılır; canlıda hep açıktır. */
 const kapali = () => process.env.HAZIR_YAMA === "0";
@@ -152,6 +153,9 @@ function benzer(a, b) {
 function eksikDeger(dosyalar, { dosya, satir, sutun }, alan) {
   const kod = dosyalar[dosya], l = [];
   let i = yeri(kod, satir, sutun);
+  // k.sayac.n += 1 yazımında sütun okunan alanın değil önündekinin adıdır.
+  const onunde = kod.slice(i).match(/^([\w$]+)\s*\.(?=([\w$]+))/);
+  if (onunde && onunde[1] !== alan && onunde[2] === alan) i += onunde[0].length;
   // Sütun alanın adını gösterir; k[0] gibi okumada ayracın içini.
   const nokta = bosluk(kod, i - 1), koseli = kod[nokta] === "[" || kod[i] === "[";
   if ((kod[nokta] !== "." && !koseli) || kod[nokta - 1] === "?") return l;
@@ -160,6 +164,12 @@ function eksikDeger(dosyalar, { dosya, satir, sutun }, alan) {
   if (bas < 0 || bas >= son) return l;
   const alici = kod.slice(bas, son), kok = alici.match(/^(.*)\.([\w$]+)$/s);
   const koy = (yeni, not, duzey = 0) => l.push({ dosya, kod: degis(kod, bas, son, yeni), not, duzey });
+  // Sayaç artırılıyorsa boş nesneye yazmak saymayı sessizce yutar: nesne yerine konur, sayı sıfırdan başlar.
+  const artis = !koseli && kod.slice(i).match(/^([\w$]+)\s*(\+\+|--|[-+]=)\s*/);
+  if (artis && kok) {
+    const sonra = i + artis[0].length, sonu = artis[2].endsWith("=") ? degerSonu(kod, sonra) : sonra, tam = `(${alici} ||= {}).${artis[1]} = (${alici}.${artis[1]} || 0) ${artis[2][0]} ${artis[2].endsWith("=") ? kod.slice(sonra, sonu).replace(/^.*[|?&].*$/s, (x) => `(${x})`) : 1}`;
+    return [{ dosya, kod: degis(kod, bas, sonu, tam), not: "nesne", duzey: 0 }];
+  }
   const yazi = YAZI.test(alan) && !(LISTE.test(alan) && !/ad|baslik|konu|not|metin|yazi|aciklama/i.test(alici)), liste = LISTE.test(alan) || /^\d+$/.test(alan) || alan === "length" || /Symbol\.iterator/.test(alan);
   // Number(...) içinde ya da hesapta boş kalan değer NaN olur: orada sıfır dışındaki karşılık sıralamayı ve toplamı sessizce bozar.
   const sayiYeri = !yazi && !liste && /Number\(\s*$|[-+*/]\s*$/.test(kod.slice(0, bas)), sayida = (duzey) => (sayiYeri ? 2 : duzey);
@@ -210,6 +220,71 @@ function islevDegil(dosyalar, { dosya, satir, sutun }, mesaj) {
       if (LISTE.test(alan)) l.push({ dosya, kod: degis(kod, bas, son, `(Array.isArray(${x}) ? ${x} : [])`), not: "liste", duzey: 1 });
       if (YAZI.test(alan)) l.push({ dosya, kod: degis(kod, bas, son, `String(${x} ?? "")`), not: "yazi", duzey: 1 });
     }
+  }
+  return l;
+}
+
+/** Başka dosyada duran ya da elindeki araçlardan (o.a) gelen ad içeri alınmadan kullanılmış: içeri alınır ya da önüne o.a konur. */
+function alinmayanAd(dosyalar, { dosya, satir, sutun }, ad) {
+  const kod = dosyalar[dosya], l = [], kacis = ad.replace(/\$/g, "\\$"), ciplak = new RegExp(`(?<![\\w$.])${kacis}(?=\\()`, "g");
+  const bas = yeri(kod, islevBasi(kod, satir), 1), sonu = kod.indexOf("\n}", bas), govde = kod.slice(bas, sonu < 0 ? undefined : sonu);
+  for (const [oteki, k] of Object.entries(dosyalar)) {
+    if (oteki === dosya || !new RegExp(`^export (?:async )?(?:function|const|let) ${kacis}(?![\\w$])`, "m").test(k)) continue;
+    const var_ = kod.match(new RegExp(`^import \\{ ?([^}]*?),? ?\\} from "\\./${oteki.replace(/\./g, "\\.")}";`, "m")), son = [...kod.matchAll(/^import [^;]*;\n/gm)].at(-1);
+    const yer = var_ ? var_.index + var_[0].indexOf("{") + 1 : son ? son.index + son[0].length : 0;
+    l.push({ dosya, kod: degis(kod, yer, yer, var_ ? ` ${ad},` : `import { ${ad} } from "./${oteki}";\n`), not: "ithal", duzey: 0 });
+  }
+  // Ekranların elindeki araç: kuyrukOku(env) → o.a.kuyrukOku(env)
+  const arac = ["o.a", "a"].find((x) => new RegExp(`(?<![\\w$.])${x.replace(".", "\\.")}\\.${kacis}\\(`).test(Object.values(dosyalar).join("\n")) && (x === "a" ? /\ba\b/.test(govde.split("\n")[0]) || /\{[^}]*\ba\b[^}]*\} = o/.test(govde) : /\bo\b/.test(govde.split("\n")[0])));
+  if (arac && ciplak.test(govde)) l.push({ dosya, kod: degis(kod, bas, bas + govde.length, govde.replace(ciplak, () => `${arac}.${ad}`)), not: "ithal", duzey: 0 });
+  return l;
+}
+
+/** Atanan değerin bittiği yer. */
+const degerSonu = (kod, j) => { for (; j < kod.length; j++) { if ("([{".includes(kod[j])) j = kapanis(kod, j); else if (kod[j] === "`") j = sablonSonu(kod, j); else if (/["']/.test(kod[j])) { for (const t = kod[j++]; kod[j] !== t; j++) if (kod[j] === "\\") j++; } else if (/[;,)\]}\n]/.test(kod[j])) return j; if (j < 0) return -1; } return -1; };
+/** Mesajı düzeltmesini de söyleyen JavaScript hataları. Her birinde Node'un gösterdiği yer başkadır: atamada eşittirin önü, çağrıda işlevin adı, await'te satırın başı. */
+function klasikHata(dosyalar, { dosya, satir, sutun }, m) {
+  const kod = dosyalar[dosya], i = yeri(kod, satir, sutun), l = [];
+  const koy = (bas, son, yeni, not, duzey = 0) => bas >= 0 && son >= bas && l.push({ dosya, kod: degis(kod, bas, son, yeni), not, duzey });
+  const ac = kod.indexOf("(", i), kapa = ac < 0 ? -1 : kapanis(kod, ac), cagri = kapa > 0 && /^\w+$/.test(kod.slice(i, ac)) ? kod.slice(ac + 1, kapa) : null;
+  if (/^Cannot set properties of /.test(m)) {
+    const son = bosluk(kod, i - 1) + 1, bas = zincirBasi(kod, son - 1), alici = kod.slice(bas, son).match(/^([\s\S]+?)(?:\.[\w$]+|\[[^\[\]]*\])$/)?.[1];
+    if (bas >= 0 && alici && /[.\]]/.test(alici)) koy(bas, bas + alici.length, `(${alici} ||= {})`, "nesne");
+    const t = alici && /^[\w$]+$/.test(alici) && tanimi(kod, alici, bas), deger = t ? kod.slice(t.bas, t.son).trim() : "";
+    if (t && !/\|\||\?\?|=>/.test(deger)) koy(t.bas, t.son, `${/^await /.test(deger) ? `(${deger})` : deger} || {}`, "nesne");
+  } else if (/^Cannot destructure property /.test(m) || (/reading '/.test(m) && /[{,]\s*$/.test(kod.slice(Math.max(0, i - 40), i)))) { // varsayılanı olan alanda ({ ad = "" }) mesaj başkadır
+    const ic = acilis(`${kod.slice(0, i)}}`, i), son = ic < 0 ? -1 : kapanis(kod, ic) + 1, esit = son > 0 && kod.slice(son).match(/^\s*=\s*/);
+    if (esit) {
+      const bas = son + esit[0].length, sonu = degerSonu(kod, bas), deger = kod.slice(bas, sonu);
+      if (sonu > bas && !/\|\||\?\?/.test(deger)) koy(bas, sonu, /^await |\?[^.]/.test(deger) ? `(${deger}) || {}` : `${deger} || {}`, "nesne");
+    } else if (son > 0 && /^\s*[,)]/.test(kod.slice(son))) koy(son, son, " = {}", "varsayilan");
+  } else if (/^Assignment to constant variable/.test(m)) {
+    const ad = kod.slice(0, bosluk(kod, i - 1) + 1).match(/[\w$]+$/)?.[0], t = ad && [...kod.slice(0, i).matchAll(new RegExp(`(?<![\\w$.])const (?=[^;\\n]*(?<![\\w$.])${ad.replace(/\$/g, "\\$")}(?![\\w$]))`, "g"))].at(-1);
+    if (t) koy(t.index, t.index + 5, "let", "sabit");
+  } else if (/^Invalid time value/.test(m)) {
+    // Tarihi olmayan kayıt: okunan alan yoksa tarih hiç hesaplanmaz.
+    const bas = zincirBasi(kod, bosluk(kod, i - 2)), yeni = kod.slice(bas, kapa + 1).match(/new Date\(/), zincir = kod.slice(Math.max(0, bas - 4), bas) === "new " ? bas - 4 : bas, son = zincirSonu(kod, bas);
+    const icindeki = yeni || (/^new /.test(kod.slice(zincir)) && kod.slice(zincir, son).match(/^new Date\(/)), ilk = icindeki && (yeni ? bas + yeni.index : zincir) + 8, deger = icindeki ? kod.slice(ilk + 1, kapanis(kod, ilk)) : "";
+    const alan = deger.match(/(?<![\w$.])[a-z_$][\w$]*(?:\??\.[\w$]+)*(?![\w$(])/)?.[0];
+    if (alan) for (const [yerine, duzey] of kod.slice(zincir - 2, zincir) === "${" && kod[son] === "}" ? [['"tarihi yok"', 1]] : [['""', 1]]) koy(zincir, son, `${kod.slice(zincir - 2, zincir) === "${" ? "" : "("}${alan} ? ${kod.slice(zincir, son)} : ${yerine}${kod.slice(zincir - 2, zincir) === "${" ? "" : ")"}`, "tarihsiz", duzey);
+  } else if (/^Invalid count value/.test(m) && cagri) koy(ac + 1, kapa, `Math.max(0, ${cagri})`, "eksi_sayi");
+  else if (/^Reduce of empty array/.test(m) && cagri) for (const [x, duzey] of /=>\s*\(?\w+ [-+*] /.test(cagri) ? [["0", 0]] : [["{}", 1], ['""', 1], ["null", 1]]) koy(kapa, kapa, `, ${x}`, "bos_liste", duzey);
+  else if (/^Cannot use 'in' operator/.test(m)) {
+    const bas = i + (kod.slice(i).match(/^\s*in\s+/)?.[0].length || 0), son = zincirSonu(kod, bas);
+    if (bas > i) koy(bas, son, `(${kod.slice(bas, son)} || {})`, "nesne");
+  } else if (/JSON/.test(m)) {
+    const yanit = kod.slice(i, kod.indexOf("\n", i)).match(/\.json\(\)(?!\.catch)/);
+    if (cagri !== null && /JSON\.$/.test(kod.slice(0, i))) koy(i - 5, kapa + 1, `(() => { try { return JSON.parse(${cagri}); } catch { return {}; } })()`, "okunamayan", 1);
+    else if (yanit) koy(i + yanit.index + 7, i + yanit.index + 7, ".catch(() => ({}))", "okunamayan", 1);
+  } else if (/^Cannot access '/.test(m)) {
+    // Kullanıldıktan sonra tanımlanan ad: tek satırlık tanımı, onu kullanan deyimin önüne alınır.
+    const ad = m.match(/^Cannot access '([\w$]+)'/)?.[1], satirlar = kod.split("\n");
+    let n = satir; while (n > 1 && !/^ {2}[^\s)}\]]/.test(satirlar[n - 1])) n--;
+    const t = satirlar.findIndex((x, j) => j >= n && new RegExp(`^  (?:const|let) (?:${ad?.replace(/\$/g, "\\$")}|[{[][^=]*\\b${ad?.replace(/\$/g, "\\$")}\\b[^=]*[}\\]]) = .*;$`).test(x));
+    if (ad && t > 0 && !satirlar.slice(n, t).some((x) => /^\S/.test(x))) { const [x] = satirlar.splice(t, 1); satirlar.splice(n - 1, 0, x); l.push({ dosya, kod: satirlar.join("\n"), not: "sira", duzey: 0 }); }
+  } else if (/^[\w$.]+ is not a function/.test(m) && cagri === "") {
+    // Kayıttaki bir bilgi işlev gibi çağrılmış: k.ad() → k.ad
+    if (new RegExp(`"${kod.slice(i, ac).replace(/\$/g, "\\$")}\\\\?":`).test(JSON.stringify([ornekKayit(), ornekDis()]))) koy(ac, kapa + 1, "", "ad");
   }
   return l;
 }
@@ -299,7 +374,17 @@ function bozukYazi(dosyalar, bozuk, kosan, isaret, yerler) {
 
 const ACIKLAMA = {
   await: "Bir kayıt daha okunmadan kullanılıyordu, artık okunması bekleniyor.",
+  sabit: "Değişmez diye yazılmış bir değer sonradan değiştiriliyordu, artık değişebiliyor.",
+  tarihsiz: "Tarihi yazılmamış bir kayıt ekranı durduruyordu, artık tarihi yok diye gösteriliyor.",
+  eksi_sayi: "Hesap sıfırın altına düşünce çizim duruyordu, artık sıfırda kalıyor.",
+  bos_liste: "Liste boşken toplama duruyordu, artık boş listeyle de çalışıyor.",
+  okunamayan: "Karşı taraf bozuk yanıt verince ekran duruyordu, artık boş yanıt sayılıyor.",
+  sira: "Bir değer hazırlanmadan kullanılıyordu, sırasını düzelttim.",
+  ithal: "Ekran başka dosyadaki bir işlevi içeri almadan kullanıyordu, artık alıyor.",
+  koruma: "Aranan kayıt bulunamayınca kod yine de onu okumaya çalışıyordu, artık orada duruyor.",
+  varsayilan: "Bir işlev beklediği bilgi verilmeden çağrılınca duruyordu, artık onsuz da çalışıyor.",
   ad: "Kodda yanlış yazılmış bir ad vardı, doğrusuyla değiştirdim.",
+  alan_adi: "Kodda yanlış yazılmış bir ad vardı, doğrusuyla değiştirdim.",
   kacis: "Başlıktaki < gibi bir işaret ekranı bozuyordu, artık olduğu gibi yazılıyor.",
   kayit_okuyan: "Bozuk bir kayıt hesabı şaşırtıyordu, artık yalnız sağlam kayıtlar sayılıyor.",
   satiri_atla: "Sonucu bilinmeyen satır artık bozuk yazı yerine hiç yazılmıyor.",
@@ -316,13 +401,15 @@ export function hazirAdaylar({ dosyalar, hata, bozuk = [], kosan = {} }) {
   let l = [];
   const alan = m.match(/reading '(.+?)'/)?.[1], ad = m.match(/^(\S+) is not defined/)?.[1];
   const bekle = ["TypeError", "EkranKusuru"].includes(hata.ad) ? beklenmeyen(dosyalar, [...yerler.slice(0, 5), ...calisanlar(dosyalar, kosan)]) : [];
-  if (alan) l = [...yerler.slice(0, 1).flatMap((y) => yanlisAlan(dosyalar, y)), ...bekle, ...yerler.slice(0, 2).flatMap((y, i) => (i ? cagriDegeri(dosyalar, y) : eksikDeger(dosyalar, y, alan)))];
+  if (alan) l = [...yerler.slice(0, 1).flatMap((y) => yanlisAlan(dosyalar, y)), ...bekle, ...yerler.slice(0, 1).flatMap((y) => eksikVarsayilan(dosyalar, y, alan)), ...yerler.slice(0, 2).flatMap((y, i) => (i ? cagriDegeri(dosyalar, y) : eksikDeger(dosyalar, y, alan))), ...yerler.slice(0, 1).flatMap((y) => eksikKoruma(dosyalar, y)), ...yerler.slice(1, 5).flatMap((y) => verilenKayit(dosyalar, y, okunanZincir(dosyalar, yerler[0])))];
   else if (/Cannot convert undefined or null to object/.test(m)) l = [...bekle, ...yerler.slice(0, 1).flatMap((y) => eksikNesne(dosyalar, y))];
-  else if (/is not (?:a function|iterable)/.test(m)) l = yerler.slice(0, 1).flatMap((y) => [...(/^b\.\w+ is not a function/.test(m) ? yanlisArac(dosyalar, y, m.match(/^b\.(\w+)/)[1]) : []), ...(/^(?:undefined|null|object null)/.test(m) ? eksikListe(dosyalar, y) : []), ...islevDegil(dosyalar, y, m), ...bekle]);
-  else if (ad) l = yerler.slice(0, 1).flatMap((y) => yanlisAd(dosyalar, y, ad));
+  else if (/is not (?:a function|iterable)/.test(m)) l = yerler.slice(0, 1).flatMap((y) => [...tablodaYok(dosyalar, y, m), ...(/^b\.\w+ is not a function/.test(m) ? yanlisArac(dosyalar, y, m.match(/^b\.(\w+)/)[1]) : []), ...(/^(?:undefined|null|object null)/.test(m) ? eksikListe(dosyalar, y) : []), ...islevDegil(dosyalar, y, m), ...bekle]);
+  else if (ad) l = yerler.slice(0, 1).flatMap((y) => [...alinmayanAd(dosyalar, y, ad), ...yanlisAd(dosyalar, y, ad)]);
   else if (/undefined|NaN|\[object/.test(m)) l = [...bekle, ...bozukYazi(dosyalar, bozuk, kosan, false, yerler.slice(0, 2))];
   else if (/etiket|kaçırılmamış|can't parse/.test(m)) l = bozukYazi(dosyalar, bozuk, kosan, true, yerler.slice(0, 5));
   if (/of (?:undefined|null)|undefined or null|^(?:undefined|null|object null)/.test(m)) l.splice(bekle.length, 0, ...bosOkuma(dosyalar, yerler.slice(0, 2).map((y) => y.dosya)));
+  l.unshift(...yerler.slice(0, 1).flatMap((y) => klasikHata(dosyalar, y, m)));
+  if (hata.ad === "TypeError" || /undefined|NaN/.test(m)) l.unshift(...tekGecenAd(dosyalar, [...yerler.slice(0, 5), ...(hata.ad === "TypeError" ? [] : calisanlar(dosyalar, kosan))]));
   return l.filter((x, i) => x.kod !== dosyalar[x.dosya] && l.findIndex((y) => y.dosya === x.dosya && y.kod === x.kod) === i);
 }
 /** Hata yardımcı bir işlevin içinde çıktıysa onu çağıran satırdaki değerler: kisa(k.not, 40) → kisa(k.not || "", 40). */
@@ -388,6 +475,78 @@ function yanlisAlan(dosyalar, { dosya, satir, sutun }) {
   for (const k of Object.values(dosyalar)) for (const [, x] of k.matchAll(/\.([A-Za-z_$][\w$]{3,})(?!\w|\()/g)) say.set(x, (say.get(x) || 0) + 1);
   if (say.get(ad) > 1) return [];
   return [...say].filter(([x, n]) => n > 2 && x !== ad).map(([x]) => [benzer(ad, x), x]).filter(([n]) => n >= 0.7).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([, x]) => ({ dosya, kod: degis(kod, son - ad.length, son, x), not: "ad", duzey: 0 }));
+}
+
+/** Yazım yanlışı mı: bir harf eksik, fazla, değişik ya da yer değiştirmiş. "izlenen" ile "izlenme" iki ayrı bilgidir, yanlış yazım sayılmaz. */
+function birHarf(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
+  let bas = 0, son = 0;
+  const kisa = Math.min(a.length, b.length);
+  while (bas < kisa && a[bas] === b[bas]) bas++;
+  while (son < kisa - bas && a.at(-1 - son) === b.at(-1 - son)) son++;
+  const [x, y] = [a.slice(bas, a.length - son), b.slice(bas, b.length - son)];
+  return Math.max(x.length, y.length) === 1 || (x.length === 2 && x[0] === y[1] && x[1] === y[0]);
+}
+/** Ekrana "undefined" yazan işlevlerde, botun bütün kodunda yalnız bir kez geçen alan adı: "liste.lengt", "k.basli". En benzeyen bilinen ad denenir. */
+function tekGecenAd(dosyalar, islevler) {
+  const say = new Map(), l = [], kayitta = JSON.stringify([ornekKayit(), ornekDis()]);
+  for (const k of Object.values(dosyalar)) for (const [x] of k.matchAll(/(?<=\.)[A-Za-z_$][\w$]{2,}|(?<![\w$])[A-Za-z_$][\w$]{2,}(?=\s*:|"|'|\s*[,}=]\s*[^=>])/g)) say.set(x, (say.get(x) || 0) + 1); // alan olarak geçtiği yerler: işlev adı sayılmaz
+  for (const { dosya, satir } of islevler) {
+    const kod = dosyalar[dosya], bas = yeri(kod, islevBasi(kod, satir), 1), sonu = kod.indexOf("\n}", bas);
+    for (const m of kod.slice(bas, sonu < 0 ? undefined : sonu).matchAll(/(?<=[\w$\])]\??\.)[A-Za-z_$][\w$]{2,}/g)) {
+      if (say.get(m[0]) > 1 || new RegExp(`"${m[0].replace(/\$/g, "\\$")}\\\\?":`).test(kayitta)) continue; // kayıtlarda olan ad doğrudur
+      for (const [, x] of [...say].filter(([x, n]) => n > 2 && birHarf(m[0], x)).map(([x, n]) => [n, x]).sort((a, b) => b[0] - a[0]).slice(0, 3)) l.push({ dosya, kod: degis(kod, bas + m.index, bas + m.index + m[0].length, x), not: "alan_adi", duzey: 0 });
+    }
+  }
+  return l.filter((x, i) => l.findIndex((y) => y.dosya === x.dosya && y.kod === x.kod) === i).slice(0, 12);
+}
+
+/**
+ * Hiç bulunamayan kayıt: işlevin geri kalanı onsuz bir işe yaramaz, başında durulur. Ne döneceği bu dosyadaki alışkanlıktan gelir:
+ * aynı adı yoklayan satır ("if (!k) return ciz(o, ...)"), yoksa işlevin kendi erken dönüşü, yoksa null.
+ */
+function eksikKoruma(dosyalar, { dosya, satir, sutun }, verilen = "", kosul = "") {
+  const kod = dosyalar[dosya], i = yeri(kod, satir, sutun), nokta = bosluk(kod, i - 1), son = bosluk(kod, nokta - 1) + 1, ad = verilen || (kod[nokta] === "." && kod[nokta - 1] !== "?" && kod.slice(0, son).match(/(?<![\w$.\])])[\w$]+$/)?.[0]);
+  const ilk = islevBasi(kod, satir), satirlar = kod.split("\n");
+  if (!ad || satir <= ilk) return [];
+  let n = satir; // işlevin en dıştaki satırı: iç bloğun ya da çok satırlı ifadenin başı
+  while (n > ilk && !/^ {2}[^\s)}\]]/.test(satirlar[n - 1])) n--;
+  const onu = satirlar.slice(ilk - 1, n - 1).join("\n");
+  if (n <= ilk || !new RegExp(`(?<![\\w$.])${ad.replace(/\$/g, "\\$")}(?![\\w$])`).test(onu) || /^ {2}(?:\?|:|\|\||&&)/.test(satirlar[n - 1])) return [];
+  const say = new Map(), ekle = (x, p) => say.set(x, (say.get(x) || 0) + p);
+  const yazilan = (x) => !/\$\{|=>/.test(x) || [...x.matchAll(/(?<![\w$."'])([a-z]\w*)(?=\.)/g)].every(([, y]) => y === "o" || new RegExp(`\\b${y}\\b`).test(onu)); // dönüşte geçen adlar burada da tanımlı olmalı
+  for (const [, x] of kod.matchAll(new RegExp(`\\n *if \\(!${ad.replace(/\$/g, "\\$")}\\) return ?([^\\n]*);(?=\\n)`, "g"))) if (yazilan(x)) ekle(x, 3);
+  for (const [, x] of satirlar.slice(ilk - 1, satir + 60).join("\n").split("\n}")[0].matchAll(/\n *if \([^\n]*\) return ?([^\n;]{0,40});/g)) if (/^(?:null|""|\[\]|\{\}|false|)$/.test(x)) ekle(x, 2);
+  ekle("null", 1);
+  if (/\bciz\(\s*o,/.test(kod) && /\bo\b/.test(satirlar[ilk - 1])) ekle(`ciz(o, ["⚠️ Bu bilgi şu an okunamadı. Birazdan yeniden dene."], [${/\bANA\b/.test(kod) ? "[ANA]" : ""}])`, 0.5); // sessiz kalan ekran onarım sayılmaz
+  const koy = (x) => satirlar.toSpliced(n - 1, 0, `  if (!${kosul || ad}) return${x ? ` ${x}` : ""};`).join("\n");
+  return [...say].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([x, p]) => ({ dosya, kod: koy(x), not: "koruma", duzey: p >= 3 ? 0 : 1 }));
+}
+/** Kayıttan okunup hiç yoklanmadan başka işleve verilen ad: gecilen(h), ekran(o, { liste }). Hata o işlevin içinde çıkar, koruması burada durur. okunan: hatanın çıktığı zincir. */
+function verilenKayit(dosyalar, y, okunan) {
+  const kod = dosyalar[y.dosya], ac = kod.indexOf("(", yeri(kod, y.satir, y.sutun)), kapa = ac < 0 ? -1 : kapanis(kod, ac);
+  if (kapa < 0) return [];
+  return [...new Set([...[...kod.slice(ac, kapa + 1).matchAll(/(?<=[(,]\s*)[a-z]\w*(?=\s*[,)])/g)].map((m) => m[0]), ...(okunan.match(/(?<=\.)\w+$/) || [])])].filter((ad) => !/^(?:o|env)$/.test(ad)).flatMap((ad) => {
+    const t = tanimi(kod, ad, ac), deger = t ? kod.slice(t.bas, t.son) : "";
+    return /^\(?await |\.find(?:Last)?\(|\.at\(/.test(deger) && !/\|\||\?\?|,\s*(?:\[\]|\{\})\)/.test(deger) ? eksikKoruma(dosyalar, y, ad) : [];
+  });
+}
+/** Hatanın çıktığı yerde noktadan önceki zincir: x.liste.map → "x.liste". */
+function okunanZincir(dosyalar, { dosya, satir, sutun }) {
+  const kod = dosyalar[dosya], nokta = bosluk(kod, yeri(kod, satir, sutun) - 1), son = bosluk(kod, nokta - 1) + 1, bas = kod[nokta] === "." ? zincirBasi(kod, son - 1) : -1;
+  return bas < 0 ? "" : kod.slice(bas, son);
+}
+/** "EKRANLAR[cmd] is not a function": tabloda olmayan söz. Bu kod başka yerde Object.hasOwn ile bakar. */
+function tablodaYok(dosyalar, y, mesaj) {
+  const [, tablo, soz] = mesaj.match(/^(\w+)\[(\w+)\] is not a function/) || [];
+  return tablo ? eksikKoruma(dosyalar, y, soz, `Object.hasOwn(${tablo}, ${soz})`) : [];
+}
+/** İşlev bu değeri almadan da çağrılıyor: { iz } → { iz = [] }. */
+function eksikVarsayilan(dosyalar, { dosya, satir, sutun }, alan) {
+  const kod = dosyalar[dosya], i = yeri(kod, satir, sutun), nokta = bosluk(kod, i - 1), ad = kod.slice(0, bosluk(kod, nokta - 1) + 1).match(/(?<![\w$.\])])[\w$]+$/)?.[0], bas = yeri(kod, islevBasi(kod, satir), 1), ac = kod.indexOf("(", bas);
+  if (!ad || ac < 0 || ac > kod.indexOf("\n", bas)) return [];
+  const kapa = kapanis(kod, ac), m = kod.slice(ac, kapa + 1).match(new RegExp(`(?<=[{,(] *)${ad.replace(/\$/g, "\\$")}(?= *[,})])`));
+  return m ? (LISTE.test(alan) || alan === "length" ? ["[]"] : YAZI.test(alan) ? ['""'] : ["{}"]).map((x) => ({ dosya, kod: degis(kod, ac + m.index, ac + m.index + ad.length, `${ad} = ${x}`), not: "varsayilan", duzey: 0 })) : [];
 }
 
 // ───────── Hata vermeyen, yanlış gösteren ekran ─────────
