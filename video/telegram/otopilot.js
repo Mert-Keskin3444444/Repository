@@ -45,15 +45,16 @@ const yaz = (o, k, v) => o.env.CHAT_MEMORY.put(k, JSON.stringify(v));
 
 /**
  * Ekibin deneme videoları. Mert, 30 Aralık: "Günde vds 3 kere kullanabilirsiniz ona göre kural budur testler ona göre zamanlı yapın youtube
- * yükleyin". Saatler wrangler.toml'daki DENEME_SAATLERI'ndedir, satır silinirse deneme olmaz: "09:00" her gün, "2026-12-30 21:10" bir kereliktir.
+ * yükleyin"; 2 Ocak: "günde video yayınlamayı 6 ya çıkar". Saatler wrangler.toml'daki DENEME_SAATLERI'ndedir, satır silinirse deneme olmaz:
+ * "09:00" her gün, "2026-12-30 21:10" bir kereliktir.
  * Her saatte bir video; pod günde en çok DENEME_HAK kez açılır, açılıp düşen de sayılır. Mert'in kendi otopilotu açıksa onun ayarı geçerlidir,
  * kendi başlattığı videolar hiç sayılmaz. "Durdur"a basarsa denemeler kalıcı kapanır.
- * Para sınırı (DENEME_GUNLUK) yalnız takılıp uzayan pod içindir: üç deneme yaklaşık 6 dolar eder. 8 dolarken günün üçüncüsü hiç açılmazdı: podun
- * süresi 15 dakikalık turlarla sayılır, gece yarısını geçen video da ertesi güne yazılır.
+ * Para sınırı (DENEME_GUNLUK) yalnız takılıp uzayan pod içindir: altı deneme 6-10 dolar eder (2 Ocak ölçüsü: video başına 1-1,6 dolar). Sınır
+ * buna yakın olursa günün sonuncusu hiç açılmaz: podun süresi 15 dakikalık turlarla sayılır, gece yarısını geçen video da ertesi güne yazılır.
  */
-const DENEME_HAK = 3, DENEME_GUNLUK = 12;
+const DENEME_HAK = 6, DENEME_GUNLUK = 20;
 const DISI = "deneme_disi";
-const DENEME_TARZLARI = Object.keys(DENEME_KONUSU); // saatlere sırayla dağılır
+const DENEME_TARZLARI = Object.keys(DENEME_KONUSU); // saatlere sırayla dağılır, bitince baştan
 const denemeSaatleri = (env) => {
   const l = String(env.DENEME_SAATLERI || "").split(",").map((s) => s.trim()).filter((s) => /^(\d{4}-\d\d-\d\d )?([01]\d|2[0-3]):[0-5]\d$/.test(s));
   return { saatler: l.filter((s) => s.length === 5).slice(0, DENEME_HAK), ek: l.filter((s) => s.startsWith(`${gun()} `)).map((s) => s.slice(11)) };
@@ -90,7 +91,7 @@ async function denemeyiBaslat(o) {
   await yaz(o, "otopilot_deneme", { bas: Date.now() });
   await haber(
     o,
-    [`🧪 Günde ${saatler.length} deneme videosuna başlıyorum: ${saatler.join(", ")}.`, "Podu kendim açıp kapatırım, biten video yayın ayarına göre YouTube'a gider. Üçü günde yaklaşık 4-6 dolar tutar (tahmin, H100'de daha ölçülmedi). Kendi başlattığın videolar bu sayıya girmez.", "İstemezsen Durdur'a bas, bir daha kendiliğinden başlamaz."],
+    [`🧪 Günde ${saatler.length} deneme videosuna başlıyorum: ${saatler.join(", ")}.`, "Podu kendim açıp kapatırım, biten video yayın ayarına göre YouTube'a gider. Videosu yaklaşık 1-1,6 dolar tutar. Kendi başlattığın videolar bu sayıya girmez.", "İstemezsen Durdur'a bas, bir daha kendiliğinden başlamaz."],
     [[dugme("🛑 Denemeleri Durdur", "/otopilot kapat", "danger")]]
   );
 }
@@ -535,7 +536,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
   // Önce kayıt: tur yarıda kalırsa 15 dakika sonra ikinci pod açılmasın.
   const deneme = d.deneme + 1, sonra = { deneme, son: simdi, pay, verilen: d.verilen + pay };
   await kaydet({ ...sonra, acilamadi: false });
-  if (yeni || ayar.deneme) await uretimTakimi(o, ayar.deneme ? `${DENEME_TAKIMI}${DENEME_TARZLARI[Math.max(0, ayar.saatler.indexOf(seans.ad))]}` : ayar.takim);
+  if (yeni || ayar.deneme) await uretimTakimi(o, ayar.deneme ? `${DENEME_TAKIMI}${DENEME_TARZLARI[Math.max(0, ayar.saatler.indexOf(seans.ad)) % DENEME_TARZLARI.length]}` : ayar.takim);
   await Promise.all([env.CHAT_MEMORY.put("otofabrika_kalan", String(yeni)), env.CHAT_MEMORY.put("otofabrika_mode", yeni ? "on" : "off")]);
   if (ayar.deneme) {
     await yaz(o, DISI, denemeDisi);
