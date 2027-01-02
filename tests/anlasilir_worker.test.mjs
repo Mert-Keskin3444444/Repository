@@ -4303,3 +4303,18 @@ test("84. paket: yağmurda verilen şemsiye açıktır, ıslak palto renk deği�
   assert.equal(film("Dede kavanozun altındaki notu okur ve gülümser.", "Dede her gün bir kavanoz bal bırakırdı!", "Notta yalnız iki söz vardı: afiyet olsun."), "");
   for (const olay of ["Kız denizi görür ve güler.", "Adam adımını atar, kapıyı bulur.", "Çocuk kayıp köpeğini bulur."]) assert.equal(film(olay, "Kız yola çıktı!", "Sonunda vardı."), "", olay);
 });
+
+test("85. paket: çoğul tarif edilen eşyanın biri kullanılıyorsa kare de birini gösterir; hepsi, çift eşya ve başka şeyin tekliği değişmez (378. deneme, çay poşeti)", async () => {
+  const { birTanesi } = await import("../video/telegram/anlasilir.js");
+  const f = (ad, ...o) => ({ nesne: { ad }, sahneler: o.map(([olay, prompt]) => ({ olay, prompt })) }), y = (p) => birTanesi(p).sahneler.map((x) => x.prompt);
+  const kese = y(f("the small silk tea bags", ["Kadın küçük ipek keselere dokunur.", "She reaches for the small silk tea bags."], ["Kadın, ipek keseyi hiç açmadan fincanın içine bırakır.", "She drops the small silk tea bags directly into the steaming hot water."]));
+  assert.deepEqual(kese, ["She reaches for the small silk tea bags.", "She drops one of the small silk tea bags directly into the steaming hot water."]);
+  assert.equal(y(f("the flour sacks", ["Adam çuvalları taşır.", "He lifts the flour sacks."], ["Adam çuvalı açar.", "He opens the flour sacks."]))[1], "He opens one of the flour sacks.");
+  for (const p of [
+    f("the small buttons", ["Kediler uyur, düğmeler yerde.", "He sits."], ["Kadın kediyi sever, düğmeleri toplar.", "She holds the small buttons."]),
+    f("the small buttons", ["Düğmeler yerde.", "He sits."], ["Adam her düğmeyi yerine koyar.", "He places the small buttons on the coat."]),
+    f("the binoculars", ["Dürbünler masada.", "He sits."], ["Dürbünü kaldırır.", "He raises the binoculars."]),
+    f("the silver key", ["Anahtarlar masada.", "He sits."], ["Anahtarı kaldırır.", "He raises the silver key."]),
+    f("the flour sacks", ["Adam tepeye bakar.", "He sits."], ["Adam çuvalı açar.", "He opens the flour sacks."]),
+  ]) assert.equal(birTanesi(p), p, p.nesne.ad);
+});
