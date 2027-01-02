@@ -597,6 +597,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\bin\s+(?:an?|his|her|its|the\s+same)\s+(?:[\w-]+,?\s+){0,3}voice\b", "aloud", ozel, flags=re.I)
     # "An empty boxing gym, peeling posters" (boksör ile kızı, 2 Ocak): afiş kareye dağ ve gemi resmi diye yazılıyor (tabela_resmi), filmin bütün kişi ve el soruları düşüyordu
     bas, ozel = (k._AFIS.sub("prints", x) for x in (bas, ozel))
+    # "a collapsed billboard on the right" (sel altındaki çatı, 245. tur): yıkık panoda yüz yoktur, filmin bütün kişi soruları düşüyordu
+    bas, ozel = (re.sub(r"\b(?:collapsed|fallen|toppled|blank|empty|bare|rust(?:y|ed)|broken|wrecked)\s+billboards?\b", "metal frame", x, flags=re.I) for x in (bas, ozel))
     # "a long mirror covered with a sheet" (kapanan berber, 2 Ocak): örtülü ayna kimseyi göstermez
     bas, ozel = (re.sub(r"\bmirrors?\s+(?:is\s+|are\s+|all\s+|now\s+)?(?:covered|draped|hidden|wrapped)\s+(?:with|by|in|under|behind)\b", "shelf covered with", x, flags=re.I) for x in (bas, ozel))
     # "He checks the rearview mirror" (taksici), "the motorcycle's side mirror": avuç kadar cam kimseyi çoğaltmaz

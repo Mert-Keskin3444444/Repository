@@ -3923,3 +3923,21 @@ def test_az_once_anilan_kisi_kahraman_sanilmaz():
     bas = ("A man of thirty-two, tall, short beard, wearing an orange rescue vest. A collapsed apartment block at dawn has floodlights on the right. Second character: the mother, a woman of thirty wearing a grey nightgown and a blanket.")
     s = cizilir(_tur227(bas, "Somewhere in there, something that is not a stone moves a finger.", "He hands the child up to her without a word. She wraps her blanket around both of them."))
     assert "A small dusty hand shows between the slabs." in s and "He hands a small child up to the mother. The mother wraps her blanket around the child." in s, s
+
+
+def test_botun_kendi_yazisinda_kimin_boynu_ne_koptu_balik_canli_mi():
+    """244. tur (botun gerçek yazışıyla): "its neck" keçinindir, kopan teldir, "the little fish" ağdaki tahta balıktır, aynı kişi aynı cümlede iki iş yapmaz."""
+    bas = ("A man of thirty-five, olive skin, short dark hair, wearing a dark green canvas jacket. An ancient stone bridge has a crumbling parapet on the left. Second character: the daughter, a girl of eight, long brown braid, wearing a yellow cotton dress. "
+           "Third character: the goat, a small white goat with curved horns. Key object: the map, a folded parchment map with yellowed edges.")
+    s = cizilir(_tur227(bas, "He crouches beside the parapet, unfolding the map as his daughter leans over his shoulder.", "He kneels, gently lifting the map from the goat's horns while his daughter wraps both arms around its neck.",
+                        "They climb side by side, the goat trotting ahead, while he spins on the landing, arms outstretched."))
+    assert "wraps both arms around the goat's neck." in s and "They climb side by side, the goat trotting ahead." in s and "spins" not in s, s
+    bas = "A man of forty-eight, dark brown skin, shaved head, wearing a white shirt and a charcoal vest. A violin maker's workshop has a workbench in the middle. Key object: the violin, a small unvarnished violin with a pale spruce top."
+    s = cizilir(_tur227(bas, "He threads the first string through the tailpiece, winding the peg until the string tightens. He flinches as it snaps, whipping across his knuckles.", "He draws the bow slowly across the strings."))
+    assert "He flinches as the string snaps" in s, s
+    bas = "A man of seventy-one, thin, white stubble, wearing a faded blue fisherman's sweater. A tiny harbor shed has coiled nets on the left. Key object: the net, a torn green fishing net with cork floats."
+    balik = "He hangs the mended net on the doorframe, the little fish dangling at its center."
+    s = cizilir(_tur227(bas, "He pauses as his fingers find a small wooden fish woven into the mesh.", balik))
+    assert "the wooden little fish dangling" in s and cizilir(s) == s, s
+    s = cizilir(_tur227(bas, "He pauses as his fingers find a small wooden fish woven into the mesh, and a fish jumps in the bucket.", balik))          # canlısı da var: hangisi olduğu bilinmez
+    assert "the little fish dangling" in s, s

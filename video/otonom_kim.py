@@ -206,6 +206,7 @@ def kadraji_say(metin: str) -> str:
     # "She spreads her ears ... all three of them" (fil, yavrusu ve korucu, 2 Ocak): yavru o sahnede yoktu
     if not yanlar or cogul(bas) or any(cogul(t) for t in yanlar.values()) or len(sahneler) < 2 or not _insan(bas) and not _hayvan(bas) and not re.search(rf"\b(?:robot|{_ROBOT_ADI})\b", bas.split(",")[0], re.I):
         return metin
+    vinc = {"crane"} if re.search(r"\b(?:wooden|tower|steel|dock|harbou?r|construction|treadwheel)\s+crane\b", metin, re.I) else set()          # su kemerindeki vinç turna sanılıyordu (245. tur)
     kisi_adi = [k[1] for k in _kisileri(sahneler, yanlar, ortak)]
     for c in sahneler:
         burada = [x for x in c if re.match(r"(?:Second|Third)\s+character:", x)]
@@ -216,7 +217,7 @@ def kadraji_say(metin: str) -> str:
         bilinen = {*re.findall(r"[a-z]+", " ".join([bas, *burada]).lower())}
         olay = _es_adiyla(f"{bas} {olay}", burada[0].split(": ", 1)[1])[len(bas) + 1:] if len(burada) == 1 else olay          # "The soldier stops": general
         olay = re.sub(r"\b(?:the|both)\s+dancers\b", "both", olay, flags=re.I)          # "The dancers do not see him ... all three of them" (hemşire, hasta ve cerrah, 2 Ocak)
-        if len(burada) != 1 or _baskasi(bas, olay, " ".join(burada)) or (_HAYVAN_ADI & {*re.findall(r"[a-z]+", olay.lower())}) - bilinen:
+        if len(burada) != 1 or _baskasi(bas, olay, " ".join(burada)) or (_HAYVAN_ADI & {*re.findall(r"[a-z]+", olay.lower())}) - bilinen - vinc:
             continue
         # "The boy looks from one grown-up to the other ... all three of them whole in the frame" (doktor, baba ve oğlu, 2 Ocak): filmde tam üç kişi varsa eksik olan, o sahnede anılmayan üçüncüdür.
         # Kadraj cümlesi bütün sahnelerde aynıysa bir şey söylemez; giden ya da yalnız kalan varsa da eklenmez
@@ -1238,6 +1239,16 @@ def yerinde_anlam(metin: str) -> str:
                 c[n] = f"{aday[0][0][0].upper()}{aday[0][0][1:]} {x[m.end():]}"
                 _tarifi_gelsin(c, *aday[0], ortak)
                 break
+        # "lifting the map from the goat's horns while his daughter wraps both arms around its neck": keçinin boynudur. "They climb side by side ... while she spins on the landing" (244. tur): aynı kişi iki iş
+        # yapınca iki kez çiziliyor. "until the string tightens ... He flinches as it snaps": kopan, teldir
+        for n, x in enumerate(c):
+            if not _olay_mi(x, ortak):
+                continue
+            x = re.sub(r"\b(the\s+[a-z]+)(['’]s\s+(?:horns?|ears?|back|saddle|collar|reins)\b[^.]*?\b(?:arms?|hands?|cheek|face)\s+(?:around|on|against|over)\s+)its\s+(?=(?:neck|head|back|side|flank)\b)", r"\1\2\1's ", x)
+            x = re.sub(rf"^(They\s+(?:both\s+)?(?:climb|walk|run|ride|stride|march|stroll|trot|hurry|stand|sit|kneel)\b[^.]*?),?\s+while\s+{'she' if kadin_k else 'he'}\s+[a-z]+s\b[^.]*(?=\.)", r"\1", x)
+            if n and re.search(r"\bthe\s+(?:first\s+|last\s+|next\s+)?string\b", " ".join(c[max(0, n - 2):n]), re.I):
+                x = re.sub(r"\b(as|when|until|and|before)\s+it\s+(snaps|breaks|tears)\b", r"\1 the string \2", x)
+            c[n] = x
         # "From the kitchen window she runs the whole mountain with one finger", "ninety years dig in their heels" (Faroe'de nine, 238. tur): erkek kahramanın filminde "she" ninedir, doksan yıl da odur
         if len(insanim) == 1 and bool(_DISIL.search(insanim[0][1])) != bool(kadin_k):
             a_, o_ = insanim[0][0], "his" if kadin_k else "her"
@@ -3676,10 +3687,18 @@ def oymanin_basi(metin: str) -> str:
     bas = ad[1].split()[-1].lower()
     m = re.search(r"\bwith\s+an?\s+(?:[a-z]+\s+)?(carved|painted|golden|gilded|wooden|stone|iron|bronze|brass|silver)\s+([a-z]+)(\s+head)?\b(?!\s+(?:handle|lid|legs?|wheels?|box))", tarif, re.I)
     oyma = m if m and m[2].lower() in _HAYVAN_ADI | _YARATIKLAR and not re.search(rf"\b{m[2]}s?\b", f"{' '.join(yanlar.values())} {' '.join(x for x in sahneler[0] if x in ortak and x != tarif)}", re.I) else None
+    # "a carved wooden dragon figurehead ... smears red paint along the dragon's tongue" (Viking tersanesi, 245. tur): canlı ejderha çiziliyordu, eşya da sahnede hiç anılmıyordu
+    sekli = re.search(rf"\b([a-z]+)\s+{re.escape(bas)}\b", tarif.split(",", 1)[1], re.I) if re.fullmatch(r"figurehead|statue|statuette|figurine|carving|sculpture|weathervane|brooch|puppet|kite|mask|lantern|toy", bas) else None
+    if sekli and (sekli[1].lower() not in _HAYVAN_ADI | _YARATIKLAR or re.search(rf"\b{sekli[1]}s?\b", f"{' '.join(yanlar.values())} {' '.join(x for x in sahneler[0] if x in ortak and x != tarif)}", re.I)):
+        sekli = None
     for c in sahneler:
         for n, x in enumerate(c):
             if not _olay_mi(x, ortak):
                 continue
+            if sekli:
+                sekil = f"{sekli[1].lower()} {bas}"
+                x = re.sub(rf"\b(the)\s+{sekli[1]}['’]s\s+([a-z]+)\b", lambda y: f"{y[1]} {sekil}" if y[2].lower() == "head" else f"{y[1]} {y[2]} of the {sekil}", x, flags=re.I)
+                x = re.sub(rf"\b(the)\s+{sekli[1]}\b(?!\s+(?:head|{bas})\b|['’-])", rf"\1 {sekil}", x, flags=re.I)
             if oyma:
                 parca = f"{oyma[1]} {oyma[2]}{oyma[3] or ''}".lower()
                 x = re.sub(rf"\bthe\s+{oyma[2]}['’]s\s+([a-z]+)\b", lambda y: f"{'The' if y[0][0] == 'T' else 'the'} {parca}" if y[1].lower() == "head" and oyma[3] else f"{'The' if y[0][0] == 'T' else 'the'} {y[1]} of the {parca}", x, flags=re.I)
@@ -3693,7 +3712,7 @@ def oymanin_basi(metin: str) -> str:
                 x = re.sub(r"\b(knot\s+after\s+knot)\b(?!\s+(?:in|into|on|of|along)\b)", rf"\1 in the {ad[1]}", x, count=1, flags=re.I)
             if x != c[n]:
                 c[n] = x
-                if tarif not in c and re.search(rf"\bthe\s+{re.escape(ad[1])}\b", x, re.I):
+                if tarif not in c and re.search(rf"\bthe\s+(?:{sekli[1] if sekli else '(?!)'}\s+)?{re.escape(ad[1])}\b", x, re.I):
                     c.insert(next(j for j, y in enumerate(c) if _olay_mi(y, ortak)), tarif)
                     break
     return " ||| ".join(" ".join(c) for c in sahneler)

@@ -526,6 +526,8 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 245. tur: "a thousand hands are waving white handkerchiefs" (Viyana 1824): kareye kopuk eller giriyordu
+    (r"\b(?:an?\s+(?:hundred|thousand|dozen|sea\s+of|forest\s+of)|(?:hundreds|thousands|dozens)\s+of|countless)\s+hands\s+(?=(?:are\s+)?(?:wav|clap|ris|reach|applaud)(?:e|ing)?\b)", "people in the crowd "),
     # 243. tur (enkazda köpek, demiryolunda kız, Viyana'da hamur, sörf tahtası, org borusu, parfümcü, Ren 1350, balina gemisi 1840)
     (r"\bthe\s+((?:[a-z]+\s+)?(?:lamp|torch|flashlight|lantern|knife))\s+between\s+(his|her)\s+teeth\b", r"the \1 in one of \2 hands"),
     (r"^(?:Somewhere\s+in\s+there,\s+)?something\s+that\s+is\s+not\s+an?\s+[a-z]+\s+moves\s+a\s+finger(?=\.)", "A small dusty hand shows between the slabs"),
@@ -1036,6 +1038,9 @@ _CIZILMEZ = re.compile(
     r"(?:Its|His|Her)\s+(?:stare|look|silence|face|eyes?)\s+says?\s+(?:everything|it\s+all|enough)[.!]")
 
 
+_OYMA_MALZEME = "wooden|clay|glass|paper|tin|brass|bronze|stone|marble|ivory|porcelain|ceramic|plastic|felt|cloth|knitted|stuffed|toy|origami|carved"
+
+
 def gerceklesmeyen(metin: str) -> str:
     """"Before she can scream, his hand closes around her wrist", "He could simply climb out. Instead he wades back" (fener boyacısı, kürekçi köle, 2 Ocak): olmayan iş kareden çıkar, olan iş kalır."""
     from otonom_kareler import KAMERA
@@ -1054,6 +1059,11 @@ def gerceklesmeyen(metin: str) -> str:
         r"\b(draws|paints|sketches|scratches|embroiders|carves)\s+an?\s+(?:[a-z]+\s+){0,2}?(bird|fish|cat|dog|horse|butterfly|dragon|lion|wolf|whale|fox|rabbit|owl|star|sun|flower)\b", butun)}
     cizilen = {a: y for a, y in cizilen.items() if not any(re.search(rf"\b{a}s?\b", t, re.I) for t in (sahneler[0][0], *yanlar.values())) and not re.search(
         rf"\b(?:an?|another|two|three|real|live|living)\s+(?:[a-z]+\s+){{0,2}}?{a}s?\b", re.sub(rf"\b(?:draws|paints|sketches|scratches|embroiders|carves)\s+an?\s+(?:[a-z]+\s+){{0,2}}?{a}\b", "", butun), re.I)}
+    # "his fingers find a small wooden fish woven into the mesh ... the little fish dangling at its center" (ağ onaran balıkçı, 244. tur): sonraki sahnede canlı balık çiziliyordu
+    for m in re.finditer(rf"\ban?\s+(?:(?:small|little|tiny|old|worn|round)\s+)*({_OYMA_MALZEME})\s+(fish|bird|cat|dog|horse|butterfly|dragon|lion|wolf|whale|fox|rabbit|owl|elephant|bear|duck|swan|turtle|camel|deer|frog|mouse|lamb)\b(?!\s+(?:bowl|tank|cage|cart|house|head|feeder)\b)", butun):
+        if m[2] not in cizilen and not any(re.search(rf"\b{m[2]}s?\b", t, re.I) for t in (sahneler[0][0], *yanlar.values(), *re.findall(r"Key object:[^.]*", butun))) and not re.search(
+                rf"\b(?:an?|another|two|three|real|live|living)\s+(?:[a-z]+\s+){{0,2}}?{m[2]}s?\b", re.sub(rf"\b(?:an?|another|two|three)\s+(?:[a-z]+\s+){{0,3}}?(?:{_OYMA_MALZEME})\s+{m[2]}s?\b", "", butun), re.I):
+            cizilen[m[2]] = m[1]
     silahli = re.search(r"\b(gun|rifle|shotgun|musket|pistol|revolver)\b", butun, re.I) if not re.search(r"\b(?:an?|wooden|oak|iron|empty|wine|water|rain|powder|old|heavy|two|three)\s+(?:[\w-]+\s+)?barrels?\b|\bbarrels\b", butun, re.I) else None
     herkes = [(re.sub(r"^(?:the|an?|his|her)\s+", "", a) if a else tam_adi(t), _yan_cinsi(t) or ("" if a else kahramanin_cinsi(sahneler, yanlar, ortak))) for a, t in (("", sahneler[0][0]), *yanlar.items())]
     haritali = re.search(r"Key object:\s+the\s+(?:[\w-]+\s+)?(map|chart|globe|atlas)\b", butun, re.I)

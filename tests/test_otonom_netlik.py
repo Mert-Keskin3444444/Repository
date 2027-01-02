@@ -3311,3 +3311,24 @@ def test_selde_omuzda_keci():
     ilk = k_netlik.omuzda_tasinan(film).split(" ||| ")[0]
     assert "He carries the goat on his own shoulders" in ilk and "He stands in the water up to his waist." in ilk and "rides" not in ilk, ilk
     assert k_netlik.omuzda_tasinan(k_netlik.omuzda_tasinan(film)) == k_netlik.omuzda_tasinan(film)
+
+
+def test_tarih_filminde_nedensiz_ates_yanmaz():
+    """Kuyuda nedensiz turuncu ışık (dazzpn08), sisli nehirde ıslak kütüklerin üstünde ateş (bvjcs0b9): ikisi de görünüm cümlesindeki "fire light" sözündendi."""
+    uslup = "Real live-action period film frame, natural window and fire light, authentic materials and clothing, muted earthy colors, natural film grain."
+    cocuk = "A young apprentice boy, about ten, short black hair, wearing a rough linen shirt, dark brown wool trousers, and worn brown leather boots."
+    nehir = ("Exterior of a quiet 18th-century riverbank, damp wooden planks form a makeshift ramp for the heavy boat. The water glistens under a pale grey sky, a faint mist rises from the surface, "
+             "and the soft firelight from a nearby hearth flickers on the wet wood.")
+    film = lambda yer, *olay, son=uslup: k_netlik.cizilir(" ||| ".join(f"{cocuk} {yer} {o} {son}" for o in olay))
+    s = film(nehir, "He shoves the massive boat forward.", "He wedges a log under the hull.")
+    assert "fire" not in s and s.count("period film frame, soft natural light, authentic") == 2 and "a faint mist rises from the surface." in s, s
+    assert k_netlik.cizilir(s) == s
+    s = film("Interior of a smithy, a stone hearth burns on the left.", "He lifts the hammer.", "He wipes the anvil, and the warm firelight flickers on his face.")
+    assert "the warm firelight flickers on his face" in s and "window and fire" not in s, s          # ocaklı odada ateş vardır, yerini yer cümlesi yazar
+    # Kapalı havada, ay ışığında üslubun sıcak güneşi yazılmaz; güneşli yerde kalır
+    macera = "Real live-action adventure film frame, warm natural sunlight, true-to-life colors, crisp detail, natural film grain."
+    assert "film frame, soft natural light, true" in film("A narrow stone street in an old town. Soft overcast light.", "He climbs the slope.", "He stops.", son=macera)
+    assert "warm natural sunlight" in film("A narrow stone street in an old town. Golden morning light.", "He climbs the slope.", "He stops.", son=macera)
+    dram = "Real live-action drama film frame, 50mm lens, gentle handheld movement, soft warm light, natural skin tones, natural film grain."
+    assert "soft natural light" in film("A harbor shed has coiled nets on the left. Cool early light.", "He mends the net.", "He stands up.", son=dram)
+    assert "soft warm light" in film("A kitchen has a lamp on the left. Cold blue light outside, warm lamplight inside.", "He mends the net.", "He stands up.", son=dram)

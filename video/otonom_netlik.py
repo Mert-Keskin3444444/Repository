@@ -5206,6 +5206,33 @@ def _isi_ortulu(kural, metin: str) -> str:
     return re.sub(rf"\b({bas})_(?=\s)", r"\1", kural(ortulu), flags=re.I) if ortulu != metin else kural(metin)
 
 
+# Tarih tarzının görünüm cümlesi "natural window and fire light": kuyudaki çocuğun taşlarında nedensiz turuncu ışık (dazzpn08), sisli nehirde kayığın ve ıslak kütüklerin üstünde yanan ateş
+# (bvjcs0b9), kitaplığın pencere önünde alev çıkıyordu. Ateşi, mumu olan yerin ışığını yer cümlesi zaten yazar.
+_ATES_ISIGI = re.compile(r"\b(?:natural\s+)?(?:window\s+and\s+fire|fire\s+and\s+window)\s*light\b", re.I)
+_SOGUK_ISIK = re.compile(r"\b(?:overcast|cloudy|(?:gr[ea]y|dark|stormy)\s+(?:sky|clouds|light)|storm\w*|rain(?:y|ing|s)?|moonl\w+|night|midnight|cold\s+(?:[a-z]+\s+)?light|cool\s+(?:[a-z]+\s+)?light|dim\s+daylight|fog(?:gy)?|"
+                         r"snow\w*|blizzard|twilight|blue\s+hour|blue\s+light|green\s+light)\b", re.I)
+_SICAK_ISIK = re.compile(r"\b(?:warm|golden|amber|sunlight|sunny|sunset|sunrise|candle\w*|lamp\w*|lanterns?|fire\w*|hearth|torch\w*|stove|embers|glow\w*)\b", re.I)
+
+
+_ACIKTA = re.compile(r"\b(?:exterior|outdoors?|river(?:bank|side)?|shore|harbou?r|quay|pier|streets?|fields?|forest|road|bridge|sea|beach|valley|meadow|hillside|mountain|square|courtyard)\b", re.I)
+_ATES_YERI = re.compile(r"\b(?:interior|inside|indoors|room|kitchen|hall|workshop|tavern|cabin|hut|campfire|bonfire|fire\s+pit|brazier|torch\w*|forge|furnace|hearth|fireplace|burn\w*|flames?|on\s+fire)\b", re.I)
+
+
+def stil_isigi(metin: str) -> str:
+    """Görünüm cümlesinin ışığı filmin yerindekiyle çelişmesin: kapalı havada "warm natural sunlight", ay ışığında "soft warm light" yazınca kareye nedensiz sıcak ışık giriyordu."""
+    def uslup(m: re.Match) -> str:
+        c = _ATES_ISIGI.sub("soft natural light", m[0])
+        return re.sub(r"\b(?:warm\s+natural\s+sunlight|soft\s+warm\s+light|dynamic\s+natural\s+light|pale\s+hazy\s+sunlight)\b", "soft natural light", c, flags=re.I) if soguk else c
+
+    yer = " ".join(x for x in re.split(r"(?<=[.!?])\s+", metin.split("|||")[0]) if not re.search(r"\bwearing\b|\bcharacter:|\bKey object:|\bReal live-action\b", x, re.I))
+    soguk = _SOGUK_ISIK.search(yer) and not _SICAK_ISIK.search(yer)
+    # "Exterior of a riverbank ... and the soft firelight from a nearby hearth flickers on the wet wood" (bvjcs0b9): görünmeyen ocağın ateşi ıslak kütüklerin üstünde yanıyordu
+    if _ACIKTA.search(yer) and not _ATES_YERI.search(re.sub(r"\bnearby\s+(?:hearth|fireplace|fire)\b", "", metin)):
+        metin = re.sub(r",?\s+(?:and\s+|while\s+|as\s+)?(?:(?:the|an?)\s+)?(?:(?:soft|warm|faint|dim|gentle|distant|orange|flickering)\s+)*(?:firelight|fire\s+glow|glow\s+of\s+a\s+fire)\s+(?:from\s+(?:an?|the)\s+(?:[a-z]+\s+){1,2})?"
+                       r"(?:flickers|glows|dances|falls|plays|spills|glints|shimmers|warms|lights|catches|touches)\b[^,.;|]*(?=[,.;])", "", metin)
+    return re.sub(r"\bReal\s+live-action\b[^.|]*", uslup, metin)
+
+
 def cizilir(metin: str) -> str:
     """Sahne metni, modelin yanlış çizdiği sözler düzeltilmiş: su halkası, hayvanın izi, genç kişiyi yaşlandıran sözler, montun altı, alt giysinin rengi, kuru havuz, gömlek
     yakası, sönük fener, tarifteki noktalı virgül, ışıkta uçuşan toz, iki kişinin ve hayvanla yüz yüze gelenin yakın çekimi, kundaktaki bebeğin giysisi, ayakkabı ve
@@ -5230,7 +5257,7 @@ def cizilir(metin: str) -> str:
                   giyen, esli_giysi, yasiyla_anilan, elinde_kalir, kucakta_oturan, yatan_kalir, agir_is, tirmanan, havuz_disinda, havadaki_el, takili_esya, evcil_tasma, boynuzlu,
                   renk_notu, virgullu, hayvanla_yuz_yuze, iki_yuz, yerdeki_is, tozsuz, kuru_cukur, gomlek_yakasi, sonuk_lamba, kundakli, su_halkasi, hayvan_izi, genc_yuz,
                   pantolonlu, yalinayak, ayakkabili, ayak_renkli, koyu_gri, ustunde_duran, damlali_su, hayvandan_sonra, sargili_hayvan, omuzda_tasinan, aletle_isler, masada_calgi, tezgahta, elde_isleyen, ikiye_bolen, dusen_esya,
-                  kapiyi_iter, ahsap_vinc, kubbeli_cami, yazisiz_kapak, yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde, kalkan_ucak):
+                  kapiyi_iter, ahsap_vinc, kubbeli_cami, yazisiz_kapak, yatik_merdiven, sapindan, gelip_sarilan, lifsiz, yerindeki_esya, aile_adiyla, tekerlekli, arabanin_icinde, kalkan_ucak, stil_isigi):
         metin = adi_konan(ham, metin) if kural is adsiz_hayvan else metin          # adını koyan kuralların hepsi bitti
         metin = _isi_ortulu(kural, metin) if kural in (esyayi_es_adiyla, anilmayan_esya, belirtisiyle, ilk_gorunen, olmayan_esya, esyanin_isi, onu_adlandir) else kural(metin)
     return metin
