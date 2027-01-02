@@ -1938,6 +1938,8 @@ def test_olayin_kendisi_olan_simsek_kalir(metin):
 
 
 @pytest.mark.parametrize("metin, temiz", [
+    # 217. tur: buharla birlikte kutudaki fasulyeler de siliniyordu
+    ("He lifts the lid, and his breath clouds over a dozen wrinkled beans. He picks one up.", "He lifts the lid, and he leans over a dozen wrinkled beans. He picks one up."),
     ("He leans into the wind, his breath fogging, the rain lashing his coat.", "He leans into the wind, the rain lashing his coat."),
     ("He climbs and his breath fogs in the cold, boots slipping.", "He climbs, boots slipping."),
     ("He stops, breath visible in the cold air, and listens.", "He stops, and listens."),

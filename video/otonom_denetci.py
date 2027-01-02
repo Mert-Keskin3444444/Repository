@@ -52,6 +52,8 @@ AYNADA_TEK = "Is there exactly one person in the room, not counting reflections 
 # Dünyada heykel ya da duvarda fotoğraf varsa kişi hiç sayılmıyordu. On iki çizimde ölçüldü (2 Ocak): heykelin yanında tek adam 0,73-0,93, iki adam 0,09-0,10
 HEYKELDEN_BASKA_TEK = "Is there exactly one living person in this image, not counting the statue?"
 DUVARDAKINDEN_BASKA_TEK = "Is there exactly one person in the room, not counting the photographs on the wall?"
+# Duvardaki fresk de öyle: kadın ve melek freskli odada tek kişi 0,96, iki kadın 0,05 aldı; "not counting the painting on the wall" ve düz soru daha az ayırdı (2 Ocak)
+RESIMDEKINDEN_BASKA_TEK = "Is there exactly one living person in this image, not counting the figures painted on the wall?"
 UC_KISI = "Are there exactly three people in this image?"
 TEK_GOZ = "Does the {} have exactly one eye?"
 # Yandan görünen tek gözlü robota "exactly one eye" 0,36 verdi; bu soruda tek gözlü on karenin en yükseği 0,12, iki gözlü beş karenin en düşüğü 0,73
@@ -465,8 +467,10 @@ _AYNA = re.compile(r"\b(?:(?:hand|pocket|compact|dressing|vanity|shaving)\s+)?mi
 _MEKAN_HEYKELI = re.compile(r"\b(?:statues?|sculptures?|busts?|monuments?)\b(?:\s+of\s+(?:an?\s+|the\s+|two\s+)?(?:[a-z]+\s+){0,2}?[a-z]+(?=\s+(?:on|in|at|with|by|beside|behind|holding|stands?|towers?|above|near)\b|\s*(?:[.,;]|$)))?", re.I)
 _DUVAR_FOTOSU = re.compile(r"\b(?:photographs?|photos?|pictures?|portraits?|paintings?)\b(?:\s+of\s+(?:an?\s+|the\s+|his\s+|her\s+|old\s+)?(?:[a-z]+\s+){0,2}?[a-z]+)?(?=\s+(?:(?:hang(?:s|ing)?|hung|pinned|taped|fixed)\s+)?"
                            r"(?:on|along|across|covering)\s+(?:the|one|a|every|its)\s+(?:[a-z]+\s+){0,2}?walls?\b)", re.I)
+_DUVAR_RESMI = re.compile(r"\b(?:frescos?|frescoes|murals?|wall\s+paintings?)\b(?:\s+of\s+(?:(?:an?|the|two|three)\s+)?(?:[a-z]+\s+){0,2}?[a-z]+(?:\s+and\s+(?:an?\s+|the\s+)?[a-z]+)?(?=\s+(?:on|in|at|with|by|above|over|near|behind)\b|\s*(?:[.,;]|$)))?", re.I)
 # Dünyadaki insana benzer şey, sayıyı şaşırtmayan karşılığı ve onu saymayan soru
-_SAYILMAYANLAR = ((_AYNA, "shelf", AYNADA_TEK), (_MEKAN_HEYKELI, "pillar", HEYKELDEN_BASKA_TEK), (_DUVAR_FOTOSU, "shelf", DUVARDAKINDEN_BASKA_TEK))
+_SAYILMAYANLAR = ((_AYNA, "shelf", AYNADA_TEK), (_MEKAN_HEYKELI, "pillar", HEYKELDEN_BASKA_TEK), (_DUVAR_FOTOSU, "shelf", DUVARDAKINDEN_BASKA_TEK),
+                  (_DUVAR_RESMI, "plaster", RESIMDEKINDEN_BASKA_TEK))
 
 
 def _yalniz_yer(bas: str, ozel: str, ikinci: str = "") -> bool:
@@ -576,6 +580,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
         return True          # "the whole camp moves at once": kalabalıktır
     # "A nomad camp on the Anatolian plateau" (halı dokuyan kız, 2 Ocak): obanın adıdır, filmin bütün kişi ve el soruları düşüyordu
     bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop|north|south|east|west|country|lands(?=\s*[,.])|coast|shore|age|era|times(?=\s*[,.])|world|kingdom|empire|port|town|city|island)\b(?!\s+of\b))", "old ", x, flags=re.I) for x in (bas, ozel))
+    # "The goat springs onto the coppersmith's stall" (Mostar, 216. tur): mekânda yazan tezgâhın adıdır, bakırcı kareye girmez
+    ozel = re.sub(rf"\b(the|an?)\s+((?:{_MESLEK})['’]s\s+(stall|shop|counter|booth|cart|workshop|forge|bench|tent|hut|boat|wagon))\b", lambda y: f"{y[1]} {y[3]}" if re.search(rf"\b{re.escape(y[2])}\b", bas, re.I) else y[0], ozel, flags=re.I)
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
     ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,3}?(?:drawings?|handwriting|scribbles?|marks?|doodles?|scrawl|fingerprints?|crayons?|pencil|sketch|signature|letter|name|shoes?|socks?|slippers?|boots?|backpack|schoolbag|blanket|marbles?|handprints?|footprints?|tooth|coat|dress|mittens?|"
                   r"shirts?|jackets?|sweaters?|cardigans?|jumpers?|trousers|pants|skirts?|uniforms?|costumes?|caps?|bonnets?|capes?|vests?|pajamas|pyjamas|nightgowns?|bed|chair|stool|notebook|balloon|sled|ball|doll|rattle|cup|spoon|bowl|bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
