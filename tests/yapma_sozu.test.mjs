@@ -19,6 +19,11 @@ test("\"yapma\" denen iş yapılmaz, kendiliğinden olacak şey söylenir", asyn
   assert.match((await de("podu iş bitince kapat")).yanit, /^Zaten öyle/);
   assert.equal((await de("müziği kapatma")).yanit, "Tamam, dokunmuyorum.\nYeni videolarda müzik: Sakin.");
   for (const s of ["silme", "ikinciyi silme", "silme onu", "videoları silme sakın", "son videoyu silme", "başlığı değiştirme", "kuyruğa dokunma"]) assert.deepEqual(await de(s), { yanit: "Tamam, dokunmuyorum." }, s);
+  for (const s of ["yorumlara cevap verme", "yorumlara yanıt yazma", "gelen yorumlara dokunma"]) assert.deepEqual(await de(s), { yanit: "Tamam, yazmıyorum. Yorum yanıtı zaten sen dokunmadan gitmez." }, s);
+  for (const s of ["başlığa emoji koyma", "başlıklarda emoji istemiyorum"]) assert.match((await de(s)).yanit, /^Başlıklara emoji koymuyorum/);
+  assert.equal(yapmaSozu("boşuna açılmasın").bas, "Tamam, ben açmıyorum."); // listeden seçen model "podu kapat" sanıyordu
+  for (const x of ["onu beklemeye al", "son videoyu beklet"]) assert.equal(yapmaSozu(x).bas, "Tamam, ben yayına göndermiyorum.", x);
+  assert.equal(yapmaSozu("emoji koyma"), null); // sohbetin dileği, dilek.js
   assert.deepEqual(await de("geri alma"), { yanit: "Tamam, olduğu gibi kalıyor." });
 });
 

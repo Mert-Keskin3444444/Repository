@@ -160,6 +160,22 @@ test("ilk model listede olmayan bir şey yazarsa ya da yakın anlam varken 'hiç
   assert.ok(!e.dugmeler().some((t) => t.callback_data?.startsWith("/asistan_de ")));
 });
 
+test("'öyle demedim' deyince önceki sözün öteki anlamları sorulur; önceki söz yoksa başka türlü yazması istenir, yapay zekâya gidilmez", async () => {
+  const b = kur({ yanit: ["Peki, nasıl istersen."], secim: "0" });
+  await b.yaz("müzik sesi çok baskın");
+  await b.yaz("öyle demedim ya");
+  assert.match(b.son(), /Bunlardan biri mi/);
+  assert.ok(b.dugmeler().some((t) => t.callback_data?.startsWith("/asistan_de ")) && !b.dugmeler().some((t) => /Müziği kıs/.test(t.text)));
+  const c = kur({ yanit: ["Peki, nasıl istersen."] });
+  await c.yaz("anlamadın beni");
+  assert.match(c.son(), /başka türlü yaz/);
+  assert.equal(b.ai.length + c.ai.length, 0);
+  // Düzeltmenin yanında yeni istek varsa onu okuyan modele gider.
+  const e = kur({ yanit: ["Tamam, kediyi siyah yaparım."] });
+  await e.yaz("öyle değil kedi siyah olsun");
+  assert.match(e.son(), /siyah/);
+});
+
 test("yarım yazılan tek söz de anlaşılır, silen ya da yayınlayan tahmin sorulur", async () => {
   const b = kur();
   await b.yaz("bakiy");

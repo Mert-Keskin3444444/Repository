@@ -1212,6 +1212,22 @@ test("\"kenara yaz, sonra yaparız\" denen fikir video olmaz", async () => {
   }
 });
 
+test("yalnız soran söze model ayar değiştirmeye kalkarsa iş yapılmaz, yanıtlar; diretirse düğme olur", async () => {
+  const is_ = yap({ is: "kuyruk_kalite", id: "a1", kalite: "1080p60" }), kv = () => ({ uret_kuyruk: [{ ...is("a1"), kalite: "720p60" }] });
+  const a = kur({ kv: kv(), yanitlar: [is_, "Videoyu kısa tutarsan hem net hem ucuz olur."] });
+  await a.yaz("daha kaliteli ama ucuz nasıl olur");
+  assert.match(a.metinler(), /kısa tutarsan/);
+  assert.deepEqual(a.kuyruk(), kv().uret_kuyruk);
+  const b = kur({ kv: kv(), yanitlar: [is_, is_] });
+  await b.yaz("daha kaliteli ama ucuz nasıl olur");
+  assert.deepEqual(b.kuyruk(), kv().uret_kuyruk);
+  assert.ok(b.dugmeler().some((x) => /^\/asistan_yap/.test(x)));
+  const c = kur({ kv: kv(), yanitlar: [is_] });
+  await c.yaz("kuyruktaki ilk videoyu 1080p yap");
+  assert.match(c.metinler(), /artık 1080p60/); // istenen iş eskisi gibi düğmesiz yapılır
+  assert.notDeepEqual(c.kuyruk(), kv().uret_kuyruk);
+});
+
 test("video istenirken söylenen yayın saati işle gider, senaryoya girmez; kuyruktaki videoya sonradan da verilir", async (t) => {
   const b = kur({ kv: { yt_upload_mode: "auto" }, yanitlar: [yap({ is: "video_ekle", konu: "Yaşlı balıkçı fırtınada denize açılır", sure: 12 }, { is: "zamanla", id: "son", deger: "yarın 18:00" }, { is: "ayar", id: "yayin_modu", deger: "takvim" })] });
   await b.yaz("yaşlı balıkçı fırtınada denize açılsın yarın 18'de çıksın");
@@ -1233,6 +1249,11 @@ test("video istenirken söylenen yayın saati işle gider, senaryoya girmez; kuy
   assert.deepEqual(d.kuyruk()[0].sahne_promptlari, is("a1").sahne_promptlari, "yalnız saat söylendi, senaryo yeniden yazılmaz");
   await d.yaz("vazgeçtim saati iptal et bitince çıksın");
   assert.ok(!d.kuyruk()[0].yayin_ani);
+
+  const e = kur({ kv: { yt_upload_mode: "auto" }, yanitlar: [yap({ is: "video_ekle", konu: "Eski evde kendi kendine açılan kapı", sure: 12 })] });
+  await e.yaz("yarın akşam 8e korku videosu yap");
+  assert.equal(new Date(e.kuyruk()[0].yayin_ani + 3 * 3600000).getUTCHours(), 20, "konu araya girse de saat kaybolmaz");
+  assert.doesNotMatch(e.kuyruk()[0].istek || "", /akşam|8/);
 
   // Üretilmiş gizli video: günü yapay zekâ yanlış yazsa da söylenen saat kurulur, yine düğmeyle.
   const g = kur({ kv: { uretim_gecmis: [{ id: "g1", videoId: VID, durum: "onay", baslik: "V", dk: 20, usd: 0.2, ts: Date.now() }] }, yanitlar: [yap({ is: "zamanla", id: VID, deger: "2026-01-01 08:00" })] });

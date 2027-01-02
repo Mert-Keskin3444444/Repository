@@ -6,10 +6,12 @@ const KAYIT = "asistan_ders"; // { takilan: [{ ts, soz, neden }], dersler: [{ ts
 const EN_COK = 40, KENDI_EN_COK = 20, BILGI_EN_COK = 60, BILINEN_EN_COK = 80, ES_EN_COK = 120, KAC_KEZ = 2, ARA_MS = 10 * 60000, GUN_MS = 86400000, SOZ = 160;
 /** Neden takıldı: günlükte ve ekranda görünen adı. */
 export const NEDENLER = { yapamam: "yapamam dedi", bos: "iş yapmadan yaptım dedi", hata: "iş olmadı", yetismedi: "yanıtı yetişmedi", bilemedi: "bilemedi", duzeltti: "Mert düzeltti" };
-const DUZELTME = /^(?:(?:yok|hay[ıi]r|ya|of|yaa+|abi|kanka)[\s,]+)*(?:öyle değil|onu (?:demedim|demiyorum|istemedim)|yanl[ıi]ş anla|anlamad[ıi]n|beni anlam[ıi]yo|(?:onu|o|bu|bunu) değil|ne alaka)/iu;
+const DUZELTME = /^(?:(?:yok|hay[ıi]r|ya|of|yaa+|abi|kanka)[\s,]+)*(?:öyle (?:değil|demedim|demiyorum|demek istemedim|bi ?şey demedim)|onu (?:demedim|demiyorum|istemedim|demek istemedim)|yanl[ıi]ş anla|anlamad[ıi]n|beni anlam[ıi]yo|(?:onu|o|bu|bunu) değil|ne alaka)/iu;
 const BILEMEDI = /bilmiyorum|anla(?:ya)?mad[ıi]m/iu;
 /** Mert önceki yanıtı düzeltiyor mu? */
 export const duzeltiyor = (metin) => DUZELTME.test(metin.trim());
+/** Düzeltmeden başka bir şey söylemeyen söz: "öyle demedim", "anlamadın beni ya". Arkasında yeni istek olan ("onu değil bunu sil") buraya girmez. */
+export const yalnizDuzeltme = (metin) => /^(?:(?:yok|hay[ıi]r|ya|of|yaa+|abi|kanka)[\s,]+)*(?:öyle (?:değil|demedim|demiyorum|demek istemedim)|onu (?:demedim|demiyorum|istemedim|demek istemedim)|(?:beni )?yanl[ıi]ş anlad[ıi]n(?: beni)?|(?:beni )?anlamad[ıi]n(?: beni| ki)?|beni anlam[ıi]yo(?:r)?sun)(?:[\s,]+(?:ya+|be|abi|kanka|ki|sen))*[\s.!]*$/iu.test(metin.trim());
 export const bilemedi = (cevap) => BILEMEDI.test(cevap);
 
 // Her cümlede geçebilen söz iki isteği benzer yapmaz.

@@ -1,7 +1,7 @@
 // Mert'in ayar ve emir sözleri yapay zekâya sorulmadan doğru işe çevrilmeli; sahne cümlesi ve tek videonun isteği çevrilmemeli.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ayarSozu } from "../video/telegram/ayar_sozu.js";
+import { ayarSozu, gunluVideo } from "../video/telegram/ayar_sozu.js";
 import { ONAY_BEKLER } from "../video/telegram/is_sozu.js";
 import { DEFTER } from "../video/telegram/soz_defteri.js";
 
@@ -21,11 +21,22 @@ test("yeni videoların ayarı sözden kurulur", () => {
   for (const [is, l] of Object.entries(SOZLER)) for (const x of l) assert.equal(soyle(x), is, x);
 });
 
+test("yeni videonun yanında söylenen gün ve saat yayın anıdır, hikâyedeki saat değildir", () => {
+  const SIMDI = Date.parse("2027-01-02T18:30:00+03:00"), an = (x) => ((g) => (g ? new Date(g.an + 108e5).toISOString().slice(5, 16).replace("T", " ") : ""))(gunluVideo(x, SIMDI));
+  for (const [x, ne] of [["yarına bi video hazırla", "01-03 19:00"], ["bi video hazırla yarına", "01-03 19:00"], ["pazartesiye bi şey hazırla", "01-04 19:00"], ["bu akşam 9a video yap", "01-02 21:00"], ["yarın akşam 8e korku videosu yap", "01-03 20:00"],
+    ["yarın 20:00 de bir video yayınla", "01-03 20:00"], ["yarın 18 de kedi videosu çıksın", "01-03 18:00"], ["cuma 18:30 a köpek videosu hazırla", "01-08 18:30"]]) assert.equal(an(x), ne, x);
+  for (const x of ["yarın video yap", "bugün bi video yap", "her akşam video yap", "yarına kadar ormanda kaybolan çocuk videosu yap", "yarına video yapma", "gece yarısı ormanda 3 kedi videosu yap", "saat 9da evden kaçan kedi videosu yap",
+    "sabah 7 de uyanan adam videosu yap", "30 saniyelik video yap", "yarına video hazırladın mı", "yarına videoyu hazırla"]) assert.equal(an(x), "", x);
+  assert.equal(gunluVideo("yarın akşam 8e korku videosu yap", SIMDI).soz, "korku videosu yap");
+  for (const x of ["yarına bi video hazırla", "yarına bi şey hazırla", "20:00 ye video yap"]) assert.deepEqual(ayarSozu({ kuyruk: [], gecmis: [], ayar: {} }, x, [], [], SIMDI), { isler: [{ is: "video_ekle" }] }, x);
+});
+
 test("haftalık adet ve hariç gün otopilotun günlerine bölünür", () => {
   for (const [x, deger] of [["haftada 5 video yap", "hafta içi günde 1 video"], ["haftada 3 video olsun", "pazartesi, çarşamba, cuma günde 1 video"], ["haftada iki tane video yap", "hafta sonu günde 1 video"], ["haftada 14 video at", "her gün günde 2 video"],
-    ["pazar hariç her gün 2 video yap", "pazartesi, salı, çarşamba, perşembe, cuma, cumartesi günde 2 video"], ["hafta sonu hariç her gün üret", "pazartesi, salı, çarşamba, perşembe, cuma"]]) assert.equal(soyle(x), `otopilot ${deger}`, x);
+    ["pazar hariç her gün 2 video yap", "pazartesi, salı, çarşamba, perşembe, cuma, cumartesi günde 2 video"], ["hafta sonu hariç her gün üret", "pazartesi, salı, çarşamba, perşembe, cuma"],
+    ["haftada bir gün dinlen", "pazartesi, salı, çarşamba, perşembe, cuma, cumartesi"], ["haftada 2 gün video yapma", "hafta içi"], ["haftada üç gün çalış", "pazartesi, çarşamba, cuma"]]) assert.equal(soyle(x), `otopilot ${deger}`, x);
   // Günlere bölünemeyen adet, soru, video konusu ve yarım söz
-  for (const x of ["haftada 11 video yap", "haftada kaç video yapıyon", "haftada 5 kere spor yapan adamın videosunu yap", "pazar hariç", "haftada 5 video", "haftada 5 video yapan adamı anlat"]) assert.equal(soyle(x), "", x);
+  for (const x of ["haftada 11 video yap", "haftada kaç video yapıyon", "haftada 5 kere spor yapan adamın videosunu yap", "pazar hariç", "haftada 5 video", "haftada 5 video yapan adamı anlat", "haftada yedi gün dinlen", "haftada bir gün dinlenen adam", "haftada kaç gün dinleniyosun"]) assert.equal(soyle(x), "", x);
 });
 
 test("otopilot, yayın modu, sessiz saat, kuyruk ve son video sözden bulunur", () => {
