@@ -22,7 +22,7 @@ jobs:
   test:
     name: Worker testleri ${{ matrix.sira }}/2
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35 # yavaş makinede 18 dakika 15 saniye sürdü (2 Ocak 2027); sınıra takılan iş yayını sessizce durdurur
     strategy:
       matrix:
         sira: [1, 2]
@@ -35,7 +35,7 @@ jobs:
 
       - name: Worker testleri
         env:
-          AGIR: "onarici_(hazir|kapi)"
+          AGIR: "onarici_(hazir|kapi|dilek|deneme)"
           SECIM: ${{ matrix.sira == 1 && '-vE' || '-E' }}
         run: |
           for f in video/telegram/*.js video/telegram/public/site/*.js video/telegram/public/site/kisi/*.js video/nobetci/*.js; do node --check "$f"; done

@@ -96,7 +96,7 @@ jobs:
 
       - name: Bot testlerini çalıştır
         env:
-          AGIR: "onarici_(hazir|kapi)"
+          AGIR: "onarici_(hazir|kapi|dilek|deneme)"
           SECIM: ${{ matrix.sira == 1 && '-vE' || '-E' }}
         run: |
           mapfile -t dosyalar < <(printf '%s\n' tests/*.test.mjs | grep "$SECIM" "$AGIR")
