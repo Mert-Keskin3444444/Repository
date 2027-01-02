@@ -3608,6 +3608,8 @@ _KESIN_PARCA = ((r"(?:(?<=\bcloses the )|(?<=\bopens the ))cover", r"book|diary|
                 (r"side(?=\s+(?:buckles|collapses|sags|folds|caves|cracks|slumps)\b)|(?:(?:tall|long|slim|thin)\s+)?neck(?=\s+(?:folds|buckles|snaps|cracks|sags)\b)", r"vase|jar|pot|jug|bottle|bowl|pitcher|cup"),
                 # "stitches the loose cloth back onto the tip of the rib" (şemsiyeci dede), "The wheel spins free ... under the dust on the frame" (bisiklet tamircisi, 248. tur): eşya sahnede hiç anılmıyordu
                 (r"(?:bent\s+|last\s+|broken\s+|loose\s+|first\s+|next\s+)?ribs?", r"umbrella|parasol"),
+                # "She brushes gold along the last crack" (altınla onarılan kâse, 249. tur): kâse o sahnede hiç anılmıyordu
+                (r"(?:(?<=\balong the )|(?<=\binto the )|(?<=\bover the )|(?<=\bfills the )|(?<=\btraces the ))(?:(?:last|long|thin|fine|first|final|deep)\s+)?crack", r"vase|jar|pot|jug|bowl|pitcher|cup|teapot|plate|violin|cello|guitar|mask|bell|figurine|statue"),
                 (r"(?:front\s+|back\s+|rear\s+)?wheel(?=\s+(?:\w+ly\s+)?(?:spins|turns|wobbles|ticks|clicks|hums|stops)\b)|(?<=\bon the )frame|(?<=\balong the )frame", r"bicycle|bike|tricycle"),
                 (r"runners", r"sled|sledge|sleigh"), (r"handlebars?|pedals", r"bicycle|bike|tricycle|motorcycle|motorbike|scooter|moped"), (r"oarlocks?|rowlocks?|stern|bow(?=\s+of\b)|(?:cracked\s+|broken\s+|heavy\s+|long\s+)?oars?", r"boat|rowboat|skiff|dinghy"),
                 (r"(?:back|front|rear|passenger)\s+seat", r"car|taxi|truck|van|jeep|lorry|convertible|limousine"),

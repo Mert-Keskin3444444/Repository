@@ -930,6 +930,9 @@ _NEFESIN_ALTI = re.compile(r"\b(his|her)\s+(?:[\w-]+\s+)?breath\s+(?:clouds|fogs
 def dumansiz(metin: str) -> str:
     """Kare metninden nefesin buharını çıkarır."""
     metin = _NEFESIN_ALTI.sub(lambda m: f"{'he' if m[1].lower() == 'his' else 'she'} leans over ", metin)
+    # "leaning so close that her breath fogs the glaze" (altınla onarılan kâse, 249. tur): buhar atılınca cümle "leaning so close that." diye yarım kalıyordu
+    if (m := re.search(r"\bso\s+(close|near|low)\s+that(?=\s+(?:his|her|their|its)\s)", metin, re.I)) and _NEFES.match(metin, m.end()):
+        metin = f"{metin[:m.start()]}{m[1]}{metin[m.end():]}"
     if _VERILEN_NEFES.search(metin):
         metin = " ".join(map(_omzu_iner, _cumleler(metin)))
     if not re.search(r"\bbreath(?:s|ing)?\b", metin, re.I):

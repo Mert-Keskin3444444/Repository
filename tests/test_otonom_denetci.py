@@ -3011,3 +3011,8 @@ def test_ana_gorselde_paltonun_dugme_duzeni_sorulur():
     assert soru in d.ana_sorulari("An old man, wearing a long single-breasted grey overcoat, black boots. A pier.")
     # Düğmesi yazılmayan giyside ve yalnız ikinci kişinin paltosunda kahramana sorulmaz
     assert not any(x[1] == d.DUGME for x in d.ana_sorulari("A man, wearing a yellow raincoat. A harbor.") + d.ana_sorulari("A man, wearing a grey shirt. Second character: the father, a man in a single-breasted navy coat. A harbor."))
+
+
+@pytest.mark.parametrize("olay, yabanci", [("She leans against the doorframe with a hand over her heart.", False), ("She stands still, a hand on her hip.", False), ("She feels a hand on her shoulder.", True), ("A hand reaches in from the dark.", True)])
+def test_kendi_gogsundeki_el_baskasinin_degildir(olay, yabanci):
+    assert d._baskasi(f"A woman of sixty, silver cropped hair, wearing a long burgundy coat. {DUNYA}", olay) is yabanci

@@ -700,6 +700,9 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\b(teeth|mouth)\b([^.;]{0,40}?)\bmirror\b", r"\1\2tool", ozel, flags=re.I)          # dişçinin aynası kimseyi göstermez
     # "The coach puts a hand on the boy's shoulder": el, adı yazılan kişinindir; "a hand lands on his shoulder" başkasınındır
     ozel = re.sub(rf"\b({_EL_KOYAR}\s+)a(?=\s+(?:\w+\s+)?(?:hand|arm)\b)", r"\1the", ozel, flags=re.I)
+    # "leans against the doorframe with a hand over her heart" (kanal kentindeki yavru kedi, 249. tur): kendi göğsündeki el kendisinindir, omzuna konan el başkasının olabilir
+    ozel = re.sub(r"(,\s+|\bwith\s+)an?(?=\s+(?:[\w-]+\s+)?(?:hand|palm|fist|finger)\s+(?:over|on|to|at|against|under|in|pressed\s+(?:to|over|against))\s+(?:her|his)\s+(?:own\s+)?(?:heart|chest|mouth|hips?|knees?|belly|stomach|forehead|cheek|chin|eyes?|lips|"
+                  r"throat|waist|brow|ear|face|side|head|pocket|lap|temple|thigh)\b)", r"\1the", ozel, flags=re.I)
     # "He carves a figure smaller than a match" (bebek evi ustası, 1 Ocak): yontulan, kişi değildir
     ozel = re.sub(r"\b(carves|whittles|sews|models|molds|shapes|glues|varnishes)\s+(?:an?|the)\s+(?:(?:tiny|small|little|wooden|clay|wax|cloth|paper)\s+)*(?:figure|figurine|doll|puppet|angel|soldier|mermaid|man|woman)\b(?!['’])",
                   r"\1 a toy", ozel, flags=re.I)

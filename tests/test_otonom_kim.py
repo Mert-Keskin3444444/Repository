@@ -4017,3 +4017,14 @@ def test_kucagindaki_kisinin_zamiri_ve_bozkir_kampi():
     assert "The wheel of the bicycle spins free" in s and cizilir(s) == s, s
     bas = "A boy of eleven, short dark hair, wearing a faded red tunic. The building yard of a great domed mosque in Istanbul in 1555 has stacked marble blocks on the left."
     assert "soft flat brown leather slippers" in cizilir(_tur227(bas, "The boy drags a stone up the ramp.", "The boy laughs."))
+
+
+def test_onarilan_kase_ve_nefesin_bugusu():
+    """249. tur: "along the last crack" kâsenin çatlağıdır; cama vuran nefes atılınca cümle yarım kalmaz."""
+    import otonom_kareler as k
+
+    bas = "A woman of twenty-eight, long black braid, wearing a plum wool sweater. A pottery studio has shelves on the left. Key object: the bowl, a small white bowl broken in two."
+    s = cizilir(_tur227(bas, "She fits the two halves of the bowl together.", "She brushes gold along the last crack with a thin brush, leaning close."))
+    assert "along the last crack of the bowl" in s and cizilir(s) == s, s
+    assert k.dumansiz("She brushes gold on the rim, leaning so close that her breath fogs the glaze.") == "She brushes gold on the rim, leaning close."
+    assert k.dumansiz("She leans so close that her hair brushes the glaze. Her breath fogs.").startswith("She leans so close that her hair brushes the glaze.")
