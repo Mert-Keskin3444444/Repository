@@ -118,3 +118,26 @@ def test_acik_esya_denetciye_sorulur():
         [("acik", "Is the suitcase in this image open?", True)], [], []]
     assert acik.acik_sorulari([ACIK_MEKTUP], ["He reads the letter beside its envelope."]) == [[]]
     assert 0.32 < denetci.ESIK["acik"] < 0.89 and denetci.onarim_metni("An old man. A kitchen.", ("acik", acik.MUHURLU, False)) == ""
+
+
+def test_baldan_dokulen_kavanozun_kapagi_yok_bosalinca_bostur():
+    """"She tilts the jar over the cup ... holds the empty jar up to the window" (ballı çay, 2 Ocak): bez kapaklı, dolu kavanozdan bal dökülüyordu."""
+    bal = "the jar, a small glass jar of dark honey with a cloth lid."
+    def kaplar(tarif, *olaylar):
+        metin = acik.acik_hafizasi(film(tarif, *olaylar))[0]
+        assert acik.acik_hafizasi(metin)[0] == metin
+        return acik.nesne_ayir([s.strip() for s in metin.split("|||")])[1]
+    assert kaplar(bal, "He holds the jar.", "He tilts the jar over the cup.", "He holds the empty jar up to the window.", "He finds a note under the cloth lid.") == [
+        bal, "the jar, an open small glass jar of dark honey.", "the jar, an empty small glass jar.", "the jar, an empty small glass jar with a cloth lid."]
+    assert kaplar(bal, "He tilts the jar over the cup and puts the lid back on.", "He carries the jar home.")[1] == bal
+    ekmek = "the basket, a flat basket full of bread rings."
+    assert kaplar(ekmek, "He carries the basket.", "In the evening the basket is empty.") == [ekmek, "the basket, an empty flat basket."]
+    assert kaplar(ekmek, "He carries the basket.", "He walks down the empty street with the basket.") == [ekmek, ekmek]
+
+
+def test_mumu_kirilan_sise_acik_cizilir():
+    """"He cracks the wax with a small knife and tips the bottle" (sahildeki şişe), "The healer breaks the wax and smears the balm" (kervansaray, 2 Ocak): mühürlü kaptan dökülüyordu."""
+    metin = acik.acik_hafizasi(film("the bottle, a green glass bottle sealed with red wax, a rolled paper inside.", "He pulls the bottle out of the seaweed.", "He cracks the wax with a small knife and tips the bottle over his palm."))[0]
+    assert acik.nesne_ayir([s.strip() for s in metin.split("|||")])[1] == ["the bottle, a green glass bottle sealed with red wax, a rolled paper inside.", "the bottle, an open green glass bottle, a rolled paper inside."]
+    metin = acik.acik_hafizasi(film("the jar, a small green glazed jar with a waxed cloth tied over its mouth.", "She carries the jar.", "The healer breaks the wax of the jar.", "She lifts the jar."))[0]
+    assert acik.nesne_ayir([s.strip() for s in metin.split("|||")])[1][1:] == ["the jar, an open small green glazed jar."] * 2

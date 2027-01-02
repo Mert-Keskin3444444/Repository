@@ -1549,7 +1549,7 @@ def test_ilk_sahnede_kitabin_kapagi():
     ("He fits the hand with a trembling pair of tweezers.", "He fits the watch hand with"),
     ("The hand jumps forward and stops.", "The watch hand jumps forward"),
     ("A broken hand reaches for the lamp.", "A broken hand reaches"),          # insan eli
-    ("The second hand ticks past twelve.", "The second watch hand ticks"),
+    ("The second hand ticks past twelve.", "The thin second hand of the watch ticks"),
     ("She takes his hand.", "She takes his hand."),
 ])
 def test_saatin_kolu_insan_eli_degildir(olay, beklenen):
@@ -2251,3 +2251,101 @@ def test_kazanin_kapagi_ve_yaprak_ustune_konan_kalip_degismez():
     bas = "An old woman with grey hair in a bun, wearing a blue linen apron and brown shoes. The workshop is a small wooden room with a low table and one window."
     son = cizilir(f"{bas} Key object: the bottle, a glass milk bottle. She fills the bottle. ||| {bas} She drinks tea and plays a song on the piano. She screws the lid of the copper cauldron shut.").split(" ||| ")[1]
     assert "She drinks tea and plays a song on the piano." in son and "the lid of the copper cauldron shut" in son, son
+
+
+def test_yelesine_tutunan_cocuk_hayvanin_sirtindadir():
+    """"The donkey bolts up the steps ... as the boy clings to its mane" (taş kasaba, 2 Ocak): çocuk eşeğin yanında koşuyor çizilebiliyordu."""
+    bas = "A woman in her thirties, short blonde hair, wearing a sand-colored jacket and brown boots. An old stone town on a hillside, a steep stairway on the left."
+    cocuk, esek = "Second character: the boy, a thin boy of ten, wearing a blue striped shirt.", "Third character: the donkey, a small grey donkey with long ears."
+    son = cizilir(f"{bas} {cocuk} {esek} The boy strokes the donkey. ||| {bas} {cocuk} {esek} The donkey bolts up the steps as the boy clings to its mane.").split(" ||| ")[1]
+    assert "as the boy rides on its back and clings to its mane." in son, son
+
+
+def test_catlaga_suruldugu_kama_kuregindir():
+    bas = "A man in his sixties, short white beard, wearing a grey wool sweater and black trousers. A narrow boathouse with plank walls."
+    son = cizilir(f"{bas} Key object: the oar, a long ash wood oar with a cracked blade. He strokes the oar. ||| {bas} Key object: the oar, a long ash wood oar with a cracked blade. He drives a thin wedge into the split.").split(" ||| ")[1]
+    assert "into the split of the oar." in son, son
+
+
+def test_radyonun_ayar_dugmesi_ve_kopuk_teli_radyonundur():
+    """"He turns the dial slowly, static filling the shop", "to a broken wire" (radyo tamircisi, 2 Ocak): radyo iki karede de yoktu."""
+    bas = "A man in his twenties, curly red hair, wearing a faded denim jacket and black jeans. A cramped repair shop with pegboard walls."
+    radyo = "Key object: the radio, a small wooden radio with a round dial."
+    son = cizilir(f"{bas} {radyo} He lifts the back panel off the radio. ||| {bas} He touches the hot iron to a broken wire, smoke rising. ||| {bas} He turns the dial slowly, static filling the shop.").split(" ||| ")
+    assert radyo in son[1] and "a broken wire of the radio" in son[1], son[1]
+    assert radyo in son[2] and "turns the dial of the radio slowly" in son[2], son[2]
+
+
+@pytest.mark.parametrize("olay, beklenen", [
+    ("The horse paws at the ice, steam bursting from its nostrils.", "The horse paws at the ice"),
+    ("The black paws slide on the ice.", "The horse's black paws slide"),
+])
+def test_eseleyen_at_atin_ati_olmaz(olay, beklenen):
+    """"The horse paws at the ice" (fenerli köy, 2 Ocak): "The horse's horse paws" yazılıyordu."""
+    bas = "A woman in her forties, curly copper hair, wearing a brown wool coat and black boots. A mountain village square with a wooden chapel."
+    at = "Third character: the horse, a tall black horse with a white blaze."
+    son = cizilir(f"{bas} {at} {olay} ||| {bas} {at} She strokes the horse.").split(" ||| ")[0]
+    assert beklenen in son, son
+
+
+def test_konusu_gemi_olan_cumleden_sonra_kaldirilan_gemidir():
+    """"The boat stops against a fallen apple ... He lifts it out with both palms" (kâğıt gemi, 2 Ocak)."""
+    bas = "A boy of eight, messy blond hair, wearing a striped sweater and yellow rubber boots. A wet backyard with a large apple tree."
+    gemi = "Key object: the boat, a small paper boat folded from a newspaper."
+    son = cizilir(f"{bas} {gemi} He lowers the boat into a puddle. ||| {bas} {gemi} The boat stops against a fallen apple, its paper growing soft. He lifts it out with both palms.").split(" ||| ")[1]
+    assert "He lifts the boat out with both palms" in son, son
+
+
+def test_elde_tutulan_saat_masada_yatmaz():
+    """"He winds the crown ... He presses the watch against his chest" (saatçi, 2 Ocak): saat hem masada hem göğsünde yazılıyordu."""
+    bas = "A man in his fifties, thinning brown hair, wearing a navy blue work shirt and a leather apron. A small clock repair shop, a worktable with a lamp on the right."
+    saat = "Key object: the watch, a gold pocket watch with a thin chain."
+    son = cizilir(f"{bas} {saat} He opens the watch. ||| {bas} {saat} He winds the watch slowly. He presses the watch against his chest, his eyes closing.").split(" ||| ")[1]
+    assert "lying on it" not in son, son
+
+
+@pytest.mark.parametrize("dunya, esya, olay, beklenen", [
+    ("A garden corner with a weathered stone bench on the right.", "the basket, a tiny woven willow basket.", "He lifts the basket, trembling fingers tightening the final knot, his breath shallow.",
+     "He tightens the final knot on the basket with the fingers of both hands, the basket resting on the weathered stone bench, his breath shallow."),
+    ("A cramped repair shop, a workbench on the left.", "the radio, a small wooden radio with a round dial.", "He lifts the back panel off the radio, careful fingers loosening the last rusty screw.",
+     "He loosens the last rusty screw on the back panel of the radio with the fingers of both hands, the radio resting on the workbench."),
+    ("A windy hilltop with tall grass.", "the kite, a red paper kite.", "He holds the kite up, his fingers tying the loose string.", "the kite resting in his lap."),
+    # ipi elde işlemek, kucağında duran eşya ve tek elle yapılan iş olduğu gibi kalır
+    ("A windy hilltop with tall grass.", "the shoe, a red shoe.", "He holds the shoe in his lap, his fingers threading the lace.", "He holds the shoe in his lap, his fingers threading the lace."),
+    ("A windy hilltop with tall grass.", "the lantern, an iron lantern.", "He lifts the lantern, his hand shielding the flame.", "He lifts the lantern, his hand shielding the flame."),
+])
+def test_iki_elle_yapilan_iste_esya_bir_yerde_durur(dunya, esya, olay, beklenen):
+    """"He lifts the basket, trembling fingers tightening the final knot" (2 Ocak yayını): sepeti kaldıran el üçüncü oluyordu; bankta dururken 3 çizimin 3'ünde iki el çizildi."""
+    bas = f"A man in his thirties, short black hair, wearing a red wool shirt. {dunya} Key object: {esya}"
+    son = cizilir(f"{bas} {olay} ||| {bas} He smiles at {esya.split(',')[0]}.")
+    assert beklenen in son.split(" ||| ")[0], son
+    assert cizilir(son).split(" ||| ")[0] == son.split(" ||| ")[0]
+
+
+def test_bir_cumlede_cozulen_ad_obur_sahnede_de_ayni_kisidir():
+    """"the merchant catches his wrist without looking away from the sailor ||| The merchant takes the boy's hand" (baharat tartan adam, 2 Ocak): ikincisinde yabancı tüccar sanılıyor, kişi ve el soruları düşüyordu."""
+    bas = "A man of sixty, short, white curly hair, wearing a yellow cotton robe and a red sash. A port with a row of carved doors on the left."
+    yan = "Second character: the boy, a boy of eight, wearing a white cotton wrap. Third character: the sailor, a lean man of twenty-five, wearing a green headband."
+    son = cizilir(f"{bas} {yan} The boy's finger slips, and the merchant catches his wrist without looking away from the sailor. ||| {bas} {yan} The merchant takes the boy's hand and places a tiny weight in his palm.").split(" ||| ")
+    assert "and the man catches his wrist" in son[0], son[0]
+    assert "The man takes the boy's hand" in son[1], son[1]
+
+
+def test_pazardaki_kayik_sepet_degil_torbanin_derisi_eldiven_degildir():
+    """"dives under the boat" (yüzen pazar), "dust bursts from the leather" (boksör, 2 Ocak): kayık "floating basket", torbanın derisi "leather gloves" yazılıyordu."""
+    bas = "A man in his fifties, grey beard, wearing a straw hat and wide blue trousers. A floating market on a wide green river, wooden boats on the left."
+    yan, sepet = "Second character: the duck, a white duck with an orange beak.", "Key object: the basket, a wide flat basket of green mangoes."
+    son = cizilir(f"{bas} {yan} {sepet} He balances the basket on his head above the river. ||| {bas} {yan} The duck dives under the boat.")
+    assert "under the boat" in son, son
+    bas = "A man in his thirties, short black hair, wearing a red tank top and black shorts. An old boxing gym with a row of heavy bags on the left."
+    eldiven = "Key object: the gloves, a pair of cracked brown leather boxing gloves."
+    son = cizilir(f"{bas} {eldiven} He hangs the gloves on a nail. ||| {bas} He drives his fist into the heavy bag, the chain rattling as dust bursts from the leather.")
+    assert "bursts from the leather." in son, son
+
+
+def test_altin_cizgi_onarilan_kasenindir():
+    """"rolling it along the gold line" (altınla onarılan çay kâsesi, 2 Ocak): kâse karede yoktu."""
+    bas = "A woman in her twenties, straight black hair in a bun, wearing a cream cardigan. A small tatami room with a low table on the left."
+    kase = "Key object: the bowl, a dark brown tea bowl with a thin gold line running through its glaze."
+    son = cizilir(f"{bas} {kase} She lifts the bowl from a cloth. ||| {bas} She wipes the excess lacquer with a cotton swab, rolling it along the gold line a little at a time.").split(" ||| ")[1]
+    assert kase in son and "the gold line of the bowl" in son, son

@@ -131,7 +131,7 @@ _BOLUNEN = re.compile(r"(?:rope|cord|cable|chain|wire|thread|string|ribbon|hose|
 # "The skateboard snaps in two" (1 Ocak): iki parçası görünen kaykay iki kaykay sanılırdı
 _IKIYE_BOLUNUR = re.compile(r"\b(?:snap|break|broke|split|crack|tear|torn|cut|saw|fall|shatter)\w*\s+(?:[\w'’-]+\s+){0,4}?(?:(?:in|into)\s+(?:two|half|halves|three|pieces|parts)|apart|to\s+pieces)\b|"
                             r"\b(?:two|both|the)\s+(?:broken\s+|torn\s+)?(?:halves|pieces|parts)\b", re.I)
-_BASKA_ESYA = r"two|three|four|both|pair|another|second|other|twin|identical|matching|every|each|many|several|dozens|hundreds|rows?|piles?|stacks?|shel(?:f|ves)"
+_BASKA_ESYA = r"two|three|four|both|pair|an?\s+(?:brand\s+)?new|another|second|other|twin|identical|smaller|larger|bigger|similar|spare|matching|every|each|many|several|dozens|hundreds|rows?|piles?|stacks?|shel(?:f|ves)"
 _YANSIMA = re.compile(r"\b(?:mirror\w*|reflect\w*|photo\w*|pictures?|paint\w*|posters?|drawing|murals?|screens?|copy|copies|replicas?|duplicat\w*)\b", re.I)
 _YOK = re.compile(r"\b(?:lost|missing|gone|without|empty|vanish\w*|disappear\w*|search\w*|look\w* for|remember\w*|memor\w+|dream\w*|sinks?|sank|sinking|buried|bur(?:y|ies)|"
                   r"hidden|hid(?:es|ing)?|inside (?:his|her|its|their)|pockets?|swallow\w*|fall\w*|fell|drop\w*|slip(?!per)\w*|toss\w*|throw\w*|threw|hurl\w*|snatch\w*|swept|shatter\w*|"
@@ -450,7 +450,10 @@ _ISSIZ = re.compile(r"\b(?:quiet|empty|closed|shuttered|abandoned|deserted|ruine
 # 1,00 aldı, üç ayaklı gazeteci çocuk 0,00 (29 Aralık). Alkışlayan kalabalıkta sayım yanılır, orada sorulmaz.
 _ELDEKI_RESIM = re.compile(r"\b(?:the|an?|his|her|one|this|that)\s+(?:(?:small|old|creased|faded|torn|yellowed|crumpled|folded|black-and-white|little|framed|worn)\s+){0,2}(?:photograph|photo|picture|snapshot|polaroid)\b(?!\s+(?:frame|album|studio|hangs|on\s+the\s+wall)\b)"
                            # "A photograph of a young violinist leans against the lamp" (kemancı usta, 2 Ocak): masadaki küçük resimdir
-                           r"(?:\s+of\s+(?:an?|the|his|her|two)\s+(?:[\w-]+\s+){0,3}?[\w-]+(?=\s+(?:leans|stands|lies|rests|sits|waits|is\s+propped)\b))?", re.I)
+                           r"(?:\s+of\s+(?:an?|the|his|her|two)\s+(?:[\w-]+\s+){0,3}?[\w-]+(?=\s+(?:leans|stands|lies|rests|sits|waits|is\s+propped)\b))?|"
+                           # "a child's pencil drawing of two figures appears" (ciltçi kadın, 2 Ocak): sayfadaki çizimdir
+                           r"\b(?:the|an?|his|her)\s+(?:(?:child|kid|boy|girl|daughter|son)['’]s\s+)?(?:[a-z]+\s+){0,2}?(?:drawing|sketch|doodle)\s+of\s+(?:(?:an?|the|his|her|two|three|some)\s+)?(?:[\w-]+\s+){0,2}?"
+                           r"(?:figures?|people|persons?|m[ae]n|wom[ae]n|child(?:ren)?|boys?|girls?|family|faces?)\b", re.I)
 
 
 def _yalniz_yer(bas: str, ozel: str, ikinci: str = "") -> bool:
@@ -554,8 +557,11 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     # "A nomad camp on the Anatolian plateau" (halı dokuyan kız, 2 Ocak): obanın adıdır, filmin bütün kişi ve el soruları düşüyordu
     bas, ozel = (re.sub(rf"\b(?:{_MESLEK})\s+(?=(?:camp|encampment|tent|tents|village|settlement|hut|huts|cabin|cottage|quarter|district|yurt|trail|path|road|forge|longhouse|longship|hall|fort|stronghold|outpost|harbou?r|dock|workshop)\b)", "old ", x, flags=re.I) for x in (bas, ozel))
     # "his thumb rests on a child's drawing of a house" (ciltçi, 2 Ocak): resmi yapan çocuk karede değildir
-    ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,2}?(?:drawings?|handwriting|scribbles?|marks?|doodles?|scrawl|fingerprints?|crayons?|pencil|sketch|signature|letter|name|shoes?|socks?|slippers?|boots?|backpack|schoolbag|blanket|marbles?|handprints?|footprints?|tooth|coat|dress|mittens?|"
-                  r"bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
+    ozel = re.sub(r"\b(?:an?|the|some)\s+(?:[a-z]+\s+)?(?:child|kid|boy|girl|baby|toddler|stranger|soldier|sailor|woman|man|king|queen)['’]s\s+(?=(?:[a-z]+\s+){0,3}?(?:drawings?|handwriting|scribbles?|marks?|doodles?|scrawl|fingerprints?|crayons?|pencil|sketch|signature|letter|name|shoes?|socks?|slippers?|boots?|backpack|schoolbag|blanket|marbles?|handprints?|footprints?|tooth|coat|dress|mittens?|"
+                  r"shirts?|jackets?|sweaters?|cardigans?|jumpers?|trousers|pants|skirts?|uniforms?|costumes?|caps?|bonnets?|capes?|vests?|pajamas|pyjamas|nightgowns?|bed|chair|stool|notebook|balloon|sled|ball|doll|rattle|cup|spoon|bowl|bootees|booties|toys?|cradle|crib|portrait|diary|ring|sword|glove|scarf|hat|song|grave|lullaby|bicycle|bike|kite)\b)", "an old ", ozel, flags=re.I)
+    # "her knuckles swollen, her fingertips patient", "her gaze lost in the curved reflection" (orkideli kadın, bakır cezve, 2 Ocak): hasta da ayna da yok, kişi ve el soruları düşüyordu
+    ozel = re.sub(r"(?<!\bthe )(?<!\ban )(?<!\ba )(?<!\bevery )(?<!\beach )(?<!\banother )\bpatient\b(?!\s+(?:lies|sits|sleeps|wakes|in|on)\b)|\bpatient(?=\s+(?:hands?|fingers?|fingertips|strokes?|smile|eyes|gaze|voice|movements?|care|rhythm|face)\b)", "calm", ozel, flags=re.I)
+    ozel = re.sub(r"\b(?:in|at|on|into)\s+the\s+(?:curved|warped|blurred|blurry|distorted|faint|dim|bent|stretched|trembling|golden|copper|brass)\s+reflection\b(?!\s+of\b)", "there", ozel, flags=re.I)
     # "the boy answers for every one of them in a different voice" (köy okulu, 2 Ocak): kendi sesidir
     ozel = re.sub(r"\bin\s+(?:an?|his|her|its|the\s+same)\s+(?:[\w-]+,?\s+){0,3}voice\b", "aloud", ozel, flags=re.I)
     # "An empty boxing gym, peeling posters" (boksör ile kızı, 2 Ocak): afiş kareye dağ ve gemi resmi diye yazılıyor (tabela_resmi), filmin bütün kişi ve el soruları düşüyordu
