@@ -4189,3 +4189,14 @@ test("odun bacaya değil ocağa atılır, ateş ocakta yanar; tüten baca ve tem
   assert.equal(yaz("Nine bacaya iki kütük atar.").olay, "Nine ocağa iki kütük atar.");
   for (const o of ["Leylek bacaya dal taşıyıp yuva yapar.", "Usta bacasına merdiven dayar.", "Bacanın dumanı göğe yükselir.", "Kedi bacaya çıkar."]) assert.equal(yaz(o).olay, o);
 });
+
+test("genel adla başlayan işte kahraman başka hâlde geçiyorsa işi konudaki öteki kişi yapar: \"Adam diz çöker ... babanın avcuna bırakır\" (374. deneme)", async () => {
+  const { otekininIsi } = await import("../video/telegram/anlasilir.js");
+  const yaz = (konu, olay) => otekininIsi({ sahneler: [{ olay }] }, konu).sahneler[0].olay, ISTASYON = "askerden dönen oğlunu istasyonda tanıyamayan baba";
+  assert.equal(yaz(ISTASYON, "Adam diz çöker, cebinden çocuğun eski oyuncağını çıkarıp babanın avcuna usulca bırakır."), "Oğlu diz çöker, cebinden çocuğun eski oyuncağını çıkarıp babanın avcuna usulca bırakır.");
+  assert.equal(yaz(ISTASYON, "Genç asker babasının kayan atkısını düzeltir."), "Oğlu babasının kayan atkısını düzeltir.");
+  assert.equal(yaz("yıllar sonra kızını bulan anne", "Kadın annenin elini tutar."), "Kızı annenin elini tutar.");
+  // Kahramanın kendi işi, öteki kişinin adıyla yazılmış iş ve iki yakını olan konu olduğu gibi kalır.
+  for (const [konu, olay] of [[ISTASYON, "Yaşlı baba peronda bekler."], [ISTASYON, "Adam kalabalığın arasından geçer."], [ISTASYON, "Oğlu babanın elini tutar."], [ISTASYON, "Adam oğlunu görünce babanın çantasını bırakır."],
+    ["kızını arayan adam", "Adam adamın elini sıkar."], ["babasını arayan çocuk", "Çocuk çocuğa bakar."], ["oğlunu ve kızını bekleyen baba", "Adam babanın elini tutar."], ["fırında çalışan baba", "Adam babaya ekmek uzatır."]]) assert.equal(yaz(konu, olay), olay, olay);
+});

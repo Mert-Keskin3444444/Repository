@@ -1926,3 +1926,11 @@ test("adı bilinen olay genel satırdan önce kendi olayını alır; destan, mit
   // 82. paketin taraması: uçurum kenarındaki çadır, duvardaki kapı, konuşan tost makinesi, yıldız cilalayan, oy kullanan, fırtınaya yakalanan.
   for (const k of ["uçurumun kenarında kamp kuran çift", "duvarın içindeki küçük kapı", "konuşan tost makinesi", "yıldızları cilalayan adam", "ilk kez oy kullanan genç", "dağda yürüyen iki kardeş birden fırtına çıkıyor", "hırsız girdiği evde uyuyakalıyor", "parkta kitap okuyan dede ve serçe", "evin duvarındaki göz", "aynada görünen çocuk"]) assert.ok(konununIsi(k), k);
 });
+
+test("gündelik konunun işi kendi satırında durur: tanınmayan oğul, fosforlu oyuncak, cama çarpan kuş, saklanan vazo, madendeki kanarya; komşu konu eski satırında kalır (83. paket)", () => {
+  // 374. deneme: baba oğlunu tanımıyordu, satır çocuğu babasını tanımayan eve dönüşü anlattı.
+  for (const [konu, soz] of [["askerden dönen oğlunu istasyonda tanıyamayan baba", /çocuk yüzlü eski bir fotoğraf/], ["savaştan dönen oğlunu tanımayan anne", /çocuk yüzlü eski bir fotoğraf/], ["karanlıkta fosforlu oyuncak", /yumuşak yeşil parlar/], ["pencereye çarpan kuş", /kapağı delikli karton/],
+    ["kırılan vazoyu saklayan çocuk", /tozsuz bir daire/], ["kömür ocağındaki kanarya", /görünmez gazı/], ["çorap kuklası", /el içine girer/], ["gece açık kalan fırın", /tek aydınlık yer/], ["köy düğününde gelin ayakkabısı", /damat cebinden/], ["evde unutulan köpek", /terliğini/],
+    ["penceresinde kuş yuvası bulan adam", /benekli yumurta/], ["hastanede sabahlayan refakatçi", /sert sandalyede/], ["arıların dansı", /sekize benzer/], ["karda ayak izi bırakmayan adam", /dokunulmamış kalır/], ["postane kapanmadan yetişen kız", /kepengi yarıya/], ["bahçe cücesinin kaçışı", /çizmesinin altı çamurludur/]]) assert.match(konununIsi(konu) || "", soz, konu);
+  for (const [konu, soz] of [["askerden babası gelen kız", /^Gelen üniformalıdır/], ["askerden dönen oğlunu karşılayan anne", /^Dönen, yolun ucunda/], ["pencereye konan kuş", /^Kuş korkuluğa/], ["kırık vazo", /^Çatlak ağızdan/], ["kanaryanın şarkısı", /^Bülbül serçe/], ["ipli kukla", /^İpli kuklanın/], ["yeni açılan fırın", /^Kapının üstüne/], ["köy düğünü", /^Meydan renkli/], ["okuldaki son zil", /^Sınıfta gözler/]]) assert.match(konununIsi(konu) || "", soz, konu);
+});
