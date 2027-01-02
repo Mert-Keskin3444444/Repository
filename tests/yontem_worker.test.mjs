@@ -1496,5 +1496,5 @@ test("66. paket: tek sözcüklük ve sıfatlı kısa konu adın satırını bulu
     ["altın kafes", /^Kafes insan/], ["son durak", /^Otobüs boş/], ["kör kuyu", /^Kuyunun ağzı/], ["yer altındaki şehir", /^Şehir dev/], ["camdan köprü", /^Köprünün tabanı/], ["aynaya hapsolan kız", /^Oda boştur, kişi/], ["geçmişten gelen mektup", /^Zarfın kâğıdı/], ["kayıp astronot", /^Astronot beyaz/], ["kafesten kaçan kuş", /^Kafesin tel/], ["üniversiteyi bırakan genç", /^Genç kitapları/]]) {
     assert.match(konununIsi(konu), soz, konu); assert.ok(yontemBilgisi(konu).length <= 345, konu);
   }
-  for (const konu of ["kötü anne", "yalancı anne", "yalnız ağaç", "dünyanın en yalnız ağacı", "köprüde yalnız adam", "Köprüde bekleyen kadın", "büyük savaş", "kara para", "altın oran", "son nefes", "kör talih", "kırmızı ışık", "küçük kız ve oyuncak ayı", "gemi neden geç kaldı", "anne neden geldi"]) assert.equal(konununIsi(konu), "", konu);
+  for (const konu of ["kötü anne", "yalancı anne", "boş stadyum", "yalnız ağaç", "dünyanın en yalnız ağacı", "köprüde yalnız adam", "Köprüde bekleyen kadın", "büyük savaş", "kara para", "altın oran", "son nefes", "kör talih", "kırmızı ışık", "küçük kız ve oyuncak ayı", "gemi neden geç kaldı", "anne neden geldi"]) assert.equal(konununIsi(konu), "", konu);
 });
