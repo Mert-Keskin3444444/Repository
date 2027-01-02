@@ -3,11 +3,12 @@
 # Gerekli: python (torch CPU + opencv-python-headless + numpy), ffmpeg, git, curl.
 set -euo pipefail
 T=${1:-/tmp/rife_test}; mkdir -p $T
-[ -d $T/Practical-RIFE ] || git clone -q --depth 1 https://github.com/hzwer/Practical-RIFE $T/Practical-RIFE
+[ -d $T/Practical-RIFE ] || git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone -q --depth 1 https://github.com/hzwer/Practical-RIFE $T/Practical-RIFE
 if [ ! -f $T/Practical-RIFE/train_log/flownet.pkl ]; then
   mkdir -p $T/Practical-RIFE/train_log
   for f in flownet.pkl IFNet_HDv3.py RIFE_HDv3.py refine.py; do
-    curl -sSfL --retry 6 --retry-delay 5 --retry-all-errors -o $T/Practical-RIFE/train_log/$f https://huggingface.co/lopi999/rife_v4.26/resolve/main/$f
+    # Hız sınırı: veri akmayan bağlantı 30 sn sonra yeniden denenir; sınırsız curl CI'ı 20 dakika bekletip iptal ettirdi (2 Ocak 2027, #1113)
+    curl -sSfL --connect-timeout 20 --speed-limit 1000 --speed-time 30 --retry 6 --retry-delay 5 --retry-all-errors -o $T/Practical-RIFE/train_log/$f https://huggingface.co/lopi999/rife_v4.26/resolve/main/$f
   done
 fi
 ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=16:duration=1 -f lavfi -i sine=f=440:duration=1 \

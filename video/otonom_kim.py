@@ -366,6 +366,61 @@ def esya_iziyle(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_INSANCA_ISI = (r"fisherman|fisher|angler|robber|burglar|guard|sentry|watchman|acrobat|dancer|swimmer|diver|climber|singer|musician|builder|architect|carpenter|stranger|visitor|gentleman|lady|hermit|judge|lifeguard|"
+               r"gardener|pilot|postman|messenger|athlete|runner|sprinter|boxer|king|queen|princess|emperor|knight|general|captain|philosopher|professor|comedian|clown|mechanic|engineer|detective|old\s+man|old\s+woman")
+_OYUNCAK = r"toy|stuffed|plush|corduroy|teddy|rag|knitted|felt|cloth|doll|sock"
+_HIZMETLI = r"kitchen|stable|serving|servant|scullery|cabin|galley"
+
+
+def isiyle_anilan_hayvan(metin: str) -> str:
+    """"The tall fisherman watches from the shallows" (su samuru ve balıkçıl), "She throws her friend at it" (koridordaki kız ve bez aslanı), "The kitchen boy weeps over the onions" (mutfakta gizlenen şehzade, 2 Ocak):
+    insan gibi anılan hayvan ya da oyuncak ve kılık değiştiren kahraman kareye yabancı bir insan sokuyordu; filmde tek birine uyuyorsa onun adı yazılır."""
+    from otonom_denetci import _insan, adindan_cinsi
+    from otonom_edilgen import _tarifi_gelsin
+    from otonom_kareler import _KUS_ADI, KAMERA, _ad, canli_hayvan
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    if len(sahneler) < 2 or not yanlar:
+        return metin
+    bas = sahneler[0][0]
+    herkes = [("", bas, _ad(bas)), *((a, t, a.split(" ", 1)[-1]) for a, t in yanlar.items())]
+    tarifler = " ".join(t for _, t, _ in herkes)
+    oyuncak = [(a, t, y) for a, t, y in herkes[1:] if re.search(rf"\b(?:{_OYUNCAK})\b", t.split(" with ")[0], re.I)]
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)]
+        gelen: list[tuple[str, str]] = []
+        if all(canli_hayvan(t) for _, t, _ in herkes):
+            for n in olay:
+                def hangisi(m: re.Match) -> str:
+                    if re.search(rf"\b{re.escape(m['is'])}\b", tarifler, re.I):
+                        return m[0]
+                    cumle, kus = c[n], [h for h in herkes if h[2].split()[-1] in _KUS_ADI | {"penguin", "ostrich", "swan"}]
+                    uyan = [h for h in herkes if m["sifat"] and re.search(rf"\b{re.escape(m['sifat'])}\b", h[1], re.I)] or (kus if re.search(r"\b(?:feathers?|wings?|beak|bill)\b", cumle, re.I) else [])
+                    if len(uyan) != 1:
+                        return m[0]
+                    gelen.append(uyan[0][:2])
+                    return f"{m[1]} {uyan[0][2]}"
+                c[n] = re.sub(rf"\b(the)\s+(?:(?P<sifat>[a-z]+)\s+)?(?P<is>{_INSANCA_ISI})\b(?!['’-])", hangisi, c[n], flags=re.I)
+        elif len(oyuncak) == 1 and _insan(bas) == 1 and not re.search(r"\bfriends?\b", tarifler, re.I):
+            for n in olay:
+                # "her friend at it": tutulan, fırlatılan arkadaş oyuncaktır; "her friend laughs" başkası olabilir
+                yeni = re.sub(r"\b((?:throws|hugs|holds|grips|squeezes|drags|carries|lifts|picks\s+up|drops|hurls|clutches|tucks|kisses|grabs|shakes|pushes|sets|puts|lays)\s+)(?:his|her)\s+(?:(?:small|little|old|brave|best|loyal|only)\s+)?"
+                              r"(?:friend|companion|protector|bodyguard|comrade)\b(?!['’-])", lambda m: f"{m[1]}the {oyuncak[0][2]}", c[n], flags=re.I)
+                if yeni != c[n]:
+                    c[n] = yeni
+                    gelen.append(oyuncak[0][:2])
+        elif re.search(rf"\bthe\s+(?:{_HIZMETLI})\s+(?:boy|girl|lad|maid)\b", " ".join(c[n] for n in olay), re.I) and not re.search(rf"\b(?:{_HIZMETLI})\s+(?:boy|girl|lad|maid)\b", tarifler, re.I):
+            gencler = [h for h in herkes if _insan(h[1]) == 1 and _yasi_kac(h[1]) <= 24]
+            if len(gencler) == 1 and not gencler[0][0] and not re.search(rf"\bthe\s+{re.escape(gencler[0][2])}\b", " ".join(c[n] for n in olay), re.I):
+                cinsi = "girl|maid" if adindan_cinsi(bas) == "woman" or re.search(r"\b(?:girl|princess)\b", gencler[0][2], re.I) else "boy|lad"
+                for n in olay:
+                    c[n] = re.sub(rf"\b(the)\s+(?:{_HIZMETLI})\s+(?:{cinsi})\b(?!['’-])", rf"\1 {gencler[0][2]}", c[n], flags=re.I)
+        for a, t in dict.fromkeys(gelen):
+            if a:
+                _tarifi_gelsin(c, a, t, ortak)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 _UNVAN = {"sir": r"knight|lord", "captain": r"captain", "doctor": r"doctor|surgeon|physician", "dr.": r"doctor|surgeon|physician", "dr": r"doctor|surgeon|physician", "professor": r"professor", "king": r"king", "queen": r"queen",
           "prince": r"prince", "princess": r"princess", "sultan": r"sultan", "sergeant": r"sergeant|soldier", "general": r"general", "chef": r"chef|cook", "inspector": r"inspector|detective", "detective": r"detective|inspector"}
 
@@ -856,7 +911,7 @@ def cocuk_takmasi(metin: str) -> str:
 _CIRAK_SOZU = r"apprentice|trainee|pupil|disciple"
 _USTA_SOZU = r"master|mistress|boss|owner"
 # Kim olduğunu söylemeyen sözler: bir işin genel adı ya da yarışın sonucu. "the king", "the nurse" gibi ayrı bir kişiyi gösterenler burada yoktur
-_GENEL_IS = (r"viking|norseman|scientist|detective|inspector|investigator|sleuth|researcher|worker|workman|labou?rer|athlete|player|artist|artisan|craftsman|craftswoman|tradesman|professional|expert|specialist|performer|musician|merchant|employee|official|veteran|carver|digger|maker|"
+_GENEL_IS = (r"viking|champion|champ|boxer|fighter|wrestler|norseman|scientist|detective|inspector|investigator|sleuth|researcher|worker|workman|labou?rer|athlete|player|artist|artisan|craftsman|craftswoman|tradesman|professional|expert|specialist|performer|musician|merchant|employee|official|veteran|carver|digger|maker|"
              r"mail\s+carrier|mailman|seaman|mariner|navigator|seafarer|newsboy|builder|repairman|handyman|technician|mechanic|sportsman|competitor|contestant|novice|initiate|beginner|rookie|rider|hunter|"
              rf"clerk|businessman|businesswoman|executive|banker|cook|chef|{_CIRAK_SOZU}|{_USTA_SOZU}")
 _GENEL_SONUC = r"winner|loser|champion|victor|islander|northerner|southerner|highlander|(?:space|moon)\s+(?:travell?er|walker)|spacewoman|spaceman|cosmonaut|lad|schoolgirl|schoolboy|teenager|fellow|newcomer|latecomer|daredevil|dreamer|optimist|pessimist|joker|fool|rogue|scoundrel|codger"
