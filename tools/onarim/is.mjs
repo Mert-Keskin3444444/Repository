@@ -238,9 +238,12 @@ export const testEt = (depo, yeni, asil = Object.keys(yeni).length ? dosyalariOk
     const yaz = (dosyalar) => { for (const [ad, kod] of Object.entries(dosyalar)) writeFileSync(join(bot, ad), kod); };
     yaz(yeni);
     const liste = readdirSync(join(kopya, "tests")).filter((f) => f.endsWith(".test.mjs") && !f.startsWith("onarici")).map((f) => join("tests", f)); // onarıcının kendi denemesi: yama ona dokunamaz, kafes içinde kafes de açılmaz
-    const kos = (l) => kafeste(["--test", "--test-reporter=tap", ...l], { cwd: kopya, saniye: 300, yerelAg: true });
+    // 2 Ocak 2027'de testler 213 saniye sürdü, sınır 300'dü: bot her gün büyüyor, sınıra takılan her onarım "test çalışmadı" diye geri dönerdi.
+    const sinir = Number(process.env.TEST_SANIYE || 900);
+    const kos = (l) => kafeste(["--test", `--test-concurrency=${cpus().length}`, "--test-reporter=tap", ...l], { cwd: kopya, saniye: sinir, yerelAg: true });
     const s = await kos(liste);
     if (s.kod === 0) return "";
+    if (s.sureDoldu) return `Testler ${sinir} saniyede bitmedi`;
     let kalan = kalanlar(s.cikti);
     // Kura çeken testler ara sıra kendiliğinden kalabiliyor: kalan dosyalar iki kez daha koşar, ikisinde de geçerse yama suçlu değildir.
     const kirik = [...new Set(kalan.map(({ ek }) => liste.find((f) => ek.match(/^\s*location: '(.+?):\d+:\d+'/m)?.[1].endsWith(f))))];
