@@ -1134,3 +1134,26 @@ test("kareye adı yazılmadan giren hayvan, müşteri ve yabancı kendi kişisid
   bak(ADAM, [{ ad: "the granddaughter", tarif: "a girl of eight with red braids, wearing a blue dress" }], { "He repairs the clock.": "", "On the last step she turns around.": "2", "Behind the old wooden counter she counts the coins.": "2", "In the morning he opens the shop.": "" });
   assert.equal(anaNesne({ ad: "the triangle", tarif: "a steel bar bent into three sides, hanging on a white string" }, ADAM, "", ["The steel turns on its string."]).geciyor("The steel turns on its string."), true);
 });
+
+test("adı değil tarifi anılan yan kişi ve yeni doğan hayvan kendi sahnesinde tanınır (denetimin 241-242. turu)", () => {
+  const bak = (karakter, [ikinci, ucuncu], sahneler) => { const y = yanKisiler({ ikinci, ucuncu }, karakter, Object.keys(sahneler)); for (const [x, beklenen] of Object.entries(sahneler)) assert.equal(`${y.ikinci.geciyor(x) ? "2" : ""}${y.ucuncu?.geciyor(x) ? "3" : ""}`, beklenen, x); };
+  const COBAN = "A shepherd of sixty with a grey beard, wearing a brown felt coat", KADIN = "A woman of thirty with a black bob, wearing a mustard raincoat";
+  const kuzu = { ad: "the lamb", tarif: "a small white lamb with a black face" }, tay = { ad: "the foal", tarif: "a newborn brown foal with a white star on its forehead and long thin legs" };
+  bak(COBAN, [kuzu], { "He digs into the snow.": "", "It comes out backwards, furious and alive.": "2", "Across his shoulders it weighs nothing.": "2", "It comes out of the chimney in grey rings.": "" });
+  bak(KADIN, [tay], { "She kneels in the straw.": "", "It comes out with the sound of a cork.": "2", "Only the star is still dry.": "2" });
+  bak(KADIN, [tay], { "She walks across the field.": "", "She counts every star above the barn.": "", "The star is bright tonight.": "" });
+  bak(COBAN, [{ ad: "the dog", tarif: "a small black and white terrier with a torn ear" }], { "He opens the gate.": "", "The terrier sits down in front of it.": "2", "He buys a terrier's collar.": "" });
+  // Kahramanın kendisi de aynı cinstense cins adı kimseyi göstermez.
+  bak("A brown terrier with a short tail", [{ ad: "the pup", tarif: "a small white terrier with a black ear" }], { "He runs across the yard.": "", "The terrier digs under the fence.": "" });
+  const bilgin = { ad: "the astronomer", tarif: "a tall man of seventy with a white beard, wearing a white silk robe" }, usta = { ad: "the smith", tarif: "a broad man of forty with a black beard, wearing a leather apron" };
+  bak(KADIN, [bilgin, usta], { "She lifts the lamp.": "", "\"Look up,\" says the one in white silk.": "2", "The one in the leather apron shakes his head.": "3", "The one in red boots is missing.": "" });
+  bak(KADIN, [bilgin, { ...usta, tarif: "a broad man of forty in a white silk shirt" }], { "She lifts the lamp.": "", "The one in white silk bows.": "" });
+});
+
+test("yalnız 'it' diye anılan ana eşya: açılan kitap, taranan dal ve fırından çıkan kadran eşyanın karesidir; duman ve ses değildir (denetimin 241-242. turu)", () => {
+  const ADAM = "An old man in his 70s, grey beard, wearing a brown apron";
+  const kartlar = (nesne, sahneler) => paketDogrula(paket(undefined, { ikinci: null, ucuncu: null, kurgu: {}, karakter: ADAM, dunya: "A small wooden workshop with a long bench, warm lamp light. The bench lies on the left, the door stands on the right", nesne, sahneler: sahneler.map((prompt, i) => ({ olay: `Yaşlı adam işini sürdürür ${i}.`, seslendirme: "Bir şey oldu.", yer: "", prompt: `${prompt} Medium shot.` })) }), 3, TARZLAR.sinematik, "yaşlı adam").sahneler.map((x) => (/Key object:/.test(x.prompt) ? 1 : 0)).join("");
+  assert.equal(kartlar({ ad: "the almanac", tarif: "a thick old almanac with a green cloth cover" }, ["He walks to the bench, shoulders low.", "He opens it where it falls open by itself.", "He smiles at the door, shoulders loose."])[1], "1");
+  assert.equal(kartlar({ ad: "the enamel dial", tarif: "a round white enamel dial with black numbers" }, ["He walks to the bench, shoulders low.", "He bends over the kiln; when it comes out it is orange.", "He smiles at the door, shoulders loose."])[1], "1");
+  assert.equal(kartlar({ ad: "the olive tree", tarif: "a gnarled old olive tree with silver leaves" }, ["He walks to the bench, shoulders low.", "He combs it from top to bottom.", "He smiles at the door, shoulders loose."])[1], "1");
+});

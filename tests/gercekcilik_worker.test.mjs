@@ -1700,3 +1700,13 @@ test("camdaki yağmur izi dışarıdaki sahnenin göğüne yazılmaz, 'small woo
   const orta = (dunya) => film("", dunya, ["", "Inside the small wooden room", ""]).sahneler[1].prompt;
   assert.match(orta(ODA), /The empty bowl lies on the left/); assert.doesNotMatch(orta(ODA.replace("cozy", "vast")), /The empty bowl lies on the left/, "geniş salonda küçük oda başka yerdir");
 });
+
+test("gece şehri iç mekân değildir; ilk sahnesi fırının tezgâhında geçen film fırında başlar, sokak lambası oraya girmez (367. deneme)", () => {
+  const SEHIR = "Interior of a quiet sleeping city at night. The cobblestone streets lie on the left, the dark stone buildings stand on the right. A deep indigo sky hangs above.";
+  const film = (ilk, dunya = SEHIR) => olc({ ...paket(), dunya, nesne: { ad: "the street lamp", tarif: "a tall wrought-iron street lamp with a frosted glass globe and a matte black finish" }, sahneler: [ilk, "He reaches for the street lamp on the corner", "He sits down on the curb"].map((x, i) => ({ yer: i ? "" : "Inside the warm bakery with wooden counters", ara: "", seslendirme: paket().sahneler[i].seslendirme, prompt: `${x}. Medium wide shot, eye-level, gentle push-in.` })) }).sahneler.map((x) => x.prompt);
+  const [bir, iki] = film("He tiptoes from right to left toward the bakery counter, eyes fixed on the glowing lamp");
+  assert.match(bir, /Inside the warm bakery with wooden counters/); assert.doesNotMatch(bir, /street lamp|cobblestone streets/);
+  assert.match(iki, /A quiet sleeping city at night\. The cobblestone streets/); assert.match(iki, /Key object: the street lamp/);
+  assert.match(film("He walks along the curb with slow steps")[0], /cobblestone streets lie on the left/, "fırını anmayan ilk sahne ana mekândadır");
+  assert.match(film("He walks along the curb", "Interior of a small city apartment. The bed lies on the left, the desk stands on the right.")[1], /Interior of a small city apartment/);
+});
