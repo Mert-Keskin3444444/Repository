@@ -2935,6 +2935,21 @@ def test_aynali_odada_yansima_sayilmadan_tek_kisi_sorulur(yer, olay, ikinci, sor
     assert not d.onarim_metni(bas, ("ikiz", d.AYNADA_TEK, True), ikinci)          # kişi silinmez, kare başka tohumla yeniden çizilir
 
 
+@pytest.mark.parametrize("yer, olay, ikinci, soru", [
+    ("a grey stone statue of a king on a pedestal on the left", "He tips a tin bucket onto the cobbles. Medium wide shot.", "", "HEYKELDEN_BASKA_TEK"),
+    ("a bronze statue on the left", "He climbs onto the pedestal and hugs the statue. Medium wide shot.", "", "HEYKELDEN_BASKA_TEK"),
+    ("six framed photographs of people on the wall", "He sits down at the piano. Medium shot.", "", "DUVARDAKINDEN_BASKA_TEK"),
+    ("old photographs of soldiers hanging on the back wall", "He sits down at the piano. Medium shot.", "", "DUVARDAKINDEN_BASKA_TEK"),
+    ("a grey stone statue of a king on the left", "He hands the bucket to the boy. Medium wide shot.", "the boy, a boy of ten, black hair, wearing a green shirt", ""),
+    ("a grey stone statue of a king on the left", "A customer walks in. Medium wide shot.", "", ""),
+    ("a grey stone statue of a king on the left", "He looks up. Close-up of the face.", "", "")])
+def test_heykel_ya_da_duvardaki_fotograf_varken_tek_kisi_sorulur(yer, olay, ikinci, soru):
+    """Dünyada heykel ya da duvarda fotoğraf varsa kişi hiç sayılmıyordu. 12 çizimde (2 Ocak) tek kişi en az 0,73 ve 0,78, iki kişi en çok 0,10 ve 0,01 verdi."""
+    bas = f"A man in his sixties, wiry, short silver beard, wearing a red flat cap, a white shirt, and dark blue trousers. An old quiet room, {yer}, stacked traps on the right."
+    sorular = [s for t, s, _ in d.sahne_sorulari(bas, olay, ikinci) if t == "ikiz" and "not counting" in s]
+    assert sorular == ([getattr(d, soru)] if soru else []) and 0.10 < d.ESIK["ikiz"] < 0.73, sorular
+
+
 def test_arac_aynasi_kisi_sorusunu_dusurmez():
     """"A taxi interior at night, a rearview mirror above" (2 Ocak): avuç kadar cam kimseyi çoğaltmaz."""
     bas = "A man in his thirties, lean, short brown hair, wearing a teal shirt and beige trousers. A narrow taxi interior at night, a rearview mirror above."

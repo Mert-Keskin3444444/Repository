@@ -483,6 +483,11 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\b([Tt]he\s+(?:little\s+|small\s+)?(?:child|girl|boy|kid|man|woman|toddler)\b[^.;]*?\bwith\s+(?:his|her))\s+claws\s+(?:raised|up|out)\b", r"\1 hands raised like claws"),
     # "The sailor begins to laugh, then she does too" (eczacı, 213. tur): kadının ne yaptığı karede görünmüyordu
     (r"\b((?:begins|starts)\s+to\s+(laugh|smile|cry|sing|dance|clap|run)\b[^.;]*?,\s+(?:and\s+)?then\s+(?:she|he|the\s+[a-z]+))\s+does,?\s+too\b", r"\1 \2s too"),
+    (r"\bthe\s+face\s+of\s+(the|a|an)\s+((?:[a-z]+\s+){0,2}wave)\b", r"the steep front of \1 \2"),          # "leaps to her feet on the face of the wave" (sörfçü kız, 215. tur)
+    (r"\b([Tt])he\s+(rails|wires|cables|tracks)\s+(?:(?:begin|start)\s+to\s+)?(?:sing|hum)\b", r"\1he \2 tremble"),
+    # "A child's mitten waves from the last carriage" (istasyon, 215. tur): eldiven havada tek başına çizilmesin
+    (r"\b(An?|The|a|the)\s+((?:little\s+|small\s+|old\s+|young\s+)?(?:child|boy|girl|man|woman|passenger))['’]s\s+(mitten|glove|handkerchief|scarf|cap|hat|hand)\s+waves\s+(?=(?:from|out\s+of|at|behind|above|goodbye)\b)", lambda m: f"{m[1]} {m[2]} waves {'a' if m[3] != 'hand' else 'one'} {m[3]} "),
+    (r"\b(?:a|one|half\s+a|two)\s+body['’]?s?\s+lengths?\b", "a short way"),          # "she drops a body's length before the rope snaps tight" (kaya tırmanışı, 214. tur)
     # "He lifts the razor to his own cheek ... A bead of foam slides down" (berber, 212. tur): köpüksüz kuru yanak çiziliyordu
     (r"\b(the\s+(?:straight\s+)?razor\s+to\s+his\s+(?:own\s+)?(?:cheek|chin|jaw|throat))\b(?=[,.;])(?![^.]*\bfoam\b)", r"\1 covered in white shaving foam"),
     (r"\b(shaves\s+(?![^.;]*\bfoam\b)(?:a|one|another)\s+(?:[a-z]+\s+)?(?:line|stripe|path|strip)\b[^.,;]*)(?=[.;])", r"\1 through the white shaving foam on his face"),

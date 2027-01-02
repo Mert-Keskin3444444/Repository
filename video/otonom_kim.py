@@ -779,6 +779,44 @@ def omzu_kimin(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
+_GOVDE = r"stomach|chest|belly|back|shoulders?|arms?|legs?|knees?|hands?|fingers|face|neck|cheeks?|forehead|brow|lap|feet|palms?|beard|moustache|mustache|hair|sleeve|sleeves"
+_AYAGINA_ATAR = re.compile(r"\b(?:throws|tosses|kicks|rolls|slides|pushes|shoves|hurls|flings|scatters|spills|pours|drops|sweeps)\b[^.;]*?\s(?:under|at|before|in\s+front\s+of|across|between|against)\s+(his|her)\s+(?:bare\s+|running\s+)?"
+                            r"(?:feet|legs|ankles|shins|knees|path|boots)\b", re.I)
+
+
+def govdesi_kimin(metin: str) -> str:
+    """"A strap tears, and the accordion slides down his stomach" (durakta kadın ve akordeoncu), "The boy throws the linen under his feet. The thief's legs fly up" (tapınaktaki hırsız, 215. tur): kendi adı henüz
+    geçmeyen kişinin karnı kadının, hırsızın ayağı çocuğun sanılabilir; sahibinin adı yazılır."""
+    from otonom_denetci import _INSANLAR, _MESLEK
+    from otonom_edilgen import _kisileri
+
+    sahneler, yanlar, ortak = _filmi(metin)
+    kisiler = _kisileri(sahneler, yanlar, ortak)
+    if len(kisiler) < 2 or kisiler[0][0]:
+        return metin
+    for c in sahneler:
+        burada = [k for k in kisiler if not k[0] or any(re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(k[0])}\b", x, re.I) for x in c)]
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        for kendi, cins in (("his", "E"), ("her", "D")):
+            sahibi = [k for k in burada if k[2] == cins]
+            # Sahnede o cinsten tek kişi varsa ve kahraman değilse: adı geçmeden "his stomach" denemez
+            if len(sahibi) == 1 and sahibi[0][0] and kisiler[0][2] and not any(not k[2] for k in burada) and olay:
+                x, ad = c[olay[0]], sahibi[0][1]
+                m = re.search(rf"\b{kendi}\s+(?=(?:[\w-]+\s+)?(?:{_GOVDE})\b)", x)
+                # "The dwarf sits by the fire, his beard full of icicles" (cüce demirci), "Papa covers his face": başka adla anılan kendisidir
+                once = re.sub(rf"\b(?:{'|'.join(re.escape(k[1].split()[-1]) for k in burada if k[2] != cins) or '-'})\b", "", x[:m.start()], flags=re.I) if m else ""
+                if m and not re.search(rf"\b(?:{re.escape(ad.split()[-1])}|{'he|him|his' if cins == 'E' else 'she|her'}|{_INSANLAR}|(?:{_MESLEK})|dwarf|giant|elf|papa|mama|dad|daddy|mom|mum|grandpa|grandma|uncle|aunt)\b", once, re.I):
+                    c[olay[0]] = f"{x[:m.start()]}the {ad}'s {x[m.end():]}"
+        for onceki, n, sonra in zip(olay, olay[1:], olay[2:]):
+            if not (m := _AYAGINA_ATAR.search(c[n])) or not (y := re.match(r"The\s+((?:[\w-]+\s+)?[\w-]+)['’]s\s+(?:legs|feet|knees|ankles|boots?|heels?)\b", c[sonra], re.I)):
+                continue
+            kim = [k for k in burada if k[1].lower().split()[-1] == y[1].lower().split()[-1] and k[2] == ("E" if m[1].lower() == "his" else "D")]
+            son = kim[0][1].split()[-1] if len(kim) == 1 else ""
+            if son and re.search(rf"\b{re.escape(son)}\b", c[onceki], re.I) and not re.search(rf"\b{re.escape(son)}\b", c[n], re.I):
+                c[n] = f"{c[n][:m.start(1)]}the {kim[0][1]}'s{c[n][m.end(1):]}"
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 _INSANCA_ISI = (r"fisherman|fisher|angler|robber|burglar|guard|sentry|watchman|acrobat|dancer|swimmer|diver|climber|singer|musician|builder|architect|carpenter|stranger|visitor|gentleman|lady|hermit|judge|lifeguard|"
                r"gardener|pilot|postman|messenger|athlete|runner|sprinter|boxer|king|queen|princess|emperor|knight|general|captain|philosopher|professor|comedian|clown|mechanic|engineer|detective|old\s+man|old\s+woman")
 _OYUNCAK = r"toy|stuffed|plush|corduroy|teddy|rag|knitted|felt|cloth|doll|sock"
@@ -2507,6 +2545,27 @@ def _tek_ana_esya(sahneler: list[list[str]]) -> tuple[str, str]:
     return tarif, m[1].strip()
 
 
+def ezgiyle_anilan(metin: str) -> str:
+    """"He slips his arm under it, tries a chord, and bows to her" (durakta akordeoncu, 215. tur): önceki sahnede anılan çalgı burada yalnız çalınan ezgiyle anılıyor, elinde ne olduğu yazmıyordu."""
+    from otonom_netlik import _CALGI, _EZGI_CALAR
+
+    sahneler, _, ortak = _filmi(metin)
+    tarif, ad = _tek_ana_esya(sahneler)
+    if not ad or not re.fullmatch(_CALGI, ad.split()[-1], re.I):
+        return metin
+    gecti = False
+    for c in sahneler:
+        olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
+        if not re.search(rf"\b(?:{_CALGI}|piano|drums?|harmonica|radio|record|gramophone)\b", " ".join(c[n] for n in olay), re.I):
+            if gecti and (n := next((n for n in olay if re.match(r"(?:He|She|The)\b", c[n]) and _EZGI_CALAR.search(c[n])), None)) is not None:
+                son = _EZGI_CALAR.search(c[n]).end()
+                c[n] = f"{c[n][:son]} on the {ad}{c[n][son:]}"
+                if tarif not in c:
+                    c.insert(olay[0], tarif)
+        gecti = gecti or any(re.search(rf"\b{re.escape(ad.split()[-1])}\b", c[n], re.I) for n in olay)
+    return " ||| ".join(" ".join(c) for c in sahneler)
+
+
 def malzemesiyle_anilan(metin: str) -> str:
     """"clutching the rolled goatskin to her chest" (keçi derisi harita, 210. tur), "The canvas snaps in the wind" (yamalı çadır): yalnız malzemesi yazılan eşya karede yoktu, yerine deri ya da bez parçası çiziliyordu."""
     sahneler, yanlar, ortak = _filmi(metin)
@@ -2532,7 +2591,7 @@ def malzemesiyle_anilan(metin: str) -> str:
 
 
 # Adı insanın ya da başka bir eşyanın parçasını da anlatan söz: eşyanın adı sahnede geçse bile sahibi yazılır
-_YANILTAN_PARCA = ((r"blade", r"peel|oar|paddle|shovel|spade|trowel|spatula|propeller|windmill|skate|skates"), (r"skin", r"drum|tambourine|banjo"), (r"neck", r"guitar|violin|cello|viola|lute|banjo|ukulele|mandolin|oud|saz|bottle|vase|jug|amphora"),
+_YANILTAN_PARCA = ((r"nose", r"surfboard|snowboard|skateboard|longboard|paddleboard|kayak|canoe|plane|airplane|glider|sled|sledge"), (r"blade", r"peel|oar|paddle|shovel|spade|trowel|spatula|propeller|windmill|skate|skates"), (r"skin", r"drum|tambourine|banjo"), (r"neck", r"guitar|violin|cello|viola|lute|banjo|ukulele|mandolin|oud|saz|bottle|vase|jug|amphora"),
                    (r"head", r"hammer|axe|hatchet|mallet|pickaxe|shovel|rake|broom|mop|spear|arrow|screw|nail"), (r"face", r"clock|watch"), (r"legs?", r"chair|table|stool|tripod|easel|piano|bench"), (r"teeth|tooth", r"comb|saw|key|gear|zipper|rake"),
                    (r"mouth", r"jar|bottle|jug|vase|trumpet|cannon|sack|amphora"), (r"eye", r"needle"), (r"belly", r"guitar|violin|cello|lute|oud|boat|stove|teapot|jug"), (r"tongue", r"bell|shoe|boot"), (r"arms?", r"chair|armchair|sofa|gramophone|scarecrow|crane"),
                    (r"wings?", r"kite|plane|airplane|glider"), (r"tail", r"kite|plane|airplane|glider"), (r"bones?|ribs?", r"umbrella|kite|boat|accordion|fan"))

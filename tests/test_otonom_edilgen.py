@@ -395,7 +395,7 @@ def test_farenin_yirtik_paltosu_post_degildir():
 @pytest.mark.parametrize("once, sonra", [
     ("He throws his head back and laughs like a little boy.", "He throws his head back and laughs."), ("She sleeps like a baby while the rain falls.", "She sleeps while the rain falls."),
     ("They giggle like children, covered in dust.", "They giggle, covered in dust."), ("He looks like a king.", "He looks like a king."), ("She is dressed like a boy.", "She is dressed like a boy."),
-    ("He raises the broom like a sword.", "He raises the broom like a sword."), ("It cries like a child's toy.", "It cries like a child's toy."),
+    ("He raises the broom like a sword.", "He raises the broom like a sword."), ("It cries like a child's toy.", "It cries."),
 ])
 def test_kisiye_benzetme_kisiyi_degistirmez(once, sonra):
     assert k.benzetmesiz(once) == sonra
@@ -1020,6 +1020,10 @@ def test_coban_degnegi_ve_benzetmedeki_cocuk_kisi_sorusunu_dusurmez():
     # "her thumb settling into the groove as if it had always been there" (merdane, 211. tur): geçmiş karede görünmez
     assert k.benzetmesiz("Her thumb settles into the groove as if it had always been there.") == "Her thumb settles into the groove."
     assert k.benzetmesiz("She strokes the wood like a cat's head.") == "She strokes the wood."          # 213. tur
+    # 214. tur: arabaya yumurta, kucağa bebek çiziliyordu; ölçü bildiren kıyas kalır
+    for once, sonra in (("He lays the grapes in the cart as gently as an egg.", "He lays the grapes in the cart gently."), ("He holds it as carefully as a newborn and smiles.", "He holds it carefully and smiles."),
+                        ("He waits as still as a statue while the bird lands.", "He waits very still while the bird lands."), ("She is nearly as tall as the door.", "She is nearly as tall as the door.")):
+        assert k.benzetmesiz(once) == sonra
     film = cizilir(f"{kiz} Nobody can see the end of the path. She walks on. Wide shot, side view, static. ||| {kiz} She kneels. Wide shot, side view, static.")
     assert "Nobody" not in film and "She walks on." in film
 
@@ -1518,6 +1522,7 @@ def test_basinc_ibresi_dikis_ignesi_degildir():
     ("A streetlight slides across her face and is gone.", "The light of a streetlight outside slides across her face."),
     ("The child marches through first with her claws raised.", "The child marches through first with her hands raised like claws."),
     ("He lifts the razor to his own cheek, and his hand trembles.", "He lifts the razor to his own cheek covered in white shaving foam, and his hand trembles."),
+    ("He drops a body's length before the rope snaps tight.", "He drops a short way before the rope snaps tight."),
     ("The clown begins to laugh, then he does too.", "The clown begins to laugh, then he laughs too."),
     ("He shaves one clean line from ear to jaw.", "He shaves one clean line from ear to jaw through the white shaving foam on his face.")])
 def test_kayan_isik_pence_ve_kopuk_cizilebilir_yazilir(olay, olan):
@@ -1530,3 +1535,17 @@ def test_kayan_isik_pence_ve_kopuk_cizilebilir_yazilir(olay, olan):
 def test_eli_ele_ip_indiren_kisi_sorusunu_dusurmez():
     bas = "A woman in her thirties, tall, light brown skin, long dark hair, wearing a mustard yellow shirt, dark green trousers and brown hiking boots. A caravanserai courtyard, a round stone well on the right."
     assert "kisi" in {x[0] for x in d.sahne_sorulari(bas, "She leans over the rim of the well, lowering the lantern on a rope hand over hand. Medium wide shot, side view.")}
+    # "He poles the narrow boat between the others" (yüzen pazar, 214. tur): ötekiler kayıktır
+    assert "kisi" in {x[0] for x in d.sahne_sorulari(bas, "She poles the narrow boat between the others. Medium wide shot, side view.")}
+    assert "kisi" not in {x[0] for x in d.sahne_sorulari(bas, "She stands between the others. Medium wide shot, side view.")}
+
+
+@pytest.mark.parametrize("olay, olan", [
+    ("A child's mitten waves from the last carriage.", "A child waves a mitten from the last carriage."),
+    ("The old man's hand waves from behind the door.", "The old man waves one hand from behind the door."),
+    ("He jumps. The rails begin to sing.", "He jumps. The rails tremble.")])
+def test_tek_basina_sallanan_eldiven_ve_sarki_soyleyen_ray(olay, olan):
+    """Dağ istasyonu (215. tur): havada sahipsiz bir eldiven, şarkı söyleyen ray çizilemez."""
+    bas = "A man in his twenties, skinny, brown skin, neat black mustache, wearing a railway uniform with brass buttons and a peaked cap. A tiny mountain station, a wooden bench on the left, snow piled along the track."
+    metin = cizilir(f"{bas} {olay} Medium wide shot. ||| {bas} He sits down. Medium shot.")
+    assert olan in metin and cizilir(metin) == metin, metin

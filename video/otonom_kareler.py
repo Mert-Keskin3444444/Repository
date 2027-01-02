@@ -778,6 +778,9 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = re.sub(r",?\s+as\s+(?:if|though)\s+(?:at|to|for|with|from)\s+(?:an?|the|his|her)\s+[^.,;!?|]+(?=[.,;!?])", "", metin)
     # "He covers the open box with both hands as if it were a bird", "as if the devil were behind him" (müzik kutusu, 209. tur): benzetilen kuş da şeytan da kareye girer
     metin = _SANKI.sub("", metin)
+    # "He lays the grapes in the cart as gently as an egg" (buz şarabı, 214. tur): arabaya yumurta çiziliyor; nasıl yaptığı kalır, benzetilen düşer
+    metin = re.sub(r"\bas\s+((?!(?:near|ear|dai|week|fami|on|like|far)ly\b)[a-z]+ly|still|quiet|silent|light|white|pale|red|black|cold)\s+as\s+(?:an?|the|his|her)\s+(?:(?!(?:and|while|as|but|before|in|on|at)\b)[\w-]+\s*){1,3}(?=[.,;!?]|\b(?:and|while|as|but|before|in|on|at)\b)",
+                   lambda m: (m[1] if m[1].endswith("ly") else f"very {m[1]}") + (" " if metin[m.end():m.end() + 1].isalpha() else ""), metin)
 
     def olcu(m: re.Match) -> str:
         sifat = {"bigg": "huge", "big": "huge", "larg": "huge", "large": "huge", "heavi": "very heavy", "wid": "very wide"}.get((m["sifat"] or m["sif"]).lower(), f"very {(m['sifat'] or m['sif']).lower()}")

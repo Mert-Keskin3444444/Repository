@@ -49,6 +49,9 @@ KAC_KISI = {1: "Is there exactly one person in this image?", 2: "Are there exact
 ODADA_TEK = "Is there exactly one person in the room, not counting the face on the {} screen?"
 # Aynalı odada kişi hiç sayılmıyordu. 15 çizimde ölçüldü (2 Ocak): iki gerçek adam 0,01-0,11, aynada yansıyan tek kişi 0,59-0,87; yüzün yakın planında 0,38'e iniyor, orada sorulmaz
 AYNADA_TEK = "Is there exactly one person in the room, not counting reflections in the mirror?"
+# Dünyada heykel ya da duvarda fotoğraf varsa kişi hiç sayılmıyordu. On iki çizimde ölçüldü (2 Ocak): heykelin yanında tek adam 0,73-0,93, iki adam 0,09-0,10
+HEYKELDEN_BASKA_TEK = "Is there exactly one living person in this image, not counting the statue?"
+DUVARDAKINDEN_BASKA_TEK = "Is there exactly one person in the room, not counting the photographs on the wall?"
 UC_KISI = "Are there exactly three people in this image?"
 TEK_GOZ = "Does the {} have exactly one eye?"
 # Yandan görünen tek gözlü robota "exactly one eye" 0,36 verdi; bu soruda tek gözlü on karenin en yükseği 0,12, iki gözlü beş karenin en düşüğü 0,73
@@ -459,6 +462,11 @@ _ELDEKI_RESIM = re.compile(r"\b(?:the|an?|his|her|one|this|that)\s+(?:(?:small|o
 
 
 _AYNA = re.compile(r"\b(?:(?:hand|pocket|compact|dressing|vanity|shaving)\s+)?mirrors?\b", re.I)
+_MEKAN_HEYKELI = re.compile(r"\b(?:statues?|sculptures?|busts?|monuments?)\b(?:\s+of\s+(?:an?\s+|the\s+|two\s+)?(?:[a-z]+\s+){0,2}?[a-z]+(?=\s+(?:on|in|at|with|by|beside|behind|holding|stands?|towers?|above|near)\b|\s*(?:[.,;]|$)))?", re.I)
+_DUVAR_FOTOSU = re.compile(r"\b(?:photographs?|photos?|pictures?|portraits?|paintings?)\b(?:\s+of\s+(?:an?\s+|the\s+|his\s+|her\s+|old\s+)?(?:[a-z]+\s+){0,2}?[a-z]+)?(?=\s+(?:(?:hang(?:s|ing)?|hung|pinned|taped|fixed)\s+)?"
+                           r"(?:on|along|across|covering)\s+(?:the|one|a|every|its)\s+(?:[a-z]+\s+){0,2}?walls?\b)", re.I)
+# Dünyadaki insana benzer şey, sayıyı şaşırtmayan karşılığı ve onu saymayan soru
+_SAYILMAYANLAR = ((_AYNA, "shelf", AYNADA_TEK), (_MEKAN_HEYKELI, "pillar", HEYKELDEN_BASKA_TEK), (_DUVAR_FOTOSU, "shelf", DUVARDAKINDEN_BASKA_TEK))
 
 
 def _yalniz_yer(bas: str, ozel: str, ikinci: str = "") -> bool:
@@ -678,6 +686,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\b(carves|whittles|sews|models|molds|shapes|glues|varnishes)\s+(?:an?|the)\s+(?:(?:tiny|small|little|wooden|clay|wax|cloth|paper)\s+)*(?:figure|figurine|doll|puppet|angel|soldier|mermaid|man|woman)\b(?!['’])",
                   r"\1 a toy", ozel, flags=re.I)
     ozel = re.sub(r"\b(?:hand\s+over\s+hand|hand\s+in\s+hand|arm\s+in\s+arm|side\s+by\s+side|shoulder\s+to\s+shoulder)\b", "slowly", ozel, flags=re.I)          # "lowering the lantern on a rope hand over hand" (kuyu, 212. tur): "a ... hand" başkasının eli sanılıyordu
+    # "He poles the narrow boat between the others" (yüzen pazar, 214. tur): ötekiler kayıktır, film kişi sorusuz kalıyordu
+    ozel = re.sub(r"\b((?:boat|canoe|cart|wagon|car|truck|tent|stall|basket|crate|box|horse|camel|bottle|jar|book|balloon|kite|lantern)\b[^.;]{0,40}?\b(?:between|among|past|beside|behind|from|with|onto|over))\s+the\s+others\b", r"\1 the rest", ozel, flags=re.I)
     # "The widow pours tea with a steady hand" (samurayın dul eşi, 1 Ocak): el, işi yapanındır; kişi ve el soruları düşüyordu
     ozel = re.sub(r"\b(with\s+)(?:an?|one)(?=\s+(?!(?:severed|cut-off|wooden|metal|robotic|plastic|stone|mannequin|strange|stranger)\b)(?:[\w-]+\s+){0,2}?(?:hand|arm|palm|fist|finger|thumb|knuckle|foot|knee|elbow|"
                   r"shoulder)\b(?!\s+(?:on|around|over)\s+(?:his|her|their)\b))", r"\1the", ozel, flags=re.I)
@@ -1795,8 +1805,9 @@ def sahne_sorulari(bas: str, ozel: str, ikinci: str = "", nesne: str = "", son: 
     elif belli and sayi + ek <= 3 and (_yalniz_yer(bas, ozel, ikinci) or _ELDEKI_RESIM.search(ozel) and not _baskasi(bas, _ELDEKI_RESIM.sub("the card", ozel), ikinci, yer=False)):
         s += [x for x in _kisi_sorulari(sayi + ek, bool(ikinci and not ek), not yakin and _ayak_sayilir(bas, sade), _pati_var(bas, sade), patili) if x[0] != "kisi"]
     # "A narrow barbershop, a wide mirror on the left" (berber, 2 Ocak): yansıma eli ve ayağı çoğaltır ama odada ikinci bir gerçek kişi olup olmadığı sorulabilir
-    elif belli and sayi == 1 and not ek and k._kadraj_no(ozel, bas) not in (k.AYRINTI, k.YAKIN_YUZ) and _AYNA.search(f"{bas} {ozel}") and not _baskasi(_AYNA.sub("shelf", bas), _AYNA.sub("shelf", ozel), ikinci):
-        s.append(("ikiz", AYNADA_TEK, True))
+    elif belli and sayi == 1 and not ek and k._kadraj_no(ozel, bas) not in (k.AYRINTI, k.YAKIN_YUZ) and (sorusu := next((
+            soru for kalip, yerine, soru in _SAYILMAYANLAR if kalip.search(f"{bas} {ozel}") and not _baskasi(kalip.sub(yerine, bas), kalip.sub(yerine, ozel), ikinci)), "")):
+        s.append(("ikiz", sorusu, True))
     # Kahraman hayvanken avcı hiç sayılmıyordu: ikinci bir avcı ya da avcısız kare geçiyordu. Yakın planda kişi kadrajın dışında kalabilir
     # "An old lighthouse ... She climbs the spiral stairs" (bekçinin dulu, 2 Ocak): kahraman yapı ya da taşıtsa "she" yanındaki tek insandır, kaç kişi olduğu hiç sorulmuyordu
     cansiz = ek == 1 and not sayi and _cansiz_kahraman(bas)

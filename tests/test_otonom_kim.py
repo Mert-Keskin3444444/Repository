@@ -2459,6 +2459,8 @@ def test_kuregin_agzi_bicak_gitarin_sapi_boyun_degildir(esya, olay, olan):
 @pytest.mark.parametrize("esya, olaylar, olan", [
     ("the bicycle, a child's blue bicycle with a bent front wheel", ["He leans the bicycle on the wall.", "He braces the wheel between his knees and hauls on the rim."], "braces the bicycle wheel between"),
     ("the flashlight, a chunky orange flashlight", ["He lifts the flashlight.", "He unscrews the end and shakes out the batteries."], "unscrews the end of the flashlight"),
+    ("the carabiner, a scratched blue steel carabiner", ["He lifts the carabiner.", "He clips the blue ring into the bolt."], "clips the carabiner into the bolt"),
+    ("the baton, a slim white conductor's baton with a cork handle", ["The baton snaps in half.", "He lays the stump on the floor."], "the stump of the baton on the floor"),
     ("the mortar, a heavy stone mortar with a chipped rim", ["He lifts the mortar.", "The stone bowl slides to the edge of the counter."], "The mortar slides to the edge")])
 def test_bisikletin_tekeri_fenerin_ucu_havanin_cani(esya, olaylar, olan):
     """213. tur: kucağına araba lastiği, elinde belirsiz bir uç, tezgâhta çorba kâsesi çiziliyordu."""
@@ -2474,3 +2476,38 @@ def test_meydandaki_heykel_canli_degildir():
     assert "behind the mermaid statue's tail" in metin[0] and "hugs the mermaid statue" in metin[1], metin
     kiz = "Second character: the mermaid, a young mermaid with a green tail and long red hair."
     assert "mermaid statue" not in cizilir(f"{bas} {kiz} He waves at the mermaid. Medium shot. ||| {bas} He sits down. Medium shot.")
+
+
+DURAK = "A woman in her sixties, pale skin, short silver curls, wearing a lavender raincoat, black trousers, and purple rubber boots. A cobbled hill square, a green iron shelter on the left, a tram on the right."
+CALGICI_YAN = "Second character: the musician, a lanky young man with a red beard, wearing a mustard coat and a black hat."
+AKORDEON = "Key object: the accordion, a small red accordion with pearl buttons."
+
+
+def test_adi_gecmeyen_calgicinin_karni_ve_caldigi_sey_yazilir():
+    """215. tur: "his stomach" kimin belli değildi, son sahnede çalınan akordeon karede yoktu."""
+    metin = cizilir(f"{DURAK} {CALGICI_YAN} {AKORDEON} The musician squeezes the accordion. Medium shot. ||| {DURAK} {CALGICI_YAN} {AKORDEON} A strap tears, and the accordion slides down his stomach with a groan. "
+                    f"She drops her umbrella. Medium shot. ||| {DURAK} {CALGICI_YAN} She ties the strap. He slips his arm under it, tries a chord, and bows to her. Medium shot.")
+    s = metin.split(" ||| ")
+    assert "slides down the musician's stomach" in s[1] and "tries a chord on the accordion, and bows" in s[2] and AKORDEON in s[2] and cizilir(metin) == metin, metin
+    # Adı daha önce geçen çalgıcıda "his" bellidir
+    assert "down his stomach" in cizilir(f"{DURAK} {CALGICI_YAN} {AKORDEON} The musician jumps, and the accordion slides down his stomach. She laughs. Medium shot. ||| {DURAK} She sits down. Medium shot.")
+
+
+def test_baska_adla_anilan_kisinin_yuzu_kendi_yuzudur():
+    metin = cizilir(f"{DURAK} Second character: the father, a tall thin man with a waxed mustache, wearing a white jacket. Papa sinks onto a sack and covers his face. Medium shot. ||| {DURAK} She sits down. Medium shot.")
+    assert "covers the father's face" not in metin, metin
+
+
+def test_ayagina_atilan_bez_kimin_ayagina_atildigini_soyler():
+    bas = "A boy of nine, small, brown skin, shaved head, wearing a white linen kilt, barefoot. A temple hall, painted columns on the left, a bronze brazier on the right."
+    hirsiz = "Second character: the thief, a wiry man with a scarred cheek, wearing a torn brown loincloth."
+    metin = cizilir(f"{bas} {hirsiz} The thief darts out and runs. The boy throws the linen under his feet. The thief's legs fly up. Medium wide shot. ||| {bas} He sits down. Medium shot.")
+    assert "throws the linen under the thief's feet" in metin and cizilir(metin) == metin, metin
+
+
+def test_sorfcunun_tahtasi_guverte_ve_burun_degildir():
+    """215. tur: "deck" gemi güvertesi, "nose" kızın burnu, "face of the wave" bir yüz çizdirebilirdi."""
+    bas = "A girl of sixteen, short, tan skin, sun-bleached hair in a bun, wearing a black wetsuit with a blue stripe. A rocky cove at sunrise, a leaning palm on the left, a beached boat on the right."
+    tahta = "Key object: the surfboard, a white surfboard with a taped crack down the middle."
+    s = cizilir(f"{bas} She rubs wax over the deck in tight circles. Medium shot. ||| {bas} {tahta} She stands on the face of the wave. The nose digs in. The surfboard shoots up. Medium wide shot.").split(" ||| ")
+    assert "over the deck of the surfboard" in s[0] and "on the steep front of the wave" in s[1] and "The nose of the surfboard digs in" in s[1], s
