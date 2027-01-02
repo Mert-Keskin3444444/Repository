@@ -83,10 +83,10 @@ export const hepsiniVer = async (env) => (await env.CHAT_MEMORY.get(DISI)) && en
 const bugunAcilan = (x) => (x?.gun === gun() ? x.acilis || 0 : 0);
 const bosKartYok = (d) => Boolean(d.acilamadi && /boş \S+ yok/.test(d.neden)); // kesin ret: açılmış olabilecek bir pod yok
 
-/** Denemenin yeni saati. hak: bu saatin videosu ve bugün boş kart bulunamadığı için çizilemeyenler; verilen, çizilmeyeni saymaz. */
+/** Denemenin yeni saati. hak: bu saatin videosu ve bugün boş kart bulunamadığı için çizilemeyenler (parasızlık, kapalı YouTube taşınmaz); verilen, çizilmeyeni saymaz. */
 function denemeSaati(onceki, seans) {
   const cizilmedi = bosKartYok(onceki), pay = onceki.pay || 0;
-  return { gun: onceki.gun, verilen: Math.max(0, (onceki.verilen || 0) - (cizilmedi ? pay : 0)), seans: seans.ad, hak: 1 + Math.max(0, (onceki.hak ?? pay) - (cizilmedi ? 0 : pay)), deneme: 0 };
+  return { gun: onceki.gun, verilen: Math.max(0, (onceki.verilen || 0) - (cizilmedi ? pay : 0)), seans: seans.ad, hak: 1 + Math.max(0, (onceki.hak ?? pay) - (cizilmedi ? 0 : Math.max(1, pay))), deneme: 0 };
 }
 
 export async function otopilotAyari(o) {
@@ -488,7 +488,7 @@ export async function otopilotZamanlayici(o, bakiye, acikPod) {
       await kaydet({ bitti: true, verilen: d.verilen - (d.pay || 0) }); // üretilemeyen pay sonraki saate kalır
       return haber(o, [`${ayar.deneme && !d.acilamadi && !hazir ? "✍️ Deneme videosunun senaryosu yazılamadı." : d.neden || "⏳ Pod açılamadı."} Sonraki saatte yeniden denerim.`], [[dugme("▶️ Şimdi Dene", "/uret_baslat")]]);
     }
-    if (acilmadi) d.verilen -= d.pay || 0;
+    if (acilmadi) Object.assign(d, { verilen: d.verilen - (d.pay || 0), pay: 0 }); // bu turda yine açılmazsa ikinci kez düşülmez
     else {
       // Açılıp video çıkarmadan kapanan pod geçmişe hata yazmaz: aralıksız üretim onu gün boyu açıp durmasın.
       d.bos = gecmis[0]?.ts > d.son ? 0 : (d.bos || 0) + 1;

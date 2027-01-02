@@ -666,6 +666,31 @@ test("denemeler: ikinci videosunu çizemeden kapanan podun kalanı sıradaki saa
     assert.deepEqual([b.acilan(), b.store.get("otofabrika_kalan")], [2, "1"]);
   }));
 
+test("denemeler: parası yetmeyen ya da YouTube'u kapalı saat taşınmaz, kartsızlıktan kalan hak taşınır", () =>
+  saatle(async () => {
+    const kartsiz = { pay: 1, acilamadi: true, neden: "⏳ A40 açılamadı: boş A40 yok" };
+    for (const [onceki, kalan] of [
+      [{ hak: 1, deneme: 0, bitti: true }, "1"],
+      [{ hak: 1, deneme: 0, engel: true }, "1"],
+      [{ hak: 2, deneme: 0, bitti: true }, "2"],
+      [{ hak: 1, deneme: 3, ...kartsiz, bitti: true }, "2"],
+    ]) {
+      const b = kur({ ...CANLI, kv: { otopilot_deneme: { bas: 1 }, otopilot_gun: { gun: "2026-12-30", seans: "09:00", verilen: 1, ...onceki } } });
+      mock.timers.setTime(Date.parse("2026-12-30T12:05:00+03:00"));
+      await b.zaman();
+      assert.equal(b.store.get("otofabrika_kalan"), kalan, JSON.stringify(onceki));
+    }
+    // Kartsız geçen saatin ikinci turunda YouTube kapalı çıktı: çizilmeyen video sayıdan iki kez düşülmez.
+    const c = kur({ ...CANLI, kv: { nobetci: { youtube: "kapali" }, otopilot_deneme: { bas: 1 }, otopilot_gun: { gun: "2026-12-30", seans: "12:00", verilen: 2, hak: 1, deneme: 1, son: 1, ...kartsiz } } });
+    mock.timers.setTime(Date.parse("2026-12-30T12:35:00+03:00"));
+    await c.zaman();
+    assert.deepEqual([c.json("otopilot_gun").verilen, c.json("otopilot_gun").engel], [1, true]);
+    c.store.delete("nobetci");
+    mock.timers.setTime(Date.parse("2026-12-30T15:05:00+03:00"));
+    await c.zaman();
+    assert.deepEqual([c.store.get("otofabrika_kalan"), c.json("otopilot_gun").verilen], ["2", 3]);
+  }));
+
 test("denemeler: tek seferlik saat yalnız o gün çalışır, pod açılan saatin videosu sonrakine eklenmez", () =>
   saatle(async (ilerlet) => {
     const b = kur({ ...DENEME, env: { DENEME_SAATLERI: "09:00,15:00,21:00,2026-12-30 10:30,2026-12-29 11:30, bozuk" }, kv: { otopilot_deneme: { bas: SABAH + 14 * SAAT } } });
