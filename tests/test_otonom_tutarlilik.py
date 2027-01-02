@@ -4806,3 +4806,12 @@ def test_kucaktaki_hayvan_ilk_karede_daha_kucaktadir_ve_bandana_tek_kalir():
     bas = "A man in his fifties, tall, wearing grey trousers, a faded red bandana and brown boots. A canyon railway with a red cliff on the right. Second character: the mule, a dark brown mule with a white nose."
     film = giysi_hafizasi(" ||| ".join(f"{bas} {x} Medium wide shot. Real film frame." for x in ("He covers the mule's eyes with his bandana.", "He sinks onto the steps beside the mule.", "He strokes the mule."))).split(" ||| ")
     assert "The man is without the bandana." in film[1] and "The man is without the bandana." in film[2]
+
+
+def test_yavru_hayvan_ilk_cumlede_turuyle_sayilir():
+    """"one real living calf" inek buzağısı, "pup" köpek yavrusu çizdirirdi (267. tur)."""
+    for tarif, ad in (("the hippo calf, a baby hippopotamus with pink ears", "hippo calf"), ("the seal pup, a small white seal pup with big black eyes", "seal pup"),
+                      ("the calf, a baby hippopotamus with pink ears", "baby hippopotamus"), ("the calf, a brown calf with a white face", "calf"),
+                      ("the joey, a baby kangaroo", "kangaroo"), ("the falcon, a gray falcon", "falcon"), ("the foal, a chestnut foal", "foal")):
+        assert k.yavru_adi(tarif) == ad
+    assert k._ikinci_hayvan("the seal pup, a small white seal pup with big black eyes", "Real film frame.")["ad"] == "seal pup"

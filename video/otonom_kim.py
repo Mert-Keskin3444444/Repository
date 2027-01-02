@@ -1143,6 +1143,9 @@ def savrulan_esya(metin: str) -> str:
 _EYERLI = "camel|horse|donkey|mule|pony|yak|elephant|llama"
 
 
+_ANNESININ_TURU = {"calf": "cow", "foal": "horse", "lamb": "sheep", "kid": "goat", "fawn": "deer", "puppy": "dog", "kitten": "cat", "duckling": "duck", "chick": "hen", "joey": "kangaroo", "gosling": "goose", "piglet": "pig"}
+
+
 def yerinde_anlam(metin: str) -> str:
     """İki anlamlı söz filmin işine göre yazılır: kovandan koparılan "piece of comb" tarak, mermere dökülen "amber" taş, körüğün "two puffs"ı belirsiz, çalışmayan scooter'ın "It coughs, it spits, it dies"ı öksüren biri çiziliyordu (221. tur).
     "A bee has lost her way in his moustache ... until she finds the exit": arı "her" diye anılınca kareye bir kadın giriyor, kişi sayımı da susuyordu."""
@@ -4687,6 +4690,24 @@ def oglagi(metin: str) -> str:
         adi = re.search(r"\bKey\s+object:\s+the\s+([^,]+),", metin)[1]
         adi = "piano hammer" if "piano hammer" in metin and adi == "hammer" else adi
         metin = re.sub(r"\b(the|The)\s+((?:softened|worn|hardened|flattened|cracked|loose|heavy|new|smooth|polished|dented|shaped|trimmed|repaired)\s+)(?:(?:felt|leather|iron|steel|brass|stone|wooden|metal)\s+)?head\b(?!\s+of\b|['’-])", rf"\1 \2{m[2]} head of the {adi}", metin)
+    # "Key object: the head, a bronze head of a queen" (Benin dökümcüsü, 267. tur): "the head" insan başı sanılır
+    if m := re.search(r"\bKey\s+object:\s+the\s+head,\s+an?\s+(?:[\w-]+\s+){0,2}?(bronze|stone|marble|clay|wooden|plaster|wax|terracotta|iron|gold|golden|brass|copper|ivory)\s+head\b", metin):
+        metin = re.sub(r"\b(the|The)\s+head\b(?=\s*(?:[,.;]|(?:stands|rests|lies|gleams|looks|cools|emerges|on|in|with|from|into|onto|to)\b))", rf"\1 {m[1]} head", metin)
+    # "the hippo calf, a baby hippopotamus ... The calf's ears flick ... beside its enormous mother" (nehir deltası, 267. tur): "calf" inek buzağısı, annesi insan sanılmasın
+    sahneler, yanlar, ortak = _filmi(metin)
+    from otonom_kareler import yavru_adi
+    for tarif in yanlar.values():
+        turlu = yavru_adi(tarif)
+        m = re.fullmatch(r"(?:baby\s+([a-z]+)|([a-z]+)\s+(calf|pup|cub|kit|chick))", turlu)
+        if not (turu := (m[1] or m[2]) if m else _ANNESININ_TURU.get(turlu, "")):
+            continue
+        for c in sahneler:
+            for j, x in enumerate(c):
+                if _olay_mi(x, ortak):
+                    if m and m[3] and sum(bool(re.search(rf"\b{m[3]}\b", t)) for t in yanlar.values()) == 1:
+                        x = re.sub(rf"(?<![\w-])(the|The)\s+{m[3]}\b(?!\s+of\b)", rf"\1 {turlu}", x)
+                    c[j] = re.sub(r"\bits\s+((?:[a-z]+\s+)?)mother\b(?!\s+(?:hippo|seal|elephant|bear|whale|cow|cat|dog|goat|horse|mare|sheep|deer|duck|hen))", lambda y, t=turu: f"its {'' if y[1].strip() == t else y[1]}{t} mother", x)
+        metin = " ||| ".join(map(" ".join, sahneler))
     # "She slides the bridge under the slack strings" (kemancı, 265. tur): keman atölyesinde küçük bir köprü çizilmesin, teli taşıyan tahta parçasıdır
     if calgi := re.search(r"\bKey\s+object:\s+the\s+(?:[\w-]+\s+)?(violin|viola|cello|fiddle|guitar|lute|oud|mandolin|banjo|ukulele|double\s+bass),", metin):
         sahneler, _, ortak = _filmi(metin)

@@ -5140,8 +5140,8 @@ def iki_kisilik(bas: str, ozel: str, ikinci: str, yakin: bool, ucuncu: str = "")
         kac = "Three people" if ucu_de else "Two people"
         kimler = f"{kac}, {_sirala(adet)}," if all(cins) and len(adet) > 1 else adet[0].capitalize() if all(cins) else kac
         if sayilir:
-            return "" if not all(cins) else UC_KISI_SAY.format(kimler, *uclu) if ucu_de else f"{kimler} and one real living {_ad(ucuncu)} act in this shot."
-        return UC_KISILIK.format(kimler, *uclu) if ucu_de else IKI_KISI_VE_HAYVAN.format(kimler, _ad(ucuncu), *uclu) if canli_hayvan(ucuncu) else ""
+            return "" if not all(cins) else UC_KISI_SAY.format(kimler, *uclu) if ucu_de else f"{kimler} and one real living {yavru_adi(ucuncu)} act in this shot."
+        return UC_KISILIK.format(kimler, *uclu) if ucu_de else IKI_KISI_VE_HAYVAN.format(kimler, yavru_adi(ucuncu), *uclu) if canli_hayvan(ucuncu) else ""
     # "A nurse of thirty": cinsi yazılmayan kişi de ötekinin giysisini giymesin
     kim = "Two people" if not a or not b else f"Two {'women' if a == 'woman' else 'men' if a == 'man' else a + 's'}" if a == b else f"A {a} and a {b}"
     if sayilir:
@@ -5217,6 +5217,24 @@ def _ortusuz(metin: str) -> str:
     return metin.replace(", covered in ;", ";").replace(", covered in ,", ",")
 
 
+_YAVRU_SOZU = r"(?:calf|pup|cub|kit|kid|chick|joey|hatchling|fledgling|nestling|foal|baby|fawn|infant)"
+_TUR_DEGIL = re.compile(r"(?:the|an?|his|her|small|little|tiny|young|old|new|newborn|baby|infant|orphan(?:ed)?|lost|wet|sleepy|white|black|gray|grey|brown|golden|red|orange|yellow|cream|silver|spotted|striped|fluffy|downy|furry|wounded|injured|stranded|"
+                        r"trapped|scared|frightened|playful|curious|wild|tame|chubby|plump|fat|thin|weak|hungry|month-old|week-old|day-old|old|dark|pale|light|chestnut|bay|speckled|dappled)", re.I)
+
+
+def yavru_adi(tarif: str) -> str:
+    """"the hippo calf, a baby hippopotamus with pink ears" (nehir deltası, 267. tur): "one real living calf" inek buzağısı çizdirir, "seal pup"un "pup"ı köpek yavrusudur. Yavru türüyle anılır: "hippo calf"."""
+    ad = _ad(tarif)
+    if not re.fullmatch(_YAVRU_SOZU, ad, re.I):
+        return ad
+    bas = re.split(r"\s(?:with|wearing|in|whose|that|who)\s", tarif)[0]
+    for m in re.finditer(rf"\b([a-z]{{3,}})\s+{ad}\b", bas, re.I):
+        if not _TUR_DEGIL.fullmatch(m[1]):
+            return f"{m[1].lower()} {ad}"
+    m = re.search(r"\b(?:baby|newborn|infant|young)\s+(?:([a-z]{3,})\s+)??([a-z]{4,})(?=\s*(?:$|[,.]))", bas, re.I)
+    return f"baby {m[2].lower()}" if m and not re.fullmatch(_YAVRU_SOZU, m[2], re.I) and not _TUR_DEGIL.fullmatch(m[2]) else ad
+
+
 def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:
     """İkinci karakter gerçek bir hayvansa türü ve örtüsü ({"ad": "owl", "ortu": "feathers"}), değilse {}."""
     if not ikinci or cogul(ikinci):
@@ -5225,7 +5243,7 @@ def _ikinci_hayvan(ikinci: str, son: str) -> dict[str, str]:
         # Domuz yavrusu, maymun, fil, yılan: örtüsü ölçülmedi, yazılmaz; ama onlardan da insan yüzü, saçı ve giysisi istenmez (31 Aralık, metin provası)
         obek = re.split(r"\s(?:with|wearing|in|whose|that|who)\s", ikinci)[0].lower()
         gercek = not (CIZIM.search(son) or MAKINELER.search(obek) or _yapma(ikinci) or re.search(r"\b(?:human|humanoid|half)\b", obek))
-        return {"ad": ad, "ortu": ""} if gercek and (ad := _ad(ikinci)) in _GERCEK_YARATIK else {}
+        return {"ad": yavru_adi(ikinci), "ortu": ""} if gercek and _ad(ikinci) in _GERCEK_YARATIK else {}
     ad, ortu = m.groups()
     turu = _ad(ikinci.split(",", 1)[-1].strip())        # "the chick, a tiny newly hatched penguin": tür yazılmazsa civciv çizilir
     return {"ad": f"{turu} {ad}" if ad in YAVRU and turu in _HAYVAN_ADI and turu not in YAVRU and turu != ad else ad, "ortu": ortu}

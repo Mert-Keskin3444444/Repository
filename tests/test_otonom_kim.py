@@ -4453,6 +4453,27 @@ def test_tersane_ustasi_boru_sesi_ve_kemanin_koprusu():
         assert cizilir(" ||| ".join(x)) == " ||| ".join(x)
 
 
+def test_yavru_hayvan_turuyle_anilir_annesi_insan_sanilmaz():
+    """267. tur: nehir deltası (su aygırı yavrusu), çiftlik, Benin dökümcüsü, ciltçi, çarşının damı."""
+    def c(dunya, *s):
+        return cizilir(" ||| ".join(f"{dunya} {x}" for x in s)).split(" ||| ")
+    delta = c("A boy of twelve in a faded red shirt. A dry river delta with a mud bank on the left. Second character: the hippo calf, a baby hippopotamus with pink ears.",
+              "He splashes water onto the calf. The calf's ears flick.", "The calf slips into the channel beside its enormous mother. The ripples reach the hull.")
+    assert "onto the hippo calf. The hippo calf's ears flick." in delta[0] and "The hippo calf slips into the channel beside its enormous hippo mother" in delta[1]
+    ciftlik = c("A farmer in a red shirt. A small farm with a fence on the right. Second character: the calf, a brown calf with a white face.", "The farmer pats the calf.", "The calf drinks beside its mother. The calf of his leg aches.")
+    assert "pats the calf." in ciftlik[0] and "The calf drinks beside its cow mother. The calf of his leg aches." in ciftlik[1]
+    tunc = c("A woman of thirty in a red dress. A foundry with a clay furnace on the left. Key object: the head, a bronze head of a queen with a tall collar.",
+             "She polishes the head. Her head hurts.", "The head stands on the table, and she turns the head of the nail.")
+    assert "Key object: the bronze head, a bronze head of a queen" in tunc[0] and "She polishes the bronze head. Her head hurts." in tunc[0]
+    assert "The bronze head stands on the table, and she turns the head of the nail." in tunc[1]
+    cilt = c("A woman of sixty in a gray cardigan. A bookbinder's workshop with an oak bench in the middle.", "She loosens the spine with a thin bone folder, easing it up a hair at a time.",
+             "She walks out with the music box tucked under her arm like a loaf of bread, and smiles. The call of a street vendor drifts up. She cuts a loaf of bread.")
+    assert "with a thin flat bone tool, easing it up little by little." in cilt[0]
+    assert "tucked under her arm, and smiles." in cilt[1] and "vendor" not in cilt[1] and "She cuts a loaf of bread." in cilt[1]
+    for x in (delta, ciftlik, tunc, cilt):
+        assert cizilir(" ||| ".join(x)) == " ||| ".join(x)
+
+
 def test_piyano_cekici_bandana_ve_icerideki_cocuk():
     """266. tur: piyano ustası, kanyon demiryolu, Sahra kervanı, katedral şantiyesi."""
     def c(dunya, *s):
