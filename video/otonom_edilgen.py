@@ -47,6 +47,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"[^.:]*:\s+(?:his|her)\s+knees\s+have\s+already\s+voted\.|Something\s+rings,[^.]*\.|The\s+(?:biggest|oldest|last|smallest)\s+[a-z]+\s+has\s+been\s+holding\s+its\s+breath\b[^.]*\.|The\s+[a-z]+\s+note\s+is\s+the\s+right\s+one\.|(?:[A-Z][a-z]+\s+)?[a-z]+\s+(?:a\s+)?chair\s+scrapes,\s+and\s+someone\s+[^.]*\.|"
+                     r"(?:He|She)\s+(?:calls|tells)\s+nobody\.|Foam,\s+then\s+silence\.|(?:He|She)\s+does\s+not\s+ask\s+where\b[^.]*\.|(?:He|She)\s+says\s+the\s+[a-z]+\s+is\s+not\s+(?:ready|finished|done)\.|The\s+[a-z]+\s+changes\s+hands\s+[^.]*\.|"          # 238. tur
                      r"[A-Z][a-z]+\s+is\s+the\s+one\s+that\s+matters\.|When\s+the\s+tape\s+runs\s+out\s+(?:he|she)\s+is\s+only\s+at\s+the\s+beginning\.|The\s+wood\s+wants\s+to\s+[^.]*\.|Nothing\s+(?:cracks|breaks|happens)\.|(?:He|She)\s+hears\s+(?:himself|herself)\s+[^.]*\.|"
                      r"Into\s+the\s+[a-z]+,\s+out\s+of\s+the\s+[a-z]+\b[^.]*\.|(?:First|Second|Third|Fourth|Last)\s+try\.|[A-Z][a-z]+(?:-[a-z]+)?\s+of\s+them\s+agree\b[^.]*\.|The\s+lie\s+is\s+[^.]*\.|Gone\.|The\s+(?:emperor|king|queen|sultan|pope)\s+would\s+like\s+[^.]*\.|"          # 237. tur
                      r"(?:The\s+(?:sound|echo)\s+goes\s+out\s+over|[A-Z][a-z-]+\s+bars\s+(?:he|she)\s+has\s+to\s+wait)\s*[^.]*\.|At\s+[a-z-]+\s+(?:he|she)\s+gets\s+lost\.|Now\.|(?:He|She|It)\s+is\s+(?:not\s+in\s+a|in\s+no)\s+hurry\.|"
@@ -516,6 +518,29 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 238. tur (Valparaiso'da füniküler, Faroe'de koç, küreci, tohum bankası, berber, tavan arasında akordeon, Palos 1492, Teb MÖ 1350)
+    (r"\bBetween\s+two\s+[a-z]+\s+there\s+is\s+nothing\s+to\s+do\s+but\b[^.,]*,\s+and\s+(the\s+[a-z]+)\b", lambda m: f"{m[1][0].upper()}{m[1][1:]}"),
+    (r",\s+who\s+(?:has|have|had)\s+not\s+been\s+[a-z]+,(?=\s)", ""),
+    (r",\s+who\s+knows\s+(?:more|less|nothing|everything|all)\b[^,.]*,(?=\s)", ""),
+    (r",\s+and\s+nobody\s+(?:in\s+(?:there|here)\s+)?has\s+an\s+appetite\b[^.]*(?=\.)", ""),
+    (r"\bwith\s+the\s+(?:schedule|timetable)(?=\.)", "with a folded sheet of paper"),
+    (r"\bruns\s+the\s+whole\s+([a-z]+)\s+with\s+one\s+finger(?=\.)", r"points at the \1 with one finger"),
+    (r"\bgoes\s+where\s+it\s+points,\s+and\s+the\s+fog\s+goes\s+there\s+too(?=\.)", "walks up the path into the fog"),
+    (r",?\s+as\s+one\s+(?:puts|folds|tucks|lifts)\s+an?\s+(?:child|baby|cat|bird)\b[^.,;]*(?=[.,;])", ""),
+    (r"\bstudies\s+(his|her)\s+fingernails(?=\.)", r"looks down at \1 fingernails"),
+    (r"\bhas\s+found\s+the\s+only\s+ledge\b[^.]*(?=\.)", "stands on a narrow rock ledge of the cliff"),
+    (r",\s+for\s+(?:lack|want)\s+of\s+(?:a|an|any)\s+(?:better|other)\s+[a-z]+(?=\.)", ""),
+    (r"\b(his|her)\s+own\s+middle(?=\.|,)", r"\1 own waist"),
+    (r",\s+and\s+(?:then\s+)?there\s+is\s+only\s+waiting\b[^.]*(?=\.)", ""),
+    (r",\s+and\s+it\s+is\s+still\s+there(?=\.)", ""),
+    (r"\s+so\s+that\s+it\s+has\s+somewhere\s+to\s+go(?=\.)", ""),
+    (r"\bIn\s+the\s+empty\s+chair\s+the\s+(warm|hot|wet)\s+towel\s+is\s+still\s+breathing(?=\.)", r"The \1 towel still steams in the empty chair"),
+    (r",\s+more\s+(?:politely|gently|carefully|patiently|humbly)(?=\.)", ""),
+    (r"^(He|She)\s+asks\s+for\s+how\s+long\b", r"\1 speaks"),
+    (r"^(He|She)\s+stays\s+until\s+the\s+sails\s+are\s+[^.,]*,\s+and\s+then\s+(?:he|she)\s+stays\s+a\s+little\s+longer\b", r"\1 stands on the quay and looks at three small sails far out at sea"),
+    (r"\s+and\s+apologizes\s+to\s+(?:both|them|everyone|everybody)(?=\.)", ""),
+    (r"\s+that\s+will\s+not\s+(?:get|grow)\s+older(?=\.)", ""),
+    (r"\bgets\s+up,\s+and\s+it\s+is\s+the\s+one\s+[^.]*\bthat\s+stays(?=\.)", "gets up"),
     # 237. tur (Napoli'de dönme dolap, Senegal'de masalcı, yaycı, erişteci, gazete uçurtma, piyano akortçusu, Brugge 1433, Pekin 1279)
     (r"\s+since\s+(?:somebody|someone)['’]s\s+[a-z]+(?=\.)", ""),
     (r"\bhas\s+given\s+every\s+(?:piece|one|part)(?:\s+of\s+them)?\s+a\s+name(?=\.)", "points at the pieces one by one"),

@@ -3640,3 +3640,61 @@ def test_bruggede_rahip_ve_pekinde_takvim():
     s = cizilir(_tur227(bas, "The emperor would like the year to begin on his birthday. The envoy says it politely. The old man looks up, as one looks at a clock.", "The daughter calls out the number, he moves the ring by the breadth of a hair, and the star steps into the slit, on time, as it was before there were emperors.",
                         k + "He puts the last seal under it. Three hundred and sixty-five days and a quarter, it says, and the envoy, who cannot read, can see from the old man's back that there is nothing to be done."))
     assert "birthday" not in s and "The envoy bows and speaks. The old man looks up." in s and "emperors" not in s and "He presses the red seal onto the calendar. The envoy looks at it." in s
+
+
+def test_valparaisoda_pasta_ve_faroede_doksanlik_nine():
+    """"admires what she is carrying", "nobody in there has an appetite for the view", "ninety years dig in their heels" (füniküler, Faroe'de koç, 238. tur): pasta ve nine adıyla gelir, düşünce çizilmez."""
+    bas = ("A woman of sixty-six, small, brown skin, silver hair in a knot, wearing a yellow cardigan. A funicular station in Valparaiso has a wooden cabin on rails on the left. Second character: the operator, a stout man of fifty-five with a toothpick, wearing a brown uniform jacket. "
+           "Third character: the dog, a shaggy white street dog with one black ear.")
+    k = "Key object: the cake, a tall pink cake under a glass dome. "
+    s = cizilir(_tur227(bas, k + "Seventy-two steps or four hundred pesos: her knees have already voted. The operator holds the door with a hip and admires what she is carrying.",
+                        "Between two stations there is nothing to do but to be polite, and the dog, who has not been invited, looks at the dome and then at her, and then at the dome.",
+                        "When the cabin jerks into motion again there are three slices missing, and nobody in there has an appetite for the view. The operator wipes his moustache with the schedule."))
+    assert "pesos" not in s and "The operator holds the door with a hip and admires the cake in her hands." in s and "looks up at the cake under its glass dome" in s and "invited" not in s and "three slices of the cake are missing" in s and "appetite" not in s
+    bas = ("A man of twenty-seven, tall, pale, freckled, short ginger beard, wearing a green fleece jacket. A sheep farm on the Faroe Islands has a house with a grass roof on the left. Second character: the grandmother, a tiny woman of ninety with white hair, wearing a knitted shawl. "
+           "Third character: the ram, a big black ram with curled horns.")
+    k = "Key object: the bell, a small tin bell on a red strap. "
+    s = cizilir(_tur227(bas, "From the kitchen window she runs the whole mountain with one finger. He goes where it points, and the fog goes there too.", k + "Something rings, left, no, below. The ram has found the only ledge on the island with a view and no exit, and is thinking of staying.",
+                        "He ties the rope around his own middle, for lack of a better idea. Up at the top of the cliff, ninety years dig in their heels and do not give an inch."))
+    assert "From the kitchen window the grandmother points at the mountain with one finger. He walks up the path into the fog." in s and "The ram stands on a narrow rock ledge of the cliff with the bell around its neck." in s and "Something rings" not in s
+    assert "He ties the rope around his own waist." in s and "the grandmother digs in her heels and holds the rope tight" in s and cizilir(s) == s
+
+
+def test_kureci_tohum_berber_ve_akordeon():
+    """"The Pacific is still wet", "weighs less than a word", "it says its name on the leather", "so does the thing inside" (238. tur): küre, tohum, ustura ve akordeon adıyla gelir."""
+    bas = "A man of fifty-nine, thin, dark skin, grey temples, wearing a blue work coat. A globe maker's workshop has strips of printed paper on the left."
+    k = "Key object: the globe, a half-covered globe with a brass ring. "
+    s = cizilir(_tur227(bas, k + "The Pacific is still wet. He has been smoothing it since breakfast with the ball of his thumb, and there is not a wrinkle left between Peru and Japan.", "Africa goes on in two halves. He holds his breath over the seam, and the rivers find each other.",
+                        "He gives it a push. Winter, summer, winter, summer, and for a while he simply lets the years go by."))
+    assert "The paper on the globe is still wet. He smooths the wet paper on the globe with his thumb." in s and "the map of Africa on the globe. He bends close over the seam." in s and "He gives the globe a push. He watches it turn." in s and "ummer" not in s
+    bas = "A woman of forty-three, curvy, light skin, dark bob, wearing a white lab coat. A seed bank in the cold has steel shelves with boxes on the left."
+    k = "Key object: the seed, a wrinkled brown seed the size of a fingernail. "
+    s = cizilir(_tur227(bas, k + "It is older than the alphabet and weighs less than a word. She lays it on wet paper, and then there is only waiting, which she is good at.", "On the ninth day there is a crack. She calls nobody. She takes off her glasses, cleans them, and puts them on again, and it is still there.",
+                        "White, thin, a little indignant, it lifts its head out of two thousand years. She turns the lamp so that it has somewhere to go."))
+    assert "alphabet" not in s and "She lays the seed on wet paper. " in s and "The seed has a fine crack in it. She takes off her glasses" in s and "nobody" not in s and "A thin white sprout rises out of the seed. She turns the lamp." in s
+    bas = "A man of thirty-eight, athletic, brown skin, shaved head, wearing a red apron. A barbershop early in the morning has a row of mirrors on the left."
+    k = "Key object: the razor, a folding razor with a bone handle. "
+    s = cizilir(_tur227(bas, k + "It was his father's, and it has never once been in a hurry. He opens it, and it says its name on the leather, forward, back, forward.", "Foam, then silence. Along the cheek it draws a clean road through the snow.",
+                        "He folds the blade into its handle as one puts a child to bed. In the empty chair the warm towel is still breathing."))
+    assert "father" not in s and "He opens the razor and strokes it along a leather strap." in s and "silence" not in s and "He shaves his own cheek with the razor, white foam on his face." in s and "child" not in s and "The warm towel still steams in the empty chair." in s
+    bas = "A girl of eleven, lanky, dark brown skin, two puffs of curly hair, wearing a mustard sweater. An attic has a round window on the left."
+    k = "Key object: the accordion, a red accordion with pearl buttons. "
+    s = cizilir(_tur227(bas, k + "The biggest trunk has been holding its breath for thirty years. When she lifts the lid it lets it out, and so does the thing inside.", "It is heavier than it looks and it bites. She sucks on her finger and tries again, more politely.",
+                        "The third note is the right one. Downstairs a chair scrapes, and someone who never climbs stairs is climbing stairs."))
+    assert "She lifts the lid of the biggest trunk, and the accordion lies inside." in s and "The accordion lies heavy on her knees. She sucks on her finger and tries again." in s and "She plays the accordion." in s and "someone" not in s
+
+
+def test_palosta_somun_ve_tebde_kralice_bustu():
+    """"The loaf changes hands three times", "the sails are three crumbs", "sitting opposite herself" (Palos 1492, Teb, 238. tur): somun adıyla gelir, kraliçenin karşısındaki büsttür."""
+    bas = ("A young man of twenty, wiry, sunburned, cropped brown hair, wearing a patched linen shirt. The harbour of Palos has three wooden ships on the left. Second character: the mother, a broad woman of forty-five with a black headscarf, wearing a brown wool dress. "
+           "Third character: the pilot, a lean man of sixty with a scarred cheek, wearing a dark blue cloak.")
+    k = "Key object: the loaf, a round dark loaf with a cross cut in the crust. "
+    s = cizilir(_tur227(bas, "She does not ask where, because nobody can tell her. She asks for how long, and the pilot studies his fingernails.", k + "The loaf changes hands three times before it is clear who is giving it to whom. In the end he has it under his arm, and she has his cap.",
+                        "The ropes fall into the water. She stays until the sails are three crumbs, and then she stays a little longer, with the cap on her own head."))
+    assert "does not ask" not in s and "and the pilot looks down at his fingernails" in s and "He has the loaf under his arm, and she has his cap" in s and "changes hands" not in s and "She stands on the quay and looks at three small sails far out at sea, with the cap on her own head." in s
+    bas = ("A woman of forty-eight, regal, dark brown skin, short curls under a gold headband, wearing a white pleated dress. A workshop in Thebes has unfinished statues on the left. Second character: the sculptor, a stocky man of fifty with plaster on his arms, wearing a short linen kilt. "
+           "Third character: the cat, a slim spotted cat with a gold earring.")
+    k = "Key object: the bust, a painted limestone bust of the queen with one blank eye. "
+    s = cizilir(_tur227(bas, "For an hour she has been sitting opposite herself, and neither of them has blinked. The sculptor walks back and forth between the two and apologizes to both.", "One eye is missing. He says the stone is not ready. The cat, who knows more about eyes than he does, lies down between the pigments and looks away.",
+                        k + "She touches the cheek that will not get older. Then she gets up, and it is the one with the crown that stays."))
+    assert "She sits facing the bust. The sculptor walks back and forth between her and the bust." in s and "One eye of the bust is still unpainted. The cat lies down between the pigments and looks away." in s and "ready" not in s and "She touches the cheek of the bust. Then she gets up." in s

@@ -2941,6 +2941,8 @@ def test_aynali_odada_yansima_sayilmadan_tek_kisi_sorulur(yer, olay, ikinci, sor
     ("six framed photographs of people on the wall", "He sits down at the piano. Medium shot.", "", "DUVARDAKINDEN_BASKA_TEK"),
     ("old photographs of soldiers hanging on the back wall", "He sits down at the piano. Medium shot.", "", "DUVARDAKINDEN_BASKA_TEK"),
     ("a faded fresco of a woman and an angel on the left wall", "He brushes dust from a small bowl. Medium shot.", "", "RESIMDEKINDEN_BASKA_TEK"),
+    ("three mannequins in white lace gowns on the left", "He takes a long white veil off the rail. Medium wide shot.", "", "MANKENDEN_BASKA_TEK"),
+    ("three mannequins in white lace gowns on the left", "The customer takes a long white veil off the rail. Medium wide shot.", "", ""),
     ("a grey stone statue of a king on the left", "He hands the bucket to the boy. Medium wide shot.", "the boy, a boy of ten, black hair, wearing a green shirt", ""),
     ("a grey stone statue of a king on the left", "A customer walks in. Medium wide shot.", "", ""),
     ("a grey stone statue of a king on the left", "He looks up. Close-up of the face.", "", "")])

@@ -54,6 +54,8 @@ HEYKELDEN_BASKA_TEK = "Is there exactly one living person in this image, not cou
 DUVARDAKINDEN_BASKA_TEK = "Is there exactly one person in the room, not counting the photographs on the wall?"
 # Duvardaki fresk de öyle: kadın ve melek freskli odada tek kişi 0,96, iki kadın 0,05 aldı; "not counting the painting on the wall" ve düz soru daha az ayırdı (2 Ocak)
 RESIMDEKINDEN_BASKA_TEK = "Is there exactly one living person in this image, not counting the figures painted on the wall?"
+# Gelinlikçideki ya da terzideki manken (2 Ocak, 12 çizim): tek kişi 0,96-0,97, iki kişi 0,03
+MANKENDEN_BASKA_TEK = "Is there exactly one living person in this image, not counting the mannequins?"
 UC_KISI = "Are there exactly three people in this image?"
 TEK_GOZ = "Does the {} have exactly one eye?"
 # Yandan görünen tek gözlü robota "exactly one eye" 0,36 verdi; bu soruda tek gözlü on karenin en yükseği 0,12, iki gözlü beş karenin en düşüğü 0,73
@@ -468,9 +470,10 @@ _MEKAN_HEYKELI = re.compile(r"\b(?:statues?|sculptures?|busts?|monuments?)\b(?:\
 _DUVAR_FOTOSU = re.compile(r"\b(?:photographs?|photos?|pictures?|portraits?|paintings?)\b(?:\s+of\s+(?:an?\s+|the\s+|his\s+|her\s+|old\s+)?(?:[a-z]+\s+){0,2}?[a-z]+)?(?=\s+(?:(?:hang(?:s|ing)?|hung|pinned|taped|fixed)\s+)?"
                            r"(?:on|along|across|covering)\s+(?:the|one|a|every|its)\s+(?:[a-z]+\s+){0,2}?walls?\b)", re.I)
 _DUVAR_RESMI = re.compile(r"\b(?:frescos?|frescoes|murals?|wall\s+paintings?)\b(?:\s+of\s+(?:(?:an?|the|two|three)\s+)?(?:[a-z]+\s+){0,2}?[a-z]+(?:\s+and\s+(?:an?\s+|the\s+)?[a-z]+)?(?=\s+(?:on|in|at|with|by|above|over|near|behind)\b|\s*(?:[.,;]|$)))?", re.I)
+_MANKEN = re.compile(r"\b(?:(?:shop|store|dressmaker['’]s|tailor['’]s|display|dress)\s+)?mannequins?\b", re.I)
 # Dünyadaki insana benzer şey, sayıyı şaşırtmayan karşılığı ve onu saymayan soru
 _SAYILMAYANLAR = ((_AYNA, "shelf", AYNADA_TEK), (_MEKAN_HEYKELI, "pillar", HEYKELDEN_BASKA_TEK), (_DUVAR_FOTOSU, "shelf", DUVARDAKINDEN_BASKA_TEK),
-                  (_DUVAR_RESMI, "plaster", RESIMDEKINDEN_BASKA_TEK))
+                  (_DUVAR_RESMI, "plaster", RESIMDEKINDEN_BASKA_TEK), (_MANKEN, "shelf", MANKENDEN_BASKA_TEK))
 
 
 def _yalniz_yer(bas: str, ozel: str, ikinci: str = "") -> bool:
