@@ -3304,3 +3304,50 @@ def test_ipin_ucundaki_can_ve_samur():
     s = cizilir(_tur227(bas, "The rope comes up and comes up, and what hangs on the end of it has been asleep for a hundred years. He gives it one knock with his knuckle. It answers with water.",
                         "The granddaughter scrubs until a name comes out from under the green. The otter has moved in on the other side.", "Key object: the bell, a green bronze ship's bell. He hangs it over the door. She is allowed to be the first."))
     assert "The rope comes up, and the bell hangs on the end of it." in s and "Water runs out of it." in s and "scrubs the bell until" in s and "The otter sits on the other side of the bell." in s and "pulls the rope of the bell" in s
+
+
+def test_puskulu_sallanan_anahtar_ve_biletci():
+    """"a blue tassel swings", "the tail hangs down" (Kapalıçarşı), "Tickets, says the hand under his nose", "something small and yellow" (tren, 232. tur)."""
+    bas = ("A woman of thirty, short, tan skin, a black bob, wearing a mustard raincoat. A covered bazaar in Istanbul has hanging lamps on the left. Second character: the lamp seller, a round man of sixty, wearing a maroon vest. "
+           "Third character: the cat, a fat orange cat.")
+    s = cizilir(_tur227(bas, "Key object: the key, a big iron key with a blue tassel. Above them a blue tassel swings.", "On the highest lamp, between two chains, the tail hangs down like a bell rope. It holds her, it holds her, and then it is wet.",
+                        "She comes up with the fountain in both shoes and the key between her teeth."))
+    assert "the blue tassel of the key swings" in s and "the cat's tail hangs down" in s and "She slips." in s and "climbs out of the fountain soaking wet with the key" in s
+    s = cizilir(_tur227(bas, "He takes out a fish and holds it by the tail.", "She laughs."))
+    assert "by the tail" in s
+    bas = ("A man of twenty-six, tall, black skin, short dreadlocks, wearing a white shirt. A steam train carriage crossing the savanna has an open window in the middle. Second character: the conductor, a strict woman of fifty, wearing a navy uniform. "
+           "Third character: the giraffe, a young giraffe.")
+    s = cizilir(_tur227(bas, "Tickets, says the hand under his nose. He has it in this pocket, or in that one, or it is the thing that is just now leaving through the window.",
+                        "Outside a face with long eyelashes is chewing on something small and yellow.", "Key object: the ticket, a small yellow cardboard ticket. A tongue as blue as her uniform comes in and takes her cap."))
+    assert "The conductor holds out a hand under his nose." in s and "He searches his pockets while the ticket flies out through the window." in s and "the giraffe is chewing on the yellow ticket" in s and "The giraffe's long blue tongue comes in" in s
+
+
+def test_mektup_sufle_mat_ve_kavanoz():
+    """"He folds it, and folds it again" (mektup), "Three steps from the oven to the marble" (sufle), "a piece of lawn" (yoga), "With a dish towel and her whole back she turns" (kavanoz, 232. tur)."""
+    s = cizilir(_tur227("A man of fifty-nine, slender, grey hair, wearing round glasses and a cream cardigan. A letter-writing room has a desk with a green lamp on the left.", "He has written eleven letters today, and not one of them was his. The twelfth sheet is as white as it was an hour ago.",
+                        "The nib touches down. One word. Outside, the rain is writing much faster.",
+                        "Key object: the pen, a black fountain pen with a gold nib. He folds it, and folds it again, and there is no address on the envelope. He opens the last of the small drawers. It is full of them. He puts it on top."))
+    assert "Eleven sealed letters lie on the desk." in s and "The sheet is still blank." in s and "The nib of the pen touches the paper." in s and "One word" not in s and "rain runs down the window" in s
+    assert "folds the letter twice and slips it into a blank envelope" in s and "The drawer is full of blank envelopes." in s and "puts the envelope on top" in s
+    s = cizilir(_tur227("A girl of fifteen, sturdy, freckled, red curls, wearing a white chef's jacket. A hotel kitchen has steel stoves on the left, a marble island in the middle.", "Through the oven glass it is getting taller than it was ever promised to be. She is holding her breath for both of them.",
+                        "Three steps from the oven to the marble. She walks as if the floor were asleep.", "Key object: the souffle, a golden cheese souffle in a white dish. It is still standing. She breaks it, because that is what it is for."))
+    assert "the souffle rises high above the rim of its dish" in s and "both of them" not in s and "She carries the souffle from the oven to the marble" in s and "on tiptoe" in s and "The souffle is still standing." in s and "what it is for" not in s
+    s = cizilir(_tur227("A man of thirty, wiry, olive skin, a shaved head, wearing a grey tank top. A rooftop in Mumbai has water tanks on the left.", "The city is still turning over in its sleep. He unrolls a piece of lawn on the concrete, where there has never been any.",
+                        "One leg goes up behind him until it has nothing more to do with the ground.", "Key object: the mat, a rolled green yoga mat. He lies flat on it, palms up, and he lets it."))
+    assert "He unrolls the mat on the concrete." in s and "lawn" not in s and "He stands on one leg on the mat and lifts the other leg high behind him." in s and "still quiet" in s
+    s = cizilir(_tur227("A woman of seventy, heavy, dark brown skin, white cornrows, wearing a purple house dress. A kitchen in Georgia has a blue stove on the left.", "Key object: the jar, a glass jar of peaches. Six jars stand on the cloth, and the seventh has made up its mind. She calls it a name. She taps the lid.",
+                        "With a dish towel and her whole back she turns. Nothing moves except one eyebrow.", "She fishes out half a peach, and the summer runs down her wrist."))
+    assert "made up its mind" not in s and "a name" not in s and "She twists the lid of the jar with a dish towel." in s and "Only one eyebrow moves." in s and "the sweet juice drips down her wrist" in s
+
+
+def test_kral_tanimayan_esek_ve_radyonun_kulakligi():
+    """"The donkey does not recognise kings. It has sat down" (Hattuşa), "Between the crackling there is a piano" (Varşova, 232. tur): bodruma piyano, eşeğe krallar çiziliyordu."""
+    bas = ("A woman of forty, tall, bronze skin, black hair in a long plait, wearing a white wool tunic. The gate of Hattusa has two stone lions on the left. Second character: the scribe, a nervous young man with a shaved chin, wearing a brown cloak. "
+           "Third character: the donkey, a grey donkey with two baskets.")
+    s = cizilir(_tur227(bas, "The peace with Egypt is as big as a hand, and the scribe has dropped it once already. She breathes on the corner that is missing.",
+                        "The donkey does not recognise kings. It has sat down between the lions, and the baskets have sat down with it.", "Key object: the tablet, a clay tablet covered with wedge marks. She holds the tablet up to the light."))
+    assert "She holds the tablet in one hand." in s and "the broken corner of the tablet" in s and "kings" not in s and "The donkey has sat down between the lions." in s and "baskets have" not in s
+    bas = ("A boy of nine, small, pale, dark hair, wearing a grey knitted sweater. A cellar in Warsaw has sacks of coal on the left. Second character: the watchmaker, an old man with a loupe, wearing a black waistcoat.")
+    s = cizilir(_tur227(bas, "Boots go past the window, left, right, left, right, and take the light with them each time. The watchmaker holds a wire that is thinner than the silence.",
+                        "The boy has one half of the earphone and the watchmaker has the other. Between the crackling there is a piano.", "Key object: the radio, a home-made radio in a cigar box. He closes the lid as one closes the eyes of a doll."))
+    assert "Boots go past the window." in s and "a very thin wire" in s and "the earphone of the radio" in s and "piano" not in s and "doll" not in s

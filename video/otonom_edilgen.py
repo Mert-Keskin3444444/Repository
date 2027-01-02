@@ -47,6 +47,7 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"(?:He|She|They)\s+ha(?:s|ve)\s+[a-z]+\s+(?:seconds|minutes|heartbeats),\s+(?:perhaps|maybe|no\s+more|at\s+most)\b[^.]*\.|(?:Everyone|Everybody)\s+is\s+in\s+a\s+hurry\b[^.]*\.|(?:He|She)\s+counts\s+the\s+(?:finger|word|silence)\.|"          # 230. tur
                      r"(?:The\s+)?[Mm]usic\s+is\s+only\s+in\s+(?:his|her)\s+head\.|This\s+time\s+it\s+does\s+not\s+come\s+(?:down|back)\.|One\s+(?:finger|hand|word|step|look|breath)\s+is\s+enough\.|(?:Nobody|No\s+one)\s+is\s+watching\b[^.]*\.|"          # 231. tur
+                     r"(?:He|She)\s+calls\s+it\s+(?:a\s+name|names)\.|Between\s+the\s+(?:crackling|static|noise|hiss(?:ing)?)\s+there\s+is\s+[^.]*\.|One\s+word\.|"          # 232. tur
                      r"(?:Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety)(?:-[a-z]+)?\.|(?:He|She)\s+does\s+not\s+run\.|"
                      r"The\s+(?:boy|girl|man|woman)\s+does\s+not\s+(?:shout|scream|cry|speak|answer)\.|It\s+has\s+never\s+been\s+an?\s+[^.,]*\.|"
                      r"The\s+(?:wind|clock|silence)\s+keeps\s+score\.|Neither\s+of\s+(?:them|the\s+two)\s+(?:is\s+going\s+to|will|wants\s+to|means\s+to)\s+[^.]*\.|It\s+answers\.|It\s+does\s+not\s+take\s+(?:him|her|them)\s+seriously\.|"          # 225. tur
@@ -504,6 +505,30 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 232. tur (Kapalıçarşı, savanada tren, mektup yazan, sufle, yoga, şeftali kavanozu, Hattuşa, Varşova'da bodrum)
+    (r"^It\s+holds\s+(her|him),\s+it\s+holds\s+\1,\s+and\s+then\s+[^.]*(?=\.)", lambda m: f"{'She' if m[1] == 'her' else 'He'} slips"),
+    (r"\bcomes\s+up\s+with\s+the\s+(fountain|river|sea|pond|lake|pool)\s+in\s+(?:both|her|his)\s+(?:shoes|boots|pockets)\s+and\s+", r"climbs out of the \1 soaking wet with "),
+    (r"\bconsiders\s+(the\s+[a-z]+),\s+considers\s+(the\s+[a-z]+)(?=\.)", r"looks at \1, then at \2"),
+    (r"^(?:He|She)\s+has\s+written\s+([a-z]+)\s+letters\b[^.]*(?=\.)", lambda m: f"{m[1].capitalize()} sealed letters lie on the desk"),
+    (r"^The\s+(?:[a-z]+\s+)?(sheet|page|canvas)\s+is\s+as\s+(?:white|blank|empty)\s+as\s+[^.]*(?=\.)", r"The \1 is still blank"),
+    (r"^The\s+(nib(?:\s+of\s+the\s+(?:[a-z]+\s+)?pen)?|pen|quill)\s+touches\s+down(?=\.)", r"The \1 touches the paper"),
+    (r"\b(the)\s+rain\s+is\s+(?:writing|typing|talking|drumming)\s+(?:much\s+)?(?:faster|louder|more)(?=\.)", r"\1 rain runs down the window"),
+    (r",?\s+and\s+there\s+is\s+no\s+(?:address|name)\s+on\s+the\s+envelope(?=\.)", " and slips it into a blank envelope"),
+    (r"(?<=\bbreath)\s+for\s+(?:both|all)\s+of\s+them(?=\.)", ""),
+    (r"\bwalks\s+as\s+(?:if|though)\s+the\s+(?:floor|ground|house|hall)\s+(?:were|was)\s+asleep(?=\.)", "walks on tiptoe"),
+    (r",?\s+because\s+that\s+is\s+what\s+(?:it\s+is|they\s+are)\s+for(?=\.)", ""),
+    (r"^The\s+(city|town|village|street|harbou?r)\s+is\s+(?:still\s+)?(?:turning\s+over\s+in\s+its\s+sleep|fast\s+asleep)(?=\.)", r"The \1 is still quiet"),
+    (r",\s+where\s+there\s+has\s+never\s+been\s+(?:any|one)(?=[,.])", ""),
+    (r",?\s+and\s+(?:he|she)\s+lets\s+(?:it|them)(?=\.)", ""),
+    (r",?\s+and\s+the\s+[a-z]+(?:th|second|third|first)\s+has\s+made\s+up\s+its\s+mind(?=\.)", ""),
+    (r"^Nothing\s+moves\s+except\s+(one|an?)\s+(eyebrow|finger|ear|whisker|toe)(?=\.)", r"Only one \2 moves"),
+    (r"\bthe\s+summer\s+runs\s+down\s+(?=(?:his|her)\b)", "the sweet juice drips down "),
+    (r",?\s+and\s+(?:the\s+[a-z]+|he|she)\s+has\s+(?:already\s+)?dropped\s+it\s+(?:once|twice)(?:\s+already)?(?=\.)", ""),
+    (r",?\s+and\s+the\s+[a-z]+\s+ha(?:ve|s)\s+sat\s+down\s+with\s+(?:it|him|her)(?=\.)", ""),
+    (r",\s+left,\s+right(?:,\s+left,\s+right)?(?:,\s+(?=and\b)|(?=\.))", " "),
+    (r"\s*,?\s+and\s+take\s+the\s+light\s+with\s+them(?:\s+each\s+time)?(?=\.)", ""),
+    (r"\ban?\s+([a-z]+)\s+(?:that\s+is\s+)?(?:thinner|finer)\s+than\s+(?:the\s+)?(?:silence|an?\s+hair|an?\s+breath)(?=[,.])", r"a very thin \1"),
+    (r"\s+as\s+one\s+(?:closes|shuts|holds|lifts|covers|carries|strokes|touches)\s+[^.,;]*(?=[.,;])", ""),
     # 231. tur (Zanzibar'da ayna, fiyortta çan, kurdele, pizzacı, Kyoto'da kâse, pota, Haarlem'de lale soğanı, Kitty Hawk)
     (r"\bcomes\s+(up|down)\s+and\s+comes\s+\1\b", r"comes \1"),
     (r"^It\s+answers\s+with\s+(water|dust|smoke|sand)(?=\.)", lambda m: f"{m[1].capitalize()} runs out of it" if m[1] in ("water", "sand") else f"{m[1].capitalize()} rises from it"),
