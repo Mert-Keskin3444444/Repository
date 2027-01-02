@@ -42,6 +42,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:For\s+(?:a|one|several)\s+(?:[\w-]+\s+)?(?:moments?|seconds?|while),?\s+)?(?:Nobody|No\s+one|Neither(?:\s+of\s+them)?)\s+(?:speaks|talks|breathes|moves|stirs|answers|laughs|smiles|blinks|notices(?:\s+[^.!?,;]+)?|"
                      r"says\s+(?:a\s+(?:single\s+)?word|anything))[.!]|"
                      r"(?:It|This|That)\s+(?:is\s+not|isn['’]t|was\s+not|wasn['’]t)\s+(?:an?|the)\s+[^.!?,;]+[.!]|"          # "It is not a child": model çocuğu çizer
+                     # "Somewhere outside a child stops walking" (kukla oymacısı, 2 Ocak): karede olmayan çocuk çiziliyordu
+                     r"Somewhere(?:\s+[\w-]+){0,4}?,?\s+a\s+(?:man|woman|child|boy|girl|neighbou?r|stranger)\s+(?:stops|listens|waits|walks|runs|turns|wakes|sleeps|dances|looks\s+up|smiles)\b[^.!?]*[.!]|"
                      # "Across the river somebody answers on a pot" (radyolu kız, 2 Ocak): yalnız duyulur; model ırmağın karşısına birini koyar, denetçi kişi sayamaz
                      r"(?:(?:Across|Beyond|Behind|Outside|Below|Above|From\s+(?:behind|across|beyond))\s+(?:(?:the|his|her|their)\s+[\w-]+(?:\s+[\w-]+)?|him|her|them|it)|Somewhere(?:\s+[\w-]+){0,4}?|Far\s+away|In\s+the\s+distance|Outside|Upstairs|Downstairs|Next\s+door),?\s+"
                      r"(?:somebody|someone|a\s+(?:man|woman|child|neighbou?r|voice))\s+(?:\w+ly\s+)?(?:(?:answers|calls|shouts|laughs|sings|whistles|cries|screams|coughs|claps|plays|hums|knocks|applauds)\b|(?:is|keeps)\s+(?:answering|calling|shouting|laughing|singing|whistling|crying|screaming|coughing|clapping|humming|knocking)\b)[^.!?]*[.!]", re.I)
@@ -742,6 +744,13 @@ def yalniz_zamirli(metin: str) -> str:
             n = olay[0] + 1
             c[n] = f"{c[n][:m.start(1)]}{'The' if m[1][0] == 'I' else 'the'} {yalin}'s{c[n][m.end(1):]}"
             continue
+        # "The octopus lifts the lid and climbs over the rim. ||| It slides down the steps, one by one" (Valletta'da ahtapot, 2 Ocak): önceki sahnede yürüyen hayvandır, kaçan karede yoktu
+        if i and olay and re.match(r"It\s+(?:\w+ly\s+)?(?:slides|crawls|climbs|glides|slips|hops|scurries|creeps|races|runs|jumps|darts|leaps)\s+(?:down|up|over|across|along|through|out|away|off)\b", c[olay[0]]) and (
+                onceki := [x for x in sahneler[i - 1] if _olay_mi(x, ortak) and not KAMERA.search(x)]) and re.match(rf"The\s+(?:[a-z]+\s+)?{re.escape(yalin.split()[-1])}\s+(?:\w+ly\s+)?(?:\w+\s+)?[^.]*\b(?:climbs|crawls|jumps|slips|runs|leaps|escapes|hops|creeps|slides)\b", onceki[0], re.I):
+            n = olay[0] + _tarifi_gelsin(c, ad, yanlar[ad], ortak)
+            if any(f"character: {ad}," in x for x in c):
+                c[n] = f"The {yalin}{c[n][2:]}"
+                continue
         # "They find it on the cathedral steps with three cubs" (Edinburgh'da tilki, 2 Ocak): yavrusuyla bulunan, filmin tek hayvanıdır
         if (n := next((n for n in olay if re.search(_YAVRUSUYLA, c[n], re.I)), None)) is not None:
             n += _tarifi_gelsin(c, ad, yanlar[ad], ortak)
@@ -1339,7 +1348,7 @@ def _tarifi_gelsin(c: list[str], ad: str, tarif: str, ortak: set[str]) -> bool:
     var = [z for z in c if re.match(r"(?:Second|Third)\s+character:", z)]
     if len(var) > 1 or any(re.match(rf"(?:Second|Third)\s+character:\s+{re.escape(ad)}\b", z, re.I) for z in var):
         return False
-    c.insert(next(j for j, z in enumerate(c) if _olay_mi(z, ortak)), f"{'Third' if var else 'Second'} character: {tarif}")
+    c.insert(next(j for j, z in enumerate(c) if _olay_mi(z, ortak)), f"{'Third' if var and var[0][:3].lower() == 'sec' else 'Second'} character: {tarif}")
     return True
 
 
