@@ -3136,7 +3136,7 @@ def test_sahne_basindaki_it_ana_esyaysa_da_adini_alir():
     usta = "A glass blower, a woman in her 40s with burned forearms, wearing a leather apron over a grey shirt. A dark workshop."
     cirak = "Second character: the apprentice, a teenage boy with long hair, wearing a linen shirt."
     son = cizilir(f"{usta} {cirak} Key object: the pipe, a long iron blowpipe. The woman turns the pipe in the fire. Medium wide shot. ||| {usta} {cirak} She holds it out to him. Medium wide shot.").split(" ||| ")
-    assert "She holds the pipe out to him." in son[1]
+    assert "She holds the pipe out to the apprentice." in son[1]          # "him" de sahnede ilk kez anılan çıraktır, adını alır (ilk_onu)
 
 
 def test_kalkan_ucak_adiyla_yazilir():

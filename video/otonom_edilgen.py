@@ -31,7 +31,7 @@ _SAHIPSIZ = re.compile(r"^(?:Suddenly,?\s+)?An?\s+(?P<sifat>(?:(?!(?:of|and|robo
 _ONUN_PARCASI = re.compile(r"^Its\s+(?=(?:[a-z-]+\s+){0,2}?(?:arms?|paws?|tail|head|ears?|eyes?|nose|snout|muzzle|wings?|beak|claws?|talons|trunk|fur|wheels?|antennas?|antennae|camera|lens|screen|legs?|hooves|hoof|horns?|antlers|mane|"
                            r"whiskers|jaws|teeth|neck|body|back|gripper|fins?|flippers?|feathers)\b)")
 _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does|Do|Did|Has)\b[^.!?]*\?|"          # "Who keeps stealing the fish?"
-                     r"(?:(?:The\s+)?(?:Days|Weeks|Months|Years|Hours|Seasons|Winters)\s+(?:pass|go|fly|slip)(?:\s+by)?|[\w-]+\s+(?:hundred\s+|thousand\s+)?(?:days|weeks|months|years|hours|minutes)\s+(?:later|pass|go\s+by))[.!]|"
+                     r"(?:(?:The\s+)?(?:Days|Weeks|Months|Years|Hours|Seasons|Winters)\s+(?:pass|go|fly|slip)(?:\s+by)?(?:\s+(?:in|with|like|to)\b[^.!?|]*)?|[\w-]+\s+(?:hundred\s+|thousand\s+)?(?:days|weeks|months|years|hours|minutes)\s+(?:later|pass|go\s+by))[.!]|"
                      r"[^.!?|]*\b(?:did\s+not|didn['’]t)\s+(?:survive|make\s+it|come\s+back|return|wake\s+up)\b[^.!?]*[.!]|"          # "The mare did not survive the night": kareye ikinci bir at çiziyordu
                      r"Sparks\s+[^.!?]*\b(?:from|off)\s+(?:the|his|her)\s+(?:whetstone|sharpening\s+stone|(?:hand\s+|wood\s+)?plane|sandpaper|chisel|wood|planks?)[.!]|"          # elde bilenen keski kıvılcım saçmaz; oğlan ejderha başına kıvılcım saçan demir tutuyordu (Viking tersanesi, 2 Ocak provası)
                      r"(?:What\s+comes\s+out|It|That|The\s+(?:[\w-]+\s+)?(?:sound|noise|note|voice|melody|song|tune|music))\s+(?:sounds?|smells?|tastes?)\s+like\s+[^.!?]+[.!]|"          # "What comes out sounds like a cat in a washing machine"
@@ -671,6 +671,12 @@ _OLMAMIS = tuple((re.compile(x), y) for x, y in (
     (r"\s+and\s+has\s+the\s+(window|sky|lamp|moon)\s+in\s+it(?=\.)", r" and shines in the light of the \1"),
     (r"\bsees\s+the\s+fly(?=\.)", "sees a fly on the wet paint"),
     (r",?\s+and\s+the\s+[a-z]+\s+looks?\s+at\s+(?:nobody|no\s+one)(?=\.)", ""),
+    # "Pigeons explode from the rafters" (buharlı makine, 260. tur): patlama çiziliyordu; "both of them freeze" (Masai köyü): buz kesmiş insan
+    (r"\b((?:[Pp]igeons|[Dd]oves|[Bb]irds|sparrows|crows|gulls|seagulls|ducks|geese|starlings|swallows|bats)\s+)explode\s+(?=(?:from|off|out\s+of|into|up)\b)", r"\1fly up "),
+    (r"\b(fly\s+up)\s+up\b", r"\1"),
+    (r"\b((?:both|all|the\s+(?:two|three))\s+of\s+them|they|They)\s+freeze(?=\.|,|\s+(?:in\s+place|where|at\s+once|mid))", r"\1 stand still"),
+    (r"^The\s+(grass|brush|reeds|bushes)\s+closes?,\s+and\s+nothing\s+moves(?=\.)", r"The tall \1 is still"),
+    (r",\s+and\s+(?:nobody|no\s+one)\s+(?:comes|walks|steps|is)\s+(?:in|there|inside)(?=\.)", ""),          # "looks up at the door as the bell rings, and nobody comes in" (berber, 259. tur)
     (r"^On\s+the\s+(front|back|cover|label)\s+(he|she)\s+has\s+written\b[^.]*(?=\.)", lambda m: f"{m[2].capitalize()} has written a few words on the {m[1]}"),
     (r",\s+as\s+(?:he|she)\s+has\s+done\s+(?:every|since|for|all)\s+[^,.]*(?=[,.])", ""),
     (r"\bthe\s+(?:face|side)\s+(?:that\s+)?it\s+(?:does\s+not|never)\s+shows?\s+[^,.]*(?=[,.])", "its lower side"),

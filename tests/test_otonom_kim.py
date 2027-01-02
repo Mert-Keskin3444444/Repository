@@ -4228,3 +4228,126 @@ def test_dissiz_tarak_film_makarasi_ve_son_anilanin_eli():
             "a green bomber jacket. Third character: the cat, a thin ginger cat. ")
     metin = cizilir(" ||| ".join([depo + "The cat slinks beneath the rusted tram. The brother drops onto his stomach.", depo + "The tram's lights flicker on, washing their faces in yellow. The cat leaps onto the driver's seat."]))
     assert "Inside the tram, the lights flicker on" in metin and "The cat slinks beneath the rusted tram." in metin
+
+
+def test_guvercinin_kafesi_ekmek_kuregi_ve_sabun_kalibi():
+    """Sabun atölyesi, deniz feneri, gece fırını, Mardin'de güvercin, su basan kent, And koşucusu, kağnı, Prag'da gökbilimci (258. tur)."""
+    def iki(tarif, *sahneler):
+        metin = cizilir(" ||| ".join(f"{tarif} {x}" for x in sahneler))
+        assert cizilir(metin) == metin
+        return metin.split(" ||| ")
+
+    mardin = ("A man in his mid-forties, broad, black beard, wearing a mustard field jacket and dark green trousers. The old walled city of Mardin has honey-colored stone houses on the left and a steep paved stairway in the middle. "
+              "Second character: the niece, a quick girl of thirteen, curly brown hair, wearing a red hooded sweater and jeans. Third character: the pigeon, a white pigeon with feathered feet. Key object: the birdcage, a round brass birdcage.")
+    a, b = iki(mardin, "The niece races up the stairway, the cage door swinging open behind her. The pigeon bursts out and flaps over the rooftops.", "It lands on his wrist, its feathered feet gripping his sleeve. They walk down the steps, leaving the cage behind on the wall.")
+    assert "up the stairway with the birdcage in her hand, its door swinging open." in a and "The pigeon lands on his wrist" in b and "leaving the birdcage behind on the wall" in b and "inside" not in b
+    firin = "A woman in her early twenties, slim, hazel eyes, long black braid, wearing a white chef's jacket. The night bakery has a brick oven glowing on the left and a flour-dusted counter in the middle. Key object: the sourdough jar, a tall glass jar."
+    a, b = iki(firin, "The starter bubbles up against the glass. She dips a spoon in and drops a bit into a bowl of water. It floats.", "She slides the peel under the loaf and draws it out of the oven. She tears off the heel, steam curling around her wrist.")
+    assert "drops a small bit of the starter into a bowl of water. It floats on the water." in a and "the long flat wooden bread shovel under the loaf" in b and "tears off the crusty end of the loaf" in b
+    sabun = "A woman in her late fifties, sturdy, grey-black hair, wearing a rust-orange linen shirt. The soap workshop has copper vats on the left and a long marble table in the middle. Key object: the soap stamp, a carved olive-wood stamp."
+    a, b = iki(sabun, "She drags a wire through the hardened block.", "She lifts the bar to her nose, her eyes closing.")
+    assert "the hardened block of soap" in a and "lifts the bar of soap to her nose" in b
+    fener = "A man in his late sixties, thin, wispy white hair, wearing a navy wool vest over a striped shirt. The lighthouse lamp room has a giant glass lens in the middle and a narrow iron stair on the left. Key object: the lens cloth, a folded yellow chamois cloth."
+    a, b = iki(fener, "He rubs in small circles, working his way up the prisms.", "The lens begins to turn, sweeping gold across his face.")
+    assert "He rubs with the lens cloth in small circles" in a and "sweeping golden light across his face" in b
+
+
+def test_balkon_korkulugu_quipu_ipleri_ve_sonen_mum():
+    """Su basan kent, And Dağları'nda koşan çocuk, kağnı, Prag'da gözlemevi (258. tur)."""
+    def iki(tarif, *sahneler):
+        metin = cizilir(" ||| ".join(f"{tarif} {x}" for x in sahneler))
+        assert cizilir(metin) == metin
+        return metin.split(" ||| ")
+
+    kent = ("A woman in her early thirties, athletic, auburn hair, wearing a teal rain jacket. The flooded old town has stone arches on the left and a submerged square in the middle. Second character: the baker, a heavy man of sixty, white mustache, wearing a white "
+            "shirt and suspenders. Third character: the goat, a small black goat with a white forehead. Key object: the rowboat, a narrow green wooden rowboat.")
+    a, b, c = iki(kent, "The woman rows between the arches. The baker waves from a balcony, the goat tucked under his arm.",
+                  "She holds the boat steady as he lowers the goat to her by its collar. It kicks, then goes limp in her lap. He swings one leg over the railing.", "He drops into the stern. She pulls at the oars while he bails with a bread pan.")
+    assert "lowers the goat to her in both hands" in b and "settles down quietly in her lap" in b and "over the railing of the balcony." in b and "scoops water out of the rowboat with a bread pan" in c
+    kosucu = ("A boy of eleven, skinny, dark almond eyes, wearing a short cream wool tunic. A narrow stone road in the Andes in 1470 has a steep cliff wall on the left and a rope bridge in the middle. Second character: the old runner, a wiry man of sixty, grey braids, "
+              "wearing a brown cotton tunic. Key object: the quipu, a bundle of knotted red and yellow cords.")
+    a, b = iki(kosucu, "The boy waits at the door of the hut, his eyes fixed on the bend. The old runner staggers into view, blowing a shell trumpet, the knotted cords swinging from his neck.", "The boy raises the shell to his lips. He bends over, the cords still clutched against his chest.")
+    assert "fixed on the bend in the road." in a and "the knotted cords of the quipu swinging" in a and "raises the shell trumpet to his lips" in b and "the cords of the quipu still clutched" in b
+    prag = ("An elderly man of eighty, tall, long white beard, wearing a dark blue wool robe. An observatory tower in Prague in 1601 has a wall of star charts on the left and a large brass globe in the middle. Second character: the apprentice, a boy of fifteen, sandy hair, "
+            "wearing a green wool doublet and grey hose. Third character: the sister, a woman of sixty-five, wearing a plum-colored gown.")
+    a, b = iki(prag, "The apprentice steadies the globe. The old man slams his palm on the railing, and the candle behind him goes out.", "The sister relights it from her own lamp, shielding the flame with her hand.")
+    assert "grey stockings" in a and "relights the candle from her own lamp" in b
+    kagni = ("A woman of seventy-three, small and bent, wearing a white headscarf and a dark blue vest. A muddy road outside Ankara in 1921 has a line of bare poplars on the left and a wooden oxcart in the middle. Second character: the granddaughter, a girl of nine, two "
+             "brown braids, wearing a grey coat. Third character: the soldier, a young man of twenty, wearing a khaki uniform with a bandaged hand. Key object: the blanket, a thick red and black woven blanket.")
+    a, b = iki(kagni, "The old woman pulls the blanket from her own shoulders and spreads it over the crates. The granddaughter looks at her bare arms, then at the crates.", "He takes off his coat and lays it over the old woman. She pats his bandaged hand.")
+    assert "looks at the old woman's bare arms" in a and "lays it around the shoulders of the old woman." in b
+
+
+def test_kavanozun_boynu_oglak_ve_berberin_usturasi():
+    """Çömlekçi, orkide serası, berber, Split'te anahtar, uçurumda oğlak, Nil kıyısında ressam, fiyortta gemi, Bursa'da ipek (259. tur)."""
+    def film(tarif, *sahneler):
+        metin = cizilir(" ||| ".join(f"{tarif} {x}" for x in sahneler))
+        assert cizilir(metin) == metin
+        return metin.split(" ||| ")
+
+    comlek = ("A man in his fifties, lean, grey-flecked beard, wearing a faded indigo work shirt. The pottery yard has a smoking brick kiln on the left and a kick wheel under a tin roof in the middle. Key object: the water jar, a tall terracotta jar with a zigzag band around its neck.")
+    a, b, c = film(comlek, "He slaps a lump of clay onto the wheel. A drop of sweat lands on the rim.", "He scratches a zigzag band around the neck with a broken comb.", "He breaks open the sealed kiln and reaches in with wrapped hands. He draws out the jar, still ticking with heat.")
+    assert "on the rim of the wet clay." in a and "around the neck of the water jar with a broken comb" in b and "reaches into the kiln with both hands wrapped in thick cloth" in c and "still hot" in c
+    sera = "A woman in her late twenties, tall, copper hair, wearing an olive green jumpsuit. The glass greenhouse has hanging orchids on the left and a long potting bench in the middle. Key object: the orchid, a wilted white orchid in a clear pot."
+    a, b = film(sera, "She mists the orchid. Days pass in the slow drip of the pipe.", "She crouches until they are nose to nose, her breath stirring it. She bites her lip, grabs her phone, then puts it away again and just looks.")
+    assert "Days pass" not in a and "until her nose almost touches it" in b and "phone" not in b
+    berber = "An elderly man in his late seventies, short, thick glasses, wearing a grey cardigan and a checked shirt. The barbershop has a cracked mirror on the left and a red leather chair in the middle. Key object: the razor, a folding straight razor with a horn handle."
+    a, b, c = film(berber, "He strops the razor on a leather belt, back and forth.", "He looks up at the door as the bell rings, and nobody comes in.", "He tips his head back and draws the blade up his throat in one long pull. He winks at himself in the glass.")
+    assert "sharpens the razor on a hanging leather strap" in a and b.rstrip().endswith("as the bell rings.") and "shaves the white foam off his chin with the razor" in c and "throat" not in c and "himself in the mirror" in c
+    yar = ("A woman in her late thirties, compact, short twists, wearing an orange climbing jacket. The cliff village has whitewashed stone houses on the left and a narrow paved lane in the middle. Second character: the boy, a small boy of eight, sun-bleached hair, wearing a blue "
+           "striped shirt and shorts. Third character: the kid, a white baby goat with floppy ears. Key object: the rope, a thick yellow rope.")
+    a, b = film(yar, "The kid bleats from a ledge below the lane. The boy leans over the wall.", "She zips it inside her jacket, its ears poking out under her chin. The boy hauls on the rope.")
+    assert "The baby goat bleats" in a and "the baby goat, a white baby goat" in a and "the kid" not in (a + b).lower() and "zips the baby goat inside her jacket" in b
+
+
+def test_ipegin_altindaki_cocuk_duvardaki_balikcil_ve_acilan_kapi():
+    """Split'te kiler, Nil kıyısında ressam, fiyortta gemi, Bursa'da ipek (259. tur)."""
+    def film(tarif, *sahneler):
+        metin = cizilir(" ||| ".join(f"{tarif} {x}" for x in sahneler))
+        assert cizilir(metin) == metin
+        return metin.split(" ||| ")
+
+    bursa = ("A woman of thirty, tall, dark hair under an embroidered scarf, wearing a green velvet caftan. A covered bazaar in Bursa in 1555 has stacked bolts of silk on the left and a low cushioned bench in the middle. Second character: the merchant, a stout man of fifty-five, "
+             "black beard, wearing a striped robe. Third character: the son, a boy of seven, wearing a cream cotton shirt. Key object: the silk, a bolt of crimson silk with golden tulips.")
+    a, b, c = film(bursa, "The merchant flings the bolt open across the bench. The son dives under it and disappears.", "A lump crawls along beneath the silk. The merchant pokes it with his measuring stick, and it giggles.",
+                   "The merchant snips a strip from the end and ties it around the son's wrist. She counts three silver coins into his palm.")
+    assert "The son crawls beneath the silk" in b and "and the son giggles." in b and "a strip from the end of the silk" in c and "into the merchant's palm" in c
+    nil = ("A girl of nine, thin, short black hair, wearing a white linen dress. A workers' village beside the Nile in Egypt in 1250 BC has mud-brick houses on the left and a wide dusty lane in the middle. Second character: the father, a muscular man of thirty-five, wearing a white linen "
+           "kilt. Key object: the paint box, a flat wooden box with six wells of color.")
+    a, b, c = film(nil, "The girl tips the powder into an empty well of the paint box. A pinch of it stays on her nose.", "The girl kneels before a smooth white wall. They draw the curve of a heron's back together.", "The girl dots the eye of the heron and jumps back. The father stares at the wall.")
+    assert "A pinch of the powder stays on her nose" in a and "the eye of the painted heron" in c
+    split = "A man in his late twenties, tall, black curls, wearing a burgundy leather vest. The old town square in Split has pale stone columns on the left and a cellar stairway on the right. Second character: the dog, a shaggy brown dog. Key object: the key, a heavy iron key."
+    a, b = film(split, "The dog digs at a loose slab.", "He jams the key into a rusted gate and throws his shoulder against it. It gives with a groan. The dog's eyes flash green in the dark.")
+    assert "The gate swings open." in b and "The dog's eyes shine in the dark" in b
+    fiyort = ("A man of sixty-eight, broad, thick grey beard, wearing a brown cloak. A fjord village in Norway in 980 has turf-roofed houses on the left and a half-built longship on wooden rollers in the middle. Second character: the grandson, a boy of twelve, white-blond hair, wearing a "
+              "grey wool tunic. Key object: the axe, a short broadaxe with a notched handle.")
+    a, b = film(fiyort, "The old man hews a plank with short strokes. He runs his palm along the edge and finds a knot. He hands the axe to the grandson and points at it.", "The grandson swings the axe.")
+    assert "finds a knot in the wood" in a and "points at the knot in the wood" in a
+
+
+def test_kizaktaki_fok_madencinin_yuzu_ve_sut_izi():
+    """Doğum günü pastası, buharlı makine, Fez'de eşek, karlı limanda fok, Masai köyü, Galler'de maden (260. tur)."""
+    def film(tarif, *sahneler):
+        metin = cizilir(" ||| ".join(f"{tarif} {x}" for x in sahneler))
+        assert cizilir(metin) == metin
+        return metin.split(" ||| ")
+
+    liman = ("A man in his fifties, gaunt, pale skin, wearing a long grey coat and a wool cap. The harbor town under snow has wooden warehouses on the left and a cobbled quay in the middle. Second character: the girl, a runaway of twelve, black bob, wearing a brown sweater. Third "
+             "character: the seal, a grey seal pup with white spots. Key object: the sled, a low wooden sled with iron runners.")
+    a, b = film(liman, "He sets his cap on the snow with a herring inside. The seal sniffs, then swallows it in one gulp. The girl lowers her arms, and together they roll it onto the sled.", "They run, the sled hissing over the cobbles, and stop at the edge of the quay.")
+    assert "swallows the herring in one gulp" in a and "together they roll the seal onto the sled" in a and "the sled with the seal on it hissing over the cobbles" in b
+    maden = ("A boy of thirteen, wiry, red hair, wearing a ragged brown shirt and grey trousers. A coal mine in Wales in 1842 has a timber-propped tunnel on the left and a pair of iron rails in the middle. Second character: the sister, a girl of seven, wearing a torn grey dress. Third "
+             "character: the miner, a big man of forty, black mustache, wearing a flat cap and leather waistcoat.")
+    a, b = film(maden, "A prop cracks. The boy throws himself over the sister. The miner runs toward them.", "A lantern pushes through the rubble, then an arm, then the miner's black face. He lifts the sister out. They sit on the grass outside, blinking, the three of them white-eyed in the sun.")
+    assert "A timber roof prop cracks." in a and "The miner pushes through the rubble with a lit lantern in one hand, black soot on the face." in b and "They sit on the ground, blinking, the three of them squinting in the light." in b
+    fez = ("A woman in her late twenties, lean, long dark ponytail, wearing a black windbreaker. The old quarter of Fez has high ochre walls on the left and a narrow cobbled alley in the middle. Second character: the tanner, a bearded man of fifty, wearing a stained brown smock. Third "
+           "character: the donkey, a small grey donkey with two saddlebags. Key object: the map, a folded goatskin map.")
+    a, b = film(fez, "The map slips out of her jacket. The tanner pulls at the halter.", "The donkey picks it up in its teeth. She tugs at one corner, and it tugs back. The tanner waves a carrot under its nose, and the jaw loosens.")
+    assert "and the donkey pulls back." in b and "and its jaws open." in b
+    masai = ("An old woman of eighty, tiny, white hair in thin braids, wearing a red checked cloth. A Maasai village in 1890 has a fence of thorn branches on the left and low mud huts in the middle. Second character: the granddaughter, a girl of five, wearing a brown hide dress. Key object: "
+             "the calabash, a long-necked calabash decorated with cowrie shells.")
+    a, b = film(masai, "Behind the thorn fence, a lion coughs, and both of them freeze.", "The grass closes, and nothing moves. The old woman pours milk from the calabash into two small bowls. They drink together, and a white line stays above the granddaughter's lip.")
+    assert "both of them stand still." in a and "The tall grass is still." in b and "a white line of milk stays above" in b
+    pasta = "A woman in her mid-thirties, curly black hair, wearing a coral sweater. The small kitchen has a humming fridge on the left and a round table in the middle. Key object: the cake, a lopsided chocolate cake with white icing."
+    a, b = film(pasta, "She squeezes the icing bag. The tip clogs, and she bangs it against the counter.", "She carries the cake to the table. Pigeons explode from the roof outside the window.")
+    assert "The tip of the icing bag clogs" in a and "Pigeons fly up from the roof" in b
