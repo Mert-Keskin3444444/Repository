@@ -2,15 +2,17 @@ import { soyutSatiri, soyutlar } from "../video/telegram/deyim.js";
 import { soruFilmi } from "../video/telegram/soru.js";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { deyimGoruntu, deyimler, deyimSatiri, deyimsiz, kansizTer } from "../video/telegram/deyim.js";
 import { yontemBilgisi } from "../video/telegram/yontem.js";
 
 const KAYNAK = new URL("../video/telegram/cloudflare_worker.js", import.meta.url);
-const kopya = new URL(`./.deyim_kopya_${process.pid}.mjs`, import.meta.url);
+const kopya = join(tmpdir(), `deyim_worker_${process.pid}.mjs`); // botun kafesinde tests/ klasörüne yazılamaz
 writeFileSync(kopya, readFileSync(KAYNAK, "utf8").replace(/from "\.\//g, `from "${new URL("./", KAYNAK).href}`) + "\nexport { goruntuIstegi, hikayeIstegi, hayvanSatiri, TARZLAR };\n");
-const { goruntuIstegi, hikayeIstegi, hayvanSatiri, TARZLAR } = await import(pathToFileURL(kopya.pathname).href).finally(() => rmSync(kopya, { force: true }));
+const { goruntuIstegi, hikayeIstegi, hayvanSatiri, TARZLAR } = await import(pathToFileURL(kopya).href).finally(() => rmSync(kopya, { force: true }));
 
 test("deyim anlamıyla anlatılır, hayvanı ve eşyası konu sayılmaz", () => {
   const anlam = (x) => deyimler(x).map((y) => y.anlam).join(" / ");

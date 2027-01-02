@@ -111,7 +111,7 @@ test("harfsiz can, yanında kilise ya da çalan biri yoksa çan olmaz (984 denet
 
 test("harfsiz yazılan köy, gol, halı saha, anı; 'on' sayı olunca konu yabancı sayılmaz (42. paket)", () => {
   for (const [x, y] of [["koyun son demircisi", "köyün son demircisi"], ["koy okuluna ilk kez bilgisayar gelir", "köy okuluna ilk kez bilgisayar gelir"], ["koy takiminin ilk golu", "köy takımının ilk golü"], ["hali sahada mac yapan babalar", "halı sahada maç yapan babalar"],
-    ["ani kavanozlari", "anı kavanozları"], ["okcu hedefi on ikiden vurur", "okçu hedefi on ikiden vurur"], ["on kisilik aile", "on kişilik aile"]]) assert.equal(duzgunYaz(x), y, x);
+    ["ani kavanozlari", "anı kavanozları"], ["ani biriktiren adam", "anı biriktiren adam"], ["guzel bir ani", "güzel bir anı"], ["katedralde saklanan cocuk", "katedralde saklanan çocuk"], ["perseus", "perseus"], ["cesur ivan", "cesur ivan"], ["okcu hedefi on ikiden vurur", "okçu hedefi on ikiden vurur"], ["on kisilik aile", "on kişilik aile"]]) assert.equal(duzgunYaz(x), y, x);
   for (const x of ["koyun sesi", "koyun sürüsü", "ani fren yapan", "man on a horse", "girl on fire", "on top of a hill", "bardağı masaya koy"]) assert.equal(duzgunYaz(x), x, x);
   for (const [x, y] of [["golun ortasinda takim fotografi", "gölün ortasında takım fotoğrafı"], ["yamac golu", "yamaç gölü"], ["koyun cobani", "koyun çobanı"], ["koyun yunu kirkan kadin", "koyun yünü kırkan kadın"]]) assert.equal(duzgunYaz(x), y, x);
 });

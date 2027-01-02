@@ -273,9 +273,15 @@ test("tek başına söylenen hayvan ve tarih konusu: hayvan kendi yürüyüşüy
     ["ateşin bulunuşu", /mağara ağzında/], ["Barbaros Hayrettin Paşa", /mahmuzludur/], ["Karagöz ile Hacivat", /Beyaz perde arkadan/], ["lale devri", /kaplumbağalar gezer/], ["hat sanatı", /kamış kalem/], ["telkari ustası", /gümüş tel/], ["keçe yapan usta", /yuvarlanır/],
   ]) assert.match(yontemBilgisi(konu), iz, konu);
   for (const konu of [
-    "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "beyaz atlı", "ay ayı", "mayıs ayı", "ramazan ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "çöp balığı", "akrep burcu", "su kaplumbağası", "hindi dolması", "tavuk çorbası",
+    "oyuncak ayı", "ninja kaplumbağa", "gelincik", "kedi köpek", "Büyük ayı", "beyaz atlı", "ay ayı", "ramazan ayı", "geçen ayı", "Ali Doğan", "Kaz dağları", "kitap kurdu", "elma kurdu", "uçan at", "çöp balığı", "akrep burcu", "su kaplumbağası", "hindi dolması", "tavuk çorbası",
     "Barbaros adlı çocuk", "Barbaros bulvarı", "Çanakkale köprüsü", "Çanakkale seramiği", "sezaryen", "Sezar salata", "Tesla otomobil",
   ]) assert.equal(yontemBilgisi(konu), "", konu);
+});
+
+test("ay, gün ve masal adı tek başına konu olunca kendi görünüşünü alır; \"mayıs ayı\" hayvan değildir (71. paket)", () => {
+  for (const [konu, iz] of [["eylül", /ışık altın rengidir/], ["mayıs ayı", /gelincikli tarla/], ["kasım hakkında kısa bir film", /Kasım gridir/], ["pazartesi sendromu", /çorabın teki/], ["arefe günü", /yeni ayakkabısını/], ["kadınlar günü", /vinç kabininde/], ["bin yıl sonra", /yosun tutmuş bir otobüs durağı/], ["altın balta", /kendi eski baltasını ister/], ["köpek ve gölgesi", /kendi kemiği suya düşer/], ["ezop masalları", /tek bir kusur/], ["machu picchu", /lamalar/], ["15 temmuz", /siyasi kişi gösterilmez/], ["ortaoyunu", /Kavuklu/], ["savaş ve barış", /bölünen ekmek/]]) assert.match(yontemBilgisi(konu), iz, konu);
+  for (const konu of ["mayıs ayı", "nisan ayı"]) assert.doesNotMatch(yontemBilgisi(konu), /düztaban|Ayı /);
+  for (const konu of ["Ocak başında yemek yapan kız", "Ekim yapan çiftçi", "Pazarda bomba gibi patlayan domates", "Yabancı dil öğrenen papağan"]) assert.doesNotMatch(yontemBilgisi(konu), /Ocak derin kıştır|Ekimde ağaçlar|sarı şerit|Kasabaya yabancı/, konu);
 });
 
 test("sıfat yanındaki yeri anlatır, hayvanın önündeki söz yemek ya da malzeme olamaz (971 denetimi)", () => {

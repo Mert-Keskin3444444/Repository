@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GERCEK_OLAYLAR, gercekOlay, olguyaUydur, uydurma } from "../video/telegram/gercek.js";
-import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, ikinciUnlu, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "../video/telegram/taninan.js";
+import { CAGLAR, TANINANLAR, VARLIKLAR, cagGorunumu, cagSatiri, cagDisiSoz, cagYili, cagaUygun, cagaUygunHikaye, cagi, gizliGorunen, gizliKisi, ikinciUnlu, olayKonusu, ozgunAd, rivayetce, taninanOlay, tanikli, yakistirilanSoz, yerGorunumu } from "../video/telegram/taninan.js";
 
 test("bilinen olayın iki ayrı siteden kaynağı, beş kısa bilgisi ve çağı var", () => {
   for (const x of TANINANLAR) {
@@ -318,4 +318,26 @@ test("ortaçağ kralının kolunda saat olmaz; bir saat sonra, kum saati ve sonr
 
 test("Efeler ilçesi bugünün yeridir, dağdaki efe kendi çağındadır (55. paket denetimi)", () => {
   assert.doesNotMatch(cagGorunumu("efeler ilçesinde pazar") || "", /Ege dağları/); assert.match(cagGorunumu("efeler dağdan iniyor") || "", /1900'lerin Ege dağları/);
+});
+
+test("tarih, savaş, klasik roman ve ünlü kişi kendi çağı ve tek yüzüyle tanınır (71. paket)", () => {
+  for (const [konu, iz] of [["Plevne savunması", /1877/], ["kosova meydan muharebesi", /1390/], ["mohaç", /fitilli uzun tüfek/], ["pablo picasso", /stocky man in his 50s/], ["frida kahlo", /braided black hair/], ["osman hamdi bey", /red fez/], ["kaplumbağa terbiyecisi", /beş kaplumbağa/], ["ömer hayyam", /1080 İsfahan/], ["sefiller", /1823 Fransa/], ["define adası", /koltuk değnekli/], ["kaşağı", /demir at tarağı/], ["pembe incili kaftan", /yere serip üstüne oturur/], ["araba sevdası", /iki atlı araba/], ["rodos heykeli", /both feet together/], ["laika", /folded brown ears/], ["alp arslan", /1071/], ["hunlar", /keçe çadır/], ["yazının icadı", /kil tablet/], ["bizans", /Konstantinopolis/], ["hermes", /kanatlı sandalet/], ["osiris", /yeşil tenli/], ["apollo", /1969/]]) assert.match(cagi(konu)?.gorunum || "", iz, konu);
+  for (const konu of ["forsa giren adam", "beyaz diş macunu", "çalıkuşu yuvası", "plevne lokantası", "waterloo köprüsü", "chopin dinleyen kız", "anastasya adlı kız", "frida adlı kedi", "artemis roketi", "hermes çanta", "neronik", "bencil devlet", "dönüşüm", "küçük kadınlar hamamı", "picasso müzesi", "karun kadar zengin adam", "penisilin iğnesi"]) assert.equal(cagi(konu), null, konu);
+  for (const x of CAGLAR) assert.ok(x[1].length <= 420, x[1].slice(0, 60));
+});
+
+test("adı hz denmeden, çift olarak anılan kutsal kişi çizilmez; aynı adlı insanlar çizilir (71. paket)", () => {
+  for (const konu of ["adem ile havva", "habil ile kabil", "yusuf ile züleyha", "ibrahim ile nemrut", "musa ile firavun", "meryem ana"]) { assert.match(cagi(konu)?.gorunum || "", /hiçbir karede çizilmez/, konu); assert.equal(gizliKisi(konu)?.encok, 0, konu); }
+  assert.ok(gizliKisi("yusuf ile züleyha").iz.test("yusuf kuyudan çıkar"));
+  for (const konu of ["ibrahim ile yusuf kardeşler", "musa ile yusuf okula gidiyor", "adem ile ayşe", "meryem ana evi"]) assert.equal(gizliKisi(konu), null, konu);
+});
+
+test("Nasreddin Hoca'nın dört fıkrası adıyla tanınır, sözcükleri başka işte geçen konu fıkra sayılmaz (71. paket)", () => {
+  for (const [konu, iz] of [["kazan doğurdu", /öldüğüne inanmıyor musun/], ["ye kürküm ye", /ye kürküm ye/], ["parayı veren düdüğü çalar", /düdüğü çalar/], ["nasreddin hoca ipe un seriyor", /ipe un da serilir/]]) assert.match(taninanOlay(konu)?.olgular[4] || "", iz, konu);
+  for (const konu of ["kazan kazan", "para dolu çanta ve düdük", "kürk giyen kedi", "un ve ip", "ipten düşen un çuvalı"]) assert.equal(taninanOlay(konu), undefined, konu);
+});
+
+test("yeni eserin kahramanı özgün bir kahramana döner, eski eserin adı kalır (71. paket)", () => {
+  for (const [konu, iz] of [["ince memed", /başkaldıran genç köylü/], ["hababam sınıfı", /yatılı okul sınıfı/], ["martı jonathan", /en yükseğe uçmak isteyen martı/], ["simyacı", /genç çoban/], ["nelson mandela", /serbest kalan önder/]]) assert.match(ozgunAd(konu).toLocaleLowerCase("tr"), iz, konu);
+  for (const konu of ["simyacının laboratuvarı", "çavdar tarlası", "yaşlı adam denize bakıyor", "aslan kralı selamlıyor", "sefiller", "çalıkuşu"]) assert.equal(ozgunAd(konu), konu);
 });
