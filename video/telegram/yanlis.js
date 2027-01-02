@@ -61,7 +61,7 @@ export async function ekraniBildir(o, metin) {
   return ekran && soz ? yanlisBildir(o, o.a.guncellemeIsle, ekran, soz) : ekranSor(o, ekran, soz);
 }
 
-const VIDEO_SOZU = /\b(?:bozuk|kotu|garip|tuhaf|sacma|yanlis|hatali|degisik|fazla|eksik|olmamis|kayik|kopuk|cirkin|duzgun degil|iki tane|uc tane|degisiyor|kipirdamiyor|uymuyor)\b/;
+const VIDEO_SOZU = /\b(?:bozuk|kotu|garip|tuhaf|sacma|yanlis|hatali|degisik|fazla|eksik|olmamis|kayik|kopuk|cirkin|duzgun degil|iki tane|uc tane|degisiyor?|kipirdamiyor?|uymuyor?)\b/;
 /** Mert'in yazısı bir ekranın yanlışını ya da videodaki kusuru söylüyorsa kaydeder, true döner. Başkasından iletilen mesaj onun sözü sayılmaz. */
 export async function yanlisYaniti(o, msg, metin, isle) {
   if (metin.startsWith("/") || msg?.forward_origin || String(msg?.from?.id) !== String(o.env.TELEGRAM_USER_ID) || String(o.chatId) !== String(o.env.TELEGRAM_USER_ID)) return false;

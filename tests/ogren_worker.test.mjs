@@ -58,7 +58,7 @@ test("takıldığı söz başka türlü söylenip iş olunca ders olur, benzeri 
   assert.ok(!b.sorulan[0].messages[1].content.includes("ÖĞRENDİKLERİN"));
   await b.yaz("cüzdanda ne kaldı söylesene");
   assert.match(b.yonerge(), /ÖĞRENDİKLERİN[^]*"cüzdanda ne kaldı bi zahmet söylesene kanka" = "kanka cüzdanda derken/);
-  await b.yaz("bugün nasılsın iyi misin sen");
+  await b.yaz("bana bi fıkra anlat hadi sen");
   assert.ok(!b.yonerge().includes("ÖĞRENDİKLERİN"), "ilgisiz söze ders karışmaz");
 
   await b.dokun("/onarim ders");

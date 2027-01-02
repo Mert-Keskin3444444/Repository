@@ -129,7 +129,7 @@ test("2 Ocak sınavı: son video en yenisidir, başlamayan düzeltmeye düzeldi 
   const kv = { uretim_gecmis: [k("g0", "yayinda", 1), k("g1", "onay", 2), k("g4", "yayinda", 5)], uret_kuyruk: [is("a3")] };
   // Küçük model son video diye listenin altındaki en eskisini seçiyor.
   let b = kur({ kv, yanitlar: [yap({ is: "sorun_bildir", id: "g4", deger: "ses" })] });
-  await b.yaz("son videonun sesi kötü");
+  await b.yaz("son videonun sesi hiç hoşuma gitmedi");
   assert.match(b.metinler(), /Video g0/);
   assert.match(b.kayit.ai[0].messages[1].content, /g0 g0a+ yayinda Video g0 \(SON VİDEO\)/);
   b.kayit.tg.length = 0;
@@ -218,6 +218,17 @@ test("ayar ve emir sözü yapay zekâya gitmeden yapılır, para harcatan iş d�
     assert.match(p.metinler(), /Dokunmadan yapmam/, soz);
     assert.equal(p.kayit.runpod.filter(podAcan).length, 0, soz);
   }
+});
+
+test("selam ve 'ne durumdayız' yapay zekâ çağrılmadan kayıttaki durumla yanıtlanır", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a1")], uret_gecmis: [{ id: "g1", baslik: "Ada", durum: "onay", videoId: VID, ts: Date.now() }] } });
+  await b.yaz("selam kanka");
+  await b.yaz("ne durumdayız");
+  await b.yaz("teşekkürler");
+  assert.equal(b.kayit.ai.length, 0);
+  assert.match(b.metinler(), /Selam! Şu an süren üretim yok/);
+  assert.match(b.metinler(), /Kuyrukta 1 video bekliyor\./);
+  assert.ok(b.zararsiz());
 });
 
 test("sohbet dileği bir kez söylenir: kayda yazılır, her yanıta uygulanır, ekrandan unutturulur", async () => {
@@ -370,7 +381,7 @@ test("yapmadığı işi yaptım derse kullanıcı uyarılır; sohbet normal sür
   const b = kur({ yanitlar: ["Videoyu kuyruğa ekledim!", "Videoyu ekledim.", "İyiyim kanka, sen nasılsın?"] }); // model bir kez uyarılır
   await b.yaz("hadi ekle artık şunu ya");
   assert.match(b.metinler(), /bir işlem çalıştırmadım/);
-  await b.yaz("naber nasılsın bugün iyi misin");
+  await b.yaz("bana bi fıkra anlat hadi");
   assert.equal(b.kayit.tg.filter((m) => m.text).at(-1).text, "İyiyim kanka, sen nasılsın?");
   assert.ok(b.kayit.ai[2].messages.some((m) => m.content === "hadi ekle artık şunu ya"), "önceki mesajı hatırlar");
 });
@@ -933,10 +944,10 @@ test("birkaç mesaja bölünen fikir senariste Mert'in kendi sözleriyle gider; 
 
 test("yapay zekâ düzeltmenin hangi videoya ait olduğunu bilir: en son istenen videonun konusu DURUM'dadır", async () => {
   const b = kur({ kv: { uret_kuyruk: [{ ...is("a2"), konu: "karlı dağda kaybolan çocuk ve beyaz kurt", istek: "çocuk ve kurt", tarih: "2026-12-28 11:20" }, { ...is("a1"), istek: "robot", tarih: "2026-12-28 09:05" }, { ...is("a3"), tarih: "2026-12-28 11:30" }] }, yanitlar: ["Tamam"] });
-  await b.yaz("naber");
+  await b.yaz("bana bi fıkra anlat");
   assert.match(durumu(b.kayit.ai[0]), /en son istediği video, düzeltmeleri bunun içindir: a2 "karlı dağda kaybolan çocuk ve beyaz kurt"/);
   const bos = kur({ kv: { uret_kuyruk: [is("a3")] }, yanitlar: ["Tamam"] });
-  await bos.yaz("naber");
+  await bos.yaz("bana bi fıkra anlat");
   assert.doesNotMatch(durumu(bos.kayit.ai[0]), /en son istediği video, düzeltmeleri/);
 });
 
@@ -1491,7 +1502,7 @@ test("işle birlikte sorulan soru da yanıtlanır, zor mesajda önce büyük mod
   await c.yaz("param yeterse başlat yoksa söyle");
   assert.match(c.metinler(), /Şu an bakiyen yetiyor/);
   const d = kur({ yanitlar: ["İyiyim."] });
-  await d.yaz("naber");
+  await d.yaz("bana bi fıkra anlat");
   assert.equal(d.kayit.ai[0].model, "openai/gpt-oss-20b");
 });
 
@@ -1684,6 +1695,54 @@ test("hava sorusunu ölçüm yanıtlar, modele sorulmaz; peki yarın deyince ayn
   await b.yaz("peki yarın?");
   assert.match(b.metinler(), /Ankara: yarın 1 derece, kar bekleniyor \(ihtimal yüzde 80\)\./);
   assert.deepEqual([b.kayit.ai.length, b.kayit.konu.length, b.kuyruk().length], [0, 0, 1]);
+});
+
+test("yarım sözler modele sorulmaz: 'noldu ya' durumu, 'beğenmedim' kusur seçimini, 'onayla' bekleyen videonun düğmesini getirir", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a")], uretim_gecmis: [{ id: "v1", baslik: "Ada", durum: "onay", videoId: "AAAAAAAAAAA", bitti: Date.now() - 3600000, ts: Date.now() - 3600000 }] } });
+  await b.yaz("noldu ya");
+  assert.match(b.metinler(), /Kuyrukta 1 video bekliyor/);
+  await b.yaz("onayla");
+  assert.ok(b.dugmeler().filter(Boolean).length, "yayın düğmesini bekler");
+  const c = kur({ kv: { uretim_gecmis: [{ id: "v1", baslik: "Ada", durum: "yayinda", videoId: "AAAAAAAAAAA", bitti: Date.now() - 3600000, ts: Date.now() - 3600000 }] } });
+  await c.yaz("beğenmedim");
+  assert.match(c.metinler(), /Neresi olmamış\?/);
+  assert.deepEqual([b.kayit.ai.length, c.kayit.ai.length, b.kuyruk().length], [0, 0, 1]);
+});
+
+test("selamla başlayan soru ve emir kodla anlaşılır, selam da karşılıksız kalmaz", async () => {
+  const b = kur({ kv: { uret_kuyruk: [is("a")] } });
+  await b.yaz("günaydın kuyrukta neler var");
+  assert.match(b.metinler(), /Günaydın! Kuyrukta 1 video var/);
+  await b.yaz("selam müziği kapat artık");
+  assert.match(b.metinler(), /Selam! [^]*Müzik/);
+  await b.yaz("iyi akşamlar bakiyem ne kadar");
+  assert.match(b.metinler(), /Bakiye/);
+  assert.deepEqual([b.kayit.ai.length, b.kuyruk().length], [0, 1]);
+});
+
+test("'kolu bozuk çıkmış' yapay zekâya sorulmadan son videonun kusuru olarak yazılır, pod açılmaz", async () => {
+  const b = kur({ kv: { uretim_gecmis: [{ id: "v1", baslik: "Ada", durum: "yayinda", videoId: "AAAAAAAAAAA", ts: Date.now() - 3600000 }] } });
+  await b.yaz("selam kolu bozuk çıkmış 2. sahnede");
+  assert.match(b.metinler(), /KAYDETTİM[^]*Ada[^]*2\. sahne: el, kol ya da bacak bozuk/);
+  assert.equal(b.kayit.ai.length, 0);
+  assert.ok(b.zararsiz());
+});
+
+test("'pazar günü üretme' açık otopilotun günlerini düğmeyle değiştirir, kapalı otopilotu açtırmaz", async () => {
+  const b = kur({ kv: { otopilot: { acik: true, mod: "saat", saatler: ["09:00"], gunler: "" } } });
+  await b.yaz("pazar günü üretme");
+  assert.ok(b.dugmeler().some((d) => /^\/otopilot ac .*d123456/.test(d)), String(b.dugmeler()));
+  assert.equal(b.json("otopilot").gunler, "", "dokunmadan değişmez");
+  for (const [gunler, soz, beklenen] of [["12345", "cuma günü üretme", / d1234(?: |$)/], ["12345", "pazar günü üretme", /zaten üretmiyor/], ["67", "hafta sonu üretme", /otopilotu kapat/], ["67", "sadece hafta içi üret", / d12345(?: |$)/]]) {
+    const g = kur({ kv: { otopilot: { acik: true, mod: "saat", saatler: ["09:00"], gunler } } });
+    await g.yaz(soz);
+    assert.match(beklenen.source.startsWith(" d") ? g.dugmeler().find((d) => d.startsWith("/otopilot ac")) || "" : g.metinler(), beklenen, soz);
+  }
+  const c = kur({ kv: { otopilot: { acik: false } } });
+  await c.yaz("pazar günü üretme");
+  assert.match(c.metinler(), /Otopilot kapalı/);
+  assert.ok(!c.dugmeler().some((d) => /^\/otopilot ac/.test(d)));
+  assert.deepEqual([b.kayit.ai.length, c.kayit.ai.length], [0, 0]);
 });
 
 test("aboneliğin fiyatında video hesabı ve pod ücreti yazılmaz", async () => {
