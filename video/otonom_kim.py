@@ -1487,6 +1487,16 @@ def yerinde_anlam(metin: str) -> str:
                         y = re.sub(r"^The\s+first\s+piece\s+is\s+no\s+bigger\s+than\s+an?\s+[a-z]+(?=\.)", f"{o_} hits the wall with the {ad}, and a small piece breaks off", y)
                     if re.search(r"\b(?:iron|chisel|mallet)$", ad):
                         y = re.sub(r"\b(drives|hammers|pushes)\s+the\s+(rope|oakum|hemp)\s+into\s+the\s+(seams?|gaps?|cracks?)\b(?!\s+with\b)", rf"\1 the \2 into the \3 with the {ad}", y)
+                    # 241. tur: "has already hidden it behind his back" (çini), "opens it where it falls open" (kitap), "She says nothing, and taps" (çekiç), "Over, under, around the thumb, pull" (ağ)
+                    y = re.sub(r"\bhas\s+(?:already\s+)?hidden\s+it\s+behind\s+(his|her)\s+back\b", rf"holds the {ad} hidden behind \1 back", y)
+                    if re.fullmatch(r"tile|stone|brick|mosaic", son_):
+                        y = re.sub(r"\b(presses|pushes|sets)\s+it\s+into\s+(?=the\s+(?:wet\s+)?(?:plaster|mortar|clay|cement)\b)", rf"\1 the {ad} into ", y)
+                    if re.fullmatch(r"book|diary|album|atlas|notebook", son_):
+                        y = re.sub(r"\b(opens|bends|closes|leafs\s+through)\s+it\b(?:\s+where\s+it\s+falls\s+open\s+by\s+itself)?", rf"\1 the {ad}", y)
+                    if son_ == "hammer":
+                        y = re.sub(r"^(He|She)\s+(?:says\s+nothing,\s+and\s+)?taps,\s+and\s+the\s+(?:stone|rock)\s+lets\s+go\s+of\s+[^.]*(?=\.)", rf"\1 taps the rock with the {ad}, and a small piece of stone breaks off", y)
+                    if son_ == "net":
+                        y = re.sub(r"^Over,\s+under,\s+around\s+the\s+thumb,\s+pull(?=\.)", f"{o_} ties a knot in the torn {ad} with both hands", y)
                     # 240. tur: "He blows until his ears ring" (düdük), "The plane takes off a curl" (çello), "He draws it" (defter), "the wrong one" (kalas), "walks around it on tiptoe" (şeker kale)
                     if son_ == "whistle":
                         y = re.sub(r"^(He|She)\s+blows\s+until\b[^.]*(?=\.)", rf"\1 blows the {ad} with full cheeks", y)
@@ -1636,6 +1646,7 @@ def yerinde_anlam(metin: str) -> str:
                 if re.fullmatch(r"suitcase|trunk|bag|box|crate|chest|basket", son_) and hayvanim:
                     y = re.sub(r"^What\s+comes\s+out\s+is\s+[^.]*(?=\.)", f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} climbs out of the {ad}", y)
                     hayvanli = hayvanli or y.startswith(f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} climbs out")
+                y = re.sub(r"^(He|She)\s+holds\s+it\s+up\s+(?=(?:to|against)\s+the\s+(?:sky|sun|light|lamp|window)\b[^.]*\b(?:crack|glass|blue|glow|light)\w*\b)", rf"\1 holds the {ad} up ", y)          # 241. tur: çatlağı ışıkta görünen çini
                 if re.search(r"\bheadlamp\b", metin):
                     y = re.sub(r"^(He|She)\s+turns\s+the\s+lamp\s+off\b", lambda m: f"{m[1]} puts one hand on the headlamp on {'his' if m[1] == 'He' else 'her'} forehead", y)
                 if re.fullmatch(r"castle|cake|tower", son_):

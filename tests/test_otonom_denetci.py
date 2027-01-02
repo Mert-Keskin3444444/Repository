@@ -851,6 +851,16 @@ def test_metne_uymayan_kare_yeniden_cizilir_en_iyisi_secilir(tmp_path, monkeypat
     assert tohumlar == [7, 7, 107, 108, 109, 110] and s["uyum"] == [0.9, 0.3]
 
 
+def test_fazladan_kisili_kare_yalniz_isi_eksik_karenin_onune_gecmez(tmp_path, monkeypatch):
+    """15:00 videosu (edlce93w, 2 Ocak): iki köpekli kare 0,84 notla, yalnız işi eksik olan 0,81'lik kareyi geçip videoya girdi."""
+    film = [f"{SAHNELER[0]} He climbs the stone stairs.", f"{SAHNELER[1]} He opens the iron gate."]
+    bozuk = {107: {"kisi": 0.1}, 108: {"eylem": 0.0, "nesne": 0.0}, 109: {"kisi": 0.1}, 110: {"kisi": 0.1}}
+    s, _ = _ciz(monkeypatch, lambda g, q: [bozuk.get(g.info["tohum"], {}).get(t, 0.9) for t, *_ in q], film, tmp_path)
+    assert s["gecmeyen"][1] == "eylem"
+    s, _ = _ciz(monkeypatch, lambda g, q: [0.1 if t == "kisi" and g.info["tohum"] > 100 else 0.9 for t, *_ in q], film, tmp_path)
+    assert s["gecmeyen"][1] == "kisi" and 0.5 < s["uyum"][1] < 0.9          # hepsi öyleyse yine notu en yüksek olan
+
+
 def test_hicbir_denemede_gecmeyen_sahnenin_kusuru_nota_yazilir(tmp_path, monkeypatch):
     def denet(bozuk):
         return lambda g, q: [0.0 if t == bozuk.get(g.info["tohum"]) else 0.9 for t, *_ in q]
