@@ -37,6 +37,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"(?:He|She|It|They|Nobody|(?:The|His|Her)\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:has|have|hasn['’]t|haven['’]t)\s+(?:not\s+|never\s+)?(?:eaten|slept|spoken|drunk|heard|seen|left|been|trusted|smiled|laughed|cried|played|visited|called|sung|danced|rested)\b"
                      r"(?=[^.!?]*\b(?:for|since|in)\s+(?:(?:about|almost|nearly|over|the\s+last)\s+)?(?:[\w-]+\s+){0,3}?(?:days?|nights?|weeks?|months?|years?|hours|decades|war|childhood|winter|summer)\b|[^.!?]*\bthat\b)[^.!?]*[.!]|"          # "The king has not eaten for nine days"
                      r"(?:Then\s+)?(?:Silence|Stillness|Quiet|Nothing|A\s+(?:long\s+|brief\s+|short\s+)?(?:pause|beat|silence)|Here|There|(?:Then\s+)?[Ss]omething\s+(?:knocks|taps|answers|whispers|calls|shouts|growls)(?:\s+back)?|(?:Everything|All|The\s+(?:room|world|screen))\s+(?:goes|turns|is)\s+(?:completely\s+|suddenly\s+|pitch\s+)?(?:black|dark))[.!]|"
+                     r"The\s+(?:king|queen|sultan|emperor|empress|pharaoh|tsar|boss|gods?)\s+(?:does\s+not|doesn['’]t|never|hates\s+to)\s+(?:like|likes|waits?|forgives?|forgets?|sleeps?)\b[^.!?,;]*[.!]|"          # "The king does not like to wait" (Benin, 222. tur): saraydaki kral kareye giriyordu
+                     r"Not\s+a\s+(?:single\s+)?[a-z]+[.!]|"          # "Not a single hole."
                      r"It\s+says\s+nothing(?:\s+(?:either|at\s+all|back))?[.!]|"          # "He points at the clock. It says nothing either." (Prag'daki saat, 221. tur)
                      r"No\s+(?:[a-z-]+\s+){0,2}[a-z]+[.!]|"          # "No rabbit." (sihirbazın şapkası, 2 Ocak): adı geçen tavşan kareye çiziliyordu
                      r"(?:Nobody|No\s+one)\s+(?:has|had)\s+(?:\w+ed|seen|heard|come|been|done|gone|known|spoken|sat|stood|worn|won|found|made|taken)\b[^.!?]*[.!]|"
@@ -486,6 +488,18 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 222. tur (Jaisalmer, Ani, piyano, Strasbourg, Benin)
+    (r"^One\s+moment\s+(the\s+[a-z]+)\s+(?:is|was)\s+[^,.]+,\s+the\s+next\s+(?:moment\s+)?it\s+is\b", lambda m: f"{m[1][0].upper()}{m[1][1:]} is"),
+    (r",\s+(one|two|three)\s+(tooth|teeth)\s+in\s+the\s+whole\s+(?:laugh|smile|grin)\b", r", showing only \1 \2"),
+    (r"\b(fallen|broken|carved|ancient)\s+capital\b(?!\s+(?:of|letter|city))", r"\1 stone column top"),
+    (r"\b(?:an?)\s+door\s+the\s+size\s+of\s+an?\s+(?:tray|plate|book|window|table|pillow|suitcase|hatch)\b", "a small trapdoor"),
+    (r"\bnext\s+to\s+its\s+neighbou?rs?\b", "next to the other ones"),
+    (r"^The\s+(gull|seagull|crow|magpie|raven|parrot|pigeon|goose|duck|stork|pelican)\s+(?:has|has\s+got)\s+(his|her|the)\s+(sandwich|bread|fish|hat|cap|glove|letter|key|ring|biscuit|cookie|sausage)\.", r"The \1 holds \2 \3 in its beak."),
+    (r"\b(?:by\s+)?an?\s+hair(?:['’]s\s+breadth)?\s+(to\s+the\s+(?:left|right)|higher|lower|closer|further|farther|up|down)\b", r"slightly \1"),
+    (r":\s+the\s+(?:clay|fire|sea|wind|wood|stone|metal|bread|dough|river|clock)\s+(?:decides|knows|says\s+when)(?=\.)", ""),
+    (r"\b(a\s+(?:fallen|missing|lost|broken|tiny))\s+([b-hj-z]|e)\b(?=\s+(?:among|in|on|under|from|between)\b)", r"\1 lead letter"),
+    (r"\b(reads\s+the\s+(?:[a-z]+\s+)?[a-z]+)\s+aloud\s+without\s+(?:a\s+)?(?:voice|sound)\b", r"\1 with moving lips"),
+    (r",\s+and\s+a\s+(black|red|white|blue|green|dirty|sooty|floury|dusty|wet)\s+nose\s+bows\b", r", and bows his \1 nose"),
     # 221. tur (dükkân ve dam filmleri): deyim ve karede olmayan ses
     (r"^For\s+(?:a|one)\s+(?:heartbeat|moment|second|breath)\s+(he|she)\s+belongs\s+to\s+(?:no|nobody|nothing)\b[^.]*\.", lambda m: f"{m[1].capitalize()} is in the air in mid-leap."),
     (r"\bfinds\s+(?:its|their)\s+neighbou?rs?\b(?:\s+again)?", "falls into place"),          # "Page after page finds its neighbor again": komşu sözü kişi sayımını da susturuyordu

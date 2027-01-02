@@ -780,6 +780,7 @@ def benzetmesiz(metin: str, cizim: bool = False) -> str:
     metin = _SANKI.sub("", metin)
     # "opens the book the way you open a door to a sleeping child", "though she could not hold a cat", "A finger the size of a sausage" (ciltçi, şahin, İskenderiye, 221. tur): çocuk, kedi ve sosis kareye giriyordu
     metin = _NASIL_ACAR.sub("", metin)
+    metin = _SIGACAK.sub(r"very \1", metin)
     metin = _KADAR_IRI.sub(lambda m: f"{m[1]} {'thick' if re.match(r'finger|thumb', m[2], re.I) else 'big'} {m[2]}", metin)
     # "He lays the grapes in the cart as gently as an egg" (buz şarabı, 214. tur): arabaya yumurta çiziliyor; nasıl yaptığı kalır, benzetilen düşer
     metin = re.sub(r"\bas\s+((?!(?:near|ear|dai|week|fami|on|like|far)ly\b)[a-z]+ly|still|quiet|silent|light|white|pale|red|black|cold)\s+as\s+(?:an?|the|his|her)\s+(?:(?!(?:and|while|as|but|before|in|on|at)\b)[\w-]+\s*){1,3}(?=[.,;!?]|\b(?:and|while|as|but|before|in|on|at)\b)",
@@ -889,7 +890,10 @@ _NEFES = re.compile(r"(?:^|\s+)(?:(?:and|as|while|with)\s+)*(?:(?:his|her|its|th
 _SANKI = re.compile(r",?\s+as\s+(?:if|though)\s+(?:(?:it|he|she|they|this|that|the\s+[\w-]+)\s+(?:were|was|is)\s+(?:an?|the|his|her|another)\s+[^.,;!?|]+|(?:an?|the|his|her)\s+(?:[\w-]+\s+)?[\w-]+\s+(?:were|was)\s+[^.,;!?|]+|(?:it|he|she|they|this|that|the\s+[\w-]+|nothing|time|someone|something)\s+(?:had|has|have)\s+[^.,;!?|]+|"
                     r"(?:holding|cradling|carrying|rocking|greeting|stroking|feeding|dancing\s+with|talking\s+to|speaking\s+to)\s+(?:an?|the|his|her)\s+[^.,;!?|]+|(?:someone|somebody|anyone|a\s+(?:child|baby|man|woman))\s+(?:were|was|is)\s+[^.,;!?|]+|(?:against|to|toward|on(?!\s+a\s+sled\b)|under|beside|behind|from|in|by)\s+(?:an?|another|some|someone|somebody|the|his|her)\b[^.,;!?|]*)(?=[.,;!?])", re.I)
 _NASIL_ACAR = re.compile(r",?\s+(?:just\s+|exactly\s+)?the\s+way\s+(?:you|one|we|people|others|children|mothers|fathers|(?:an?|other)\s+[\w-]+)\s+[^.,;!?|]+(?=[.,;!?])|"
+                         r",?\s+when\s+you\s+(?:close|shut|open)\s+your\s+eyes\b|"          # "It has the color of the sun when you close your eyes" (Benin'de dökümcü, 222. tur)
                          r",?\s+though\s+(?:he|she|it|they)\s+(?:could|would)(?:\s+not|n['’]t|\s+hardly|\s+barely)\s+[^.,;!?|]+(?=[.,;!?])", re.I)
+# "The hole is big enough for a dolphin to swim through" (ağ onaran balıkçı, 222. tur): kareye yunus giriyordu; "big enough for the boy" filmdeki çocuktur, kalır
+_SIGACAK = re.compile(r"\b(big|large|wide|high|deep|tall|small|narrow)\s+enough\s+(?:for\s+(?:an?|two|three|ten)\s+(?:[a-z]+\s+){1,2}to\s+[a-z]+(?:\s+(?:through|in|into|under|inside|on|over|across|up))?|to\s+(?:hide|swallow|hold|fit)\s+an?\s+(?:[a-z]+\s+)?[a-z]+)(?=\s*[.,;!?]|\s+and\b)", re.I)
 _KADAR_IRI = re.compile(r"\b(an?|one|his|her)\s+(fingers?|thumbs?|hands?|fists?|palms?|feet|foot)\s+(?:the\s+size\s+of|as\s+(?:big|thick|large|fat)\s+as)\s+(?:an?\s+)?(?:(?:dinner|frying|soup)\s+)?"
                         r"(?:sausages?|shovels?|plates?|hams?|spades?|potatoes|potato|cucumbers?|bananas?|carrots?|bricks?|loaf|loaves|pans?|melons?|tree\s+roots?)\b", re.I)
 # "He exhales a long, heavy breath while checking the broken neck" (240. prova, 1 Ocak): ılık atölyede ağzından sigara dumanı gibi bulut çıktı. Durağan karede

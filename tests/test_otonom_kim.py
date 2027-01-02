@@ -2803,3 +2803,44 @@ def test_benzetmedeki_cocuk_kedi_ve_sosis_cizilmez_cene_konusmaz():
     asker = "Second character: the soldier, a broad Roman soldier with a scar across his nose, wearing a red cloak, bronze armor and brown sandals."
     son = cizilir(f"{bas} He runs along the quay. ||| {bas} {asker} The soldier wraps the tube in his cloak. \"Go,\" says his chin.").split(" ||| ")[1]
     assert "lifts his chin" in son and "speaks" not in son, son
+
+
+def test_maymunun_kuyrugu_ve_parmaklari_sahipsiz_kalmaz():
+    """"A tail curls around the railing", "Small cold fingers take a slice" (Jaisalmer, 222. tur)."""
+    bas = "A boy of thirteen, curly black hair, wearing a saffron shirt, loose white trousers, and brown sandals. A narrow alley in old Jaisalmer has carved sandstone balconies on the left."
+    tuccar = "Second character: the merchant, a round man of fifty with a red turban, wearing a long cream coat, white trousers and black shoes."
+    maymun, kese = "Third character: the monkey, a small brown monkey with a white face.", "Key object: the purse, a blue velvet purse with a gold drawstring."
+    son = cizilir(f"{bas} {tuccar} {maymun} {kese} One moment the purse is in the merchant's hand, the next it is going up the drainpipe. The monkey stops on the balcony. ||| {bas} He peels an orange slowly. A tail curls around the railing. ||| "
+                  f"{bas} {tuccar} {maymun} {kese} Small cold fingers take a slice and leave the purse in his palm. The merchant counts the coins.").split(" ||| ")
+    assert "The purse is going up the drainpipe" in son[0], son[0]
+    assert "The monkey's tail curls" in son[1] and maymun.split(": ")[1] in son[1], son[1]
+    assert "The monkey's small cold fingers take" in son[2], son[2]
+
+
+def test_haritadaki_irmak_teleskobun_halkasi_agin_igneyle_onarilan_gozu():
+    kadin = "A woman of twenty-nine, blond braid, wearing a green canvas jacket, grey trousers, and orange boots. The ruined city wall of Ani has a broken tower on the left, a deep river gorge on the right."
+    coban, harita = "Second character: the shepherd, a small old man with one blind eye, wearing a felt cloak, brown trousers, black boots and a knitted cap.", "Key object: the map, a folded old map with a burnt corner."
+    son = cizilir(f"{kadin} {coban} {harita} She spreads the map on a fallen capital. The shepherd laughs. ||| {kadin} {coban} He taps the river with his stick, then the tower, then his own chest. ||| {kadin} {coban} She kneels, and a door the size of a tray shows its iron ring.").split(" ||| ")
+    assert "fallen stone column top" in son[0], son[0]
+    assert "taps the river on the map with his stick" in son[1] and harita in son[1], son[1]
+    assert "a small trapdoor shows" in son[2], son[2]
+    cocuk, teleskop = "A boy of nine, red hair, wearing blue pajamas with white stars and grey socks. An attic has a round window on the left, old trunks on the right.", "Key object: the telescope, an old brass telescope on a wooden tripod."
+    son = cizilir(f"{cocuk} {teleskop} He wipes the lens of the telescope with his sleeve. ||| {cocuk} He turns the ring a hair to the left. Mountains stand up out of the white. ||| {cocuk} He draws in his notebook.").split(" ||| ")[1]
+    assert "turns the metal ring of the telescope slightly to the left" in son and "In the round eyepiece, mountains" in son and teleskop in son, son
+    adam, ag = "A man of forty, stocky, thick black beard, wearing a rubber apron over a striped sweater, black trousers and yellow boots. A small fishing pier has stacked crates on the left.", "Key object: the net, a torn orange fishing net."
+    son = cizilir(f"{adam} {ag} The hole is big enough for a dolphin to swim through. He pulls the net over his knees. ||| {adam} The wooden needle dives under, comes up, dives again. He bites the cord and spits out the end. ||| "
+                  f"{adam} {ag} He holds the net up against the bulb. Not a single hole. The gull has his sandwich.")
+    assert "dolphin" not in son and "needle dives under the mesh of the net" in son and "the end of the cord" in son and "single hole" not in son and "holds his sandwich in its beak" in son, son
+
+
+def test_yufkanin_son_hali_cizilir_pirinc_parsin_kulagi():
+    nine, oklava = "An old woman of eighty, white headscarf, wearing a flowered vest, baggy blue trousers and black shoes. A village courtyard has a clay oven on the left, a mulberry tree on the right.", "Key object: the rolling pin, a long thin wooden rolling pin."
+    son = cizilir(f"{nine} The dough was a ball. Now it is a moon. Now it is a sheet so thin that the grain of the table shows through it. ||| {nine} {oklava} She lays it on the hot iron. Brown islands rise and burst. She flips it with the tip of the rolling pin. ||| {nine} She tears it in two.").split(" ||| ")
+    assert "The dough is a sheet so thin" in son[0] and "moon" not in son[0], son[0]
+    assert "hot iron griddle" in son[1] and "Brown bubbles rise" in son[1], son[1]
+    assert "tears the warm flatbread in two" in son[2], son[2]
+    kiz = "A girl of nine, two puffed braids, wearing a beige linen dress with a blue bead necklace and brown sandals. A royal workshop in Benin in 1550 has clay molds on the left, a glowing furnace on the right."
+    usta, pars = "Second character: the caster, a muscular man of fifty with burn scars on his arms, wearing a brown wrap cloth and brown sandals.", "Key object: the leopard, a brass leopard with a spotted back."
+    son = cizilir(f"{kiz} {usta} The metal has the color of the sun. ||| {kiz} {usta} The king does not like to wait. The caster breaks the mold, and under the black crust an ear appears. ||| {kiz} {usta} {pars} She rubs the back with sand. The leopard shows its teeth.").split(" ||| ")
+    assert "king" not in son[1] and "a brass ear of the leopard appears" in son[1] and pars in son[1], son[1]
+    assert "rubs the back of the brass leopard" in son[2], son[2]
