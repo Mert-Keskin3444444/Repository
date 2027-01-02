@@ -2078,6 +2078,11 @@ def yerinde_anlam(metin: str) -> str:
             if s and (m := re.search(r"\blowers\s+the\s+([a-z]+)\s+on\s+(his|her|the|a)\s+((?:long\s+|leather\s+)?(?:belt|rope|cord|string|strap)),\s+and\s+it\s+comes\s+(?:up|back)\s+(dripping|full|heavy)(?=\.)", x)) and (
                     k := re.search(r"\b(well|hole|cistern|shaft|pit)\b", " ".join(z for z in sahneler[s - 1] if _olay_mi(z, ortak)))):
                 x = f"{x[:m.start()]}pulls the dripping {m[1]} up out of the {k[1]} on the end of {m[2]} {m[3]}{x[m.end():]}"
+            # 262. tur: "A drop of gold gathers at the tip" (altınla onarılan kâse): fırçanın ucu; "kneels beside the finished bow" (kayıkhane): yay değil kayığın burnu
+            if re.search(r"\b(?:at|on|from|off)\s+the\s+tip(?=\s+and\b|[.,])", x) and (m := re.search(r"\b(?:with|dips|lifts|holds|raises|takes)\s+(?:a|an|the|his|her)\s+(?:[a-z]+\s+){0,2}?(brush|pen|quill|needle|pipette)\b", " ".join(c[:n]))):
+                x = re.sub(r"\b((?:at|on|from|off)\s+the\s+tip)(?=\s+and\b|[.,])", rf"\1 of the {m[1]}", x, count=1)
+            if re.search(r"\bbow\b", x) and (m := re.search(r"\b(boat|ship|canoe|rowboat)\b", " ".join(ortak))) and not re.search(r"\b(?:arrows?|archer|violin|fiddle|cello|quiver|ribbon|strings?|bowstring)\b", metin, re.I):
+                x = re.sub(r"\b((?:beside|against|along|at|on|to|toward|onto|over|touches|sands|paints|strokes|pats|from)\s+the\s+(?:(?:finished|curved|wooden|smooth|painted|high|sharp|broken)\s+)?bow)\b(?!\s+of\b)", rf"\1 of the {m[1]}", x, count=1)
             # "bites off a piece, and holds it out to him" (Arizona, 229. tur): uzatılan köpek yazılıyordu
             x = re.sub(r"\b((?:bites|breaks|cuts|tears|snips)\s+off\s+a\s+piece),?\s+and\s+(holds|hands|gives|throws|passes)\s+it\b", r"\1 and \2 the piece", x)
             if calgi:          # "The last string but one gives up", "It buzzes like a wasp", "The note goes down into the valley", "One note." (gitar, boru, piyano, 229. tur): çalınan, filmin çalgısıdır
@@ -2288,6 +2293,12 @@ def govdesi_kimin(metin: str) -> str:
         olay = [n for n, x in enumerate(c) if _olay_mi(x, ortak)]
         for kendi, cins in (("his", "E"), ("her", "D")):
             sahibi = [k for k in burada if k[2] == cins]
+            # "The knight kneels at the well, drinking from her cupped hands as the child drapes the cloak" (262. tur): yanında küçük bir kız da varken "her" çocuğun avucu sanılır; kahramanın adı yazılır
+            if len(sahibi) > 1 and not sahibi[0][0] and olay and not any(not k[2] for k in burada) and (oznesi := re.match(r"The\s+(?:[\w-]+\s+)?([a-z]+)\b(?!['’])", c[olay[0]])) and any(
+                    k[0] and k[2] != cins and k[1].split()[-1] == oznesi[1] for k in burada) and (m := re.search(rf"\b{kendi}\s+(?=(?:[\w-]+\s+)?(?:{_GOVDE})\b)", c[olay[0]])):
+                adi = yasli_adi(next((x for x in c if x in ortak), ""))
+                if re.fullmatch(r"(?:old\s+|elderly\s+)?(?:man|woman|boy|girl)", adi) and not re.search(rf"\b(?:{'he|him|his' if cins == 'E' else 'she|her'}|{'|'.join(re.escape(k[1].split()[-1]) for k in sahibi)})\b", c[olay[0]][:m.start()], re.I):
+                    c[olay[0]] = f"{c[olay[0]][:m.start()]}the {adi}'s {c[olay[0]][m.end():]}"
             # Sahnede o cinsten tek kişi varsa ve kahraman değilse: adı geçmeden "his stomach" denemez
             if not (len(sahibi) == 1 and sahibi[0][0] and kisiler[0][2] and not any(not k[2] for k in burada)):
                 continue
@@ -4647,7 +4658,8 @@ def aracin_icinde(metin: str) -> str:
     return " ||| ".join(" ".join(c) for c in sahneler)
 
 
-_IKI_ANLAMLI_AD = (("kid", r"\b(?:goat|ibex)\b", "baby goat"), ("blade", r"\b(?:running\s+blade|prosthe\w+)\b", "running blade"))
+_IKI_ANLAMLI_AD = (("kid", r"\b(?:goat|ibex)\b", "baby goat"), ("blade", r"\b(?:running\s+blade|prosthe\w+)\b", "running blade"),
+                    ("plane", r"\b(?:hand|block|jack|smoothing|carpenter['’]s|woodworking)\s+plane\b", "hand plane"))
 
 
 def oglagi(metin: str) -> str:
@@ -4655,5 +4667,5 @@ def oglagi(metin: str) -> str:
     "Key object: the blade, a curved black carbon running blade on his right leg" (koşucu, 261. tur): "the blade" bıçak sanılır."""
     for ad, tarif, yeni in _IKI_ANLAMLI_AD:
         if any(re.search(tarif, m[1]) for m in re.finditer(rf"\b(?:(?:Second|Third)\s+character|Key\s+object):\s+the\s+{ad},\s+(an?\s+[^.]*)", metin)):
-            metin = re.sub(rf"\b(the|The|his|her)\s+{ad}\b(?!['’-]?\s+of\b)", rf"\1 {yeni}", metin)
+            metin = re.sub(rf"\b(the|The|his|her)\s+((?:old|worn|wooden|heavy|little|small)\s+)?{ad}\b(?!['’-]?\s+of\b)", rf"\1 \2{yeni}", metin)
     return metin

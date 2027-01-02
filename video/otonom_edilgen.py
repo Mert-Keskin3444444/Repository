@@ -33,6 +33,7 @@ _ONUN_PARCASI = re.compile(r"^Its\s+(?=(?:[a-z-]+\s+){0,2}?(?:arms?|paws?|tail|h
 _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does|Do|Did|Has)\b[^.!?]*\?|"          # "Who keeps stealing the fish?"
                      r"(?:(?:The\s+)?(?:Days|Weeks|Months|Years|Hours|Seasons|Winters)\s+(?:pass|go|fly|slip)(?:\s+by)?(?:\s+(?:in|with|like|to)\b[^.!?|]*)?|[\w-]+\s+(?:hundred\s+|thousand\s+)?(?:days|weeks|months|years|hours|minutes)\s+(?:later|pass|go\s+by))[.!]|"
                      r"[^.!?|]*\b(?:did\s+not|didn['’]t)\s+(?:survive|make\s+it|come\s+back|return|wake\s+up)\b[^.!?]*[.!]|"          # "The mare did not survive the night": kareye ikinci bir at çiziyordu
+                     r"(?:The\s+)?(?:Seagulls|Gulls|Dogs|A\s+dog|Crows|(?:Church\s+)?[Bb]ells)\s+(?:cry|barks?|call|caw|ring|toll)\s+(?:out\s+)?somewhere\b[^.!?|]*[.!]|"          # "Seagulls cry somewhere beyond the open door" (kayıkhane, 262. tur)
                      r"Sparks\s+[^.!?]*\b(?:from|off)\s+(?:the|his|her)\s+(?:whetstone|sharpening\s+stone|(?:hand\s+|wood\s+)?plane|sandpaper|chisel|wood|planks?)[.!]|"          # elde bilenen keski kıvılcım saçmaz; oğlan ejderha başına kıvılcım saçan demir tutuyordu (Viking tersanesi, 2 Ocak provası)
                      r"(?:What\s+comes\s+out|It|That|The\s+(?:[\w-]+\s+)?(?:sound|noise|note|voice|melody|song|tune|music))\s+(?:sounds?|smells?|tastes?)\s+like\s+[^.!?]+[.!]|"          # "What comes out sounds like a cat in a washing machine"
                      r"(?:He|She|It|They|Nobody|(?:The|His|Her)\s+(?:[\w-]+\s+)?[\w-]+)\s+(?:has|have|hasn['’]t|haven['’]t)\s+(?:not\s+|never\s+)?(?:eaten|slept|spoken|drunk|heard|seen|left|been|trusted|smiled|laughed|cried|played|visited|called|sung|danced|rested)\b"
@@ -528,6 +529,8 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 262. tur: "The sandstorm howls through the narrowing gap" (kervansaray): uğultu çizilmez, kapanan kapıda aralık da yok
+    (r"^(?:The|A)\s+(sandstorm|dust\s+storm|blizzard|snowstorm)\s+(?:howls|roars|screams|rages|wails)\s+(?:through|around|across|over|past|outside|against|behind)\b[^.]*(?=\.)", lambda m: f"Thick {'snow' if m[1] in ('blizzard', 'snowstorm') else 'sand'} blows through the air"),
     # 257. tur: "crossing his arms, daring anyone to ask" (Timbuktu), "counts his face with her fingertips: forehead, nose, chin" (Kapadokya)
     (r",\s+(?:as\s+if\s+)?daring\s+(?:anyone|anybody|someone|the\s+(?:world|others?))\s+to\s+[^.,;]+(?=[.,;])", ""),
     (r"\bcounts\s+(his|her)\s+face\s+with\b", r"touches \1 face with"),

@@ -4375,3 +4375,20 @@ def test_atilan_can_simidi_kosu_protezi_ve_kuyudan_cekilen_matara():
                "wearing a patched black coat. Key object: the piano, an upright piano with a cracked side.")
     a, b = film(varsova, "The girl climbs over the bricks and uncovers a row of white keys. The grandfather drops his shovel.", "They push down the black street, the grandfather holding the lamp high. At the gate the two of them stand black against a red glow.")
     assert "uncovers a row of white keys of the piano." in a and "They hurry down the black street" in b and "stand dark against a red glow" in b
+
+
+def test_el_rendesi_kayigin_burnu_ve_kahramanin_avucu():
+    def film(dunya, *sahneler):
+        return [x.split(dunya)[-1] for x in cizilir(" ||| ".join(f"{dunya} {x}" for x in sahneler)).split(" ||| ")]
+    kayik = "A man in his late fifties, broad shoulders, short gray beard, wearing a rust orange knitted sweater and heavy brown work boots. A narrow boatyard shed with a half-finished rowing boat on trestles in the middle and hand tools hanging on the left wall. Key object: the plane, an old wooden hand plane with a worn handle."
+    metin = cizilir(f"{kayik} He pushes the wooden plane along the curved plank. ||| {kayik} He runs his palm along the hull while the plane rests under his other hand. Seagulls cry somewhere beyond the open door. ||| {kayik} He kneels beside the finished bow, pressing his forehead against the smooth wood.")
+    assert "pushes the wooden hand plane along" in metin and "while the hand plane rests" in metin and "Seagulls" not in metin and "beside the finished bow of the boat, pressing" in metin and "hand hand" not in metin
+    kase = "A woman in her mid-forties, slim build, black hair in a loose bun, wearing a mustard yellow linen shirt and brown leather clogs. A small pottery workshop with shelves of drying bowls on the left. Key object: the bowl, a wide stoneware bowl with a thin crack."
+    a, b = film(kase, "She lifts the bowl to the light.", "She brushes golden lacquer into the crack with a fine brush. A drop of gold gathers at the tip and trembles.")
+    assert "gathers at the tip of the brush and trembles" in b
+    koy = ("An elderly woman in her early seventies, small and wiry, white hair covered by a dark gray wool headscarf, wearing a long brown wool dress. A snowy village square in Normandy in 1066 has timber houses on the left and a wooden well in the middle. Second character: the young knight, a man of about "
+           "twenty with short blond hair, wearing a chain mail shirt and a muddy red cloak. Third character: the child, a little girl of five with tangled brown hair, wearing a rough gray wool dress.")
+    a, b = film(koy, "She stands in the church doorway, blocking the young knight's path. The child peeks out from behind her skirts.", "The knight kneels at the well, drinking from her cupped hands as the child drapes the cloak around his shoulders.")
+    assert "drinking from the elderly woman's cupped hands as the child" in b
+    han = ("A man in his early forties, stocky build, shaved head, wearing a bright red wool vest and leather ankle boots. An old caravanserai courtyard has stone arches on the left and a massive wooden gate on the right.")
+    assert "Thick sand blows through the air." in film(han, "He ties a rope. The sandstorm howls through the narrowing gap.", "He sits down.")[0]
