@@ -3097,3 +3097,44 @@ def test_kutuyla_dans_ve_hamamdaki_halkalar():
     bas = "A woman of thirty-three, olive skin, black hair in a low knot, wearing a white stola. A bathhouse in Pompeii has a marble basin in the middle."
     s = cizilir(_tur227(bas, "Rings run across the water, and nobody has thrown anything in. She holds still and watches the rings.", "Through the window, above the mountain, stands a tree of smoke."))
     assert "Ripples run across the water." in s and "watches the ripples" in s and "rises a tall column of smoke" in s
+
+
+def test_davulda_uyuyan_horozdur():
+    """"Somebody has decided to sleep in the drum": horoz sahnede yoktu, "the skin" insan derisi oluyordu (Gana, 228. tur)."""
+    bas = ("A boy of fourteen, black skin, close-cropped hair, wearing a green football shirt. A river village in Ghana has a big baobab in the middle. Second character: the grandmother, a tiny woman of seventy-five, "
+           "wearing a blue dress. Third character: the rooster, a white rooster with a torn comb.")
+    s = cizilir(_tur227(bas, "Key object: the drum, a tall carved wooden drum. Somebody has decided to sleep in the drum. The boy shakes it, and out comes first a feather, then a great deal of bad temper.",
+                        "The rooster has the baobab, the boy has the drum, and neither will give way. The grandmother puts down her net.",
+                        "Now it sits on the boy's shoulder and looks over the crowd that is not there yet. He strikes the skin once."))
+    assert "The rooster is asleep inside the drum" in s and "then the rooster" in s and "The rooster sits in the baobab, the boy holds the drum" in s
+    assert "The rooster sits on the boy's shoulder." in s and "skin of the drum" in s and "crowd" not in s
+
+
+def test_ana_esya_guvercinse_adiyla_ucar():
+    """"Nineteen have come home", "the speck ... grows wings": ilk iki karede güvercin yoktu (Lahor, 228. tur)."""
+    bas = "An old man of eighty-one, brown skin, white beard, wearing a grey wool waistcoat. A rooftop in Lahore has a wooden pigeon loft on the left."
+    s = cizilir(_tur227(bas, "Nineteen have come home. He has counted them three times, once aloud. He stands at the wall with his face turned up, and the sky has nothing to say.",
+                        "A speck. It could be dust, it could be his eyes. He whistles on two notes, and the speck makes up its mind and grows wings.",
+                        "Key object: the pigeon, a white pigeon with a blue ring on its leg. It falls into his hands more than it lands. He carries it inside under his waistcoat, next to the other heart."))
+    assert "Nineteen pigeons sit on the loft" in s and "the pigeon flies toward him" in s and "The pigeon lands in his hands" in s and "other heart" not in s and "could be" not in s
+
+
+def test_kaliptan_cikan_candir_ve_parlayan_boncuktur():
+    """"something in there is looking back at the boy" kalıpta yüz, "Something green shines" belirsiz bir şey çizdiriyordu (Moskova, Tenoçtitlan, 228. tur)."""
+    bas = ("A boy of twelve, pale, ash-blond hair, wearing a brown linen shirt. A bell foundry in Moscow has a huge clay mould in a pit in the middle. Second character: the founder, a giant man of fifty-five with a grey beard, "
+           "wearing a leather coat.")
+    s = cizilir(_tur227(bas, "The metal comes out of the furnace and goes down into the earth. Nobody is allowed to speak.",
+                        "For three days they have listened to the ground. The founder breaks the clay away with a hammer, and something in there is looking back at the boy, brown and wet and very large.",
+                        "Key object: the bell, a great bronze bell. The boy may strike first, because his hands are clean of every sin but soot. He swings the log on its ropes."))
+    assert "flows down into the clay mould in the pit" in s and "the bell shows underneath" in s and "The boy strikes first." in s and "sin" not in s.split() and "For three days" not in s
+    bas = "A woman of twenty-four, brown skin, long black braid, wearing a turquoise cotton huipil. A market in Tenochtitlan has a canal on the right. Second character: the merchant, a stout man of forty, wearing a white cloak."
+    s = cizilir(_tur227(bas, "The merchant puts four cocoa beans on the mat. She keeps her fist shut. Something green shines between two fingers.",
+                        "Key object: the jade bead, a round green jade bead. She has jumped before the merchant has closed his mouth, and comes up with wet hair. The bead lies on the bottom among the fish and nobody looks for it."))
+    assert "The jade bead shines between two fingers" in s and s.count("Key object: the jade bead") == 2 and "She comes up out of the water with wet hair" in s and "nobody" not in s
+
+
+def test_vincin_kolu_kisi_sorusunu_dusurmez():
+    """"a crane arm on the left": gökdelen filminin bütün kişi ve el soruları düşüyordu (228. tur)."""
+    from otonom_denetci import _baskasi
+    bas = "A man of thirty-nine, ginger stubble, wearing a yellow hard hat. The top of a half-built tower has steel beams in the middle, a crane arm on the left."
+    assert not _baskasi(bas, "He closes the box with a click.") and _baskasi("A man of thirty-nine, wearing a yellow hard hat.", "A tattooed arm reaches in from the left.")

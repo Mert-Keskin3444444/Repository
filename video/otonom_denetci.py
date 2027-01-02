@@ -570,6 +570,8 @@ def _baskasi(bas: str, ozel: str, ikinci: str = "", yer: bool = True) -> bool:
     ozel = re.sub(r"\bnew-?born\s+(?=(?:[a-z]+\s+)?([a-z]+)\b)", lambda y: "" if any(w in k._HAYVAN_ADI for w in re.findall(r"[a-z]+", y.string[y.end():].lower())[:2]) else y[0], ozel, flags=re.I)
     # "A magnifying lamp on a steel arm stands on the left" (porselen onarımcısı, 2 Ocak): lambanın koludur
     ozel, bas = (re.sub(r"\b(on|from|at\s+the\s+end\s+of)\s+an?\s+(?:[\w-]+\s+)?(?:steel|metal|iron|brass|chrome|swing|swivel|folding|jointed|hinged|mechanical|robotic|wooden|crane)\s+arm\b", r"\1 a stand", y, flags=re.I) for y in (ozel, bas))
+    # "steel beams in the middle, a crane arm on the left" (gökdelen işçisi, 228. tur): vincin koludur, filmin bütün kişi ve el soruları düşüyordu
+    ozel, bas = (re.sub(r"\b(an?|the|one|two)\s+((?:[a-z]+\s+)?(?:crane|robot|excavator|lever|signal|semaphore|record|gramophone))\s+arms?\b(?!\s+of\b)", r"\1 \2", y, flags=re.I) for y in (ozel, bas))
     # "A voice crackles from the receiver" (kutup kâşifi, 1 Ocak): telsizden gelen ses kimseyi göstermez
     ozel = re.sub(r"\b(?:an?|the)\s+(?:[\w-]+\s+)?voices?\s+(?:crackles?|hisses|booms?|comes?|speaks?|answers?|sounds?|calls?|breaks?|rasps?|echo(?:es)?)\s+(?:\w+\s+)?(?:from|out\s+of|through|over|on)\s+the\s+"
                   r"(?:[\w-]+\s+)?(?:radio|receiver|speakers?|loudspeaker|phone|telephone|walkie-talkie|headset|intercom|set|box|earpiece)\b", "sound crackles", ozel, flags=re.I)

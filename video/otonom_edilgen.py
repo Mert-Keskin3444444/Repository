@@ -40,6 +40,8 @@ _SESSIZ = re.compile(r"(?:Who|What|Where|Why|How|When|Will|Is|Are|Can|Could|Does
                      r"The\s+(?:king|queen|sultan|emperor|empress|pharaoh|tsar|boss|gods?)\s+(?:does\s+not|doesn['’]t|never|hates\s+to)\s+(?:like|likes|waits?|forgives?|forgets?|sleeps?)\b[^.!?,;]*[.!]|"          # "The king does not like to wait" (Benin, 222. tur): saraydaki kral kareye giriyordu
                      r"Not\s+a\s+(?:single\s+)?[a-z]+[.!]|"          # "Not a single hole."
                      r"(?:He|She)\s+lets\s+(?:it|him|her|them)\.|It\s+goes\s+where\s+it\s+likes\.|(?:One|Two|Three)\s+fingers?,\s+a\s+turn,\s+(?:one|two|three)\s+fingers?\.|Nobody\s+(?:says|knows|asks)\s+[^.]*\.|"          # 226. tur
+                     r"It\s+could\s+be\s+[^.,]+,\s+it\s+could\s+be\s+[^.]+\.|(?:He|She)\s+has\s+counted\s+(?:them|it)\s+[^.]*\.|By\s+the\s+[a-z]+\s+[a-z]+\s+they\s+have\s+come\s+to\s+an\s+agreement\.|Nobody\s+is\s+allowed\s+to\s+[^.]*\.|"          # 228. tur
+                     r"For\s+[a-z]+\s+(?:days|weeks|months|years|hours|nights)\s+(?:they|he|she)\s+(?:have|has)\s+[^.]*\.|The\s+splash\s+is\s+(?:small|big|tiny|huge|loud|quiet)\.|"
                      r"Nobody\s+(?:on|in|at|from)\s+(?:this|the)\s+[a-z]+\s+[^.]*\.|(?:He|She)\s+(?:sees|knows|feels)\s+it\s+a\s+(?:second|moment|heartbeat)\s+before\s+it\s+happens\.|Too\s+[a-z]+\.|"          # 227. tur
                      r"The\s+(?:fire|rain|wind|clock|sea)\s+does\s+(?:all\s+)?the\s+talking\.|[A-Z][a-z]+,\s+[^.]*\bwhere\s+(?:everybody|everyone|they)\s+(?:all\s+)?said\.|"
                      r"The\s+(?:wind|clock|silence)\s+keeps\s+score\.|Neither\s+of\s+(?:them|the\s+two)\s+(?:is\s+going\s+to|will|wants\s+to|means\s+to)\s+[^.]*\.|It\s+answers\.|It\s+does\s+not\s+take\s+(?:him|her|them)\s+seriously\.|"          # 225. tur
@@ -497,6 +499,33 @@ def sozsuz(metin: str) -> str:
 
 # Görüntü modeli "yapmadı", "yapabilirdi", "yapmadan önce" demeyi bilmez, sözdeki işi çizer: "He could simply climb out" kürekçiyi dışarı tırmandırır (123. tur, 2 Ocak)
 _OLMAMIS = tuple((re.compile(x), y) for x, y in (
+    # 228. tur (Moğolistan, Gana, gökdelen, havuz, Lahor'da güvercin, fırın, Moskova'da çan, Tenoçtitlan)
+    (r"^The\s+radio\s+has\s+found\s+an?\s+(?:voice|station|song|melody)\b[^,.]*(?=[,.])", "The radio is playing"),
+    (r"^(Her|His)\s+(boots|shoes|feet)\s+have\s+their\s+own\s+(?:opinion|ideas?|plans?|mind)\b[^.]*(?=\.)", r"\1 \2 slip"),
+    (r"\bstands\s+in\s+the\s+only\s+place\s+where\s+there\s+is\s+[^.,;]+(?=[.,;])", "stands still"),
+    (r"\s+and\s+looks\s+(?:over|at|down\s+at)\s+[^.,;]+\s+that\s+(?:is|are)\s+not\s+there(?:\s+yet)?(?=\.)", ""),          # "looks over the crowd that is not there yet": olmayan kalabalık kişi saydırmıyordu
+    (r"\bbegins\s+to\s+go\s+along\s+with\s+(?:it|the\s+rhythm|the\s+beat)(?=\.)", "nods in time"),
+    (r"\bover\s+(?:[a-z-]+\s+)?(?:floors|stories|storeys|metres|meters|feet)\s+of\s+nothing\b", "high above the ground"),
+    (r"^Steam\s+comes\s+out\s+and\s+joins\s+[^.]+(?=\.)", "Steam rises out of it"),
+    (r"^The\s+water\s+has\s+not\s+been\s+touched\b[^.]*(?=\.)", "The water is perfectly smooth"),
+    (r"^(?:Then\s+)?[Tt]here\s+is\s+no\s+more\s+(girl|boy|man|woman),\s+only\s+a\s+line\s+of\s+bubbles\b[^.]*(?=\.)", lambda m: f"{'She' if m[1] in ('girl', 'woman') else 'He'} swims under the water with a line of bubbles behind {'her' if m[1] in ('girl', 'woman') else 'him'}"),
+    (r"^The\s+wall\s+comes,\s+and\s+(he|she)\s+is\s+already\s+going\s+the\s+other\s+way(?=\.)", lambda m: f"{m[1].capitalize()} turns at the wall of the pool"),
+    (r",?\s+and\s+the\s+(?:sky|sea|road|street|forest|river)\s+has\s+nothing\s+to\s+say(?=\.)", ""),
+    (r"^A\s+speck(?=\.)", "A tiny dark speck hangs far away in the sky"),
+    (r"\s+and\s+(?:it|he|she)\s+does\s+not\s+want\s+to\s+talk\s+about\s+it(?=\.)", ""),
+    (r",\s+next\s+to\s+the\s+other\s+heart(?=\.)", ""),
+    (r"\bhas\s+lifted\s+its\s+cloth\s+in\s+the\s+night\s+and\s+is\s+looking\s+out(?=\.)", "has risen and lifts the cloth"),          # hamura göz çiziliyordu
+    (r"\b(He|She)\s+says\s+good\s+(?:morning|evening|night)\s+to\s+it,\s+(?=[a-z]+s\b)", r"\1 "),
+    (r"\b(pushes|presses|punches|sinks)\s+(his|her)\s+(fists?|hands?|knuckles)\s+into\s+its\s+belly,\s+and\s+it\s+sighs(?=\.)", r"\1 \2 \3 deep into it, and it sinks"),
+    (r"^(Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Twelve|Twenty)\s+(rolls|loaves|buns|cakes|cookies|pies),\s+all\s+but\s+one\s+of\s+them\s+[a-z]+(?=\.)", r"\1 \2 lie on the baking tray"),
+    (r"\s+as\s+others\s+(?:watch|look|listen|wait|read|pray|sleep)\b[^.,;]*(?=[.,;])", ""),
+    (r"\bspeaks\s+anyway,\s+under\s+(?:his|her)\s+breath(?=\.)", "murmurs a prayer"),
+    (r"\bmay\s+(strike|ring|begin)\s+first\b(?:,\s+because\b[^.]*)?(?=\.)", r"\1s first"),
+    (r"\bhas\s+(his|her)\s+whole\s+ear\s+against\b", r"presses \1 ear against"),
+    (r",?\s+as\s+(slow|careful|quiet|gent)ly\s+as\s+if\s+[^.,;]+(?=[.,;])", r" \1ly"),          # "as slowly as if it were one of his teeth"
+    (r"\bhas\s+seen\s+something\s+else:\s+(?=an?\b)", "sees "),
+    (r"\b(He|She)\s+has\s+jumped\s+before\s+[^.,;]+,\s+and\s+comes\s+up\b", r"\1 comes up out of the water"),
+    (r"\s+and\s+(?:nobody|no\s+one)\s+(?:looks|asks|waits|reaches|cares)\s+(?:for|about)\s+it(?=\.)", ""),
     # 227. tur (Nepal'de yak, İstanbul vapuru, saatçi, çömlekçi, pasta kuryesi, Karadeniz'de çay, Viking limanı, Pompeii hamamı)
     (r"\b([Tt]he\s+[a-z]+)\s+has\s+changed\s+its\s+mind(?=[.,;])", r"\1 stands still"),
     (r"\bthe\s+(?:only|first|nearest)\s+thing\s+(?:within\s+(?:his\s+|her\s+)?reach|he\s+can\s+reach|she\s+can\s+reach|at\s+hand),\s+which\s+is\s+an?\s+([a-z]+)(?=[.,;])", r"the \1"),

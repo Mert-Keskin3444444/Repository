@@ -916,6 +916,11 @@ def dusen_sey(metin: str) -> str:
     olaylar = [[n for n, x in enumerate(c) if _olay_mi(x, ortak) and not KAMERA.search(x)] for c in sahneler]
     for i, (c, o) in enumerate(zip(sahneler, olaylar)):
         for k, n in enumerate(o):
+            # "Something green shines between two fingers" (Tenoçtitlan'da yeşim boncuk, 228. tur): rengi tutan küçük ana eşyadır
+            if not i and ad and tarif not in c and (m := re.match(r"Something\s+([a-z]+)\s+(?=(?:shines|gleams|glitters|glows|glints|sparkles)\b)", c[n])) and re.search(rf"\b{m[1]}\b", tarif, re.I) and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(c[y] for y in o), re.I):
+                c[n] = f"The {ad} {c[n][m.end():]}"
+                c.insert(o[0], tarif)
+                break
             m = re.match(rf"Something\s+(?:(?:small|flat|light|thin|heavy|hard|white|shiny|round)\s+)?(?=(?:\w+ly\s+)?(?:{_DUSEN_ISI})\b)", c[n])
             if not m:
                 continue
@@ -1113,7 +1118,7 @@ def yerinde_anlam(metin: str) -> str:
     """İki anlamlı söz filmin işine göre yazılır: kovandan koparılan "piece of comb" tarak, mermere dökülen "amber" taş, körüğün "two puffs"ı belirsiz, çalışmayan scooter'ın "It coughs, it spits, it dies"ı öksüren biri çiziliyordu (221. tur).
     "A bee has lost her way in his moustache ... until she finds the exit": arı "her" diye anılınca kareye bir kadın giriyor, kişi sayımı da susuyordu."""
     from otonom_denetci import _insan
-    from otonom_edilgen import _kisileri
+    from otonom_edilgen import _kisileri, _tarifi_gelsin
     from otonom_kareler import _DISIL, _HAYVAN_ADI
 
     sahneler, yanlar, ortak = _filmi(metin)
@@ -1125,6 +1130,12 @@ def yerinde_anlam(metin: str) -> str:
     teleskop, susi = re.search(r"\btelescope\b", metin, re.I), re.search(r"\bsushi\b", metin, re.I)
     kabartma = re.search(r"\b(?:seal|coin|medal|medallion|ring|plate|shield|tablet|locket|tile|tombstone|plaque)$", ad, re.I)
     agir = re.search(r"\b(?:obelisk|statue|block|stone|boulder|column|pillar|sledge|wardrobe|piano|cart|wagon|gate|barge)$", ad, re.I)
+    kus = re.match(r"(?:white\s+|grey\s+|little\s+)?(pigeon|dove|falcon|canary|starling)$", ad, re.I)
+    kus = [kus[1]] if kus and not yanlar else None
+    from otonom_kareler import canli_hayvan
+    hayvanlari = [(a, t) for a, t in yanlar.items() if canli_hayvan(t) and a.startswith("the ")]
+    hayvanim = hayvanlari[0] if len(hayvanlari) == 1 else None
+    havuz, kalip = re.search(r"\b(?:swimming|indoor|empty|outdoor|blue)\s+pool\b", " ".join(sahneler[0][:4]), re.I), re.search(r"\bmould\s+in\s+a\s+pit\b|\bmold\s+in\s+a\s+pit\b", metin, re.I)
     oyma, takildi = re.search(r"\b(?:dragon|lion|horse|wolf|eagle|serpent|bear)\s+head$|\bfigurehead$", ad, re.I) and re.search(r"\b(?:ship|boat|longship|galley)\b", metin, re.I), False
     kap = re.search(r"\b(?:jug|bowl|vase|pot|pitcher|jar|amphora|cup|plate|urn|bottle)$", ad, re.I) and re.search(r"\b(?:potter\w*|pottery|kiln)\b", metin, re.I)
     sepet = re.search(r"\bbasket$", ad, re.I) and re.search(r"\bback\s*basket\b|\bon\s+(?:his|her)\s+back\b", tarif, re.I)
@@ -1142,7 +1153,7 @@ def yerinde_anlam(metin: str) -> str:
             if (simdi := re.match(r"(?:And\s+)?[Nn]ow\s+it\s+is\s+(?=an?\b)", c[n])) and (eski := re.match(r"(The\s+(?:[a-z]+\s+)?[a-z]+)\s+(?:was|is)\s+an?\b|(?:And\s+)?[Nn]ow\s+it\s+is\s+an?\b", c[n - 1])):
                 c[n - 1:n + 1] = [f"{eski[1]} is {c[n][simdi.end():]}" if eski[1] else c[n]]
     for s, c in enumerate(sahneler):
-        bocek, gelen = False, False
+        bocek, gelen, hayvanli = False, False, False
         # "A letter is missing. The printer has emptied three drawers" (Mainz, 224. tur): kayıp eşya o sahnede çizilmez. "They bend over it ... and there it is": görünen, odur
         if ad and not re.search(r"(?<![su])s$", ad):
             yok = [n for n, x in enumerate(c) if _olay_mi(x, ortak) and re.fullmatch(rf"(?:An?|One|The)\s+(?:[a-z]+\s+)?{re.escape(ad.split()[-1])}\s+(?:is|has\s+gone)\s+(?:missing|gone|lost)\.", x, re.I)]
@@ -1217,6 +1228,34 @@ def yerinde_anlam(metin: str) -> str:
                 x = re.sub(rf"^The\s+((?:[a-z]+\s+)?{re.escape(ad.split()[-1])})\s+does\s+not\s+want\s+to\s+(?:leave|move|go|come|budge)(?=[.,])", r"The \1 stands still", x)
             if agir and not any(_olay_mi(y, ortak) for y in c[:n]) and re.match(r"It\s+(?:\w+ly\s+)?(?:slides|moves|creaks|tilts|tips|rocks|shifts|sways|gives\s+way)\b", x):
                 x, gelen = f"The {ad}{x[2:]}", True
+            # "The boy strikes the skin once" (Gana'da davul, 228. tur): insan derisi değil, davulun derisidir; "something in there is looking back at the boy" kalıptan çıkan çandır
+            if ad and re.search(r"\b(?:drum|tambourine|kettledrum|banjo)$", ad):
+                x = re.sub(r"\b(strikes|beats|hits|taps|strokes|touches|slaps)\s+the\s+skin\b(?!\s+of\b)", rf"\1 the skin of the {ad}", x)
+                gelen = gelen or f"skin of the {ad}" in x
+            if ad and not re.search(rf"\b{re.escape(ad.split()[-1])}\b", " ".join(y for y in c if _olay_mi(y, ortak)), re.I) and (m := re.search(r"\bsomething\s+(?:in|under|down)\s+there\s+is\s+looking\s+(?:back|up|out)\s+at\s+(?:him|her|them|the\s+[a-z]+)\b", x)):
+                x, gelen = f"{x[:m.start()]}the {ad} shows underneath{x[m.end():]}", True
+            # "Nineteen have come home ... It falls into his hands more than it lands" (Lahor'da güvercin, 228. tur): ana eşya kuştur, adı geçmeyince ilk iki sahnede güvercin yoktu
+            if kus and (m := re.match(r"([A-Z][a-z]+(?:-[a-z]+)?)\s+(?:have|are)\s+(?:come\s+(?:home|back)|home|back)\.", x)):
+                x = f"{m[1]} {kus[0]}s sit on the loft."
+            if kus:
+                y = re.sub(r"^It\s+falls\s+into\s+(his|her)\s+hands\s+more\s+than\s+it\s+lands(?=\.)", rf"The {ad} lands in \1 hands", re.sub(
+                    r"\bthe\s+speck\s+makes\s+up\s+its\s+mind\s+and\s+grows\s+wings(?=\.)", f"the {ad} flies toward {'her' if kadin_k else 'him'}", x))
+                gelen, x = gelen or y != x, y
+            if hayvanim:          # "Somebody has decided to sleep in the drum" (Gana'da horoz, 228. tur): uyuyan filmin tek hayvanıdır
+                y = re.sub(r"^(?:Somebody|Someone)\s+(?:has\s+(?:decided\s+to\s+sleep|fallen\s+asleep|moved|made\s+(?:a\s+bed|himself\s+comfortable))|is\s+(?:sleeping|asleep))\s+in(?:side|to)?\s+(?=the\s+[a-z]+(?:\s+[a-z]+)?\.)", f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} is asleep inside ", x)
+                y = re.sub(r",?\s+then\s+a\s+(?:great|good)\s+deal\s+of\s+bad\s+temper(?=\.)", f", then {hayvanim[0]}", y)
+                y = re.sub(r"^(?:Now\s+)?[Ii]t\s+(?=(?:sits|stands|perches)\s+on\s+(?:his|her|the\s+[a-z]+['’]s)\s+(?:shoulder|head|arm|hat|knee)\b)", f"{hayvanim[0][0].upper()}{hayvanim[0][1:]} ", y)
+                y = re.sub(rf"^The\s+{hayvanim[0][4:]}\s+has\s+the\s+(baobab|tree|oak|palm|roof|fence|wall),\s+(the\s+[a-z]+)\s+has\s+(the\s+[a-z]+),\s+and\s+neither\s+will\s+give\s+(?:way|in|up)(?=\.)",
+                           lambda m: f"The {hayvanim[0][4:]} sits {'in' if m[1] in ('baobab', 'tree', 'oak', 'palm') else 'on'} the {m[1]}, {m[2]} holds {m[3]}", y)
+                y = re.sub(r"^The\s+([a-z]+)\s+pushes,\s+the\s+\1\s+pulls,\s+the\s+\1\s+(?=[a-z]+s\b)", rf"The \1 pushes {hayvanim[0]} with both hands, pulls and ", y)
+                y = re.sub(r"\bthey\s+sit\s+down\s+around\s+it\b(?=.*\bwool\b)", f"they sit down on both sides of {hayvanim[0]}", y)
+                x, hayvanli = y, hayvanli or y != x and hayvanim[0][4:] in y.lower()
+            if havuz:
+                x = re.sub(r"\b(hangs\s+on(?:to)?|holds(?:\s+on(?:to)?)?|grabs|leaves|reaches|sits\s+on|climbs\s+over)\s+the\s+edge\b(?!\s+of\b)", r"\1 the edge of the pool", x)
+            if re.search(r"\boven\b", metin, re.I):
+                x = re.sub(r"\bin\s+front\s+of\s+the\s+glass(?=[.,])", "in front of the glass of the oven", x)
+            if kalip:          # "The metal ... goes down into the earth" (çan dökümü, 228. tur)
+                x = re.sub(r"\bgoes\s+down\s+into\s+the\s+(?:earth|ground)(?=[.,])", "flows down into the clay mould in the pit", x)
             # "Somewhere inside, a tooth finds its neighbour" (guguklu saat, 227. tur): saatin dişlisi yerine insan dişi çiziliyor, saat sahnede yoktu
             if re.search(r"\b(?:clock|watch|music\s+box|typewriter|gramophone|automaton)$", ad) and (y := re.sub(r"\ba\s+(?:small\s+|tiny\s+|brass\s+)?tooth\s+(?:finds\s+its\s+neighbou?r|catches|clicks|falls\s+into\s+place)\b", "a tiny brass gear clicks into place", re.sub(
                     r"^(?:Somewhere|Deep|Far)\s+inside(?=,)", f"Inside the {ad}", x))) != x:
@@ -1315,6 +1354,8 @@ def yerinde_anlam(metin: str) -> str:
                 elif bocek:
                     x = re.sub(r"\bshe\b", "it", re.sub(r"\bher\b", "its", x))
             c[n] = x
+        if hayvanli:
+            _tarifi_gelsin(c, *hayvanim, ortak)
         if gelen and tarif not in c:
             c.insert(ilk, tarif)
     return " ||| ".join(" ".join(filter(None, c)) for c in sahneler)
