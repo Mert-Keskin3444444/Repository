@@ -34,7 +34,7 @@ export async function otopilotDurumu(o) {
   const ayrik = kuyruk.length - (await podunIsleri(env, kuyruk)).length; // denemenin dokunmadığı işler; deneme bitince sıfırlanmalı
   return [
     !ayar.acik ? (x?.kapali ? "kapalı, denemeler durdurulmuş" : "kapalı") : ayar.deneme ? `deneme, bugün ${x.gun === gun() ? x.acilis || 0 : 0}/${ayar.kota} pod` : "Mert'in ayarıyla açık",
-    seans && `seans ${seans.seans}: ${seans.deneme || 0}. deneme${seans.son ? ` ${saat(seans.son)}` : ""}${seans.acilamadi ? ", pod açılamadı" : ""}${seans.engel ? ", YouTube kapalı" : ""}${seans.bitti ? ", bitti" : ""}`,
+    seans && `seans ${seans.seans}: ${seans.deneme || 0}. deneme${seans.son ? ` ${saat(seans.son)}` : ""}${seans.hak > 1 ? `, ${seans.hak} video hakkı` : ""}${seans.acilamadi ? ", pod açılamadı" : ""}${seans.engel ? ", YouTube kapalı" : ""}${seans.bitti ? ", bitti" : ""}`,
     `kuyruk ${kuyruk.length} iş (${kuyruk.filter((k) => k.deneme).length} deneme${ayrik ? `, ${ayrik} ayrılmış` : ""}), seri ${mod === "on" ? Number(kalan) || 0 : 0}`,
     yazar.suruyor ? "senaryo yazılıyor" : hazir ? "senaryo hazır" : ara ? "senaryo yazılamadı" : "hazır senaryo yok",
     uretiyorMu(uretim) && `üretim %${yuzde(uretim.asama)} (${an(uretim.ts)})`,
